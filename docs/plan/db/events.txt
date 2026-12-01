@@ -1,0 +1,725 @@
+Events
+
+
+
+
+  Event schemas — Kafka
+  Kafka events are the only way S3, S5 and S6 learn what happened; this tab defines every
+  message they receive. Messages are Protobuf on the wire, from one shared events
+  package.
+
+
+  Envelope
+  Every event, on every topic, is wrapped in the same EventEnvelope , so any consumer can
+  identify, de-duplicate and trace a message before it understands the payload.
+
+
+    #     Field            Proto type                     Required   Meaning
+
+    1     event_id         string (UUIDv7)                Yes        Unique per event;
+                                                                     consumers drop duplicates
+                                                                     by it
+
+    2     event_type       string                         Yes        decision.recorded ,
+                                                                     key.revoked … (listed per
+                                                                     topic below)
+
+    3     schema_version   uint32                         Yes        Minor version of this event
+                                                                     type within the topic's
+                                                                     major version
+
+    4     workspace_id     string (UUID)                  Yes        Also the Kafka message key
+
+    5     occurred_at      google.protobuf.Timestamp      Yes        When the thing happened
+
+    6     produced_at      google.protobuf.Timestamp      Yes        When the event was sent;
+                                                                     can be later if buffered
+
+    7     producer         Producer { service,            Yes        Who sent it
+                           instance_id, build_version }
+
+    8     trace_id ,       string                         Yes        OpenTelemetry IDs, so the
+          span_id                                                    event links to the request's
+                                                                     trace
+
+    9     correlation_id   string                         No         The request_id of the
+                                                                     agent call it belongs to
+
+    10    causation_id     string                         No         The event_id that caused
+                                                                     this one, if any
+
+    20+   payload          oneof of the topic's event     Yes
+                           messages
+
+
+
+
+                                                                                                Page 1 of 14
+Events
+
+
+
+
+  The same values for event_type , schema_version and traceparent are also set as
+  Kafka headers, so a consumer can route or skip a message without decoding it.
+
+
+  Topic catalog
+  Six topics plus one dead-letter topic each. Every topic is keyed by workspace_id , so one
+  workspace's events arrive in order on one partition.
+
+
+    Topic             Event types                       Producers   Consumers              Partitions   Retention   Avg
+                                                                                                                    size
+
+    vf.decisions.v1   decision.recorded                 S1          S5, S6                 12           30 days     1–2 KB
+
+    vf.usage.v1       usage.recorded                    S1          S6, S4                 6            7 days      0.3 KB
+                                                                    ( last_used_at )
+
+    vf.approvals.v1   approval.created , .notified ,    S3          S5, S6                 3            30 days     1 KB
+                      .approved , .rejected ,
+                      .expired , .cancelled
+
+    vf.tool-          tool.discovered ,                 S1, S4      S5, S6, S4             3            30 days     1–4 KB
+    changes.v1        .definition_changed ,
+                      .approved , .rejected ,
+                      .removed
+
+    vf.config-        agent.* , key.* , upstream.* ,    S4          S5, S6, S3 (added in   3            30 days     0.5 KB
+    changes.v1        credential.rotated , policy.* ,               Step 8, G5)
+                      membership.* ,
+                      workspace.settings_changed
+
+    vf.alerts.v1      alert.raised , alert.resolved     S6          S4                     3            7 days      0.5 KB
+
+    <topic>.dlq       Any, unchanged + error headers    Any         Manual review          1            14 days
+                                                        consumer
+
+
+
+  Cluster settings for every topic: replication factor 3, min.insync.replicas = 2 ,
+   cleanup.policy = delete , zstd compression, maximum message size 1 MB. Locally,
+  Redpanda runs a single node with replication 1.
+
+  Why these partition counts: partitions cap how many consumer instances can share a
+  topic. decisions gets 12 because S5 and S6 must keep up with every agent call; the rest
+  are low-volume. Partitions can be added later but not removed, and adding them moves
+  workspaces to new partitions, which briefly breaks ordering. So we start with enough.
+
+
+
+
+                                                                                                                    Page 2 of 14
+Events
+
+
+
+
+   vf.decisions.v1
+  One DecisionRecorded event per agent call, sent once the call's final outcome is known,
+  including after an approval. It carries everything the audit ledger and the dashboards
+  need, so neither has to look anything up.
+
+
+    #     Field                         Type                     Notes
+
+    1     request_id                     string (UUIDv7)         Made by S1 when the call
+                                                                 arrives
+
+    2     session_id                     string                  From the x-vetoflux-
+                                                                 session header, ≤ 128
+                                                                 chars
+
+    3     agent_id , agent_key_id        string
+
+    4     agent_name_at_event ,          string                  Snapshot, so history
+          environment                                            reads correctly after a
+                                                                 rename
+
+    5     call_kind                     enum TOOL_CALL ,
+                                        TOOL_LIST , LLM_CALL
+
+    6     upstream_id ,                  string
+          upstream_name_at_event
+
+    7     tool_id , tool_name            string                  Empty for LLM calls;
+                                                                  model used instead
+                                                                 (field 8)
+
+    8     model                          string                  LLM calls only
+
+    8a    model_provider ,               string , int64          LLM calls only: the
+          cost_estimate_micros                                   provider and the cost
+                                                                 estimate the rules saw
+                                                                 (cost.estimate_usd), so
+                                                                 policy replay can judge
+                                                                 model and cost rules.
+                                                                 Added 20 Nov 2026 as
+                                                                 new fields, which is a
+                                                                 compatible change
+
+
+
+
+                                                                                        Page 3 of 14
+Events
+
+
+
+
+    #    Field                 Type                      Notes
+
+    9    args_redacted         bytes (JSON)              Arguments with every
+                                                         PII value already
+                                                         replaced by
+                                                         placeholders; ≤ 16 KB
+
+    10   args_truncated        bool                      True if cut to fit 16 KB
+
+    11   args_fingerprint      bytes (16)                Same fingerprint the
+                                                         loop check uses
+
+    12   verdict               enum ALLOW , BLOCK ,      What the policy decided
+                               REQUIRE_APPROVAL
+
+    13   outcome               enum FORWARDED ,          What actually happened
+                               BLOCKED ,
+                               APPROVED_FORWARDED ,
+                               REJECTED ,
+                               PENDING_TIMEOUT ,
+                               UPSTREAM_ERROR ,
+                               GATEWAY_ERROR
+
+    14   reason_code           string                    VF_POLICY_BLOCKED ,
+                                                         VF_LOOP_DETECTED ,
+                                                         VF_BUDGET_EXCEEDED …;
+                                                         empty when forwarded
+
+    15   matched_rules         repeated RuleMatch {      Every rule that matched,
+                               rule_key, action }        including log_only
+
+    16   deciding_rule_key     string                    The rule whose action
+                                                         won
+
+    17   policy_version_id ,   string , uint32 , bytes   Exactly which rules were
+         policy_version_no ,                             in force
+         policy_bundle_hash
+
+    18   config_version        uint64                    Which config bundle S1
+                                                         was running
+
+    19   session_flags         SessionFlags {            State before this call
+                               read_untrusted,
+                               read_private }
+
+
+
+
+                                                                                  Page 4 of 14
+Events
+
+
+
+
+    #     Field                          Type                        Notes
+
+    20    detections                     repeated Detection {         EMAIL × 2 , IN_PAN ×
+                                         kind, count }               1 , INJECTION_PHRASE ×
+                                                                     1 ; counts only, never
+                                                                     values
+
+    21    approval_id                     string                     When approval was
+                                                                     involved
+
+    22    fail_mode_applied               bool                       True if S2 was
+                                                                     unreachable and the fail
+                                                                     mode decided
+
+    23    received_at , decided_at ,      Timestamp
+          completed_at
+
+    24    policy_ms , upstream_ms ,       uint32                     Latency breakdown
+          total_ms
+
+    25    upstream_status                 int32                      HTTP status or JSON-
+                                                                     RPC error code from the
+                                                                     upstream
+
+    26    client                          Client { kind, sdk,         kind : DIRECT ,
+                                         sdk_version }                WRAPPER , SDK
+
+
+  Tool results are not included: they can be large and full of customer data. v1 records
+  nothing from the result itself (a later minor version can add its size and detections as
+  result_bytes and result_detections ).
+
+
+
+   vf.usage.v1
+  One UsageRecorded event per LLM call, sent when the stream settles. It is kept separate
+  from decisions because cost reports need only these few fields, at high volume.
+
+  Added for the LLM proxy: UsageRecorded also carries session_id ,
+   max_tokens_applied , finish_reason and placeholders_restored , matching the new
+   usage_raw columns in S6. A stream the client closes early still sends one event, with
+   stream_completed = false and finish_reason = client_closed , so the reservation is
+  always settled from a recorded number.
+
+
+
+
+                                                                                              Page 5 of 14
+Events
+
+
+
+
+    #    Field                                    Type          Notes
+
+    1     request_id , session_id                   string      Joins to the decision event
+
+    2     agent_id , agent_key_id ,                 string
+          upstream_id
+
+    3     provider , model                          string      openai / gpt-4.1-mini
+
+    4     input_tokens , output_tokens ,            uint32      As reported by the provider;
+          cached_input_tokens                                   counted by S1 if the provider
+                                                                omits them
+
+    5     cost_micros                               int64       Settled cost
+
+    6     currency                                  string      USD
+
+    7     price_version                             string      Which price table entry was
+                                                                used, so costs can be
+                                                                recomputed
+
+    8     reserved_micros                           int64       What was reserved up front
+                                                                (shows how good estimates
+                                                                are)
+
+    9     stream_completed                          bool        False if the client
+                                                                disconnected or the stream
+                                                                failed
+
+    10    started_at , ended_at                     Timestamp
+
+    11    budget_remaining_micros                   int64       Agent's daily budget left after
+                                                                settling; empty if no cap
+
+
+
+
+   vf.approvals.v1
+  One ApprovalChanged event per state change of an approval, so the ledger can show the
+  full story: created, Slack card posted, decided or expired.
+
+
+    #    Field                             Type                       Notes
+
+    1     approval_id , request_id ,       string                     request_id joins to the
+          session_id                                                  decision event
+
+
+
+                                                                                           Page 6 of 14
+Events
+
+
+
+
+    #    Field                          Type                    Notes
+
+    2     agent_id ,                     string
+          agent_name_at_event
+
+    3     tool_name ,                    string
+          upstream_name_at_event
+
+    4     args_redacted                  bytes (JSON)           What the approver saw;
+                                                                placeholders only
+
+    5     deciding_rule_key , route      string                 Why approval was
+                                                                needed and which group
+                                                                was asked
+
+    6     status                        enum CREATED ,          The new state
+                                        NOTIFIED , APPROVED ,
+                                        REJECTED , EXPIRED ,
+                                         CANCELLED
+
+    7     previous_status               same enum               Lets consumers check
+                                                                transitions
+
+    8     actor_user_id                  string                 Vetoflux user who
+                                                                decided; empty for
+                                                                system changes
+
+    9     actor_slack_user_id            string                 The Slack identity that
+                                                                clicked
+
+    10    channel                       enum SLACK ,            Where the decision was
+                                         DASHBOARD              made
+
+    11    note                           string                 Approver's optional
+                                                                note, ≤ 500 chars
+
+    12    expires_at                     Timestamp
+
+
+   event_type mirrors the status: approval.created , approval.approved and so on.
+
+
+
+   vf.tool-changes.v1 and vf.config-changes.v1
+  These two topics record changes to what agents can reach and to the rules around them.
+  They are low-volume but matter most in an audit.
+
+
+
+
+                                                                                      Page 7 of 14
+Events
+
+
+
+
+   ToolChanged ( vf.tool-changes.v1 )
+
+
+    #     Field                            Type                          Notes
+
+    1     change_type                      enum DISCOVERED ,
+                                           DEFINITION_CHANGED ,
+                                           APPROVED , REJECTED ,
+                                           REMOVED
+
+    2     tool_id , tool_name ,            string                        tool_id is empty
+          upstream_id ,                                                  when S1 detects a
+          upstream_name_at_event                                         tool that S4 has
+                                                                         never seen
+
+    3     old_description_hash ,           bytes (32)
+          new_description_hash
+
+    4     old_schema_hash ,                bytes (32)
+          new_schema_hash
+
+    5     detected_by                      enum GATEWAY , SYNC_JOB ,     S1 at call time, S4's
+                                           PERSON                        sync, or a reviewer
+
+    6     scan_findings                    repeated Finding { kind,      S2's injection scan;
+                                           severity, excerpt }           excerpt ≤ 200
+                                                                         chars of the
+                                                                         description
+
+    7     actor_user_id                    string                        For approve and
+                                                                         reject
+
+    8     tool_held                        bool                          True if the tool is
+                                                                         now blocked
+                                                                         pending review
+
+
+  The full new definition is not in the event; S4 stores it in tool_fingerprints.definition ,
+  and the event carries its hashes.
+
+   ConfigChanged ( vf.config-changes.v1 )
+
+
+
+
+                                                                                           Page 8 of 14
+Events
+
+
+
+
+    #     Field                     Type                 Notes
+
+    1      change_type               string , equal to    agent.created , key.revoked ,
+                                     event_type           policy.published ,
+                                                          policy.rolled_back ,
+                                                          credential.rotated ,
+                                                          membership.role_changed …
+
+    2      entity_type ,             string               agent / UUID
+           entity_id
+
+    3      entity_name_at_event      string              Snapshot
+
+    4      actor_user_id             string              Empty for system jobs
+
+    5      actor_ip                  string              Dashboard user's IP
+
+    6      changed_fields           repeated string      Names only, such as
+                                                          daily_budget_micros ; never
+                                                         values of secrets
+
+    7      summary                   string              Readable line: "Daily budget
+                                                         changed from $10 to $20"; never
+                                                         contains secrets
+
+    8      config_version            uint64              The config version this change
+                                                         produced
+
+    9      policy_version_no         uint32              For policy.* events
+
+
+  S4 sends its events on both topics through its outbox, so a change and its event are
+  always saved together. The tool changes S1 detects at call time go through S1's local
+  buffer, like its decisions.
+
+
+   vf.alerts.v1
+  S6 raises an AlertChanged event when an alert rule's condition starts or stops holding; S4
+  turns it into in-app notifications.
+
+
+
+
+                                                                                           Page 9 of 14
+Events
+
+
+
+
+    #     Field                     Type                            Notes
+
+    1     alert_id                  string                          Same ID for raised and
+                                                                    later resolved
+
+    2     alert_rule_id ,           string
+          alert_rule_name
+
+    3     kind                      enum BLOCK_BURST ,
+                                    TOOL_CHANGED ,
+                                    BUDGET_NEAR_LIMIT ,
+                                    LOOP_SPIKE , ERROR_SPIKE ,
+                                    LATENCY_SPIKE
+
+    4     severity                  enum INFO , WARNING ,
+                                    CRITICAL
+
+    5     state                     enum RAISED , RESOLVED
+
+    6     title , summary           string                          "support-bot: 23 blocked
+                                                                    calls in 5 min";
+                                                                    placeholders only
+
+    7     window_start ,            Timestamp                       The period the condition
+          window_end                                                was measured over
+
+    8     metric_value ,            double
+          threshold
+
+    9     agent_id , tool_id        string                          When the alert is about
+                                                                    one agent or tool
+
+    10    dedupe_key                string                          Same condition, same
+                                                                    key: S6 raises it once
+                                                                    until it resolves
+
+    11    link_path                 string                          Dashboard page to open
+
+
+
+
+  Delivery guarantees
+  Every event is delivered at least once and in order per workspace. Duplicates are possible
+  after a crash, and every consumer is built to drop them. No event may be lost silently.
+
+  Producers
+
+
+
+                                                                                        Page 10 of 14
+Events
+
+
+
+
+    Setting                                           Value              Why
+
+     enable.idempotence                                true              Kafka drops the producer's
+                                                                         own retry duplicates
+
+     acks                                              all               Written to all in-sync
+                                                                         replicas before success
+
+     max.in.flight.requests.per.connection            5                  Highest value that keeps
+                                                                         order with idempotence
+
+     linger.ms                                        5                  Small batches, low added
+                                                                         delay
+
+     compression.type                                  zstd
+
+    Message key                                        workspace_id      Order per workspace
+
+
+  How each producer avoids losing events
+
+         S4 and S3: transactional outbox tables. The change and its event are saved in one
+         database transaction, and a relay sends them.
+         S1: has no database, so it uses a local disk spool. If Kafka cannot take an event within
+         500 ms, S1 appends it to an append-only file and keeps serving. A background task
+         replays the spool in order once Kafka is back. The spool is capped at 1 GB per instance.
+         "No record, no write": if S1's spool is full, S1 stops forwarding write-type tool calls
+         (labelled writes_data or sends_external ) until it drains. Read calls continue. An
+         action that cannot be recorded does not happen.
+
+  Consumers
+
+         Commit the offset only after the event is fully processed (written to Postgres,
+         ClickHouse or Redis).
+         De-duplicate by event_id . S5 has a unique constraint on it, ClickHouse uses
+         ReplacingMergeTree(event_id) , and S4's notifications.source_event_id is
+         unique.
+         Consumer groups: s5-audit-ledger , s6-insights , s4-control (alerts, usage, tool
+         changes), s3-approvals (config changes).
+
+  Failures
+
+     1. Retry a failing event up to 5 times with backoff (1 s, 2 s, 4 s, 8 s, 16 s).
+
+
+
+
+                                                                                               Page 11 of 14
+Events
+
+
+
+
+     2. Then copy it to <topic>.dlq with headers vf-error , vf-attempts , vf-consumer ,
+         commit, and move on, so one bad event cannot block its partition.
+     3. A DLQ message raises an alert. After a fix, a replay command sends DLQ messages
+         back to the consumer.
+     4. Exception, S5: the audit chain must not skip an event. S5 never sends to the DLQ. It
+        stops extending that workspace's chain, keeps that workspace's later events in order
+        in a holding table (one partition carries many workspaces, so it cannot simply stop
+         reading), and alerts. Other workspaces continue; once fixed, the held events are
+         chained in order.
+
+
+  Versioning and compatibility
+  The topic name carries the major version ( .v1 ) and the envelope carries the minor
+  version. Within a major version, old consumers must keep working with new events, and
+  new consumers with old events.
+
+  Allowed within v1 (checked by buf breaking in CI against the main branch)
+
+         Add a field with a new number. Old consumers ignore it.
+         Add a value to an enum. Every enum keeps 0 = UNSPECIFIED , and consumers treat
+         unknown values as unspecified.
+         Deprecate a field: keep it, mark it deprecated , and stop filling it only after every
+         consumer has moved.
+
+  Never within v1
+
+         Renumber, retype or rename a field, or reuse a removed field's number. Removed
+         numbers and names go into reserved .
+         Change what a field means, such as switching a cost from micros to cents.
+         Change the message key.
+
+  A breaking change gets a new topic, for example vf.decisions.v2 :
+
+     1. The producer sends both versions.
+     2. Consumers move to v2 one by one.
+     3. The producer stops sending v1, and v1 expires with its retention.
+
+  Where schemas live: packages/events/proto/vetoflux/events/v1/*.proto in the
+  monorepo is the source of truth. buf generate makes the TypeScript, Python and .NET
+  code. v1 has no separate schema registry service: the repo plus CI checks do the same job
+
+
+
+                                                                                                 Page 12 of 14
+Events
+
+
+
+
+  for a single team.
+
+
+  Example: a decision event
+  The refund that needed approval, shown as JSON for reading; on the wire it is Protobuf.
+  IDs are shortened.
+
+     {
+         "event_id": "0193f1c2-...-7a01",
+         "event_type": "decision.recorded",
+         "schema_version": 1,
+         "workspace_id": "0193a0b4-...-11ce",
+         "occurred_at": "2026-11-14T08:41:15.200Z",
+         "produced_at": "2026-11-14T08:41:15.203Z",
+         "producer": { "service": "s1-gateway", "instance_id": "gw-2",
+     "build_version": "0.4.1" },
+         "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+         "correlation_id": "0193f1c0-...-55aa",
+         "decision": {
+          "request_id": "0193f1c0-...-55aa",
+          "session_id": "chat-88213",
+          "agent_id": "0193a0c9-...-02d1",
+          "agent_name_at_event": "support-bot",
+          "environment": "production",
+          "call_kind": "TOOL_CALL",
+          "upstream_name_at_event": "stripe_billing",
+          "tool_name": "stripe_refund",
+          "args_redacted": { "order_id": 881, "email": "[EMAIL_1]", "amount_inr":
+     2500 },
+          "verdict": "REQUIRE_APPROVAL",
+          "outcome": "APPROVED_FORWARDED",
+          "matched_rules": [ { "rule_key": "refund-over-1000", "action":
+     "REQUIRE_APPROVAL" } ],
+          "deciding_rule_key": "refund-over-1000",
+          "policy_version_no": 12,
+          "config_version": 57,
+          "session_flags": { "read_untrusted": false, "read_private": true },
+          "detections": [ { "kind": "EMAIL", "count": 1 } ],
+          "approval_id": "0193f1c0-...-9e10",
+          "received_at": "2026-11-14T08:40:00.004Z",
+          "decided_at": "2026-11-14T08:40:00.008Z",
+          "completed_at": "2026-11-14T08:41:15.200Z",
+
+
+
+
+                                                                                      Page 13 of 14
+Events
+
+
+
+
+             "policy_ms": 4,
+             "upstream_ms": 190,
+             "total_ms": 75196,
+             "upstream_status": 200,
+             "client": { "kind": "SDK", "sdk": "langgraph", "sdk_version": "0.3" }
+         }
+     }
+
+
+   total_ms includes the 75 seconds the call waited for a person; policy_ms shows the
+  gateway's own work took 4 ms.
+
+
+  Open questions
+         Should decision events record a summary of the tool's result (size, detections) in v1,
+         or wait for a later minor version?
+         Is a 1 GB local spool per S1 instance enough, and is "no record, no write" the right
+         behaviour when it fills?
+         Should a separate schema registry (Buf Schema Registry or Confluent) be added
+         once more than one team produces events?
+         Should vf.decisions.v1 also carry TOOL_LIST calls, or only real tool and LLM calls,
+         to cut volume?
+
+
+
+
+                                                                                                Page 14 of 14
+

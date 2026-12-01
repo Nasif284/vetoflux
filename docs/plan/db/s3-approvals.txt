@@ -1,0 +1,754 @@
+S3 Approvals
+
+
+
+
+  S3 Approval Service — Postgres vf_approvals
+  S3 owns every approval from the moment a risky call is held until a person decides or it
+  expires. Its database is small, but each approval must be decided exactly once, even when
+  Slack retries or two people click at the same moment.
+
+
+
+  Access patterns
+  Two operations are time-critical: creating an approval while S1 holds the agent's call, and
+  acknowledging a Slack click within Slack's 3-second limit. Everything else runs in the
+  background.
+
+
+    #          Operation              Caller       R/W   Frequency    Latency target      Shapes
+
+    B1         Create an approval     S1 over      W     Per risky    < 50 ms             approvals unique (workspace_id,
+               (idempotent by         gRPC               call                             request_id)
+                request_id )
+
+    B2         Post the Slack card    Job          W     Per          <2s                 slack_installations ,
+               and save its                              approval                         approver_groups
+               message ID
+
+    B3         Record a click:        Slack        R/W   Per click    Acknowledge < 3     slack_user_links ,
+               check the clicker,     webhook                         s; decision < 500   approval_votes , conditional
+               count votes, decide                                    ms                  update on approvals
+
+    B4         Signal the decision    After B3     W     Per          < 100 ms            Redis apr:* + outbox_events
+               to S1 and Kafka                           decision
+
+    B5         Expire undecided       Job, every   W     Continuous   —                   approvals(expires_at) WHERE
+               approvals              minute                                              pending
+
+    B6         Send reminders         Job          W     Low          —                   approvals(last_reminded_at)
+
+    B7         List pending           Dashboard    R     Medium       < 100 ms            approvals(workspace_id, status,
+               approvals; open        via S4                                              created_at) ,
+               one with its history                                                       approval_events(approval_id)
+
+    B8         Manage approver        Dashboard    W     Low          < 300 ms            approver_groups ,
+               groups and             via S4                                              approver_group_members
+               members
+
+    B9         Install or remove      Dashboard    W     Rare         <2s                 slack_installations ,
+               the Slack app                                                              slack_oauth_states
+
+
+
+
+  Entities and the approval state machine
+   vf_approvals has 9 tables in three aggregates, plus the job tables that pg-boss manages
+  itself.
+
+
+
+
+                                                                                                                         Page 1 of 14
+S3 Approvals
+
+
+
+
+     Aggregate         Tables                              Kind                         Tenant-
+                                                                                        owned
+
+     Approval          approvals , approval_votes ,         approvals mutable           Yes
+                       approval_events                     once (pending → final);
+                                                           votes and events
+                                                           append-only
+
+     Approver          approver_groups ,                   Mutable                      Yes
+     groups            approver_group_members
+
+     Slack             slack_installations ,               Mutable; OAuth states        Yes
+                       slack_user_links ,                  short-lived
+                       slack_oauth_states
+
+     Publishing        outbox_events                       Append-only                  Yes
+
+
+  States
+
+
+     From         To            Trigger                                           Who
+
+     —            pending       S1 creates it                                     System
+
+      pending     approved      Approve votes reach the group's                   Approvers
+                                 required_approvals
+
+      pending     rejected      Any reject vote                                   An approver
+
+      pending     expired        expires_at passes (default 24 h)                 Job
+
+      pending     cancelled     The agent, rule or workspace is archived, or an   System or
+                                admin cancels                                     admin
+
+
+  Final states never change. Every transition is one conditional update, UPDATE approvals
+  SET status = $new … WHERE id = $1 AND status = 'pending' . If two clicks race,
+  exactly one update changes a row; the other sees zero rows changed and tells its clicker
+  "already decided".
+
+  Approval after the hold: S1 waits 2 minutes, then tells the agent "pending". An approval
+  decided after that is still recorded. If the agent later retries the same call (same
+  args_fingerprint ) with the approval's ticket ID within 15 minutes of the decision, S1
+
+
+
+
+                                                                                              Page 2 of 14
+S3 Approvals
+
+
+
+
+  forwards it without asking again. This is in v1 (decided 20 Nov 2026): without it,
+  an approval that comes after the 2-minute hold could never be used, and most
+  Slack approvals take longer than that .
+
+
+
+  Tables: approvals, votes and events
+  An approval stores a snapshot of the call it is about, so the Slack card, the dashboard and
+  the audit trail all show exactly what the approver saw.
+
+   approvals
+
+
+     Field                        Type             Constraints             Notes
+
+      id                           uuid            PK                      The
+                                                                            approval_id /
+                                                                           ticket
+
+      workspace_id                 uuid            NOT NULL
+
+      request_id                   uuid            NOT NULL                S1's call ID; makes
+                                                                           B1 idempotent
+
+      session_id                   text            NOT NULL, ≤ 128
+                                                   chars
+
+      agent_id                     uuid            NOT NULL                ID only; S4 owns
+                                                                           agents
+
+      agent_name_at_event ,        text            NOT NULL                Snapshots
+      upstream_name_at_event
+
+      tool_name                    text            NOT NULL
+
+      args_redacted                jsonb           NOT NULL, ≤ 16 KB       Placeholders only
+
+      args_fingerprint             bytea           NOT NULL, 16 bytes      For the retry-
+                                                                           with-ticket path
+
+      deciding_rule_key            text            NOT NULL
+
+      policy_version_no            integer         NOT NULL
+
+
+
+
+                                                                                          Page 3 of 14
+S3 Approvals
+
+
+
+
+     Field                      Type            Constraints              Notes
+
+      group_id                    uuid          NOT NULL, FK             Resolved from
+                                                (workspace_id,           the rule's route
+                                                group_id) →
+                                                approver_groups
+
+      required_approvals          smallint      NOT NULL, 1–3            Copied from the
+                                                                         group at creation
+
+      status                      text          NOT NULL DEFAULT
+                                                 pending , CHECK in
+                                                ( pending , approved ,
+                                                 rejected , expired ,
+                                                 cancelled )
+
+      expires_at                  timestamptz   NOT NULL                 Default creation
+                                                                         + 24 h
+
+      hold_deadline_at            timestamptz   NOT NULL                 Creation + 2 min;
+                                                                         when S1 stopped
+                                                                         waiting
+
+      decided_at                  timestamptz                            Set with the final
+                                                                         status
+
+      decision_note               text          ≤ 500 chars
+
+      slack_channel_id ,          text                                   So the card can
+      slack_message_ts                                                   be updated to
+                                                                         "Approved by …"
+
+      last_reminded_at            timestamptz
+
+      reminder_count              smallint      NOT NULL DEFAULT 0       Max 3
+
+      created_at , updated_at   standard
+
+                                                unique
+                                                (workspace_id,
+                                                request_id) ; CHECK
+                                                decided_at IS NOT
+                                                NULL when status is
+                                                not pending
+
+
+   approval_votes (append-only)
+
+
+
+                                                                                       Page 4 of 14
+S3 Approvals
+
+
+
+
+     Field            Type       Constraints                    Notes
+
+      id              uuid       PK
+
+      workspace_id    uuid       NOT NULL
+
+      approval_id     uuid       NOT NULL, FK
+                                  (workspace_id,
+                                 approval_id) → approvals
+
+      user_id         uuid       NOT NULL                       Vetoflux user, resolved
+                                                                from the Slack user
+
+      slack_user_id   text                                      Null if voted in the
+                                                                dashboard
+
+      vote            text       NOT NULL, CHECK in
+                                 ( approve , reject )
+
+      channel         text       NOT NULL, CHECK in ( slack ,
+                                 dashboard )
+
+      created_at      standard
+
+                                 unique (approval_id,           One vote per person:
+                                 user_id)                       repeated clicks and Slack
+                                                                retries change nothing
+
+
+  With required_approvals = 1 (the v1 default) the first approve decides. A value of 2
+  gives a two-person rule for high-risk actions: two different people must approve, and any
+  one reject ends it.
+
+   approval_events (append-only)
+
+
+     Field                       Type          Constraints              Notes
+
+      id                         uuid          PK                       Also the event_id
+                                                                        of the matching
+                                                                        Kafka event
+
+      workspace_id               uuid          NOT NULL
+
+
+
+
+                                                                                          Page 5 of 14
+S3 Approvals
+
+
+
+
+     Field                         Type          Constraints               Notes
+
+      approval_id                  uuid          NOT NULL, FK
+                                                 (workspace_id,
+                                                 approval_id) →
+                                                 approvals
+
+      from_status                  text                                    Null for creation
+
+      to_status                    text          NOT NULL                  Also notified and
+                                                                           reminded , which are
+                                                                           not states of
+                                                                            approvals
+
+      actor_user_id ,              uuid ,
+      actor_slack_user_id          text
+
+      channel                      text          CHECK in ( slack ,
+                                                 dashboard , system )
+
+      note                         text          ≤ 500 chars
+
+      created_at                   standard
+
+
+
+
+  Tables: approver groups and Slack
+  A rule names a route ( finance ); the route is an approver group here, which says who may
+  decide and where the card is posted. Slack identities are linked to Vetoflux users, so every
+  click is traced to a person with a role.
+
+   approver_groups
+
+
+     Field                  Type            Constraints         Notes
+
+      id                    uuid            PK
+
+      workspace_id          uuid            NOT NULL
+
+      route_key             text            NOT NULL,           Matches
+                                            CHECK ^[a-z0-         policy_rules.approval_route
+                                            9-]{2,40}$          in S4
+
+      name                  text            NOT NULL, 1–100
+                                            chars
+
+
+
+                                                                                               Page 6 of 14
+S3 Approvals
+
+
+
+
+     Field                   Type            Constraints        Notes
+
+      slack_channel_id        text                              Where cards are posted; null =
+                                                                dashboard only
+
+      required_approvals      smallint       NOT NULL
+                                             DEFAULT 1, 1–3
+
+      expiry_minutes          integer        NOT NULL           How long approvals stay open
+                                             DEFAULT 1440, 5–
+                                             10080
+
+      reminder_minutes        integer        5–1440             Null = no reminders
+
+     standard columns +
+      archived_at
+
+                                             unique
+                                             (workspace_id,
+                                             route_key)
+                                             WHERE
+                                             archived_at IS
+                                             NULL
+
+
+  Each workspace gets a default group, default , used when a rule's route has no group.
+
+   approver_group_members
+
+
+     Field                 Type         Constraints                     Notes
+
+      id                   uuid         PK
+
+      workspace_id         uuid         NOT NULL
+
+      group_id             uuid         NOT NULL, FK
+                                        (workspace_id, group_id)
+                                        → approver_groups ON
+                                        DELETE CASCADE
+
+      user_id              uuid         NOT NULL                        Must hold the approver ,
+                                                                        admin or owner role in
+                                                                        S4 at click time
+
+      created_by ,         standard
+      created_at
+
+
+
+
+                                                                                            Page 7 of 14
+S3 Approvals
+
+
+
+
+     Field                  Type    Constraints                        Notes
+
+                                    unique (group_id,
+                                    user_id)
+
+
+   slack_installations
+
+
+     Field                         Type               Constraints              Notes
+
+      id                           uuid               PK
+
+      workspace_id                 uuid               NOT NULL
+
+      team_id , team_name          text               NOT NULL                 The Slack
+                                                                               workspace
+
+      bot_user_id                  text               NOT NULL
+
+      bot_token_ciphertext ,       bytea              NOT NULL                 Envelope
+      bot_token_nonce ,                                                        encryption, as in
+      bot_token_wrapped_dek                                                    Conventions
+
+      kek_id                       text               NOT NULL
+
+      scopes                       text[]             NOT NULL                 Granted OAuth
+                                                                               scopes
+
+      installed_by ,               uuid ,             NOT NULL
+      installed_at                 timestamptz
+
+      revoked_at                   timestamptz                                 Set on uninstall
+                                                                               or token revoke
+
+                                                      unique                   One active Slack
+                                                      (workspace_id)           install per
+                                                      WHERE revoked_at         workspace
+                                                      IS NULL
+
+
+   slack_user_links
+
+
+     Field                  Type            Constraints                  Notes
+
+      id                    uuid            PK
+
+
+
+
+                                                                                            Page 8 of 14
+S3 Approvals
+
+
+
+
+     Field                 Type             Constraints                 Notes
+
+      workspace_id          uuid            NOT NULL
+
+      user_id               uuid            NOT NULL                    Vetoflux user
+
+      team_id ,             text            NOT NULL
+      slack_user_id
+
+      link_method           text            NOT NULL, CHECK in          Matched by verified
+                                            ( email_match , manual )    email through Slack's
+                                                                        API, or confirmed by
+                                                                        the user
+
+      linked_at             timestamptz     NOT NULL
+
+                                            unique (workspace_id,
+                                            slack_user_id) ; unique
+                                            (workspace_id,
+                                            user_id)
+
+
+  A click from a Slack user with no link, or whose linked user lacks the role, is rejected with
+  an ephemeral "you can't approve this" message, and the attempt is recorded in
+   approval_events .
+
+   slack_oauth_states : id , workspace_id , user_id , state_hash bytea UNIQUE ,
+   expires_at (10 minutes), created_at . Hard-deleted after use or expiry.
+
+
+
+  Tables: outbox and scheduled jobs
+  A decision is saved, signalled and published in one ordered sequence, so S1, the ledger
+  and the database always agree on the outcome.
+
+   outbox_events : same columns and relay as S4's outbox (see the S4 tab), carrying
+   vf.approvals.v1 events.
+
+  What happens on a click (B3 and B4)
+
+     1. Verify Slack's signature and timestamp, and claim the nonce:v1:slack:<id> key with
+          SET NX . A replayed request stops here.
+     2. Acknowledge Slack at once (an empty 200 response), then continue the remaining
+         steps without making Slack wait.
+     3. In one Postgres transaction:
+
+
+
+                                                                                           Page 9 of 14
+S3 Approvals
+
+
+
+
+               a. Resolve the clicker through slack_user_links and check their role.
+               b. Insert the vote (the unique constraint drops a repeat).
+               c. If the votes now decide the approval, run the conditional update on approvals .
+               d. Insert the approval_events row and the outbox_events row.
+     4. After commit, write Redis apr:v1:{ws}:<id> and publish apr:v1:done to wake S1.
+     5. Update the Slack card to "Approved by Priya at 14:02".
+
+  If step 4 fails, S1 still learns the outcome by polling the key; a retry job rewrites it from
+  Postgres. The database is the truth, and Redis is only the signal.
+
+  Scheduled jobs (pg-boss, which keeps its own tables in a pgboss schema in the same
+  database)
+
+
+     Job                       Schedule              Does
+
+      post-card                Queued at             Posts the Slack card; retries with backoff on
+                               creation              Slack errors
+
+      expire-                  Every minute          Moves pending past expires_at to expired ,
+     approvals                                       with event and signal
+
+      send-reminders           Every 5 minutes       Re-pings the group for approvals due a reminder
+
+      relay-outbox             Continuous            Sends outbox_events to Kafka
+
+      cleanup                  Nightly               Retention below
+
+
+  Jobs survive restarts because their state is in Postgres, not in timers in memory.
+
+
+  ER diagram
+   approvals is the hub; groups decide who votes, and Slack tables connect clicks to
+  people. IDs from S4 ( agent_id , user_id ) are plain columns, with no foreign key across
+  databases.
+
+     erDiagram
+         approver_groups ||--o{ approvals : "routes"
+               approver_groups ||--o{ approver_group_members : "has"
+               approvals ||--o{ approval_votes : "receives"
+               approvals ||--o{ approval_events : "history"
+               slack_installations ||--o{ slack_user_links : "links users of"
+
+
+
+
+                                                                                                     Page 10 of 14
+S3 Approvals
+
+
+
+
+               approvals {
+                   uuid id PK
+                   uuid workspace_id
+                   uuid request_id UK
+                   uuid agent_id
+                   text tool_name
+                   jsonb args_redacted
+                   uuid group_id FK
+                   smallint required_approvals
+                   text status
+                   timestamptz expires_at
+                   timestamptz decided_at
+               }
+               approval_votes {
+                   uuid id PK
+                   uuid approval_id FK
+                   uuid user_id
+                   text vote
+                   text channel
+               }
+               approval_events {
+                   uuid id PK
+                   uuid approval_id FK
+                   text from_status
+                   text to_status
+                   uuid actor_user_id
+               }
+               approver_groups {
+                   uuid id PK
+                   uuid workspace_id
+                   text route_key UK
+                   text slack_channel_id
+                   smallint required_approvals
+               }
+               approver_group_members {
+                   uuid id PK
+                   uuid group_id FK
+                   uuid user_id
+               }
+               slack_installations {
+                   uuid id PK
+                   uuid workspace_id
+
+
+
+                                                 Page 11 of 14
+S3 Approvals
+
+
+
+
+                   text team_id
+                   bytea bot_token_ciphertext
+                   timestamptz revoked_at
+               }
+               slack_user_links {
+                   uuid id PK
+                   uuid workspace_id
+                   uuid user_id
+                   text slack_user_id
+               }
+               slack_oauth_states {
+                   uuid id PK
+                   bytea state_hash UK
+                   timestamptz expires_at
+               }
+               outbox_events {
+                   uuid id PK
+                   uuid workspace_id
+                   text topic
+                   timestamptz published_at
+               }
+
+
+   slack_user_links joins to slack_installations by (workspace_id, team_id) ;
+   slack_oauth_states and outbox_events stand alone.
+
+
+
+  Indexes, row-level security and retention
+  The same rules as S4 apply: every index serves an access pattern above, every tenant
+  table has row-level security, and system jobs use their own login.
+
+
+     Table                            Index                            Serves
+
+      approvals                       unique (workspace_id,            B1 idempotency
+                                      request_id)
+
+      approvals                        (workspace_id, status,          B7 pending list and
+                                      created_at DESC)                 history
+
+      approvals                        (expires_at) WHERE status =     B5
+                                      'pending'
+
+
+
+
+                                                                                             Page 12 of 14
+S3 Approvals
+
+
+
+
+     Table                       Index                                 Serves
+
+      approvals                  (last_reminded_at) WHERE              B6
+                                 status = 'pending'
+
+      approval_votes             unique (approval_id, user_id)         B3
+
+      approval_events            (approval_id, created_at)             B7 history
+
+      approver_groups            unique (workspace_id,                 B1 route lookup
+                                 route_key) WHERE not archived
+
+      approver_group_members     unique (group_id, user_id) ;          B3 membership check
+                                 (workspace_id, user_id)
+
+      slack_installations        unique (workspace_id) WHERE           B2; webhook routing by
+                                 not revoked; (team_id)                Slack team
+
+      slack_user_links           unique (workspace_id,                 B3
+                                 slack_user_id) ; unique
+                                 (workspace_id, user_id)
+
+      slack_oauth_states         unique state_hash                     B9
+
+      outbox_events              (created_at) WHERE                    Relay
+                                 published_at IS NULL
+
+
+  Parents referenced by composite foreign keys ( approvals , approver_groups ) also carry
+   UNIQUE (workspace_id, id) .
+
+  Row-level security: tenant_isolation on every table. Incoming Slack webhooks do not
+  carry a Vetoflux workspace, so S3 first finds it from the Slack team_id through a
+  SECURITY DEFINER function that returns only the workspace_id . Everything after that
+  runs with app.workspace_id set. The jobs ( expire-approvals , send-reminders ,
+   relay-outbox ) run as s3_system , whose policies cover approvals , approval_events
+  and outbox_events across workspaces.
+
+  Retention
+
+
+     Data                                         Rule
+
+      approvals , approval_votes ,                1 year, then deleted (the audit ledger keeps
+      approval_events                             the permanent record)
+
+
+
+
+                                                                                          Page 13 of 14
+S3 Approvals
+
+
+
+
+     Data                                            Rule
+
+      slack_oauth_states                             Deleted after use or 10 minutes
+
+      outbox_events                                  Deleted 7 days after sending
+
+      slack_installations                            Revoked rows deleted after 30 days, with
+                                                     their encrypted token
+
+     pg-boss job rows                                Completed jobs kept 7 days
+
+
+
+
+  Open questions
+         Cross-tab fix: S3 checks the clicker's role from the S4 config bundle in Redis, but the
+         S1 Redis tab gives s3_approvals no read access to cfg:* . Add read access, or have
+         S3 ask S4's API (cached 60 s)? Decided 20 Nov 2026: give s3_approvals read-only
+         access to cfg:*, so a role change applies within the same ~5 seconds as everything
+         else and a Slack click is checked well inside Slack's 3-second limit.
+         Is 24 hours the right default for an approval to stay open, given that S1 stops waiting
+         after 2 minutes? Decided: keep 24 hours as the default and let each group set 5
+         minutes to 7 days; the agent retries within 15 minutes of the decision.
+         Should the retry-with-ticket path (approve later, agent retries within 15 minutes) be in
+         v1 or P1? Decided: v1.
+         Should the person whose action triggered the call (for example, the support agent
+         using the bot) be barred from approving it themselves? Decided: not in v1. Vetoflux
+         does not know who the end user is; a later optional x-vetoflux-user header can link a
+         call to a member and bar self-approval.
+
+
+
+
+                                                                                            Page 14 of 14
+

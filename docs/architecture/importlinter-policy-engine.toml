@@ -1,0 +1,27 @@
+# Paste into apps/policy-engine/pyproject.toml (S6: same, with root_package = "insights").
+# Run: uv run lint-imports
+
+[tool.importlinter]
+root_package = "policy_engine"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Clean Architecture layers"
+type = "layers"
+layers = [
+    "policy_engine.main",
+    "policy_engine.adapters",
+    "policy_engine.application",
+    "policy_engine.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Inbound and outbound adapters stay apart"
+type = "independence"
+modules = ["policy_engine.adapters.inbound", "policy_engine.adapters.outbound"]
+
+[[tool.importlinter.contracts]]
+name = "Use cases and domain stay framework-free"
+type = "forbidden"
+source_modules = ["policy_engine.domain", "policy_engine.application"]
+forbidden_modules = ["grpc", "redis", "onnxruntime", "fastapi", "sqlalchemy", "clickhouse_connect", "procrastinate", "pydantic"]

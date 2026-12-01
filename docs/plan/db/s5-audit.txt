@@ -1,0 +1,939 @@
+S5 Audit
+
+
+
+
+  S5 Audit Ledger — Postgres vf_audit + object
+  storage
+  S5 turns the event stream into a per-workspace ledger that cannot be quietly changed:
+  rows are only ever added, each row is linked to the one before it by a hash, and a signed
+  checkpoint of the chain is stored outside the database every day.
+
+
+  Access patterns
+  S5 is write-heavy and strictly ordered on the way in, and read rarely but thoroughly on the
+  way out.
+
+
+    #      Operation         Caller        R/W   Frequency        Target            Shapes
+
+    L1     Append events     Kafka         W     Every            2,000             audit_chains row
+           to a              consumer            decision,        events/s total;   lock, audit_events
+           workspace's                           approval, tool   under 2 s         insert,
+           chain                                 and config       behind Kafka      consumer_offsets
+                                                 event                              update in one
+                                                                                    transaction
+
+    L2     Drop duplicate    L1            R/W   Every event      Within L1         audit_dedupe primary
+           events                                                                   key on event_id
+
+    L3     Write the daily   Job           W     Daily per        Under 1 min       audit_checkpoints +
+           signed                                active           per               object storage
+           checkpoint                            workspace        workspace
+
+    L4     Verify a          Dashboard     R     On demand +      1 million rows    Ordered scan by
+           workspace's       button,             nightly          in under 60 s     (workspace_id, seq)
+           chain             nightly job
+
+    L5     Browse the        Dashboard     R     Medium           < 300 ms per      (workspace_id,
+           audit log with    via S4                               page              recorded_at) ,
+           filters (time,                                                           (workspace_id,
+           agent, tool,                                                             agent_id,
+           outcome)                                                                 recorded_at)
+
+    L6     Show              Dashboard     R     Medium           < 100 ms          (workspace_id,
+           everything        via S4                                                 request_id)
+           about one agent
+           call
+
+    L7     Export a time     Dashboard,    R     Rare             Minutes           export_jobs + object
+           range to a file   async                                                  storage
+
+
+
+
+                                                                                                      Page 1 of 18
+S5 Audit
+
+
+
+
+    #        Operation        Caller       R/W    Frequency     Target        Shapes
+
+    L8       Hold, then       L1 failure   R/W    Rare          —              held_events
+             replay, events   path
+             that cannot be
+             chained
+
+
+
+
+  Entities
+   vf_audit has 9 tables. Only two hold the ledger itself ( audit_events and
+   audit_checkpoints ); the rest keep the writer correct and the checks reproducible.
+
+
+     Table                     Role                           Kind                     Tenant-
+                                                                                       owned
+
+      audit_chains             One row per workspace: the     Mutable (head moves      Yes
+                               chain's current head           forward only)
+
+      audit_events             The ledger: one row per        Append-only,             Yes
+                               recorded event                 partitioned by month
+
+      audit_dedupe             Event IDs already chained,     Append-only, purged      Yes
+                               for 35 days
+
+      audit_checkpoints        Daily signed snapshot of       Append-only              Yes
+                               each chain head
+
+      signing_keys             Public keys used to sign       Append-only (retired,    No (global)
+                               checkpoints                    never removed)
+
+      consumer_offsets         Next Kafka offset per          Mutable                  No
+                               partition, saved with each                              (system)
+                               write
+
+      held_events              Events parked when a           Insert, then delete      Yes
+                               workspace's chain is halted    after replay
+
+      verification_runs        Result of every integrity      Append-only              Yes
+                               check
+
+      export_jobs              Requested exports and          Mutable until finished   Yes
+                               where their files are
+
+
+
+
+                                                                                              Page 2 of 18
+S5 Audit
+
+
+
+
+  What S5 records: every event from vf.decisions.v1 , vf.approvals.v1 , vf.tool-
+  changes.v1 and vf.config-changes.v1 , on one chain per workspace in the order S5
+  receives them. Usage and alert events are not audit records and are not chained.
+
+
+  The hash chain
+  Each row's entry_hash is a SHA-256 over a fixed byte layout. Anyone with the rows and
+  this spec can recompute the chain in any language and get the same result.
+
+     \text{entry\_hash}_n = \text{SHA256}\big(\text{tag} \,\|\,
+     \text{workspace\_id} \,\|\, n \,\|\, \text{recorded\_at}_n \,\|\,
+     \text{prev\_hash}_n \,\|\, \text{payload\_hash}_n\big), \quad
+     \text{prev\_hash}_n = \text{entry\_hash}_{n-1}
+
+
+
+     Order      Part             Bytes   Encoding
+
+     1           tag             12      ASCII vf-audit-v1\n ; changes if the layout ever
+                                         changes
+
+     2           workspace_id    16      UUID as raw bytes
+
+     3           seq (n)         8       Unsigned 64-bit, big-endian; starts at 1
+
+     4           recorded_at     8       Microseconds since 1970-01-01 UTC, signed 64-bit,
+                                         big-endian
+
+     5           prev_hash       32      Previous row's entry_hash
+
+     6           payload_hash    32      SHA-256 of payload (below)
+
+
+  Total input: 108 bytes, so hashing is fast and its cost does not depend on event size.
+
+  The payload is hashed as stored, not rebuilt. payload is the event's Protobuf bytes
+  produced with deterministic serialization, stored as-is in a bytea column. Verification
+  hashes those exact bytes. It never re-encodes them, because a different library version
+  could order bytes differently.
+
+  The first row of a workspace uses prev_hash = SHA256("vf-audit-genesis" ‖
+  workspace_id) , so no two workspaces' chains can be confused.
+
+  What this catches:
+
+           an edited row (its hash changes)
+
+
+
+                                                                                             Page 3 of 18
+S5 Audit
+
+
+
+
+           a deleted row (a gap in seq , and the next row's prev_hash no longer matches)
+           an inserted or reordered row ( seq and prev_hash disagree)
+           a fully recomputed chain (it no longer matches the signed checkpoints stored outside
+           the database)
+
+  Test vectors with known inputs and hashes are committed to the repo and run in the
+  TypeScript writer, the verifier, and a small standalone checker customers can run
+  themselves.
+
+
+  Tables: chain heads, audit events, de-duplication
+   audit_chains (one row per workspace)
+
+
+     Field                       Type            Constraints              Notes
+
+      workspace_id                uuid           PK                       Created with the
+                                                                          workspace's first
+                                                                          event
+
+      last_seq                    bigint         NOT NULL DEFAULT 0,
+                                                 ≥0
+
+      last_hash                   bytea          NOT NULL, 32 bytes       The genesis hash
+                                                                          until the first event
+
+      last_recorded_at            timestamptz
+
+      status                      text           NOT NULL DEFAULT
+                                                  active , CHECK in
+                                                 ( active , halted )
+
+      halted_reason               text                                    Set when an event
+                                                                          cannot be chained
+
+      last_checkpoint_seq         bigint         NOT NULL DEFAULT 0
+
+      created_at ,               standard
+      updated_at
+
+
+  A trigger allows last_seq only to increase, and only by the number of rows inserted in
+  the same transaction.
+
+   audit_events (append-only, partitioned by month on recorded_at )
+
+
+
+                                                                                              Page 4 of 18
+S5 Audit
+
+
+
+
+     Field                 Type          Constraints          Notes
+
+      workspace_id         uuid          NOT NULL
+
+      seq                  bigint        NOT NULL, ≥ 1        Position in the chain
+
+      recorded_at          timestamptz   NOT NULL             When S5 chained it;
+                                                              part of the hash
+
+      event_id             uuid          NOT NULL             From the envelope
+
+      event_type           text          NOT NULL             decision.recorded ,
+                                                              approval.approved …
+
+      schema_version       integer       NOT NULL
+
+      source_topic ,       text ,        NOT NULL             Where it came from in
+      source_partition ,   integer ,                          Kafka
+      source_offset        bigint
+
+      occurred_at          timestamptz   NOT NULL             From the envelope
+
+      actor_type           text          NOT NULL, CHECK in
+                                         ( agent , user ,
+                                          system )
+
+      actor_id             uuid                               Agent or user ID
+
+      request_id           uuid                               For decision and
+                                                              approval events
+
+      agent_id             uuid
+
+      tool_name            text
+
+      outcome              text                               forwarded , blocked ,
+                                                              approved …
+
+      rule_key             text                               The deciding rule
+
+      summary              text          NOT NULL, ≤ 500      Readable line for the
+                                         chars                audit view;
+                                                              placeholders only
+
+      payload              bytea         NOT NULL, ≤ 64 KB    The event exactly as
+                                                              received (deterministic
+                                                              Protobuf)
+
+
+
+                                                                                    Page 5 of 18
+S5 Audit
+
+
+
+
+     Field                       Type            Constraints             Notes
+
+      payload_hash               bytea           NOT NULL, 32 bytes
+
+      prev_hash                  bytea           NOT NULL, 32 bytes
+
+      entry_hash                 bytea           NOT NULL, 32 bytes
+
+      retention_class            text            NOT NULL, CHECK in      The workspace's class
+                                                 (30d, 1y, 3y, 7y)       when the row was
+                                                                         chained; the list-
+                                                                         partition key above the
+                                                                         monthly partitions. Not
+                                                                         part of the hash (added
+                                                                         20 Nov 2026)
+
+                                                 PK (workspace_id,       Postgres requires the
+                                                 seq, recorded_at,       partition column in the
+                                                 retention_class)        key
+
+
+  The columns between actor_type and summary are copied out of the payload so the
+  dashboard can filter without decoding. They are not part of the hash; the payload they
+  came from is. Verification also checks that they still match the payload.
+
+   (workspace_id, seq) is unique by construction, because only the chain writer assigns
+   seq while holding the chain row's lock. The primary key includes recorded_at only
+  because partitioned tables require it.
+
+   audit_dedupe
+
+
+     Field              Type             Constraints   Notes
+
+      event_id          uuid             PK
+
+      workspace_id      uuid             NOT NULL
+
+      seq               bigint           NOT NULL      Where it was chained
+
+      recorded_at       timestamptz      NOT NULL      Rows older than 35 days are deleted
+
+
+  A partitioned table cannot enforce a unique event_id across all its months, so this small
+  table does. Kafka keeps events at most 30 days, so a duplicate can never arrive after 35.
+
+
+
+
+                                                                                             Page 6 of 18
+S5 Audit
+
+
+
+
+  Checkpoints, signing keys and object storage
+  Once a day S5 writes down each chain's head, signs it, and stores it in a bucket where
+  nobody, including Vetoflux, can change or delete it. Checkpoints also chain to each other,
+  so a missing day is visible too.
+
+   audit_checkpoints (append-only)
+
+
+     Field                      Type            Constraints              Notes
+
+      id                         uuid           PK
+
+      workspace_id               uuid           NOT NULL
+
+      checkpoint_no              bigint         NOT NULL, ≥ 1            1, 2, 3 … per
+                                                                         workspace
+
+      seq_from , seq_to          bigint         NOT NULL, seq_from       Range covered
+                                                ≤ seq_to                 since the previous
+                                                                         checkpoint
+
+      head_hash                  bytea          NOT NULL, 32 bytes        entry_hash at
+                                                                          seq_to
+
+      event_count                bigint         NOT NULL                 Equals seq_to −
+                                                                         seq_from + 1
+
+      period_start ,             timestamptz    NOT NULL
+      period_end
+
+      prev_checkpoint_sha256     bytea          32 bytes                 SHA-256 of the
+                                                                         previous
+                                                                         checkpoint file;
+                                                                         null for the first
+
+      body                       bytea          NOT NULL                 The exact signed
+                                                                         bytes: canonical
+                                                                         JSON (RFC 8785)
+
+      signature                  bytea          NOT NULL                 ECDSA P-256 over
+                                                                         body , made by
+                                                                         KMS
+
+      signing_key_id             text           NOT NULL, FK →
+                                                 signing_keys
+
+
+
+
+                                                                                          Page 7 of 18
+S5 Audit
+
+
+
+
+     Field                          Type            Constraints                Notes
+
+      object_key ,                  text            NOT NULL                   Where the copy
+      object_version_id                                                        lives in the bucket
+
+      object_sha256                 bytea           NOT NULL, 32 bytes         Of the stored file,
+                                                                               checked on every
+                                                                               verification
+
+      retain_until                  timestamptz     NOT NULL                   Object lock date
+
+      created_at                    standard
+
+                                                    unique
+                                                    (workspace_id,
+                                                    checkpoint_no) ;
+                                                    unique
+                                                    (workspace_id,
+                                                    seq_to)
+
+
+  A workspace with no new events that day gets no checkpoint; the next one simply covers
+  a longer range.
+
+   signing_keys (global)
+
+
+     Field            Type            Constraints                      Notes
+
+      key_id          text            PK                               vf-audit-2026-01
+
+      algorithm       text            NOT NULL, CHECK in
+                                      ( ECDSA_P256_SHA256 )
+
+      public_key      bytea           NOT NULL                         DER-encoded, published
+                                                                       so customers can check
+                                                                       signatures offline
+
+      kms_key_ref     text            NOT NULL                         The KMS key that holds
+                                                                       the private half
+
+      active_from     timestamptz     NOT NULL
+
+      retired_at      timestamptz                                      Old keys stay, so old
+                                                                       checkpoints remain
+                                                                       checkable
+
+
+
+
+                                                                                               Page 8 of 18
+S5 Audit
+
+
+
+
+  The private key never leaves KMS: S5 sends body to KMS and receives the signature.
+
+  Bucket layout
+
+
+   Bucket          Path                                           Contents                      Protection
+
+    vf-audit-      <workspace_id>/<yyyy>/<mm>/<dd>/checkpoint-    { "body": …, "signature":     Object lock, compliance
+   checkpoints     <checkpoint_no, 10 digits>.json                "<base64>",                   mode, until retain_until
+                                                                  "signing_key_id": … }         (ledger retention + 1 year)
+
+    vf-audit-      <workspace_id>/<export_id>/events.jsonl.zst    An export and its checksum    Lifecycle rule deletes after
+   exports         + manifest.json                                                              30 days
+
+
+
+  Checkpoint body fields: format ( vf-checkpoint-v1 ), workspace_id , checkpoint_no ,
+   seq_from , seq_to , head_hash (hex), event_count , period_start , period_end ,
+   prev_checkpoint_sha256 (hex), created_at .
+
+
+
+  Tables: offsets, held events, verification runs, exports
+   consumer_offsets (system)
+
+
+     Field                             Type                 Constraints           Notes
+
+      consumer_group , topic ,          text , text ,       PK together
+      partition                         integer
+
+      next_offset                       bigint              NOT NULL, ≥           Updated in the same
+                                                            0                     transaction as the rows it
+                                                                                  covers
+
+      updated_at                       standard
+
+
+  On startup S5 seeks each partition to next_offset from this table, not to Kafka's own
+  committed offset, so the database and the read position can never disagree.
+
+   held_events
+
+
+     Field                              Type                     Constraints                   Notes
+
+      workspace_id                      uuid                     NOT NULL
+
+      hold_seq                          bigint                   NOT NULL                      Arrival order within
+                                                                                               the workspace
+
+
+
+
+                                                                                                                     Page 9 of 18
+S5 Audit
+
+
+
+
+     Field                     Type                Constraints           Notes
+
+      event_id                  uuid               NOT NULL
+
+      source_topic ,            text ,             NOT NULL
+      source_partition ,        integer ,
+      source_offset             bigint
+
+      raw_message               bytea              NOT NULL              The Kafka message
+                                                                         exactly as received
+
+      reason                    text               NOT NULL              Why the first one
+                                                                         could not be
+                                                                         chained; later ones
+                                                                         say "chain halted"
+
+      received_at               timestamptz        NOT NULL
+
+                                                   PK (workspace_id,
+                                                   hold_seq)
+
+
+  After a fix, a replay command chains the held events in hold_seq order, deletes them,
+  and sets the chain back to active .
+
+   verification_runs (append-only)
+
+
+     Field                   Type             Constraints                        Notes
+
+      id                      uuid            PK
+
+      workspace_id            uuid            NOT NULL
+
+      triggered_by            text            NOT NULL, CHECK in
+                                              ( schedule , user , export )
+
+      triggered_by_user_id    uuid
+
+      seq_from , seq_to       bigint          NOT NULL
+
+      checkpoints_checked     integer         NOT NULL
+
+
+
+
+                                                                                         Page 10 of 18
+S5 Audit
+
+
+
+
+     Field                    Type             Constraints                      Notes
+
+      result                  text             NOT NULL, CHECK in ( ok ,
+                                               hash_mismatch , gap ,
+                                               checkpoint_mismatch ,
+                                               signature_invalid ,
+                                               object_mismatch , error )
+
+      first_bad_seq           bigint                                            Where the
+                                                                                chain first
+                                                                                breaks
+
+      detail                  text             ≤ 2,000 chars
+
+      started_at ,            timestamptz
+      finished_at
+
+
+   export_jobs
+
+
+     Field                    Type              Constraints                Notes
+
+      id                      uuid              PK
+
+      workspace_id            uuid              NOT NULL
+
+      requested_by            uuid              NOT NULL
+
+      range_from , range_to   timestamptz       NOT NULL
+
+      filters                 jsonb                                        Agent, tool,
+                                                                           outcome
+
+      status                  text              NOT NULL, CHECK in
+                                                ( queued , running ,
+                                                 done , failed )
+
+      verification_run_id     uuid              FK →                       Every export is
+                                                 verification_runs         verified first, and
+                                                                           the result goes in
+                                                                           the manifest
+
+      object_key ,            text , bytea ,
+      object_sha256 ,         bigint
+      row_count
+
+
+
+
+                                                                                          Page 11 of 18
+S5 Audit
+
+
+
+
+     Field                         Type              Constraints                Notes
+
+      created_at ,                 timestamptz                                  Download link
+      finished_at ,                                                             valid until
+      expires_at                                                                 expires_at
+
+
+
+
+  Write path and verification
+  The writer makes every batch all-or-nothing, so a crash at any point leaves the chain either
+  before the batch or after it, never in between.
+
+  Write path (per batch polled from one Kafka partition)
+
+     1. Poll up to 500 messages; group them by workspace, keeping their order.
+     2. Begin one Postgres transaction.
+     3. For each workspace in the batch:
+           a. SELECT … FROM audit_chains WHERE workspace_id = $1 FOR UPDATE (create
+             the row with the genesis hash if new).
+           b. If its status is halted , append its events to held_events and skip to the next
+              workspace.
+           c. For each event: if its event_id is already in audit_dedupe , it is a duplicate, so
+             skip it. Otherwise decode and validate the envelope; if invalid, halt the chain with
+             a reason and hold this event and the rest.
+           d. Set seq = last_seq + 1 and recorded_at = now() (truncated to
+             microseconds), compute payload_hash , prev_hash and entry_hash , and insert
+             into audit_events and audit_dedupe together. Held events are never added to
+             audit_dedupe , so a replay can still chain them.
+           e. Update audit_chains with the new last_seq , last_hash and
+             last_recorded_at .
+     4. Update consumer_offsets.next_offset for the partition to the last offset + 1.
+     5. Commit. Then commit the same offset to Kafka as well (for monitoring only).
+
+  One writer instance owns each partition, and every workspace maps to one partition, so a
+  chain row lock is never contended in normal running. It is still taken, as a guard against a
+  misconfigured second writer.
+
+
+
+
+                                                                                              Page 12 of 18
+S5 Audit
+
+
+
+
+  Checkpoint job (daily, 00:10 UTC): for each workspace with last_seq >
+  last_checkpoint_seq , build the body , sign it through KMS, upload it to the checkpoint
+  bucket with its object lock date, insert audit_checkpoints , and update
+   last_checkpoint_seq . The upload comes before the insert: a crash in between leaves an
+  extra locked file, which is harmless, rather than a database row pointing at a missing file.
+
+  Verification
+
+     1. Pick the starting point: the oldest checkpoint still within retention (or genesis), and
+           confirm that its file in the bucket matches object_sha256 and its signature checks
+           against signing_keys .
+     2. Read rows in seq order from there, recomputing payload_hash and entry_hash
+        and checking that each prev_hash equals the previous row's entry_hash . Any jump
+           in seq is a gap .
+     3. At each checkpoint's seq_to , the recomputed hash must equal head_hash , and that
+        checkpoint's prev_checkpoint_sha256 must equal the previous file's hash.
+     4. Check that the copied filter columns match a decode of the payload.
+     5. Record the result in verification_runs with the first bad seq , if any. The
+           dashboard shows "Verified 14,892 events across 31 checkpoints" or exactly where it
+           breaks.
+
+  Verification reads with the s5_reader login, which cannot write, so checking the ledger
+  can never change it.
+
+
+  ER diagram
+  Each workspace has one chain head, many events and many checkpoints; checkpoints are
+  signed by keys in signing_keys . Links between events are hashes, not foreign keys.
+
+     erDiagram
+         audit_chains ||--o{ audit_events : "heads"
+             audit_chains ||--o{ audit_checkpoints : "snapshotted by"
+             audit_chains ||--o{ held_events : "parks when halted"
+             audit_chains ||--o{ verification_runs : "checked by"
+             audit_events ||--|| audit_dedupe : "guarded by"
+             signing_keys ||--o{ audit_checkpoints : "signs"
+             verification_runs |o--o{ export_jobs : "verifies"
+             audit_chains ||--o{ export_jobs : "exported by"
+
+             audit_chains {
+
+
+
+                                                                                           Page 13 of 18
+S5 Audit
+
+
+
+
+               uuid workspace_id PK
+               bigint last_seq
+               bytea last_hash
+               text status
+               bigint last_checkpoint_seq
+           }
+           audit_events {
+               uuid workspace_id PK
+               bigint seq PK
+               timestamptz recorded_at PK
+               text retention_class PK
+               uuid event_id
+               text event_type
+               bytea payload
+               bytea prev_hash
+               bytea entry_hash
+           }
+           audit_dedupe {
+               uuid event_id PK
+               uuid workspace_id
+               bigint seq
+           }
+           audit_checkpoints {
+               uuid id PK
+               uuid workspace_id
+               bigint checkpoint_no
+               bigint seq_to
+               bytea head_hash
+               bytea signature
+               text signing_key_id FK
+               text object_key
+           }
+           signing_keys {
+               text key_id PK
+               text algorithm
+               bytea public_key
+           }
+           held_events {
+               uuid workspace_id PK
+               bigint hold_seq PK
+               uuid event_id
+               bytea raw_message
+           }
+
+
+
+                                            Page 14 of 18
+S5 Audit
+
+
+
+
+           verification_runs {
+               uuid id PK
+               uuid workspace_id
+               text result
+               bigint first_bad_seq
+           }
+           export_jobs {
+               uuid id PK
+               uuid workspace_id
+               text status
+               uuid verification_run_id FK
+           }
+           consumer_offsets {
+               text consumer_group PK
+               text topic PK
+               integer partition PK
+               bigint next_offset
+           }
+
+
+   consumer_offsets stands alone: it tracks Kafka partitions, not workspaces.
+
+
+
+  Partitioning, indexes, permissions and retention
+  Partitioning: audit_events is range-partitioned by month on recorded_at
+  ( audit_events_2026_11 and so on). A job creates the next three months ahead of time.
+  Monthly partitions keep indexes small and let old data be removed by dropping a whole
+  partition instead of deleting millions of rows.
+
+  Indexes (created on the partitioned table, so every month gets them)
+
+
+     Table                   Index                                  Serves
+
+      audit_events           PK (workspace_id, seq, recorded_at,    L4 ordered verification
+                             retention_class)                       scan
+
+      audit_events           (workspace_id, recorded_at DESC)       L5 newest first
+
+      audit_events           (workspace_id, agent_id, recorded_at   L5 filter by agent
+                             DESC)
+
+      audit_events           (workspace_id, request_id) WHERE       L6
+                             request_id IS NOT NULL
+
+
+
+
+                                                                                         Page 15 of 18
+S5 Audit
+
+
+
+
+     Table                 Index                                      Serves
+
+      audit_events          (workspace_id, event_type,                L5 filter by kind
+                           recorded_at DESC)
+
+      audit_dedupe         PK event_id ; (recorded_at)                L2; purge
+
+      audit_checkpoints    unique (workspace_id,                      L3, L4
+                           checkpoint_no) ; unique (workspace_id,
+                           seq_to)
+
+      held_events          PK (workspace_id, hold_seq)                L8
+
+      verification_runs     (workspace_id, started_at DESC)           Dashboard history
+
+      export_jobs           (workspace_id, created_at DESC) ;         L7
+                            (status) WHERE queued
+
+
+  Permissions
+
+
+     Login           Can                                  Cannot
+
+      s5_writer      INSERT into audit_events ,           UPDATE or DELETE on
+                      audit_dedupe ,                      audit_events ,
+                      audit_checkpoints , held_events ,   audit_checkpoints ,
+                      verification_runs ; UPDATE          verification_runs
+                      audit_chains , consumer_offsets ,
+                      export_jobs ; DELETE
+                     held_events
+
+      s5_reader      SELECT on every table, with row-     Any write
+                     level security per workspace
+
+      s5_migrator    Owns the tables; creates and drops   Used only by the migration and
+                     partitions                           partition jobs
+
+
+  A trigger on audit_events and audit_checkpoints raises an error on any UPDATE or
+  DELETE, whoever runs it. Removing data is possible only by dropping a whole partition,
+  which only the migrator can do.
+
+  Retention
+
+
+
+
+                                                                                           Page 16 of 18
+S5 Audit
+
+
+
+
+     Data                               Rule
+
+      audit_events                      A month's partition is dropped once every
+                                        workspace in it is past its retention (default 1 year).
+                                        Before dropping, the job checks that a checkpoint
+                                        exists at or after the partition's last row for each
+                                        workspace, so verification can start from that
+                                        checkpoint
+
+      audit_checkpoints and files       Kept 1 year longer than the events they cover; files
+                                        are protected by object lock
+
+      audit_dedupe                      Deleted after 35 days
+
+      verification_runs                 Kept as long as the ledger
+
+      export_jobs and files             Files deleted after 30 days; rows after 1 year
+
+
+  Rough size: 1–2 KB per event including indexes, so 10 million events a month is about 15 GB
+  a month.
+
+
+
+  Open questions
+           Should checkpoints also be sent to the customer (a webhook or their own bucket), so
+           they hold a copy Vetoflux cannot touch at all? Decided 20 Nov 2026: in v1 every export
+           bundle carries the signed checkpoint files for its range, the public signing key and the
+           standalone checker, so a customer can verify offline without trusting Vetoflux.
+           Pushing checkpoints to a customer webhook or bucket is P1.
+           Daily checkpoints leave up to 24 hours unprotected against a full chain rewrite. Is
+           hourly worth it for high-volume workspaces? Decided: daily in v1 for every plan; hourly
+           checkpoints are an Enterprise option in P1 (the cost is one KMS signature per
+           workspace per hour).
+           Workspace retention is configurable from 30 days, but partitions are dropped only
+           when every workspace in them is past retention. Delete rows per workspace for short
+           retentions, or fix one retention per plan? Decided: fixed retention classes (30 days, 1
+           year, 3 years, 7 years). audit_events is list-partitioned by retention class, then by
+           month, so a whole partition drops on time and rows are never deleted one by one. The
+           plan sets which classes a workspace may choose (Starter 30 days, Team 1 year,
+
+
+
+
+                                                                                                  Page 17 of 18
+S5 Audit
+
+
+
+
+           Enterprise any). A class change applies to new events; older events keep the class
+           they were written with. Reads never return events older than the workspace's current
+           retention.
+           Should a halted chain also make S1 fail closed for that workspace's write tools ("no
+           record, no write"), or only alert? Decided: only alert in v1. Nothing is lost while a chain
+           is halted (events wait in held_events and are chained on replay), so stopping
+           customers' agents would cause an outage for no gain. Owners and admins get a
+           system alert, and the Audit page shows a "Recording paused" banner until the chain is
+           active again.
+           The clean-up of audit_dedupe needs DELETE, which s5_writer lacks. Run it as a
+           separate s5_maintenance login? Decided: yes. s5_maintenance can DELETE only
+           from audit_dedupe and expired export_jobs rows, and only the purge job uses it.
+
+
+
+
+                                                                                                 Page 18 of 18
+
