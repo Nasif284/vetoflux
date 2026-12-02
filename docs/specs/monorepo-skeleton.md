@@ -500,3 +500,11 @@ description, not committed.
 - **Q12:** top layer `insights.main_api | insights.main_ingester | insights.main_worker`
   (independent siblings: no composition root imports another).
 - **Insights deps approved:** the same pins as S2, in its own `uv.lock`.
+
+### Answers (2 Dec 2026, before step 10)
+- **Q4:** Python codegen waits for the S2 spec; `buf.gen.yaml` has TypeScript output only.
+- **§8 deps approved:** `@bufbuild/buf` 1.75.0 and `ts-proto` 2.23.11 (root dev),
+  `@bufbuild/protobuf` 2.17.0 (`packages/events`). `@bufbuild/buf`'s postinstall script is
+  denied (`allowBuilds: false` in `pnpm-workspace.yaml`): the CLI works without it.
+- **Deviation from §4.6:** `buf.yaml` lists only `packages/events/proto` today. buf rejects a
+  module with no `.proto` files, so `packages/proto/proto` joins with its first gRPC proto (S2).
