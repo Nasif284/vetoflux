@@ -478,3 +478,13 @@ description, not committed.
 20. **Logger value scanning:** add pattern redaction (`vf_live_…`, `sk-…`, PAN, Aadhaar) to the
     logger stub now, or leave it for the PII-in-logs work in week 4? Recommendation: week 4, with
     key-path redaction now.
+
+### Answers (2 Dec 2026, before step 6)
+- **Q1:** `packages/proto` (gRPC) and `packages/events` (Kafka) under one root `buf.yaml` v2.
+- **Q2:** (a) `EventEnvelope` only, without the `payload` oneof. **2b:** `trace_id` keeps 8;
+  `span_id` takes the next free number after the last envelope field. Nothing else moves.
+- **Q3:** ts-proto.
+- **Q6:** apps get no `test` script (TS) until their first use case; CI skips pytest for a
+  service with no `tests/*.py`. Packages with behaviour keep real tests.
+- **Q13:** Apache Kafka in KRaft mode (official `apache/kafka` image), not Redpanda. MinIO waits
+  for S5 in week 4. Redis OSS 7.2 and Postgres 16, exact tags pinned in step 11.

@@ -11,7 +11,7 @@ Source: docs/plan/timeline.md, Week 1, Day 1
 - [x] 3. errors: VetofluxError
 - [x] 4. config: fail-closed env loader
 - [x] 5. logger: pino with fixed redaction [DEP: pino]
-- [ ] 6. apps: S1, S3, S5 folders and depcruise [HRZ: apps/audit-ledger]
+- [x] 6. apps: S1, S3, S5 folders and depcruise [HRZ: apps/audit-ledger]
 - [ ] 7. apps: S4 and dashboard placeholders
 - [ ] 8. python: uv workspace and policy-engine skeleton [DEP] [HRZ: apps/policy-engine]
 - [ ] 9. python: insights skeleton
@@ -21,7 +21,7 @@ Source: docs/plan/timeline.md, Week 1, Day 1
 - [ ] 13. /review, then /ship-check, then PR
 
 Open questions that must be answered before their step (see spec §12):
-- Before step 6: Q1, Q2, Q3, Q6, Q13
+- Before step 6: Q1, Q2, Q3, Q6, Q13 (answered 2 Dec, recorded in spec §12 "Answers")
 
 Notes for the next session:
 - Read the morning journal in docs/learning/ before starting.
