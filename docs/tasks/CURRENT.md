@@ -16,7 +16,7 @@ Source: docs/plan/timeline.md, Week 1, Day 1
 - [x] 8. python: uv workspace and policy-engine skeleton [DEP] [HRZ: apps/policy-engine]
 - [x] 9. python: insights skeleton
 - [x] 10. contracts: buf workspace and first proto [DEP] [HRZ: *.proto]
-- [ ] 11. infra: local data stack
+- [x] 11. infra: local data stack
 - [ ] 12. ci: pull request workflow
 - [ ] 13. /review, then /ship-check, then PR
 
