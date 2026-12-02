@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+# Hand-written docs and the Claude Code kit keep their own formatting.
+docs/
+.claude/
+CLAUDE.md
+START-HERE.md

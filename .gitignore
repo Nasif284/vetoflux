@@ -15,8 +15,9 @@ coverage/
 .ruff_cache/
 *.tsbuildinfo
 
-# Generated code (regenerate with `pnpm buf generate`)
-packages/proto/gen/
+# Generated code (regenerate with `pnpm turbo run generate`)
+packages/*/gen/
+packages/errors/src/generated/
 
 # Secrets — never commit these
 .env

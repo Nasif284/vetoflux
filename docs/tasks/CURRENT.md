@@ -1,16 +1,27 @@
 # Current task
+Spec: docs/specs/monorepo-skeleton.md (approved 2 Dec 2026)
 Day 1 (Wed 2 Dec) · Monorepo skeleton, contracts and CI
-Spec: docs/specs/monorepo-skeleton.md (write it first with /plan-feature)
 Branch: chore/monorepo-skeleton
 Source: docs/plan/timeline.md, Week 1, Day 1
 
-- [ ] pnpm workspace + Turborepo: apps/ and packages/ folders per docs/architecture/service-layouts.md
-- [ ] packages/proto with buf.yaml, buf.gen.yaml; `pnpm buf generate` works
-- [ ] packages/config, errors, logger stubs (config validates env and fails closed)
-- [ ] docker-compose.yml: Postgres, Redis, Kafka, ClickHouse with health checks
-- [ ] `pnpm depcruise` and `uv run lint-imports` run and pass on the empty skeleton
-- [ ] GitHub Actions on pull requests: install, typecheck, lint, test, depcruise, gitleaks
-- [ ] /review, then /ship-check, then PR
+[HRZ] = touches a human-review zone · [DEP] = adds dependencies (approve before install)
+
+- [x] 1. repo: root toolchain [DEP]
+- [ ] 2. errors: catalog and generator [DEP: yaml]
+- [ ] 3. errors: VetofluxError
+- [ ] 4. config: fail-closed env loader
+- [ ] 5. logger: pino with fixed redaction [DEP: pino]
+- [ ] 6. apps: S1, S3, S5 folders and depcruise [HRZ: apps/audit-ledger]
+- [ ] 7. apps: S4 and dashboard placeholders
+- [ ] 8. python: uv workspace and policy-engine skeleton [DEP] [HRZ: apps/policy-engine]
+- [ ] 9. python: insights skeleton
+- [ ] 10. contracts: buf workspace and first proto [DEP] [HRZ: *.proto]
+- [ ] 11. infra: local data stack
+- [ ] 12. ci: pull request workflow
+- [ ] 13. /review, then /ship-check, then PR
+
+Open questions that must be answered before their step (see spec §12):
+- Before step 6: Q1, Q2, Q3, Q6, Q13
 
 Notes for the next session:
 - Read the morning journal in docs/learning/ before starting.
