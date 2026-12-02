@@ -13,7 +13,7 @@ Source: docs/plan/timeline.md, Week 1, Day 1
 - [x] 5. logger: pino with fixed redaction [DEP: pino]
 - [x] 6. apps: S1, S3, S5 folders and depcruise [HRZ: apps/audit-ledger]
 - [x] 7. apps: S4 and dashboard placeholders
-- [ ] 8. python: uv workspace and policy-engine skeleton [DEP] [HRZ: apps/policy-engine]
+- [x] 8. python: uv workspace and policy-engine skeleton [DEP] [HRZ: apps/policy-engine]
 - [ ] 9. python: insights skeleton
 - [ ] 10. contracts: buf workspace and first proto [DEP] [HRZ: *.proto]
 - [ ] 11. infra: local data stack
