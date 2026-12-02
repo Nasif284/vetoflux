@@ -508,3 +508,14 @@ description, not committed.
   denied (`allowBuilds: false` in `pnpm-workspace.yaml`): the CLI works without it.
 - **Deviation from §4.6:** `buf.yaml` lists only `packages/events/proto` today. buf rejects a
   module with no `.proto` files, so `packages/proto/proto` joins with its first gRPC proto (S2).
+
+### Answers (2 Dec 2026, before step 11)
+- **Q14:** the init script creates the four databases only (and revokes PUBLIC's default
+  CONNECT); logins and grants arrive with each service's first migration.
+- **Q15:** loosen the hooks so `.env.example` (exact name only) is allowed. Note: the
+  `Read(./.env.*)` deny rule in `.claude/settings.json` still blocks Claude from reading it;
+  the user adds the variable lines.
+- **Images (tag + sha256 digest):** postgres 16.16-alpine, redis 7.2.17-alpine, apache/kafka
+  4.4.0 (KRaft), clickhouse-server 26.8.52.10-alpine (26.8 LTS).
+- **Postgres host port:** `${POSTGRES_PORT:-5432}`, because a local Windows Postgres may already
+  hold 5432. A port default is not a credential.
