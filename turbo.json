@@ -8,6 +8,10 @@
       "inputs": ["catalog.yaml", "scripts/**"],
       "outputs": ["src/generated/**"]
     },
+    "@vetoflux/events#generate": {
+      "inputs": ["proto/**", "$TURBO_ROOT$/buf.yaml", "$TURBO_ROOT$/buf.gen.yaml"],
+      "outputs": ["gen/**"]
+    },
     "typecheck": {
       "dependsOn": ["^typecheck", "generate"]
     },

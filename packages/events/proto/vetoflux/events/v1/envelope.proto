@@ -1,0 +1,49 @@
+// Every event on every Kafka topic is wrapped in this envelope, so any consumer can identify,
+// de-duplicate and trace a message before it understands the payload.
+// Source: docs/plan/db/events.txt, "Envelope". Field numbers are permanent within v1: never
+// renumber, retype or rename a field, and put removed numbers and names in `reserved`.
+//
+// proto3 cannot mark a field as required. Fields documented "Required" below must be checked
+// by every consumer, and an event missing one is rejected rather than processed with defaults.
+syntax = "proto3";
+
+package vetoflux.events.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message EventEnvelope {
+  // Required. UUIDv7, unique per event; consumers drop duplicates by it.
+  string event_id = 1;
+  // Required. For example "decision.recorded" or "key.revoked" (listed per topic in events.txt).
+  string event_type = 2;
+  // Required. Minor version of this event type within the topic's major version.
+  uint32 schema_version = 3;
+  // Required. UUID of the workspace; also the Kafka message key.
+  string workspace_id = 4;
+  // Required. When the thing happened.
+  google.protobuf.Timestamp occurred_at = 5;
+  // Required. When the event was sent; can be later than occurred_at if it was buffered.
+  google.protobuf.Timestamp produced_at = 6;
+  // Required. Who sent it.
+  Producer producer = 7;
+  // Required. OpenTelemetry trace ID, so the event links to the request's trace.
+  string trace_id = 8;
+  // Optional. The request_id of the agent call this event belongs to.
+  string correlation_id = 9;
+  // Optional. The event_id that caused this one, if any.
+  string causation_id = 10;
+  // Required. OpenTelemetry span ID. events.txt lists it with trace_id under number 8; it takes
+  // the next free number so no other field moves (spec Q2b).
+  string span_id = 11;
+
+  // Numbers 20 and up are kept for the `payload` oneof of each topic's event messages. It is
+  // added with the first producer's task; adding a field is a compatible change within v1.
+}
+
+// The service instance that produced an event.
+message Producer {
+  // For example "edge-gateway".
+  string service = 1;
+  string instance_id = 2;
+  string build_version = 3;
+}
