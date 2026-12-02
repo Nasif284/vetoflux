@@ -4,14 +4,18 @@
     "enabled": false
   },
   "tasks": {
+    "generate": {
+      "inputs": ["catalog.yaml", "scripts/**"],
+      "outputs": ["src/generated/**"]
+    },
     "typecheck": {
-      "dependsOn": ["^typecheck"]
+      "dependsOn": ["^typecheck", "generate"]
     },
     "lint": {
-      "dependsOn": ["^typecheck"]
+      "dependsOn": ["^typecheck", "generate"]
     },
     "test": {
-      "dependsOn": ["^typecheck"],
+      "dependsOn": ["^typecheck", "generate"],
       "outputs": ["coverage/**"]
     }
   }

@@ -1,0 +1,15 @@
+{
+  "name": "@vetoflux/errors",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings=0 .",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}

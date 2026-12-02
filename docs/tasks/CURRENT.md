@@ -7,7 +7,7 @@ Source: docs/plan/timeline.md, Week 1, Day 1
 [HRZ] = touches a human-review zone · [DEP] = adds dependencies (approve before install)
 
 - [x] 1. repo: root toolchain [DEP]
-- [ ] 2. errors: catalog and generator [DEP: yaml]
+- [x] 2. errors: catalog and generator [DEP: yaml]
 - [ ] 3. errors: VetofluxError
 - [ ] 4. config: fail-closed env loader
 - [ ] 5. logger: pino with fixed redaction [DEP: pino]
