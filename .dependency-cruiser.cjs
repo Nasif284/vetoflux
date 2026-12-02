@@ -1,6 +1,5 @@
 /** Clean Architecture dependency rule for every TS service. Run: pnpm depcruise */
-const L = (layer) =>
-  `^apps/[^/]+/src/${layer}/|^apps/control-plane/src/modules/[^/]+/${layer}/`;
+const L = (layer) => `^apps/[^/]+/src/${layer}/|^apps/control-plane/src/modules/[^/]+/${layer}/`;
 
 module.exports = {
   forbidden: [
