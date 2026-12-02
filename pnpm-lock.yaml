@@ -220,6 +220,10 @@ importers:
 
   apps/audit-ledger: {}
 
+  apps/control-plane: {}
+
+  apps/dashboard: {}
+
   apps/edge-gateway: {}
 
   packages/config: {}
