@@ -10,7 +10,7 @@ Source: docs/plan/timeline.md, Week 1, Day 1
 - [x] 2. errors: catalog and generator [DEP: yaml]
 - [x] 3. errors: VetofluxError
 - [x] 4. config: fail-closed env loader
-- [ ] 5. logger: pino with fixed redaction [DEP: pino]
+- [x] 5. logger: pino with fixed redaction [DEP: pino]
 - [ ] 6. apps: S1, S3, S5 folders and depcruise [HRZ: apps/audit-ledger]
 - [ ] 7. apps: S4 and dashboard placeholders
 - [ ] 8. python: uv workspace and policy-engine skeleton [DEP] [HRZ: apps/policy-engine]
