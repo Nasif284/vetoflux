@@ -488,3 +488,10 @@ description, not committed.
   service with no `tests/*.py`. Packages with behaviour keep real tests.
 - **Q13:** Apache Kafka in KRaft mode (official `apache/kafka` image), not Redpanda. MinIO waits
   for S5 in week 4. Redis OSS 7.2 and Postgres 16, exact tags pinned in step 11.
+
+### Answers (2 Dec 2026, before step 8)
+- **Q11:** independent uv project per service (own `pyproject.toml` and `uv.lock`), no root
+  `pyproject.toml`. §4.1's root uv workspace line no longer applies.
+- **§8 Python deps approved:** ruff 0.17.6, mypy 2.4.1, pytest 9.2.0, pytest-cov 7.1.0,
+  import-linter 2.17 (dev group). Also approved: build backend `uv_build>=0.13.12,<0.14`, which
+  installs the `src/` package so `uv run lint-imports` can import it.
