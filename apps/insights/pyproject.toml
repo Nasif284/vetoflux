@@ -1,0 +1,66 @@
+[project]
+name = "insights"
+version = "0.0.0"
+description = "S6 insights: usage analytics, alerts and replay"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "import-linter==2.17",
+]
+
+# The project is installed (src/ layout) so that lint-imports, mypy and pytest
+# import insights the same way the service will.
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+# S = flake8-bandit security checks; B = likely bugs; UP = modern syntax.
+select = ["E", "W", "F", "I", "B", "UP", "S", "RUF"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+mypy_path = "src"
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config"]
+
+# Clean Architecture, from docs/architecture/importlinter-policy-engine.toml, adapted for
+# three composition roots (spec Q12).
+[tool.importlinter]
+root_package = "insights"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Clean Architecture layers"
+type = "layers"
+layers = [
+    "insights.main_api | insights.main_ingester | insights.main_worker",
+    "insights.adapters",
+    "insights.application",
+    "insights.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Inbound and outbound adapters stay apart"
+type = "independence"
+modules = ["insights.adapters.inbound", "insights.adapters.outbound"]
+
+[[tool.importlinter.contracts]]
+name = "Use cases and domain stay framework-free"
+type = "forbidden"
+source_modules = ["insights.domain", "insights.application"]
+forbidden_modules = ["grpc", "redis", "onnxruntime", "fastapi", "sqlalchemy", "clickhouse_connect", "procrastinate", "pydantic"]

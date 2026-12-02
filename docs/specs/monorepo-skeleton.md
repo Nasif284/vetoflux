@@ -495,3 +495,8 @@ description, not committed.
 - **§8 Python deps approved:** ruff 0.17.6, mypy 2.4.1, pytest 9.2.0, pytest-cov 7.1.0,
   import-linter 2.17 (dev group). Also approved: build backend `uv_build>=0.13.12,<0.14`, which
   installs the `src/` package so `uv run lint-imports` can import it.
+
+### Answers (2 Dec 2026, before step 9)
+- **Q12:** top layer `insights.main_api | insights.main_ingester | insights.main_worker`
+  (independent siblings: no composition root imports another).
+- **Insights deps approved:** the same pins as S2, in its own `uv.lock`.
