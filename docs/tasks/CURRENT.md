@@ -17,7 +17,7 @@ Source: docs/plan/timeline.md, Week 1, Day 1
 - [x] 9. python: insights skeleton
 - [x] 10. contracts: buf workspace and first proto [DEP] [HRZ: *.proto]
 - [x] 11. infra: local data stack
-- [ ] 12. ci: pull request workflow
+- [x] 12. ci: pull request workflow
 - [ ] 13. /review, then /ship-check, then PR
 
 Open questions that must be answered before their step (see spec §12):

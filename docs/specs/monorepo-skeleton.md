@@ -519,3 +519,11 @@ description, not committed.
   4.4.0 (KRaft), clickhouse-server 26.8.52.10-alpine (26.8 LTS).
 - **Postgres host port:** `${POSTGRES_PORT:-5432}`, because a local Windows Postgres may already
   hold 5432. A port default is not a credential.
+
+### Answers (2 Dec 2026, before step 12)
+- **Q16:** gitleaks 8.30.1 as a binary checked against a SHA-256 in the workflow (no action, no
+  licence key), scanning only the PR's commits with `--redact`. semgrep stays in `/ship-check`
+  for now. The user will make the CI checks required on `main` after the first green run.
+- **Action versions:** checkout v7.0.1, pnpm/action-setup v6.1.1, setup-node v7.1.0,
+  setup-uv v10.4.0 (uv 0.13.10), each pinned by SHA. setup-node v7.2.0 and setup-uv v10.4.1
+  were one and two days old, so the previous releases were chosen.

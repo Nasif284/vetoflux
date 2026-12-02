@@ -1,0 +1,107 @@
+# Checks every pull request to main (spec: monorepo-skeleton §4.8).
+#
+# Supply-chain choices, all on purpose:
+# - `pull_request` only, never `pull_request_target`: PR code runs without repo secrets or a
+#   write token.
+# - The token can only read the repo contents. CI uses no secrets.
+# - Every third-party action is pinned to a full commit SHA (a tag can be moved; a SHA cannot).
+#   The version is in the comment next to it.
+# - Installs are locked: pnpm --frozen-lockfile and uv --locked fail if a lockfile is stale.
+# - Turbo remote cache stays off (turbo.json), so no build output comes from outside this run.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the older, now pointless run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: node (typecheck, lint, test, layers)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Reads the pnpm version from "packageManager" in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm buf lint
+      # "generate" rebuilds the error constants and proto code first, so stale or missing
+      # generated code fails here instead of being used.
+      - run: pnpm turbo run generate typecheck lint test
+      - run: pnpm depcruise
+
+  python:
+    name: python (${{ matrix.service }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [policy-engine, insights]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      # Spec Q6: a service gets pytest from its first test file onward. Until then this step
+      # says so plainly; it never passes an empty run off as a green test run.
+      - name: pytest
+        run: |
+          if find tests -name 'test_*.py' | grep -q .; then
+            uv run pytest
+          else
+            echo "No test files in apps/${{ matrix.service }}/tests yet (spec Q6): pytest not run."
+          fi
+      - run: uv run lint-imports
+
+  secrets:
+    name: secrets (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # full history, so every commit in the PR can be scanned
+      # A fixed gitleaks release, checked against a SHA-256 written here (spec Q16), so a
+      # swapped download fails the job instead of running.
+      - name: Install gitleaks 8.30.1
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict -
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+      # Scans only the PR's commits. --redact keeps any found secret out of the public CI log.
+      # The SHAs go through env vars, never pasted into the script, so PR data cannot inject shell.
+      - name: Scan the PR's commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: ./gitleaks git --no-banner --redact --log-opts="${BASE_SHA}..${HEAD_SHA}" .
