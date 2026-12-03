@@ -14,7 +14,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 5. crypto: AES-256-GCM with associated data and a local key [HRZ]
 - [x] 6. identity: value objects (Email, PlainPassword, DisplayName, ReturnPath)
 - [x] 7. identity: User entity and lockout
-- [ ] 8. identity: refresh-token decision and action tokens
+- [x] 8. identity: refresh-token decision and action tokens
 - [ ] 9. identity: roles matrix (32 cells)
 - [ ] 11. identity: ports and in-memory fakes
 - [ ] 12. identity: sign-up and password sign-in use cases

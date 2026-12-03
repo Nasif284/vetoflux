@@ -755,6 +755,7 @@ The developer said: "accept all recommendations, split it, and proceed".
    - Strict reuse detection with no grace window; the dashboard must refresh one at a time.
    - A rotated token past its expiry still revokes its family.
    - No cap on sessions per user for now.
+   - Confirmed by the developer on 3 Dec 2026 (before step 8).
 8. Cookie as in §4.6. CSRF defence is the `Origin` allow-list plus JSON-only bodies. Logout needs
    only the cookie, and returns 401 when it is missing or invalid. Local origins are
    `http://localhost:5173` (dashboard) and `http://localhost:3000` (API).

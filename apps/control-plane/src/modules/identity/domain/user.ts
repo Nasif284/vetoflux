@@ -2,6 +2,7 @@ import { DomainError } from "@vetoflux/errors";
 import type { DisplayName } from "./display-name.ts";
 import type { Email } from "./email.ts";
 import { LOCKOUT_POLICY, type LockoutPolicy } from "./lockout-policy.ts";
+import { requireInternal } from "./validation-error.ts";
 
 /** Everything a store needs to save a user, or gives back to rebuild one. */
 export interface UserState {
@@ -171,12 +172,6 @@ export class User {
     }
     this.#state.emailVerifiedAt = new Date(now);
     this.#state.updatedAt = new Date(now);
-  }
-}
-
-function requireInternal(condition: boolean, message: string): void {
-  if (!condition) {
-    throw new DomainError("VF_INTERNAL_ERROR", message);
   }
 }
 
