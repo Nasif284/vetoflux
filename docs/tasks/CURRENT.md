@@ -13,7 +13,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 4. crypto: random tokens, SHA-256, constant-time compare [HRZ] (no HMAC: Part B)
 - [x] 5. crypto: AES-256-GCM with associated data and a local key [HRZ]
 - [x] 6. identity: value objects (Email, PlainPassword, DisplayName, ReturnPath)
-- [ ] 7. identity: User entity and lockout
+- [x] 7. identity: User entity and lockout
 - [ ] 8. identity: refresh-token decision and action tokens
 - [ ] 9. identity: roles matrix (32 cells)
 - [ ] 11. identity: ports and in-memory fakes
