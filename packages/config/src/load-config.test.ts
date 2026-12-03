@@ -140,6 +140,21 @@ describe("loadConfig", () => {
     expect(accepted.DB_URL).toBe("postgresql://db.internal/app");
   });
 
+  // A URL field comes back as a plain string, so a password inside it would reach any log of
+  // the config. Credentials belong in a field.secret().
+  it("rejects a url field that carries a username or password, without echoing it", () => {
+    const withCredentials = [
+      `postgres://admin:${LEAK}@db.internal/app`,
+      `postgres://${LEAK}@db.internal/app`,
+      `postgres://:${LEAK}@db.internal/app`,
+    ];
+    for (const url of withCredentials) {
+      const err = loadAndCatch({ ...validEnv, DB_URL: url });
+      expect(variablesWithProblems(err), `DB_URL=${url}`).toStrictEqual(["DB_URL"]);
+      expect(err.message).not.toContain(LEAK);
+    }
+  });
+
   it("has no default for a secret field even if the schema tries to set one", () => {
     // @ts-expect-error -- secrets never have defaults; this checks the runtime guard
     expect(() => field.secret({ default: "x" })).toThrow(ConfigError);
