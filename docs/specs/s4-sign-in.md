@@ -737,9 +737,12 @@ The developer said: "accept all recommendations, split it, and proceed".
    explicit `@Inject(TOKEN)`. Step 1 proves that Vitest's built-in transform handles legacy
    decorators. If it does not, stop and ask before adding `unplugin-swc`.
 3. class-validator plus class-transformer, as the docs say. Installed at step 22, not step 1.
-4. **OPEN: the library.** Node 22 has no built-in Argon2. Choose `argon2` (native and active, but
-   needs an `allowBuilds` entry) or `@node-rs/argon2` (prebuilt, no install script, releases
-   less often) before step 3. † Parameters: OWASP minimum, m = 19 MiB, t = 2, p = 1, with
+4. **`@node-rs/argon2`** (the developer chose it on 3 Dec 2026). Version 2.2.2, last published
+   Oct 2026, prebuilt binaries per platform, no install or postinstall script, so
+   `allowBuilds` is not touched. It has no associated-data input, so the RFC 9106 Argon2id vector
+   (which uses a secret and associated data) cannot be run. The test uses the reference
+   implementation's argon2id vector instead ("password", "somesalt", m = 64 MiB, t = 2, p = 1).
+   † Parameters: OWASP minimum, m = 19 MiB, t = 2, p = 1, with
    `passwordNeedsRehash` so they can be raised later.
 5. † Build it now (step 5), so a verification link is never stored in plain text.
 6. † HS256 with a key of at least 32 bytes (only S4 verifies), algorithm pinned.
@@ -802,4 +805,6 @@ The developer said: "accept all recommendations, split it, and proceed".
 - **Tokens and IDs:** `jose`, `uuid`.
 - **Tests:** `testcontainers`, `@testcontainers/postgresql`.
 
-Still needing a decision: the Argon2 library (Q4), and anything for Part B.
+Approved 3 Dec 2026: `@node-rs/argon2` (Q4).
+
+Still needing a decision: anything for Part B.

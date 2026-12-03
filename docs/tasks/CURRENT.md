@@ -9,7 +9,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 
 - [x] 1. control-plane: NestJS toolchain proof [DEP] [HRZ: package.json]
 - [x] 2. errors: auth error codes, VF_INTERNAL_ERROR, DomainError
-- [ ] 3. crypto: package with Argon2id password hashing [HRZ] [DEP: Q4 still OPEN]
+- [x] 3. crypto: package with Argon2id password hashing [HRZ] [DEP: @node-rs/argon2]
 - [ ] 4. crypto: random tokens, SHA-256, constant-time compare [HRZ] (no HMAC: Part B)
 - [ ] 5. crypto: AES-256-GCM with associated data and a local key [HRZ]
 - [ ] 6. identity: value objects (Email, PlainPassword, DisplayName, ReturnPath)
@@ -31,7 +31,6 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [ ] 26. /review, then /ship-check, then PR
 
 Decisions still needed (spec §15):
-- Before step 3: Q4, which Argon2 library (`argon2` or `@node-rs/argon2`).
 - Answers marked † in §15 were filled in by Claude; confirm each before the step that uses it.
 
 Notes for the next session:
