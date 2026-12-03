@@ -361,3 +361,36 @@ describe("User dates are defensive copies", () => {
     expect(user.emailVerifiedAt).toEqual(NOW);
   });
 });
+
+describe("User.upgradePasswordHash", () => {
+  it("replaces the password hash and sets updatedAt", () => {
+    const user = restored({ passwordHash: "old-hash" });
+    user.upgradePasswordHash("new-hash", NOW);
+    expect(user.passwordHash).toBe("new-hash");
+    expect(user.updatedAt).toEqual(NOW);
+  });
+
+  it("refuses an empty new hash with VF_INTERNAL_ERROR and keeps the old hash", () => {
+    const user = restored({ passwordHash: "old-hash" });
+    expectDomainError(() => {
+      user.upgradePasswordHash("", NOW);
+    }, "VF_INTERNAL_ERROR");
+    expect(user.passwordHash).toBe("old-hash");
+  });
+
+  it("refuses a user without a password with VF_INTERNAL_ERROR, so a hash cannot be added by accident", () => {
+    const user = restored({ passwordHash: null, hasExternalLogin: true });
+    expectDomainError(() => {
+      user.upgradePasswordHash("new-hash", NOW);
+    }, "VF_INTERNAL_ERROR");
+    expect(user.passwordHash).toBeNull();
+  });
+
+  it("does not touch the security stamp, the failed login count or the version", () => {
+    const user = restored({ failedLoginCount: 3, securityStamp: "stamp-9", version: 7 });
+    user.upgradePasswordHash("new-hash", NOW);
+    expect(user.securityStamp).toBe("stamp-9");
+    expect(user.failedLoginCount).toBe(3);
+    expect(user.version).toBe(7);
+  });
+});

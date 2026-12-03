@@ -3,6 +3,10 @@ import type { User } from "../../domain/user.ts";
 
 /**
  * Users, inside one unit of work. Google's external-login methods come with Part B.
+ *
+ * Both finds lock the user's row until the unit of work ends (`SELECT … FOR UPDATE`). Every
+ * use case that loads a user may change it, and the lock makes parallel sign-ins for one
+ * account run one after another, so no failed attempt is lost from the lockout count.
  */
 export interface UserStore {
   /** Looks up by email, case-insensitively. Runs before the user is known (sign-in). */

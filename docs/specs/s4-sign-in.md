@@ -762,10 +762,12 @@ The developer said: "accept all recommendations, split it, and proceed".
 9. 15-minute lock after 5 failures. The counter resets only on success. The same 401 is returned
    while locked. † No per-IP rate limit until the WAF (week 5): no new dependency, and S4's Redis
    user is limited to `cfg:*`.
+   Confirmed by the developer on 3 Dec 2026 (before step 12).
 10. † Sign-up signs the user in. The 409 on a taken email is accepted (api.md). Passwords are
     12–128 characters, NFKC-normalised before hashing (NIST SP 800-63B). Emails are ASCII only
     for now. Confirmed by the developer on 3 Dec 2026 (before step 6): the length is counted in
     Unicode code points after NFKC.
+    Sign-up signing the user in: confirmed by the developer on 3 Dec 2026 (before step 12).
 11. Part B. OPEN.
 12. A row queued in `email_outbox` is enough. Mailpit comes on Day 3. The link format is
     `{DASHBOARD_ORIGIN}/verify-email?token=…`. Verifying needs no sign-in; resending does. †
@@ -787,7 +789,8 @@ The developer said: "accept all recommendations, split it, and proceed".
 17. Add `VF_INTERNAL_ERROR` (500). † An expired refresh token returns `VF_UNAUTHENTICATED`. Add
     a small `DomainError(code, message)` to `packages/errors`, which the HTTP filter converts.
     The Google case is Part B.
-18. † Logs only for now; no new audit event type.
+18. † Logs only for now; no new audit event type. Confirmed by the developer on 3 Dec 2026
+    (before step 12).
 19. The `uuid` package (v7).
 20. Create `packages/testkit` now with the Postgres Testcontainer. The fake Google OIDC server
     comes in Part B.
