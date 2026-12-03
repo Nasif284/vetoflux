@@ -57,5 +57,9 @@ module.exports = {
     tsPreCompilationDeps: true, // also check type-only imports
     exclude: { path: "(\\.test\\.ts$|/test/|/generated/)" },
     tsConfig: { fileName: "tsconfig.base.json" },
+    // Follow the "exports" field of workspace packages (spec Q7: packages are used as TS
+    // source), so an import such as @vetoflux/errors resolves to packages/errors/src and the
+    // layer rules can see where it goes.
+    enhancedResolveOptions: { exportsFields: ["exports"] },
   },
 };
