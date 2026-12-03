@@ -18,7 +18,7 @@ Source: docs/plan/timeline.md, Week 1, Day 1
 - [x] 10. contracts: buf workspace and first proto [DEP] [HRZ: *.proto]
 - [x] 11. infra: local data stack
 - [x] 12. ci: pull request workflow
-- [ ] 13. /review, then /ship-check, then PR
+- [x] 13. /review, then /ship-check, then PR (PR #1)
 
 Open questions that must be answered before their step (see spec §12):
 - Before step 6: Q1, Q2, Q3, Q6, Q13 (answered 2 Dec, recorded in spec §12 "Answers")
