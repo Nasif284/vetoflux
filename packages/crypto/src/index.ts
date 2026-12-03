@@ -9,3 +9,10 @@ export {
   type Argon2idParams,
 } from "./password.ts";
 export { constantTimeEqual, randomToken, sha256 } from "./tokens.ts";
+export {
+  DecryptionError,
+  localKeyProvider,
+  openWithAad,
+  sealWithAad,
+  type KeyProvider,
+} from "./aead.ts";
