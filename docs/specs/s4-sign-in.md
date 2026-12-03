@@ -763,7 +763,8 @@ The developer said: "accept all recommendations, split it, and proceed".
    user is limited to `cfg:*`.
 10. † Sign-up signs the user in. The 409 on a taken email is accepted (api.md). Passwords are
     12–128 characters, NFKC-normalised before hashing (NIST SP 800-63B). Emails are ASCII only
-    for now.
+    for now. Confirmed by the developer on 3 Dec 2026 (before step 6): the length is counted in
+    Unicode code points after NFKC.
 11. Part B. OPEN.
 12. A row queued in `email_outbox` is enough. Mailpit comes on Day 3. The link format is
     `{DASHBOARD_ORIGIN}/verify-email?token=…`. Verifying needs no sign-in; resending does. †
