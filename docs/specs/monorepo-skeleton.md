@@ -533,13 +533,18 @@ As built in steps 1–5 (see those commits):
 - **Q5:** generated code is not committed: `packages/*/gen/` and
   `packages/errors/src/generated/` are git-ignored and rebuilt by `turbo run generate` (CI too).
 - **Q8:** hand-written field kinds in `packages/config`, no validation dependency.
-- **Q9 (part):** `yaml` added as a devDependency of `packages/errors`; the catalog holds only
-  the §3.2 codes with the fields api.md states. **Still open:** `retryable` for
-  `VF_RATE_LIMITED` and `VF_APPROVAL_PENDING` (review finding #25).
+- **Q9:** `yaml` added as a devDependency of `packages/errors`; the catalog holds only the §3.2
+  codes with the fields api.md states. `VF_RATE_LIMITED` and `VF_APPROVAL_PENDING` are
+  `retryable: true`, because api.md tells clients to retry both (decided 3 Dec, user delegated;
+  review finding #25). Other unstated `retryable` values stay unset and serialise as false.
 - **Q18:** `packages/config` keeps the 85% coverage gate.
 - **Q20:** key-path redaction now; value-pattern scanning waits for the week-4 PII work.
-- **Q7: still open.** Packages have no `exports` yet; the first import from an app needs it
-  (review finding #4).
+- **Q7 (decided 3 Dec, user delegated):** packages are used as TypeScript source, no build
+  step: `"exports": { ".": "./src/index.ts" }` in errors, config and logger, and depcruise
+  follows `exports` so layer rules see the real target. Checked with a throwaway S1 domain file:
+  `tsc` and Node resolve `@vetoflux/errors`, depcruise allows it, and it rejects
+  `@vetoflux/logger` and `@vetoflux/config` from `domain/`. How each app is built to run is
+  decided in its first task.
 - **pnpm 12:** build scripts are opt-in through `allowBuilds` in `pnpm-workspace.yaml`.
 - **Kafka health check:** `kafka-topics.sh --list` against the broker.
 - **§2 "no hook changes":** broken on purpose by Q15 (the `.env.example` exception, made by the
