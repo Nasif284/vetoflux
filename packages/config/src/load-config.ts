@@ -99,8 +99,14 @@ function readUrl(protocols: readonly string[], raw: string): ParseResult {
   if (!URL.canParse(raw)) {
     return { ok: false, rule: "must be a valid URL" };
   }
-  if (!protocols.includes(new URL(raw).protocol)) {
+  const url = new URL(raw);
+  if (!protocols.includes(url.protocol)) {
     return { ok: false, rule: `must use one of these protocols: ${protocols.join(", ")}` };
+  }
+  // A url field is returned as a plain string, so a password inside it would leak wherever
+  // the config is logged. Credentials go in their own field.secret() instead.
+  if (url.username !== "" || url.password !== "") {
+    return { ok: false, rule: "must not contain a username or password (use a secret field)" };
   }
   return { ok: true, value: raw };
 }
