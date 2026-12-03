@@ -16,7 +16,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 7. identity: User entity and lockout
 - [x] 8. identity: refresh-token decision and action tokens
 - [x] 9. identity: roles matrix (32 cells)
-- [ ] 11. identity: ports and in-memory fakes
+- [x] 11. identity: ports and in-memory fakes
 - [ ] 12. identity: sign-up and password sign-in use cases
 - [ ] 13. identity: refresh and sign-out use cases
 - [ ] 14. identity: verify and resend email use cases
