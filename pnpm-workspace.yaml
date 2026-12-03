@@ -3,3 +3,19 @@ packages:
   - "packages/*"
 allowBuilds:
   "@bufbuild/buf": false
+
+# Supply-chain guards (review finding #26, semgrep):
+# Wait 2 days (in minutes) before installing a newly published version; most malicious
+# releases are caught and pulled within that time. semgrep asks for 7 days, but that would
+# reject 29 of today's locked versions (ts-proto 2.23.11, rolldown 1.3.4, eslint parts...);
+# revisit once the lockfile settles.
+minimumReleaseAge: 2880 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+# Refuse an update whose publishing is less trusted than earlier versions
+# (for example signed provenance that suddenly disappears).
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Nov 2024 release by its long-time maintainer, same publisher as the versions around it;
+  # only later releases (6.23.0+) moved to provenance. @types/node 22 requires ~6.21.0.
+  - "undici-types@6.21.0"
+# Transitive dependencies may come only from the registry, never from git URLs or tarballs.
+blockExoticSubdeps: true
