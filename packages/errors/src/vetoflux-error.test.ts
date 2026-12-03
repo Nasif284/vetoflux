@@ -77,6 +77,15 @@ describe("VetofluxError", () => {
     expect(err.retryable).toBe(true);
   });
 
+  // api.md: VF_RATE_LIMITED means "too fast; see Retry-After", and VF_APPROVAL_PENDING means
+  // "once approved, retry with the approval ID". A client told false would give up for good.
+  it("VF_RATE_LIMITED and VF_APPROVAL_PENDING are retryable", () => {
+    for (const code of ["VF_RATE_LIMITED", "VF_APPROVAL_PENDING"] as const) {
+      expect(ERROR_CODES[code].retryable, code).toBe(true);
+      expect(new VetofluxError(code, "Wait", { requestId: "req_1" }).retryable, code).toBe(true);
+    }
+  });
+
   it("retryable defaults to false when the catalog says null", () => {
     expect(ERROR_CODES.VF_NOT_FOUND.retryable).toBeNull();
 
