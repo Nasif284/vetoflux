@@ -789,6 +789,8 @@ The developer said: "accept all recommendations, split it, and proceed".
 17. Add `VF_INTERNAL_ERROR` (500). † An expired refresh token returns `VF_UNAUTHENTICATED`. Add
     a small `DomainError(code, message)` to `packages/errors`, which the HTTP filter converts.
     The Google case is Part B.
+    Expired refresh token → `VF_UNAUTHENTICATED`: confirmed by the developer on 3 Dec 2026
+    (before step 13).
 18. † Logs only for now; no new audit event type. Confirmed by the developer on 3 Dec 2026
     (before step 12).
 19. The `uuid` package (v7).
