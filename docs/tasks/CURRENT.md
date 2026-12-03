@@ -1,27 +1,40 @@
 # Current task
-Spec: docs/specs/monorepo-skeleton.md (approved 2 Dec 2026)
-Day 1 (Wed 2 Dec) · Monorepo skeleton, contracts and CI
-Branch: chore/monorepo-skeleton
-Source: docs/plan/timeline.md, Week 1, Day 1
+Spec: docs/specs/s4-sign-in.md (approved 3 Dec 2026, Part A; answers in spec §15)
+Days 1–2 · S4 sign-in, Part A: email and password, verification link, refresh rotation, roles
+Branch: feat/s4-sign-in (stacked on chore/monorepo-skeleton until PR #1 merges)
+Source: docs/plan/timeline.md, Week 1, Days 1–2
 
-[HRZ] = touches a human-review zone · [DEP] = adds dependencies (approve before install)
+[HRZ] = touches a human-review zone · [DEP] = adds dependencies (approved in spec §15)
+Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) is a later task.
 
-- [x] 1. repo: root toolchain [DEP]
-- [x] 2. errors: catalog and generator [DEP: yaml]
-- [x] 3. errors: VetofluxError
-- [x] 4. config: fail-closed env loader
-- [x] 5. logger: pino with fixed redaction [DEP: pino]
-- [x] 6. apps: S1, S3, S5 folders and depcruise [HRZ: apps/audit-ledger]
-- [x] 7. apps: S4 and dashboard placeholders
-- [x] 8. python: uv workspace and policy-engine skeleton [DEP] [HRZ: apps/policy-engine]
-- [x] 9. python: insights skeleton
-- [x] 10. contracts: buf workspace and first proto [DEP] [HRZ: *.proto]
-- [x] 11. infra: local data stack
-- [x] 12. ci: pull request workflow
-- [x] 13. /review, then /ship-check, then PR (PR #1)
+- [ ] 1. control-plane: NestJS toolchain proof [DEP] [HRZ: package.json]
+- [ ] 2. errors: auth error codes, VF_INTERNAL_ERROR, DomainError
+- [ ] 3. crypto: package with Argon2id password hashing [HRZ] [DEP: Q4 still OPEN]
+- [ ] 4. crypto: random tokens, SHA-256, constant-time compare [HRZ] (no HMAC: Part B)
+- [ ] 5. crypto: AES-256-GCM with associated data and a local key [HRZ]
+- [ ] 6. identity: value objects (Email, PlainPassword, DisplayName, ReturnPath)
+- [ ] 7. identity: User entity and lockout
+- [ ] 8. identity: refresh-token decision and action tokens
+- [ ] 9. identity: roles matrix (32 cells)
+- [ ] 11. identity: ports and in-memory fakes
+- [ ] 12. identity: sign-up and password sign-in use cases
+- [ ] 13. identity: refresh and sign-out use cases
+- [ ] 14. identity: verify and resend email use cases
+- [ ] 16. identity: authenticate and authorize use cases
+- [ ] 17. testkit: Postgres Testcontainer [DEP]
+- [ ] 18. db: first S4 migration, identity tables and RLS [HRZ: migrations] [DEP: prisma]
+- [ ] 19. identity: Prisma unit of work and stores, RLS integration tests
+- [ ] 20. identity: crypto, JWT (jose) and system adapters [DEP: jose, uuid]
+- [ ] 22. identity: auth HTTP controller [DEP: class-validator, class-transformer, @fastify/cookie]
+- [ ] 24. auth: deny-by-default guards [HRZ: apps/control-plane/src/auth]
+- [ ] 25. control-plane: wiring and end-to-end test [DEP: @fastify/cors]
+- [ ] 26. /review, then /ship-check, then PR
 
-Open questions that must be answered before their step (see spec §12):
-- Before step 6: Q1, Q2, Q3, Q6, Q13 (answered 2 Dec, recorded in spec §12 "Answers")
+Decisions still needed (spec §15):
+- Before step 3: Q4, which Argon2 library (`argon2` or `@node-rs/argon2`).
+- Answers marked † in §15 were filled in by Claude; confirm each before the step that uses it.
 
 Notes for the next session:
 - Read the morning journal in docs/learning/ before starting.
+- Your own change, if you want it: add `apps/control-plane/src/modules/identity/` to the review
+  zones in CLAUDE.md and `.github/CODEOWNERS` (Q1).
