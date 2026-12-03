@@ -166,6 +166,19 @@ export class User {
     this.#state.updatedAt = new Date(now);
   }
 
+  /**
+   * Swaps in a new hash of the SAME password, made with stronger parameters (rehash on
+   * sign-in). Not a password change, so the security stamp stays and sessions live on.
+   */
+  upgradePasswordHash(newHash: string, now: Date): void {
+    // Only an existing password can be rehashed: this must never give a Google-only account a
+    // password it did not have.
+    requireInternal(this.#state.passwordHash !== null, "user has no password to rehash");
+    requireInternal(newHash !== "", "password hash must not be empty");
+    this.#state.passwordHash = newHash;
+    this.#state.updatedAt = new Date(now);
+  }
+
   markEmailVerified(now: Date): void {
     if (this.#state.emailVerifiedAt !== null) {
       throw new DomainError("VF_ALREADY_VERIFIED", "email is already verified");
