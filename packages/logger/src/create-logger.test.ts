@@ -41,13 +41,15 @@ function parseLine(lines: string[], index = 0): Record<string, unknown> {
 }
 
 // Reads a nested value from a parsed log line, e.g. dig(entry, "req", "headers", "cookie").
+// Own properties only, read through their descriptors, so a key such as "__proto__" can never
+// reach Object.prototype.
 function dig(value: unknown, ...keys: string[]): unknown {
   let current: unknown = value;
   for (const key of keys) {
-    if (typeof current !== "object" || current === null) {
+    if (typeof current !== "object" || current === null || !Object.hasOwn(current, key)) {
       return undefined;
     }
-    current = (current as Record<string, unknown>)[key];
+    current = Object.getOwnPropertyDescriptor(current, key)?.value;
   }
   return current;
 }
