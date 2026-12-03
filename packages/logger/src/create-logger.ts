@@ -39,9 +39,7 @@ export function createLogger(options: CreateLoggerOptions): Logger {
   };
 
   const logger =
-    options.destination === undefined
-      ? pino(pinoOptions)
-      : pino(pinoOptions, options.destination);
+    options.destination === undefined ? pino(pinoOptions) : pino(pinoOptions, options.destination);
   return keepRedaction(logger, paths);
 }
 
