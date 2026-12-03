@@ -10,7 +10,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 1. control-plane: NestJS toolchain proof [DEP] [HRZ: package.json]
 - [x] 2. errors: auth error codes, VF_INTERNAL_ERROR, DomainError
 - [x] 3. crypto: package with Argon2id password hashing [HRZ] [DEP: @node-rs/argon2]
-- [ ] 4. crypto: random tokens, SHA-256, constant-time compare [HRZ] (no HMAC: Part B)
+- [x] 4. crypto: random tokens, SHA-256, constant-time compare [HRZ] (no HMAC: Part B)
 - [ ] 5. crypto: AES-256-GCM with associated data and a local key [HRZ]
 - [ ] 6. identity: value objects (Email, PlainPassword, DisplayName, ReturnPath)
 - [ ] 7. identity: User entity and lockout
