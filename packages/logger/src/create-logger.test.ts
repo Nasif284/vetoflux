@@ -197,4 +197,39 @@ describe("createLogger", () => {
     expect(entry["trace_id"]).toBe("trace-1");
     expect(entry["service"]).toBe("test-service");
   });
+  // Spec §4.4: callers may add redaction paths but never remove the built-in ones.
+  // pino's child(bindings, { redact }) replaces the parent's paths, so createLogger must stop that.
+  it("a child logger given its own redact option still redacts the built-in paths", () => {
+    for (const redact of [[], ["custom_field"]]) {
+      const { logger, lines } = makeLogger();
+
+      logger.child({}, { redact }).info(
+        {
+          password: SECRET,
+          prompt: SECRET,
+          req: { headers: { authorization: `Bearer ${SECRET}` } },
+          custom_field: SECRET,
+        },
+        "msg",
+      );
+
+      const entry = parseLine(lines);
+      const label = `redact=${JSON.stringify(redact)}`;
+      expect(dig(entry, "password"), label).toBe(CENSOR);
+      expect(dig(entry, "prompt"), label).toBe(CENSOR);
+      expect(dig(entry, "req", "headers", "authorization"), label).toBe(CENSOR);
+      if (redact.length > 0) {
+        expect(dig(entry, "custom_field"), label).toBe(CENSOR);
+      }
+    }
+  });
+
+  it("a grandchild logger given its own redact option still redacts the built-in paths", () => {
+    const { logger, lines } = makeLogger();
+
+    logger.child({ a: 1 }).child({ b: 2 }, { redact: [] }).info({ password: SECRET }, "msg");
+
+    expect(dig(parseLine(lines), "password")).toBe(CENSOR);
+    expect(lines[0]).not.toContain(SECRET);
+  });
 });
