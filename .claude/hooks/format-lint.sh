@@ -14,7 +14,13 @@ case "$file" in
     fi ;;
   *.py)
     command -v uv >/dev/null || exit 0
-    uv run ruff format "$file" >/dev/null 2>&1
-    out=$(uv run ruff check "$file" 2>&1) || { echo "$out" >&2; exit 2; } ;;
+    # Each Python service is its own uv project (spec Q11), so run ruff inside the service
+    # that owns the file, with that service's settings. Files outside apps/<svc>/ are skipped.
+    rel="${file#"$CLAUDE_PROJECT_DIR"/}"
+    [[ "$rel" =~ ^apps/([^/]+)/ ]] || exit 0
+    svc="apps/${BASH_REMATCH[1]}"
+    [ -f "$svc/pyproject.toml" ] || exit 0
+    uv run --directory "$svc" ruff format "$file" >/dev/null 2>&1
+    out=$(uv run --directory "$svc" ruff check "$file" 2>&1) || { echo "$out" >&2; exit 2; } ;;
 esac
 exit 0
