@@ -21,6 +21,11 @@ export interface SessionTokens {
 /** `refresh_tokens.user_agent` holds at most 500 characters (db doc). */
 export const MAX_USER_AGENT_LENGTH = 500;
 
+/** Cut, not refused: an odd browser header must not stop someone signing in. */
+export function cutUserAgent(userAgent: string | null): string | null {
+  return userAgent?.slice(0, MAX_USER_AGENT_LENGTH) ?? null;
+}
+
 /**
  * Starts a session for a user who has just proved who they are: a new token family, its first
  * refresh token (only the hash is stored) and a 15-minute access token.
@@ -58,8 +63,7 @@ export class StartSession {
       expiresAt: refreshExpiresAt,
       createdAt: input.now,
       ip: input.client.ip,
-      // Cut, not refused: an odd browser header must not stop someone signing in.
-      userAgent: input.client.userAgent?.slice(0, MAX_USER_AGENT_LENGTH) ?? null,
+      userAgent: cutUserAgent(input.client.userAgent),
     });
 
     const access = await this.#accessTokens.issue({ userId: input.userId, now: input.now });
