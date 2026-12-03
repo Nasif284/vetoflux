@@ -1,5 +1,5 @@
 import { pino } from "pino";
-import type { Logger } from "pino";
+import type { Bindings, ChildLoggerOptions, Logger } from "pino";
 import { CENSOR, REDACT_PATHS } from "./redact-paths.ts";
 
 export type { Logger };
@@ -28,19 +28,46 @@ export function createLogger(options: CreateLoggerOptions): Logger {
     throw new Error(`Unknown log level. Allowed: ${LOG_LEVELS.join(", ")}`);
   }
 
+  // A new array: the built-in paths are always included, and pino gets its own copy.
+  const paths = [...REDACT_PATHS, ...(options.extraRedactPaths ?? [])];
   const pinoOptions = {
     level: options.level,
     // pino adds `time` and `level` itself. `base` replaces its default pid/hostname fields,
     // so every line carries `service`.
     base: { service: options.service },
-    redact: {
-      // A new array: the built-in paths are always included, and pino gets its own copy.
-      paths: [...REDACT_PATHS, ...(options.extraRedactPaths ?? [])],
-      censor: CENSOR,
-    },
+    redact: { paths, censor: CENSOR },
   };
 
-  return options.destination === undefined
-    ? pino(pinoOptions)
-    : pino(pinoOptions, options.destination);
+  const logger =
+    options.destination === undefined
+      ? pino(pinoOptions)
+      : pino(pinoOptions, options.destination);
+  return keepRedaction(logger, paths);
+}
+
+// Security: pino's child(bindings, { redact }) REPLACES the parent's redact paths, so
+// child({}, { redact: [] }) would log passwords and prompts in clear. This wraps `child` on
+// every logger we hand out so a child's own paths are added to its parent's, never swapped in.
+function keepRedaction<Levels extends string>(
+  logger: Logger<Levels>,
+  paths: readonly string[],
+): Logger<Levels> {
+  const pinoChild = logger.child.bind(logger);
+
+  const child = <ChildLevels extends string = never>(
+    bindings: Bindings,
+    childOptions?: ChildLoggerOptions<ChildLevels>,
+  ): Logger<Levels | ChildLevels> => {
+    if (childOptions?.redact === undefined) {
+      // No redact option: pino keeps the parent's redaction as it is.
+      return keepRedaction(pinoChild(bindings, childOptions), paths);
+    }
+    const requested = childOptions.redact;
+    const childPaths = [...paths, ...(Array.isArray(requested) ? requested : requested.paths)];
+    const safeOptions = { ...childOptions, redact: { paths: childPaths, censor: CENSOR } };
+    return keepRedaction(pinoChild(bindings, safeOptions), childPaths);
+  };
+
+  logger.child = child;
+  return logger;
 }
