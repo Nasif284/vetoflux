@@ -50,6 +50,8 @@ codes:
     description: The policy draft must be validated before this action
   - code: VF_RATE_LIMITED
     http_status: 429
+    # api.md: too fast; the client waits for Retry-After and tries again.
+    retryable: true
     description: Too many requests; see Retry-After
   - code: VF_GATEWAY_UNAVAILABLE
     http_status: 503
@@ -68,6 +70,8 @@ codes:
     description: A rule blocked the call
   - code: VF_APPROVAL_PENDING
     jsonrpc_code: -32002
+    # api.md: once approved, the agent retries with the approval ID within 15 minutes.
+    retryable: true
     description: Waiting for a person to approve the call
   - code: VF_BUDGET_EXCEEDED
     http_status: 429
