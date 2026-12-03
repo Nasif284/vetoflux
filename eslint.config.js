@@ -11,6 +11,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/coverage/**",
       "**/.turbo/**",
+      "**/.venv/**",
       "packages/*/gen/**",
       "packages/errors/src/generated/**",
     ],

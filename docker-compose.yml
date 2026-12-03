@@ -24,7 +24,9 @@ services:
       # Runs once, on an empty data volume: creates the four service databases.
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d postgres']
+      # Over TCP: the init scripts run on a socket-only server, so a socket check
+      # could report healthy before the databases exist.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d postgres']
       interval: 5s
       timeout: 5s
       retries: 10
