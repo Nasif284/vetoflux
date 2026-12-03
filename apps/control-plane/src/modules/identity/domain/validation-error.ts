@@ -9,6 +9,17 @@ export function invalidInput(rule: string): DomainError {
   return new DomainError("VF_VALIDATION_FAILED", rule);
 }
 
+/**
+ * Guards a value that comes from our own code or database rather than from the user. A
+ * failure is a bug or corrupt data, so it is reported as internal (a 500) and the request
+ * stops: fail closed.
+ */
+export function requireInternal(condition: boolean, message: string): void {
+  if (!condition) {
+    throw new DomainError("VF_INTERNAL_ERROR", message);
+  }
+}
+
 /** Counts Unicode code points, so an emoji is one character (UTF-16 `.length` would say two). */
 export function codePointLength(text: string): number {
   // Splitting into code points (not grapheme clusters) is intended: NIST SP 800-63B counts each
