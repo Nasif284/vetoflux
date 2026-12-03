@@ -5,6 +5,9 @@
   },
   "tasks": {
     "generate": {
+      "cache": false
+    },
+    "@vetoflux/errors#generate": {
       "inputs": ["catalog.yaml", "scripts/**"],
       "outputs": ["src/generated/**"]
     },

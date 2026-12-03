@@ -527,3 +527,33 @@ description, not committed.
 - **Action versions:** checkout v7.0.1, pnpm/action-setup v6.1.1, setup-node v7.1.0,
   setup-uv v10.4.0 (uv 0.13.10), each pinned by SHA. setup-node v7.2.0 and setup-uv v10.4.1
   were one and two days old, so the previous releases were chosen.
+
+### Recorded after /review (3 Dec 2026): steps 1–5 and deviations
+As built in steps 1–5 (see those commits):
+- **Q5:** generated code is not committed: `packages/*/gen/` and
+  `packages/errors/src/generated/` are git-ignored and rebuilt by `turbo run generate` (CI too).
+- **Q8:** hand-written field kinds in `packages/config`, no validation dependency.
+- **Q9 (part):** `yaml` added as a devDependency of `packages/errors`; the catalog holds only
+  the §3.2 codes with the fields api.md states. **Still open:** `retryable` for
+  `VF_RATE_LIMITED` and `VF_APPROVAL_PENDING` (review finding #25).
+- **Q18:** `packages/config` keeps the 85% coverage gate.
+- **Q20:** key-path redaction now; value-pattern scanning waits for the week-4 PII work.
+- **Q7: still open.** Packages have no `exports` yet; the first import from an app needs it
+  (review finding #4).
+- **pnpm 12:** build scripts are opt-in through `allowBuilds` in `pnpm-workspace.yaml`.
+- **Kafka health check:** `kafka-topics.sh --list` against the broker.
+- **§2 "no hook changes":** broken on purpose by Q15 (the `.env.example` exception, made by the
+  user's decision).
+
+Review fixes applied on this branch (finding numbers from the 3 Dec /review):
+- #1 child loggers can no longer drop the built-in redaction.
+- #3 `field.url` rejects a username or password.
+- #5/#23 root `/gen/` is git-ignored and `buf.gen.yaml` has `clean: true`.
+- #6/#7/#13 pytest collects only `test_*.py` (same as CI), CI fails if `tests/` is missing,
+  coverage gates 85% (S2) and 70% (S6), ruff allows `assert` in tests, `uv_build==0.13.12`.
+- #14/#15 gitleaks ignores `gitleaks:allow`, takes its allowlist files from the base branch,
+  and scans changes inside merge commits.
+- #20 `engines.node` `^22.18.0` (type stripping); #21 ESLint ignores `.venv`;
+  #22 the generic turbo `generate` is uncached and the errors package has its own entry;
+  #24 Postgres health check over TCP.
+Deferred: #2 (deep redaction, with the week-4 PII work), #10–#12, #17, #26.

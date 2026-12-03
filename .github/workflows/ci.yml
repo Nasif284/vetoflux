@@ -70,6 +70,11 @@ jobs:
       # says so plainly; it never passes an empty run off as a green test run.
       - name: pytest
         run: |
+          if [ ! -d tests ]; then
+            echo "apps/${{ matrix.service }}/tests is missing." >&2
+            exit 1
+          fi
+          # Same pattern as python_files in pyproject.toml, so the two cannot disagree.
           if find tests -name 'test_*.py' | grep -q .; then
             uv run pytest
           else
@@ -100,8 +105,20 @@ jobs:
           ./gitleaks version
       # Scans only the PR's commits. --redact keeps any found secret out of the public CI log.
       # The SHAs go through env vars, never pasted into the script, so PR data cannot inject shell.
+      # A PR must not be able to hide its own leak, so:
+      # - the allowlist files come from the base branch, never from the PR;
+      # - `gitleaks:allow` comments are ignored;
+      # - --diff-merges=first-parent also scans changes made inside merge commits.
       - name: Scan the PR's commits
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: ./gitleaks git --no-banner --redact --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+        run: |
+          for file in .gitleaks.toml .gitleaksignore; do
+            rm -f "$file"
+            if git cat-file -e "${BASE_SHA}:${file}" 2>/dev/null; then
+              git show "${BASE_SHA}:${file}" > "$file"
+            fi
+          done
+          ./gitleaks git --no-banner --redact --ignore-gitleaks-allow \
+            --log-opts="--diff-merges=first-parent ${BASE_SHA}..${HEAD_SHA}" .
