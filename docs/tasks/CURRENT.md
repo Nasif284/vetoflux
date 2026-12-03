@@ -7,7 +7,7 @@ Source: docs/plan/timeline.md, Week 1, Days 1–2
 [HRZ] = touches a human-review zone · [DEP] = adds dependencies (approved in spec §15)
 Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) is a later task.
 
-- [ ] 1. control-plane: NestJS toolchain proof [DEP] [HRZ: package.json]
+- [x] 1. control-plane: NestJS toolchain proof [DEP] [HRZ: package.json]
 - [ ] 2. errors: auth error codes, VF_INTERNAL_ERROR, DomainError
 - [ ] 3. crypto: package with Argon2id password hashing [HRZ] [DEP: Q4 still OPEN]
 - [ ] 4. crypto: random tokens, SHA-256, constant-time compare [HRZ] (no HMAC: Part B)
