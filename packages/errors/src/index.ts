@@ -5,3 +5,9 @@ export {
   type VetofluxErrorJSON,
   type VetofluxErrorOptions,
 } from "./vetoflux-error.ts";
+export {
+  DomainError,
+  isDomainError,
+  toVetofluxError,
+  type DomainErrorOptions,
+} from "./domain-error.ts";
