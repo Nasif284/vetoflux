@@ -635,6 +635,132 @@ describe("auth HTTP controller", () => {
     });
   });
 
+  describe("resend verification email", () => {
+    const BEARER_JSON = (accessToken: string): Record<string, string> => ({
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+    });
+
+    /** Signs up the default user and returns the access token from the response body. */
+    async function signUpForAccessToken(app: NestFastifyApplication): Promise<string> {
+      const response = await post(app, "signup", signupBody());
+      expect(response.statusCode).toBe(201);
+      return response.json<{ access_token: string }>().access_token;
+    }
+
+    it("queues one new verification email for a signed-in user, without an Origin header", async () => {
+      const { app, db } = await start();
+      const accessToken = await signUpForAccessToken(app);
+      expect(db.outbox()).toHaveLength(1);
+
+      const response = await post(app, "email/resend", {}, BEARER_JSON(accessToken));
+
+      expect(response.statusCode).toBe(202);
+      expect(response.body).toBe("");
+      expect(db.outbox()).toHaveLength(2);
+      expect(db.outbox()[1]?.template).toBe("email_verify");
+    });
+
+    it("sends no-store on the 202", async () => {
+      const { app } = await start();
+      const accessToken = await signUpForAccessToken(app);
+
+      const response = await post(app, "email/resend", {}, BEARER_JSON(accessToken));
+
+      expect(response.statusCode).toBe(202);
+      expect(response.headers["cache-control"]).toBe("no-store");
+    });
+
+    it("refuses a request without Authorization and queues nothing", async () => {
+      const { app, db } = await start();
+      await signUpForAccessToken(app);
+
+      const response = await post(
+        app,
+        "email/resend",
+        {},
+        {
+          "content-type": "application/json",
+        },
+      );
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json<{ code: string }>().code).toBe("VF_UNAUTHENTICATED");
+      expect(db.outbox()).toHaveLength(1);
+    });
+
+    it("refuses a request that has only the refresh cookie", async () => {
+      const { app, db } = await start();
+      const refreshToken = await signUp(app);
+
+      const response = await post(app, "email/resend", {}, withCookie(refreshToken));
+
+      expect(response.statusCode).toBe(401);
+      expect(db.outbox()).toHaveLength(1);
+    });
+
+    it("returns 409 VF_ALREADY_VERIFIED for a verified user", async () => {
+      const { app, db } = await start();
+      const accessToken = await signUpForAccessToken(app);
+      const verified = await post(
+        app,
+        "email/verify",
+        { token: verificationTokenFrom(db) },
+        { "content-type": "application/json" },
+      );
+      expect(verified.statusCode).toBe(200);
+
+      const response = await post(app, "email/resend", {}, BEARER_JSON(accessToken));
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json<{ code: string }>().code).toBe("VF_ALREADY_VERIFIED");
+      expect(db.outbox()).toHaveLength(1);
+    });
+
+    it("returns 429 VF_RATE_LIMITED after 3 emails in an hour, sign-up email included", async () => {
+      const { app, db } = await start();
+      const accessToken = await signUpForAccessToken(app);
+
+      const first = await post(app, "email/resend", {}, BEARER_JSON(accessToken));
+      const second = await post(app, "email/resend", {}, BEARER_JSON(accessToken));
+      const third = await post(app, "email/resend", {}, BEARER_JSON(accessToken));
+
+      expect([first.statusCode, second.statusCode]).toEqual([202, 202]);
+      expect(third.statusCode).toBe(429);
+      expect(third.json<{ code: string }>().code).toBe("VF_RATE_LIMITED");
+      expect(db.outbox()).toHaveLength(3);
+    });
+
+    it("refuses a form content type", async () => {
+      const { app, db } = await start();
+      const accessToken = await signUpForAccessToken(app);
+
+      const response = await post(app, "email/resend", "a=b", {
+        authorization: `Bearer ${accessToken}`,
+        "content-type": "application/x-www-form-urlencoded",
+      });
+
+      expect(response.statusCode).toBe(415);
+      expect(db.outbox()).toHaveLength(1);
+    });
+
+    it("refuses a body with an extra field", async () => {
+      const { app, db } = await start();
+      const accessToken = await signUpForAccessToken(app);
+
+      const response = await post(
+        app,
+        "email/resend",
+        { email: "x@example.com" },
+        BEARER_JSON(accessToken),
+      );
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json<{ code: string }>().code).toBe("VF_VALIDATION_FAILED");
+      expect(db.outbox()).toHaveLength(1);
+    });
+  });
+
   describe("refresh cookie and token secrecy", () => {
     it("sets HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth and no Domain", async () => {
       const { app } = await start();
