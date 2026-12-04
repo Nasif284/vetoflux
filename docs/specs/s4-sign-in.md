@@ -776,7 +776,10 @@ The developer said: "accept all recommendations, split it, and proceed".
     `workspaces` and `memberships` tables and the Prisma reader on Day 3.
     `email_outbox.workspace_id` is created without its foreign key, and Day 3's migration adds
     it.
-    - A non-member gets 404 `VF_NOT_FOUND`, which hides that another tenant's workspace exists.
+    - Changed by the developer on 4 Dec 2026 (before step 16): a non-member gets 403
+      `VF_FORBIDDEN`, not 404. A member whose role does not allow the action, and a member with
+      an unknown role, get the same code and message, so the response does not say which case
+      it was.
     - Roles are read on every request, with no cache.
 14. A user context for the identity tables, and four narrow SECURITY DEFINER lookups (§4.8).
     - `user_action_tokens` uses `own_identity`.

@@ -20,7 +20,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 12. identity: sign-up and password sign-in use cases
 - [x] 13. identity: refresh and sign-out use cases
 - [x] 14. identity: verify and resend email use cases
-- [ ] 16. identity: authenticate and authorize use cases
+- [x] 16. identity: authenticate and authorize use cases
 - [ ] 17. testkit: Postgres Testcontainer [DEP]
 - [ ] 18. db: first S4 migration, identity tables and RLS [HRZ: migrations] [DEP: prisma]
 - [ ] 19. identity: Prisma unit of work and stores, RLS integration tests
@@ -33,6 +33,8 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 Decisions still needed (spec §15):
 - Answers marked † in §15 were filled in by Claude; confirm each before the step that uses it.
 - Q12 †: the sign-up email counts toward 3 per hour, confirmed by the developer on 4 Dec 2026 (step 14).
+- Q6 †: confirmed by the developer on 4 Dec 2026 (step 16).
+- Q13 †: changed by the developer on 4 Dec 2026 (step 16): a non-member gets 403 `VF_FORBIDDEN`, not 404.
 
 Notes for the next session:
 - Read the morning journal in docs/learning/ before starting.
