@@ -1,7 +1,11 @@
 import { Body, Controller, HttpCode, Inject, Post, Req, Res, UseGuards } from "@nestjs/common";
 import { DomainError } from "@vetoflux/errors";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { CurrentUser } from "../../../../auth/current-user.decorator.ts";
+import { Public, SignedIn } from "../../../../auth/public.decorator.ts";
+import type { SignedInUser } from "../../../../auth/request-auth.ts";
 import type { RefreshSession } from "../../application/use-cases/refresh-session.ts";
+import type { ResendVerificationEmail } from "../../application/use-cases/resend-verification-email.ts";
 import type { SignInWithPassword } from "../../application/use-cases/sign-in-with-password.ts";
 import type { SignOut } from "../../application/use-cases/sign-out.ts";
 import type { SignUp } from "../../application/use-cases/sign-up.ts";
@@ -12,6 +16,7 @@ import { HttpRefusal } from "../../../../shared/http/http-error.ts";
 import { SignInBody, SignUpBody, VerifyEmailBody } from "./dto/auth.dto.ts";
 import {
   REFRESH_SESSION,
+  RESEND_VERIFICATION_EMAIL,
   SIGN_IN_WITH_PASSWORD,
   SIGN_OUT,
   SIGN_UP,
@@ -39,6 +44,7 @@ export class AuthController {
   readonly #refresh: RefreshSession;
   readonly #signOut: SignOut;
   readonly #verifyEmail: VerifyEmail;
+  readonly #resendVerificationEmail: ResendVerificationEmail;
 
   constructor(
     @Inject(SIGN_UP) signUp: SignUp,
@@ -46,15 +52,18 @@ export class AuthController {
     @Inject(REFRESH_SESSION) refresh: RefreshSession,
     @Inject(SIGN_OUT) signOut: SignOut,
     @Inject(VERIFY_EMAIL) verifyEmail: VerifyEmail,
+    @Inject(RESEND_VERIFICATION_EMAIL) resendVerificationEmail: ResendVerificationEmail,
   ) {
     this.#signUp = signUp;
     this.#signIn = signIn;
     this.#refresh = refresh;
     this.#signOut = signOut;
     this.#verifyEmail = verifyEmail;
+    this.#resendVerificationEmail = resendVerificationEmail;
   }
 
   @Post("signup")
+  @Public()
   @HttpCode(201)
   @UseGuards(DashboardOriginGuard)
   async signUp(
@@ -73,6 +82,7 @@ export class AuthController {
   }
 
   @Post("login")
+  @Public()
   @HttpCode(200)
   @UseGuards(DashboardOriginGuard)
   async signIn(
@@ -90,6 +100,7 @@ export class AuthController {
   }
 
   @Post("refresh")
+  @Public()
   @HttpCode(200)
   @UseGuards(DashboardOriginGuard)
   async refresh(
@@ -112,6 +123,7 @@ export class AuthController {
   }
 
   @Post("logout")
+  @Public()
   @HttpCode(204)
   @UseGuards(DashboardOriginGuard)
   async signOut(
@@ -127,6 +139,7 @@ export class AuthController {
   }
 
   @Post("email/verify")
+  @Public()
   @HttpCode(200)
   @UseGuards(JsonBodyGuard)
   async verifyEmail(
@@ -135,16 +148,35 @@ export class AuthController {
     const { emailVerifiedAt } = await this.#verifyEmail.execute({ token: body.token });
     return { email_verified_at: emailVerifiedAt.toISOString() };
   }
+
+  /**
+   * Needs an access token (spec Q12), not the cookie, so no Origin check: a browser never adds
+   * the Authorization header by itself, so another site cannot make this request as the user.
+   */
+  @Post("email/resend")
+  @SignedIn()
+  @HttpCode(202)
+  @UseGuards(JsonBodyGuard)
+  async resendVerificationEmail(
+    @Body() body: unknown,
+    @CurrentUser() user: SignedInUser,
+  ): Promise<void> {
+    requireEmptyBody(body);
+    await this.#resendVerificationEmail.execute({ userId: user.userId });
+  }
 }
 
 /**
- * Refresh and sign-out take no input but the cookie. The client still sends `{}` as JSON: the
+ * Refresh, sign-out and resend take no input but the cookie or token. The client still sends `{}` as JSON: the
  * JSON content type forces a CORS preflight, part of the CSRF defence (spec Q8). Anything else
  * in the body is refused, like an unknown field on any other route.
  */
 function requireEmptyBody(body: unknown): void {
   const isEmptyObject =
-    typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).length === 0;
+    typeof body === "object" &&
+    body !== null &&
+    !Array.isArray(body) &&
+    Object.keys(body).length === 0;
   if (!isEmptyObject) {
     throw new HttpRefusal(400, "VF_VALIDATION_FAILED", "The request is not valid.");
   }

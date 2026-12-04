@@ -856,4 +856,15 @@ never exists without the access-token guard.
 `allowBuilds` allows the `@prisma/engines` postinstall (it downloads the schema engine that
 `migrate` needs) and blocks the `prisma` preinstall (a Node version check only).
 
+Step 24 decisions (4 Dec 2026):
+- Developer: `eslint.config.js` sets `@typescript-eslint/no-extraneous-class` to
+  `{ allowWithDecorator: true }`, so NestJS modules (empty or static-only classes carrying
+  `@Module()`) pass lint. Undecorated ones are still refused.
+- Claude, for review: a malformed `:ws` ID (no `ws_` prefix, not a lowercase UUID) gets the same
+  403 `VF_FORBIDDEN` as a non-member and never reaches the database. The start-up check covers
+  every method of a controller, not only routed ones, because Nest 12 keeps its route
+  constants internal; it reads the `path` metadata key to find `:ws`. Resend takes a JSON `{}`
+  body and the access token, and has no Origin check (a bearer header is never sent by a
+  browser on its own).
+
 Still needing a decision: anything for Part B.

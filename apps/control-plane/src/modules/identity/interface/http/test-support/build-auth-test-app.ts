@@ -2,14 +2,19 @@ import "reflect-metadata";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
+import { AuthModule } from "../../../../../auth/auth.module.ts";
 import { configureHttpApp, createFastifyAdapter } from "../../../../../shared/http/http-app.ts";
+import { AuthenticateAccessToken } from "../../../application/use-cases/authenticate-access-token.ts";
+import { AuthorizeWorkspaceAction } from "../../../application/use-cases/authorize-workspace-action.ts";
 import { RefreshSession } from "../../../application/use-cases/refresh-session.ts";
+import { ResendVerificationEmail } from "../../../application/use-cases/resend-verification-email.ts";
 import { SignInWithPassword } from "../../../application/use-cases/sign-in-with-password.ts";
 import { SignOut } from "../../../application/use-cases/sign-out.ts";
 import { SignUp } from "../../../application/use-cases/sign-up.ts";
 import { StartSession } from "../../../application/use-cases/start-session.ts";
 import { VerifyEmail } from "../../../application/use-cases/verify-email.ts";
 import { FakeAccessTokens } from "../../../test/fakes/fake-access-tokens.ts";
+import { FakeMembershipReader } from "../../../test/fakes/fake-membership-reader.ts";
 import { FakePasswordHasher } from "../../../test/fakes/fake-password-hasher.ts";
 import { FakeSecureTokenFactory } from "../../../test/fakes/fake-secure-token-factory.ts";
 import { FixedClock } from "../../../test/fakes/fixed-clock.ts";
@@ -20,6 +25,7 @@ import { AuthController } from "../auth.controller.ts";
 import {
   AUTH_HTTP_CONFIG,
   REFRESH_SESSION,
+  RESEND_VERIFICATION_EMAIL,
   SIGN_IN_WITH_PASSWORD,
   SIGN_OUT,
   SIGN_UP,
@@ -61,6 +67,15 @@ export async function buildAuthTestApp(
   });
 
   const moduleRef = await Test.createTestingModule({
+    imports: [
+      AuthModule.register({
+        authenticateAccessToken: new AuthenticateAccessToken({ verifier: accessTokens, clock }),
+        authorizeWorkspaceAction: new AuthorizeWorkspaceAction({
+          memberships: new FakeMembershipReader(),
+          events,
+        }),
+      }),
+    ],
     controllers: [AuthController],
     providers: [
       { provide: AUTH_HTTP_CONFIG, useValue: { dashboardOrigin: DASHBOARD } },
@@ -86,6 +101,16 @@ export async function buildAuthTestApp(
       },
       { provide: SIGN_OUT, useValue: new SignOut({ db, tokens, clock }) },
       { provide: VERIFY_EMAIL, useValue: new VerifyEmail({ db, tokens, clock }) },
+      {
+        provide: RESEND_VERIFICATION_EMAIL,
+        useValue: new ResendVerificationEmail({
+          db,
+          tokens,
+          ids,
+          clock,
+          dashboardOrigin: DASHBOARD,
+        }),
+      },
     ],
   }).compile();
 

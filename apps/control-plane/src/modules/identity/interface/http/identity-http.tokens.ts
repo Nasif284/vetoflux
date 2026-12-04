@@ -7,6 +7,7 @@ export const SIGN_IN_WITH_PASSWORD = Symbol("SIGN_IN_WITH_PASSWORD");
 export const REFRESH_SESSION = Symbol("REFRESH_SESSION");
 export const SIGN_OUT = Symbol("SIGN_OUT");
 export const VERIFY_EMAIL = Symbol("VERIFY_EMAIL");
+export const RESEND_VERIFICATION_EMAIL = Symbol("RESEND_VERIFICATION_EMAIL");
 
 /** Settings the auth routes need from config. */
 export const AUTH_HTTP_CONFIG = Symbol("AUTH_HTTP_CONFIG");
