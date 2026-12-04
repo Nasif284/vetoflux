@@ -24,7 +24,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 17. testkit: Postgres Testcontainer [DEP]
 - [x] 18. db: first S4 migration, identity tables and RLS [HRZ: migrations] [DEP: prisma]
 - [x] 19. identity: Prisma unit of work and stores, RLS integration tests
-- [ ] 20. identity: crypto, JWT (jose) and system adapters [DEP: jose, uuid]
+- [x] 20. identity: crypto, JWT (jose) and system adapters [DEP: jose, uuid]
 - [ ] 22. identity: auth HTTP controller [DEP: class-validator, class-transformer, @fastify/cookie]
 - [ ] 24. auth: deny-by-default guards [HRZ: apps/control-plane/src/auth]
 - [ ] 25. control-plane: wiring and end-to-end test [DEP: @fastify/cors]
@@ -41,7 +41,9 @@ Decisions still needed (spec §15):
 
 Notes for the next session:
 - Step 25 wiring: build the unit of work with `createPrismaClient(<s4_app DATABASE_URL>)`,
-  the UUIDv7 IdGenerator (step 20) and `localKeyProvider(EMAIL_PAYLOAD_KEY)`. Run
+  `UuidV7IdGenerator` and `localKeyProvider(EMAIL_PAYLOAD_KEY)`. Also `JoseAccessTokens`
+  (JWT_SIGNING_KEY, API_PUBLIC_URL), `Argon2PasswordHasher`, `RandomTokenFactory`,
+  `SystemClock`, and `PinoSecurityEventLog` (step 20 added it; the spec left its step open). Run
   `pnpm turbo run generate` after cloning: the Prisma client in src/generated/ is gitignored.
 - Local DB: set S4_MIGRATOR_PASSWORD and S4_APP_PASSWORD in .env, then `docker compose down -v`
   once so 02-s4-logins.sh runs. `.env.example` still lacks POSTGRES_USER, POSTGRES_PASSWORD,
