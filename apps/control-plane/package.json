@@ -17,8 +17,11 @@
     "@prisma/client": "7.9.1",
     "@vetoflux/crypto": "workspace:*",
     "@vetoflux/errors": "workspace:*",
+    "@vetoflux/logger": "workspace:*",
+    "jose": "6.2.19",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "uuid": "14.0.3"
   },
   "devDependencies": {
     "@nestjs/testing": "12.6.3",
