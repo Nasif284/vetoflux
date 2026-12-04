@@ -25,8 +25,8 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 18. db: first S4 migration, identity tables and RLS [HRZ: migrations] [DEP: prisma]
 - [x] 19. identity: Prisma unit of work and stores, RLS integration tests
 - [x] 20. identity: crypto, JWT (jose) and system adapters [DEP: jose, uuid]
-- [ ] 22. identity: auth HTTP controller [DEP: class-validator, class-transformer, @fastify/cookie]
-- [ ] 24. auth: deny-by-default guards [HRZ: apps/control-plane/src/auth]
+- [x] 22. identity: auth HTTP controller [DEP: class-validator, class-transformer, @fastify/cookie]
+- [ ] 24. auth: deny-by-default guards [HRZ: apps/control-plane/src/auth] + the `POST /auth/email/resend` route (moved from step 22)
 - [ ] 25. control-plane: wiring and end-to-end test [DEP: @fastify/cors]
 - [ ] 26. /review, then /ship-check, then PR
 
@@ -45,6 +45,10 @@ Notes for the next session:
   (JWT_SIGNING_KEY, API_PUBLIC_URL), `Argon2PasswordHasher`, `RandomTokenFactory`,
   `SystemClock`, and `PinoSecurityEventLog` (step 20 added it; the spec left its step open). Run
   `pnpm turbo run generate` after cloning: the Prisma client in src/generated/ is gitignored.
+- Step 25: main.ts must build the app with `createFastifyAdapter()` and call
+  `configureHttpApp(app, { logger })` before `init()`, as the step 22 tests do. Add `trustProxy`
+  (TRUST_PROXY_HOPS) to `createFastifyAdapter`, and the request logger that drops query strings.
+- Step 24: every AuthController route needs `@Public()`. Resend email needs `@SignedIn()`.
 - Local DB: set S4_MIGRATOR_PASSWORD and S4_APP_PASSWORD in .env, then `docker compose down -v`
   once so 02-s4-logins.sh runs. `.env.example` still lacks POSTGRES_USER, POSTGRES_PASSWORD,
   REDIS_PASSWORD, CLICKHOUSE_USER and CLICKHOUSE_PASSWORD, which Compose needs (gap from before).

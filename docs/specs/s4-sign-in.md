@@ -840,6 +840,19 @@ rejected:
   the `prismabot` token account without provenance. Re-check 7.10.x or 8.x once releases carry
   provenance again.
 
+Approved 4 Dec 2026 (before step 22): `class-validator` pinned to 0.14.3. The release bot
+published every 0.14.x. 0.15.0 is missing from the registry, and 0.15.1 came from a
+maintainer's personal account. No version has provenance. `class-transformer` 0.5.1 and
+`@fastify/cookie` 11.1.5 (with provenance) as planned.
+
+Approved 4 Dec 2026 (step 22): `fastify` 5.12.8 as a dev dependency of control-plane, for its
+types only (`FastifyRequest`, `FastifyReply`, the cookie plugin's additions). It is the exact
+version `@nestjs/platform-fastify` 12.6.3 installs, so the lockfile keeps one copy. Bump the two
+together.
+
+Step 22 change (developer, 4 Dec 2026): `POST /auth/email/resend` moves to step 24, so the route
+never exists without the access-token guard.
+
 `allowBuilds` allows the `@prisma/engines` postinstall (it downloads the schema engine that
 `migrate` needs) and blocks the `prisma` preinstall (a Node version check only).
 
