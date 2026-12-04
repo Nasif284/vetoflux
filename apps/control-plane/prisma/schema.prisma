@@ -4,6 +4,16 @@
 // Prisma cannot express CHECK constraints, row-level security, functions or grants. Those are
 // hand-written SQL in the migration files under prisma/migrations/.
 
+// Prisma 7's TypeScript client, written into src/generated/prisma (gitignored; `pnpm turbo run
+// generate` rebuilds it). Only infrastructure/ may import it (depcruise rule
+// prisma-client-only-in-infrastructure).
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
 datasource db {
   provider = "postgresql"
 }
