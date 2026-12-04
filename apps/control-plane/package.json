@@ -17,6 +17,8 @@
     "rxjs": "7.8.2"
   },
   "devDependencies": {
-    "@nestjs/testing": "12.6.3"
+    "@nestjs/testing": "12.6.3",
+    "@vetoflux/testkit": "workspace:*",
+    "prisma": "7.9.1"
   }
 }

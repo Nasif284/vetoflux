@@ -1,6 +1,6 @@
 -- One database per service that owns Postgres data (docs/plan/modules.md §8).
 -- Runs once, when the local Postgres data volume is empty.
--- Per-service logins and grants come with each service's first migration (spec Q14).
+-- Logins: one init script per service (02-s4-logins.sh, ...); grants come with its migrations.
 
 CREATE DATABASE vf_control;        -- S4 control plane
 CREATE DATABASE vf_approvals;      -- S3 approvals

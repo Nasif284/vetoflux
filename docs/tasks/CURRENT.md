@@ -22,7 +22,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 14. identity: verify and resend email use cases
 - [x] 16. identity: authenticate and authorize use cases
 - [x] 17. testkit: Postgres Testcontainer [DEP]
-- [ ] 18. db: first S4 migration, identity tables and RLS [HRZ: migrations] [DEP: prisma]
+- [x] 18. db: first S4 migration, identity tables and RLS [HRZ: migrations] [DEP: prisma]
 - [ ] 19. identity: Prisma unit of work and stores, RLS integration tests
 - [ ] 20. identity: crypto, JWT (jose) and system adapters [DEP: jose, uuid]
 - [ ] 22. identity: auth HTTP controller [DEP: class-validator, class-transformer, @fastify/cookie]
@@ -35,8 +35,17 @@ Decisions still needed (spec §15):
 - Q12 †: the sign-up email counts toward 3 per hour, confirmed by the developer on 4 Dec 2026 (step 14).
 - Q6 †: confirmed by the developer on 4 Dec 2026 (step 16).
 - Q13 †: changed by the developer on 4 Dec 2026 (step 16): a non-member gets 403 `VF_FORBIDDEN`, not 404.
+- Q14 † and Q15 †: confirmed by the developer on 4 Dec 2026 (step 18), with additions in spec §15.
+- Prisma pinned to 7.9.1, not 7.10.x: pnpm's trustPolicy refused 7.10.x because it was
+  published without provenance (spec §15, "Dependencies approved").
 
 Notes for the next session:
+- Step 19: `email_outbox` is INSERT-only for s4_app, so the outbox adapter must write without
+  `RETURNING` (Prisma `createMany` or `$executeRaw`). The sign-in lookups return IDs only:
+  call the function, set `app.user_id` to the user found, then load the row under RLS.
+- Local DB: set S4_MIGRATOR_PASSWORD and S4_APP_PASSWORD in .env, then `docker compose down -v`
+  once so 02-s4-logins.sh runs. `.env.example` still lacks POSTGRES_USER, POSTGRES_PASSWORD,
+  REDIS_PASSWORD, CLICKHOUSE_USER and CLICKHOUSE_PASSWORD, which Compose needs (gap from before).
 - Read the morning journal in docs/learning/ before starting.
 - Your own change, if you want it: add `apps/control-plane/src/modules/identity/` to the review
   zones in CLAUDE.md and `.github/CODEOWNERS` (Q1).
