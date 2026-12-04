@@ -40,32 +40,60 @@ export function createLogger(options: CreateLoggerOptions): Logger {
 
   const logger =
     options.destination === undefined ? pino(pinoOptions) : pino(pinoOptions, options.destination);
-  return keepRedaction(logger, paths);
+  // pino's own child(), taken unbound on purpose: keepRedaction always calls it with an explicit
+  // `this` (see callPinoChild), which is exactly what this lint rule asks to be checked.
+  // eslint-disable-next-line @typescript-eslint/unbound-method
+  return keepRedaction(logger, paths, logger.child);
 }
 
 // Security: pino's child(bindings, { redact }) REPLACES the parent's redact paths, so
 // child({}, { redact: [] }) would log passwords and prompts in clear. This wraps `child` on
 // every logger we hand out so a child's own paths are added to its parent's, never swapped in.
+//
+// `pinoChild` is pino's own child(), taken from the root logger before it is wrapped and handed
+// down. It must not be read from `logger.child` on a child: pino makes a child with
+// Object.create(parent), so a child "inherits" its parent's wrapper, and calling that would
+// build every grandchild from the root, dropping the bindings and serializers added between
+// (found in s4-sign-in step 25). Calling pino's child with `this` = the current logger keeps them.
+type PinoChild = Logger["child"];
+
 function keepRedaction<Levels extends string>(
   logger: Logger<Levels>,
   paths: readonly string[],
+  pinoChild: PinoChild,
 ): Logger<Levels> {
-  const pinoChild = logger.child.bind(logger);
-
   const child = <ChildLevels extends string = never>(
     bindings: Bindings,
     childOptions?: ChildLoggerOptions<ChildLevels>,
   ): Logger<Levels | ChildLevels> => {
     if (childOptions?.redact === undefined) {
       // No redact option: pino keeps the parent's redaction as it is.
-      return keepRedaction(pinoChild(bindings, childOptions), paths);
+      return keepRedaction(
+        callPinoChild(pinoChild, logger, bindings, childOptions),
+        paths,
+        pinoChild,
+      );
     }
     const requested = childOptions.redact;
     const childPaths = [...paths, ...(Array.isArray(requested) ? requested : requested.paths)];
     const safeOptions = { ...childOptions, redact: { paths: childPaths, censor: CENSOR } };
-    return keepRedaction(pinoChild(bindings, safeOptions), childPaths);
+    return keepRedaction(
+      callPinoChild(pinoChild, logger, bindings, safeOptions),
+      childPaths,
+      pinoChild,
+    );
   };
 
   logger.child = child;
   return logger;
+}
+
+/** pino's child() run on `parent`, so the new logger inherits from `parent` itself. */
+function callPinoChild<Levels extends string, ChildLevels extends string>(
+  pinoChild: PinoChild,
+  parent: Logger<Levels>,
+  bindings: Bindings,
+  options: ChildLoggerOptions<ChildLevels> | undefined,
+): Logger<Levels | ChildLevels> {
+  return pinoChild.call(parent, bindings, options) as Logger<Levels | ChildLevels>;
 }

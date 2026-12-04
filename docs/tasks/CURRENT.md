@@ -27,7 +27,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 20. identity: crypto, JWT (jose) and system adapters [DEP: jose, uuid]
 - [x] 22. identity: auth HTTP controller [DEP: class-validator, class-transformer, @fastify/cookie]
 - [x] 24. auth: deny-by-default guards [HRZ: apps/control-plane/src/auth] + the `POST /auth/email/resend` route (moved from step 22)
-- [ ] 25. control-plane: wiring and end-to-end test [DEP: @fastify/cors]
+- [x] 25. control-plane: wiring and end-to-end test [DEP: @fastify/cors]
 - [ ] 26. /review, then /ship-check, then PR
 
 Decisions still needed (spec §15):
@@ -40,17 +40,14 @@ Decisions still needed (spec §15):
   published without provenance (spec §15, "Dependencies approved").
 
 Notes for the next session:
-- Step 25 wiring: build the unit of work with `createPrismaClient(<s4_app DATABASE_URL>)`,
-  `UuidV7IdGenerator` and `localKeyProvider(EMAIL_PAYLOAD_KEY)`. Also `JoseAccessTokens`
-  (JWT_SIGNING_KEY, API_PUBLIC_URL), `Argon2PasswordHasher`, `RandomTokenFactory`,
-  `SystemClock`, and `PinoSecurityEventLog` (step 20 added it; the spec left its step open). Run
-  `pnpm turbo run generate` after cloning: the Prisma client in src/generated/ is gitignored.
-- Step 25: main.ts must build the app with `createFastifyAdapter()` and call
-  `configureHttpApp(app, { logger })` before `init()`, as the step 22 tests do. Add `trustProxy`
-  (TRUST_PROXY_HOPS) to `createFastifyAdapter`, and the request logger that drops query strings.
-- Step 25: import `AuthModule.register({ authenticateAccessToken, authorizeWorkspaceAction })`
-  once in the root module. `AuthorizeWorkspaceAction` needs a MembershipReader: until Day 3 adds
-  the memberships table, wire one that finds no membership (every `:ws` route then gets 403).
+- Run `pnpm turbo run generate` after cloning: the Prisma client in src/generated/ is gitignored.
+- To run S4 locally, copy the new S4 lines from `.env.example` (S4_DATABASE_URL with the
+  S4_APP_PASSWORD, DASHBOARD_ORIGIN, API_PUBLIC_URL, EMAIL_PAYLOAD_KEY, JWT_SIGNING_KEY), run
+  the migrations as s4_migrator, then start `src/main.ts`. There is no `start` script yet.
+- Day 3: replace `NoMembershipReader` in `identity.module.ts` with the Prisma reader.
+- Step 26 review notes: `main.ts` has no test (the e2e test covers `createApp` below it). Nest
+  exits the process on a dependency-injection error at start-up (no `abortOnError: false`: its
+  options type is a class the lint rule refuses as an object literal).
 - Local DB: set S4_MIGRATOR_PASSWORD and S4_APP_PASSWORD in .env, then `docker compose down -v`
   once so 02-s4-logins.sh runs. `.env.example` still lacks POSTGRES_USER, POSTGRES_PASSWORD,
   REDIS_PASSWORD, CLICKHOUSE_USER and CLICKHOUSE_PASSWORD, which Compose needs (gap from before).
