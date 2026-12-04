@@ -21,7 +21,7 @@ Step numbers are the spec's §5 numbers. Part B (Google: steps 10, 15, 21, 23) i
 - [x] 13. identity: refresh and sign-out use cases
 - [x] 14. identity: verify and resend email use cases
 - [x] 16. identity: authenticate and authorize use cases
-- [ ] 17. testkit: Postgres Testcontainer [DEP]
+- [x] 17. testkit: Postgres Testcontainer [DEP]
 - [ ] 18. db: first S4 migration, identity tables and RLS [HRZ: migrations] [DEP: prisma]
 - [ ] 19. identity: Prisma unit of work and stores, RLS integration tests
 - [ ] 20. identity: crypto, JWT (jose) and system adapters [DEP: jose, uuid]
