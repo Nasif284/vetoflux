@@ -786,8 +786,23 @@ The developer said: "accept all recommendations, split it, and proceed".
     - † `email_outbox`: `s4_app` may only INSERT rows with `workspace_id IS NULL`; the Day 3
       worker gets its own policy.
     - `FORCE ROW LEVEL SECURITY` on every table.
+    - Confirmed by the developer on 4 Dec 2026 (before step 18), with these additions:
+      - `email_outbox` is INSERT-only for `s4_app`, so the step 19 adapter writes without
+        `RETURNING`. `attempts integer NOT NULL DEFAULT 0` and a CHECK on `status` fill gaps in
+        the db doc.
+      - FORCE makes RLS apply to the table owner, so the SECURITY DEFINER lookups (owned by
+        `s4_migrator`) read through a SELECT-only policy `definer_lookup TO s4_migrator`.
+      - Each lookup returns only IDs. The adapter then loads the row under `own_identity`.
+      - Policies read `NULLIF(current_setting('app.user_id', true), '')::uuid`, so an unset
+        context gives zero rows, not an error.
+      - `auth_find_external_login` comes with Part B.
 15. † A dev init script under `infra/` creates `s4_migrator` (with CREATEDB, for Prisma's shadow
     database) and `s4_app`, with passwords from the local env file. Migrations create no logins.
+    Confirmed by the developer on 4 Dec 2026 (before step 18), with these changes:
+    - The script is `docker/postgres/init/02-s4-logins.sh`, the existing init folder.
+    - `s4_migrator` owns `vf_control`.
+    - The passwords are `S4_MIGRATOR_PASSWORD` and `S4_APP_PASSWORD`. Compose passes them in.
+    - The developer adds them to the env files.
 16. `GET /me` moves to Day 3, because it needs memberships. Bodies as in §4.6.
 17. Add `VF_INTERNAL_ERROR` (500). † An expired refresh token returns `VF_UNAUTHENTICATED`. Add
     a small `DomainError(code, message)` to `packages/errors`, which the HTTP filter converts.
@@ -816,5 +831,16 @@ The developer said: "accept all recommendations, split it, and proceed".
 - **Tests:** `testcontainers`, `@testcontainers/postgresql`.
 
 Approved 3 Dec 2026: `@node-rs/argon2` (Q4).
+
+Approved 4 Dec 2026 (before step 18): Prisma pinned to 7.9.1. Two other versions were
+rejected:
+- The 8.0 release candidate that npm tags `latest`.
+- 7.10.x. pnpm's `trustPolicy` refused it as a trust downgrade. 7.0.0–7.9.1 were published by
+  GitHub Actions trusted publishing with SLSA provenance. 7.10.0 and 7.10.1 were published by
+  the `prismabot` token account without provenance. Re-check 7.10.x or 8.x once releases carry
+  provenance again.
+
+`allowBuilds` allows the `@prisma/engines` postinstall (it downloads the schema engine that
+`migrate` needs) and blocks the `prisma` preinstall (a Node version check only).
 
 Still needing a decision: anything for Part B.

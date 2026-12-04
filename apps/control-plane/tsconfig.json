@@ -8,5 +8,5 @@
     // so wiring never depends on type metadata that a transform could silently drop.
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "vitest.config.ts"]
+  "include": ["src", "test", "vitest.config.ts", "prisma.config.ts"]
 }

@@ -2,7 +2,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts"],
+    // Unit tests sit beside the code in src/; integration tests (real Postgres through
+    // Testcontainers) live in test/.
+    include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+    // Integration tests start Docker containers; the first run also pulls the image.
+    testTimeout: 120_000,
+    hookTimeout: 120_000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
