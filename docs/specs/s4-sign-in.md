@@ -330,7 +330,7 @@ algorithm code of our own.
   `DATABASE_URL` (secret: it holds a password), `DASHBOARD_ORIGIN` (url), `API_PUBLIC_URL` (url),
   `JWT_SIGNING_KEY` (secret), `OAUTH_STATE_KEY` (secret), `EMAIL_PAYLOAD_KEY` (secret, Q5),
   `GOOGLE_CLIENT_ID` (string), `GOOGLE_CLIENT_SECRET` (secret), `GOOGLE_REDIRECT_URI` (url),
-  `TRUST_PROXY_HOPS` (int, Q22). Key secrets are checked for minimum length (32 bytes decoded) at
+  `TRUST_PROXY_HOPS` (int, Q22; replaced by `TRUST_PROXY` in step 25, see §15). Key secrets are checked for minimum length (32 bytes decoded) at
   startup.
 - Logger: `createLogger({ service: "control-plane", extraRedactPaths })` with extra paths
   `res.headers["set-cookie"]`, `access_token`, `refresh_token`, `id_token`, `code`,
@@ -816,6 +816,10 @@ The developer said: "accept all recommendations, split it, and proceed".
     comes in Part B.
 21. 85% coverage for `modules/identity` and `src/auth`.
 22. † Taken from config (`TRUST_PROXY_HOPS`): 0 locally, 2 in production (CloudFront → ALB).
+    - Changed by the developer on 4 Dec 2026 (step 25): Fastify 5.12.8 refuses hop counts (a
+      number trusts nothing, because a direct client could fake its address). Config is now
+      `TRUST_PROXY`, a comma-separated list of IPs/CIDR ranges, default empty (trust nobody).
+      Production lists the ALB subnets.
     Confirm the production number against the infrastructure.
 23. Forgot and reset password are a separate task. On reset, the refresh-token rows are revoked
     in the same transaction; no schema change.
@@ -866,5 +870,25 @@ Step 24 decisions (4 Dec 2026):
   constants internal; it reads the `path` metadata key to find `:ws`. Resend takes a JSON `{}`
   body and the access token, and has no Origin check (a bearer header is never sent by a
   browser on its own).
+
+Step 25 decisions (developer, 4 Dec 2026):
+- Config names: `S4_DATABASE_URL` (not `DATABASE_URL`; the local env file is shared by every
+  service), plus `HOST` (default `127.0.0.1`) and `TRUST_PROXY` (Q22 above). `JWT_SIGNING_KEY`
+  and `EMAIL_PAYLOAD_KEY` are base64: at least 32 bytes and exactly 32 bytes. `DASHBOARD_ORIGIN`
+  must be a bare origin. Google and `OAUTH_STATE_KEY` wait for Part B.
+- `@fastify/cors` 11.4.3 registered directly (same version Nest installs). The origin is a
+  function, so any other origin gets no CORS header at all.
+- Request logging: Fastify's own lines through the S4 logger, with serializers that keep only
+  `req: { method, route }` (the route pattern, never the URL) and `res: { statusCode }`. The
+  request ID label is `request_id`, set through Fastify's `LogController`.
+- `fastify` 5.12.8 moved from devDependencies to dependencies (`LogController` is a runtime
+  import). Same version, already installed through Nest.
+- `packages/logger` bug fixed in this step: `keepRedaction` built every grandchild from the
+  root logger, dropping the bindings and serializers of the loggers between. Regression tests
+  added first.
+- Three tests written by test-author were corrected with the developer's approval: Fastify writes
+  `req` only on "incoming request", and the e2e flow makes 7 requests, not 8. No security
+  assertion was removed.
+- Until Day 3, `NoMembershipReader` finds no membership: every `:ws` route returns 403.
 
 Still needing a decision: anything for Part B.
