@@ -8,6 +8,7 @@ import type { IdGenerator } from "../ports/id-generator.ts";
 import type { IdentityUnitOfWork } from "../ports/identity-unit-of-work.ts";
 import type { PasswordHasher } from "../ports/password-hasher.ts";
 import type { SecureTokenFactory } from "../ports/secure-token-factory.ts";
+import { verificationUrl } from "../verification-link.ts";
 import type { ClientInfo, SessionTokens, StartSession } from "./start-session.ts";
 
 export interface SignUpInput {
@@ -87,7 +88,7 @@ export class SignUp {
       await stores.outbox.enqueue({
         template: "email_verify",
         toEmail: email,
-        payload: { verificationUrl: this.#verificationUrl(verify.token) },
+        payload: { verificationUrl: verificationUrl(this.#dashboardOrigin, verify.token) },
       });
 
       const session = await this.#startSession.start(stores.refreshTokens, {
@@ -97,12 +98,5 @@ export class SignUp {
       });
       return { user, session };
     });
-  }
-
-  /** `{DASHBOARD_ORIGIN}/verify-email?token=…` (spec Q12). URL encodes the token safely. */
-  #verificationUrl(token: string): string {
-    const url = new URL("/verify-email", this.#dashboardOrigin);
-    url.searchParams.set("token", token);
-    return url.toString();
   }
 }
