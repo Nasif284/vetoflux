@@ -11,7 +11,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["**/*.test.ts"],
+      // Generated Prisma client: not our code, so not part of the coverage gate.
+      exclude: ["**/*.test.ts", "src/generated/**"],
       // 70% is the S4 default (testing.md); identity and auth go to 85% (spec s4-sign-in Q21).
       thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
     },

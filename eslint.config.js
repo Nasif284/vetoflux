@@ -14,6 +14,8 @@ export default tseslint.config(
       "**/.venv/**",
       "packages/*/gen/**",
       "packages/errors/src/generated/**",
+      // Prisma client, made by `prisma generate` (S4).
+      "apps/control-plane/src/generated/**",
     ],
   },
   js.configs.recommended,
