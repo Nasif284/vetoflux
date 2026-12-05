@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, Inject, Post, Req, Res, UseGuards } from "@nestjs/common";
-import { DomainError } from "@vetoflux/errors";
+import { DomainError, isDomainError } from "@vetoflux/errors";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { CurrentUser } from "../../../../auth/current-user.decorator.ts";
 import { Public, SignedIn } from "../../../../auth/public.decorator.ts";
@@ -115,9 +115,12 @@ export class AuthController {
       setRefreshCookie(reply, session);
       return presentAccessToken(session);
     } catch (error) {
-      // A cookie that did not work (reused, revoked, expired, unknown) is dead: tell the
-      // browser to drop it, so it is not sent again.
-      clearRefreshCookie(reply);
+      // A cookie the server refused (reused, revoked, expired, unknown) is dead: tell the
+      // browser to drop it. After any other error (database down) it is still good, so it
+      // stays: an outage must not sign everyone out.
+      if (isSessionRefusal(error)) {
+        clearRefreshCookie(reply);
+      }
       throw error;
     }
   }
@@ -133,9 +136,18 @@ export class AuthController {
   ): Promise<void> {
     requireEmptyBody(body);
     const refreshToken = requireRefreshCookie(request);
-    // Cleared whatever happens next: after a sign-out attempt the browser should hold nothing.
+    try {
+      await this.#signOut.execute({ refreshToken });
+    } catch (error) {
+      // Unknown token: nothing to revoke, so drop the cookie. Any other error (database down)
+      // means the session may still be live: keep the cookie so the user can sign out again.
+      if (isSessionRefusal(error)) {
+        clearRefreshCookie(reply);
+      }
+      throw error;
+    }
+    // Cleared only now, after the revoke is saved.
     clearRefreshCookie(reply);
-    await this.#signOut.execute({ refreshToken });
   }
 
   @Post("email/verify")
@@ -180,6 +192,14 @@ function requireEmptyBody(body: unknown): void {
   if (!isEmptyObject) {
     throw new HttpRefusal(400, "VF_VALIDATION_FAILED", "The request is not valid.");
   }
+}
+
+/** The server looked at the refresh token and refused it: the cookie is of no further use. */
+function isSessionRefusal(error: unknown): boolean {
+  return (
+    isDomainError(error) &&
+    (error.code === "VF_UNAUTHENTICATED" || error.code === "VF_REFRESH_REUSED")
+  );
 }
 
 function requireRefreshCookie(request: FastifyRequest): string {

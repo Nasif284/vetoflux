@@ -602,6 +602,62 @@ describe("auth HTTP controller", () => {
     });
   });
 
+  describe("cookies when the database fails", () => {
+    const failures: [string, Error, number, string][] = [
+      [
+        "a dependency failure",
+        new DomainError("VF_DEPENDENCY_UNAVAILABLE", "pg pool timeout"),
+        503,
+        "VF_DEPENDENCY_UNAVAILABLE",
+      ],
+      ["an unexpected error", new Error("boom"), 500, "VF_INTERNAL_ERROR"],
+    ];
+
+    it.each(failures)(
+      "refresh sends no Set-Cookie header on %s, so the browser keeps its cookie",
+      async (_name, failure, status, code) => {
+        const { app } = await start({ db: new FailingDb(failure) });
+
+        const response = await post(app, "refresh", {}, withCookie("some-token"));
+
+        expect(response.statusCode).toBe(status);
+        expect(response.json<{ code: string }>().code).toBe(code);
+        expect(response.headers["set-cookie"]).toBeUndefined();
+      },
+    );
+
+    it.each(failures)(
+      "logout sends no Set-Cookie header on %s, so the browser can retry",
+      async (_name, failure, status, code) => {
+        const { app } = await start({ db: new FailingDb(failure) });
+
+        const response = await post(app, "logout", {}, withCookie("some-token"));
+
+        expect(response.statusCode).toBe(status);
+        expect(response.json<{ code: string }>().code).toBe(code);
+        expect(response.headers["set-cookie"]).toBeUndefined();
+      },
+    );
+
+    it("logout of an unknown token answers 401 and clears the cookie", async () => {
+      const { app } = await start();
+
+      const response = await post(app, "logout", {}, withCookie("unknown-token"));
+
+      expect(response.statusCode).toBe(401);
+      expect(isCleared(refreshCookie(response))).toBe(true);
+    });
+
+    it("refresh of an unknown token answers 401 and clears the cookie", async () => {
+      const { app } = await start();
+
+      const response = await post(app, "refresh", {}, withCookie("unknown-token"));
+
+      expect(response.statusCode).toBe(401);
+      expect(isCleared(refreshCookie(response))).toBe(true);
+    });
+  });
+
   describe("email verification", () => {
     it("sets email_verified_at for a real token", async () => {
       const { app, db } = await start();

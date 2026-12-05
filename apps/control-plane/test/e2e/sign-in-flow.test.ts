@@ -86,13 +86,18 @@ async function newestVerificationLink(): Promise<URL> {
   const row = await db.pg.query(
     // No WHERE on the address: the helper takes no parameters, and SQL is never built by
     // splicing values in (CLAUDE.md). This flow creates one account, so the newest row is its.
-    "SELECT id || ':' || encode(payload_enc, 'hex') FROM email_outbox " +
+    "SELECT id || ':' || template || ':' || to_email || ':' || encode(payload_enc, 'hex') " +
+      "FROM email_outbox " +
       "ORDER BY created_at DESC, id DESC LIMIT 1",
   );
-  const separator = row.indexOf(":");
-  const rowId = row.slice(0, separator);
-  const sealed = new Uint8Array(Buffer.from(row.slice(separator + 1), "hex"));
-  const opened = openWithAad(new Uint8Array(emailKey), sealed, outboxAssociatedData(rowId));
+  // id, template and address never contain ":", so the first three colons split the row.
+  const [rowId = "", template = "", toEmail = "", payloadHex = ""] = row.split(":");
+  const sealed = new Uint8Array(Buffer.from(payloadHex, "hex"));
+  const opened = openWithAad(
+    new Uint8Array(emailKey),
+    sealed,
+    outboxAssociatedData({ id: rowId, template, toEmail }),
+  );
   const payload = JSON.parse(new TextDecoder().decode(opened)) as { verificationUrl: string };
   return new URL(payload.verificationUrl);
 }

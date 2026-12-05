@@ -46,6 +46,12 @@ export class InMemoryIdentityDb implements IdentityUnitOfWork {
   // Each run waits for the one before it to finish, whether it succeeded or failed.
   #tail: Promise<void> = Promise.resolve();
   #enqueueFailure: Error | null = null;
+  #openRuns = 0;
+
+  /** How many units of work are open right now (a slow check must never run while one is). */
+  get openRuns(): number {
+    return this.#openRuns;
+  }
 
   run<T>(userId: string | null, work: (stores: IdentityStores) => Promise<T>): Promise<T> {
     const result = this.#tail.then(() => this.#runNow(work));
@@ -78,6 +84,7 @@ export class InMemoryIdentityDb implements IdentityUnitOfWork {
   async #runNow<T>(work: (stores: IdentityStores) => Promise<T>): Promise<T> {
     const tables = copyTables(this.#committed);
     let open = true;
+    this.#openRuns += 1;
     const ensureOpen = (): void => {
       if (!open) {
         throw new Error("a store was used after its unit of work ended");
@@ -95,6 +102,7 @@ export class InMemoryIdentityDb implements IdentityUnitOfWork {
       return value;
     } finally {
       open = false;
+      this.#openRuns -= 1;
     }
   }
 

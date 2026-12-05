@@ -75,4 +75,40 @@ describe("Argon2PasswordHasher", () => {
   it("needsRehash is true for a malformed hash", () => {
     expect(new Argon2PasswordHasher().needsRehash("garbage")).toBe(true);
   });
+
+  describe("the dummy hash", () => {
+    it("is not cached forever when making it fails: the next call tries again", async () => {
+      const real = await hashPassword("unknown to everyone", WEAK_PARAMS);
+      let calls = 0;
+      const hasher = new Argon2PasswordHasher({
+        makeDummyHash: () => {
+          calls += 1;
+          return calls === 1 ? Promise.reject(new Error("out of memory")) : Promise.resolve(real);
+        },
+      });
+
+      await expect(hasher.verifyAgainstDummy(PASSWORD)).rejects.toThrow("out of memory");
+      expect(await hasher.verifyAgainstDummy(PASSWORD)).toBe(false);
+      expect(calls).toBe(2);
+    });
+
+    it("is made once for two concurrent first calls", async () => {
+      const real = await hashPassword("unknown to everyone", WEAK_PARAMS);
+      let calls = 0;
+      const hasher = new Argon2PasswordHasher({
+        makeDummyHash: () => {
+          calls += 1;
+          return Promise.resolve(real);
+        },
+      });
+
+      const results = await Promise.all([
+        hasher.verifyAgainstDummy(PASSWORD),
+        hasher.verifyAgainstDummy(OTHER),
+      ]);
+
+      expect(results).toEqual([false, false]);
+      expect(calls).toBe(1);
+    });
+  });
 });

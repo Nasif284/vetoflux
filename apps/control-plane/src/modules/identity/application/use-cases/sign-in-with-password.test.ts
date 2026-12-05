@@ -448,3 +448,149 @@ describe("SignInWithPassword: security events", () => {
     }
   });
 });
+
+describe("SignInWithPassword: no unit of work during Argon2", () => {
+  /** Records, at every hasher call, how many units of work are open. */
+  function watchOpenRuns(db: InMemoryIdentityDb, hasher: FakePasswordHasher): number[] {
+    const seen: number[] = [];
+    hasher.onCall = () => {
+      seen.push(db.openRuns);
+    };
+    return seen;
+  }
+
+  it("runs no hasher call inside a unit of work for an unknown email", async () => {
+    const { db, hasher, signInWith } = setup();
+    const seen = watchOpenRuns(db, hasher);
+    await rejectionOf(signInWith("nobody@example.com", GOOD_PASSWORD));
+    expect(seen).toEqual([0]);
+  });
+
+  it("runs no hasher call inside a unit of work for a Google-only user", async () => {
+    const { db, hasher, seedGoogleOnlyUser, signInWith } = setup();
+    await seedGoogleOnlyUser();
+    const seen = watchOpenRuns(db, hasher);
+    await rejectionOf(signInWith(EMAIL, GOOD_PASSWORD));
+    expect(seen).toEqual([0]);
+  });
+
+  it("runs no hasher call inside a unit of work for a locked user", async () => {
+    const { db, hasher, seedUser, signInWith, failUntilLocked } = setup();
+    await seedUser();
+    await failUntilLocked();
+    const seen = watchOpenRuns(db, hasher);
+    await rejectionOf(signInWith(EMAIL, GOOD_PASSWORD));
+    expect(seen).toEqual([0]);
+  });
+
+  it("runs no hasher call inside a unit of work for a wrong password", async () => {
+    const { db, hasher, seedUser, signInWith } = setup();
+    await seedUser();
+    const seen = watchOpenRuns(db, hasher);
+    await rejectionOf(signInWith(EMAIL, BAD_PASSWORD));
+    expect(seen).toEqual([0]);
+  });
+
+  it("runs no hasher call inside a unit of work for a right password", async () => {
+    const { db, hasher, seedUser, signInWith } = setup();
+    await seedUser();
+    const seen = watchOpenRuns(db, hasher);
+    await signInWith(EMAIL, GOOD_PASSWORD);
+    expect(seen).toEqual([0]);
+  });
+
+  it("runs neither verify nor rehash inside a unit of work for a right password needing rehash", async () => {
+    const { db, hasher, seedUser, signInWith } = setup();
+    await seedUser();
+    hasher.parametersVersion = 2;
+    const seen = watchOpenRuns(db, hasher);
+    await signInWith(EMAIL, GOOD_PASSWORD);
+    // One call for verify, one for the rehash.
+    expect(seen).toEqual([0, 0]);
+  });
+});
+
+/**
+ * Runs `change` in its own unit of work, from inside a hasher call. If the sign-in still holds a
+ * unit of work at that moment, `change` can never start (runs go one at a time), so this fails
+ * fast instead of hanging: that is the bug these tests exist to catch.
+ */
+async function changeWhileHashing(
+  db: InMemoryIdentityDb,
+  change: () => Promise<void>,
+): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const stuck = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("a unit of work was still open during the password check"));
+    }, 300);
+  });
+  try {
+    await Promise.race([change(), stuck]);
+  } finally {
+    clearTimeout(timer);
+  }
+  expect(db.openRuns).toBe(0);
+}
+
+describe("SignInWithPassword: the user changes while the password is checked", () => {
+  it("refuses a right password if the account became locked between the lookup and the save", async () => {
+    const { db, hasher, clock, seedUser, signInWith } = setup();
+    const seeded = await seedUser();
+    hasher.onCall = async () => {
+      hasher.onCall = null;
+      await changeWhileHashing(db, () =>
+        db.run(seeded.id, async (stores) => {
+          const user = await stores.users.findById(seeded.id);
+          if (user === null) {
+            throw new Error("user vanished");
+          }
+          for (let attempt = 0; attempt < MAX_FAILS; attempt += 1) {
+            user.recordFailedLogin(clock.now());
+          }
+          await stores.users.update(user);
+        }),
+      );
+    };
+
+    await expectDomainError(signInWith(EMAIL, GOOD_PASSWORD), "VF_INVALID_CREDENTIALS");
+
+    expect(db.refreshTokens()).toHaveLength(0);
+  });
+
+  it("refuses a right password if the stored password hash changed, and does not count it as a failed login", async () => {
+    const { db, hasher, clock, seedUser, signInWith, storedUser } = setup();
+    const seeded = await seedUser();
+    hasher.onCall = async () => {
+      hasher.onCall = null;
+      const newHash = await hasher.hash(PlainPassword.create("a brand new password"));
+      await changeWhileHashing(db, () =>
+        db.run(seeded.id, async (stores) => {
+          const user = await stores.users.findById(seeded.id);
+          if (user === null) {
+            throw new Error("user vanished");
+          }
+          user.upgradePasswordHash(newHash, clock.now());
+          await stores.users.update(user);
+        }),
+      );
+    };
+
+    await expectDomainError(signInWith(EMAIL, GOOD_PASSWORD), "VF_INVALID_CREDENTIALS");
+
+    expect(db.refreshTokens()).toHaveLength(0);
+    expect(storedUser().failedLoginCount).toBe(0);
+  });
+
+  it("counts both of two parallel wrong passwords, with no lost update", async () => {
+    const { seedUser, signInWith, storedUser } = setup();
+    await seedUser();
+
+    await Promise.all([
+      rejectionOf(signInWith(EMAIL, BAD_PASSWORD)),
+      rejectionOf(signInWith(EMAIL, BAD_PASSWORD)),
+    ]);
+
+    expect(storedUser().failedLoginCount).toBe(2);
+  });
+});

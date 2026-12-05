@@ -1,4 +1,6 @@
 import type { KeyProvider } from "@vetoflux/crypto";
+import { DomainError } from "@vetoflux/errors";
+import { isDatabaseUnavailable } from "../../../../infrastructure/prisma/database-errors.ts";
 import type { PrismaClient } from "../../../../generated/prisma/client.ts";
 import type { IdGenerator } from "../../application/ports/id-generator.ts";
 import type {
@@ -10,6 +12,13 @@ import { PrismaEmailOutbox } from "./prisma-email-outbox.ts";
 import { PrismaRefreshTokenStore } from "./prisma-refresh-token-store.ts";
 import { PrismaUserStore } from "./prisma-user-store.ts";
 import { UnitOfWorkScope } from "./unit-of-work-scope.ts";
+
+/**
+ * Written out instead of relying on Prisma's defaults: wait at most 2 s for a pooled connection
+ * and let a unit of work run at most 5 s. Units of work are short (no Argon2 inside), so a
+ * longer one means something is stuck, and it is better to fail than to hold the pool.
+ */
+const TRANSACTION_LIMITS = { maxWait: 2_000, timeout: 5_000 };
 
 export interface PrismaIdentityUnitOfWorkDeps {
   /** Connected as s4_app (see createPrismaClient). */
@@ -31,7 +40,22 @@ export class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
     this.#deps = deps;
   }
 
-  run<T>(userId: string | null, work: (stores: IdentityStores) => Promise<T>): Promise<T> {
+  async run<T>(userId: string | null, work: (stores: IdentityStores) => Promise<T>): Promise<T> {
+    try {
+      return await this.#transaction(userId, work);
+    } catch (error) {
+      // An outage or a time limit becomes 503 VF_DEPENDENCY_UNAVAILABLE (spec §10): the request
+      // still fails, but the client knows it may retry. Every other error goes up unchanged.
+      if (isDatabaseUnavailable(error)) {
+        throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "the database is unavailable", {
+          cause: error,
+        });
+      }
+      throw error;
+    }
+  }
+
+  #transaction<T>(userId: string | null, work: (stores: IdentityStores) => Promise<T>): Promise<T> {
     return this.#deps.prisma.$transaction(async (tx) => {
       const scope = new UnitOfWorkScope(tx);
       try {
@@ -49,6 +73,6 @@ export class PrismaIdentityUnitOfWork implements IdentityUnitOfWork {
       } finally {
         scope.close();
       }
-    });
+    }, TRANSACTION_LIMITS);
   }
 }

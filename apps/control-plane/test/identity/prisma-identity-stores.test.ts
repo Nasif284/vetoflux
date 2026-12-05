@@ -741,13 +741,49 @@ describe("email outbox", () => {
     );
 
     const sealed = new Uint8Array(Buffer.from(storedHex, "hex"));
-    const opened = openWithAad(KEY, sealed, outboxAssociatedData(rowId));
+    const template = await db.pg.query(`SELECT template FROM email_outbox WHERE ${where}`);
+    const toEmail = await db.pg.query(`SELECT to_email FROM email_outbox WHERE ${where}`);
+    const opened = openWithAad(KEY, sealed, outboxAssociatedData({ id: rowId, template, toEmail }));
     expect(JSON.parse(new TextDecoder().decode(opened))).toEqual(payload);
 
     // Copying the payload into another row must not decrypt: the row id is part of the seal.
-    expect(() => openWithAad(KEY, sealed, outboxAssociatedData(randomUUID()))).toThrow(
-      DecryptionError,
+    expect(() =>
+      openWithAad(KEY, sealed, outboxAssociatedData({ id: randomUUID(), template, toEmail })),
+    ).toThrow(DecryptionError);
+  });
+
+  it("fails to decrypt after the recipient on the row is changed (the address is part of the seal)", async () => {
+    const user = newUser();
+    const payload = { verificationUrl: "https://example.test/verify?token=abc" };
+    await uow.run(null, async (s) => {
+      await s.users.insert(user);
+      await s.outbox.enqueue({ template: "email_verify", toEmail: user.email, payload });
+    });
+    const where = `to_email = '${user.email.value}'`;
+    const rowId = await db.pg.query(`SELECT id FROM email_outbox WHERE ${where}`);
+    const template = await db.pg.query(`SELECT template FROM email_outbox WHERE ${where}`);
+    const storedHex = await db.pg.query(
+      `SELECT encode(payload_enc, 'hex') FROM email_outbox WHERE ${where}`,
     );
+    const sealed = new Uint8Array(Buffer.from(storedHex, "hex"));
+
+    // Control: with the original recipient the payload opens, so the failure below is the change.
+    const originalTo = await db.pg.query(`SELECT to_email FROM email_outbox WHERE id = '${rowId}'`);
+    const opened = openWithAad(
+      KEY,
+      sealed,
+      outboxAssociatedData({ id: rowId, template, toEmail: originalTo }),
+    );
+    expect(JSON.parse(new TextDecoder().decode(opened))).toEqual(payload);
+
+    const attacker = `attacker-${randomUUID()}@example.com`;
+    await db.pg.query(`UPDATE email_outbox SET to_email = '${attacker}' WHERE id = '${rowId}'`);
+    const changedTo = await db.pg.query(`SELECT to_email FROM email_outbox WHERE id = '${rowId}'`);
+
+    expect(changedTo).toBe(attacker);
+    expect(() =>
+      openWithAad(KEY, sealed, outboxAssociatedData({ id: rowId, template, toEmail: changedTo })),
+    ).toThrow(DecryptionError);
   });
 
   it("rolls back the user insert when the outbox insert fails", async () => {

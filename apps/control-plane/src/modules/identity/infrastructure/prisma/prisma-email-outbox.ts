@@ -4,12 +4,18 @@ import type { IdGenerator } from "../../application/ports/id-generator.ts";
 import type { UnitOfWorkScope } from "./unit-of-work-scope.ts";
 
 /**
- * The associated data sealed with each payload: the table and the row's ID. A payload copied
- * into another row then fails to decrypt there, so one person's link cannot be sent to
- * someone else by moving ciphertext around. The Day 3 sending worker opens it with the same.
+ * The associated data sealed with each payload (spec §4.5): the database, table and row ID,
+ * plus the template and the recipient. A payload copied into another row, or a row whose
+ * recipient was changed afterwards, then fails to decrypt, so a one-time link cannot be
+ * redirected to someone else. The Day 3 sending worker opens it with the same function.
  */
-export function outboxAssociatedData(rowId: string): Uint8Array {
-  return new TextEncoder().encode(`email_outbox:${rowId}`);
+export function outboxAssociatedData(row: {
+  id: string;
+  template: string;
+  toEmail: string;
+}): Uint8Array {
+  const recipient = row.toEmail.toLowerCase(); // to_email is citext: compare case-insensitively
+  return new TextEncoder().encode(`vf_control/email_outbox/${row.id}/${row.template}/${recipient}`);
 }
 
 /** Queues emails in the same transaction as the change that causes them. */
@@ -31,7 +37,11 @@ export class PrismaEmailOutbox implements EmailOutbox {
     // The payload holds a one-time link, so it is stored only encrypted (spec Q5).
     const key = await this.#keys.dataKey();
     const plaintext = new TextEncoder().encode(JSON.stringify(email.payload));
-    const sealed = sealWithAad(key, plaintext, outboxAssociatedData(id));
+    const sealed = sealWithAad(
+      key,
+      plaintext,
+      outboxAssociatedData({ id, template: email.template, toEmail: email.toEmail.value }),
+    );
     key.fill(0); // our own copy (KeyProvider hands out copies); wipe it once used
     plaintext.fill(0);
 
