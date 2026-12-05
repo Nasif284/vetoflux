@@ -1,0 +1,129 @@
+import { describe, it, expect } from "vitest";
+import { VetofluxError, isVetofluxError, ERROR_CODES } from "./index.ts";
+
+describe("VetofluxError", () => {
+  it("toJSON returns exactly code, message, rule_id, request_id, retryable", () => {
+    const err = new VetofluxError("VF_POLICY_BLOCKED", "Blocked by rule", {
+      requestId: "req_123",
+      ruleId: "rule_abc",
+    });
+
+    const json = err.toJSON();
+
+    expect(json).toStrictEqual({
+      code: "VF_POLICY_BLOCKED",
+      message: "Blocked by rule",
+      rule_id: "rule_abc",
+      request_id: "req_123",
+      retryable: false,
+    });
+    expect(Object.keys(json).sort()).toStrictEqual([
+      "code",
+      "message",
+      "request_id",
+      "retryable",
+      "rule_id",
+    ]);
+  });
+
+  it("toJSON never includes the cause or the stack", () => {
+    const secret = "sk-live-super-secret-token-9999";
+    const cause = new Error(`upstream failed with key ${secret}`);
+    const err = new VetofluxError("VF_DEPENDENCY_UNAVAILABLE", "Dependency down", {
+      requestId: "req_456",
+      cause,
+    });
+
+    const fromToJson = JSON.stringify(err.toJSON());
+    const fromStringify = JSON.stringify(err);
+
+    for (const text of [fromToJson, fromStringify]) {
+      expect(text).not.toContain(secret);
+      expect(text).not.toContain("cause");
+      expect(text).not.toContain("stack");
+    }
+    expect(Object.keys(err.toJSON())).not.toContain("cause");
+    expect(Object.keys(err.toJSON())).not.toContain("stack");
+  });
+
+  it("rule_id is null when not given", () => {
+    const err = new VetofluxError("VF_NOT_FOUND", "Not found", { requestId: "req_1" });
+
+    expect(err.ruleId).toBeNull();
+    expect(err.toJSON().rule_id).toBeNull();
+  });
+
+  it("is an instance of Error with the right name", () => {
+    const err = new VetofluxError("VF_NOT_FOUND", "Not found", { requestId: "req_1" });
+
+    expect(err).toBeInstanceOf(Error);
+    expect(err).toBeInstanceOf(VetofluxError);
+    expect(err.name).toBe("VetofluxError");
+  });
+
+  it("keeps code, message and requestId on the instance", () => {
+    const err = new VetofluxError("VF_FORBIDDEN", "Not allowed", { requestId: "req_9" });
+
+    expect(err.code).toBe("VF_FORBIDDEN");
+    expect(err.message).toBe("Not allowed");
+    expect(err.requestId).toBe("req_9");
+  });
+
+  it("retryable defaults to true when the catalog says true", () => {
+    expect(ERROR_CODES.VF_GATEWAY_UNAVAILABLE.retryable).toBe(true);
+
+    const err = new VetofluxError("VF_GATEWAY_UNAVAILABLE", "Down", { requestId: "req_1" });
+
+    expect(err.retryable).toBe(true);
+  });
+
+  // api.md: VF_RATE_LIMITED means "too fast; see Retry-After", and VF_APPROVAL_PENDING means
+  // "once approved, retry with the approval ID". A client told false would give up for good.
+  it("VF_RATE_LIMITED and VF_APPROVAL_PENDING are retryable", () => {
+    for (const code of ["VF_RATE_LIMITED", "VF_APPROVAL_PENDING"] as const) {
+      expect(ERROR_CODES[code].retryable, code).toBe(true);
+      expect(new VetofluxError(code, "Wait", { requestId: "req_1" }).retryable, code).toBe(true);
+    }
+  });
+
+  it("retryable defaults to false when the catalog says null", () => {
+    expect(ERROR_CODES.VF_NOT_FOUND.retryable).toBeNull();
+
+    const err = new VetofluxError("VF_NOT_FOUND", "Not found", { requestId: "req_1" });
+
+    expect(err.retryable).toBe(false);
+  });
+
+  it("an explicit retryable overrides the catalog default", () => {
+    const err = new VetofluxError("VF_GATEWAY_UNAVAILABLE", "Down", {
+      requestId: "req_1",
+      retryable: false,
+    });
+
+    expect(err.retryable).toBe(false);
+    expect(err.toJSON().retryable).toBe(false);
+  });
+
+  it("keeps the cause on the instance", () => {
+    const cause = new Error("root cause");
+    const err = new VetofluxError("VF_DEPENDENCY_UNAVAILABLE", "Dependency down", {
+      requestId: "req_1",
+      cause,
+    });
+
+    expect(err.cause).toBe(cause);
+  });
+});
+
+describe("isVetofluxError", () => {
+  it("isVetofluxError returns false for plain Error, strings and null", () => {
+    const err = new VetofluxError("VF_NOT_FOUND", "Not found", { requestId: "req_1" });
+
+    expect(isVetofluxError(err)).toBe(true);
+    expect(isVetofluxError(new Error("plain"))).toBe(false);
+    expect(isVetofluxError("VF_NOT_FOUND")).toBe(false);
+    expect(isVetofluxError(null)).toBe(false);
+    expect(isVetofluxError(undefined)).toBe(false);
+    expect(isVetofluxError({ code: "VF_NOT_FOUND", message: "x" })).toBe(false);
+  });
+});

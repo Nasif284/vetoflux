@@ -6,7 +6,10 @@ allowed-tools: Bash(pnpm turbo run *) Bash(uv run *) Bash(git *) Bash(pnpm depcr
 ---
 1. Run on everything changed since origin/main:
    - `pnpm turbo run typecheck lint test --filter=...[origin/main]`
-   - Python services touched: `uv run ruff check . && uv run mypy . && uv run pytest --cov`
+   - Python services touched: `uv run ruff check . && uv run mypy .`, then `uv run pytest`
+     (coverage gate is in pyproject) only if the service has `tests/**/test_*.py`; otherwise
+     report "pytest not run: no test files yet (spec Q6)", as CI does. A missing `tests/`
+     folder is a failure.
    - `pnpm depcruise` and `uv run lint-imports` in touched Python services
    - `gitleaks detect --no-banner` and `semgrep --config auto --error` on changed files
 2. Confirm every step in `docs/tasks/CURRENT.md` is ticked and /review had no open

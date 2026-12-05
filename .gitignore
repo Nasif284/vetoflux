@@ -10,13 +10,17 @@ dist/
 build/
 .turbo/
 coverage/
+.coverage
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 *.tsbuildinfo
 
-# Generated code (regenerate with `pnpm buf generate`)
-packages/proto/gen/
+# Generated code (regenerate with `pnpm turbo run generate`)
+packages/*/gen/
+# A `buf generate` run from the repo root writes here; the real output is per package.
+/gen/
+packages/errors/src/generated/
 
 # Secrets — never commit these
 .env

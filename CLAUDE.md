@@ -50,6 +50,8 @@ and safe failure beat speed and cleverness.
 Changes under these paths need my explicit review before merge, even if all checks pass:
 `packages/crypto`, `packages/auth`, `apps/control-plane/src/auth`, `apps/edge-gateway/src/verdict`,
 `apps/policy-engine`, `apps/audit-ledger`, any `migrations/`, any `*.proto`.
+Also anything that checks a PR or pins dependencies: `.github/`, `.claude/`, lint and layer
+configs, lockfiles, `package.json`, `pyproject.toml` (listed in `.github/CODEOWNERS`).
 
 ## Architecture
 Every service follows Clean Architecture: `domain` ← `application` (use cases + ports) ←

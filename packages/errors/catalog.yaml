@@ -1,0 +1,97 @@
+# Vetoflux error code catalog: the single source for every error code.
+# `pnpm turbo run generate` turns this into src/generated/codes.ts (never edit that by hand).
+#
+# Fields per entry:
+#   code          required  VF_ + upper case letters, digits, underscores
+#   description   required  one line, for people reading this file
+#   http_status   optional  400..599, only where docs/plan/api.md states it
+#   jsonrpc_code  optional  -32099..-32000, MCP decision codes (api.md "Decision codes")
+#   retryable     optional  only where api.md says whether a retry can help
+#
+# Other codes named in api.md are added by the task that first uses them.
+
+codes:
+  # HTTP errors (api.md "Error format")
+  - code: VF_VALIDATION_FAILED
+    http_status: 400
+    description: Body or query fails validation
+  - code: VF_UNAUTHENTICATED
+    http_status: 401
+    description: No credential was sent
+  - code: VF_KEY_INVALID
+    http_status: 401
+    description: The agent key is unknown or revoked
+  - code: VF_TOKEN_EXPIRED
+    http_status: 401
+    description: The access token has expired
+  - code: VF_FORBIDDEN
+    http_status: 403
+    description: The caller's role does not allow this action
+  - code: VF_UPSTREAM_NOT_GRANTED
+    http_status: 403
+    description: The agent has no grant for this upstream
+  - code: VF_NOT_FOUND
+    http_status: 404
+    description: Not in this workspace (also hides other tenants' objects)
+  - code: VF_VERSION_CONFLICT
+    http_status: 409
+    description: The object changed since the caller read it
+  - code: VF_CONFLICT
+    http_status: 409
+    description: The current state conflicts with the request
+  - code: VF_IN_USE
+    http_status: 409
+    description: The object is in use and cannot be changed or removed
+  - code: VF_RULE_INVALID
+    http_status: 422
+    description: The policy rule is not valid
+  - code: VF_DRAFT_NOT_VALIDATED
+    http_status: 422
+    description: The policy draft must be validated before this action
+  - code: VF_RATE_LIMITED
+    http_status: 429
+    # api.md: too fast; the client waits for Retry-After and tries again.
+    retryable: true
+    description: Too many requests; see Retry-After
+  - code: VF_GATEWAY_UNAVAILABLE
+    http_status: 503
+    retryable: true
+    description: The gateway cannot check the call safely right now
+  - code: VF_DEPENDENCY_UNAVAILABLE
+    http_status: 503
+    retryable: true
+    description: A service the request needs is unavailable
+
+  # MCP decision codes (api.md "Decision codes for MCP calls")
+  - code: VF_POLICY_BLOCKED
+    http_status: 403
+    jsonrpc_code: -32001
+    retryable: false
+    description: A rule blocked the call
+  - code: VF_APPROVAL_PENDING
+    jsonrpc_code: -32002
+    # api.md: once approved, the agent retries with the approval ID within 15 minutes.
+    retryable: true
+    description: Waiting for a person to approve the call
+  - code: VF_BUDGET_EXCEEDED
+    http_status: 429
+    jsonrpc_code: -32003
+    description: The agent, session or workspace budget is used up
+  - code: VF_LOOP_DETECTED
+    jsonrpc_code: -32004
+    description: The same call was repeated too often
+  - code: VF_TOOL_HELD
+    jsonrpc_code: -32005
+    description: New or changed tool, awaiting review
+  - code: VF_APPROVAL_REJECTED
+    jsonrpc_code: -32006
+    retryable: false
+    description: A person rejected the call
+  - code: VF_CALL_LIMIT_REACHED
+    http_status: 429
+    jsonrpc_code: -32007
+    description: The agent's daily call limit is reached
+  - code: VF_TOOL_DISABLED
+    jsonrpc_code: -32008
+    retryable: false
+    description: An admin turned this tool off for every agent
