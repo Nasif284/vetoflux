@@ -1,0 +1,29 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "remoteCache": {
+    "enabled": false
+  },
+  "tasks": {
+    "generate": {
+      "cache": false
+    },
+    "@vetoflux/errors#generate": {
+      "inputs": ["catalog.yaml", "scripts/**"],
+      "outputs": ["src/generated/**"]
+    },
+    "@vetoflux/events#generate": {
+      "inputs": ["proto/**", "$TURBO_ROOT$/buf.yaml", "$TURBO_ROOT$/buf.gen.yaml"],
+      "outputs": ["gen/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck", "generate"]
+    },
+    "lint": {
+      "dependsOn": ["^typecheck", "generate"]
+    },
+    "test": {
+      "dependsOn": ["^typecheck", "generate"],
+      "outputs": ["coverage/**"]
+    }
+  }
+}
