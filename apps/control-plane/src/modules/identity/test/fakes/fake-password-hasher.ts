@@ -14,19 +14,24 @@ export class FakePasswordHasher implements PasswordHasher {
   /** Raise it to make earlier hashes need a rehash, like stronger Argon2id parameters. */
   parametersVersion = 1;
 
+  /** Runs at the start of every `hash` and `verify` (also the dummy check), to inspect or change state. */
+  onCall: (() => Promise<void> | void) | null = null;
+
   readonly #passwords = new Map<string, string>();
   #count = 0;
 
-  hash(password: PlainPassword): Promise<string> {
+  async hash(password: PlainPassword): Promise<string> {
+    await this.onCall?.();
     this.#count += 1;
     const encoded = `${this.#prefix()}${String(this.#count)}`;
     this.#passwords.set(encoded, password.value);
-    return Promise.resolve(encoded);
+    return encoded;
   }
 
-  verify(encodedHash: string, password: PlainPassword): Promise<boolean> {
+  async verify(encodedHash: string, password: PlainPassword): Promise<boolean> {
     this.verifyCalls += 1;
-    return Promise.resolve(this.#passwords.get(encodedHash) === password.value);
+    await this.onCall?.();
+    return this.#passwords.get(encodedHash) === password.value;
   }
 
   verifyAgainstDummy(password: PlainPassword): Promise<false> {

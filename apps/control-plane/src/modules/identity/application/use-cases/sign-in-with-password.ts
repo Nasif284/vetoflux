@@ -14,9 +14,25 @@ export interface SignInWithPasswordInput {
   client: ClientInfo;
 }
 
+/** What the lookup copies out of its unit of work. */
+interface Snapshot {
+  readonly userId: string;
+  readonly passwordHash: string | null;
+  readonly locked: boolean;
+}
+
 type Outcome =
   | { readonly ok: true; readonly user: User; readonly session: SessionTokens }
-  | { readonly ok: false };
+  | {
+      readonly ok: false;
+      readonly userId: string;
+      readonly reason: SignInFailureReason;
+      readonly lockedUntil?: Date | null;
+    };
+
+function invalidCredentials(): DomainError {
+  return new DomainError("VF_INVALID_CREDENTIALS", "email or password is wrong");
+}
 
 /**
  * Signs in with email and password.
@@ -54,41 +70,68 @@ export class SignInWithPassword {
     const password = PlainPassword.create(input.password);
     const now = this.#clock.now();
 
-    // One unit of work. Loading the user locks its row, so parallel attempts on one account run
-    // one at a time and every failure is counted (see UserStore).
-    const outcome = await this.#db.run(null, async (stores): Promise<Outcome> => {
+    // Argon2id is slow on purpose, so it never runs inside a unit of work: a unit of work holds
+    // a database connection (and a row lock), and a flood of sign-ins would otherwise hold the
+    // whole pool and stop every other request (review finding, 5 Dec 2026). So: a short lookup,
+    // the password check with no connection held, then a short unit of work to record it.
+
+    // 1. Look up the account.
+    const found = await this.#db.run(null, async (stores): Promise<Snapshot | null> => {
       const user = await stores.users.findForLogin(email);
-
       if (user === null) {
-        return this.#refuse(password, null, "unknown_email");
+        return null;
       }
-      const passwordHash = user.passwordHash;
-      if (passwordHash === null) {
-        return this.#refuse(password, user.id, "no_password");
+      return { userId: user.id, passwordHash: user.passwordHash, locked: user.isLocked(now) };
+    });
+
+    if (found === null) {
+      return this.#refuse(password, null, "unknown_email");
+    }
+    const passwordHash = found.passwordHash;
+    if (passwordHash === null) {
+      return this.#refuse(password, found.userId, "no_password");
+    }
+    // While locked, the password is not even checked: a right guess must look the same as a
+    // wrong one, and the attempt does not extend the lock.
+    if (found.locked) {
+      return this.#refuse(password, found.userId, "locked");
+    }
+
+    // 2. Check the password, holding no connection.
+    const matches = await this.#hasher.verify(passwordHash, password);
+    const upgradedHash =
+      matches && this.#hasher.needsRehash(passwordHash) ? await this.#hasher.hash(password) : null;
+
+    // 3. Record the result. The user is read again under its row lock, so parallel attempts
+    // on one account are each counted, and a change made meanwhile is seen.
+    const outcome = await this.#db.run(found.userId, async (stores): Promise<Outcome> => {
+      const user = await stores.users.findById(found.userId);
+      if (user?.passwordHash !== passwordHash) {
+        // The password changed (or the account went) during the check: the result is about
+        // an old password, so refuse, without counting it against the user.
+        return { ok: false, reason: "changed_during_check", userId: found.userId };
       }
-      // While locked, the password is not even checked: a right guess must look the same as a
-      // wrong one, and the attempt does not extend the lock.
       if (user.isLocked(now)) {
-        return this.#refuse(password, user.id, "locked");
+        // Another attempt locked the account during the check: refuse even a right password.
+        return { ok: false, reason: "locked", userId: user.id };
       }
 
-      if (!(await this.#hasher.verify(passwordHash, password))) {
+      if (!matches) {
         user.recordFailedLogin(now);
         await stores.users.update(user);
-        this.#events.signInFailed({ userId: user.id, reason: "wrong_password" });
-        const lockedUntil = user.lockedUntil;
-        if (lockedUntil !== null) {
-          this.#events.accountLocked({ userId: user.id, lockedUntil });
-        }
-        return { ok: false };
+        return {
+          ok: false,
+          reason: "wrong_password",
+          userId: user.id,
+          lockedUntil: user.lockedUntil,
+        };
       }
 
       user.recordSuccessfulLogin(now);
-      if (this.#hasher.needsRehash(passwordHash)) {
-        user.upgradePasswordHash(await this.#hasher.hash(password), now);
+      if (upgradedHash !== null) {
+        user.upgradePasswordHash(upgradedHash, now);
       }
       await stores.users.update(user);
-
       const session = await this.#startSession.start(stores.refreshTokens, {
         userId: user.id,
         now,
@@ -97,12 +140,16 @@ export class SignInWithPassword {
       return { ok: true, user, session };
     });
 
-    // Thrown only after the unit of work has finished: throwing inside it would roll back the
-    // failed-login count, and an attacker would never be locked out.
-    if (!outcome.ok) {
-      throw new DomainError("VF_INVALID_CREDENTIALS", "email or password is wrong");
+    if (outcome.ok) {
+      return { user: outcome.user, session: outcome.session };
     }
-    return { user: outcome.user, session: outcome.session };
+    // Logged and thrown only after the unit of work has committed: throwing inside it would
+    // roll back the failed-login count, and an attacker would never be locked out.
+    this.#events.signInFailed({ userId: outcome.userId, reason: outcome.reason });
+    if (outcome.lockedUntil !== undefined && outcome.lockedUntil !== null) {
+      this.#events.accountLocked({ userId: outcome.userId, lockedUntil: outcome.lockedUntil });
+    }
+    throw invalidCredentials();
   }
 
   /** A refusal that still costs one Argon2id check, so it takes as long as a wrong password. */
@@ -110,9 +157,9 @@ export class SignInWithPassword {
     password: PlainPassword,
     userId: string | null,
     reason: SignInFailureReason,
-  ): Promise<Outcome> {
+  ): Promise<never> {
     await this.#hasher.verifyAgainstDummy(password);
     this.#events.signInFailed({ userId, reason });
-    return { ok: false };
+    throw invalidCredentials();
   }
 }

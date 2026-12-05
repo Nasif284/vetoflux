@@ -1,5 +1,11 @@
 /** Why a password sign-in failed. Logged only: the caller always gets the same error. */
-export type SignInFailureReason = "unknown_email" | "no_password" | "locked" | "wrong_password";
+export type SignInFailureReason =
+  | "unknown_email"
+  | "no_password"
+  | "locked"
+  | "wrong_password"
+  /** The stored password hash changed while the password was being checked. Not counted. */
+  | "changed_during_check";
 
 /**
  * Security events for operators (spec Q18: logs only for now).

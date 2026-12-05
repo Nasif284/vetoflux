@@ -891,4 +891,25 @@ Step 25 decisions (developer, 4 Dec 2026):
   assertion was removed.
 - Until Day 3, `NoMembershipReader` finds no membership: every `:ws` route returns 403.
 
+Review fixes (step 26, 5 Dec 2026; developer asked for the necessary ones):
+- Sign-in never runs Argon2id inside a unit of work: a short lookup, the check with no
+  connection held, then a short unit of work that re-reads the user under its row lock and
+  records the result. A password changed during the check is refused and not counted (event
+  reason `changed_during_check`); an account locked during the check refuses a right password.
+- Database limits are explicit: pool of 10, 2 s to connect, `statement_timeout` 5 s,
+  `lock_timeout` 2 s, `idle_in_transaction_session_timeout` 10 s; a unit of work waits at most
+  2 s for a connection and runs at most 5 s.
+- An unreachable database or a hit time limit gives 503 `VF_DEPENDENCY_UNAVAILABLE`
+  (retryable) with a fixed message (§10). Other 5xx errors stay 500 `VF_INTERNAL_ERROR`.
+- Refresh and sign-out drop the cookie only when the server refused the token
+  (`VF_UNAUTHENTICATED`, `VF_REFRESH_REUSED`), or after the revoke is saved. On a 5xx the
+  cookie stays, so an outage signs nobody out and a failed sign-out can be retried.
+- A failed dummy hash is not cached: the next sign-in tries again.
+- Outbox associated data is `vf_control/email_outbox/<id>/<template>/<to_email lower-cased>`
+  (§4.5's form, plus template and recipient), so a changed recipient cannot decrypt the link.
+- Refresh and sign-out take a JSON `{}` body (CSRF defence, Q8), like resend.
+- Still open for the developer: review finding #4 (a lock that expires leaves the count at 5,
+  so one more failure locks again; with no password reset yet, someone who knows an email can
+  keep that account locked). Changing it changes Q9.
+
 Still needing a decision: anything for Part B.

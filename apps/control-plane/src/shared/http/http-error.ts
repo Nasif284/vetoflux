@@ -34,6 +34,7 @@ export interface ErrorResponse {
 // (a query, a connection string). It goes to the log, never to the client.
 const INTERNAL_MESSAGE = "An unexpected error occurred.";
 const INVALID_REQUEST_MESSAGE = "The request is not valid.";
+const UNAVAILABLE_MESSAGE = "A service this request needs is unavailable. Try again shortly.";
 
 /**
  * Turns anything thrown while handling a request into the api.md error shape. Unknown errors
@@ -45,7 +46,11 @@ export function toErrorResponse(error: unknown, requestId: string, logger: Logge
     // The cause is logged for operators. The request body is never logged here, so a password
     // in it cannot reach the log.
     logger.error({ err: error, request_id: requestId }, "request failed");
-    return build(known.status, "VF_INTERNAL_ERROR", INTERNAL_MESSAGE, requestId);
+    // A known 5xx code (VF_DEPENDENCY_UNAVAILABLE) is kept, so the client sees `retryable`.
+    // The message is always a fixed one: the domain message may name a host or a query.
+    const code = isDomainError(error) ? known.code : "VF_INTERNAL_ERROR";
+    const message = code === "VF_DEPENDENCY_UNAVAILABLE" ? UNAVAILABLE_MESSAGE : INTERNAL_MESSAGE;
+    return build(known.status, code, message, requestId);
   }
   return build(known.status, known.code, known.message, requestId);
 }

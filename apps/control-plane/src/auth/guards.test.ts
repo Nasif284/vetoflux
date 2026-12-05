@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Controller, Get, type Type } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
+import { DomainError } from "@vetoflux/errors";
 import { createLogger } from "@vetoflux/logger";
 import { afterEach, describe, expect, it } from "vitest";
 import { AuthenticateAccessToken, AuthorizeWorkspaceAction } from "../modules/identity/index.ts";
@@ -142,6 +143,13 @@ class ThrowingMembershipReader extends CountingMembershipReader {
   override findRole(): Promise<string | null> {
     this.calls += 1;
     return Promise.reject(new Error("db down: secret-connection-string"));
+  }
+}
+
+class UnavailableMembershipReader extends CountingMembershipReader {
+  override findRole(): Promise<string | null> {
+    this.calls += 1;
+    return Promise.reject(new DomainError("VF_DEPENDENCY_UNAVAILABLE", "pg pool timeout"));
   }
 }
 
@@ -465,6 +473,22 @@ describe("deny-by-default guards", () => {
       expect(response.statusCode).toBe(401);
       expect(response.json<{ code: string }>().code).toBe("VF_UNAUTHENTICATED");
       expect(memberships.calls).toBe(0);
+      expect(handlerCalls.count).toBe(0);
+    });
+
+    it("fails closed with 503 VF_DEPENDENCY_UNAVAILABLE when the database is unavailable", async () => {
+      const { tokenFor } = await start([WorkspaceController], {
+        memberships: new UnavailableMembershipReader(),
+      });
+      const token = await tokenFor(USER_ID);
+
+      const response = await get(`workspaces/${WS}/things`, { authorization: `Bearer ${token}` });
+
+      expect(response.statusCode).toBe(503);
+      const body = response.json<{ code: string; retryable: boolean }>();
+      expect(body.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
+      expect(body.retryable).toBe(true);
+      expect(response.body).not.toContain("pg pool timeout");
       expect(handlerCalls.count).toBe(0);
     });
 
