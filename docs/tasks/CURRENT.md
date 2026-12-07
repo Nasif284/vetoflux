@@ -1,27 +1,24 @@
 # Current task
-Spec: docs/specs/monorepo-skeleton.md (approved 2 Dec 2026)
-Day 1 (Wed 2 Dec) · Monorepo skeleton, contracts and CI
-Branch: chore/monorepo-skeleton
-Source: docs/plan/timeline.md, Week 1, Day 1
+Reference: docs/architecture/conventions.md (adopted 7 Dec 2026; a standing convention, not a
+feature spec, so it lives in docs/architecture/ instead of docs/specs/)
+Architecture conventions: folder layout, naming, wiring and test placement for every service
+Branch: docs/architecture-conventions (from revert/s4-sign-in)
 
-[HRZ] = touches a human-review zone · [DEP] = adds dependencies (approve before install)
+[HRZ] = touches a human-review zone
 
-- [x] 1. repo: root toolchain [DEP]
-- [x] 2. errors: catalog and generator [DEP: yaml]
-- [x] 3. errors: VetofluxError
-- [x] 4. config: fail-closed env loader
-- [x] 5. logger: pino with fixed redaction [DEP: pino]
-- [x] 6. apps: S1, S3, S5 folders and depcruise [HRZ: apps/audit-ledger]
-- [x] 7. apps: S4 and dashboard placeholders
-- [x] 8. python: uv workspace and policy-engine skeleton [DEP] [HRZ: apps/policy-engine]
-- [x] 9. python: insights skeleton
-- [x] 10. contracts: buf workspace and first proto [DEP] [HRZ: *.proto]
-- [x] 11. infra: local data stack
-- [x] 12. ci: pull request workflow
-- [x] 13. /review, then /ship-check, then PR (PR #1)
+- [x] 1. docs: conventions.md and service-layouts.md
+- [x] 2. rules: architecture, testing, typescript, python [HRZ: .claude/]
+- [x] 3. agents and skills: planner, code-reviewer, test-author, new-use-case [HRZ: .claude/]
+- [x] 4. layer checks: .dependency-cruiser.cjs [HRZ: lint/layer config]
+- [x] 5. skeleton: test/{fakes,integration,e2e} in TS apps, tests/{unit,integration} in Python
+      apps, tsconfig include ["src", "test"]
+- [x] 6. proof: each new depcruise rule fails on a wrong-way import, then passes
+- [ ] 7. /review, then /ship-check, then PR
 
-Open questions that must be answered before their step (see spec §12):
-- Before step 6: Q1, Q2, Q3, Q6, Q13 (answered 2 Dec, recorded in spec §12 "Answers")
+Deferred to the first task that needs it (recorded in conventions.md):
+- Vitest `unit` / `integration` projects and `test:integration` scripts per app [HRZ: package.json]
+- A domain error type in packages/errors (VetofluxError needs a requestId the domain lacks)
 
 Notes for the next session:
 - Read the morning journal in docs/learning/ before starting.
+- The revert of S4 sign-in (branch revert/s4-sign-in) must merge before this branch.
