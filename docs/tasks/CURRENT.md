@@ -22,7 +22,7 @@ a step depends on before starting that step.
 - [x] 2. errors: `VF_INTERNAL` and `VF_PAYLOAD_TOO_LARGE` codes (F3)
 - [x] 3. errors: optional `details` on `VetofluxError` (F2)
 - [x] 4. errors: `DomainError` (F4)
-- [ ] 5. shared: config schema and `ConfigModule`
+- [x] 5. shared: config schema and `ConfigModule`
 - [ ] 6. shared: `LoggerModule` and `PinoNestLogger` (F17)
 - [ ] 7. shared: error mapper and global filter (tests first)
 - [ ] 8. shared: validation pipe (tests first; submitted values never echoed)
