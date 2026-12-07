@@ -670,13 +670,13 @@ F3. **Decided (7 Dec 2026): as recommended** (`VF_INTERNAL` 500, `VF_PAYLOAD_TOO
 F4. **Decided (7 Dec 2026): build it here** (taken from `/implement` after the recommendation;
     reverse if not intended). **DomainError.** Build it here (recommended, small), or as the separate spec conventions §6
     mentions?
-F5. **Security headers.** Own hook with the six headers of §4.5 (recommended, no dependency), or
+F5. **Decided (7 Dec 2026): own hook with all six headers; S4 sends HSTS too** (defence in depth). **Security headers.** Own hook with the six headers of §4.5 (recommended, no dependency), or
     `@fastify/helmet`? Should HSTS be set here or only at CloudFront?
 F6. **Decided (7 Dec 2026): as recommended.** **Limits and timeouts.** Body limit (recommended 64 KiB default; policy drafts raise it per
     route). `requestTimeout` 30 s, `keepAliveTimeout` 65 s (ALB idle default is 60 s), shutdown
     grace 25 s (Kubernetes default terminationGracePeriod is 30 s). OK?
 F7. **Decided (7 Dec 2026): as recommended.** **Proxy hops.** CloudFront → ALB → pod is 2 hops for `api.`. Confirm, per environment (local 0).
-F8. **Request IDs.** Always server-generated UUIDv7, inbound `x-request-id` ignored (recommended)?
+F8. **Decided (7 Dec 2026): as recommended**, server-generated only. **Request IDs.** Always server-generated UUIDv7, inbound `x-request-id` ignored (recommended)?
     W3C `traceparent` waits for the OpenTelemetry work?
 F9. **Health endpoints.** `/healthz` and `/readyz` outside `/api/v1` and not routed by the public
     edge (an ALB/CloudFront path rule later)? Readiness checks Postgres only until S4 uses Redis or
@@ -702,12 +702,13 @@ F16. **Dependencies.** Approve §9 one by one, including the Prisma major (7 nee
      `@prisma/adapter-pg` + `pg`). The split schema folder (F21) needs 6.7 or later.
      **Approved so far:** Nest core/common/platform-fastify/testing, rxjs, reflect-metadata
      (step 1); `class-validator` 0.15.1 and `class-transformer` 0.5.1, pinned (7 Dec 2026, step 8;
-     class-transformer's last release was Dec 2022, accepted as Nest's default).
+     class-transformer's last release was Dec 2022, accepted as Nest's default); `uuid` 14.0.3,
+     pinned (7 Dec 2026, step 11, F19).
 F17. **Decided (7 Dec 2026): as recommended.** **Extra redact paths.** The S4 list in §4.10 through `extraRedactPaths` (recommended), or add
      them to `packages/logger` for every service?
 F18. **Test builders for the app.** `test/builders/test-app.builder.ts` and `config.builder.ts`
      follow conventions §7 (no new `test/support/` folder). OK?
-F19. **UUIDv7.** Add `uuid` or write ~20 lines over `randomBytes` in `shared/infrastructure/system/uuidv7.ts`?
+F19. **Decided (7 Dec 2026): `uuid` 14.0.3, pinned.** **UUIDv7.** Add `uuid` or write ~20 lines over `randomBytes` in `shared/infrastructure/system/uuidv7.ts`?
 F20. **Decided (7 Dec 2026): as recommended.** **Host and local origins.** `HOST` required with no default (Kubernetes needs `0.0.0.0`,
      local should be `127.0.0.1`)? Allow `http://localhost` for `DASHBOARD_ORIGIN` only?
 F21. **Decided:** split the Prisma schema into files by table group in `prisma/schema/`, with one

@@ -28,7 +28,7 @@ a step depends on before starting that step.
 - [x] 8. shared: validation pipe (tests first; submitted values never echoed)
 - [x] 9. shared: `@Public` and deny-by-default `AuthenticationGuard` [HRZ*] (F14)
 - [x] 10. shared: `@RequireWorkspaceAction`, `WorkspaceAccessGuard`, startup route-policy check [HRZ*]
-- [ ] 11. shared: `newUuidV7()`, request ID, request logging and security header hooks (F5, F8, F19)
+- [x] 11. shared: `newUuidV7()`, request ID, request logging and security header hooks (F5, F8, F19)
 - [ ] 12. shared: `prisma/schema/main.prisma`, Prisma client and module, `withUser`/`withWorkspace`,
       database-role check [DEP] (F11, F15, F21)
 - [ ] 13. health: `CheckReadiness` use case, `DependencyProbe` port, fake, unit tests
@@ -89,5 +89,7 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
+- Step 15: Fastify 5 deprecates `disableRequestLogging` (lint `no-deprecated` rejects it), but
+  spec §4.4 relies on it. Decide the replacement before writing `createApp`.
 - Read the morning journal in docs/learning/ before starting.
 - New rule: .claude/rules/comments.md (needs review, [HRZ: .claude/]).
