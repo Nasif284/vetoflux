@@ -1,5 +1,14 @@
-/** Clean Architecture dependency rule for every TS service. Run: pnpm depcruise */
-const L = (layer) => `^apps/[^/]+/src/${layer}/|^apps/control-plane/src/modules/[^/]+/${layer}/`;
+/**
+ * Clean Architecture dependency rule for every TS service. Run: pnpm depcruise
+ * Conventions: docs/architecture/conventions.md
+ *
+ * A layer folder is found in three places:
+ *   - layer-first services (S1, S3, S5):  apps/<app>/src/<layer>/
+ *   - S4 modules:                         apps/control-plane/src/modules/<module>/<layer>/
+ *   - S4 cross-module plumbing:           apps/control-plane/src/shared/<layer>/
+ */
+const L = (layer) =>
+  `^apps/[^/]+/src/${layer}/|^apps/control-plane/src/modules/[^/]+/${layer}/|^apps/control-plane/src/shared/${layer}/`;
 
 module.exports = {
   forbidden: [
@@ -19,13 +28,27 @@ module.exports = {
     },
     {
       name: "application-no-frameworks",
-      comment: "no framework, ORM or driver in use cases",
+      comment: "no framework, ORM, driver or DI library in use cases and ports",
       severity: "error",
       from: { path: L("application") },
       to: {
         dependencyTypes: ["npm"],
-        path: "node_modules/(fastify|@nestjs|@prisma|prisma|ioredis|@grpc|@confluentinc|@slack|postgres|@aws-sdk|pg-boss)",
+        path: "node_modules/(fastify|@nestjs|@prisma|prisma|ioredis|@grpc|@confluentinc|@slack|postgres|@aws-sdk|pg-boss|tsyringe|inversify|class-validator|class-transformer)",
       },
+    },
+    {
+      name: "application-no-config",
+      comment: "use cases get settings through the constructor; only main reads packages/config",
+      severity: "error",
+      from: { path: L("application") },
+      to: { path: ["^packages/config/", "node_modules/@vetoflux/config"] },
+    },
+    {
+      name: "ports-not-use-cases",
+      comment: "a port describes a need; it never depends on the use cases that use it",
+      severity: "error",
+      from: { path: "/application/ports/" },
+      to: { path: "/application/use-cases/" },
     },
     {
       name: "interface-not-infrastructure",
@@ -42,24 +65,56 @@ module.exports = {
     },
     {
       name: "no-cross-module-internals",
-      comment: "S4 modules talk only through another module's exported use cases (index.ts)",
+      comment: "S4 modules talk only through another module's index.ts (its exported use cases)",
       severity: "error",
       from: { path: "^apps/control-plane/src/modules/([^/]+)/" },
       to: {
-        path: "^apps/control-plane/src/modules/([^/]+)/(domain|infrastructure|interface)/",
-        pathNot: "^apps/control-plane/src/modules/$1/",
+        path: "^apps/control-plane/src/modules/[^/]+/",
+        pathNot: [
+          "^apps/control-plane/src/modules/$1/",
+          "^apps/control-plane/src/modules/[^/]+/index\\.ts$",
+        ],
       },
+    },
+    {
+      name: "shared-not-modules",
+      comment: "S4 shared/ is plumbing for modules; it never depends on a module",
+      severity: "error",
+      from: { path: "^apps/control-plane/src/shared/" },
+      to: { path: "^apps/control-plane/src/modules/" },
+    },
+    {
+      name: "production-not-test-code",
+      comment: "fakes, builders and test helpers in apps/<app>/test/ never ship",
+      severity: "error",
+      from: { path: "^apps/[^/]+/src/" },
+      to: { path: "^apps/[^/]+/test/" },
+    },
+    {
+      name: "not-to-unresolvable",
+      comment:
+        "an import depcruise cannot resolve is invisible to every rule above, so it is an error",
+      severity: "error",
+      from: {},
+      to: { couldNotResolve: true },
     },
     { name: "no-circular", severity: "error", from: {}, to: { circular: true } },
   ],
   options: {
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true, // also check type-only imports
-    exclude: { path: "(\\.test\\.ts$|/test/|/generated/)" },
+    // Test files are left out (a use case test may import a fake from test/). Files under an
+    // app's test/ folder stay in, so production-not-test-code can see an import of them.
+    exclude: { path: "(\\.test\\.ts$|/generated/)" },
     tsConfig: { fileName: "tsconfig.base.json" },
     // Follow the "exports" field of workspace packages (spec Q7: packages are used as TS
     // source), so an import such as @vetoflux/errors resolves to packages/errors/src and the
     // layer rules can see where it goes.
-    enhancedResolveOptions: { exportsFields: ["exports"] },
+    // conditionNames: which branch of an "exports" map to follow. The repo is ESM, so "import"
+    // first; without it, subpath exports such as @bufbuild/protobuf/wire do not resolve.
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "node", "default"],
+    },
   },
 };
