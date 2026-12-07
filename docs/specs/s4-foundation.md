@@ -662,7 +662,8 @@ F3. **Decided (7 Dec 2026): as recommended** (`VF_INTERNAL` 500, `VF_PAYLOAD_TOO
     unsupported content type → 400 `VF_VALIDATION_FAILED`). **Codes.** Name the 500 code (`VF_INTERNAL`?). Add `VF_PAYLOAD_TOO_LARGE` (413, from api.md's
     S1 table) to the catalog now. Unsupported content type: 400 `VF_VALIDATION_FAILED`
     (recommended) or a new 415 code?
-F4. **DomainError.** Build it here (recommended, small), or as the separate spec conventions §6
+F4. **Decided (7 Dec 2026): build it here** (taken from `/implement` after the recommendation;
+    reverse if not intended). **DomainError.** Build it here (recommended, small), or as the separate spec conventions §6
     mentions?
 F5. **Security headers.** Own hook with the six headers of §4.5 (recommended, no dependency), or
     `@fastify/helmet`? Should HSTS be set here or only at CloudFront?
