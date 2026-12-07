@@ -1,4 +1,9 @@
 export { POSTGRES_IMAGE } from "./postgres-image.ts";
+export {
+  commandMigration,
+  DEFAULT_MIGRATION_TIMEOUT_MS,
+  type CommandMigrationArgs,
+} from "./command-migration.ts";
 export { createLogin } from "./create-login.ts";
 export {
   CONTAINER_LABEL,
