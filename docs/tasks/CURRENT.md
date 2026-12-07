@@ -20,7 +20,7 @@ a step depends on before starting that step.
       (only Nest core/common/platform-fastify/testing, rxjs, reflect-metadata approved so far;
       Fastify plugins, class-validator and the `test:integration` script arrive with their steps)
 - [x] 2. errors: `VF_INTERNAL` and `VF_PAYLOAD_TOO_LARGE` codes (F3)
-- [ ] 3. errors: optional `details` on `VetofluxError` (F2)
+- [x] 3. errors: optional `details` on `VetofluxError` (F2)
 - [ ] 4. errors: `DomainError` (F4)
 - [ ] 5. shared: config schema and `ConfigModule`
 - [ ] 6. shared: `LoggerModule` and `PinoNestLogger` (F17)

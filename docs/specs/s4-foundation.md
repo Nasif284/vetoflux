@@ -655,7 +655,8 @@ F1. **Decided (7 Dec 2026): tsc**, as recommended in §4.15. **Build and run.** 
     - Seen in passing: Nest's default handler logs a thrown error with all its fields through its
       own console logger and answers `{"statusCode":500,…}`. This confirms that `PinoNestLogger`
       and the global filter (steps 6–7) are required. Fastify's default `Keep-Alive` is 72 s (F6).
-F2. **`details` in the error shape.** api.md says validation errors list fields in `details`, but
+F2. **Decided (7 Dec 2026): as recommended**, optional `details: { field, rule }[]`, in
+    `toJSON()` only when set. **`details` in the error shape.** api.md says validation errors list fields in `details`, but
     `VetofluxError.toJSON()` has no such field. Add an optional `details: { field, rule }[]`?
 F3. **Decided (7 Dec 2026): as recommended** (`VF_INTERNAL` 500, `VF_PAYLOAD_TOO_LARGE` 413,
     unsupported content type → 400 `VF_VALIDATION_FAILED`). **Codes.** Name the 500 code (`VF_INTERNAL`?). Add `VF_PAYLOAD_TOO_LARGE` (413, from api.md's
