@@ -637,6 +637,24 @@ F1. **Build and run.** tsc to `dist/` with legacy decorators, no metadata and ex
     everywhere (recommended), or SWC with metadata? The spike (step 0) checks that Vitest's
     transform handles legacy decorators and that Node runs `dist/` with the workspace packages as
     TS source.
+    **Spike result (7 Dec 2026, branch `spike/s4-build`, not merged; Nest 12.6.3, Fastify 5.12.8,
+    TS 6.0.3, Vitest 5.1.2, Node 22.23):** the tsc option works as planned.
+    - Without `experimentalDecorators`, tsc rejects Nest's parameter and method decorators
+      (TS1206, TS1241). With it on, typecheck passes. `emitDecoratorMetadata` is not needed.
+    - `tsc -p tsconfig.build.json` with `rewriteRelativeImportExtensions` emits `./x.js` imports.
+      `node dist/main.js` serves the route and imports `@vetoflux/errors` from its TS source
+      (pnpm links the package outside `node_modules`, so Node's type stripping applies).
+    - Vitest runs a decorated controller through `Test.createTestingModule` and Fastify `inject`
+      with no SWC plugin and no `reflect-metadata` import.
+    - Constructor injection with an explicit `@Inject(SYMBOL)` into a `#` field works under
+      `erasableSyntaxOnly`.
+    - Step 1 needs two lint changes [HRZ: lint config]: `@typescript-eslint/no-extraneous-class`
+      rejects the empty `@Module` class (needs `allowWithDecorator: true`), and
+      `@typescript-eslint/no-unsafe-class-instance-assignment` rejects the options literal passed
+      to `NestFactory.create`.
+    - Seen in passing: Nest's default handler logs a thrown error with all its fields through its
+      own console logger and answers `{"statusCode":500,…}`. This confirms that `PinoNestLogger`
+      and the global filter (steps 6–7) are required. Fastify's default `Keep-Alive` is 72 s (F6).
 F2. **`details` in the error shape.** api.md says validation errors list fields in `details`, but
     `VetofluxError.toJSON()` has no such field. Add an optional `details: { field, rule }[]`?
 F3. **Codes.** Name the 500 code (`VF_INTERNAL`?). Add `VF_PAYLOAD_TOO_LARGE` (413, from api.md's
