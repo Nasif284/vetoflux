@@ -633,11 +633,11 @@ must answer 401); a module file importing another module's adapter fails
 
 ## 11. Open questions
 
-F1. **Build and run.** tsc to `dist/` with legacy decorators, no metadata and explicit `@Inject()`
+F1. **Decided (7 Dec 2026): tsc**, as recommended in §4.15. **Build and run.** tsc to `dist/` with legacy decorators, no metadata and explicit `@Inject()`
     everywhere (recommended), or SWC with metadata? The spike (step 0) checks that Vitest's
     transform handles legacy decorators and that Node runs `dist/` with the workspace packages as
     TS source.
-    **Spike result (7 Dec 2026, branch `spike/s4-build`, not merged; Nest 12.6.3, Fastify 5.12.8,
+    **Spike result (7 Dec 2026, branch `spike/s4-build`, since deleted; Nest 12.6.3, Fastify 5.12.8,
     TS 6.0.3, Vitest 5.1.2, Node 22.23):** the tsc option works as planned.
     - Without `experimentalDecorators`, tsc rejects Nest's parameter and method decorators
       (TS1206, TS1241). With it on, typecheck passes. `emitDecoratorMetadata` is not needed.
