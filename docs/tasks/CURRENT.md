@@ -14,7 +14,7 @@ Open questions are still unanswered: foundation §11 F1–F20, sign-in §12 Q1�
 a step depends on before starting that step.
 
 ## Part 1: foundation (spec: s4-foundation)
-- [ ] 0. spike on a throwaway branch, not merged: tsc build, explicit `@Inject`, Vitest on a
+- [x] 0. spike on a throwaway branch, not merged: tsc build, explicit `@Inject`, Vitest on a
       decorated controller, Node running `dist/` (answers F1)
 - [ ] 1. control-plane: toolchain: tsconfig, tsconfig.build, vitest projects, scripts [HRZ][DEP]
 - [ ] 2. errors: `VF_INTERNAL` and `VF_PAYLOAD_TOO_LARGE` codes (F3)
