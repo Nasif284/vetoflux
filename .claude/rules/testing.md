@@ -25,7 +25,10 @@ paths:
 - Cover the unhappy paths first: timeout, malformed input, missing auth, wrong workspace,
   replayed approval, expired token, oversized payload.
 - Cross-tenant test for every endpoint that reads workspace data: workspace A must never see B.
-- No mocks of the thing under test. Mock only the network edge (upstream MCP server, LLM
-  provider, Slack) with `packages/testkit` fakes.
+- Never fake the thing under test. What may be faked depends on the kind of test:
+  - unit tests: every port the use case needs, with in-memory fakes from `test/fakes/`
+    (hand-written classes that implement the port, not mocking-library stubs);
+  - integration and e2e tests: real Postgres/Redis/Kafka via Testcontainers; fake only the
+    third-party network edge (upstream MCP server, LLM provider, Slack) with `packages/testkit`.
 - Don't delete or loosen an existing assertion to make a change pass.
 - Coverage gate: 85% lines on S1, S2, S5, `packages/crypto`, `packages/auth`; 70% elsewhere.
