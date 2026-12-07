@@ -194,6 +194,25 @@ describe("the real catalog.yaml", () => {
     const owners = entries.filter((item) => item.jsonRpcCode === rpcCode);
     expect(owners.map((item) => item.code)).toEqual([code]);
   });
+
+  it.each([
+    [500, "VF_INTERNAL"],
+    [413, "VF_PAYLOAD_TOO_LARGE"],
+  ])(
+    "catalog defines HTTP %i code %s with no JSON-RPC code and no retryable flag",
+    (status, code) => {
+      const found = entries.find((item) => item.code === code);
+      expect(found).toBeDefined();
+      expect(found?.httpStatus).toBe(status);
+      expect(found?.jsonRpcCode).toBeNull();
+      expect(found?.retryable).toBeNull();
+    },
+  );
+
+  it("VF_INTERNAL is the only code with http_status 500", () => {
+    const owners = entries.filter((item) => item.httpStatus === 500);
+    expect(owners.map((item) => item.code)).toEqual(["VF_INTERNAL"]);
+  });
 });
 
 describe("package manifest", () => {
