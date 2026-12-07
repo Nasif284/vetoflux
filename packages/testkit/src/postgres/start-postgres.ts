@@ -1,6 +1,7 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import pg from "pg";
 import { buildConnectionUrl } from "./connection-url.ts";
+import { createLogin } from "./create-login.ts";
 import { POSTGRES_IMAGE } from "./postgres-image.ts";
 import { newRandomPassword } from "./random-password.ts";
 import { DATABASES_INIT_FILE } from "./repo-paths.ts";
@@ -39,8 +40,8 @@ const NO_RUNTIME_MESSAGE = "Could not find a working container runtime strategy"
  */
 export async function startPostgres(options: StartPostgresOptions): Promise<StartedPostgres> {
   validateStartPostgresOptions(options);
-  if (options.logins.length > 0 || options.migrate !== undefined) {
-    throw new Error("startPostgres: logins and migrate are not supported yet");
+  if (options.migrate !== undefined) {
+    throw new Error("startPostgres: migrate is not supported yet");
   }
 
   // Security: Docker publishes the port on every host interface, so the module's default
@@ -81,7 +82,13 @@ export async function startPostgres(options: StartPostgresOptions): Promise<Star
 
     await assertDatabaseExists(urlFor(SUPERUSER), options.database);
 
-    return createHandle(options.database, urlFor(options.database), {}, started);
+    const adminUrl = urlFor(options.database);
+    const urls: Record<string, string> = {};
+    for (const login of options.logins) {
+      urls[login.name] = await createLogin(adminUrl, { database: options.database, login });
+    }
+
+    return createHandle(options.database, adminUrl, urls, started);
   } catch (error) {
     // Never hand back a half-set-up database; the caller only sees the error.
     await started.stop();
