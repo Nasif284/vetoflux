@@ -20,8 +20,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      // The unit run gates only the files it can reach without Docker (spec Q7); the container
-      // code is covered by the integration run.
+      // Each run gates the files it exercises (spec Q7): the unit run the pure files below; the
+      // integration run (`test:integration` in package.json) the three container files.
       exclude: [
         "**/*.test.ts",
         "src/postgres/index.ts",

@@ -177,6 +177,24 @@ describe("createLogin", () => {
     expect(text).not.toContain(passwordOf(postgres.adminUrl));
   });
 
+  it("refuses an adminUrl with a query string, which could override the login's user", async () => {
+    // pg reads ?user= and ?password= over the URL's own credentials, so a returned "app" URL
+    // that kept them would connect as the superuser.
+    const error = await rejectionOf(
+      createLogin(`${postgres.adminUrl}?user=postgres`, {
+        database: "vf_control",
+        login: { name: "s4_app_query", kind: "app" },
+      }),
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    const rows = await query(
+      postgres.adminUrl,
+      "SELECT 1 FROM pg_roles WHERE rolname = 's4_app_query'",
+    );
+    expect(rows).toEqual([]);
+  });
+
   it("rejects an invalid name and runs no SQL for it", async () => {
     const error = await rejectionOf(
       createLogin(postgres.adminUrl, {

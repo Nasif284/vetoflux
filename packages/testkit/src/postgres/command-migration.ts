@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 
 /** Default for `timeoutMs`; allowed 1 s to 600 s. */
 export const DEFAULT_MIGRATION_TIMEOUT_MS = 120_000;
@@ -42,7 +42,6 @@ export function commandMigration(
     new Promise<void>((resolve, reject) => {
       const secrets = secretsOf(databaseUrl);
       let output = "";
-      let timedOut = false;
 
       const fail = (reason: string): void => {
         reject(
@@ -58,11 +57,38 @@ export function commandMigration(
         shell: false,
         env: { ...args.env, [urlEnvVar]: databaseUrl },
         stdio: ["ignore", "pipe", "pipe"],
+        // Its own process group, so a timeout can kill the whole tree (pnpm → prisma →
+        // schema-engine), not only the direct child.
+        detached: true,
       });
 
+      let settled = false;
+      const settle = (finish: () => void): void => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          finish();
+        }
+      };
+
       const timer = setTimeout(() => {
-        timedOut = true;
-        child.kill("SIGKILL");
+        // Grandchildren may hold the pipes open; stop reading so the call returns now.
+        child.stdout.destroy();
+        child.stderr.destroy();
+        // Settle on the child's "exit", which does not wait for the pipes to close.
+        child.once("exit", () => {
+          settle(() => {
+            fail(`did not finish within ${String(timeoutMs)} ms and was killed`);
+          });
+        });
+        try {
+          killProcessTree(child);
+        } catch (error) {
+          // Never leave the call hanging, even if the kill itself failed.
+          settle(() => {
+            reject(error instanceof Error ? error : new Error(String(error)));
+          });
+        }
       }, timeoutMs);
 
       child.stdout.on("data", (chunk: Buffer) => {
@@ -72,20 +98,35 @@ export function commandMigration(
         output += chunk.toString();
       });
       child.on("error", (error) => {
-        clearTimeout(timer);
-        fail(`could not start: ${redact(error.message, secrets)}`);
+        settle(() => {
+          fail(`could not start: ${redact(error.message, secrets)}`);
+        });
       });
       child.on("close", (code, signal) => {
-        clearTimeout(timer);
-        if (timedOut) {
-          fail(`did not finish within ${String(timeoutMs)} ms and was killed`);
-        } else if (code === 0) {
-          resolve();
-        } else {
-          fail(`exited with code ${String(code ?? signal)}`);
-        }
+        settle(() => {
+          if (code === 0) {
+            resolve();
+          } else {
+            fail(`exited with code ${String(code ?? signal)}`);
+          }
+        });
       });
     });
+}
+
+/** SIGKILL to the child's whole process group (negative pid), falling back to the child. */
+function killProcessTree(child: ChildProcess): void {
+  if (child.pid === undefined) {
+    return;
+  }
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch (error) {
+    // The group is already gone, or the platform has no process groups: kill the child itself.
+    if (!child.kill("SIGKILL")) {
+      throw new Error("commandMigration: could not kill the timed-out command", { cause: error });
+    }
+  }
 }
 
 /** The full URL and its password, in the forms a tool might print them. */

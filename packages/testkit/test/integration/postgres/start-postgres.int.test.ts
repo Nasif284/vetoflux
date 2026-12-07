@@ -2,7 +2,7 @@ import { getContainerRuntimeClient } from "testcontainers";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RYUK_IMAGE } from "../../../src/postgres/postgres-image.ts";
-import { CONTAINER_LABEL, startPostgres } from "../../../src/postgres/start-postgres.ts";
+import { SESSION_ID, SESSION_LABEL, startPostgres } from "../../../src/postgres/start-postgres.ts";
 import type { StartedPostgres } from "../../../src/postgres/start-postgres.ts";
 
 const DATABASES = ["vf_control", "vf_approvals", "vf_audit", "vf_insights_meta"];
@@ -36,7 +36,7 @@ async function countTestkitContainers(): Promise<number> {
   const client = await getContainerRuntimeClient();
   const containers = await client.container.dockerode.listContainers({
     all: true,
-    filters: { label: [`${CONTAINER_LABEL}=postgres`] },
+    filters: { label: [`${SESSION_LABEL}=${SESSION_ID}`] },
   });
   return containers.length;
 }
@@ -112,6 +112,9 @@ describe("startPostgres", () => {
   it("urls is empty and urlFor throws on an unknown login", () => {
     expect(postgres.urls).toEqual({});
     expect(() => postgres.urlFor("nobody")).toThrow();
+    // Names inherited from Object.prototype are not logins either.
+    expect(() => postgres.urlFor("constructor")).toThrow();
+    expect(() => postgres.urlFor("toString")).toThrow();
   });
 });
 
