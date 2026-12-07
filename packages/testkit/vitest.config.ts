@@ -5,7 +5,17 @@ export default defineConfig({
     projects: [
       { test: { name: "unit", include: ["src/**/*.test.ts"] } },
       // Needs Docker. Run by `test:integration`, never by `test`.
-      { test: { name: "integration", include: ["test/integration/**/*.int.test.ts"] } },
+      {
+        test: {
+          name: "integration",
+          include: ["test/integration/**/*.int.test.ts"],
+          // The first run pulls the image; every start waits for Postgres to be ready.
+          testTimeout: 180_000,
+          hookTimeout: 180_000,
+          // One file at a time: tests count this package's containers by label.
+          fileParallelism: false,
+        },
+      },
     ],
     coverage: {
       provider: "v8",

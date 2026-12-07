@@ -7,7 +7,7 @@ and continue the S4 foundation at step 12 (its task list lives on that branch).
 - [x] 1. testkit: package skeleton and the pinned image (+ CODEOWNERS/CLAUDE.md review zone, Q9) [HRZ][DEP]
 - [x] 2. testkit: option validation and connection URLs (tests first)
 - [x] 3. testkit: random passwords (Q3)
-- [ ] 4. testkit: `startPostgres` without logins (integration tests first; check Q12, Q14, §7 points)
+- [x] 4. testkit: `startPostgres` without logins (integration tests first; check Q12, Q14, §7 points)
 - [ ] 5. testkit: `createLogin` and the `logins` option (integration tests first)
 - [ ] 6. testkit: `migrate` callback and `commandMigration` (tests first)
 - [ ] 7. depcruise: testkit rules [HRZ]
