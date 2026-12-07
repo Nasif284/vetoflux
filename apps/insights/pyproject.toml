@@ -47,7 +47,7 @@ python_files = ["test_*.py"]
 # Coverage gate from .claude/rules/testing.md: 70% lines for this service.
 addopts = ["--strict-markers", "--strict-config", "--cov=insights", "--cov-fail-under=70"]
 
-# Clean Architecture, from docs/architecture/importlinter-policy-engine.toml, adapted for
+# Clean Architecture layer contracts (docs/architecture/conventions.md), adapted for
 # three composition roots (spec Q12).
 [tool.importlinter]
 root_package = "insights"

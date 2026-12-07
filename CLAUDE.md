@@ -56,9 +56,13 @@ configs, lockfiles, `package.json`, `pyproject.toml` (listed in `.github/CODEOWN
 ## Architecture
 Every service follows Clean Architecture: `domain` ← `application` (use cases + ports) ←
 `interface` (inbound adapters) / `infrastructure` (outbound adapters) ← `main` (wiring).
-Dependencies point inward only. Rules: `.claude/rules/architecture.md`; per-service folders:
-`docs/architecture/service-layouts.md`. Checked by `pnpm depcruise` and `uv run lint-imports`.
-New use case → `/new-use-case <service> <name>`.
+Dependencies point inward only. S4 is module first (`src/modules/<module>/<layers>`); every
+other service is layer first. Each layer is split by kind (`ports/repositories/`,
+`ports/services/`, `domain/entities/`...), files end in their role (`.use-case.ts`, `.port.ts`).
+Unit tests beside the file; fakes, integration and e2e tests in the app's `test/`.
+Reference: `docs/architecture/conventions.md`; rules: `.claude/rules/architecture.md`;
+per-service folders: `docs/architecture/service-layouts.md`. Checked by `pnpm depcruise` and
+`uv run lint-imports`. New use case → `/new-use-case <service> <name>`.
 
 ## The developer is learning
 I read and study every commit. Prefer clear, conventional code over clever code, name things
