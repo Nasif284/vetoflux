@@ -1,10 +1,5 @@
 import { ERROR_CODES, type ErrorCode } from "./generated/codes.ts";
-
-/** One failed input check: the field path and the rule name. Never the submitted value. */
-export interface ErrorDetail {
-  field: string;
-  rule: string;
-}
+import { copyErrorDetails, type ErrorDetail } from "./error-detail.ts";
 
 export interface VetofluxErrorOptions {
   requestId: string;
@@ -43,9 +38,7 @@ export class VetofluxError extends Error {
     // When the catalog does not say a code is retryable, tell clients it is not.
     // Saying "retry" by mistake makes agents hammer a call that will keep failing.
     this.retryable = options.retryable ?? ERROR_CODES[code].retryable ?? false;
-    // Security: copy only field and rule, so a submitted value passed in by mistake (for example a
-    // password) can never reach a response.
-    this.details = options.details?.map(({ field, rule }) => Object.freeze({ field, rule }));
+    this.details = copyErrorDetails(options.details);
   }
 
   /**
