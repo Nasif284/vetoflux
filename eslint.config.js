@@ -14,6 +14,8 @@ export default tseslint.config(
       "**/.venv/**",
       "packages/*/gen/**",
       "packages/errors/src/generated/**",
+      // Prisma client, made by `prisma generate` (S4).
+      "apps/control-plane/src/generated/**",
     ],
   },
   js.configs.recommended,
@@ -30,6 +32,9 @@ export default tseslint.config(
       "@typescript-eslint/no-non-null-assertion": "error",
       // Use packages/logger, which redacts secrets; console output is not redacted.
       "no-console": "error",
+      // A NestJS module is an empty class carrying @Module() (or one with only a static
+      // register()). Allow that shape only when a decorator is present (s4-sign-in step 24).
+      "@typescript-eslint/no-extraneous-class": ["error", { allowWithDecorator: true }],
     },
   },
   {

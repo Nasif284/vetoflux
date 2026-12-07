@@ -62,6 +62,27 @@ codes:
     retryable: true
     description: A service the request needs is unavailable
 
+  # S4 sign-in (api.md "S4 Control Plane API · 1"; spec s4-sign-in §3.4)
+  - code: VF_INVALID_CREDENTIALS
+    http_status: 401
+    # One code for unknown email, wrong password and locked account, so a caller cannot
+    # tell which emails have accounts or which accounts are locked.
+    description: The email or password is wrong
+  - code: VF_REFRESH_REUSED
+    http_status: 401
+    description: A rotated refresh token was used again; its whole family is revoked
+  - code: VF_TOKEN_INVALID
+    http_status: 400
+    # One code for unknown, used and expired one-time tokens (spec s4-sign-in §4.2).
+    description: The one-time link token is unknown, used or expired
+  - code: VF_ALREADY_VERIFIED
+    http_status: 409
+    description: The email address is already verified
+  - code: VF_INTERNAL_ERROR
+    # api.md lists 500 among the common errors but names no code (spec s4-sign-in Q17).
+    http_status: 500
+    description: An unexpected error; details are logged, never returned
+
   # MCP decision codes (api.md "Decision codes for MCP calls")
   - code: VF_POLICY_BLOCKED
     http_status: 403
