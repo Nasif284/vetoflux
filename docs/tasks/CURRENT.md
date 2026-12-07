@@ -26,7 +26,7 @@ a step depends on before starting that step.
 - [x] 6. shared: `LoggerModule` and `PinoNestLogger` (F17)
 - [x] 7. shared: error mapper and global filter (tests first)
 - [x] 8. shared: validation pipe (tests first; submitted values never echoed)
-- [ ] 9. shared: `@Public` and deny-by-default `AuthenticationGuard` [HRZ*] (F14)
+- [x] 9. shared: `@Public` and deny-by-default `AuthenticationGuard` [HRZ*] (F14)
 - [ ] 10. shared: `@RequireWorkspaceAction`, `WorkspaceAccessGuard`, startup route-policy check [HRZ*]
 - [ ] 11. shared: `newUuidV7()`, request ID, request logging and security header hooks (F5, F8, F19)
 - [ ] 12. shared: `prisma/schema/main.prisma`, Prisma client and module, `withUser`/`withWorkspace`,
