@@ -683,7 +683,9 @@ F9. **Health endpoints.** `/healthz` and `/readyz` outside `/api/v1` and not rou
     Kafka?
 F10. **Postgres down at startup.** Start and report not ready (recommended), or exit and let
      Kubernetes restart?
-F11. **Database logins.** How are `s4_app`, `s4_migrator` (and later `s4_system`) created? A
+F11. **Decided (7 Dec 2026): init script locally (`docker/postgres/init/`, passwords from `.env`) and
+     Terraform in AWS** create `s4_migrator` and `s4_app`; migrations only GRANT to existing roles. This
+     replaces the monorepo-skeleton Q14 wording. Refusing to start as owner or BYPASSRLS stays as in §4.11. **Database logins.** How are `s4_app`, `s4_migrator` (and later `s4_system`) created? A
      migration must not hold passwords. Options: the Docker init script from `.env` locally and
      Terraform in AWS (recommended), or roles in a migration with passwords set separately.
      OK to refuse to start as a table owner or a BYPASSRLS role?
@@ -696,14 +698,16 @@ F14. **Decided (7 Dec 2026): as recommended.** `shared/interface/http/guards/` a
      **Deny-by-default design.** Two global guards plus a startup route-policy check, with deny-all
      bindings until sign-in lands. OK? Guard files are auth code: should `shared/interface/http/guards/`
      join the review zone together with `s4-sign-in.md` Q1?
-F15. **Test infrastructure.** Testcontainers directly in S4 (recommended now), or a
+F15. **Decided (7 Dec 2026): a `packages/testkit` Postgres helper first**, in its own spec, before step 12. **Test infrastructure.** Testcontainers directly in S4 (recommended now), or a
      `packages/testkit` Postgres helper first?
 F16. **Dependencies.** Approve §9 one by one, including the Prisma major (7 needs
      `@prisma/adapter-pg` + `pg`). The split schema folder (F21) needs 6.7 or later.
      **Approved so far:** Nest core/common/platform-fastify/testing, rxjs, reflect-metadata
      (step 1); `class-validator` 0.15.1 and `class-transformer` 0.5.1, pinned (7 Dec 2026, step 8;
      class-transformer's last release was Dec 2022, accepted as Nest's default); `uuid` 14.0.3,
-     pinned (7 Dec 2026, step 11, F19).
+     pinned (7 Dec 2026, step 11, F19); Prisma 7.10.1 (`prisma` dev, `@prisma/client`,
+     `@prisma/adapter-pg`), `testcontainers` and `@testcontainers/postgresql` 12.2.2, all pinned
+     (7 Dec 2026, step 12; npm `latest` for Prisma is an 8.0 release candidate, so not used).
 F17. **Decided (7 Dec 2026): as recommended.** **Extra redact paths.** The S4 list in §4.10 through `extraRedactPaths` (recommended), or add
      them to `packages/logger` for every service?
 F18. **Test builders for the app.** `test/builders/test-app.builder.ts` and `config.builder.ts`

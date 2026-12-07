@@ -29,6 +29,7 @@ a step depends on before starting that step.
 - [x] 9. shared: `@Public` and deny-by-default `AuthenticationGuard` [HRZ*] (F14)
 - [x] 10. shared: `@RequireWorkspaceAction`, `WorkspaceAccessGuard`, startup route-policy check [HRZ*]
 - [x] 11. shared: `newUuidV7()`, request ID, request logging and security header hooks (F5, F8, F19)
+- [ ] 12a. BLOCKED until approved: spec for a `packages/testkit` Postgres helper (F15), then build it
 - [ ] 12. shared: `prisma/schema/main.prisma`, Prisma client and module, `withUser`/`withWorkspace`,
       database-role check [DEP] (F11, F15, F21)
 - [ ] 13. health: `CheckReadiness` use case, `DependencyProbe` port, fake, unit tests
