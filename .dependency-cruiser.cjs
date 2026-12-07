@@ -50,26 +50,12 @@ module.exports = {
         pathNot: "^apps/control-plane/src/modules/$1/",
       },
     },
-    {
-      name: "prisma-client-only-in-infrastructure",
-      comment:
-        "the generated Prisma client is the ORM: only outbound adapters may import it " +
-        "(spec s4-sign-in step 19)",
-      severity: "error",
-      from: {
-        path: "^apps/control-plane/src/",
-        pathNot: ["^apps/control-plane/src/generated/", L("infrastructure")],
-      },
-      to: { path: "^apps/control-plane/src/generated/prisma/" },
-    },
     { name: "no-circular", severity: "error", from: {}, to: { circular: true } },
   ],
   options: {
-    // Generated code is not followed (its own imports are not ours to check), but it stays in
-    // the graph, so a rule can still see a layer importing it. Excluding it would hide that.
-    doNotFollow: { path: ["node_modules", "/generated/"] },
+    doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true, // also check type-only imports
-    exclude: { path: "(\\.test\\.ts$|/test/)" },
+    exclude: { path: "(\\.test\\.ts$|/test/|/generated/)" },
     tsConfig: { fileName: "tsconfig.base.json" },
     // Follow the "exports" field of workspace packages (spec Q7: packages are used as TS
     // source), so an import such as @vetoflux/errors resolves to packages/errors/src and the

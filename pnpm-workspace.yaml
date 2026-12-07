@@ -3,21 +3,6 @@ packages:
   - "packages/*"
 allowBuilds:
   "@bufbuild/buf": false
-  # Prisma (apps/control-plane, spec s4-sign-in step 18):
-  # - @prisma/engines downloads the schema engine binary that `prisma migrate` runs, and checks
-  #   its checksum. Migrations cannot run without it, so this one script is allowed.
-  # - prisma's preinstall only checks the Node version; not needed.
-  "@prisma/engines": true
-  "prisma": false
-  # Pulled in by testcontainers → dockerode (packages/testkit). None of their install scripts
-  # is needed, so none may run:
-  # - ssh2 builds an optional native crypto binding and falls back to plain JS without it;
-  #   it is used only for Docker over SSH, which we do not use.
-  # - cpu-features is an optional native add-on of ssh2.
-  # - protobufjs runs a post-install version check only.
-  "cpu-features": false
-  "protobufjs": false
-  "ssh2": false
 
 # Supply-chain guards (review finding #26, semgrep):
 # Wait 2 days (in minutes) before installing a newly published version; most malicious

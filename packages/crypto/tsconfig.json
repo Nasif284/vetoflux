@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    // Same settings as packages/config: plain, erasable TS with explicit .ts import extensions.
-    "erasableSyntaxOnly": true,
-    "allowImportingTsExtensions": true
-  },
-  "include": ["src", "vitest.config.ts"]
-}

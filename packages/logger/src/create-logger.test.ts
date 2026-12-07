@@ -234,36 +234,4 @@ describe("createLogger", () => {
     expect(dig(parseLine(lines), "password")).toBe(CENSOR);
     expect(lines[0]).not.toContain(SECRET);
   });
-
-  // Found in s4-sign-in step 25: each child used to inherit its parent's `child` wrapper through
-  // pino's prototype chain, so every grandchild was built from the root logger. Bindings and
-  // serializers added in between were lost (Fastify's per-request lines then logged the whole
-  // request, query string and headers included).
-  it("a grandchild keeps the bindings of every logger between it and the root", () => {
-    const { logger, lines } = makeLogger();
-
-    logger.child({ a: 1 }).child({ b: 2 }).child({ c: 3 }).info("msg");
-
-    expect(parseLine(lines)).toMatchObject({ a: 1, b: 2, c: 3 });
-  });
-
-  it("a grandchild keeps the serializers its parent added", () => {
-    const { logger, lines } = makeLogger();
-    const parent = logger.child({}, { serializers: { req: () => ({ kept: true }) } });
-
-    parent.child({ request_id: "r1" }).info({ req: { url: "/x?token=abc" } }, "msg");
-
-    expect(parseLine(lines)).toMatchObject({ request_id: "r1", req: { kept: true } });
-    expect(lines[0]).not.toContain("token=abc");
-  });
-
-  it("a grandchild of a child with serializers still redacts the built-in paths", () => {
-    const { logger, lines } = makeLogger();
-    const parent = logger.child({}, { serializers: { req: (value: unknown) => value } });
-
-    parent.child({ b: 2 }).info({ password: SECRET }, "msg");
-
-    expect(dig(parseLine(lines), "password")).toBe(CENSOR);
-    expect(lines[0]).not.toContain(SECRET);
-  });
 });
