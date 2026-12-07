@@ -16,9 +16,6 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      # Read only by docker/postgres/init/02-s4-logins.sh, which creates the S4 logins.
-      S4_MIGRATOR_PASSWORD: ${S4_MIGRATOR_PASSWORD:?set S4_MIGRATOR_PASSWORD in .env}
-      S4_APP_PASSWORD: ${S4_APP_PASSWORD:?set S4_APP_PASSWORD in .env}
     ports:
       # Host port is configurable in case another Postgres already uses 5432.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
