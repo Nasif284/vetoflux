@@ -1,6 +1,7 @@
 import { getContainerRuntimeClient } from "testcontainers";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { RYUK_IMAGE } from "../../../src/postgres/postgres-image.ts";
 import { CONTAINER_LABEL, startPostgres } from "../../../src/postgres/start-postgres.ts";
 import type { StartedPostgres } from "../../../src/postgres/start-postgres.ts";
 
@@ -94,6 +95,18 @@ describe("startPostgres", () => {
     const password = decodeURIComponent(new URL(postgres.adminUrl).password);
 
     expect(password).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("the reaper runs the digest-pinned image", async () => {
+    const client = await getContainerRuntimeClient();
+    const reapers = await client.container.dockerode.listContainers({
+      filters: { label: ["org.testcontainers.ryuk=true"] },
+    });
+
+    expect(reapers.length).toBeGreaterThan(0);
+    for (const reaper of reapers) {
+      expect(reaper.Image).toBe(RYUK_IMAGE);
+    }
   });
 
   it("urls is empty and urlFor throws on an unknown login", () => {
