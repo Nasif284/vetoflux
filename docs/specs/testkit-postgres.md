@@ -468,6 +468,23 @@ joins the review zone in CODEOWNERS and CLAUDE.md (in step 1); Q10 own branch an
 Q11 120 s defaults; Q12 bind to 127.0.0.1 if testcontainers 12 allows it (checked in step 4);
 Q13 plain string URLs; Q14 pin the Ryuk image by digest, never disable it.
 
+**Found while implementing (steps 4–9), checked in the testcontainers 12.2.2 source:**
+- Q12: no. `withExposedPorts` takes only container and host port, and every binding is
+  published on all interfaces. The random passwords are the defence, as planned.
+- Q14: `RYUK_CONTAINER_IMAGE`, read lazily when the reaper starts. `startPostgres` sets it to
+  `RYUK_IMAGE` (`testcontainers/ryuk:0.14.0@sha256:7c1a…28f0`, the multi-platform index), so every
+  caller gets the pin, not only CI. An integration test checks the running reaper's image.
+- §7 debug logging: testcontainers' own `DEBUG=testcontainers*` lines name only the image. Its
+  Docker client (`docker-modem`) logs full request bodies under `DEBUG=modem`, so `DEBUG=modem`
+  or `DEBUG=*` would print `POSTGRES_PASSWORD`. The CI job says never to set `DEBUG`.
+- The module's default health check puts the password in the container's command line;
+  `startPostgres` replaces it with `pg_isready`, which needs none.
+- §8 integration 1: a bad `DOCKER_HOST` cannot simulate "Docker unavailable" on Linux, because
+  testcontainers then falls back to `/var/run/docker.sock`. It is a unit test that mocks the
+  container start with testcontainers' own "Could not find a working container runtime
+  strategy" error.
+- Login SQL: the `format()` template is a bound parameter too, so no SQL text is built in TS.
+
 Q1. **Package exports.** Subpath exports only (`@vetoflux/testkit/postgres`, later `/mcp`,
     `/agents`), no `.` root export? Recommendation: yes. Each area pulls in heavy and different
     dependencies; subpaths keep them apart, and depcruise already follows subpath exports.

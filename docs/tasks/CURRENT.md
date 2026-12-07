@@ -13,7 +13,7 @@ and continue the S4 foundation at step 12 (its task list lives on that branch).
 - [x] 7. depcruise: testkit rules [HRZ]
 - [x] 8. turbo: `test:integration` task, not cached, and root script (Q6) [HRZ]
 - [x] 9. ci: integration job (Q6) [HRZ]
-- [ ] 10. docs: point S4 at testkit (s4-foundation §9, F16, §4.14, step 12); tick S4 step 12a
+- [x] 10. docs: testkit findings recorded in the spec (§11). The S4 part (s4-foundation §9, F16, §4.14, step 12; tick 12a) is done on feat/s4-sign-in, where that spec lives
 - [ ] 11. /review and /ship-check, then the testkit PR
 
 
