@@ -1,0 +1,221 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { DomainError, VetofluxError } from "@vetoflux/errors";
+import { describe, expect, it } from "vitest";
+import { toErrorResponse } from "./error-response.mapper.ts";
+
+const REQUEST_ID = "req_current";
+
+const INTERNAL_BODY = {
+  code: "VF_INTERNAL",
+  message: "Internal error",
+  rule_id: null,
+  request_id: REQUEST_ID,
+  retryable: false,
+};
+
+function fastifyError(code: string, statusCode: number): Error {
+  return Object.assign(new Error(`fastify says: ${code} content-type`), { code, statusCode });
+}
+
+function sortedKeys(value: object): string[] {
+  return Object.keys(value).sort();
+}
+
+const BASE_KEYS = ["code", "message", "request_id", "retryable", "rule_id"];
+
+describe("toErrorResponse: unexpected errors", () => {
+  it("an unknown Error becomes a generic 500 and leaks neither message nor stack", () => {
+    const error = new Error("db password=hunter2 at 10.0.0.5");
+
+    const result = toErrorResponse(error, REQUEST_ID);
+
+    expect(result.status).toBe(500);
+    expect(result.unexpected).toBe(true);
+    expect(result.body).toEqual(INTERNAL_BODY);
+    const serialized = JSON.stringify(result.body);
+    expect(serialized).not.toContain("hunter2");
+    expect(serialized).not.toContain("10.0.0.5");
+    expect(serialized).not.toContain("stack");
+    expect(serialized).not.toContain(" at ");
+  });
+
+  it.each([
+    ["a string", "VF_NOT_FOUND"],
+    ["a lookalike object", { code: "VF_NOT_FOUND", statusCode: 404 }],
+    ["null", null],
+    ["undefined", undefined],
+  ])("%s thrown as a non-Error becomes a generic 500", (_label, thrown) => {
+    const result = toErrorResponse(thrown, REQUEST_ID);
+
+    expect(result.status).toBe(500);
+    expect(result.unexpected).toBe(true);
+    expect(result.body).toEqual(INTERNAL_BODY);
+  });
+
+  it("a DomainError whose code has no HTTP status becomes a generic 500", () => {
+    const result = toErrorResponse(
+      new DomainError("VF_APPROVAL_PENDING", "Waiting for approval"),
+      REQUEST_ID,
+    );
+
+    expect(result.status).toBe(500);
+    expect(result.unexpected).toBe(true);
+    expect(result.body).toEqual(INTERNAL_BODY);
+  });
+
+  it("a VetofluxError whose code has no HTTP status becomes a generic 500", () => {
+    const result = toErrorResponse(
+      new VetofluxError("VF_TOOL_HELD", "Held", { requestId: "other-id" }),
+      REQUEST_ID,
+    );
+
+    expect(result.status).toBe(500);
+    expect(result.unexpected).toBe(true);
+    expect(result.body).toEqual(INTERNAL_BODY);
+  });
+
+  it("a statusCode on an error with an unknown code is not trusted", () => {
+    const unknownCode = fastifyError("FST_ERR_SOMETHING_ELSE", 400);
+    const noCode = Object.assign(new Error("bad"), { statusCode: 400 });
+
+    for (const error of [unknownCode, noCode]) {
+      const result = toErrorResponse(error, REQUEST_ID);
+
+      expect(result.status).toBe(500);
+      expect(result.unexpected).toBe(true);
+      expect(result.body).toEqual(INTERNAL_BODY);
+    }
+  });
+
+  it("Nest HttpExceptions other than NotFoundException are treated as bugs (500)", () => {
+    for (const error of [new BadRequestException("x"), new ForbiddenException()]) {
+      const result = toErrorResponse(error, REQUEST_ID);
+
+      expect(result.status).toBe(500);
+      expect(result.unexpected).toBe(true);
+      expect(result.body).toEqual(INTERNAL_BODY);
+    }
+  });
+});
+
+describe("toErrorResponse: known errors", () => {
+  it("a DomainError maps to the catalog status with its own message", () => {
+    const result = toErrorResponse(new DomainError("VF_NOT_FOUND", "Agent not found"), REQUEST_ID);
+
+    expect(result.status).toBe(404);
+    expect(result.unexpected).toBe(false);
+    expect(result.body).toEqual({
+      code: "VF_NOT_FOUND",
+      message: "Agent not found",
+      rule_id: null,
+      request_id: REQUEST_ID,
+      retryable: false,
+    });
+    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+  });
+
+  it("a retryable catalog code sets retryable true", () => {
+    const result = toErrorResponse(
+      new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Database is down"),
+      REQUEST_ID,
+    );
+
+    expect(result.status).toBe(503);
+    expect(result.body.retryable).toBe(true);
+    expect(result.unexpected).toBe(false);
+  });
+
+  it("the cause of a DomainError never reaches the body", () => {
+    const error = new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Database is down", {
+      cause: new Error("password=hunter2"),
+    });
+
+    const result = toErrorResponse(error, REQUEST_ID);
+
+    expect(JSON.stringify(result.body)).not.toContain("hunter2");
+  });
+
+  it("validation details are passed through exactly", () => {
+    const details = [{ field: "email", rule: "isEmail" }];
+
+    const result = toErrorResponse(
+      new DomainError("VF_VALIDATION_FAILED", "Invalid input", { details }),
+      REQUEST_ID,
+    );
+
+    expect(result.status).toBe(400);
+    expect(result.body.details).toEqual(details);
+    expect(sortedKeys(result.body)).toEqual([...BASE_KEYS, "details"].sort());
+  });
+
+  it("an error without details has no details key", () => {
+    const result = toErrorResponse(
+      new DomainError("VF_VALIDATION_FAILED", "Invalid input"),
+      REQUEST_ID,
+    );
+
+    expect("details" in result.body).toBe(false);
+  });
+
+  it("a VetofluxError keeps its rule id but uses the current request id", () => {
+    const error = new VetofluxError("VF_RATE_LIMITED", "Slow down", {
+      requestId: "other-id",
+      ruleId: "r1",
+    });
+
+    const result = toErrorResponse(error, REQUEST_ID);
+
+    expect(result.status).toBe(429);
+    expect(result.unexpected).toBe(false);
+    expect(result.body.retryable).toBe(true);
+    expect(result.body.rule_id).toBe("r1");
+    expect(result.body.request_id).toBe(REQUEST_ID);
+    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+  });
+});
+
+describe("toErrorResponse: Fastify content-parser errors", () => {
+  it("a too-large body maps to 413 VF_PAYLOAD_TOO_LARGE", () => {
+    const result = toErrorResponse(fastifyError("FST_ERR_CTP_BODY_TOO_LARGE", 413), REQUEST_ID);
+
+    expect(result.status).toBe(413);
+    expect(result.unexpected).toBe(false);
+    expect(result.body.code).toBe("VF_PAYLOAD_TOO_LARGE");
+    expect(result.body.request_id).toBe(REQUEST_ID);
+    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+  });
+
+  it.each([
+    ["FST_ERR_CTP_INVALID_JSON_BODY", 400],
+    ["FST_ERR_CTP_EMPTY_JSON_BODY", 400],
+    ["FST_ERR_CTP_INVALID_CONTENT_LENGTH", 400],
+    ["FST_ERR_CTP_INVALID_MEDIA_TYPE", 415],
+  ])("%s maps to 400 VF_VALIDATION_FAILED with a fixed safe message", (code, statusCode) => {
+    const result = toErrorResponse(fastifyError(code, statusCode), REQUEST_ID);
+
+    expect(result.status).toBe(400);
+    expect(result.unexpected).toBe(false);
+    expect(result.body.code).toBe("VF_VALIDATION_FAILED");
+    expect(result.body.message.length).toBeGreaterThan(0);
+    expect(result.body.message).not.toContain("content-type");
+    expect(result.body.message).not.toContain("Unsupported Media Type");
+    expect(result.body.message).not.toContain("fastify");
+    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+  });
+});
+
+describe("toErrorResponse: Nest not found", () => {
+  it("NotFoundException maps to 404 VF_NOT_FOUND without echoing its message", () => {
+    const result = toErrorResponse(
+      new NotFoundException("Cannot GET /private?token=abc"),
+      REQUEST_ID,
+    );
+
+    expect(result.status).toBe(404);
+    expect(result.unexpected).toBe(false);
+    expect(result.body.code).toBe("VF_NOT_FOUND");
+    expect(JSON.stringify(result.body)).not.toContain("token");
+    expect(JSON.stringify(result.body)).not.toContain("private");
+    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+  });
+});
