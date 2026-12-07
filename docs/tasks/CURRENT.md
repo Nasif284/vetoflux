@@ -24,7 +24,7 @@ a step depends on before starting that step.
 - [x] 4. errors: `DomainError` (F4)
 - [x] 5. shared: config schema and `ConfigModule`
 - [x] 6. shared: `LoggerModule` and `PinoNestLogger` (F17)
-- [ ] 7. shared: error mapper and global filter (tests first)
+- [x] 7. shared: error mapper and global filter (tests first)
 - [ ] 8. shared: validation pipe (tests first; submitted values never echoed)
 - [ ] 9. shared: `@Public` and deny-by-default `AuthenticationGuard` [HRZ*] (F14)
 - [ ] 10. shared: `@RequireWorkspaceAction`, `WorkspaceAccessGuard`, startup route-policy check [HRZ*]

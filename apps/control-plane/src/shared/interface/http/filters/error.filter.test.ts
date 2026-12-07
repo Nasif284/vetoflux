@@ -1,0 +1,156 @@
+import { Controller, Get } from "@nestjs/common";
+import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import { Test } from "@nestjs/testing";
+import { DomainError } from "@vetoflux/errors";
+import { createLogger } from "@vetoflux/logger";
+import { afterEach, describe, expect, it } from "vitest";
+import { S4_REDACT_PATHS } from "../../../infrastructure/logging/redact-paths.ts";
+import { GlobalErrorFilter } from "./error.filter.ts";
+
+type LogLine = Record<string, unknown>;
+
+const CAUSE_TEXT = "password=hunter2";
+
+@Controller("fixture")
+class FixtureController {
+  @Get("boom")
+  boom(): never {
+    throw new Error("connection to postgres://user:pw@db failed");
+  }
+
+  @Get("missing")
+  missing(): never {
+    throw new DomainError("VF_NOT_FOUND", "Agent not found");
+  }
+
+  @Get("with-cause")
+  withCause(): never {
+    throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Database is down", {
+      cause: new Error(CAUSE_TEXT),
+    });
+  }
+}
+
+let app: NestFastifyApplication | undefined;
+
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+async function setup(): Promise<{
+  nest: NestFastifyApplication;
+  lines: LogLine[];
+  raw: string[];
+}> {
+  const lines: LogLine[] = [];
+  const raw: string[] = [];
+  const logger = createLogger({
+    service: "control-plane",
+    level: "trace",
+    extraRedactPaths: S4_REDACT_PATHS,
+    destination: {
+      write(line: string): void {
+        raw.push(line);
+        lines.push(JSON.parse(line) as LogLine);
+      },
+    },
+  });
+  const moduleRef = await Test.createTestingModule({ controllers: [FixtureController] }).compile();
+  const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  created.useLogger(false);
+  created.useGlobalFilters(new GlobalErrorFilter(logger));
+  await created.init();
+  await created.getHttpAdapter().getInstance().ready();
+  app = created;
+  return { nest: created, lines, raw };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("expected an object");
+  }
+  return Object.fromEntries(Object.entries(value));
+}
+
+function onlyLine(lines: LogLine[]): LogLine {
+  expect(lines).toHaveLength(1);
+  const line = lines[0];
+  if (line === undefined) {
+    throw new Error("no log line was written");
+  }
+  return line;
+}
+
+describe("GlobalErrorFilter", () => {
+  it("an unexpected error returns a generic 500 and logs the error at level error", async () => {
+    const { nest, lines } = await setup();
+
+    const response = await nest.inject({ method: "GET", url: "/fixture/boom" });
+
+    expect(response.statusCode).toBe(500);
+    const body = asRecord(response.json());
+    expect(body["code"]).toBe("VF_INTERNAL");
+    expect(body["message"]).toBe("Internal error");
+    expect(typeof body["request_id"]).toBe("string");
+    expect(body["request_id"]).not.toBe("");
+    expect(response.body).not.toContain("postgres");
+    expect(response.body).not.toContain("stack");
+    const line = onlyLine(lines);
+    expect(line["level"]).toBe(50);
+    expect(line["request_id"]).toBe(body["request_id"]);
+    expect(asRecord(line["err"])["stack"]).toBeDefined();
+  });
+
+  it("a DomainError returns its mapped response and logs only its code at level info", async () => {
+    const { nest, lines } = await setup();
+
+    const response = await nest.inject({ method: "GET", url: "/fixture/missing" });
+
+    expect(response.statusCode).toBe(404);
+    const body = asRecord(response.json());
+    expect(body).toMatchObject({
+      code: "VF_NOT_FOUND",
+      message: "Agent not found",
+      rule_id: null,
+      retryable: false,
+    });
+    const line = onlyLine(lines);
+    expect(line["level"]).toBe(30);
+    expect(line["error_code"]).toBe("VF_NOT_FOUND");
+    expect(line["request_id"]).toBe(body["request_id"]);
+    expect("err" in line).toBe(false);
+  });
+
+  it("the cause of a known error is neither logged nor returned", async () => {
+    const { nest, raw } = await setup();
+
+    const response = await nest.inject({ method: "GET", url: "/fixture/with-cause" });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body).not.toContain("hunter2");
+    expect(raw.join("")).not.toContain("hunter2");
+  });
+
+  it("an unknown route returns 404 VF_NOT_FOUND in the API error shape", async () => {
+    const { nest } = await setup();
+
+    const response = await nest.inject({ method: "GET", url: "/nope" });
+
+    expect(response.statusCode).toBe(404);
+    const body = asRecord(response.json());
+    expect(body["code"]).toBe("VF_NOT_FOUND");
+    expect(body["rule_id"]).toBeNull();
+    expect(body["retryable"]).toBe(false);
+    expect(typeof body["request_id"]).toBe("string");
+    expect(response.body).not.toContain("nope");
+  });
+
+  it("error responses are application/json", async () => {
+    const { nest } = await setup();
+
+    const response = await nest.inject({ method: "GET", url: "/fixture/missing" });
+
+    expect(String(response.headers["content-type"])).toContain("application/json");
+  });
+});

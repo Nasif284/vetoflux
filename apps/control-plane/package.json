@@ -15,6 +15,7 @@
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-fastify": "12.6.3",
     "@vetoflux/config": "workspace:*",
+    "@vetoflux/errors": "workspace:*",
     "@vetoflux/logger": "workspace:*",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
