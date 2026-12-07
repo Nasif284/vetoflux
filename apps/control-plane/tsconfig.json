@@ -1,9 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // Same settings as packages/*: plain, erasable TS with explicit .ts import extensions.
-    "erasableSyntaxOnly": true,
+    // NestJS uses legacy (experimental) decorators, which are not erasable syntax, so S4 does not
+    // set erasableSyntaxOnly like packages/* do (spec s4-sign-in Q2).
+    "experimentalDecorators": true,
+    // No emitDecoratorMetadata on purpose: every injection names its token with @Inject(TOKEN),
+    // so wiring never depends on type metadata that a transform could silently drop.
     "allowImportingTsExtensions": true
   },
-  "include": ["src"]
+  "include": ["src", "test", "vitest.config.ts", "prisma.config.ts"]
 }

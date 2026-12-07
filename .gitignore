@@ -21,6 +21,7 @@ packages/*/gen/
 # A `buf generate` run from the repo root writes here; the real output is per package.
 /gen/
 packages/errors/src/generated/
+apps/control-plane/src/generated/
 
 # Secrets — never commit these
 .env

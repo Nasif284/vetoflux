@@ -15,6 +15,10 @@
       "inputs": ["proto/**", "$TURBO_ROOT$/buf.yaml", "$TURBO_ROOT$/buf.gen.yaml"],
       "outputs": ["gen/**"]
     },
+    "@vetoflux/control-plane#generate": {
+      "inputs": ["prisma/schema.prisma", "prisma.config.ts"],
+      "outputs": ["src/generated/**"]
+    },
     "typecheck": {
       "dependsOn": ["^typecheck", "generate"]
     },
