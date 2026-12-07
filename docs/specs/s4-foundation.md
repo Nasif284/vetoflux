@@ -657,7 +657,8 @@ F1. **Decided (7 Dec 2026): tsc**, as recommended in §4.15. **Build and run.** 
       and the global filter (steps 6–7) are required. Fastify's default `Keep-Alive` is 72 s (F6).
 F2. **`details` in the error shape.** api.md says validation errors list fields in `details`, but
     `VetofluxError.toJSON()` has no such field. Add an optional `details: { field, rule }[]`?
-F3. **Codes.** Name the 500 code (`VF_INTERNAL`?). Add `VF_PAYLOAD_TOO_LARGE` (413, from api.md's
+F3. **Decided (7 Dec 2026): as recommended** (`VF_INTERNAL` 500, `VF_PAYLOAD_TOO_LARGE` 413,
+    unsupported content type → 400 `VF_VALIDATION_FAILED`). **Codes.** Name the 500 code (`VF_INTERNAL`?). Add `VF_PAYLOAD_TOO_LARGE` (413, from api.md's
     S1 table) to the catalog now. Unsupported content type: 400 `VF_VALIDATION_FAILED`
     (recommended) or a new 415 code?
 F4. **DomainError.** Build it here (recommended, small), or as the separate spec conventions §6
