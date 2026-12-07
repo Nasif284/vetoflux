@@ -16,7 +16,9 @@ a step depends on before starting that step.
 ## Part 1: foundation (spec: s4-foundation)
 - [x] 0. spike on a throwaway branch, not merged: tsc build, explicit `@Inject`, Vitest on a
       decorated controller, Node running `dist/` (answers F1)
-- [ ] 1. control-plane: toolchain: tsconfig, tsconfig.build, vitest projects, scripts [HRZ][DEP]
+- [x] 1. control-plane: toolchain: tsconfig, tsconfig.build, vitest projects, scripts [HRZ][DEP]
+      (only Nest core/common/platform-fastify/testing, rxjs, reflect-metadata approved so far;
+      Fastify plugins, class-validator and the `test:integration` script arrive with their steps)
 - [ ] 2. errors: `VF_INTERNAL` and `VF_PAYLOAD_TOO_LARGE` codes (F3)
 - [ ] 3. errors: optional `details` on `VetofluxError` (F2)
 - [ ] 4. errors: `DomainError` (F4)

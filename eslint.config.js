@@ -30,7 +30,15 @@ export default tseslint.config(
       "@typescript-eslint/no-non-null-assertion": "error",
       // Use packages/logger, which redacts secrets; console output is not redacted.
       "no-console": "error",
+      // NestJS modules are empty classes that carry a @Module decorator.
+      "@typescript-eslint/no-extraneous-class": ["error", { allowWithDecorator: true }],
     },
+  },
+  {
+    // NestFactory.create takes its options as a class type, so an object literal trips this
+    // rule. Only these two files call it.
+    files: ["apps/control-plane/src/main.ts", "apps/control-plane/src/app.factory.ts"],
+    rules: { "@typescript-eslint/no-unsafe-class-instance-assignment": "off" },
   },
   {
     // Plain JS config files are not part of any tsconfig, so skip type-aware rules there.
