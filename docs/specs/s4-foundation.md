@@ -450,8 +450,9 @@ prefix with its own controllers, running side by side (api.md) (F13).
 ### 4.14 Test harness
 - `vitest.config.ts` projects: `unit` = `src/**/*.test.ts` (run by `test`); `integration` =
   `test/integration/**/*.int.test.ts` and `test/e2e/**/*.e2e.test.ts` (run by `test:integration`,
-  with `test/integration/global-setup.ts` starting Postgres through Testcontainers and applying
-  migrations as the migrator).
+  with `test/integration/global-setup.ts` starting Postgres through `startPostgres` from
+  `@vetoflux/testkit/postgres` and applying migrations as the migrator with `commandMigration`;
+  see docs/specs/testkit-postgres.md §4.8). Integration files run one at a time (testkit Q8).
 - `aTestApp()` builds the real app through `createApp`, so e2e tests run with the real pipe,
   filter, guards, hooks and headers. Requests go through `app.inject()` (Fastify inject, no port).
 - `test/e2e/fixtures/` holds small test-only controllers (public route, authenticated route,
@@ -499,8 +500,8 @@ Commit format: `<area>: <what> (spec: s4-foundation)`. **[DEP]** = needs approva
 11. **shared: `newUuidV7()` (F19), request context, request logging and security header hooks.**
     Tests.
 12. **shared: Prisma schema folder (`prisma/schema/main.prisma`, F21), Prisma client,
-    PrismaModule, RLS context and database-role check** [DEP: prisma,
-    Testcontainers] (+ [HRZ: migrations] if F11 uses a migration for logins). Integration tests.
+    PrismaModule, RLS context and database-role check** [DEP: prisma; containers come from
+    `@vetoflux/testkit` as a devDependency, no `testcontainers` entry in control-plane] (+ [HRZ: migrations] if F11 uses a migration for logins). Integration tests.
 13. **health: CheckReadiness use case** with `DependencyProbe` port, fake and unit tests.
 14. **health: Prisma probe and HealthController** with integration and controller tests.
 15. **app: AppModule.forRoot and createApp.** Adapter options, plugin order, prefix, globals,
@@ -623,7 +624,7 @@ Health and shutdown
 | `@fastify/cookie` | Cookie parsing for sign-in | Fastify org, active |
 | `@fastify/helmet` (only if F5 says so) | Security headers | Fastify org, active |
 | `prisma` (dev), `@prisma/client` (+ `@prisma/adapter-pg`, `pg` on Prisma 7) | ORM, migrations (plan) | Prisma, active |
-| `testcontainers`, `@testcontainers/postgresql` (dev) | Real Postgres in tests (testing.md) | Testcontainers org, active |
+| `@vetoflux/testkit` (dev, workspace) | Real Postgres in tests (testing.md); Testcontainers now live in `packages/testkit` (F16) | This repo |
 | `uuid` (or none, F19) | UUIDv7 | Active, no dependencies |
 | `@nestjs/swagger` (only if F12 says now) | OpenAPI generation | Nest team, active |
 | `@swc/core`, `unplugin-swc` (only if F1 picks SWC) | Decorator metadata | SWC project, active |
@@ -708,6 +709,8 @@ F16. **Dependencies.** Approve §9 one by one, including the Prisma major (7 nee
      `@prisma/adapter-pg`), `testcontainers` and `@testcontainers/postgresql` 12.2.2, all pinned
      (7 Dec 2026, step 12; npm `latest` for Prisma is an 8.0 release candidate, so not used);
      `@fastify/cors` 11.4.3 and `@fastify/cookie` 11.1.5, pinned (7 Dec 2026, step 15).
+     Testcontainers moved to `packages/testkit` (spec testkit-postgres); control-plane gets only
+     `@vetoflux/testkit` as a devDependency.
 F17. **Decided (7 Dec 2026): as recommended.** **Extra redact paths.** The S4 list in §4.10 through `extraRedactPaths` (recommended), or add
      them to `packages/logger` for every service?
 F18. **Decided (7 Dec 2026): as recommended.** **Test builders for the app.** `test/builders/test-app.builder.ts` and `config.builder.ts`

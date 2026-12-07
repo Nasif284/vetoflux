@@ -1,20 +1,10 @@
 # Current task
-Now: docs/specs/testkit-postgres.md (approved 7 Dec 2026, all §11 recommendations accepted).
-Branch: `chore/testkit-postgres` from `main`, own PR, merged first; then rebase `feat/s4-sign-in`
-and continue the S4 foundation at step 12.
+Now: docs/specs/s4-foundation.md, step 12 (Prisma), on `feat/s4-sign-in`. This branch is rebased on
+`chore/testkit-postgres` (PR #6, merge it first; then rebase on main).
 
 ## testkit-postgres (spec: testkit-postgres)
-- [ ] 1. testkit: package skeleton and the pinned image (+ CODEOWNERS/CLAUDE.md review zone, Q9) [HRZ][DEP]
-- [ ] 2. testkit: option validation and connection URLs (tests first)
-- [ ] 3. testkit: random passwords (Q3)
-- [ ] 4. testkit: `startPostgres` without logins (integration tests first; check Q12, Q14, §7 points)
-- [ ] 5. testkit: `createLogin` and the `logins` option (integration tests first)
-- [ ] 6. testkit: `migrate` callback and `commandMigration` (tests first)
-- [ ] 7. depcruise: testkit rules [HRZ]
-- [ ] 8. turbo: `test:integration` task, not cached, and root script (Q6) [HRZ]
-- [ ] 9. ci: integration job (Q6) [HRZ]
-- [ ] 10. docs: point S4 at testkit (s4-foundation §9, F16, §4.14, step 12); tick S4 step 12a
-- [ ] 11. /review and /ship-check, then the testkit PR
+Done: steps 1–11, PR #6 (`chore/testkit-postgres`).
+
 
 ---
 Specs (approved 7 Dec 2026):
@@ -47,8 +37,7 @@ a step depends on before starting that step.
 - [x] 9. shared: `@Public` and deny-by-default `AuthenticationGuard` [HRZ*] (F14)
 - [x] 10. shared: `@RequireWorkspaceAction`, `WorkspaceAccessGuard`, startup route-policy check [HRZ*]
 - [x] 11. shared: `newUuidV7()`, request ID, request logging and security header hooks (F5, F8, F19)
-- [ ] 12a. BLOCKED until approved: spec for a `packages/testkit` Postgres helper (F15), then build it
-      (skipped for now on 7 Dec 2026; 13 goes ahead, 14 needs 12 for the Prisma probe)
+- [x] 12a. `packages/testkit` Postgres helper (F15): spec testkit-postgres, PR #6
 - [ ] 12. shared: `prisma/schema/main.prisma`, Prisma client and module, `withUser`/`withWorkspace`,
       database-role check [DEP] (F11, F15, F21)
 - [x] 13. health: `CheckReadiness` use case, `DependencyProbe` port, fake, unit tests
@@ -109,7 +98,7 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: you run `/plan-feature testkit-postgres`; after approval, steps 12a → 12 → 14 → 15 in order.
+- Next: steps 12 → 14 → 15 in order (testkit is done, PR #6).
 - Step 15 decisions are in the spec: no `disableRequestLogging` (`logger: false` covers it),
   `@fastify/cors` 11.4.3 and `@fastify/cookie` 11.1.5 approved, F18 as recommended.
 - Read the morning journal in docs/learning/ before starting.
