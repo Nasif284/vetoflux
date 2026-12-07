@@ -3,6 +3,5 @@ pnpm-lock.yaml
 docs/
 .claude/
 CLAUDE.md
-START-HERE.md
 # import-linter cache (git-ignored by its own nested .gitignore, which Prettier does not read)
 **/.import_linter_cache/

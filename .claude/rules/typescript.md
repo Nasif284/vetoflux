@@ -14,5 +14,6 @@ paths:
 - Prisma: wrap workspace queries in the `withWorkspace(tx => ...)` helper that runs
   `set_config('app.workspace_id', ...)` inside the transaction. Raw SQL only via `$queryRaw`
   tagged templates (parameterised), never `$queryRawUnsafe`.
-- Tests: Vitest. Unit tests beside the file (`*.test.ts`); integration tests in `test/` use
-  Testcontainers via `packages/testkit`.
+- Tests: Vitest. Placement and suffixes are in `.claude/rules/testing.md`.
+- Apps compile with `erasableSyntaxOnly`: no constructor parameter properties, enums or
+  namespaces. Declare fields (private `#` fields) and assign them in the constructor.

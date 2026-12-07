@@ -47,7 +47,7 @@ python_files = ["test_*.py"]
 # Coverage gate from .claude/rules/testing.md: 85% lines for this service.
 addopts = ["--strict-markers", "--strict-config", "--cov=policy_engine", "--cov-fail-under=85"]
 
-# Clean Architecture, from docs/architecture/importlinter-policy-engine.toml.
+# Clean Architecture layer contracts (docs/architecture/conventions.md). Run: uv run lint-imports
 [tool.importlinter]
 root_package = "policy_engine"
 include_external_packages = true
