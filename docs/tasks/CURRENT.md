@@ -91,7 +91,8 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Step 15: Fastify 5 deprecates `disableRequestLogging` (lint `no-deprecated` rejects it), but
-  spec §4.4 relies on it. Decide the replacement before writing `createApp`.
+- Next: you run `/plan-feature testkit-postgres`; after approval, steps 12a → 12 → 14 → 15 in order.
+- Step 15 decisions are in the spec: no `disableRequestLogging` (`logger: false` covers it),
+  `@fastify/cors` 11.4.3 and `@fastify/cookie` 11.1.5 approved, F18 as recommended.
 - Read the morning journal in docs/learning/ before starting.
 - New rule: .claude/rules/comments.md (needs review, [HRZ: .claude/]).
