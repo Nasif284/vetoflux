@@ -4,45 +4,75 @@ paths:
 ---
 # Clean Architecture (every service)
 
-## The dependency rule
-Source code dependencies point inward only:
+Full reference with examples: `docs/architecture/conventions.md`. Per-service trees:
+`docs/architecture/service-layouts.md`. Read the relevant section before creating a file.
 
-  main (composition root) → interface + infrastructure → application → domain
+## Dependency rule
+Imports point inward only: `main` → `interface` + `infrastructure` → `application` → `domain`.
+- `domain/`: entities, value objects, domain services. Imports only domain and
+  `packages/errors`. No framework, ORM, driver, I/O, clock, logger, env or `packages/config`.
+- `application/`: use cases and ports. Imports domain, `packages/errors`, contract types from
+  `packages/events`/`packages/proto`. No framework, ORM, driver, DI library or `packages/config`.
+- `interface/` (Python: `adapters/inbound/`): validate input with a schema → call one use case →
+  map result or error to the wire. No business rules. Never imports `infrastructure/`.
+- `infrastructure/` (Python: `adapters/outbound/`): implements ports; maps rows ↔ domain with
+  mappers. ORM/driver types never leave it. Never imports `interface/`.
+- `main.ts` / `<module>.module.ts` / `main*.py`: the only code that knows concrete classes and
+  reads config.
 
-- `domain/` — entities, value objects, domain services, domain errors. Pure code.
-  Imports only other domain code and `packages/errors`. No framework, no ORM, no I/O,
-  no clock (time is passed in), no logger, no env.
-- `application/` — use cases (one class or function per use case, one public `execute`),
-  input/output DTOs, and ports (interfaces) for everything the use case needs from outside:
-  repositories, cache, event publisher, clock, id generator, KMS signer, notifier.
-  Imports domain + `packages/errors` + contract types from `packages/events`/`packages/proto`.
-  No Fastify, NestJS, Prisma, Redis, Kafka or SDK imports.
-- `interface/` (inbound adapters) — HTTP routes and JSON schemas, gRPC handlers, Kafka
-  consumers, Slack handlers, CLI. Parse and validate input → call one use case → map the
-  result or error to the wire format. No business rules here.
-- `infrastructure/` (outbound adapters) — implementations of ports: Prisma/SQL repositories,
-  Redis, Kafka producers, KMS, Slack client, HTTP clients, ClickHouse. Map persistence rows
-  to domain objects; ORM/driver types never leave this folder.
-- `main.ts` / `container.ts` (Python: `main.py`) — the only place that knows concrete
-  classes. Builds adapters, injects them into use cases, starts the server/consumer.
+## Where files go
+| What | Folder | File |
+|---|---|---|
+| Entity / value object / domain service | `domain/entities/`, `domain/value-objects/`, `domain/services/` | `agent.entity.ts`, `agent-name.value-object.ts`, `budget-policy.ts` |
+| Use case | `application/use-cases/` | `register-agent.use-case.ts` → class `RegisterAgent` |
+| Repository port (save/load data) | `application/ports/repositories/` | `agent.repository.port.ts` → `AgentRepository` |
+| Service port (any other outside tool) | `application/ports/services/` | `password-hasher.port.ts` → `PasswordHasher` |
+| Controller / routes | `interface/http/controllers/` (Nest), `interface/http/routes/` (Fastify) | `agents.controller.ts`, `mcp.routes.ts` |
+| Request / response schema, presenter | `interface/http/schemas/`, `interface/http/presenters/` | `register-agent.request.ts`, `agent.response.ts`, `agent.presenter.ts` |
+| Other inbound adapters | `interface/grpc/`, `interface/kafka/`, `interface/jobs/` | `approvals.grpc.ts`, `audit.consumer.ts`, `expire-approvals.job.ts` |
+| Adapter | `infrastructure/<tech>/repositories/` or `infrastructure/<tech>/` | `prisma-agent.repository.ts`, `argon2-password-hasher.ts` |
+| Mapper | `infrastructure/<tech>/mappers/` | `agent.mapper.ts` |
+| Fake / builder | `test/fakes/repositories/`, `test/fakes/services/`, `test/builders/` (app root) | `in-memory-agent.repository.ts`, `fixed-clock.ts` |
 
-## Conventions
-- Ports are named for what the use case needs (`ApprovalStore`, `VerdictClient`),
-  defined in `application/ports/`, implemented as `infrastructure/.../PrismaApprovalStore`.
-  No generic `Repository<T>` base classes.
-- Use cases return a result or throw a domain/application error from `packages/errors`;
-  inbound adapters translate errors to HTTP status / JSON-RPC code / gRPC status.
-- Entities protect their invariants (private constructor + factory, no public setters).
-  Value objects are immutable and validated on creation (e.g. `WorkspaceId`, `Micros`,
-  `ArgsFingerprint`, `ApiKeyHash`).
-- One use case per file: `application/use-cases/consume-approval.ts`.
-- Tests: domain and use cases are unit-tested with in-memory fakes of the ports
-  (`test/fakes/`); infrastructure gets integration tests with Testcontainers; interface gets
-  thin tests through `fastify.inject` / gRPC test client.
-- Hot path (S1, S2): same layers, but wire by hand in the composition root (no DI container
-  lookups per request), keep use cases allocation-light, and fail closed in the use case,
-  not in the adapter.
+- S4 is **module first**: `src/modules/<module>/` holds the layers, plus `<module>.module.ts` and
+  `index.ts` (exports use cases only). Other modules import only that `index.ts`. `src/shared/`
+  holds cross-module plumbing split by layer and never imports `modules/`.
+- S1, S3, S5 and the Python services are **layer first**: the layers sit directly under `src/`.
+- Create a sub-folder when its first file arrives. No catch-all `services/`, `helpers/`, `utils/`
+  or `common/` folders: group adapters by technology; put a helper beside its only user.
+- Python: same folders, snake_case modules without suffixes (`use_cases/evaluate_call.py`).
+
+## Ports
+- Named for what the use case needs. Repository ports end in `Repository`; service ports are named
+  for the job (`Clock`, `VerdictClient`), never `...Service`. No `I` prefix. The adapter carries
+  the technology name (`PrismaAgentRepository`).
+- Small: only the methods their use cases call. No generic `BaseRepository<T>`, no
+  one-repository-per-table with every method.
+- Take and return domain types or plain types declared in the port file. Never HTTP DTOs, Prisma
+  or driver types.
+- No use case interfaces (`ILogin`): the use case class is the contract.
+
+## Use cases and domain
+- One use case per file, one public `execute(input)`. Input and result types live in that file.
+- Plain classes: dependencies through the constructor (`constructor(deps: {...})`, private `#`
+  fields; parameter properties are not allowed under `erasableSyntaxOnly`). No decorators, no
+  config or env reads.
+- Entities protect their invariants (private constructor + factory, no public setters). Value
+  objects are immutable and validated on creation (`WorkspaceId`, `Micros`, `ArgsFingerprint`).
+- Failures use codes from `packages/errors`. HTTP / JSON-RPC / gRPC status is decided only in
+  `interface/` by one error mapper. Unknown errors in S1/S2 map to BLOCK.
+
+## Wiring
+- S1, S3, S5: by hand in `main.ts`; no DI library, no per-request container lookups.
+- S4: Nest container only in `<module>.module.ts`; use cases built with `useFactory`; port tokens
+  are `Symbol`s in the module file; controllers inject use cases by class.
+- Hot path (S1, S2): allocation-light use cases; fail closed in the use case, not the adapter.
+
+## Tests
+Unit tests beside the file (`*.test.ts`) with fakes from `test/fakes/`. Adapters get
+`test/integration/*.int.test.ts` (Testcontainers); the whole app gets `test/e2e/*.e2e.test.ts`.
+Python: `tests/unit/`, `tests/integration/`, `tests/fakes/`. Details: `.claude/rules/testing.md`.
 
 ## Enforced by
-- TypeScript: `pnpm depcruise` (`.dependency-cruiser.cjs`) — CI fails on a wrong-way import.
-- Python: `uv run lint-imports` (import-linter layers contract in `pyproject.toml`).
+- TypeScript: `pnpm depcruise` (`.dependency-cruiser.cjs`). CI fails on a wrong-way import.
+- Python: `uv run lint-imports` (import-linter contracts in `pyproject.toml`).

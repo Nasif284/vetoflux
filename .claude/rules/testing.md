@@ -5,6 +5,22 @@ paths:
   - "**/tests/**"
 ---
 # Testing rules
+
+## Where tests go (docs/architecture/conventions.md §7)
+- Unit tests: beside the file they test, `<name>.test.ts`. No I/O; ports replaced by fakes.
+- Fakes and builders: `apps/<app>/test/fakes/{repositories,services}/` and `test/builders/`
+  (S4: `test/fakes/<module>/...`). Production code in `src/` never imports `test/`.
+- Integration tests (real Postgres/Redis/Kafka via Testcontainers, `packages/testkit`):
+  `test/integration/<name>.int.test.ts`, paths mirroring `src/infrastructure/`.
+- End-to-end tests (whole app via `fastify.inject` or the Nest testing module):
+  `test/e2e/<name>.e2e.test.ts`.
+- Suffix `.test.ts`, never `.spec.ts`.
+- Python: `tests/unit/` (mirrors the package path), `tests/integration/`, `tests/fakes/`;
+  files `test_*.py`.
+- Domain and use cases → unit tests; infrastructure → integration tests; interface → thin tests
+  through the framework's test client.
+
+## What tests check
 - Each security behaviour gets a named test: `it("blocks when policy engine times out")`.
 - Cover the unhappy paths first: timeout, malformed input, missing auth, wrong workspace,
   replayed approval, expired token, oversized payload.
