@@ -30,9 +30,10 @@ a step depends on before starting that step.
 - [x] 10. shared: `@RequireWorkspaceAction`, `WorkspaceAccessGuard`, startup route-policy check [HRZ*]
 - [x] 11. shared: `newUuidV7()`, request ID, request logging and security header hooks (F5, F8, F19)
 - [ ] 12a. BLOCKED until approved: spec for a `packages/testkit` Postgres helper (F15), then build it
+      (skipped for now on 7 Dec 2026; 13 goes ahead, 14 needs 12 for the Prisma probe)
 - [ ] 12. shared: `prisma/schema/main.prisma`, Prisma client and module, `withUser`/`withWorkspace`,
       database-role check [DEP] (F11, F15, F21)
-- [ ] 13. health: `CheckReadiness` use case, `DependencyProbe` port, fake, unit tests
+- [x] 13. health: `CheckReadiness` use case, `DependencyProbe` port, fake, unit tests
 - [ ] 14. health: Prisma probe and `HealthController` (`/healthz`, `/readyz`) (F9, F10)
 - [ ] 15. app: `AppModule.forRoot` and `createApp()`, test builders (F6, F7, F13, F18)
 - [ ] 16. app: foundation e2e suite (errors, guards, headers, CORS, log scan, shutdown)
