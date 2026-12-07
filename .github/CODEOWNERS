@@ -10,6 +10,7 @@
 /apps/edge-gateway/src/verdict/    @Nasif284
 /apps/policy-engine/               @Nasif284
 /apps/audit-ledger/                @Nasif284
+/packages/testkit/src/postgres/    @Nasif284
 **/migrations/                     @Nasif284
 *.proto                            @Nasif284
 
