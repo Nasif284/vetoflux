@@ -374,6 +374,11 @@ validationError: { target: false, value: false }, exceptionFactory })`.
   non-public route answers 401.
 - `{ws}` parsing (the `ws_` prefix to UUID) is done by the guard with one shared function. A bad
   ID gives `VF_NOT_FOUND` (api.md: 404 "also used to hide other tenants' objects").
+- Decided 7 Dec 2026: a public ID is the prefix plus the canonical lowercase UUID
+  (`ws_0193a5b2-7c4e-7d1f-9a2b-3c4d5e6f7a8b`); any other spelling is refused. The same pattern
+  applies to the other prefixes in api.md.
+- Decided 7 Dec 2026: `checkRoutePolicy` also refuses a route that has `@RequireWorkspaceAction`
+  but no `{ws}` parameter (the decorator would otherwise do nothing).
 
 ### 4.9 Config (`control-plane-config.ts`)
 

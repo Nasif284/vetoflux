@@ -1,0 +1,214 @@
+import { Controller, Get, type INestApplication, type Type } from "@nestjs/common";
+import { FastifyAdapter } from "@nestjs/platform-fastify";
+import { Test } from "@nestjs/testing";
+import { afterEach, describe, expect, it } from "vitest";
+import { FakeWorkspaceAuthorizer } from "../../../../../test/fakes/shared/services/fake-workspace-authorizer.ts";
+import { Public } from "../decorators/public.decorator.ts";
+import { RequireWorkspaceAction } from "../decorators/require-workspace-action.decorator.ts";
+import { DenyAllWorkspaceAuthorizer } from "./deny-all.authenticators.ts";
+import { checkRoutePolicy } from "./route-policy.check.ts";
+import { WORKSPACE_AUTHORIZER, type WorkspaceAuthorizer } from "./workspace-access.guard.ts";
+
+@Controller("workspaces/:ws/agents")
+class ValidWorkspaceController {
+  @RequireWorkspaceAction("read")
+  @Get()
+  list(): void {}
+}
+
+@Controller("open")
+class PublicPlainController {
+  @Public()
+  @Get()
+  index(): void {}
+}
+
+@Controller("me")
+class AuthenticatedPlainController {
+  @Get()
+  me(): void {}
+}
+
+@RequireWorkspaceAction("read")
+@Controller("workspaces/:ws/members")
+class ClassActionController {
+  @Get()
+  list(): void {}
+
+  @Get("roles")
+  roles(): void {}
+}
+
+@Controller("workspaces/:ws/missing")
+class MissingActionController {
+  @Get()
+  list(): void {}
+}
+
+@Controller("workspaces/:ws/unknown")
+class UnknownActionController {
+  @RequireWorkspaceAction("delete_everything")
+  @Get()
+  list(): void {}
+}
+
+@Controller("workspaces/:ws/public-method")
+class PublicMethodController {
+  @Public()
+  @RequireWorkspaceAction("read")
+  @Get()
+  list(): void {}
+}
+
+@Public()
+@Controller("workspaces/:ws/public-class")
+class PublicClassController {
+  @RequireWorkspaceAction("read")
+  @Get()
+  list(): void {}
+}
+
+@Controller("no-ws")
+class ActionWithoutWsController {
+  @RequireWorkspaceAction("read")
+  @Get()
+  list(): void {}
+}
+
+@Controller("workspaces")
+class MethodPathWsController {
+  @Get(":ws/agents")
+  list(): void {}
+}
+
+@Controller("workspaces/:ws/first")
+class FirstOffenderController {
+  @Get()
+  list(): void {}
+}
+
+@Controller("workspaces/:ws/second")
+class SecondOffenderController {
+  @RequireWorkspaceAction("delete_everything")
+  @Get()
+  list(): void {}
+}
+
+let app: INestApplication | undefined;
+
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+async function build(
+  controllers: Type[],
+  authorizer: WorkspaceAuthorizer = new FakeWorkspaceAuthorizer(["read", "manage_agents"], []),
+): Promise<INestApplication> {
+  const moduleRef = await Test.createTestingModule({
+    controllers,
+    providers: [{ provide: WORKSPACE_AUTHORIZER, useValue: authorizer }],
+  }).compile();
+  const created = moduleRef.createNestApplication(new FastifyAdapter());
+  created.useLogger(false);
+  await created.init();
+  app = created;
+  return created;
+}
+
+describe("checkRoutePolicy", () => {
+  it("refuses a :ws route without an action and names it", async () => {
+    const nest = await build([MissingActionController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/workspaces\/:ws\/missing/);
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/RequireWorkspaceAction|action/);
+  });
+
+  it("refuses an unknown action name", async () => {
+    const nest = await build([UnknownActionController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/delete_everything/);
+  });
+
+  it("refuses a @Public method on a :ws route", async () => {
+    const nest = await build([PublicMethodController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/workspaces\/:ws\/public-method/);
+  });
+
+  it("refuses a @Public class whose path has :ws", async () => {
+    const nest = await build([PublicClassController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/workspaces\/:ws\/public-class/);
+  });
+
+  it("refuses @RequireWorkspaceAction on a route without :ws", async () => {
+    const nest = await build([ActionWithoutWsController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/no-ws/);
+  });
+
+  it("refuses :ws that is only in the method path and has no action", async () => {
+    const nest = await build([MethodPathWsController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/:ws\/agents/);
+  });
+
+  it("lists every offending route when there are two", async () => {
+    const nest = await build([FirstOffenderController, SecondOffenderController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/workspaces\/:ws\/first[\s\S]*workspaces\/:ws\/second/);
+  });
+
+  it("names the HTTP method of an offending route", async () => {
+    const nest = await build([MissingActionController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/GET/i);
+  });
+
+  it("accepts valid workspace, public and ordinary authenticated routes", async () => {
+    const nest = await build([
+      ValidWorkspaceController,
+      PublicPlainController,
+      AuthenticatedPlainController,
+    ]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).not.toThrow();
+  });
+
+  it("accepts a class-level action covering every method of a :ws controller", async () => {
+    const nest = await build([ClassActionController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).not.toThrow();
+  });
+
+  it("with the deny-all authorizer an app that has a workspace route is refused", async () => {
+    const nest = await build([ValidWorkspaceController], new DenyAllWorkspaceAuthorizer());
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/read/);
+  });
+});

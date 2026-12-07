@@ -142,20 +142,23 @@ describe("AuthenticationGuard", () => {
     "Bearer a b",
     "Token abc",
     "",
-  ])("a malformed Authorization header %j returns 401 without calling the authenticator", async (header) => {
-    const authenticator = fakeWith("good-token", "user-1");
-    const { nest } = await setup(authenticator);
+  ])(
+    "a malformed Authorization header %j returns 401 without calling the authenticator",
+    async (header) => {
+      const authenticator = fakeWith("good-token", "user-1");
+      const { nest } = await setup(authenticator);
 
-    const response = await nest.inject({
-      method: "GET",
-      url: "/mixed/closed",
-      headers: { authorization: header },
-    });
+      const response = await nest.inject({
+        method: "GET",
+        url: "/mixed/closed",
+        headers: { authorization: header },
+      });
 
-    expect(response.statusCode).toBe(401);
-    expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
-    expect(authenticator.received).toEqual([]);
-  });
+      expect(response.statusCode).toBe(401);
+      expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+      expect(authenticator.received).toEqual([]);
+    },
+  );
 
   it("with the deny-all authenticator a valid-looking token returns 401", async () => {
     const { nest } = await setup(new DenyAllRequestAuthenticator());
