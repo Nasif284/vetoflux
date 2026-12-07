@@ -28,7 +28,7 @@ endpoints (Day 3); dashboard pages (Days 6–7). `GET /me` depends on Q2.
 | Path | Why it is a zone |
 |---|---|
 | `packages/crypto/` (new) | CLAUDE.md zone. Argon2id, random tokens, SHA-256, constant-time compare, AES-256-GCM |
-| `apps/control-plane/src/modules/identity/` | **Zone only if Q1 says so.** CLAUDE.md and CODEOWNERS name `apps/control-plane/src/auth/`, but the conventions put sign-in in `src/modules/identity/`. Until Q1 is answered, this spec treats the whole identity module as a zone |
+| `apps/control-plane/src/modules/identity/` | A review zone in CLAUDE.md and CODEOWNERS (Q1, decided 7 Dec 2026) |
 | `apps/control-plane/prisma/migrations/` | CLAUDE.md zone (`any migrations/`): tables, RLS policies, SECURITY DEFINER functions, grants |
 | `apps/control-plane/src/app.module.ts` binding of the authenticator and authorizer | Decides who is authenticated everywhere; review with the identity module |
 | `apps/control-plane/package.json`, `pnpm-workspace.yaml`, lockfile | CODEOWNERS: new dependencies and `allowBuilds` |
@@ -704,7 +704,8 @@ This spec adds:
 Foundation questions (build and run, error shape, test infrastructure, log redaction, proxy hops,
 database logins) are in `s4-foundation.md` §11.
 
-1. **Review-zone path.** CLAUDE.md and CODEOWNERS name `apps/control-plane/src/auth/`, but the code
+1. **Decided (7 Dec 2026):** CLAUDE.md and CODEOWNERS now name `src/modules/identity/` and
+   `src/shared/interface/http/guards/` instead of `src/auth/`. **Review-zone path.** CLAUDE.md and CODEOWNERS name `apps/control-plane/src/auth/`, but the code
    lives in `src/modules/identity/` (and the guards in `src/shared/interface/http/guards/`, see
    foundation F14). Will you update the zone (your edit; both files are zones)? This was
    monorepo-skeleton Q17, still open.

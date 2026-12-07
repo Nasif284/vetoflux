@@ -23,7 +23,7 @@ them); rate limiting (WAF at the edge, HLD §7); `Idempotency-Key` handling; Ope
 
 | Path | Why |
 |---|---|
-| `apps/control-plane/src/shared/interface/http/guards/` | Deny-by-default authentication and workspace-access guards. This is auth code, so it is a zone in spirit. CLAUDE.md names only `src/auth/` (Q1 in `s4-sign-in.md`) |
+| `apps/control-plane/src/shared/interface/http/guards/` | Deny-by-default authentication and workspace-access guards. A review zone in CLAUDE.md and CODEOWNERS (F14, sign-in Q1) |
 | `apps/control-plane/package.json`, `pnpm-workspace.yaml`, lockfile | CODEOWNERS: new dependencies, scripts |
 | `apps/control-plane/prisma/migrations/` | Only if F11 puts the database logins in a migration |
 | `packages/errors/` | Not a zone. Changed here (new codes, `details`, `DomainError`) |
@@ -686,7 +686,9 @@ F12. **OpenAPI.** Generate `openapi.json` now with `@nestjs/swagger` and a CI dr
      `@ApiProperty` on every field without the CLI plugin), or later when the dashboard client is
      generated (Days 6–7)? The dashboard plan expects a generated client.
 F13. **Versioning.** Global prefix `/api/v1` only, no Nest URI versioning (recommended)?
-F14. **Deny-by-default design.** Two global guards plus a startup route-policy check, with deny-all
+F14. **Decided (7 Dec 2026): as recommended.** `shared/interface/http/guards/` and
+     `modules/identity/` are now review zones in CLAUDE.md and CODEOWNERS (replacing `src/auth/`).
+     **Deny-by-default design.** Two global guards plus a startup route-policy check, with deny-all
      bindings until sign-in lands. OK? Guard files are auth code: should `shared/interface/http/guards/`
      join the review zone together with `s4-sign-in.md` Q1?
 F15. **Test infrastructure.** Testcontainers directly in S4 (recommended now), or a
