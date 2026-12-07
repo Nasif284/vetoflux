@@ -13,7 +13,7 @@ Branch: docs/architecture-conventions (from revert/s4-sign-in)
 - [x] 5. skeleton: test/{fakes,integration,e2e} in TS apps, tests/{unit,integration} in Python
       apps, tsconfig include ["src", "test"]
 - [x] 6. proof: each new depcruise rule fails on a wrong-way import, then passes
-- [ ] 7. /review, then /ship-check, then PR
+- [x] 7. review (by hand: 2 fixes in f90013a), ship-check gates, PR stacked on #3
 
 Deferred to the first task that needs it (recorded in conventions.md):
 - Vitest `unit` / `integration` projects and `test:integration` scripts per app [HRZ: package.json]
