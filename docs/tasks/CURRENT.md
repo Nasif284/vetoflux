@@ -5,7 +5,7 @@ Specs (approved 7 Dec 2026):
 
 S4 control plane: NestJS/Fastify foundation, then sign-in (email and password, Google, email
 verification link, refresh-token rotation, roles)
-Branch: feat/s4-sign-in (proposed; foundation is the first PR)
+Branch: feat/s4-sign-in (from main; foundation is the first PR)
 
 [HRZ] = touches a human-review zone · [HRZ*] = identity or guard code, treated as a review zone
 until sign-in Q1 is answered · [DEP] = needs dependency approval first (F16 / Q16)
@@ -88,5 +88,4 @@ Wiring
 
 Notes for the next session:
 - Read the morning journal in docs/learning/ before starting.
-- The revert of S4 sign-in (branch revert/s4-sign-in) must merge before this work.
 - New rule: .claude/rules/comments.md (needs review, [HRZ: .claude/]).
