@@ -22,6 +22,12 @@ export async function createLogin(
   const { database, login } = args;
   // Same name checks as startPostgres: a second guard besides format() quoting below.
   validateStartPostgresOptions({ database, logins: [login] });
+  // Security: pg reads ?user= and ?password= over the URL's own credentials, so a query string
+  // kept in the returned URL could make an "app" URL connect as the superuser.
+  const admin = new URL(adminUrl);
+  if (admin.search !== "" || admin.hash !== "") {
+    throw new Error("createLogin: adminUrl must not have a query string or fragment");
+  }
 
   const password = newRandomPassword();
   // GRANT CREATE ON SCHEMA applies to the schema of the database we are connected to.
@@ -45,6 +51,7 @@ export async function createLogin(
     // message ever quotes the statement.
     if (error instanceof Error) {
       error.message = error.message.replaceAll(password, "[redacted]");
+      error.stack = error.stack?.replaceAll(password, "[redacted]");
     }
     const reason = error instanceof Error ? error.message : "unknown error";
     throw new Error(`createLogin: could not create login ${login.name}: ${reason}`, {

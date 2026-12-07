@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import pg from "pg";
 import { buildConnectionUrl } from "./connection-url.ts";
@@ -16,6 +17,13 @@ export const DOCKER_UNAVAILABLE_MESSAGE =
 
 /** Every container testkit starts has the label `vetoflux.testkit=postgres`, for manual clean-up. */
 export const CONTAINER_LABEL = "vetoflux.testkit";
+
+/**
+ * A second label, `vetoflux.testkit.session=<SESSION_ID>`, unique to this process, so a test can
+ * count only its own containers while other packages' tests run in parallel.
+ */
+export const SESSION_LABEL = "vetoflux.testkit.session";
+export const SESSION_ID = randomUUID();
 
 export interface StartedPostgres {
   readonly database: string;
@@ -41,6 +49,11 @@ const NO_RUNTIME_MESSAGE = "Could not find a working container runtime strategy"
 export async function startPostgres(options: StartPostgresOptions): Promise<StartedPostgres> {
   validateStartPostgresOptions(options);
 
+  // The reaper removes containers (open port, test data) when a run crashes; never run without it.
+  if (process.env["TESTCONTAINERS_RYUK_DISABLED"] === "true") {
+    throw new Error("startPostgres: TESTCONTAINERS_RYUK_DISABLED is set; the reaper must stay on");
+  }
+
   // Security: testcontainers reads this when it starts its reaper container, which it would
   // otherwise pull by tag (a tag can be re-pushed). Set here so every caller gets the pin.
   process.env.RYUK_CONTAINER_IMAGE = RYUK_IMAGE;
@@ -52,7 +65,7 @@ export async function startPostgres(options: StartPostgresOptions): Promise<Star
     .withUsername(SUPERUSER)
     .withPassword(superuserPassword)
     .withDatabase(SUPERUSER)
-    .withLabels({ [CONTAINER_LABEL]: "postgres" })
+    .withLabels({ [CONTAINER_LABEL]: "postgres", [SESSION_LABEL]: SESSION_ID })
     .withCopyFilesToContainer([
       { source: DATABASES_INIT_FILE, target: "/docker-entrypoint-initdb.d/01-databases.sql" },
     ])
@@ -97,8 +110,17 @@ export async function startPostgres(options: StartPostgresOptions): Promise<Star
     }
     return handle;
   } catch (error) {
-    // Never hand back a half-set-up database; the caller only sees the error.
-    await started.stop();
+    // Never hand back a half-set-up database. The original error is the one that matters; a
+    // failed stop is added to it, never put in its place.
+    try {
+      await started.stop();
+    } catch (stopError) {
+      throw new AggregateError(
+        [error, stopError],
+        "startPostgres failed and the container could not be stopped",
+        { cause: stopError },
+      );
+    }
     throw error;
   }
 }
@@ -135,24 +157,23 @@ function createHandle(
   urls: Readonly<Record<string, string>>,
   container: StartedPostgreSqlContainer,
 ): StartedPostgres {
-  let stopped = false;
+  let stopping: Promise<void> | undefined;
   return {
     database,
     adminUrl,
     urls,
     urlFor(login: string): string {
-      const url = urls[login];
+      // Own keys only: "constructor" or "toString" must not find Object's methods.
+      const url = Object.hasOwn(urls, login) ? urls[login] : undefined;
       if (url === undefined) {
         throw new Error(`startPostgres: no login named ${login}`);
       }
       return url;
     },
-    async stop(): Promise<void> {
-      if (stopped) {
-        return;
-      }
-      stopped = true;
-      await container.stop();
+    stop(): Promise<void> {
+      // Later calls get the first call's promise, so they also wait until the container is gone.
+      stopping ??= container.stop().then(() => undefined);
+      return stopping;
     },
   };
 }

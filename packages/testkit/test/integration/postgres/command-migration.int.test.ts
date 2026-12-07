@@ -5,7 +5,7 @@ import pg from "pg";
 import { getContainerRuntimeClient } from "testcontainers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commandMigration } from "../../../src/postgres/command-migration.ts";
-import { CONTAINER_LABEL, startPostgres } from "../../../src/postgres/start-postgres.ts";
+import { SESSION_ID, SESSION_LABEL, startPostgres } from "../../../src/postgres/start-postgres.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "..", "fixtures");
 const PASSWORD = "a1".repeat(32);
@@ -80,7 +80,7 @@ async function countTestkitContainers(): Promise<number> {
   const client = await getContainerRuntimeClient();
   const containers = await client.container.dockerode.listContainers({
     all: true,
-    filters: { label: [`${CONTAINER_LABEL}=postgres`] },
+    filters: { label: [`${SESSION_LABEL}=${SESSION_ID}`] },
   });
   return containers.length;
 }
@@ -102,7 +102,7 @@ describe("commandMigration", () => {
 
     expect(error).toBeInstanceOf(Error);
     const text = textOfError(error);
-    expect(text).toMatch(/\b1\b/);
+    expect(text).toContain("exited with code 1");
     expect(text).toContain("got [redacted]");
     expect(text).toContain("stderr [redacted]");
     expect(text).not.toContain(FAKE_URL);
@@ -160,6 +160,26 @@ describe("commandMigration", () => {
       expect(Date.now() - started).toBeLessThan(10_000);
       const pid = Number(readFileSync(pidFile, "utf8"));
       expect(Number.isInteger(pid)).toBe(true);
+      expect(isRunning(pid)).toBe(false);
+    });
+
+    it("on timeout the whole process tree is killed and the call does not wait for grandchildren", async () => {
+      // Like pnpm → prisma → schema-engine: a grandchild that keeps the output pipes open.
+      const pidFile = join(directory, "grandchild-pid");
+      const run = fixtureMigration("spawn-grandchild.mjs", {
+        timeoutMs: 1_000,
+        env: { GRANDCHILD_PID_FILE: pidFile },
+      });
+      const started = Date.now();
+
+      const error = await rejectionOf(run(FAKE_URL));
+
+      expect(textOfError(error)).toContain("was killed");
+      expect(Date.now() - started).toBeLessThan(5_000);
+      const pid = Number(readFileSync(pidFile, "utf8"));
+      expect(Number.isInteger(pid)).toBe(true);
+      // SIGKILL delivery is asynchronous; give the kernel a moment.
+      await new Promise((resolve) => setTimeout(resolve, 200));
       expect(isRunning(pid)).toBe(false);
     });
   });

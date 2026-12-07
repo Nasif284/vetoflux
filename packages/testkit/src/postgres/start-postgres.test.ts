@@ -74,4 +74,16 @@ describe("startPostgres", () => {
 
     expect(mocks.start).not.toHaveBeenCalled();
   });
+
+  it("refuses to start when the reaper is disabled", async () => {
+    vi.stubEnv("TESTCONTAINERS_RYUK_DISABLED", "true");
+    try {
+      await expect(startPostgres({ database: "vf_control", logins: [] })).rejects.toThrow(
+        /TESTCONTAINERS_RYUK_DISABLED/,
+      );
+      expect(mocks.start).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

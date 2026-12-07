@@ -10,7 +10,7 @@
 /apps/edge-gateway/src/verdict/    @Nasif284
 /apps/policy-engine/               @Nasif284
 /apps/audit-ledger/                @Nasif284
-/packages/testkit/src/postgres/    @Nasif284
+/packages/testkit/                 @Nasif284
 **/migrations/                     @Nasif284
 *.proto                            @Nasif284
 
@@ -27,7 +27,7 @@
 /CLAUDE.md                         @Nasif284
 
 # Dependencies and supply chain
-/package.json                      @Nasif284
+**/package.json                    @Nasif284
 /pnpm-lock.yaml                    @Nasif284
 /pnpm-workspace.yaml               @Nasif284
 **/pyproject.toml                  @Nasif284
