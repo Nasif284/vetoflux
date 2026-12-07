@@ -40,9 +40,6 @@ const NO_RUNTIME_MESSAGE = "Could not find a working container runtime strategy"
  */
 export async function startPostgres(options: StartPostgresOptions): Promise<StartedPostgres> {
   validateStartPostgresOptions(options);
-  if (options.migrate !== undefined) {
-    throw new Error("startPostgres: migrate is not supported yet");
-  }
 
   // Security: Docker publishes the port on every host interface, so the module's default
   // password "test" would let anything on the network in while tests run.
@@ -88,7 +85,13 @@ export async function startPostgres(options: StartPostgresOptions): Promise<Star
       urls[login.name] = await createLogin(adminUrl, { database: options.database, login });
     }
 
-    return createHandle(options.database, adminUrl, urls, started);
+    const handle = createHandle(options.database, adminUrl, urls, started);
+    if (options.migrate !== undefined) {
+      // validateStartPostgresOptions made sure `as` is a migrator, so the tables it creates
+      // are owned by the migrator and never by an app login.
+      await options.migrate.run(handle.urlFor(options.migrate.as));
+    }
+    return handle;
   } catch (error) {
     // Never hand back a half-set-up database; the caller only sees the error.
     await started.stop();
