@@ -10,7 +10,7 @@ and continue the S4 foundation at step 12 (its task list lives on that branch).
 - [x] 4. testkit: `startPostgres` without logins (integration tests first; check Q12, Q14, §7 points)
 - [x] 5. testkit: `createLogin` and the `logins` option (integration tests first)
 - [x] 6. testkit: `migrate` callback and `commandMigration` (tests first)
-- [ ] 7. depcruise: testkit rules [HRZ]
+- [x] 7. depcruise: testkit rules [HRZ]
 - [ ] 8. turbo: `test:integration` task, not cached, and root script (Q6) [HRZ]
 - [ ] 9. ci: integration job (Q6) [HRZ]
 - [ ] 10. docs: point S4 at testkit (s4-foundation §9, F16, §4.14, step 12); tick S4 step 12a
