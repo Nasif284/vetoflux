@@ -91,6 +91,29 @@ module.exports = {
       to: { path: "^apps/[^/]+/test/" },
     },
     {
+      name: "production-not-testkit",
+      comment:
+        "testkit holds superuser URLs and login creation; it is test tooling and never ships (spec testkit-postgres §4.9)",
+      severity: "error",
+      from: { path: ["^apps/[^/]+/src/", "^packages/(?!testkit/)[^/]+/src/"] },
+      to: { path: ["^packages/testkit/", "node_modules/@vetoflux/testkit"] },
+    },
+    {
+      name: "testcontainers-only-in-testkit",
+      comment:
+        "one place starts containers, so every test uses the pinned image and the same login rights",
+      severity: "error",
+      from: { pathNot: "^packages/testkit/" },
+      to: { path: "node_modules/(testcontainers|@testcontainers)/" },
+    },
+    {
+      name: "testkit-orm-agnostic",
+      comment: "migrations are a callback; Prisma must not become a testkit dependency (F16)",
+      severity: "error",
+      from: { path: "^packages/testkit/" },
+      to: { path: "node_modules/(@prisma|prisma)/" },
+    },
+    {
       name: "not-to-unresolvable",
       comment:
         "an import depcruise cannot resolve is invisible to every rule above, so it is an error",
