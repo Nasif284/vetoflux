@@ -25,7 +25,7 @@ a step depends on before starting that step.
 - [x] 5. shared: config schema and `ConfigModule`
 - [x] 6. shared: `LoggerModule` and `PinoNestLogger` (F17)
 - [x] 7. shared: error mapper and global filter (tests first)
-- [ ] 8. shared: validation pipe (tests first; submitted values never echoed)
+- [x] 8. shared: validation pipe (tests first; submitted values never echoed)
 - [ ] 9. shared: `@Public` and deny-by-default `AuthenticationGuard` [HRZ*] (F14)
 - [ ] 10. shared: `@RequireWorkspaceAction`, `WorkspaceAccessGuard`, startup route-policy check [HRZ*]
 - [ ] 11. shared: `newUuidV7()`, request ID, request logging and security header hooks (F5, F8, F19)

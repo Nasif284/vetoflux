@@ -693,6 +693,9 @@ F15. **Test infrastructure.** Testcontainers directly in S4 (recommended now), o
      `packages/testkit` Postgres helper first?
 F16. **Dependencies.** Approve §9 one by one, including the Prisma major (7 needs
      `@prisma/adapter-pg` + `pg`). The split schema folder (F21) needs 6.7 or later.
+     **Approved so far:** Nest core/common/platform-fastify/testing, rxjs, reflect-metadata
+     (step 1); `class-validator` 0.15.1 and `class-transformer` 0.5.1, pinned (7 Dec 2026, step 8;
+     class-transformer's last release was Dec 2022, accepted as Nest's default).
 F17. **Decided (7 Dec 2026): as recommended.** **Extra redact paths.** The S4 list in §4.10 through `extraRedactPaths` (recommended), or add
      them to `packages/logger` for every service?
 F18. **Test builders for the app.** `test/builders/test-app.builder.ts` and `config.builder.ts`
