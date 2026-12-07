@@ -12,7 +12,7 @@ and continue the S4 foundation at step 12 (its task list lives on that branch).
 - [x] 6. testkit: `migrate` callback and `commandMigration` (tests first)
 - [x] 7. depcruise: testkit rules [HRZ]
 - [x] 8. turbo: `test:integration` task, not cached, and root script (Q6) [HRZ]
-- [ ] 9. ci: integration job (Q6) [HRZ]
+- [x] 9. ci: integration job (Q6) [HRZ]
 - [ ] 10. docs: point S4 at testkit (s4-foundation §9, F16, §4.14, step 12); tick S4 step 12a
 - [ ] 11. /review and /ship-check, then the testkit PR
 

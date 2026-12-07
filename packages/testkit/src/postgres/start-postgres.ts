@@ -2,7 +2,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 import pg from "pg";
 import { buildConnectionUrl } from "./connection-url.ts";
 import { createLogin } from "./create-login.ts";
-import { POSTGRES_IMAGE } from "./postgres-image.ts";
+import { POSTGRES_IMAGE, RYUK_IMAGE } from "./postgres-image.ts";
 import { newRandomPassword } from "./random-password.ts";
 import { DATABASES_INIT_FILE } from "./repo-paths.ts";
 import {
@@ -40,6 +40,10 @@ const NO_RUNTIME_MESSAGE = "Could not find a working container runtime strategy"
  */
 export async function startPostgres(options: StartPostgresOptions): Promise<StartedPostgres> {
   validateStartPostgresOptions(options);
+
+  // Security: testcontainers reads this when it starts its reaper container, which it would
+  // otherwise pull by tag (a tag can be re-pushed). Set here so every caller gets the pin.
+  process.env.RYUK_CONTAINER_IMAGE = RYUK_IMAGE;
 
   // Security: Docker publishes the port on every host interface, so the module's default
   // password "test" would let anything on the network in while tests run.
