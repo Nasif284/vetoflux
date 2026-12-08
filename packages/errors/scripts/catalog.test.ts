@@ -226,6 +226,14 @@ describe("the real catalog.yaml", () => {
     },
   );
 
+  it("catalog defines VF_ACCOUNT_LOCKED with HTTP 423, no JSON-RPC code and retryable false", () => {
+    const found = entries.find((item) => item.code === "VF_ACCOUNT_LOCKED");
+    expect(found).toBeDefined();
+    expect(found?.httpStatus).toBe(423);
+    expect(found?.jsonRpcCode).toBeNull();
+    expect(found?.retryable).toBe(false);
+  });
+
   it("VF_INTERNAL is the only code with http_status 500", () => {
     const owners = entries.filter((item) => item.httpStatus === 500);
     expect(owners.map((item) => item.code)).toEqual(["VF_INTERNAL"]);

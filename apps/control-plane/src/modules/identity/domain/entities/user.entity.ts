@@ -30,6 +30,9 @@ export interface RegisterWithPasswordInput {
 
 export type RegisterFromGoogleInput = Omit<RegisterWithPasswordInput, "passwordHash">;
 
+/** Every stored field, for loading a user back from storage. */
+export type RestoreUserInput = UserState;
+
 export interface TakeOverByVerifiedGoogleInput {
   newSecurityStamp: string;
   now: Date;
@@ -79,6 +82,17 @@ export class User {
       lastLoginAt: null,
       createdAt: copyDate(input.now),
       version: 1,
+    });
+  }
+
+  // Loads a stored user as it is: rules apply when it was created or changed, not when it is read.
+  static restore(input: RestoreUserInput): User {
+    return new User({
+      ...input,
+      emailVerifiedAt: copyDate(input.emailVerifiedAt),
+      lockedUntil: copyDate(input.lockedUntil),
+      lastLoginAt: copyDate(input.lastLoginAt),
+      createdAt: copyDate(input.createdAt),
     });
   }
 
@@ -159,6 +173,15 @@ export class User {
     this.#state.failedLoginCount = 0;
     this.#state.lockedUntil = null;
     this.#state.lastLoginAt = copyDate(now);
+  }
+
+  // Same password, newer Argon2 cost, so the security stamp stays and sessions survive.
+  upgradePasswordHash(newHash: PasswordHash): void {
+    if (this.#state.passwordHash === null) {
+      // Security: a rehash replaces a password; it must never add one to a Google-only account.
+      throw new DomainError("VF_INTERNAL", "Only a user with a password can have it rehashed.");
+    }
+    this.#state.passwordHash = newHash;
   }
 
   markEmailVerified(now: Date): void {

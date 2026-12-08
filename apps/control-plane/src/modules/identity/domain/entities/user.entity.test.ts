@@ -302,4 +302,88 @@ describe("User", () => {
     expect(user.createdAt.toISOString()).toBe("2026-12-08T10:00:00.000Z");
     expect(user.emailVerifiedAt?.toISOString()).toBe("2026-12-08T10:00:00.000Z");
   });
+
+  it("User.restore keeps every stored field", () => {
+    const lockedUntil = minutesAfter(T0, 15);
+    const lastLoginAt = minutesAfter(T0, -60);
+    const verifiedAt = minutesAfter(T0, -120);
+    const createdAt = minutesAfter(T0, -240);
+    const input = {
+      id: UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f91"),
+      email: EmailAddress.create("grace@example.com"),
+      displayName: DisplayName.create("Grace Hopper"),
+      passwordHash: PasswordHash.create("$argon2id$restored$hash"),
+      securityStamp: "stamp-restored",
+      emailVerifiedAt: verifiedAt,
+      failedLoginCount: 5,
+      lockedUntil,
+      lastLoginAt,
+      createdAt,
+      version: 7,
+    };
+
+    const user = User.restore(input);
+
+    expect(user.id.equals(input.id)).toBe(true);
+    expect(user.email.value).toBe("grace@example.com");
+    expect(user.displayName.value).toBe("Grace Hopper");
+    expect(user.passwordHash?.value).toBe("$argon2id$restored$hash");
+    expect(user.securityStamp).toBe("stamp-restored");
+    expect(user.emailVerifiedAt?.toISOString()).toBe(verifiedAt.toISOString());
+    expect(user.isEmailVerified).toBe(true);
+    expect(user.failedLoginCount).toBe(5);
+    expect(user.lockedUntil?.toISOString()).toBe(lockedUntil.toISOString());
+    expect(user.isLocked(T0)).toBe(true);
+    expect(user.lastLoginAt?.toISOString()).toBe(lastLoginAt.toISOString());
+    expect(user.createdAt.toISOString()).toBe(createdAt.toISOString());
+    expect(user.version).toBe(7);
+  });
+
+  it("User.restore does not keep references to the dates it is given", () => {
+    const input = {
+      id: UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f91"),
+      email: EmailAddress.create("grace@example.com"),
+      displayName: DisplayName.create("Grace Hopper"),
+      passwordHash: PasswordHash.create("$argon2id$restored$hash"),
+      securityStamp: "stamp-restored",
+      emailVerifiedAt: new Date("2026-12-08T08:00:00Z"),
+      failedLoginCount: 5,
+      lockedUntil: new Date("2026-12-08T10:15:00Z"),
+      lastLoginAt: new Date("2026-12-08T09:00:00Z"),
+      createdAt: new Date("2026-12-08T06:00:00Z"),
+      version: 3,
+    };
+    const user = User.restore(input);
+
+    input.emailVerifiedAt.setFullYear(1999);
+    input.lockedUntil.setFullYear(1999);
+    input.lastLoginAt.setFullYear(1999);
+    input.createdAt.setFullYear(1999);
+
+    expect(user.emailVerifiedAt?.toISOString()).toBe("2026-12-08T08:00:00.000Z");
+    expect(user.lockedUntil?.toISOString()).toBe("2026-12-08T10:15:00.000Z");
+    expect(user.lastLoginAt?.toISOString()).toBe("2026-12-08T09:00:00.000Z");
+    expect(user.createdAt.toISOString()).toBe("2026-12-08T06:00:00.000Z");
+  });
+
+  it("upgradePasswordHash replaces the hash and keeps the security stamp", () => {
+    const user = passwordUser();
+    const newHash = PasswordHash.create("$argon2id$v=19$m=65536,t=3,p=4$bmV3c2FsdA$bmV3aGFzaA");
+
+    user.upgradePasswordHash(newHash);
+
+    expect(user.passwordHash?.value).toBe(newHash.value);
+    expect(user.securityStamp).toBe(STAMP);
+  });
+
+  it("upgradePasswordHash refuses a user without a password and changes nothing", () => {
+    const user = googleUser();
+
+    expectInternalError(() => {
+      user.upgradePasswordHash(PasswordHash.create("$argon2id$v=19$m=65536,t=3,p=4$bmV3$aGFzaA"));
+    });
+
+    expect(user.passwordHash).toBeNull();
+    expect(user.canUsePassword()).toBe(false);
+  });
 });

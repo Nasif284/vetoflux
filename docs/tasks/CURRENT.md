@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 12 (identity: `SignInWithPassword` use case), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 13 (identity: `RefreshSession` use case), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -65,7 +65,7 @@ Domain
 Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 10. IssueSession [HRZ*]
 - [x] 11. SignUpWithPassword [HRZ*] (Q12)
-- [ ] 12. SignInWithPassword [HRZ*]
+- [x] 12. SignInWithPassword [HRZ*]
 - [ ] 13. RefreshSession [HRZ*]
 - [ ] 14. SignOut [HRZ*]
 - [ ] 15. VerifyEmail [HRZ*] (Q13)
@@ -98,8 +98,14 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 12 [HRZ*] (`SignInWithPassword`, via /new-use-case). Q11's locked
-  code and its enumeration trade-off must be settled first (new catalog code).
+- Next: sign-in part 2, step 13 [HRZ*] (`RefreshSession`, via /new-use-case).
+- Q11 settled 8 Dec: `VF_ACCOUNT_LOCKED` (423, not retryable) added to the catalog; returned
+  whenever locked, before any password check; 5 failures reveal that an account exists (accepted).
+- Step 12: refusals are returned from the transaction and thrown after it, so a counted failure
+  commits. The 5th wrong password still answers `VF_INVALID_CREDENTIALS`; the lock shows from the
+  6th. A password outside 12–128 characters gets `VF_VALIDATION_FAILED` at sign-in, unverified.
+  New in the domain: `User.restore` (for the step 22 mapper) and `upgradePasswordHash` (refuses
+  a user without a password). The in-memory user repository now hands out and stores copies.
 - Q12 decided 8 Dec: signup signs in (access token in the body + refresh cookie), 409 kept.
 - Step 11: the new user's security stamp comes from `IdGenerator.newId()` (please confirm; the
   spec does not say). The email check runs before hashing, so a 409 is faster than a signup;

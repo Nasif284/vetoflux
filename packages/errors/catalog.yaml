@@ -37,6 +37,10 @@ codes:
     http_status: 401
     retryable: false
     description: The email or password is wrong (never says which)
+  - code: VF_ACCOUNT_LOCKED
+    http_status: 423
+    retryable: false
+    description: Too many failed sign-ins; the account is locked for a while (s4-sign-in Q11)
   - code: VF_REFRESH_REUSED
     http_status: 401
     retryable: false
