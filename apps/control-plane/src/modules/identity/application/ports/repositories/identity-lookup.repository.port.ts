@@ -12,4 +12,7 @@ export interface IdentityLookupRepository {
 
   /** The owner of the refresh token with this hash, whatever its state (rotated, revoked, expired). */
   findUserIdByRefreshTokenHash(hash: TokenHash): Promise<UserId | null>;
+
+  /** The owner of the action token with this hash, whatever its purpose or state (used, expired). */
+  findUserIdByActionTokenHash(hash: TokenHash): Promise<UserId | null>;
 }

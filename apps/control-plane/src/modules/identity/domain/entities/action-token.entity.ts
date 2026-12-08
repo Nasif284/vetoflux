@@ -21,6 +21,9 @@ interface ActionTokenState {
   createdAt: Date;
 }
 
+/** Every stored field, for loading a token back from storage. */
+export type RestoreActionTokenInput = ActionTokenState;
+
 export interface IssueActionTokenInput {
   id: string;
   userId: UserId;
@@ -55,6 +58,16 @@ export class ActionToken {
       usedAt: null,
       requestedIp: input.requestedIp,
       createdAt: copyDate(input.now),
+    });
+  }
+
+  // Loads a stored token as it is: the lifetime rule applies when it is issued.
+  static restore(input: RestoreActionTokenInput): ActionToken {
+    return new ActionToken({
+      ...input,
+      expiresAt: copyDate(input.expiresAt),
+      usedAt: copyDate(input.usedAt),
+      createdAt: copyDate(input.createdAt),
     });
   }
 

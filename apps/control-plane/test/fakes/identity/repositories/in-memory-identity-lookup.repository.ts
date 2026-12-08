@@ -9,6 +9,7 @@ export class InMemoryIdentityLookupRepository implements IdentityLookupRepositor
   readonly #store: InMemoryIdentityStore;
   #emailAnswer: { id: UserId | null } | null = null;
   #refreshTokenAnswer: { id: UserId | null } | null = null;
+  #actionTokenAnswer: { id: UserId | null } | null = null;
 
   constructor(store: InMemoryIdentityStore) {
     this.#store = store;
@@ -24,6 +25,11 @@ export class InMemoryIdentityLookupRepository implements IdentityLookupRepositor
     this.#refreshTokenAnswer = { id };
   }
 
+  /** Answers every action-token lookup with `id`, to act out a row removed after the lookup. */
+  answerActionTokenWith(id: UserId | null): void {
+    this.#actionTokenAnswer = { id };
+  }
+
   findUserIdByEmail(email: EmailAddress): Promise<UserId | null> {
     if (this.#emailAnswer !== null) {
       return Promise.resolve(this.#emailAnswer.id);
@@ -37,6 +43,16 @@ export class InMemoryIdentityLookupRepository implements IdentityLookupRepositor
       return Promise.resolve(this.#refreshTokenAnswer.id);
     }
     const token = [...this.#store.refreshTokens.values()].find((stored) =>
+      sameBytes(stored.tokenHash.toBytes(), hash.toBytes()),
+    );
+    return Promise.resolve(token === undefined ? null : token.userId);
+  }
+
+  findUserIdByActionTokenHash(hash: TokenHash): Promise<UserId | null> {
+    if (this.#actionTokenAnswer !== null) {
+      return Promise.resolve(this.#actionTokenAnswer.id);
+    }
+    const token = [...this.#store.actionTokens.values()].find((stored) =>
       sameBytes(stored.tokenHash.toBytes(), hash.toBytes()),
     );
     return Promise.resolve(token === undefined ? null : token.userId);

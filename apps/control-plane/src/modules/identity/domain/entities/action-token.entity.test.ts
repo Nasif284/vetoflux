@@ -183,4 +183,49 @@ describe("ActionToken", () => {
     expect(token.createdAt.toISOString()).toBe(T0.toISOString());
     expect(token.usedAt?.toISOString()).toBe(minutesAfter(T0, 1).toISOString());
   });
+
+  it("ActionToken.restore keeps every stored field", () => {
+    const userId = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90");
+    // A lifetime that issue() would never give: restore loads what is stored and does not recompute it.
+    const token = ActionToken.restore({
+      id: TOKEN_ID,
+      userId,
+      purpose: PASSWORD_RESET,
+      tokenHash: TokenHash.create(new Uint8Array(32).fill(9)),
+      expiresAt: minutesAfter(T0, 600),
+      usedAt: minutesAfter(T0, 5),
+      requestedIp: "198.51.100.4",
+      createdAt: T0,
+    });
+    expect(token.id).toBe(TOKEN_ID);
+    expect(token.userId.value).toBe(userId.value);
+    expect(token.purpose.value).toBe("password_reset");
+    expect(token.tokenHash.toBytes()).toEqual(new Uint8Array(32).fill(9));
+    expect(token.expiresAt.toISOString()).toBe(minutesAfter(T0, 600).toISOString());
+    expect(token.usedAt?.toISOString()).toBe(minutesAfter(T0, 5).toISOString());
+    expect(token.requestedIp).toBe("198.51.100.4");
+    expect(token.createdAt.toISOString()).toBe(T0.toISOString());
+  });
+
+  it("ActionToken.restore does not keep references to the dates it is given", () => {
+    const expiresAt = minutesAfter(T0, 1440);
+    const usedAt = minutesAfter(T0, 5);
+    const createdAt = new Date(T0.getTime());
+    const token = ActionToken.restore({
+      id: TOKEN_ID,
+      userId: UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90"),
+      purpose: EMAIL_VERIFY,
+      tokenHash: TokenHash.create(new Uint8Array(32).fill(9)),
+      expiresAt,
+      usedAt,
+      requestedIp: null,
+      createdAt,
+    });
+    expiresAt.setFullYear(2000);
+    usedAt.setFullYear(2000);
+    createdAt.setFullYear(2000);
+    expect(token.expiresAt.toISOString()).toBe(minutesAfter(T0, 1440).toISOString());
+    expect(token.usedAt?.toISOString()).toBe(minutesAfter(T0, 5).toISOString());
+    expect(token.createdAt.toISOString()).toBe(T0.toISOString());
+  });
 });
