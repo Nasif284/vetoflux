@@ -9,6 +9,10 @@ import { InMemoryIdentityTransaction } from "../../../../../test/fakes/identity/
 import { SequentialIdGenerator } from "../../../../../test/fakes/identity/services/sequential-id-generator.ts";
 import type { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
 import type { TokenHash } from "../../domain/value-objects/token-hash.value-object.ts";
+import { User } from "../../domain/entities/user.entity.ts";
+import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
+import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
+import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
 import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import { IssueSession, type IssuedSession } from "./issue-session.use-case.ts";
@@ -42,11 +46,28 @@ function setup(
     clock,
   });
 
+
+  /** Refresh loads the user, so the session's owner must exist in the store. */
+  function seedUser(): User {
+    const user = User.registerWithPassword({
+      id: USER_ID,
+      email: EmailAddress.create("ada@example.com"),
+      displayName: DisplayName.create("Ada Lovelace"),
+      passwordHash: PasswordHash.create("$argon2id$fake$seed"),
+      securityStamp: "stamp-1",
+      now: T0,
+    });
+    store.users.set(USER_ID.value, user);
+    return user;
+  }
+  seedUser();
+
   /** Signs in for real, so the starting token is one the fakes know. */
-  function startSession(): Promise<IssuedSession> {
+  function startSession(emailVerified = false): Promise<IssuedSession> {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,
+        emailVerified,
         ip: "203.0.113.7",
         userAgent: "Mozilla/5.0",
         repositories,
@@ -90,6 +111,7 @@ function setup(
     ids,
     startSession,
     refresh,
+    seedUser,
     storedTokens,
     storedTokenFor,
     tokensOfFamily,
@@ -370,6 +392,48 @@ describe("RefreshSession", () => {
     expect(accessTokens.signed).toHaveLength(2);
     expect(claims?.userId.value).toBe(USER_ID.value);
     expect(claims?.sessionFamilyId).toBe(first.familyId);
+  });
+
+  it("refresh after verifying signs emailVerified true for the same family", async () => {
+    const { store, accessTokens, startSession, refresh } = setup();
+    const first = await startSession(false);
+    expect(accessTokens.signed.at(-1)?.emailVerified).toBe(false);
+    // The user verifies their email between sign-in and the refresh.
+    store.users.get(USER_ID.value)?.markEmailVerified(T0);
+
+    await refresh(first.refreshToken.value);
+
+    const claims = accessTokens.signed.at(-1);
+    expect(accessTokens.signed).toHaveLength(2);
+    expect(claims?.emailVerified).toBe(true);
+    expect(claims?.sessionFamilyId).toBe(first.familyId);
+  });
+
+  it("refresh for an unverified user signs emailVerified false", async () => {
+    const { accessTokens, startSession, refresh } = setup();
+    const first = await startSession(false);
+
+    await refresh(first.refreshToken.value);
+
+    expect(accessTokens.signed).toHaveLength(2);
+    expect(accessTokens.signed.at(-1)?.emailVerified).toBe(false);
+  });
+
+  it("refuses with VF_UNAUTHENTICATED and rotates nothing when the user no longer exists", async () => {
+    const { store, accessTokens, startSession, refresh, storedTokens } = setup();
+    const first = await startSession();
+    store.users.delete(USER_ID.value);
+    const signedBefore = accessTokens.signed.length;
+
+    await expect(refresh(first.refreshToken.value)).rejects.toMatchObject({
+      code: "VF_UNAUTHENTICATED",
+    });
+
+    const [only, ...others] = storedTokens();
+    expect(others).toHaveLength(0);
+    expect(only?.replacedById).toBeNull();
+    expect(only?.revokedAt).toBeNull();
+    expect(accessTokens.signed).toHaveLength(signedBefore);
   });
 
   it("runs the work as the token's owner", async () => {

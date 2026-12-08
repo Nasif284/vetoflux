@@ -8,6 +8,7 @@ import type { Clock } from "../../../../src/modules/identity/application/ports/s
 export interface SignedClaims {
   userId: UserId;
   sessionFamilyId: string;
+  emailVerified: boolean;
 }
 
 export class FakeAccessTokens implements AccessTokenSigner {

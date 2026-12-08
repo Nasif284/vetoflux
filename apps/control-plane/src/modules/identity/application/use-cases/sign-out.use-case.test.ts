@@ -7,6 +7,10 @@ import { FixedClock } from "../../../../../test/fakes/identity/services/fixed-cl
 import { InMemoryIdentityTransaction } from "../../../../../test/fakes/identity/services/in-memory-identity-transaction.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/identity/services/sequential-id-generator.ts";
 import type { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
+import { User } from "../../domain/entities/user.entity.ts";
+import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
+import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
+import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
 import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import { IssueSession, type IssuedSession } from "./issue-session.use-case.ts";
@@ -36,12 +40,29 @@ function setup(
     ids,
     clock,
   });
+
+  /** Refresh loads the user, so the session's owner must exist in the store. */
+  function seedUser(): User {
+    const user = User.registerWithPassword({
+      id: USER_ID,
+      email: EmailAddress.create("ada@example.com"),
+      displayName: DisplayName.create("Ada Lovelace"),
+      passwordHash: PasswordHash.create("$argon2id$fake$seed"),
+      securityStamp: "stamp-1",
+      now: T0,
+    });
+    store.users.set(USER_ID.value, user);
+    return user;
+  }
+  seedUser();
+
   const signOut = new SignOut({ lookup, transaction, tokens, clock });
 
   function startSession(): Promise<IssuedSession> {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,
+        emailVerified: false,
         ip: "203.0.113.7",
         userAgent: "Mozilla/5.0",
         repositories,

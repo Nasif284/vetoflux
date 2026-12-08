@@ -128,6 +128,15 @@ describe("SignUpWithPassword", () => {
     expectNothingWritten(1);
   });
 
+  it("signup signs an access token with emailVerified false", async () => {
+    const { accessTokens, run } = setup();
+
+    await run();
+
+    expect(accessTokens.signed).toHaveLength(1);
+    expect(accessTokens.signed[0]?.emailVerified).toBe(false);
+  });
+
   it("rejects a short password before hashing it", async () => {
     const { passwords, run, expectNothingWritten } = setup();
 
