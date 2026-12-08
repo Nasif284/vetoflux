@@ -145,7 +145,11 @@ describe("SignInWithPassword", () => {
 
   it("fails with VF_INVALID_CREDENTIALS and a dummy verify when the user vanishes after the lookup", async () => {
     const { passwords, run, expectNoSession } = setup({
-      lookup: () => ({ findUserIdByEmail: () => Promise.resolve(USER_ID) }),
+      lookup: (store) => {
+        const lookup = new InMemoryIdentityLookupRepository(store);
+        lookup.answerEmailWith(USER_ID);
+        return lookup;
+      },
     });
 
     await expect(run()).rejects.toMatchObject({ code: "VF_INVALID_CREDENTIALS" });

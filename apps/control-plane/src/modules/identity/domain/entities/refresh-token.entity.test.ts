@@ -203,4 +203,63 @@ describe("RefreshToken", () => {
     expect(token.createdAt.toISOString()).toBe(T0.toISOString());
     expect(token.familyExpiresAt.toISOString()).toBe(daysAfter(T0, 30).toISOString());
   });
+
+  it("RefreshToken.restore keeps every stored field", () => {
+    const userId = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90");
+    const tokenHash = TokenHash.create(new Uint8Array(32).fill(9));
+    // Longer than the issue-time limit: restore loads what is stored and does not cut it again.
+    const longAgent = "c".repeat(USER_AGENT_MAX_LENGTH + 100);
+    const token = RefreshToken.restore({
+      id: TOKEN_ID,
+      userId,
+      tokenHash,
+      familyId: FAMILY_ID,
+      familyExpiresAt: daysAfter(T0, 30),
+      expiresAt: daysAfter(T0, 14),
+      replacedById: NEXT_ID,
+      revokedAt: daysAfter(T0, 2),
+      ip: "198.51.100.4",
+      userAgent: longAgent,
+      createdAt: T0,
+    });
+    expect(token.id).toBe(TOKEN_ID);
+    expect(token.userId.value).toBe(userId.value);
+    expect(token.tokenHash.toBytes()).toEqual(new Uint8Array(32).fill(9));
+    expect(token.familyId).toBe(FAMILY_ID);
+    expect(token.familyExpiresAt.toISOString()).toBe(daysAfter(T0, 30).toISOString());
+    expect(token.expiresAt.toISOString()).toBe(daysAfter(T0, 14).toISOString());
+    expect(token.replacedById).toBe(NEXT_ID);
+    expect(token.revokedAt?.toISOString()).toBe(daysAfter(T0, 2).toISOString());
+    expect(token.ip).toBe("198.51.100.4");
+    expect(token.userAgent).toBe(longAgent);
+    expect(token.createdAt.toISOString()).toBe(T0.toISOString());
+  });
+
+  it("RefreshToken.restore does not keep references to the dates it is given", () => {
+    const familyExpiresAt = daysAfter(T0, 30);
+    const expiresAt = daysAfter(T0, 14);
+    const revokedAt = daysAfter(T0, 2);
+    const createdAt = new Date(T0.getTime());
+    const token = RefreshToken.restore({
+      id: TOKEN_ID,
+      userId: UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90"),
+      tokenHash: TokenHash.create(new Uint8Array(32).fill(9)),
+      familyId: FAMILY_ID,
+      familyExpiresAt,
+      expiresAt,
+      replacedById: null,
+      revokedAt,
+      ip: null,
+      userAgent: null,
+      createdAt,
+    });
+    familyExpiresAt.setFullYear(2000);
+    expiresAt.setFullYear(2000);
+    revokedAt.setFullYear(2000);
+    createdAt.setFullYear(2000);
+    expect(token.familyExpiresAt.toISOString()).toBe(daysAfter(T0, 30).toISOString());
+    expect(token.expiresAt.toISOString()).toBe(daysAfter(T0, 14).toISOString());
+    expect(token.revokedAt?.toISOString()).toBe(daysAfter(T0, 2).toISOString());
+    expect(token.createdAt.toISOString()).toBe(T0.toISOString());
+  });
 });

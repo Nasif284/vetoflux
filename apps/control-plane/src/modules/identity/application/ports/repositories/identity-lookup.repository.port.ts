@@ -1,4 +1,5 @@
 import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
+import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
 
 /**
@@ -8,4 +9,7 @@ import type { UserId } from "../../../domain/value-objects/user-id.value-object.
 export interface IdentityLookupRepository {
   /** Matches the email in any letter case. */
   findUserIdByEmail(email: EmailAddress): Promise<UserId | null>;
+
+  /** The owner of the refresh token with this hash, whatever its state (rotated, revoked, expired). */
+  findUserIdByRefreshTokenHash(hash: TokenHash): Promise<UserId | null>;
 }

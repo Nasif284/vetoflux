@@ -712,6 +712,11 @@ This spec adds:
 - Expired refresh tokens return `VF_UNAUTHENTICATED`, not `VF_TOKEN_EXPIRED` (the catalog says
   that code is for access tokens).
 - Reuse is checked before expiry, so an expired stolen token still revokes its family.
+- A token whose family was revoked (sign-out) is treated as reused: `VF_REFRESH_REUSED`, and the
+  family revoke runs again as a no-op (step 13; `RefreshTokenRotation` from step 7).
+- `findUserIdByRefreshTokenHash` returns the owner whatever the token's state (rotated, revoked,
+  expired); a lookup that skipped used tokens would make reuse detection impossible. The
+  step 21 SECURITY DEFINER function must not filter on state.
 - Missing membership → 403 `VF_FORBIDDEN` (api.md Members row), not 404.
 - `email_outbox.workspace_id` is created without its FK until `workspaces` exists.
 - Verify email needs no sign-in (the link may be opened on another device); resend needs one.
