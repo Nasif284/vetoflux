@@ -3,6 +3,7 @@ import { FastifyAdapter } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { FakeWorkspaceAuthorizer } from "../../../../../test/fakes/shared/services/fake-workspace-authorizer.ts";
+import { AllowUnverified } from "../decorators/allow-unverified.decorator.ts";
 import { Public } from "../decorators/public.decorator.ts";
 import { RequireWorkspaceAction } from "../decorators/require-workspace-action.decorator.ts";
 import { DenyAllWorkspaceAuthorizer } from "./deny-all.authenticators.ts";
@@ -111,6 +112,61 @@ class OptionalWorkspaceController {
   @RequireWorkspaceAction("read")
   @Get()
   list(): void {}
+}
+
+@Controller("both-method")
+class PublicAndAllowUnverifiedMethodController {
+  @Public()
+  @AllowUnverified()
+  @Get()
+  index(): void {}
+}
+
+@Public()
+@Controller("both-class-method")
+class PublicClassAllowUnverifiedMethodController {
+  @AllowUnverified()
+  @Get()
+  index(): void {}
+}
+
+@AllowUnverified()
+@Controller("both-class-public-method")
+class AllowUnverifiedClassPublicMethodController {
+  @Public()
+  @Get()
+  index(): void {}
+}
+
+@Controller("workspaces/:ws/allow-method")
+class AllowUnverifiedWorkspaceMethodController {
+  @AllowUnverified()
+  @RequireWorkspaceAction("read")
+  @Get()
+  list(): void {}
+}
+
+@AllowUnverified()
+@Controller("workspaces/:ws/allow-class")
+class AllowUnverifiedClassWorkspaceMethodController {
+  @RequireWorkspaceAction("read")
+  @Get()
+  list(): void {}
+}
+
+@RequireWorkspaceAction("read")
+@Controller("workspaces/:ws/action-class")
+class ActionClassAllowUnverifiedMethodController {
+  @AllowUnverified()
+  @Get()
+  list(): void {}
+}
+
+@Controller("allow-only")
+class AllowUnverifiedOnlyController {
+  @AllowUnverified()
+  @Get()
+  index(): void {}
 }
 
 let app: INestApplication | undefined;
@@ -252,5 +308,63 @@ describe("checkRoutePolicy", () => {
     expect(() => {
       checkRoutePolicy(nest);
     }).toThrow(/optional/);
+  });
+
+  it.each([
+    ["on the method", PublicAndAllowUnverifiedMethodController, /both-method/],
+    ["on the class and method", PublicClassAllowUnverifiedMethodController, /both-class-method/],
+    [
+      "on the method and class (reversed)",
+      AllowUnverifiedClassPublicMethodController,
+      /both-class-public-method/,
+    ],
+  ])(
+    "refuses a route marked both @Public and @AllowUnverified (%s)",
+    async (_name, controller, route) => {
+      const nest = await build([controller]);
+
+      expect(() => {
+        checkRoutePolicy(nest);
+      }).toThrow(route);
+      expect(() => {
+        checkRoutePolicy(nest);
+      }).toThrow(/Public[\s\S]*AllowUnverified|AllowUnverified[\s\S]*Public/);
+    },
+  );
+
+  it.each([
+    ["on the method", AllowUnverifiedWorkspaceMethodController, /workspaces\/:ws\/allow-method/],
+    [
+      "@AllowUnverified on the class",
+      AllowUnverifiedClassWorkspaceMethodController,
+      /workspaces\/:ws\/allow-class/,
+    ],
+    [
+      "@RequireWorkspaceAction on the class",
+      ActionClassAllowUnverifiedMethodController,
+      /workspaces\/:ws\/action-class/,
+    ],
+  ])(
+    "refuses a route marked both @AllowUnverified and @RequireWorkspaceAction (%s)",
+    async (_name, controller, route) => {
+      const nest = await build([controller]);
+
+      expect(() => {
+        checkRoutePolicy(nest);
+      }).toThrow(route);
+      expect(() => {
+        checkRoutePolicy(nest);
+      }).toThrow(
+        /AllowUnverified[\s\S]*RequireWorkspaceAction|RequireWorkspaceAction[\s\S]*AllowUnverified/,
+      );
+    },
+  );
+
+  it("accepts @AllowUnverified alone on an authenticated route", async () => {
+    const nest = await build([AllowUnverifiedOnlyController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).not.toThrow();
   });
 });

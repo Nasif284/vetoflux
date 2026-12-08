@@ -7,6 +7,7 @@ import { createLogger } from "@vetoflux/logger";
 import { afterEach, describe, expect, it } from "vitest";
 import { FakeRequestAuthenticator } from "../../../../../test/fakes/shared/services/fake-request-authenticator.ts";
 import { S4_REDACT_PATHS } from "../../../infrastructure/logging/redact-paths.ts";
+import { AllowUnverified } from "../decorators/allow-unverified.decorator.ts";
 import { Public } from "../decorators/public.decorator.ts";
 import { GlobalErrorFilter } from "../filters/error.filter.ts";
 import {
@@ -52,6 +53,29 @@ class WhoAmIController {
   @Get()
   whoAmI(@Req() request: unknown): { userId: unknown } {
     return { userId: asRecord(asRecord(request)["principal"])["userId"] };
+  }
+}
+
+@Controller("gated")
+class GatedController {
+  @AllowUnverified()
+  @Get("allowed")
+  allowed(@Req() request: unknown): { principal: unknown } {
+    return { principal: asRecord(request)["principal"] };
+  }
+
+  @Get("closed")
+  closed(): { ok: boolean } {
+    return { ok: true };
+  }
+}
+
+@AllowUnverified()
+@Controller("allowed-class")
+class AllowedClassController {
+  @Get()
+  index(): { ok: boolean } {
+    return { ok: true };
   }
 }
 
@@ -103,7 +127,13 @@ async function setup(
     },
   });
   const moduleRef = await Test.createTestingModule({
-    controllers: [MixedController, PublicClassController, WhoAmIController],
+    controllers: [
+      MixedController,
+      PublicClassController,
+      WhoAmIController,
+      GatedController,
+      AllowedClassController,
+    ],
     providers: [
       { provide: REQUEST_AUTHENTICATOR, useValue: authenticator },
       { provide: APP_GUARD, useClass: AuthenticationGuard },
@@ -334,5 +364,114 @@ describe("AuthenticationGuard", () => {
     const logged = raw.join("");
     expect(logged).not.toContain("bad-token-xyz");
     expect(logged).not.toContain("good-token");
+  });
+});
+
+describe("AuthenticationGuard email verification gate", () => {
+  const AUTH = { authorization: "Bearer some-token" };
+
+  it("an unverified principal gets 403 VF_EMAIL_NOT_VERIFIED on an unmarked route", async () => {
+    const { nest } = await setup(
+      new FakeRequestAuthenticator(new Map([["some-token", "user-1"]]), new Set(["some-token"])),
+    );
+
+    const response = await nest.inject({ method: "GET", url: "/gated/closed", headers: AUTH });
+
+    expect(response.statusCode).toBe(403);
+    expect(asRecord(response.json())["code"]).toBe("VF_EMAIL_NOT_VERIFIED");
+  });
+
+  const notExactlyTrue: [string, Record<string, unknown>][] = [
+    ["missing", { userId: "user-1" }],
+    ["false", { userId: "user-1", emailVerified: false }],
+    ['"true"', { userId: "user-1", emailVerified: "true" }],
+    ["1", { userId: "user-1", emailVerified: 1 }],
+    ["null", { userId: "user-1", emailVerified: null }],
+  ];
+
+  it.each(notExactlyTrue)(
+    "a principal whose emailVerified is %s is treated as unverified (403 on an unmarked route)",
+    async (_name, result) => {
+      const { nest } = await setup(new ResolvingAuthenticator(result));
+
+      const response = await nest.inject({ method: "GET", url: "/gated/closed", headers: AUTH });
+
+      expect(response.statusCode).toBe(403);
+      expect(asRecord(response.json())["code"]).toBe("VF_EMAIL_NOT_VERIFIED");
+    },
+  );
+
+  it.each(notExactlyTrue)(
+    "a principal whose emailVerified is %s passes on an @AllowUnverified route as unverified",
+    async (_name, result) => {
+      const { nest } = await setup(new ResolvingAuthenticator(result));
+
+      const response = await nest.inject({ method: "GET", url: "/gated/allowed", headers: AUTH });
+
+      expect(response.statusCode).toBe(200);
+      expect(asRecord(response.json())["principal"]).toEqual({
+        userId: "user-1",
+        emailVerified: false,
+      });
+    },
+  );
+
+  it("an unverified principal passes on an @AllowUnverified route", async () => {
+    const { nest } = await setup(
+      new FakeRequestAuthenticator(new Map([["some-token", "user-1"]]), new Set(["some-token"])),
+    );
+
+    const response = await nest.inject({ method: "GET", url: "/gated/allowed", headers: AUTH });
+
+    expect(response.statusCode).toBe(200);
+    expect(asRecord(response.json())["principal"]).toEqual({
+      userId: "user-1",
+      emailVerified: false,
+    });
+  });
+
+  it("@AllowUnverified on one method does not open its unmarked sibling", async () => {
+    const { nest } = await setup(
+      new FakeRequestAuthenticator(new Map([["some-token", "user-1"]]), new Set(["some-token"])),
+    );
+
+    const allowed = await nest.inject({ method: "GET", url: "/gated/allowed", headers: AUTH });
+    const closed = await nest.inject({ method: "GET", url: "/gated/closed", headers: AUTH });
+
+    expect(allowed.statusCode).toBe(200);
+    expect(closed.statusCode).toBe(403);
+  });
+
+  it("a class marked @AllowUnverified lets an unverified principal through", async () => {
+    const { nest } = await setup(
+      new FakeRequestAuthenticator(new Map([["some-token", "user-1"]]), new Set(["some-token"])),
+    );
+
+    const response = await nest.inject({ method: "GET", url: "/allowed-class", headers: AUTH });
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it("a verified principal passes on an unmarked route and on a marked one, with emailVerified true", async () => {
+    const { nest } = await setup(fakeWith("some-token", "user-1"));
+
+    const closed = await nest.inject({ method: "GET", url: "/gated/closed", headers: AUTH });
+    const allowed = await nest.inject({ method: "GET", url: "/gated/allowed", headers: AUTH });
+
+    expect(closed.statusCode).toBe(200);
+    expect(allowed.statusCode).toBe(200);
+    expect(asRecord(allowed.json())["principal"]).toEqual({
+      userId: "user-1",
+      emailVerified: true,
+    });
+  });
+
+  it("a missing userId is still 401 (before any verified check), even on an unmarked route", async () => {
+    const { nest } = await setup(new ResolvingAuthenticator({ emailVerified: false }));
+
+    const response = await nest.inject({ method: "GET", url: "/gated/closed", headers: AUTH });
+
+    expect(response.statusCode).toBe(401);
+    expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
   });
 });

@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 17a (shared: `@AllowUnverified()` and the verified check), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 18 (identity: `AuthorizeWorkspaceAction`), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -73,7 +73,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 16a. errors: `VF_EMAIL_NOT_VERIFIED` (403) (spec §3.10)
 - [x] 16b. `email_verified` claim through IssueSession and RefreshSession [HRZ*] (amends 10–13)
 - [x] 17. AuthenticateAccessToken [HRZ*] (Q4), returns `emailVerified`
-- [ ] 17a. shared: `@AllowUnverified()` and the verified check in `AuthenticationGuard` [HRZ]
+- [x] 17a. shared: `@AllowUnverified()` and the verified check in `AuthenticationGuard` [HRZ]
 - [ ] 18. AuthorizeWorkspaceAction [HRZ*]
 - [ ] 19. StartGoogleSignIn [HRZ*] (Q9)
 - [ ] 20. CompleteGoogleSignIn [HRZ*] (Q8)
@@ -101,8 +101,15 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 17a [HRZ] (`@AllowUnverified()`, `Principal.emailVerified`, guard check). Q4 still
-  open (EdDSA vs HS256, claims); it matters at step 27, not before.
+- Next: step 18 [HRZ*] (`AuthorizeWorkspaceAction`, port `MembershipRepository`). Q2 still open;
+  it does not change the role model. Q4 (EdDSA vs HS256) matters at step 27, not before.
+- Step 17a [HRZ: shared/interface/http] needs your review: `Principal.emailVerified`; the guard
+  stores `emailVerified` as exactly `true` or `false` (a missing or malformed value → false) and,
+  after authenticating, refuses an unverified principal with 403 `VF_EMAIL_NOT_VERIFIED` unless
+  the method or class is `@AllowUnverified()`. A missing user ID is still 401 first. The route
+  policy refuses `@Public` + `@AllowUnverified` and `@AllowUnverified` + `@RequireWorkspaceAction`
+  (method or class, either way round). `FakeRequestAuthenticator` gives verified principals by
+  default; a second argument lists unverified tokens. Deny-all authenticators unchanged.
 - Step 17: `AccessTokenVerifier.verify(token)` resolves with `{ outcome: "valid", claims }`,
   `"expired"` or `"invalid"` instead of throwing; a thrown error is an adapter bug and propagates
   (the guard turns it into `VF_UNAUTHENTICATED`). Empty token → `VF_UNAUTHENTICATED`, verifier
