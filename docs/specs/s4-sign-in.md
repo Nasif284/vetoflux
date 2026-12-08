@@ -134,7 +134,8 @@ Created in this task's migration (Prisma `@@map`/`@map` to the snake_case names 
   the column without the FK now; Day 3 adds the FK in its own migration.
 
 Indexes (doc "Indexes"): `users` unique `email`; `user_external_logins` unique
-`(provider, provider_user_id)` and `(user_id)`; `refresh_tokens` unique `token_hash`, `(family_id)`,
+`(provider, provider_user_id)` and, since step 25 (decided 8 Dec 2026, its own migration), unique
+`(user_id, provider)` in place of `(user_id)`; `refresh_tokens` unique `token_hash`, `(family_id)`,
 `(expires_at)`. Plus an index on every FK column not already covered ("Postgres does not index
 foreign-key columns automatically"): `refresh_tokens(user_id)`, `refresh_tokens(replaced_by_id)`.
 

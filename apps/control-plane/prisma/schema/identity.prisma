@@ -38,7 +38,8 @@ model UserExternalLogin {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_user_external_logins__user_id")
 
   @@unique([provider, providerUserId], map: "uq_user_external_logins__provider__provider_user_id")
-  @@index([userId], map: "ix_user_external_logins__user_id")
+  // One login per provider for each user. user_id comes first, so it also serves lookups by user.
+  @@unique([userId, provider], map: "uq_user_external_logins__user_id__provider")
   @@map("user_external_logins")
 }
 

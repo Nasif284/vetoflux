@@ -74,6 +74,7 @@ S4's own auth module (NestJS) reads and writes `users` directly with these colum
 | `provider_user_id` | `text` | NOT NULL | The provider's stable ID |
 | `created_at` | standard |  |  |
 |  |  | `uq_user_external_logins__provider__provider_user_id` | One Google account maps to one user |
+|  |  | `uq_user_external_logins__user_id__provider` | One login per provider for each user (decided 8 Dec 2026, s4-sign-in step 25) |
 
 **`refresh_tokens`** (global)
 
@@ -623,7 +624,7 @@ Every index below serves a named access pattern from the top of this tab; nothin
 | Table | Index | Serves |
 | --- | --- | --- |
 | `users` | unique `email` | A1 |
-| `user_external_logins` | unique `(provider, provider_user_id)`; `(user_id)` | A1 |
+| `user_external_logins` | unique `(provider, provider_user_id)`; unique `(user_id, provider)` | A1 |
 | `refresh_tokens` | unique `token_hash`; `(family_id)`; `(expires_at)` | Sign-in, reuse detection, purge |
 | `workspaces` | unique `slug` | URL lookup |
 | `memberships` | unique `(workspace_id, user_id)`; `(user_id)` | A2; A1 "my workspaces" |
