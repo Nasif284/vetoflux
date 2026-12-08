@@ -681,7 +681,7 @@ F8. **Decided (7 Dec 2026): as recommended**, server-generated only. **Request I
 F9. **Decided (8 Dec 2026): as recommended.** Bare `/healthz` and `/readyz`, `@Public`, outside `/api/v1`; readiness probes Postgres only. A failed `/readyz` lists the failed checks in the standard `details` field (`{ field: <check>, rule: "unavailable" }`), so no new error shape is needed. **Health endpoints.** `/healthz` and `/readyz` outside `/api/v1` and not routed by the public
     edge (an ALB/CloudFront path rule later)? Readiness checks Postgres only until S4 uses Redis or
     Kafka?
-F10. **Decided (8 Dec 2026): start and report not ready.** **Postgres down at startup.** Start and report not ready (recommended), or exit and let
+F10. **Decided (8 Dec 2026): start and report not ready.** `createApp` refuses only a definite role problem (`DatabaseRoleError`); when Postgres is unreachable it starts, and `PrismaDependencyProbe` runs the role check on its first successful check, so a login that bypasses RLS never turns ready. CORS takes `origin: [DASHBOARD_ORIGIN]` (a list), so other origins get no `Access-Control-Allow-Origin`; `trustProxy` is the hop-count function `hop < TRUST_PROXY_HOPS`, since Fastify 5's types take no number. **Postgres down at startup.** Start and report not ready (recommended), or exit and let
      Kubernetes restart?
 F11. **Decided (7 Dec 2026): init script locally (`docker/postgres/init/`, passwords from `.env`) and
      Terraform in AWS** create `s4_migrator` and `s4_app`; migrations only GRANT to existing roles. This
@@ -692,7 +692,7 @@ F11. **Decided (7 Dec 2026): init script locally (`docker/postgres/init/`, passw
 F12. **OpenAPI.** Generate `openapi.json` now with `@nestjs/swagger` and a CI drift check (needs
      `@ApiProperty` on every field without the CLI plugin), or later when the dashboard client is
      generated (Days 6–7)? The dashboard plan expects a generated client.
-F13. **Versioning.** Global prefix `/api/v1` only, no Nest URI versioning (recommended)?
+F13. **Decided (8 Dec 2026): as recommended**, prefix `/api/v1` only, health excluded. **Versioning.** Global prefix `/api/v1` only, no Nest URI versioning (recommended)?
 F14. **Decided (7 Dec 2026): as recommended.** `shared/interface/http/guards/` and
      `modules/identity/` are now review zones in CLAUDE.md and CODEOWNERS (replacing `src/auth/`).
      **Deny-by-default design.** Two global guards plus a startup route-policy check, with deny-all
