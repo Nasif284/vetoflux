@@ -1,0 +1,53 @@
+import { type BeforeApplicationShutdown, Controller, Get, Inject, Res } from "@nestjs/common";
+import { DomainError } from "@vetoflux/errors";
+import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
+import { CheckReadiness } from "../../../application/use-cases/check-readiness.use-case.ts";
+import type { LivenessResponse, ReadinessResponse } from "../schemas/readiness.response.ts";
+
+// Structural type, so the controller does not depend on Fastify directly.
+interface StatusReply {
+  status(code: number): unknown;
+}
+
+/** `/healthz` and `/readyz`, outside `/api/v1` (F9). Both report 503 once shutdown starts. */
+@Public()
+@Controller()
+export class HealthController implements BeforeApplicationShutdown {
+  readonly #checkReadiness: CheckReadiness;
+  #draining = false;
+
+  constructor(@Inject(CheckReadiness) checkReadiness: CheckReadiness) {
+    this.#checkReadiness = checkReadiness;
+  }
+
+  // Readiness turns to 503 at once, so the load balancer stops sending traffic while
+  // in-flight requests finish (spec §4.12).
+  beforeApplicationShutdown(): void {
+    this.#draining = true;
+  }
+
+  @Get("healthz")
+  liveness(@Res({ passthrough: true }) reply: StatusReply): LivenessResponse {
+    if (this.#draining) {
+      reply.status(503);
+      return { status: "draining" };
+    }
+    return { status: "ok" };
+  }
+
+  @Get("readyz")
+  async readiness(): Promise<ReadinessResponse> {
+    if (this.#draining) {
+      throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Not ready");
+    }
+    const result = await this.#checkReadiness.execute();
+    if (!result.ready) {
+      // Security: check names only; the probe's error text may hold hosts or login names.
+      const details = Object.entries(result.checks)
+        .filter(([, status]) => status !== "ok")
+        .map(([name]) => ({ field: name, rule: "unavailable" }));
+      throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Not ready", { details });
+    }
+    return { status: "ready", checks: result.checks };
+  }
+}
