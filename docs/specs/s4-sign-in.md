@@ -717,6 +717,9 @@ This spec adds:
 - `findUserIdByRefreshTokenHash` returns the owner whatever the token's state (rotated, revoked,
   expired); a lookup that skipped used tokens would make reuse detection impossible. The
   step 21 SECURITY DEFINER function must not filter on state.
+- Sign-out revokes the family of any token presented, whatever its state (rotated, expired,
+  already revoked; the first revoke time is kept). No cookie or an unknown token gives
+  `VF_UNAUTHENTICATED`; the controller clears the cookie either way (step 14).
 - Missing membership → 403 `VF_FORBIDDEN` (api.md Members row), not 404.
 - `email_outbox.workspace_id` is created without its FK until `workspaces` exists.
 - Verify email needs no sign-in (the link may be opened on another device); resend needs one.
