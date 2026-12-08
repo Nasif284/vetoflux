@@ -209,6 +209,23 @@ describe("the real catalog.yaml", () => {
     },
   );
 
+  it.each([
+    ["VF_INVALID_CREDENTIALS", 401],
+    ["VF_OAUTH_STATE_INVALID", 400],
+    ["VF_REFRESH_REUSED", 401],
+    ["VF_TOKEN_INVALID", 400],
+    ["VF_ALREADY_VERIFIED", 409],
+  ])(
+    "catalog defines auth code %s with HTTP %i, no JSON-RPC code and retryable false",
+    (code, status) => {
+      const found = entries.find((item) => item.code === code);
+      expect(found).toBeDefined();
+      expect(found?.httpStatus).toBe(status);
+      expect(found?.jsonRpcCode).toBeNull();
+      expect(found?.retryable).toBe(false);
+    },
+  );
+
   it("VF_INTERNAL is the only code with http_status 500", () => {
     const owners = entries.filter((item) => item.httpStatus === 500);
     expect(owners.map((item) => item.code)).toEqual(["VF_INTERNAL"]);
