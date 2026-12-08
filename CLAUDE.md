@@ -49,7 +49,8 @@ and safe failure beat speed and cleverness.
 ## Human-review zones
 Changes under these paths need my explicit review before merge, even if all checks pass:
 `packages/crypto`, `packages/auth`, `apps/control-plane/src/auth`, `apps/edge-gateway/src/verdict`,
-`apps/policy-engine`, `apps/audit-ledger`, any `migrations/`, any `*.proto`.
+`apps/policy-engine`, `apps/audit-ledger`, `packages/testkit/src/postgres` (it decides the
+rights every RLS test runs with), any `migrations/`, any `*.proto`.
 Also anything that checks a PR or pins dependencies: `.github/`, `.claude/`, lint and layer
 configs, lockfiles, `package.json`, `pyproject.toml` (listed in `.github/CODEOWNERS`).
 

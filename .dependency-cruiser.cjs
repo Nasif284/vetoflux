@@ -91,6 +91,36 @@ module.exports = {
       to: { path: "^apps/[^/]+/test/" },
     },
     {
+      name: "production-not-testkit",
+      comment:
+        "testkit holds superuser URLs and login creation; it is test tooling and never ships (spec testkit-postgres §4.9)",
+      severity: "error",
+      from: { path: ["^apps/[^/]+/src/", "^packages/(?!testkit/)[^/]+/src/"] },
+      to: { path: ["^packages/testkit/", "node_modules/@vetoflux/testkit"] },
+    },
+    {
+      name: "production-not-testkit-indirectly",
+      comment: "same as production-not-testkit, through any chain of imports",
+      severity: "error",
+      from: { path: ["^apps/[^/]+/src/", "^packages/(?!testkit/)[^/]+/src/"] },
+      to: { path: "^packages/testkit/", reachable: true },
+    },
+    {
+      name: "testcontainers-only-in-testkit",
+      comment:
+        "one place starts containers, so every test uses the pinned image and the same login rights",
+      severity: "error",
+      from: { pathNot: "^packages/testkit/" },
+      to: { path: "node_modules/(testcontainers|@testcontainers|dockerode|docker-modem)/" },
+    },
+    {
+      name: "testkit-orm-agnostic",
+      comment: "migrations are a callback; Prisma must not become a testkit dependency (F16)",
+      severity: "error",
+      from: { path: "^packages/testkit/" },
+      to: { path: "node_modules/(@prisma|prisma)/" },
+    },
+    {
       name: "not-to-unresolvable",
       comment:
         "an import depcruise cannot resolve is invisible to every rule above, so it is an error",
@@ -103,9 +133,10 @@ module.exports = {
   options: {
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true, // also check type-only imports
-    // Test files are left out (a use case test may import a fake from test/). Files under an
-    // app's test/ folder stay in, so production-not-test-code can see an import of them.
-    exclude: { path: "(\\.test\\.ts$|/generated/)" },
+    // Unit test files are left out (a use case test may import a fake from test/). Files under
+    // an app's test/ folder stay in, so production-not-test-code can see an import of them, and
+    // so do *.int.test.ts and *.e2e.test.ts, so testcontainers-only-in-testkit sees them.
+    exclude: { path: "((?<!\\.(int|e2e))\\.test\\.ts$|/generated/)" },
     tsConfig: { fileName: "tsconfig.base.json" },
     // Follow the "exports" field of workspace packages (spec Q7: packages are used as TS
     // source), so an import such as @vetoflux/errors resolves to packages/errors/src and the

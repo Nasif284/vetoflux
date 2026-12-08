@@ -24,6 +24,10 @@
     "test": {
       "dependsOn": ["^typecheck", "generate"],
       "outputs": ["coverage/**"]
+    },
+    "test:integration": {
+      "dependsOn": ["^typecheck", "generate"],
+      "cache": false
     }
   }
 }

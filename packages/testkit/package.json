@@ -1,0 +1,23 @@
+{
+  "name": "@vetoflux/testkit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./postgres": "./src/postgres/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings=0 .",
+    "test": "vitest run --project unit --coverage",
+    "test:integration": "vitest run --project integration --coverage --coverage.include=src/postgres/start-postgres.ts --coverage.include=src/postgres/create-login.ts --coverage.include=src/postgres/command-migration.ts --coverage.exclude=**/*.test.ts --coverage.reportsDirectory=coverage/integration"
+  },
+  "dependencies": {
+    "@testcontainers/postgresql": "12.2.2",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}

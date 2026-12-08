@@ -3,6 +3,11 @@ packages:
   - "packages/*"
 allowBuilds:
   "@bufbuild/buf": false
+  # Through testcontainers → dockerode (spec testkit-postgres §9). None is needed: ssh2 and
+  # cpu-features only speed up Docker over SSH, and protobufjs's script only prints warnings.
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
 
 # Supply-chain guards (review finding #26, semgrep):
 # Wait 2 days (in minutes) before installing a newly published version; most malicious
