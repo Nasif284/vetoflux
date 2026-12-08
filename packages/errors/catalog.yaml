@@ -20,6 +20,10 @@ codes:
     http_status: 400
     retryable: false
     description: The OAuth state is missing, expired or does not match
+  - code: VF_OAUTH_EMAIL_UNVERIFIED
+    http_status: 400
+    retryable: false
+    description: Google says the email is not verified, so no account is made or linked (s4-sign-in Q8)
   - code: VF_TOKEN_INVALID
     http_status: 400
     retryable: false

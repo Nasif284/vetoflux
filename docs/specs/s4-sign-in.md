@@ -156,7 +156,8 @@ New codes, all named in api.md (statuses from the endpoint table):
 | Code | HTTP | Retryable | Used by |
 |---|---|---|---|
 | `VF_INVALID_CREDENTIALS` | 401 | false | Sign in |
-| `VF_OAUTH_STATE_INVALID` | 400 | false | Google callback |
+| `VF_OAUTH_STATE_INVALID` | 400 | false | Google callback: bad, expired or mismatched state, or Google rejects the code or ID token (Q8) |
+| `VF_OAUTH_EMAIL_UNVERIFIED` | 400 | false | Google callback: no linked login and Google says the email is not verified (Q8; added to api.md) |
 | `VF_REFRESH_REUSED` | 401 | false | Refresh |
 | `VF_TOKEN_INVALID` | 400 | false | Verify email |
 | `VF_ALREADY_VERIFIED` | 409 | false | Resend |
@@ -610,6 +611,8 @@ General failures (config, database down, unknown errors, bad input, shutdown) fo
 | Refresh token reused | Family revoked and committed, then 401 `VF_REFRESH_REUSED`, cookie cleared |
 | Google slow or down (discovery, token, JWKS) | Timeout (Q8); 503 `VF_DEPENDENCY_UNAVAILABLE` or a redirect to `/login?error=…` (Q8); no user created |
 | Google returns `error=access_denied`, or the state cookie is missing, expired or different | 400 `VF_OAUTH_STATE_INVALID` (or the Q8 redirect); state cookie cleared |
+| Google rejects the code, or the ID token fails a check (nonce, audience, signature) | 400 `VF_OAUTH_STATE_INVALID` (or the Q8 redirect); no user created |
+| Google says the email is not verified and no login is linked to the subject | 400 `VF_OAUTH_EMAIL_UNVERIFIED` (or the Q8 redirect); no user created |
 | Membership lookup fails | Denied, never allowed |
 
 ## 8. Test list (unhappy paths first)
@@ -837,8 +840,11 @@ database logins) are in `s4-foundation.md` §11.
    trigger reuse detection and sign the user out. Recommended: no grace window (matches the doc),
    and the dashboard runs one refresh at a time across tabs. OK?
 8. **Partly decided (8 Dec 2026): link + takeover as recommended (a verified password account
-    keeps its password and gains Google; an unverified one is taken over). Callback error format
-    and the Google timeout are still open (step 20).** **Google account linking and callback errors.** Recommended: match by Google `sub` first; else
+    keeps its password and gains Google; an unverified one is taken over). Also decided 8 Dec: a
+    rejected code or ID token → `VF_OAUTH_STATE_INVALID`; Google's email not verified → new
+    `VF_OAUTH_EMAIL_UNVERIFIED` (400); Google sign-in works on a password-locked account and clears
+    the lock; a missing or invalid Google `name` falls back to the email's local part. Callback
+    error format (JSON or redirect) and the Google timeout are still open (steps 32 and 28).** **Google account linking and callback errors.** Recommended: match by Google `sub` first; else
    require `email_verified`. An existing **verified** account with that email is linked. An
    existing **unverified** password account is taken over (password removed, stamp changed, all
    refresh tokens revoked), because its password may belong to someone who registered the victim's

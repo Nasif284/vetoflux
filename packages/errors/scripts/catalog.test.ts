@@ -242,6 +242,14 @@ describe("the real catalog.yaml", () => {
     expect(found?.retryable).toBe(false);
   });
 
+  it("catalog defines VF_OAUTH_EMAIL_UNVERIFIED with HTTP 400, no JSON-RPC code and retryable false", () => {
+    const found = entries.find((item) => item.code === "VF_OAUTH_EMAIL_UNVERIFIED");
+    expect(found).toBeDefined();
+    expect(found?.httpStatus).toBe(400);
+    expect(found?.jsonRpcCode).toBeNull();
+    expect(found?.retryable).toBe(false);
+  });
+
   it("VF_INTERNAL is the only code with http_status 500", () => {
     const owners = entries.filter((item) => item.httpStatus === 500);
     expect(owners.map((item) => item.code)).toEqual(["VF_INTERNAL"]);
