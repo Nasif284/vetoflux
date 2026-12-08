@@ -1,5 +1,10 @@
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 
+/** The login could bypass row-level security; the service must not start or turn ready. */
+export class DatabaseRoleError extends Error {
+  override readonly name = "DatabaseRoleError";
+}
+
 interface RoleRow {
   rolsuper: boolean;
   rolbypassrls: boolean;
@@ -27,6 +32,6 @@ export async function checkDatabaseRole(prisma: PrismaClient): Promise<void> {
   if (role.owned_tables > 0n) problems.push("the login owns tables in public");
   if (problems.length > 0) {
     // Security: names the reason only; never the URL or password.
-    throw new Error(`Database role check failed: ${problems.join("; ")}`);
+    throw new DatabaseRoleError(`Database role check failed: ${problems.join("; ")}`);
   }
 }

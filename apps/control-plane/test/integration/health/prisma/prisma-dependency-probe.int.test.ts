@@ -40,4 +40,16 @@ describe("PrismaDependencyProbe", () => {
 
     await expect(probe.check()).rejects.toThrow();
   });
+
+  it("check rejects for a login that owns tables", async () => {
+    const migrator = connect(requireUrl(urls, "s4_migrator"));
+    try {
+      await migrator.$executeRaw`CREATE TABLE probe_owned (id int)`;
+      const probe = new PrismaDependencyProbe(migrator);
+
+      await expect(probe.check()).rejects.toThrow(/owns tables/);
+    } finally {
+      await migrator.$executeRaw`DROP TABLE IF EXISTS probe_owned`;
+    }
+  });
 });
