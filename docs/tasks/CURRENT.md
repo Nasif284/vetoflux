@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 29 (clock and id generator), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 30 (auth controller), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -88,7 +88,7 @@ Outbound adapters
 - [x] 26. crypto adapters [HRZ*]
 - [x] 27. jose access tokens [HRZ*][DEP]
 - [x] 28. openid-client Google adapter [HRZ*][DEP] (Q18)
-- [ ] 29. clock and id generator [HRZ*]
+- [x] 29. clock and id generator [HRZ*]
 
 Inbound adapters
 - [ ] 30. auth controller [HRZ*] (Q6, Q14)
@@ -102,7 +102,10 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 29 (system clock and id generator).
+- Next: step 30 (auth controller; Q6 and Q14 first).
+- Step 29: `SystemClock` (`now()` → a new `Date` each call) and `UuidV7IdGenerator` (wraps the
+  foundation's `newUuidV7()`) in `infrastructure/system/`, unit tests beside them. Step 34 binds
+  them in place of the fakes.
 - Step 28 [HRZ: package.json, lockfile] needs your review. Decided 8 Dec: `openid-client` 6.9.1
   pinned (Q16; brings `oauth4webapi` 3.8.9, shares `jose` 6.2.19), tested against a local fake
   issuer (Q18), 5-second timeout per call (Q8), recorded in spec §12.
