@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 17 (identity: `AuthenticateAccessToken`), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 17a (shared: `@AllowUnverified()` and the verified check), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -72,7 +72,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 16. ResendVerificationEmail [HRZ*]
 - [x] 16a. errors: `VF_EMAIL_NOT_VERIFIED` (403) (spec §3.10)
 - [x] 16b. `email_verified` claim through IssueSession and RefreshSession [HRZ*] (amends 10–13)
-- [ ] 17. AuthenticateAccessToken [HRZ*] (Q4), returns `emailVerified`
+- [x] 17. AuthenticateAccessToken [HRZ*] (Q4), returns `emailVerified`
 - [ ] 17a. shared: `@AllowUnverified()` and the verified check in `AuthenticationGuard` [HRZ]
 - [ ] 18. AuthorizeWorkspaceAction [HRZ*]
 - [ ] 19. StartGoogleSignIn [HRZ*] (Q9)
@@ -101,8 +101,15 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 17 [HRZ*] (`AuthenticateAccessToken`, returns `emailVerified`). Q4 still open
-  (EdDSA vs HS256, claims, where the code lives); the use case only needs the verifier port.
+- Next: step 17a [HRZ] (`@AllowUnverified()`, `Principal.emailVerified`, guard check). Q4 still
+  open (EdDSA vs HS256, claims); it matters at step 27, not before.
+- Step 17: `AccessTokenVerifier.verify(token)` resolves with `{ outcome: "valid", claims }`,
+  `"expired"` or `"invalid"` instead of throwing; a thrown error is an adapter bug and propagates
+  (the guard turns it into `VF_UNAUTHENTICATED`). Empty token → `VF_UNAUTHENTICATED`, verifier
+  not called. Messages never include the token. The result is `AuthenticatedUser` (`userId` is a
+  `UserId`); the step 34 binding maps it to the foundation `Principal`. The use case passes
+  `emailVerified` through as typed; the step 27 adapter must accept only a JSON boolean, and the
+  17a guard's `=== true` check is the runtime backstop.
 - Step 16b: `emailVerified` on `AccessTokenSigner.sign` and `IssueSessionInput`; signup and
   sign-in pass the loaded user's state; refresh loads the user after deciding "rotate" and signs
   its current state; a missing user → `VF_UNAUTHENTICATED`, nothing rotated. Reuse and expiry
