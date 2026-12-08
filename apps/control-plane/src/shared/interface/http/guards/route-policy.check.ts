@@ -1,5 +1,6 @@
 import { RequestMethod, type INestApplication } from "@nestjs/common";
 import { DiscoveryService, MetadataScanner, ModulesContainer, Reflector } from "@nestjs/core";
+import { ALLOW_UNVERIFIED_KEY } from "../decorators/allow-unverified.decorator.ts";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
 import { WORKSPACE_ACTION_KEY } from "../decorators/require-workspace-action.decorator.ts";
 import { WORKSPACE_AUTHORIZER, type WorkspaceAuthorizer } from "./workspace-access.guard.ts";
@@ -15,6 +16,7 @@ interface Route {
   method: string;
   path: string;
   isPublic: boolean;
+  allowsUnverified: boolean;
   action: string | undefined;
 }
 
@@ -45,6 +47,13 @@ function findProblems(route: Route, knownActions: ReadonlySet<string>): string[]
   }
   if (!isWorkspaceRoute && route.action !== undefined) {
     problems.push("@RequireWorkspaceAction has no effect on a route without {ws}");
+  }
+  if (route.isPublic && route.allowsUnverified) {
+    problems.push("@AllowUnverified has no effect on a @Public route");
+  }
+  // Security: workspace work needs a verified email, so no workspace route may let them in.
+  if (route.allowsUnverified && route.action !== undefined) {
+    problems.push("a @RequireWorkspaceAction route cannot be @AllowUnverified");
   }
   if (route.action !== undefined && !knownActions.has(route.action)) {
     problems.push(`unknown action "${route.action}"`);
@@ -105,6 +114,8 @@ function listRoutes(app: INestApplication): Route[] {
       }
       const targets: Handler[] = [handler, metatype];
       const isPublic = reflector.getAllAndOverride<unknown>(IS_PUBLIC_KEY, targets) === true;
+      const allowsUnverified =
+        reflector.getAllAndOverride<unknown>(ALLOW_UNVERIFIED_KEY, targets) === true;
       const action = reflector.getAllAndOverride<unknown>(WORKSPACE_ACTION_KEY, targets);
 
       return controllerPaths.flatMap((controllerPath) =>
@@ -112,6 +123,7 @@ function listRoutes(app: INestApplication): Route[] {
           method: RequestMethod[requestMethod] ?? String(requestMethod),
           path: joinPath(controllerPath, methodPath),
           isPublic,
+          allowsUnverified,
           action: typeof action === "string" ? action : undefined,
         })),
       );
