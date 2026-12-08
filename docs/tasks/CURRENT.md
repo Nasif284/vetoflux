@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 27 (jose access tokens), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 28 (openid-client Google adapter), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -86,7 +86,7 @@ Outbound adapters
 - [x] 24. Prisma action-token and email-outbox repositories [HRZ*] (Q15)
 - [x] 25. Prisma external logins and identity transaction [HRZ*]
 - [x] 26. crypto adapters [HRZ*]
-- [ ] 27. jose access tokens [HRZ*][DEP]
+- [x] 27. jose access tokens [HRZ*][DEP]
 - [ ] 28. openid-client Google adapter [HRZ*][DEP] (Q18)
 - [ ] 29. clock and id generator [HRZ*]
 
@@ -102,7 +102,20 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 27 (jose access tokens, [DEP: jose] still open in Q16). Q4 matters there.
+- Next: step 28 (openid-client Google adapter): needs `openid-client` approval (Q16) and Q18.
+  Mind the repo's 2-day `minimumReleaseAge` when picking its version.
+- Step 27 [HRZ: package.json, lockfile] needs your review. Q4 decided 8 Dec: HS256, claims as
+  recommended, S4 adapter, 15-minute window after sign-out accepted (spec §12). `jose` 6.2.19
+  pinned (6.3.1 was too new for `minimumReleaseAge`; its fix touches key resolvers, which we
+  don't use). `JoseAccessTokens({ signingKey, issuer, audience, ttlSeconds }, clock, ids)`:
+  refuses a key under 32 bytes; header `{ alg: HS256, typ: at+jwt }`; `jti` from `IdGenerator`;
+  verify pins the algorithm, `typ`, issuer and audience, requires all eight claims, uses the
+  clock as current time, `expired` only when the signature is good (`exp <= now`), any other
+  jose error → `invalid`, a non-jose error propagates; `sub` and `sid` must be UUIDs and
+  `email_verified` a JSON boolean. Issuer and audience are not in the spec's config list: step 34
+  passes constants (please confirm, or add `ACCESS_TOKEN_ISSUER`/`_AUDIENCE` settings).
+  `ACCESS_TOKEN_SIGNING_KEY` must be at least 32 bytes, checked at startup. Test setup fix
+  (lint): the tampered-payload test rebuilds the token with `parts.join(".")`; assertion unchanged.
 - Step 26: five adapters in `infrastructure/crypto/`, unit tests beside them (no I/O).
   `Argon2PasswordHasher` hashes one random password at construction and `verifyDummy` verifies
   against it (same cost as a real verify; made eagerly so the first dummy call is not slower).

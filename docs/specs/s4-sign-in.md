@@ -835,7 +835,11 @@ database logins) are in `s4-foundation.md` §11.
    email). Refresh, Google and verify also need one. Recommended: four functions, each returning
    only `user_id`. Also: add `user_action_tokens` to `own_identity`? Which RLS does
    `email_outbox` get (insert under the user's context; the Day 3 worker as `s4_system`)?
-4. **Access-token format.** EdDSA (Ed25519 key pair in config) or HS256 (one secret)? Only S4
+4. **Decided (8 Dec 2026): HS256 with one secret (`ACCESS_TOKEN_SIGNING_KEY`, at least 32
+   bytes); claims `iss`, `aud`, `sub`, `sid`, `jti`, `iat`, `exp` and `email_verified`; code in the
+   S4 `jose` adapter; a token stays valid up to 15 minutes after sign-out (no per-request session
+   check). The secret never leaves S4: a service that can verify an HS256 token can also mint one,
+   so another verifier (S1, S3) needs a move to EdDSA first.** **Access-token format.** EdDSA (Ed25519 key pair in config) or HS256 (one secret)? Only S4
    verifies these today. Claims `iss`, `aud`, `sub`, `sid` (family id), `jti`, `iat`, `exp`?
    Code in an S4 `jose` adapter (recommended) or `packages/auth`? Sign-out and a later password
    reset leave an access token valid for up to 15 minutes: accept that (recommended), or check the
@@ -901,8 +905,9 @@ database logins) are in `s4-foundation.md` §11.
     emails have no workspace and KMS arrives Day 4. Recommended: a local AES-256-GCM key from
     config (`EMAIL_PAYLOAD_KEY`), associated data = row id + template, replaced by envelope
     encryption on Day 4. OK?
-16. **Partly decided (8 Dec 2026): Argon2 = `@node-rs/argon2`; `jose` and `openid-client` still
-    open.** **New dependencies.** Approve §9: `jose`, `openid-client`, and which Argon2 option.
+16. **Partly decided (8 Dec 2026): Argon2 = `@node-rs/argon2`; `jose` 6.2.19 approved (pinned; 6.3.1 was
+    younger than the 2-day `minimumReleaseAge`);
+    `openid-client` still open.** **New dependencies.** Approve §9: `jose`, `openid-client`, and which Argon2 option.
 17. **Decided (8 Dec 2026): approved as proposed.** **`packages/crypto` scope now.** Random token, SHA-256, constant-time compare, Argon2id and
     AES-256-GCM only (HMAC and the KMS envelope wait for Day 4). OK?
 18. **Google adapter testing.** E2E replaces the `GoogleIdentity` port. Is the `openid-client`
