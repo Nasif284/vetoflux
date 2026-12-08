@@ -562,7 +562,7 @@ Outbound adapters
     comparer (thin tests over `packages/crypto`).
 27. **identity: jose access tokens** [HRZ*] [DEP: jose].
 28. **identity: openid-client Google adapter** [HRZ*] [DEP: openid-client]. Integration test
-    against a local fake issuer, or deferred (Q18).
+    against a local fake issuer (Q18), 5-second timeout (Q8).
 29. **identity: system clock and id generator** [HRZ*].
 
 Inbound adapters
@@ -860,8 +860,9 @@ database logins) are in `s4-foundation.md` §11.
     keeps its password and gains Google; an unverified one is taken over). Also decided 8 Dec: a
     rejected code or ID token → `VF_OAUTH_STATE_INVALID`; Google's email not verified → new
     `VF_OAUTH_EMAIL_UNVERIFIED` (400); Google sign-in works on a password-locked account and clears
-    the lock; a missing or invalid Google `name` falls back to the email's local part. Callback
-    error format (JSON or redirect) and the Google timeout are still open (steps 32 and 28).** **Google account linking and callback errors.** Recommended: match by Google `sub` first; else
+    the lock; a missing or invalid Google `name` falls back to the email's local part. Google timeout
+    decided 8 Dec: 5 seconds per call (discovery, token exchange, JWKS), a constant in the
+    adapter. Callback error format (JSON or redirect) is still open (step 32).** **Google account linking and callback errors.** Recommended: match by Google `sub` first; else
    require `email_verified`. An existing **verified** account with that email is linked. An
    existing **unverified** password account is taken over (password removed, stamp changed, all
    refresh tokens revoked), because its password may belong to someone who registered the victim's
@@ -907,10 +908,12 @@ database logins) are in `s4-foundation.md` §11.
     encryption on Day 4. OK?
 16. **Partly decided (8 Dec 2026): Argon2 = `@node-rs/argon2`; `jose` 6.2.19 approved (pinned; 6.3.1 was
     younger than the 2-day `minimumReleaseAge`);
-    `openid-client` still open.** **New dependencies.** Approve §9: `jose`, `openid-client`, and which Argon2 option.
+    `openid-client` 6.9.1 approved 8 Dec (pinned; needs `jose ^6.2.18`, met by 6.2.19, and
+    `oauth4webapi`).** **New dependencies.** Approve §9: `jose`, `openid-client`, and which Argon2 option.
 17. **Decided (8 Dec 2026): approved as proposed.** **`packages/crypto` scope now.** Random token, SHA-256, constant-time compare, Argon2id and
     AES-256-GCM only (HMAC and the KMS envelope wait for Day 4). OK?
-18. **Google adapter testing.** E2E replaces the `GoogleIdentity` port. Is the `openid-client`
+18. **Decided (8 Dec 2026): tested now against a local fake issuer (discovery, JWKS, token
+    endpoint, ID tokens signed with jose); no calls to Google.** **Google adapter testing.** E2E replaces the `GoogleIdentity` port. Is the `openid-client`
     adapter tested now against a small fake OIDC issuer (needs a JWKS and signed ID tokens), or
     deferred?
 19. **Recording sign-ins.** No Kafka event covers sign-in, lockout or refresh reuse. Log only for
