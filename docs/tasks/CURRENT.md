@@ -70,7 +70,10 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 14. SignOut [HRZ*]
 - [ ] 15. VerifyEmail [HRZ*] (Q13)
 - [ ] 16. ResendVerificationEmail [HRZ*]
-- [ ] 17. AuthenticateAccessToken [HRZ*] (Q4)
+- [ ] 16a. errors: `VF_EMAIL_NOT_VERIFIED` (403) (spec §3.10)
+- [ ] 16b. `email_verified` claim through IssueSession and RefreshSession [HRZ*] (amends 10–13)
+- [ ] 17. AuthenticateAccessToken [HRZ*] (Q4), returns `emailVerified`
+- [ ] 17a. shared: `@AllowUnverified()` and the verified check in `AuthenticationGuard` [HRZ]
 - [ ] 18. AuthorizeWorkspaceAction [HRZ*]
 - [ ] 19. StartGoogleSignIn [HRZ*] (Q9)
 - [ ] 20. CompleteGoogleSignIn [HRZ*] (Q8)
@@ -98,7 +101,11 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 15 [HRZ*] (`VerifyEmail`, via /new-use-case). Q13 needed.
+- 8 Dec: no entry before email verification (spec §3.10): restricted session, deny by default
+  with `@AllowUnverified()`, `email_verified` claim, verify never signs in, new P34 page, login
+  returns `user` like signup. Q13 decided (resend needs sign-in; already verified → 200).
+  api.md and uiux.md updated. New steps 16a, 16b, 17a.
+- Next: sign-in part 2, step 15 [HRZ*] (`VerifyEmail`, via /new-use-case). Q13 decided 8 Dec.
 - Step 14: sign-out revokes the family of any presented token, whatever its state; an unknown
   token gives `VF_UNAUTHENTICATED` (please confirm vs. a quiet 204). Recorded in spec §11.
 - Step 13: reuse revokes the family, commits, then throws `VF_REFRESH_REUSED`; a signed-out

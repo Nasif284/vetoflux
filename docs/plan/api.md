@@ -241,7 +241,7 @@ Paths below are relative to `/api/v1`; `{ws}` is the workspace ID (`ws_…`). Ev
 
 Refresh tokens rotate on every use. If an old refresh token is presented again, S4 treats it as stolen and revokes the whole family, which is why the Refresh error example is `VF_REFRESH_REUSED`.
 
-Reset and verification links carry a one-time token; only its hash is stored (`user_action_tokens`). Emails are queued in `email_outbox` and sent by a background worker in S4, so a slow mail provider never slows the API. Unverified users can sign in but cannot create agent keys.
+Reset and verification links carry a one-time token; only its hash is stored (`user_action_tokens`). Emails are queued in `email_outbox` and sent by a background worker in S4, so a slow mail provider never slows the API. Unverified users can sign in, but the session is restricted until they verify: every authenticated route except Resend verification email and Get current user answers 403 `VF_EMAIL_NOT_VERIFIED` (changed 8 Dec 2026, spec s4-sign-in §3.10).
 
 ## S4 Control Plane API · 2 Agents, keys, upstreams and tools
 
