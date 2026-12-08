@@ -1,5 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
+import type { User } from "../../domain/entities/user.entity.ts";
 import { RefreshTokenRotation } from "../../domain/services/refresh-token-rotation.ts";
 import type { TokenHash } from "../../domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../domain/value-objects/user-id.value-object.ts";
@@ -23,12 +24,14 @@ export interface RefreshSessionInput {
 
 export interface RefreshSessionResult {
   userId: UserId;
+  /** The user's current state, read during this rotation. */
+  user: User;
   /** The same family as before, with a new refresh token and a new access token. */
   session: IssuedSession;
 }
 
 type Outcome =
-  | { kind: "rotated"; session: IssuedSession }
+  | { kind: "rotated"; user: User; session: IssuedSession }
   | { kind: "refused"; code: "VF_UNAUTHENTICATED" | "VF_REFRESH_REUSED" };
 
 const UNAUTHENTICATED = { kind: "refused", code: "VF_UNAUTHENTICATED" } as const;
@@ -81,7 +84,7 @@ export class RefreshSession {
     if (outcome.kind === "refused") {
       throw refusal(outcome.code);
     }
-    return { userId, session: outcome.session };
+    return { userId, user: outcome.user, session: outcome.session };
   }
 
   async #rotate(
@@ -136,6 +139,7 @@ export class RefreshSession {
     });
     return {
       kind: "rotated",
+      user,
       session: {
         familyId: current.familyId,
         refreshToken: { value: opaque.value, expiresAt: next.expiresAt },

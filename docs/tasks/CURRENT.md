@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 30 (auth controller), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 31 (email verification controller), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -91,7 +91,7 @@ Outbound adapters
 - [x] 29. clock and id generator [HRZ*]
 
 Inbound adapters
-- [ ] 30. auth controller [HRZ*] (Q6, Q14)
+- [x] 30. auth controller [HRZ*] (Q6, Q14)
 - [ ] 31. email verification controller [HRZ*]
 - [ ] 32. Google controller and state cookie [HRZ*]
 - [ ] 33. `GET /me` [HRZ*] (only if Q2 = B)
@@ -102,7 +102,20 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 30 (auth controller; Q6 and Q14 first).
+- Next: step 31 (email verification controller).
+- Step 30: Q6 and Q14 decided 8 Dec as recommended (spec §12). `AuthController` (`@Public`,
+  `auth/signup|login|refresh|logout`) injects the four use cases by class and `AUTH_HTTP_OPTIONS`
+  (`{ dashboardOrigin, clock }`, a Symbol in the controller file, since the module file imports
+  the controller; step 34 binds it). Cookie `__Secure-vf_rt` in `cookies/refresh-token.cookie.ts`,
+  Max-Age from the domain's `REFRESH_TOKEN_LIFETIME_DAYS` (so `REFRESH_TOKEN_TTL_SECONDS` in the
+  spec's config list is unused: drop it at step 34, please confirm). Refresh and logout refuse a
+  missing or different `Origin` with 403 `VF_FORBIDDEN` (my choice of code, please confirm) before
+  the use case. The cookie is cleared on 401 `VF_UNAUTHENTICATED`/`VF_REFRESH_REUSED` and after a
+  successful logout, but kept on a 5xx (the token may still work; the user can retry). DTOs check
+  only `IsString`; lengths and formats stay in the value objects. `expires_in` = whole seconds
+  from the clock to the access token's `expiresAt`. Amends steps 12–13: `SignInWithPassword` and
+  `RefreshSession` results gain `user: User` (the §3.6 body needs email, name and verified time);
+  `userId` kept, no existing test changed.
 - Step 29: `SystemClock` (`now()` → a new `Date` each call) and `UuidV7IdGenerator` (wraps the
   foundation's `newUuidV7()`) in `infrastructure/system/`, unit tests beside them. Step 34 binds
   them in place of the fakes.

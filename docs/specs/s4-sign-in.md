@@ -847,7 +847,11 @@ database logins) are in `s4-foundation.md` §11.
 5. **Where the access token lives in the browser.** Recommended: in memory only, never
    `localStorage`; on page load the dashboard calls `/auth/refresh`. A dashboard decision, recorded
    here so S4 never accepts a token from a cookie or URL.
-6. **Refresh cookie and CSRF.** Recommended: name `__Secure-vf_rt`, `Path=/api/v1/auth`,
+6. **Decided (8 Dec 2026): as recommended. `__Secure-vf_rt`, `Path=/api/v1/auth`, `HttpOnly`,
+   `Secure`, `SameSite=Strict`, host-only, `Max-Age` 14 days (the domain's
+   `REFRESH_TOKEN_LIFETIME_DAYS`, so cookie and token cannot drift); refresh and logout refuse a
+   request whose `Origin` is missing or not exactly `DASHBOARD_ORIGIN` with 403 `VF_FORBIDDEN`.**
+   **Refresh cookie and CSRF.** Recommended: name `__Secure-vf_rt`, `Path=/api/v1/auth`,
    `HttpOnly`, `Secure`, `SameSite=Strict` (app. and api. are the same site), host-only, `Max-Age`
    14 days; `Origin` must equal `DASHBOARD_ORIGIN` on refresh and logout. OK?
 7. **Decided (8 Dec 2026): 30-day absolute cap per family (`family_expires_at`, copied to every
@@ -896,7 +900,9 @@ database logins) are in `s4-foundation.md` §11.
     verified user with a valid unused token gets 200, the token is used and the first time is
     kept.** **Resend and verify.** Resend requires sign-in (recommended; otherwise its 409 also reveals
     accounts)? Verifying an already verified user with a valid unused token: 200 (recommended)?
-14. **Wire shapes and ID format.** The bodies live in Postman, not `docs/plan/`. Confirm §3.6 or
+14. **Decided (8 Dec 2026): §3.6 bodies confirmed as written (snake_case keys, timestamps ISO 8601
+    UTC); public user ID = `usr_` + the UUID's 32 lowercase hex digits without dashes (lossless).**
+    **Wire shapes and ID format.** The bodies live in Postman, not `docs/plan/`. Confirm §3.6 or
     export the Postman examples. Public user IDs: `usr_` + which form of the UUID (api.md shows
     `agt_0193a0c902d1`, which looks shortened)?
 15. **Decided (8 Dec 2026): local key, as recommended.** `EMAIL_PAYLOAD_KEY` (32 bytes, config at
