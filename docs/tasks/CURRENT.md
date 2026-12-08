@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 24 (Prisma action-token and email-outbox repositories), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 25 (Prisma external logins and identity transaction), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -83,7 +83,7 @@ Outbound adapters
 - [x] 21. prisma: identity migration, models in `prisma/schema/identity.prisma` [HRZ] (Q3)
 - [x] 22. Prisma user and lookup repositories [HRZ*]
 - [x] 23. Prisma refresh-token repository (row lock, concurrent-refresh test) [HRZ*]
-- [ ] 24. Prisma action-token and email-outbox repositories [HRZ*] (Q15)
+- [x] 24. Prisma action-token and email-outbox repositories [HRZ*] (Q15)
 - [ ] 25. Prisma external logins and identity transaction [HRZ*]
 - [ ] 26. crypto adapters [HRZ*]
 - [ ] 27. jose access tokens [HRZ*][DEP]
@@ -102,8 +102,17 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 24 (Prisma action-token and email-outbox repositories). Q15 and the open
-  concurrent-resend test question (step 16 note) apply. Q4 matters at step 27.
+- Next: step 25 (Prisma external logins and identity transaction). Write the new spec §8
+  integration test 9 there (two concurrent resends → one success, one `VF_RATE_LIMITED`, through
+  the real use case and transaction adapter; decided 8 Dec). Q4 matters at step 27.
+- Step 24: Q15 decided 8 Dec (local key; spec §12). `PrismaActionTokenRepository(tx)`: lock on the
+  hash then read; `save` writes `used_at` only (0 rows → plain Error); `markOpenTokensUsed`
+  touches unused rows only; `countCreatedSince` counts `created_at >= since`, used or not.
+  `PrismaEmailOutboxRepository(tx, { payloadKey, newId })`: refuses a key that is not 32 bytes
+  at construction; `payload_enc` = nonce || ciphertext+tag of JSON `{"verify_url"}`, associated
+  data `<id>|email_verify`; inserts with `createMany` (no RETURNING, s4_app has no SELECT).
+  Step 34 passes `EMAIL_PAYLOAD_KEY` (32 bytes) and `newUuidV7`. New workspace dependency
+  `@vetoflux/crypto` in control-plane's package.json and the lockfile [HRZ: package.json].
 - Step 23: `PrismaRefreshTokenRepository(tx)`. `findByHashForUpdate` locks with
   `SELECT id … FOR UPDATE` on the hash, then reads through Prisma. `save` writes only
   `replacedById` and `revokedAt`; 0 rows → plain Error (500: the token was loaded in the same

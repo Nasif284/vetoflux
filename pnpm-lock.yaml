@@ -252,6 +252,9 @@ importers:
       '@vetoflux/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@vetoflux/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@vetoflux/errors':
         specifier: workspace:*
         version: link:../../packages/errors
