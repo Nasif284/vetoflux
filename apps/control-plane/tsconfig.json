@@ -8,5 +8,5 @@
     // @Inject, so nothing depends on type metadata (docs/specs/s4-foundation.md §4.15).
     "experimentalDecorators": true
   },
-  "include": ["src", "test", "vitest.config.ts"]
+  "include": ["src", "test", "vitest.config.ts", "prisma.config.ts"]
 }
