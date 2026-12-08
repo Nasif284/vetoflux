@@ -49,7 +49,32 @@ function findProblems(route: Route, knownActions: ReadonlySet<string>): string[]
   if (route.action !== undefined && !knownActions.has(route.action)) {
     problems.push(`unknown action "${route.action}"`);
   }
+  problems.push(...workspaceParameterProblems(route.path));
   return problems;
+}
+
+// Security: the workspace guard checks only a parameter named exactly :ws. Any other name for a
+// workspace ID would be authenticated but never tenant-checked, so it is refused here.
+function workspaceParameterProblems(path: string): string[] {
+  const segments = path.split("/");
+  return segments.flatMap((segment, index) => {
+    const match = /^:(\w+)(\?)?/.exec(segment);
+    const name = match?.[1];
+    if (name === undefined) {
+      return [];
+    }
+    if (name === "ws") {
+      return match?.[2] === undefined
+        ? []
+        : ["the :ws parameter must not be optional (the route would run without a workspace)"];
+    }
+    const looksLikeWorkspace = segments[index - 1] === "workspaces" || /^ws|workspace/i.test(name);
+    return looksLikeWorkspace
+      ? [
+          `parameter :${name} looks like a workspace ID; name it :ws so the workspace guard checks it`,
+        ]
+      : [];
+  });
 }
 
 function listRoutes(app: INestApplication): Route[] {

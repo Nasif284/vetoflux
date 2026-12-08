@@ -8,7 +8,7 @@ import {
 } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createLogger } from "@vetoflux/logger";
-import { afterEach, describe, expect, inject, it } from "vitest";
+import { afterEach, describe, expect, inject, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.ts";
 import { IS_PUBLIC_KEY } from "../../src/shared/interface/http/decorators/public.decorator.ts";
 import { aConfig } from "../builders/config.builder.ts";
@@ -21,6 +21,7 @@ import { ThrowingWorkspaceAuthorizer } from "../fakes/shared/services/throwing-w
 import { FIXTURE_ACTION } from "./fixtures/fixtures.controllers.ts";
 import { FixturesModule } from "./fixtures/fixtures.module.ts";
 import {
+  FailingProviderModule,
   PublicWorkspaceModule,
   UnknownActionModule,
   UnvalidatedInputModule,
@@ -464,6 +465,28 @@ describe("foundation e2e", () => {
       await expect(
         builder().withModules(WorkspaceRouteWithoutActionModule).build(),
       ).rejects.toThrow(/@RequireWorkspaceAction/);
+    });
+
+    it("a provider that fails at startup is logged through the configured logger, not the console", async () => {
+      const log = new CapturedLogDestination();
+      const console: string[] = [];
+      const capture = (chunk: unknown): boolean => {
+        console.push(String(chunk));
+        return true;
+      };
+      const stdout = vi.spyOn(process.stdout, "write").mockImplementation(capture);
+      const stderr = vi.spyOn(process.stderr, "write").mockImplementation(capture);
+      try {
+        await expect(
+          builder().withLogDestination(log).withModules(FailingProviderModule).build(),
+        ).rejects.toThrow(/factory failed/);
+      } finally {
+        stdout.mockRestore();
+        stderr.mockRestore();
+      }
+
+      expect(console.join("")).not.toContain("factory failed");
+      expect(log.lines().join("\n")).toContain("factory failed");
     });
 
     it("the app refuses to start when an action name is unknown", async () => {

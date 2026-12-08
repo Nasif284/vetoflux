@@ -227,6 +227,29 @@ describe("main.ts as a real process", () => {
     expect(main.output()).not.toContain(passwordOf(appUrl));
   });
 
+  it("exits 1 promptly when the port is already taken", async () => {
+    const busy = createServer();
+    await new Promise<void>((resolve) => busy.listen(0, "127.0.0.1", resolve));
+    const address = busy.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    try {
+      const { main } = await startMain({ PORT: String(port) });
+
+      // The database pool is already open from the startup role check; without closing the
+      // app it would keep the process alive until pg's idle timeout.
+      const exit = await main.waitForExit(5_000);
+
+      expect(exit.code).toBe(1);
+      expect(main.output()).toContain("EADDRINUSE");
+    } finally {
+      await new Promise<void>((resolve) => {
+        busy.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
   it("serves /healthz and exits 0 on SIGTERM", async () => {
     const { main, port } = await startMain({});
     await main.waitUntil(() => isHealthy(port), 30_000);

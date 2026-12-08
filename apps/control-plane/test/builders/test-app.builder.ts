@@ -1,6 +1,6 @@
 import type { DynamicModule, Type } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import type { DependencyProbe } from "../../src/modules/health/application/ports/services/dependency-probe.port.ts";
+import type { DependencyProbe } from "../../src/modules/health/index.ts";
 import { createApp, type AppOverrides } from "../../src/app.factory.ts";
 import type { ControlPlaneConfig } from "../../src/shared/infrastructure/config/control-plane-config.ts";
 import type { RequestAuthenticator } from "../../src/shared/interface/http/guards/authentication.guard.ts";

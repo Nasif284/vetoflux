@@ -78,11 +78,12 @@ export async function createApp(
     adapter,
     // bodyParser false: Nest would add JSON and form-urlencoded parsers. A form is a CORS
     // "simple" request any site can send with cookies, so only Fastify's own JSON parser stays.
-    { bufferLogs: true, abortOnError: false, bodyParser: false },
+    // The redacting logger from the start: with bufferLogs, an error during DI would go to
+    // Nest's plain console logger before the swap ever happened.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest types its options as a class; a literal is how it is meant to be called.
+    { logger: new PinoNestLogger(logger), abortOnError: false, bodyParser: false },
   );
   try {
-    app.useLogger(new PinoNestLogger(logger));
-
     const fastify = app.getHttpAdapter().getInstance();
     // Order matters (spec §4.5): request ID first so every failure has one; security headers
     // before any route or error; CORS before the guards so a preflight needs no token.

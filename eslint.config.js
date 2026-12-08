@@ -36,12 +36,6 @@ export default tseslint.config(
     },
   },
   {
-    // NestFactory.create takes its options as a class type, so an object literal trips this
-    // rule. Only these two files call it.
-    files: ["apps/control-plane/src/main.ts", "apps/control-plane/src/app.factory.ts"],
-    rules: { "@typescript-eslint/no-unsafe-class-instance-assignment": "off" },
-  },
-  {
     // Plain JS config files are not part of any tsconfig, so skip type-aware rules there.
     files: ["**/*.js", "**/*.cjs", "**/*.mjs"],
     ...tseslint.configs.disableTypeChecked,

@@ -25,6 +25,7 @@ const DEPENDENCY_PROBES = Symbol("DependencyProbes");
       inject: [DEPENDENCY_PROBES, CONFIG],
     },
   ],
+  exports: [CheckReadiness],
 })
 export class HealthModule {
   /** HealthModule with the given probes instead of the Prisma probe (tests). */

@@ -102,7 +102,20 @@ function toKnownError(error: unknown): KnownError | undefined {
   if (parserError !== undefined) {
     return fixed(parserError.code, parserError.message);
   }
+  // A client that drops the connection mid-request: Nest wraps it as a 400. A bare ECONNRESET
+  // (say, from the database inside a handler) is not wrapped and stays a 500.
+  if (error instanceof HttpException && isAbortedRequest(error.cause)) {
+    return fixed("VF_VALIDATION_FAILED", "Request was aborted");
+  }
   return undefined;
+}
+
+function isAbortedRequest(cause: unknown): boolean {
+  return (
+    cause instanceof Error &&
+    cause.message === "aborted" &&
+    Reflect.get(cause, "code") === "ECONNRESET"
+  );
 }
 
 function fastifyParserError(error: Error): { code: ErrorCode; message: string } | undefined {

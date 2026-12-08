@@ -38,7 +38,13 @@ async function main(): Promise<void> {
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);
 
-  await app.listen({ host: config.HOST, port: config.PORT });
+  try {
+    await app.listen({ host: config.HOST, port: config.PORT });
+  } catch (error) {
+    // The database pool is already open; close it so the process can exit now.
+    await app.close();
+    throw error;
+  }
 }
 
 main().catch((error: unknown) => {

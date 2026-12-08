@@ -221,6 +221,17 @@ describe("toErrorResponse: Fastify content-parser errors", () => {
     expect(result.body.message).not.toContain("fastify");
   });
 
+  it("an aborted request that Nest wrapped as a 400 maps to 400, not a 500 bug", () => {
+    const aborted = Object.assign(new Error("aborted"), { code: "ECONNRESET", statusCode: 400 });
+    const wrapped = new HttpException("aborted", 400, { cause: aborted });
+
+    const result = toErrorResponse(wrapped, REQUEST_ID);
+
+    expect(result.status).toBe(400);
+    expect(result.unexpected).toBe(false);
+    expect(result.body.code).toBe("VF_VALIDATION_FAILED");
+  });
+
   it("an HttpException whose cause is not an allow-listed parser error stays a 500", () => {
     const wrapped = new HttpException("x", 400, {
       cause: fastifyError("FST_ERR_SOMETHING_ELSE", 400),
