@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 1 (errors: the 5 auth codes), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 2 (crypto: random token, sha256, constant-time compare), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -50,7 +50,7 @@ a step depends on before starting that step.
 
 ## Part 2: sign-in (spec: s4-sign-in)
 Prerequisites
-- [ ] 1. errors: the 5 auth codes
+- [x] 1. errors: the 5 auth codes
 - [ ] 2. crypto: random token, sha256, constant-time compare [HRZ] (Q17)
 - [ ] 3. crypto: Argon2id [HRZ][DEP] (Q10)
 - [ ] 4. crypto: AES-256-GCM with associated data [HRZ]
@@ -98,7 +98,7 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 1 (answer Q1 first: whether identity/guard code stays a review zone).
+- Next: sign-in part 2, step 2 [HRZ] (answer Q17 first). Q1 is decided: identity is a review zone.
 - Review findings all fixed (blocker, high, mediums, lows 7–16). Foundation PR: #7.
 - Request DTOs: use `@ValidBody(Dto)` / `@ValidQuery(Dto)`; plain `@Body()`/`@Query()` refuses startup.
 - Add `TRUSTED_PROXY_CIDRS=none` to `.env.example` and your `.env` (replaces TRUST_PROXY_HOPS).

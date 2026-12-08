@@ -6,7 +6,8 @@
 #   description   required  one line, for people reading this file
 #   http_status   optional  400..599, only where docs/plan/api.md states it
 #   jsonrpc_code  optional  -32099..-32000, MCP decision codes (api.md "Decision codes")
-#   retryable     optional  only where api.md says whether a retry can help
+#   retryable     optional  only where api.md or an approved spec says whether a retry can help
+#                           (the auth codes: s4-sign-in §2.4, the same request fails again)
 #
 # Other codes named in api.md are added by the task that first uses them.
 
@@ -15,6 +16,14 @@ codes:
   - code: VF_VALIDATION_FAILED
     http_status: 400
     description: Body or query fails validation
+  - code: VF_OAUTH_STATE_INVALID
+    http_status: 400
+    retryable: false
+    description: The OAuth state is missing, expired or does not match
+  - code: VF_TOKEN_INVALID
+    http_status: 400
+    retryable: false
+    description: The email or password link token is unknown, used or expired
   - code: VF_UNAUTHENTICATED
     http_status: 401
     description: No credential was sent
@@ -24,6 +33,14 @@ codes:
   - code: VF_TOKEN_EXPIRED
     http_status: 401
     description: The access token has expired
+  - code: VF_INVALID_CREDENTIALS
+    http_status: 401
+    retryable: false
+    description: The email or password is wrong (never says which)
+  - code: VF_REFRESH_REUSED
+    http_status: 401
+    retryable: false
+    description: A rotated refresh token was reused; the whole session family is revoked
   - code: VF_FORBIDDEN
     http_status: 403
     description: The caller's role does not allow this action
@@ -39,6 +56,10 @@ codes:
   - code: VF_CONFLICT
     http_status: 409
     description: The current state conflicts with the request
+  - code: VF_ALREADY_VERIFIED
+    http_status: 409
+    retryable: false
+    description: The email address is already verified
   - code: VF_IN_USE
     http_status: 409
     description: The object is in use and cannot be changed or removed
