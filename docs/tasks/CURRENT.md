@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 15 (identity: `VerifyEmail` use case), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 16 (identity: `ResendVerificationEmail` use case), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -68,7 +68,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 12. SignInWithPassword [HRZ*]
 - [x] 13. RefreshSession [HRZ*]
 - [x] 14. SignOut [HRZ*]
-- [ ] 15. VerifyEmail [HRZ*] (Q13)
+- [x] 15. VerifyEmail [HRZ*] (Q13)
 - [ ] 16. ResendVerificationEmail [HRZ*]
 - [ ] 16a. errors: `VF_EMAIL_NOT_VERIFIED` (403) (spec §3.10)
 - [ ] 16b. `email_verified` claim through IssueSession and RefreshSession [HRZ*] (amends 10–13)
@@ -101,11 +101,16 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
+- Next: step 16 [HRZ*] (`ResendVerificationEmail`). Q13 decided: it needs sign-in (`@AllowUnverified`).
+- Step 15: verify fails with one `VF_TOKEN_INVALID` message for every reason (unknown, empty,
+  used, expired, wrong purpose, token row gone, owner mismatch); a failure writes nothing, so a
+  `password_reset` token presented here stays usable. New: `ActionToken.restore` (for the step 24
+  mapper), `findByHashForUpdate`/`save` on the action-token port, `findUserIdByActionTokenHash`
+  (step 21 function: no state or purpose filter). The fake action-token repo now stores copies.
 - 8 Dec: no entry before email verification (spec §3.10): restricted session, deny by default
   with `@AllowUnverified()`, `email_verified` claim, verify never signs in, new P34 page, login
   returns `user` like signup. Q13 decided (resend needs sign-in; already verified → 200).
   api.md and uiux.md updated. New steps 16a, 16b, 17a.
-- Next: sign-in part 2, step 15 [HRZ*] (`VerifyEmail`, via /new-use-case). Q13 decided 8 Dec.
 - Step 14: sign-out revokes the family of any presented token, whatever its state; an unknown
   token gives `VF_UNAUTHENTICATED` (please confirm vs. a quiet 204). Recorded in spec §11.
 - Step 13: reuse revokes the family, commits, then throws `VF_REFRESH_REUSED`; a signed-out
