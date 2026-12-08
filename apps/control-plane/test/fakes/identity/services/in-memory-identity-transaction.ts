@@ -5,6 +5,7 @@ import type {
 } from "../../../../src/modules/identity/application/ports/services/identity-transaction.port.ts";
 import { InMemoryActionTokenRepository } from "../repositories/in-memory-action-token.repository.ts";
 import { InMemoryEmailOutboxRepository } from "../repositories/in-memory-email-outbox.repository.ts";
+import { InMemoryExternalLoginRepository } from "../repositories/in-memory-external-login.repository.ts";
 import { InMemoryRefreshTokenRepository } from "../repositories/in-memory-refresh-token.repository.ts";
 import { InMemoryUserRepository } from "../repositories/in-memory-user.repository.ts";
 import type { InMemoryIdentityStore } from "../repositories/in-memory-identity-store.ts";
@@ -19,6 +20,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     refreshTokens: InMemoryRefreshTokenRepository;
     actionTokens: InMemoryActionTokenRepository;
     emailOutbox: InMemoryEmailOutboxRepository;
+    externalLogins: InMemoryExternalLoginRepository;
   };
 
   constructor(store: InMemoryIdentityStore) {
@@ -28,6 +30,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
       refreshTokens: new InMemoryRefreshTokenRepository(store),
       actionTokens: new InMemoryActionTokenRepository(store),
       emailOutbox: new InMemoryEmailOutboxRepository(store),
+      externalLogins: new InMemoryExternalLoginRepository(store),
     };
   }
 

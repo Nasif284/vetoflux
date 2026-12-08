@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 20 (identity: `CompleteGoogleSignIn`), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 21 (prisma: identity migration), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -77,7 +77,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 18. AuthorizeWorkspaceAction [HRZ*]
 - [x] 19. StartGoogleSignIn [HRZ*] (Q9)
 - [x] 19a. errors: `VF_OAUTH_EMAIL_UNVERIFIED` (400) (Q8)
-- [ ] 20. CompleteGoogleSignIn [HRZ*] (Q8)
+- [x] 20. CompleteGoogleSignIn [HRZ*] (Q8)
 
 Outbound adapters
 - [ ] 21. prisma: identity migration, models in `prisma/schema/identity.prisma` [HRZ] (Q3)
@@ -102,8 +102,25 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 20 [HRZ*] (`CompleteGoogleSignIn`, ports `ExternalLoginRepository`,
-  `SecretComparer`; adds `exchangeCode` to `GoogleIdentity`). Q4 matters at step 27.
+- Next: step 21 [HRZ] (identity migration, `prisma/schema/identity.prisma`). Q3 is open; answer
+  it before starting. Q4 matters at step 27.
+- Step 20: order is state cookie (missing, empty, unopenable, `now >= expiresAt`, state compared
+  through `SecretComparer`) → `exchangeCode` → match by Google subject → refuse if Google's email
+  is unverified → match by email (link a verified user; take over an unverified one) → create.
+  Every state or code/ID-token failure gives one `VF_OAUTH_STATE_INVALID` message; Google is
+  not called on a bad state. `exchangeCode` returns `verified` or `rejected`; a network failure
+  propagates (the step 28 adapter throws `VF_DEPENDENCY_UNAVAILABLE`). A linked user signs in even
+  if Google now says unverified (spec §4 order). A linked or email-matched user whose row is gone
+  → `VF_UNAUTHENTICATED`. Link and takeover use `findByIdForUpdate`; the linked sign-in uses
+  `findById` (version check on save, as in password sign-in). Takeover revokes every refresh
+  token of the user (new `RefreshTokenRepository.revokeAllForUser`) before the new session.
+  Every path calls `recordSuccessfulLogin`, so the lock clears. New: `IdentityRepositories.
+  externalLogins`, `findUserIdByExternalLogin` (lookup port), `DISPLAY_NAME_MAX_LENGTH` exported.
+  Not done (spec silent): takeover leaves the old account's open action tokens alone (a verify
+  token is harmless once verified; a reset link goes to the email owner).
+  The test author's rollback test missed `answerExternalLoginWith(null)`, so it took the linked
+  path; I added that one setup line (assertions unchanged). The lookup fake compares providers
+  with an `as string` cast (lint: only "google" exists), the external-login fake uses a helper.
 - Q8 rest decided 8 Dec: a rejected code or ID token → `VF_OAUTH_STATE_INVALID`; Google's email
   not verified → new `VF_OAUTH_EMAIL_UNVERIFIED` (400, step 19a, api.md updated); Google sign-in
   works on a locked account and clears the lock; a bad `name` falls back to the email local part.
