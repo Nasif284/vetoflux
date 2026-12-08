@@ -1,3 +1,4 @@
+import type { DynamicModule, Type } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import type { DependencyProbe } from "../../src/modules/health/application/ports/services/dependency-probe.port.ts";
 import { createApp, type AppOverrides } from "../../src/app.factory.ts";
@@ -34,6 +35,12 @@ export class TestAppBuilder {
 
   withDependencyProbes(dependencyProbes: readonly DependencyProbe[]): this {
     this.#overrides = { ...this.#overrides, dependencyProbes };
+    return this;
+  }
+
+  /** Adds test-only modules (fixture controllers) to the real app. */
+  withModules(...extraModules: readonly (Type | DynamicModule)[]): this {
+    this.#overrides = { ...this.#overrides, extraModules };
     return this;
   }
 

@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  NotFoundException,
+} from "@nestjs/common";
 import { DomainError, VetofluxError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { toErrorResponse } from "./error-response.mapper.ts";
@@ -201,6 +206,31 @@ describe("toErrorResponse: Fastify content-parser errors", () => {
     expect(result.body.message).not.toContain("Unsupported Media Type");
     expect(result.body.message).not.toContain("fastify");
     expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+  });
+
+  it("a parser error that Nest's Fastify adapter wrapped in an HttpException is mapped by its cause", () => {
+    const wrapped = new HttpException("fastify says: content-type", 413, {
+      cause: fastifyError("FST_ERR_CTP_BODY_TOO_LARGE", 413),
+    });
+
+    const result = toErrorResponse(wrapped, REQUEST_ID);
+
+    expect(result.status).toBe(413);
+    expect(result.unexpected).toBe(false);
+    expect(result.body.code).toBe("VF_PAYLOAD_TOO_LARGE");
+    expect(result.body.message).not.toContain("fastify");
+  });
+
+  it("an HttpException whose cause is not an allow-listed parser error stays a 500", () => {
+    const wrapped = new HttpException("x", 400, {
+      cause: fastifyError("FST_ERR_SOMETHING_ELSE", 400),
+    });
+
+    const result = toErrorResponse(wrapped, REQUEST_ID);
+
+    expect(result.status).toBe(500);
+    expect(result.unexpected).toBe(true);
+    expect(result.body).toEqual(INTERNAL_BODY);
   });
 });
 

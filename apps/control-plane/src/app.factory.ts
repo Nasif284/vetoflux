@@ -16,6 +16,7 @@ import {
 import { PRISMA_CLIENT } from "./shared/infrastructure/prisma/prisma.module.ts";
 import { newUuidV7 } from "./shared/infrastructure/system/uuidv7.ts";
 import { checkRoutePolicy } from "./shared/interface/http/guards/route-policy.check.ts";
+import { createConnectionDrainHooks } from "./shared/interface/http/hooks/connection-drain.hook.ts";
 import { createRequestContextHook } from "./shared/interface/http/hooks/request-context.hook.ts";
 import { createRequestLoggingHook } from "./shared/interface/http/hooks/request-logging.hook.ts";
 import { securityHeadersHook } from "./shared/interface/http/hooks/security-headers.hook.ts";
@@ -83,6 +84,12 @@ export async function createApp(
     // Parsing only, no signing secret: sign-in seals its own cookies through packages/crypto.
     await app.register(fastifyCookie);
     fastify.addHook("onResponse", createRequestLoggingHook(logger));
+    const drain = createConnectionDrainHooks();
+    fastify.addHook("preClose", drain.preClose);
+    fastify.addHook("onSend", drain.onSend);
+    // A JSON API: Fastify's default text/plain parser is removed, so any other body type is
+    // refused with 415 (mapped to 400) before it reaches a handler.
+    fastify.removeContentTypeParser("text/plain");
 
     app.setGlobalPrefix("api/v1", { exclude: ["healthz", "readyz"] });
     app.enableShutdownHooks();
