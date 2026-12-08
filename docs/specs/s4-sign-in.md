@@ -261,9 +261,9 @@ Repository ports (`application/ports/repositories/`). Plain types declared in ea
 |---|---|---|
 | `identity-lookup.repository.port.ts` | `IdentityLookupRepository` | Lookups before the user is known, each returning only a `UserId` or null: `findUserIdByEmail`, `findUserIdByRefreshTokenHash`, `findUserIdByExternalLogin`, `findUserIdByActionTokenHash` (Q3) |
 | `user.repository.port.ts` | `UserRepository` | `findById`, `findByIdForUpdate` (row lock; resend's rate-limit count must not race), `add`, `save` (checks `version`; `VF_VERSION_CONFLICT` on a stale one) |
-| `refresh-token.repository.port.ts` | `RefreshTokenRepository` | `findByHashForUpdate`, `add`, `save`, `revokeFamily(familyId, now)` |
+| `refresh-token.repository.port.ts` | `RefreshTokenRepository` | `findByHashForUpdate`, `add`, `save`, `revokeFamily(familyId, now)`, `revokeAllForUser(userId, now)` (Google takeover, Q8) |
 | `action-token.repository.port.ts` | `ActionTokenRepository` | `findByHashForUpdate`, `add`, `save`, `markOpenTokensUsed(userId, purpose, now)`, `countCreatedSince(userId, purpose, since)` |
-| `external-login.repository.port.ts` | `ExternalLoginRepository` | `add` |
+| `external-login.repository.port.ts` | `ExternalLoginRepository` | `add` (`VF_CONFLICT` when the Google account is already linked, or the user already has a Google login); in `IdentityRepositories` as `externalLogins` |
 | `email-outbox.repository.port.ts` | `EmailOutboxRepository` | `enqueueVerificationEmail({ toEmail, verifyUrl })` (the adapter encrypts the payload) |
 | `membership.repository.port.ts` | `MembershipRepository` | `findRole(workspaceId, userId)`, and `listForUser(userId)` if Q2 = B |
 
@@ -276,9 +276,9 @@ Service ports (`application/ports/services/`).
 | `opaque-token-factory.port.ts` | `OpaqueTokenFactory` | `create() → { value, hash }` (256-bit random, base64url), `hashOf(value) → TokenHash` |
 | `access-token-signer.port.ts` | `AccessTokenSigner` | `sign({ userId, sessionFamilyId, emailVerified }) → { token, expiresAt }` |
 | `access-token-verifier.port.ts` | `AccessTokenVerifier` | `verify(token) → { userId, sessionFamilyId, emailVerified }`, or a typed failure `expired` / `invalid` |
-| `google-identity.port.ts` | `GoogleIdentity` | `authorizationUrl({ state, nonce, codeChallenge })`, `exchangeCode({ code, codeVerifier, nonce }) → { subject, email, emailVerified, name }` |
+| `google-identity.port.ts` | `GoogleIdentity` | `authorizationUrl({ state, nonce, codeChallenge })`, `exchangeCode({ code, codeVerifier, nonce }) → { outcome: "verified", profile: { subject, email, emailVerified, name \| null } }` or `{ outcome: "rejected" }` (bad code or ID token); a network failure or timeout throws `VF_DEPENDENCY_UNAVAILABLE` |
 | `pkce-generator.port.ts` | `PkceGenerator` | `create() → { verifier, challenge }` (S256) |
-| `oauth-state-sealer.port.ts` | `OAuthStateSealer` | `seal(state) → string`, `open(sealed) → state | null` (expiry inside) |
+| `oauth-state-sealer.port.ts` | `OAuthStateSealer` | `seal(state) → string`, `open(sealed) → state | null` (`expiresAt` inside; `open` does not check it, `CompleteGoogleSignIn` compares it with the clock) |
 | `secret-comparer.port.ts` | `SecretComparer` | `equal(a, b)` in constant time |
 | `clock.port.ts` | `Clock` | `now()` |
 | `id-generator.port.ts` | `IdGenerator` | `newId()` (UUIDv7) |

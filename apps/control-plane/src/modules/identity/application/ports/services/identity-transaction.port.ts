@@ -1,6 +1,7 @@
 import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
 import type { ActionTokenRepository } from "../repositories/action-token.repository.port.ts";
 import type { EmailOutboxRepository } from "../repositories/email-outbox.repository.port.ts";
+import type { ExternalLoginRepository } from "../repositories/external-login.repository.port.ts";
 import type { RefreshTokenRepository } from "../repositories/refresh-token.repository.port.ts";
 import type { UserRepository } from "../repositories/user.repository.port.ts";
 
@@ -10,6 +11,7 @@ export interface IdentityRepositories {
   refreshTokens: RefreshTokenRepository;
   actionTokens: ActionTokenRepository;
   emailOutbox: EmailOutboxRepository;
+  externalLogins: ExternalLoginRepository;
 }
 
 export interface IdentityTransaction {
