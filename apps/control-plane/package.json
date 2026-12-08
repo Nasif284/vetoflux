@@ -21,6 +21,7 @@
     "@prisma/adapter-pg": "7.9.1",
     "@prisma/client": "7.9.1",
     "@vetoflux/config": "workspace:*",
+    "@vetoflux/crypto": "workspace:*",
     "@vetoflux/errors": "workspace:*",
     "@vetoflux/logger": "workspace:*",
     "class-transformer": "0.5.1",

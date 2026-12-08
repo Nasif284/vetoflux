@@ -755,6 +755,7 @@ CompleteGoogleSignIn
 6. `refresh tokens: two concurrent rotations of one token give one rotate and one reuse`
 7. `email outbox: payload_enc does not contain the token or link in plain text, and decrypts only with the right associated data`
 8. `action tokens: countCreatedSince counts only this user's tokens of this purpose`
+9. `resend: two concurrent resends with 2 verify tokens in the last hour give one success and one VF_RATE_LIMITED` (decided 8 Dec 2026; written at step 25, with the real transaction adapter)
 
 ### Interface and e2e
 1. `login: wrong password and unknown email give byte-identical bodies (except request_id)`
@@ -892,7 +893,10 @@ database logins) are in `s4-foundation.md` §11.
 14. **Wire shapes and ID format.** The bodies live in Postman, not `docs/plan/`. Confirm §3.6 or
     export the Postman examples. Public user IDs: `usr_` + which form of the UUID (api.md shows
     `agt_0193a0c902d1`, which looks shortened)?
-15. **Email payload key.** `payload_enc` is meant to be envelope-encrypted per workspace, but account
+15. **Decided (8 Dec 2026): local key, as recommended.** `EMAIL_PAYLOAD_KEY` (32 bytes, config at
+    step 34); `payload_enc` = 12-byte nonce || ciphertext+tag; plaintext JSON `{"verify_url": …}`;
+    associated data = UTF-8 of `<row id>|<template>`. Envelope encryption replaces it on Day 4.
+    **Email payload key.** `payload_enc` is meant to be envelope-encrypted per workspace, but account
     emails have no workspace and KMS arrives Day 4. Recommended: a local AES-256-GCM key from
     config (`EMAIL_PAYLOAD_KEY`), associated data = row id + template, replaced by envelope
     encryption on Day 4. OK?
