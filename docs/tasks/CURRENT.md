@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 8 (identity: `ActionToken` and `ExternalLogin`), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 9 (identity: `Role`, `WorkspaceAction`, `RolePermissions`), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -59,7 +59,7 @@ Domain
 - [x] 5. identity: value objects (8) [HRZ*]
 - [x] 6. identity: `User` and `LockoutPolicy` [HRZ*] (Q11)
 - [x] 7. identity: `RefreshToken` and `RefreshTokenRotation` [HRZ*] (Q7)
-- [ ] 8. identity: `ActionToken` and `ExternalLogin` [HRZ*]
+- [x] 8. identity: `ActionToken` and `ExternalLogin` [HRZ*]
 - [ ] 9. identity: `Role`, `WorkspaceAction`, `RolePermissions` [HRZ*] (Q2)
 
 Use cases (ports, fakes and failing tests first, via /new-use-case)
@@ -98,7 +98,9 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 8 [HRZ*] (`ActionToken`, `ExternalLogin`).
+- Next: sign-in part 2, step 9 [HRZ*] (roles; check Q2 first).
+- Step 8: `ActionToken.issue` takes its lifetime from the purpose (spec §3.1 updated, no
+  `expiresAt` input); `consume` gives one `VF_TOKEN_INVALID` message for every reason.
 - Q7 decided: 30-day family cap (`family_expires_at` column, add it in the step 21 migration),
   no grace window (the dashboard must refresh from one tab at a time). Recorded in the spec.
 - Q8 decided: link + takeover. Q11 decided: 15-minute lock, separate locked code (new catalog

@@ -205,10 +205,12 @@ Entities (`domain/entities/`). Private constructor, static factories, no public 
   familyExpiresAt, ip, userAgent, now })` sets `expiresAt` to the earlier of now + 14 days and
   `familyExpiresAt` (Q7); `RefreshToken.familyExpiresAtFor(now)` gives now + 30 days for a new
   family; `markReplacedBy(id)`, `revoke(now)`, getters. `userAgent` is cut to 500 chars.
-- `action-token.entity.ts` → `ActionToken`: `issue({ id, userId, purpose, tokenHash, expiresAt,
-  requestedIp, now })`. `consume(purpose, now)` throws `VF_TOKEN_INVALID` when the token is used,
+- `action-token.entity.ts` → `ActionToken`: `issue({ id, userId, purpose, tokenHash, requestedIp,
+  now })`; `expiresAt` comes from the purpose (24 hours for `email_verify`, 30 minutes for
+  `password_reset`), so no caller can pick a longer lifetime. `consume(purpose, now)` throws `VF_TOKEN_INVALID` when the token is used,
   expired or for another purpose, and sets `usedAt` once.
-- `external-login.entity.ts` → `ExternalLogin`: `{ id, userId, provider: "google", providerUserId }`.
+- `external-login.entity.ts` → `ExternalLogin`: `{ id, userId, provider: "google", providerUserId }`;
+  `providerUserId` is 1–255 printable ASCII characters (the OpenID Connect limit for `sub`).
 
 Domain services (`domain/services/`, pure, no I/O):
 - `refresh-token-rotation.ts` → `RefreshTokenRotation.decide(token, now)` returns
