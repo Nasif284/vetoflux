@@ -55,7 +55,8 @@ treated as one until then".
 
 Paths are under `/api/v1` (foundation global prefix). "Every row also returns the common errors
 from Conventions (401, 403, 400, 429, 500)." Every route except resend and `/me` is `@Public()`
-(they run before the user has an access token).
+(they run before the user has an access token). Resend and `/me` are `@AllowUnverified()` (§3.10):
+the only authenticated routes an unverified user may call.
 
 Other rules quoted from the plan docs:
 - api.md: "Person → Control Plane | `Authorization: Bearer <access_token>` from Sign in; refresh
@@ -65,12 +66,16 @@ Other rules quoted from the plan docs:
   `VF_REFRESH_REUSED`."
 - api.md: "Reset and verification links carry a one-time token; only its hash is stored
   (`user_action_tokens`). Emails are queued in `email_outbox` and sent by a background worker in
-  S4 … Unverified users can sign in but cannot create agent keys."
+  S4 … Unverified users can sign in but cannot create agent keys." **Changed 8 Dec 2026
+  (§3.10):** unverified users get a restricted session that reaches only verification; api.md
+  is updated to match.
 - HLD §3: "Google | Both, S4 | Dashboard sign-in | OAuth 2.0 with PKCE".
 - HLD §7: "Email and password or Google sign-in; 15-minute access token, HTTP-only refresh cookie,
   optional TOTP" (TOTP is out of scope).
 - uiux.md: "No 'Keep me signed in' option: every session uses the rotating refresh cookie."
   "Email sign-ups get a verify link … until verified, a banner shows and creating a key is blocked."
+  **Changed 8 Dec 2026 (§3.10):** no banner; an unverified user sees only the new "Verify your
+  email" page P34, and reaches Create workspace after verifying. uiux.md F1 is updated to match.
 
 The request and response bodies are not in `docs/plan/` (they are Postman examples). §3.6 proposes
 them; Q14 asks you to confirm.
@@ -156,6 +161,7 @@ New codes, all named in api.md (statuses from the endpoint table):
 | `VF_TOKEN_INVALID` | 400 | false | Verify email |
 | `VF_ALREADY_VERIFIED` | 409 | false | Resend |
 | `VF_ACCOUNT_LOCKED` | 423 | false | Sign in, while the account is locked (Q11; not in api.md) |
+| `VF_EMAIL_NOT_VERIFIED` | 403 | false | Any authenticated route not marked `@AllowUnverified()`, for an unverified user (§3.10; added to api.md) |
 
 The 500 code, `VF_PAYLOAD_TOO_LARGE`, `details` and `DomainError` come from the foundation.
 Existing codes used: `VF_VALIDATION_FAILED`, `VF_UNAUTHENTICATED`, `VF_TOKEN_EXPIRED`,
@@ -231,11 +237,11 @@ Use cases (`application/use-cases/`), one line each. Each has a `.test.ts` besid
 | `issue-session.use-case.ts` | `IssueSession` | Starts a new token family: a refresh token and its row, plus a signed access token. Called only by the three sign-in use cases, never by a controller |
 | `sign-up-with-password.use-case.ts` | `SignUpWithPassword` | Validates input, hashes the password, inserts the user, an `email_verify` action token and an `email_outbox` row in one transaction; `VF_CONFLICT` on a taken email; then `IssueSession` in the same transaction (Q12) |
 | `sign-in-with-password.use-case.ts` | `SignInWithPassword` | Looks up by email, checks the lock, verifies the password (a dummy verify when the user is missing or Google-only), updates counters, rehashes if needed, then `IssueSession` |
-| `refresh-session.use-case.ts` | `RefreshSession` | Hashes the cookie token, locks its row, then either rotates (new row, `replaced_by_id` on the old one, new access token) or, on reuse, revokes the whole family and fails with `VF_REFRESH_REUSED` |
+| `refresh-session.use-case.ts` | `RefreshSession` | Hashes the cookie token, locks its row, then either rotates (new row, `replaced_by_id` on the old one, new access token whose `emailVerified` is read from the user now, §3.10) or, on reuse, revokes the whole family and fails with `VF_REFRESH_REUSED` |
 | `sign-out.use-case.ts` | `SignOut` | Revokes the family of the presented refresh token |
-| `verify-email.use-case.ts` | `VerifyEmail` | Consumes an `email_verify` token once and sets `email_verified_at` |
+| `verify-email.use-case.ts` | `VerifyEmail` | Consumes an `email_verify` token once and sets `email_verified_at`. An already verified user with a valid unused token gets 200, the token is used and the first time is kept (Q13). Never issues a session (§3.10) |
 | `resend-verification-email.use-case.ts` | `ResendVerificationEmail` | `VF_ALREADY_VERIFIED` if verified; `VF_RATE_LIMITED` past 3 per hour; marks older open tokens used; new token + outbox row in one transaction |
-| `authenticate-access-token.use-case.ts` | `AuthenticateAccessToken` | Verifies an access token, returns the principal (`userId`, `sessionFamilyId`); `VF_TOKEN_EXPIRED` or `VF_UNAUTHENTICATED`. Bound to the foundation's `REQUEST_AUTHENTICATOR` |
+| `authenticate-access-token.use-case.ts` | `AuthenticateAccessToken` | Verifies an access token, returns the principal (`userId`, `sessionFamilyId`, `emailVerified`); `VF_TOKEN_EXPIRED` or `VF_UNAUTHENTICATED`. Bound to the foundation's `REQUEST_AUTHENTICATOR` |
 | `authorize-workspace-action.use-case.ts` | `AuthorizeWorkspaceAction` | Loads the caller's role in the workspace and checks `RolePermissions`; `VF_FORBIDDEN` when there is no membership or the role does not allow it. Bound to the foundation's `WORKSPACE_AUTHORIZER` (also supplies `knownActions()`) |
 | `start-google-sign-in.use-case.ts` | `StartGoogleSignIn` | Validates `return_to`, makes `state`, `nonce` and a PKCE verifier, returns Google's authorization URL and the sealed state for the cookie |
 | `complete-google-sign-in.use-case.ts` | `CompleteGoogleSignIn` | Opens the sealed state, compares `state` in constant time, exchanges the code (PKCE, nonce checked), finds, links or creates the user (Q8), then `IssueSession` |
@@ -244,7 +250,8 @@ Use cases (`application/use-cases/`), one line each. Each has a `.test.ts` besid
 `IssueSession` is a use case called by other use cases, because the conventions have no
 "application service" folder and three use cases need the same code. It never opens its own
 transaction: its input carries the caller's `IdentityRepositories` (the bag `asUser` hands to
-`work`), so the token row commits or rolls back with the sign-in. Prisma cannot nest interactive
+`work`), so the token row commits or rolls back with the sign-in. Its input also carries
+`emailVerified` from the user the caller has loaded, for the access token's claim (§3.10). Prisma cannot nest interactive
 transactions. It adds the row before signing the access token, so a failed insert signs nothing.
 
 Repository ports (`application/ports/repositories/`). Plain types declared in each file.
@@ -266,8 +273,8 @@ Service ports (`application/ports/services/`).
 | `identity-transaction.port.ts` | `IdentityTransaction` | `asUser(userId, work)`: runs `work` with the repositories above in one database transaction with `app.user_id` set. Everything except the lookups runs inside it |
 | `password-hasher.port.ts` | `PasswordHasher` | `hash(plain)`, `verify(hash, plain) → { valid, needsRehash }`, `verifyDummy(plain)` (same cost, always false) |
 | `opaque-token-factory.port.ts` | `OpaqueTokenFactory` | `create() → { value, hash }` (256-bit random, base64url), `hashOf(value) → TokenHash` |
-| `access-token-signer.port.ts` | `AccessTokenSigner` | `sign({ userId, sessionFamilyId }) → { token, expiresAt }` |
-| `access-token-verifier.port.ts` | `AccessTokenVerifier` | `verify(token) → { userId, sessionFamilyId }`, or a typed failure `expired` / `invalid` |
+| `access-token-signer.port.ts` | `AccessTokenSigner` | `sign({ userId, sessionFamilyId, emailVerified }) → { token, expiresAt }` |
+| `access-token-verifier.port.ts` | `AccessTokenVerifier` | `verify(token) → { userId, sessionFamilyId, emailVerified }`, or a typed failure `expired` / `invalid` |
 | `google-identity.port.ts` | `GoogleIdentity` | `authorizationUrl({ state, nonce, codeChallenge })`, `exchangeCode({ code, codeVerifier, nonce }) → { subject, email, emailVerified, name }` |
 | `pkce-generator.port.ts` | `PkceGenerator` | `create() → { verifier, challenge }` (S256) |
 | `oauth-state-sealer.port.ts` | `OAuthStateSealer` | `seal(state) → string`, `open(sealed) → state | null` (expiry inside) |
@@ -320,7 +327,7 @@ Controllers (`controllers/`), each constructor parameter with an explicit `@Inje
 §4.3):
 - `auth.controller.ts` → `AuthController`: signup, login, refresh, logout (`@Public()`).
 - `email-verification.controller.ts` → `EmailVerificationController`: verify (`@Public()`), resend
-  (authenticated).
+  (authenticated, `@AllowUnverified()`).
 - `google-auth.controller.ts` → `GoogleAuthController`: start, callback (`@Public()`).
 - `me.controller.ts` → `MeController` (only if Q2 = B).
 
@@ -342,9 +349,11 @@ Origin check: refresh and logout reject a request whose `Origin` is not `DASHBOA
 ### 3.6 Proposed wire shapes (to confirm in Q14)
 - `POST /auth/signup` body `{ email, password, display_name }` → 201
   `{ user: { id, email, display_name, email_verified_at }, access_token, token_type: "Bearer", expires_in }`
-  plus the refresh cookie (Q12 decided: signup signs in).
-- `POST /auth/login` body `{ email, password }` → 200 `{ access_token, token_type, expires_in }`
-  plus the refresh cookie.
+  plus the refresh cookie (Q12 decided: signup signs in). The session is restricted until the
+  email is verified (§3.10); the dashboard reads `email_verified_at: null` and shows P34.
+- `POST /auth/login` body `{ email, password }` → 200 the same body as signup
+  (`{ user, access_token, token_type, expires_in }`, §3.10: the dashboard needs
+  `email_verified_at` to choose P34) plus the refresh cookie.
 - `POST /auth/refresh` (no body; cookie) → 200 the same shape plus a new cookie.
 - `POST /auth/logout` (cookie) → 204, cookie cleared.
 - `POST /auth/email/verify` body `{ token }` → 200 `{ email_verified_at }`.
@@ -414,6 +423,40 @@ Where tests go:
 - E2E: `test/e2e/identity/*.e2e.test.ts` with the foundation's `aTestApp()` and real Postgres; only
   `GoogleIdentity` is replaced (Google is the third-party edge, Q18).
 
+### 3.10 Email verification gate (decided 8 Dec 2026)
+
+Nobody gets into the product (Create workspace, Get started, anything in a workspace) before
+verifying their email. Signup and sign-in still give a session (Q12), but for an unverified user
+it is **restricted**: it reaches only the verification routes.
+
+- **Claim.** The access token carries `email_verified` (boolean). `IssueSession` takes it from the
+  user its caller loaded; `RefreshSession` reads the user's current state on every rotation, so
+  the first refresh after verifying gives an unrestricted token. Google users are verified from
+  the start, so their sessions are never restricted.
+- **Principal.** The foundation's `Principal` gains `emailVerified: boolean`.
+  `AuthenticateAccessToken` fills it from the claim.
+- **Guard (deny by default).** After authenticating, `AuthenticationGuard` refuses an unverified
+  principal with 403 `VF_EMAIL_NOT_VERIFIED`, unless the route is marked `@AllowUnverified()`.
+  Anything but `emailVerified === true` counts as unverified, so a missing or malformed value
+  denies. A route added later without the mark is blocked for unverified users, never open
+  (the same reasoning as `@Public()`).
+- **`@AllowUnverified()`** (new decorator in `shared/interface/http/decorators/`): only on resend
+  (`POST /auth/email/resend`) and `GET /me` (if Q2 = B). Refresh, logout and verify are already
+  `@Public()`. The startup route-policy check refuses a route marked both `@Public()` and
+  `@AllowUnverified()` (the second mark would mean nothing), and a route marked both
+  `@AllowUnverified()` and `@RequireWorkspaceAction()` (workspace work needs a verified email).
+- **Verify never signs in.** `VerifyEmail` stays `@Public()` and returns only
+  `{ email_verified_at }`. The session comes from the password or Google, never from the
+  emailed link, so a forwarded or scanned link cannot open the account. The dashboard tab that is
+  waiting calls `/auth/refresh` (on a "Continue" button, or when P33 reports success in the same
+  browser) to get an unrestricted token.
+- **Stale claims.** After verifying, an old access token still says unverified until the next
+  refresh (at most 15 minutes): stale in the safe direction. A later email change that clears
+  verification would leave `true` for up to 15 minutes, the same window accepted for sign-out (Q4).
+- **Dashboard (uiux.md F1, P34).** Signup → P34 "Verify your email" (address shown, Resend
+  button, sign out). Any `VF_EMAIL_NOT_VERIFIED` response, or a sign-in whose user has
+  `email_verified_at: null`, shows P34 again. After verifying → Create workspace (P04).
+
 ## 4. Data flows (the security-relevant ones)
 
 **Sign in.** `findUserIdByEmail` (SECURITY DEFINER). If null: `verifyDummy`, then
@@ -481,7 +524,16 @@ Use cases (each with its ports, fakes and failing tests first, via `/new-use-cas
 14. **identity: SignOut** [HRZ*].
 15. **identity: VerifyEmail** [HRZ*].
 16. **identity: ResendVerificationEmail** [HRZ*].
-17. **identity: AuthenticateAccessToken** [HRZ*]. Port: `AccessTokenVerifier`.
+16a. **errors: `VF_EMAIL_NOT_VERIFIED`** (403, not retryable) in `catalog.yaml`, with the catalog
+    test (§3.10).
+16b. **identity: `email_verified` claim** [HRZ*]. `AccessTokenSigner` claims, `IssueSession`
+    input, `RefreshSession` reads the user, callers of `IssueSession` pass it; tests first
+    (amends steps 10–13).
+17. **identity: AuthenticateAccessToken** [HRZ*]. Port: `AccessTokenVerifier`. Returns
+    `emailVerified`.
+17a. **shared: `@AllowUnverified()` and the verified check** [HRZ: `shared/interface/http`].
+    `Principal.emailVerified`, the check in `AuthenticationGuard`, the two route-policy refusals
+    in §3.10, deny-all authenticators unchanged; guard tests first.
 18. **identity: AuthorizeWorkspaceAction** [HRZ*]. Port: `MembershipRepository`.
 19. **identity: StartGoogleSignIn** [HRZ*]. Ports: `GoogleIdentity`, `PkceGenerator`,
     `OAuthStateSealer`.
@@ -534,6 +586,8 @@ Wiring
 | Brute force or replay a verification link | 256-bit token, hashed, single use, 24-hour expiry, a newer token marks older ones used, 3 per hour |
 | Leak tokens or passwords into logs | The foundation's redacting logger and route-pattern-only request log (the callback query holds `code`); tokens only in POST bodies and cookies; `PlainPassword` prints as `[redacted]` |
 | Huge password to burn CPU in Argon2 (DoS) | Maximum length checked by the schema before hashing (Q10); the foundation body limit |
+| Use the product with an email you do not own (sign up with someone else's address) | Restricted session until verified (§3.10): every authenticated route except resend and `/me` answers `VF_EMAIL_NOT_VERIFIED`, deny by default, so a new route cannot forget the check |
+| Turn the emailed verify link into a login (forwarded mail, a link scanner) | Verify never issues a session; only the password or Google does (§3.10) |
 | Mass assignment (`email_verified_at` in the signup body) | The foundation pipe forbids unknown fields; use case inputs list fields one by one |
 | Read another user's tokens through a bug in a query | `app.user_id` RLS on every identity table, `FORCE ROW LEVEL SECURITY`, the app login does not own the tables (foundation startup check); SECURITY DEFINER functions return only a user ID |
 | Act in a workspace you are not a member of | Membership looked up on every request; missing membership → `VF_FORBIDDEN` (api.md: "403 `VF_FORBIDDEN` not a member") |
@@ -632,6 +686,21 @@ VerifyEmail
 2. `fails for a password_reset token`
 3. `sets email_verified_at and marks the token used`
 4. `a second use of the same link fails`
+5. `an already verified user with a valid unused token gets success, the token is used and the first verification time is kept` (Q13)
+6. `issues no session` (§3.10)
+
+Email verified claim (step 16b)
+1. `signup signs an access token with emailVerified false`
+2. `sign-in signs emailVerified from the user (false for an unverified user, true for a verified one)`
+3. `refresh after verifying signs emailVerified true for the same family`
+
+Verification gate (step 17a, guard tests)
+1. `an unverified principal gets 403 VF_EMAIL_NOT_VERIFIED on an unmarked route`
+2. `a principal whose emailVerified is missing or not exactly true is treated as unverified`
+3. `an unverified principal passes on an @AllowUnverified route`
+4. `a verified principal passes on an unmarked route`
+5. `startup refuses a route marked both @Public and @AllowUnverified`
+6. `startup refuses a route marked both @AllowUnverified and @RequireWorkspaceAction`
 
 ResendVerificationEmail
 1. `fails with VF_ALREADY_VERIFIED for a verified user`
@@ -687,6 +756,8 @@ CompleteGoogleSignIn
 9. `resend without a bearer token returns 401 VF_UNAUTHENTICATED`
 10. `log scan: after a full signup, login, refresh, verify and Google flow, no captured log line contains the password, any token, the OAuth code or a cookie value`
 11. `happy path: signup → verify → login → refresh → logout`
+12. `after signup, a fixture route without @AllowUnverified returns 403 VF_EMAIL_NOT_VERIFIED; resend works`
+13. `after verifying, refresh gives a token that passes the same fixture route, with no new sign-in`
 
 ## 9. New dependencies (each needs approval)
 
@@ -723,6 +794,10 @@ This spec adds:
 - Missing membership → 403 `VF_FORBIDDEN` (api.md Members row), not 404.
 - `email_outbox.workspace_id` is created without its FK until `workspaces` exists.
 - Verify email needs no sign-in (the link may be opened on another device); resend needs one.
+- Decided 8 Dec 2026: no entry before email verification (§3.10). Signup and sign-in give a
+  restricted session; `@AllowUnverified()` marks the few routes it reaches; verify never signs
+  in; the access token carries `email_verified`. Replaces the uiux.md banner and api.md's
+  "unverified users can sign in but cannot create agent keys"; both docs updated.
 
 ## 12. Open questions
 
@@ -792,7 +867,9 @@ database logins) are in `s4-foundation.md` §11.
     enumeration trade-off is accepted (§6).** **Signup response.** Does signup sign the user in (201 with access token and refresh cookie)?
     Flow F1 goes straight to Create workspace, so recommended yes. The documented 409 on an
     existing email confirms that an account exists, while forgot-password hides it. Keep the 409?
-13. **Resend and verify.** Resend requires sign-in (recommended; otherwise its 409 also reveals
+13. **Decided (8 Dec 2026): resend requires sign-in (`@AllowUnverified()`, §3.10); an already
+    verified user with a valid unused token gets 200, the token is used and the first time is
+    kept.** **Resend and verify.** Resend requires sign-in (recommended; otherwise its 409 also reveals
     accounts)? Verifying an already verified user with a valid unused token: 200 (recommended)?
 14. **Wire shapes and ID format.** The bodies live in Postman, not `docs/plan/`. Confirm §3.6 or
     export the Postman examples. Public user IDs: `usr_` + which form of the UUID (api.md shows

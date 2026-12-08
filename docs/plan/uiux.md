@@ -62,10 +62,11 @@ Each row is one Figma frame set (desktop 1440, plus its states). Routes are the 
 | P31 | Forgot password | `/forgot-password` | Ask for a reset link | Enter email; same "check your inbox" message whether or not the account exists | Forgot password | MVP |
 | P32 | Reset password | `/reset-password?token=…` | Set a new password from the email link | New password twice; expired-link state with "send a new link" | Reset password | MVP |
 | P33 | Verify email | `/verify-email?token=…` | Confirm the email address | Auto-verifies on open; expired-link state with resend | Verify email, Resend verification email | MVP |
+| P34 | Verify your email | `/verify` | Wait for the email to be confirmed; the only page an unverified user can reach | Shows the address; Resend; Continue (refreshes the session once verified); sign out | Resend verification email, Refresh session, Sign out | MVP |
 | P03 | Accept invite | `/invite/:token` | Join a teammate's workspace | Accept, sign in or sign up first | Accept invite | MVP |
 | P04 | Create workspace | `/new` | First workspace after sign-up | Name, slug, time zone | Create workspace | MVP |
 | P05 | Get started | `/w/:ws/get-started` | Guided setup to the first protected call | 4 steps: add upstream, label tools, create agent and key, connect; progress is worked out from existing data | Upstreams, Tools, Agents, Keys, Live feed | MVP |
-| P06 | Home | `/w/:ws` | Health of the workspace at a glance | Open pending approvals, open alerts, jump to blocked calls; banner if email not verified | Calls over time, Costs, List approvals, List alerts | MVP |
+| P06 | Home | `/w/:ws` | Health of the workspace at a glance | Open pending approvals, open alerts, jump to blocked calls | Calls over time, Costs, List approvals, List alerts | MVP |
 | P07 | Activity | `/w/:ws/activity` | Live feed of every agent call | Filter by agent, tool, outcome; open a call | Live call feed, List audit events | MVP |
 | P08 | Call detail | `/w/:ws/activity/:requestId` | Why one call was allowed, blocked or held | See matched rules, redacted arguments, approval, audit trail | Get everything about one call | MVP |
 | P09 | Approvals | `/w/:ws/approvals` | Inbox of calls waiting for a person | Approve, reject, filter by status | List approvals, Decide approval | MVP |
@@ -129,7 +130,7 @@ Seven flows cover every module. Each one is a Figma prototype: the frames named 
 
 Goal: under 10 minutes, no docs needed.
 
-1. Sign up with email or Google \[P02\] → Create workspace \[P04\] → land on Get started \[P05\]. Email sign-ups get a verify link \[X03 → P33\]; until verified, a banner shows and creating a key is blocked.
+1. Sign up with email or Google \[P02\] → Create workspace \[P04\] → land on Get started \[P05\]. Email sign-ups first get a verify link \[X03 → P33\] and wait on Verify your email \[P34\]; nothing else opens until the email is verified, and signing in again before then returns to P34. Google sign-ups are already verified (changed 8 Dec 2026, replaces the unverified banner).
 2. Step 1, add upstream: pick MCP server or LLM provider, paste URL and credential, **Test connection**. Failure shows `VF_UPSTREAM_UNREACHABLE` inline with a retry.
 3. Step 2, label tools: tools sync automatically; Vetoflux suggests labels (from `ScanToolDefinition`); the admin confirms them in one table.
 4. Step 3, create agent: name, environment, daily budget → Key created \[O02\], shown once, with copy button.
@@ -534,7 +535,7 @@ Designs, API, database and module plan were checked against each other module by
 ### Gaps closed (20 Nov 2026)
 
 - System pages E01 Not found, E02 No access (shown as the viewer Meera) and E03 Something went wrong (with a request ID to copy).
-- 3.0 Get started with the unverified-email banner from F1: setup continues, key creation waits for the confirmation.
+- 3.0 Get started with the unverified-email banner from F1: setup continues, key creation waits for the confirmation. (Superseded 8 Dec 2026: no banner; unverified users see only P34.)
 - Expired-link states for P32 (1.12), P33 (1.13) and P03 (1.14).
 - 11.2b Policy editor with a validate warning (a route with no group, and a one-click fix).
 - Page 16 · Prototype A–Z: flows F1–F7 as clickable copies of the real frames, one row per flow, each with its own starting point. Figma cannot link across pages, so this page is the end-to-end demo; the module pages keep their own local prototypes.
