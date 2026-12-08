@@ -14,6 +14,7 @@ export default tseslint.config(
       "**/.venv/**",
       "packages/*/gen/**",
       "packages/errors/src/generated/**",
+      "apps/control-plane/src/generated/**",
     ],
   },
   js.configs.recommended,

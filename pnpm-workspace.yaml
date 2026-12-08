@@ -8,6 +8,11 @@ allowBuilds:
   cpu-features: false
   protobufjs: false
   ssh2: false
+  # Prisma (spec s4-foundation step 12): prisma's preinstall only checks the Node version;
+  # @prisma/engines' postinstall downloads the schema engine, which the CLI also fetches on
+  # first use.
+  "@prisma/engines": false
+  prisma: false
 
 # Supply-chain guards (review finding #26, semgrep):
 # Wait 2 days (in minutes) before installing a newly published version; most malicious

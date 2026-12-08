@@ -38,7 +38,7 @@ a step depends on before starting that step.
 - [x] 10. shared: `@RequireWorkspaceAction`, `WorkspaceAccessGuard`, startup route-policy check [HRZ*]
 - [x] 11. shared: `newUuidV7()`, request ID, request logging and security header hooks (F5, F8, F19)
 - [x] 12a. `packages/testkit` Postgres helper (F15): spec testkit-postgres, PR #6
-- [ ] 12. shared: `prisma/schema/main.prisma`, Prisma client and module, `withUser`/`withWorkspace`,
+- [x] 12. shared: `prisma/schema/main.prisma`, Prisma client and module, `withUser`/`withWorkspace`,
       database-role check [DEP] (F11, F15, F21)
 - [x] 13. health: `CheckReadiness` use case, `DependencyProbe` port, fake, unit tests
 - [ ] 14. health: Prisma probe and `HealthController` (`/healthz`, `/readyz`) (F9, F10)
@@ -98,7 +98,9 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: steps 12 → 14 → 15 in order (testkit is done, PR #6).
+- Next: steps 14 → 15 in order (testkit is done, PR #6).
+- Add `S4_MIGRATOR_PASSWORD` and `S4_APP_PASSWORD` to `.env.example` and your `.env`; compose now
+  requires them (init/02-s4-logins.sh). A fresh data volume is needed for the script to run.
 - Step 15 decisions are in the spec: no `disableRequestLogging` (`logger: false` covers it),
   `@fastify/cors` 11.4.3 and `@fastify/cookie` 11.1.5 approved, F18 as recommended.
 - Read the morning journal in docs/learning/ before starting.

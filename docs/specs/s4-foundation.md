@@ -711,6 +711,13 @@ F16. **Dependencies.** Approve §9 one by one, including the Prisma major (7 nee
      `@fastify/cors` 11.4.3 and `@fastify/cookie` 11.1.5, pinned (7 Dec 2026, step 15).
      Testcontainers moved to `packages/testkit` (spec testkit-postgres); control-plane gets only
      `@vetoflux/testkit` as a devDependency.
+     **Changed 8 Dec 2026: Prisma 7.9.1, not 7.10.1.** pnpm's `trustPolicy: no-downgrade` refused
+     the `prisma` CLI 7.10.0/7.10.1 (published by a token, no provenance, empty `gitHead`), while
+     7.9.1 of `prisma`, `@prisma/client` and `@prisma/adapter-pg` all have GitHub Actions SLSA
+     provenance; the CLI and client must match. Install scripts of `prisma` (Node version check)
+     and `@prisma/engines` (engine download) are denied; the CLI fetches the schema engine on
+     first use. The generated client goes to `src/generated/prisma` (git-ignored, built by
+     `turbo run generate`).
 F17. **Decided (7 Dec 2026): as recommended.** **Extra redact paths.** The S4 list in §4.10 through `extraRedactPaths` (recommended), or add
      them to `packages/logger` for every service?
 F18. **Decided (7 Dec 2026): as recommended.** **Test builders for the app.** `test/builders/test-app.builder.ts` and `config.builder.ts`
