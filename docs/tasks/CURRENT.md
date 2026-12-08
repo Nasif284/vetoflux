@@ -76,6 +76,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 17a. shared: `@AllowUnverified()` and the verified check in `AuthenticationGuard` [HRZ]
 - [x] 18. AuthorizeWorkspaceAction [HRZ*]
 - [x] 19. StartGoogleSignIn [HRZ*] (Q9)
+- [x] 19a. errors: `VF_OAUTH_EMAIL_UNVERIFIED` (400) (Q8)
 - [ ] 20. CompleteGoogleSignIn [HRZ*] (Q8)
 
 Outbound adapters
@@ -102,7 +103,11 @@ Wiring
 
 Notes for the next session:
 - Next: step 20 [HRZ*] (`CompleteGoogleSignIn`, ports `ExternalLoginRepository`,
-  `SecretComparer`; adds `exchangeCode` to `GoogleIdentity`). Q8 is decided. Q4 matters at step 27.
+  `SecretComparer`; adds `exchangeCode` to `GoogleIdentity`). Q4 matters at step 27.
+- Q8 rest decided 8 Dec: a rejected code or ID token → `VF_OAUTH_STATE_INVALID`; Google's email
+  not verified → new `VF_OAUTH_EMAIL_UNVERIFIED` (400, step 19a, api.md updated); Google sign-in
+  works on a locked account and clears the lock; a bad `name` falls back to the email local part.
+  Still open: callback error format (step 32) and Google timeout (step 28).
 - Q9 decided 8 Dec: state cookie sealed with AES-256-GCM, SameSite=Lax, HttpOnly, Secure,
   10 minutes, Path=/api/v1/auth/google, cleared on every callback (spec §12).
 - Step 19: `StartGoogleSignIn.execute({ returnTo })` → `{ authorizationUrl, sealedState,

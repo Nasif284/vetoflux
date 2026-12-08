@@ -213,7 +213,7 @@ Paths below are relative to `/api/v1`; `{ws}` is the workspace ID (`ws_…`). Ev
 | Auth | Sign up | `POST /auth/signup` | 201 account created, verification email sent (password at least 12 characters) | 409 `VF_CONFLICT` email already registered |
 | Auth | Sign in | `POST /auth/login` | 200 access token + refresh cookie | 401 `VF_INVALID_CREDENTIALS` |
 | Auth | Start Google sign-in | `GET /auth/google/start?return_to=…` | 302 to Google, state in a signed cookie | 400 `VF_VALIDATION_FAILED` bad return path |
-| Auth | Google sign-in callback | `GET /auth/google/callback` | 302 to the app, refresh cookie set | 400 `VF_OAUTH_STATE_INVALID` |
+| Auth | Google sign-in callback | `GET /auth/google/callback` | 302 to the app, refresh cookie set | 400 `VF_OAUTH_STATE_INVALID`; 400 `VF_OAUTH_EMAIL_UNVERIFIED` Google has not verified the email (added 8 Dec 2026, spec s4-sign-in Q8) |
 | Auth | Refresh session | `POST /auth/refresh` | 200 new access token | 401 `VF_REFRESH_REUSED` (whole token family revoked) |
 | Auth | Sign out | `POST /auth/logout` | 204 | 401 `VF_UNAUTHENTICATED` |
 | Auth | Forgot password | `POST /auth/password/forgot` | 202 always, reset link valid 30 minutes | 429 `VF_RATE_LIMITED` (3 per hour) |
