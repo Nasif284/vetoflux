@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 16a (errors: `VF_EMAIL_NOT_VERIFIED`), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 16b (identity: `email_verified` claim), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -70,7 +70,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 14. SignOut [HRZ*]
 - [x] 15. VerifyEmail [HRZ*] (Q13)
 - [x] 16. ResendVerificationEmail [HRZ*]
-- [ ] 16a. errors: `VF_EMAIL_NOT_VERIFIED` (403) (spec §3.10)
+- [x] 16a. errors: `VF_EMAIL_NOT_VERIFIED` (403) (spec §3.10)
 - [ ] 16b. `email_verified` claim through IssueSession and RefreshSession [HRZ*] (amends 10–13)
 - [ ] 17. AuthenticateAccessToken [HRZ*] (Q4), returns `emailVerified`
 - [ ] 17a. shared: `@AllowUnverified()` and the verified check in `AuthenticationGuard` [HRZ]
@@ -101,7 +101,10 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 16a (`VF_EMAIL_NOT_VERIFIED`, 403, in the catalog).
+- Next: step 16b [HRZ*] (`email_verified` claim through IssueSession and RefreshSession; read
+  spec §3.10 first). Step 16a done: `VF_EMAIL_NOT_VERIFIED` (403, not retryable) in the catalog.
+- Open from step 16: add a concurrent-resend integration test (two resends at 2 tokens → one
+  success, one `VF_RATE_LIMITED`) to spec §8 for step 24? Not added yet; asked 8 Dec.
 - Step 16: resend locks the user row (`UserRepository.findByIdForUpdate`, added to spec §3.2) so
   concurrent resends cannot both pass the count. The signup token counts toward 3 per hour
   (window `created_at >= now - 1h`), so 2 resends fit in the first hour (please confirm). Order:
