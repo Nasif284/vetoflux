@@ -228,7 +228,7 @@ Use cases (`application/use-cases/`), one line each. Each has a `.test.ts` besid
 | File | Class | What it does |
 |---|---|---|
 | `issue-session.use-case.ts` | `IssueSession` | Starts a new token family: a refresh token and its row, plus a signed access token. Called only by the three sign-in use cases, never by a controller |
-| `sign-up-with-password.use-case.ts` | `SignUpWithPassword` | Validates input, hashes the password, inserts the user, an `email_verify` action token and an `email_outbox` row in one transaction; `VF_CONFLICT` on a taken email; then `IssueSession` if Q12 says signup signs the user in |
+| `sign-up-with-password.use-case.ts` | `SignUpWithPassword` | Validates input, hashes the password, inserts the user, an `email_verify` action token and an `email_outbox` row in one transaction; `VF_CONFLICT` on a taken email; then `IssueSession` in the same transaction (Q12) |
 | `sign-in-with-password.use-case.ts` | `SignInWithPassword` | Looks up by email, checks the lock, verifies the password (a dummy verify when the user is missing or Google-only), updates counters, rehashes if needed, then `IssueSession` |
 | `refresh-session.use-case.ts` | `RefreshSession` | Hashes the cookie token, locks its row, then either rotates (new row, `replaced_by_id` on the old one, new access token) or, on reuse, revokes the whole family and fails with `VF_REFRESH_REUSED` |
 | `sign-out.use-case.ts` | `SignOut` | Revokes the family of the presented refresh token |
@@ -341,7 +341,7 @@ Origin check: refresh and logout reject a request whose `Origin` is not `DASHBOA
 ### 3.6 Proposed wire shapes (to confirm in Q14)
 - `POST /auth/signup` body `{ email, password, display_name }` → 201
   `{ user: { id, email, display_name, email_verified_at }, access_token, token_type: "Bearer", expires_in }`
-  plus the refresh cookie (if Q12 = sign in on signup).
+  plus the refresh cookie (Q12 decided: signup signs in).
 - `POST /auth/login` body `{ email, password }` → 200 `{ access_token, token_type, expires_in }`
   plus the refresh cookie.
 - `POST /auth/refresh` (no body; cookie) → 200 the same shape plus a new cookie.
@@ -772,7 +772,9 @@ database logins) are in `s4-foundation.md` §11.
     While locked, the same `VF_INVALID_CREDENTIALS` (recommended, no enumeration) or a separate
     code? Any app-level per-IP or per-email limit on login and signup now (api.md lists per-user
     limits as open), or the WAF only for v1?
-12. **Signup response.** Does signup sign the user in (201 with access token and refresh cookie)?
+12. **Decided (8 Dec 2026): signup signs the user in (201 with the access token in the body and
+    the refresh cookie, as §3.6); the 409 `VF_CONFLICT` on a taken email stays, and its
+    enumeration trade-off is accepted (§6).** **Signup response.** Does signup sign the user in (201 with access token and refresh cookie)?
     Flow F1 goes straight to Create workspace, so recommended yes. The documented 409 on an
     existing email confirms that an account exists, while forgot-password hides it. Keep the 409?
 13. **Resend and verify.** Resend requires sign-in (recommended; otherwise its 409 also reveals

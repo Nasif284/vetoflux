@@ -3,18 +3,32 @@ import type {
   IdentityRepositories,
   IdentityTransaction,
 } from "../../../../src/modules/identity/application/ports/services/identity-transaction.port.ts";
+import { InMemoryActionTokenRepository } from "../repositories/in-memory-action-token.repository.ts";
+import { InMemoryEmailOutboxRepository } from "../repositories/in-memory-email-outbox.repository.ts";
 import { InMemoryRefreshTokenRepository } from "../repositories/in-memory-refresh-token.repository.ts";
+import { InMemoryUserRepository } from "../repositories/in-memory-user.repository.ts";
 import type { InMemoryIdentityStore } from "../repositories/in-memory-identity-store.ts";
 
 // Restores the store when `work` rejects, so a test can prove that nothing was written.
 export class InMemoryIdentityTransaction implements IdentityTransaction {
   readonly usersSeen: UserId[] = [];
   readonly #store: InMemoryIdentityStore;
-  readonly #repositories: IdentityRepositories;
+  // Public, so a test can make one repository fail (for example `emailOutbox.failWith`).
+  readonly repositories: {
+    users: InMemoryUserRepository;
+    refreshTokens: InMemoryRefreshTokenRepository;
+    actionTokens: InMemoryActionTokenRepository;
+    emailOutbox: InMemoryEmailOutboxRepository;
+  };
 
   constructor(store: InMemoryIdentityStore) {
     this.#store = store;
-    this.#repositories = { refreshTokens: new InMemoryRefreshTokenRepository(store) };
+    this.repositories = {
+      users: new InMemoryUserRepository(store),
+      refreshTokens: new InMemoryRefreshTokenRepository(store),
+      actionTokens: new InMemoryActionTokenRepository(store),
+      emailOutbox: new InMemoryEmailOutboxRepository(store),
+    };
   }
 
   async asUser<T>(
@@ -24,7 +38,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     this.usersSeen.push(userId);
     const before = this.#store.snapshot();
     try {
-      return await work(this.#repositories);
+      return await work(this.repositories);
     } catch (error) {
       this.#store.restore(before);
       throw error;

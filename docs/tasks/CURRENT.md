@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 11 (identity: `SignUpWithPassword` use case), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 12 (identity: `SignInWithPassword` use case), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -64,7 +64,7 @@ Domain
 
 Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 10. IssueSession [HRZ*]
-- [ ] 11. SignUpWithPassword [HRZ*] (Q12)
+- [x] 11. SignUpWithPassword [HRZ*] (Q12)
 - [ ] 12. SignInWithPassword [HRZ*]
 - [ ] 13. RefreshSession [HRZ*]
 - [ ] 14. SignOut [HRZ*]
@@ -98,7 +98,14 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 11 [HRZ*] (`SignUpWithPassword`, via /new-use-case). Q12 needed.
+- Next: sign-in part 2, step 12 [HRZ*] (`SignInWithPassword`, via /new-use-case). Q11's locked
+  code and its enumeration trade-off must be settled first (new catalog code).
+- Q12 decided 8 Dec: signup signs in (access token in the body + refresh cookie), 409 kept.
+- Step 11: the new user's security stamp comes from `IdGenerator.newId()` (please confirm; the
+  spec does not say). The email check runs before hashing, so a 409 is faster than a signup;
+  the 409 already reveals the account, so timing adds nothing. `UserRepository.add` must map
+  the unique-email violation to `VF_CONFLICT` (step 22). The verification token is made before
+  `IssueSession`, so it is the factory's first token in tests.
 - Step 10: `IssueSession` takes the caller's `repositories` (no transaction of its own; spec §3.2
   updated, please confirm). Ports hold only the methods used so far; later steps add to them.
   The in-memory store's rollback undoes inserts only; a fake `save` must store a new entity.

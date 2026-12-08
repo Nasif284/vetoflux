@@ -1,9 +1,15 @@
 import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { ActionTokenRepository } from "../repositories/action-token.repository.port.ts";
+import type { EmailOutboxRepository } from "../repositories/email-outbox.repository.port.ts";
 import type { RefreshTokenRepository } from "../repositories/refresh-token.repository.port.ts";
+import type { UserRepository } from "../repositories/user.repository.port.ts";
 
 /** The repositories bound to one open transaction. Valid only inside the `work` callback. */
 export interface IdentityRepositories {
+  users: UserRepository;
   refreshTokens: RefreshTokenRepository;
+  actionTokens: ActionTokenRepository;
+  emailOutbox: EmailOutboxRepository;
 }
 
 export interface IdentityTransaction {
