@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 25 (Prisma external logins and identity transaction), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 26 (crypto adapters), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -84,7 +84,7 @@ Outbound adapters
 - [x] 22. Prisma user and lookup repositories [HRZ*]
 - [x] 23. Prisma refresh-token repository (row lock, concurrent-refresh test) [HRZ*]
 - [x] 24. Prisma action-token and email-outbox repositories [HRZ*] (Q15)
-- [ ] 25. Prisma external logins and identity transaction [HRZ*]
+- [x] 25. Prisma external logins and identity transaction [HRZ*]
 - [ ] 26. crypto adapters [HRZ*]
 - [ ] 27. jose access tokens [HRZ*][DEP]
 - [ ] 28. openid-client Google adapter [HRZ*][DEP] (Q18)
@@ -102,9 +102,18 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 25 (Prisma external logins and identity transaction). Write the new spec §8
-  integration test 9 there (two concurrent resends → one success, one `VF_RATE_LIMITED`, through
-  the real use case and transaction adapter; decided 8 Dec). Q4 matters at step 27.
+- Next: step 26 (crypto adapters). Q4 matters at step 27.
+- Step 25 [HRZ: migrations] needs your review. Decided 8 Dec: one external login per provider
+  for each user, enforced by a new migration `20261208010000_identity_one_login_per_provider`
+  (unique `(user_id, provider)` replaces `ix_user_external_logins__user_id`; plan doc and spec
+  §2.3 updated; the step 21 migration is unchanged). `PrismaExternalLoginRepository(tx)` maps
+  both unique indexes to `VF_CONFLICT` (no `cause`: the driver text can hold the Google subject).
+  `PrismaIdentityTransaction(prisma, { emailPayloadKey, newId })` wraps the foundation's
+  `withUser` and builds the five repositories on that transaction. Spec §8 integration 9 (two
+  concurrent resends → one success, one `VF_RATE_LIMITED`) runs the real use case over it, with
+  the clock, id and token fakes (their real adapters come at steps 26 and 29). A wrong-length
+  payload key fails every transaction (outbox repository constructor); step 34's config schema
+  must check the length at startup.
 - Step 24: Q15 decided 8 Dec (local key; spec §12). `PrismaActionTokenRepository(tx)`: lock on the
   hash then read; `save` writes `used_at` only (0 rows → plain Error); `markOpenTokensUsed`
   touches unused rows only; `countCreatedSince` counts `created_at >= since`, used or not.
