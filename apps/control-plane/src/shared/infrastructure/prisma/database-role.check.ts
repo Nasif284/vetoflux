@@ -13,13 +13,18 @@ interface RoleRow {
 
 /**
  * Refuses to start unless the login is subject to row-level security: not a superuser, no
- * BYPASSRLS and owner of no table in `public` (owners bypass RLS). See s4-foundation §4.11.
+ * BYPASSRLS, and no rights of any table owner (owners bypass RLS). See s4-foundation §4.11.
  */
 export async function checkDatabaseRole(prisma: PrismaClient): Promise<void> {
   const rows = await prisma.$queryRaw<RoleRow[]>`
     SELECT r.rolsuper, r.rolbypassrls,
-           (SELECT count(*) FROM pg_tables t
-             WHERE t.schemaname = 'public' AND t.tableowner = current_user) AS owned_tables
+           (SELECT count(*) FROM pg_class c
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE c.relkind IN ('r', 'p')
+               AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+               AND n.nspname NOT LIKE 'pg_toast%'
+               -- Security: a member of the owning role counts as an owner, so it skips RLS too.
+               AND pg_has_role(current_user, c.relowner, 'USAGE')) AS owned_tables
       FROM pg_roles r
      WHERE r.rolname = current_user`;
   const role = rows[0];
@@ -29,7 +34,7 @@ export async function checkDatabaseRole(prisma: PrismaClient): Promise<void> {
   const problems: string[] = [];
   if (role.rolsuper) problems.push("the login is a superuser");
   if (role.rolbypassrls) problems.push("the login has BYPASSRLS");
-  if (role.owned_tables > 0n) problems.push("the login owns tables in public");
+  if (role.owned_tables > 0n) problems.push("the login owns tables or has a table owner's rights");
   if (problems.length > 0) {
     // Security: names the reason only; never the URL or password.
     throw new DatabaseRoleError(`Database role check failed: ${problems.join("; ")}`);

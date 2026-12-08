@@ -23,8 +23,8 @@ interface KnownError {
   details: readonly ErrorDetail[] | undefined;
 }
 
-// Security: Fastify's own messages name headers and internals, so each parser error gets a
-// fixed message of ours. Only these codes are mapped; any other `statusCode` is not trusted.
+// Security: Fastify's own messages name headers, paths and internals, so each parser or router
+// error gets a fixed message of ours. Only these codes are mapped; any other `statusCode` is not trusted.
 const FASTIFY_PARSER_ERRORS: Readonly<Record<string, { code: ErrorCode; message: string }>> = {
   FST_ERR_CTP_BODY_TOO_LARGE: {
     code: "VF_PAYLOAD_TOO_LARGE",
@@ -43,6 +43,9 @@ const FASTIFY_PARSER_ERRORS: Readonly<Record<string, { code: ErrorCode; message:
     code: "VF_VALIDATION_FAILED",
     message: "Only application/json bodies are accepted",
   },
+  FST_ERR_BAD_URL: { code: "VF_VALIDATION_FAILED", message: "Malformed URL" },
+  // Path parameters are IDs; one this long names nothing that exists.
+  FST_ERR_MAX_PARAM_LENGTH: { code: "VF_NOT_FOUND", message: "Not found" },
 };
 
 /** The single mapping from any thrown value to an HTTP status and the api.md error body. */

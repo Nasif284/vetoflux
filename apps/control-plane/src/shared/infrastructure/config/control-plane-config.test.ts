@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 import { ConfigError, type Env } from "@vetoflux/config";
 import { describe, expect, it } from "vitest";
-import { loadControlPlaneConfig } from "./control-plane-config.ts";
+import { loadControlPlaneConfig, trustedProxies } from "./control-plane-config.ts";
 
 const DATABASE_URL = "postgres://s4_app:pw-not-real@localhost:5432/vf_control";
 
@@ -11,7 +11,7 @@ function validEnv(overrides: Record<string, string | undefined> = {}): Env {
     PORT: "3000",
     DATABASE_URL,
     DASHBOARD_ORIGIN: "http://localhost:5173",
-    TRUST_PROXY_HOPS: "0",
+    TRUSTED_PROXY_CIDRS: "none",
     ...overrides,
   };
   return Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
@@ -77,17 +77,42 @@ describe("loadControlPlaneConfig", () => {
     expect(error.message).not.toContain("app.example.com");
   });
 
-  it("TRUST_PROXY_HOPS above 5 is refused", () => {
-    const error = loadError(validEnv({ TRUST_PROXY_HOPS: "6" }));
+  it("TRUSTED_PROXY_CIDRS has no default", () => {
+    const error = loadError(validEnv({ TRUSTED_PROXY_CIDRS: undefined }));
 
-    expect(problemVariables(error)).toContain("TRUST_PROXY_HOPS");
-    expect(loadControlPlaneConfig(validEnv({ TRUST_PROXY_HOPS: "5" })).TRUST_PROXY_HOPS).toBe(5);
+    expect(problemVariables(error)).toContain("TRUSTED_PROXY_CIDRS");
   });
 
-  it("TRUST_PROXY_HOPS has no default", () => {
-    const error = loadError(validEnv({ TRUST_PROXY_HOPS: undefined }));
+  it.each(["10.0.0.0/33", "not-an-ip", "10.0.0.0/8,", "10.0.0.0/x", "::1/129", ""])(
+    "TRUSTED_PROXY_CIDRS refuses %j",
+    (value) => {
+      const error = loadError(validEnv({ TRUSTED_PROXY_CIDRS: value }));
 
-    expect(problemVariables(error)).toContain("TRUST_PROXY_HOPS");
+      expect(problemVariables(error)).toContain("TRUSTED_PROXY_CIDRS");
+    },
+  );
+
+  it.each(["0.0.0.0/0", "::/0", "10.0.0.0/8,0.0.0.0/0"])(
+    "TRUSTED_PROXY_CIDRS refuses %j, which would trust every peer",
+    (value) => {
+      const error = loadError(validEnv({ TRUSTED_PROXY_CIDRS: value }));
+
+      expect(problemVariables(error)).toContain("TRUSTED_PROXY_CIDRS");
+    },
+  );
+
+  it("TRUSTED_PROXY_CIDRS none trusts no proxy", () => {
+    const config = loadControlPlaneConfig(validEnv({ TRUSTED_PROXY_CIDRS: "none" }));
+
+    expect(trustedProxies(config)).toEqual([]);
+  });
+
+  it("TRUSTED_PROXY_CIDRS accepts addresses and CIDRs, comma separated", () => {
+    const config = loadControlPlaneConfig(
+      validEnv({ TRUSTED_PROXY_CIDRS: "10.0.0.0/16, 10.1.2.3,fd00::/8" }),
+    );
+
+    expect(trustedProxies(config)).toEqual(["10.0.0.0/16", "10.1.2.3", "fd00::/8"]);
   });
 
   it.each(["HOST", "PORT"])("%s has no default", (name) => {

@@ -1,9 +1,14 @@
-import { ValidationPipe, type ValidationError } from "@nestjs/common";
+import { type Type, ValidationPipe, type ValidationError } from "@nestjs/common";
 import { DomainError, type ErrorDetail } from "@vetoflux/errors";
 
-/** The global pipe: every request DTO is validated, and anything not declared is refused. */
-export function createValidationPipe(): ValidationPipe {
+/**
+ * Validates a request DTO and refuses anything not declared. `expectedType` names the DTO
+ * class: without emitDecoratorMetadata Nest cannot see it, and the pipe would let the raw value
+ * through. Routes use `@ValidBody(Dto)` / `@ValidQuery(Dto)`, which pass it.
+ */
+export function createValidationPipe(options: { expectedType?: Type } = {}): ValidationPipe {
   return new ValidationPipe({
+    expectedType: options.expectedType,
     // Security: undeclared fields are refused, not silently dropped, so a client sending
     // `isAdmin` or `workspaceId` finds out at once instead of us ever reading it by mistake.
     whitelist: true,

@@ -234,6 +234,26 @@ describe("toErrorResponse: Fastify content-parser errors", () => {
   });
 });
 
+describe("toErrorResponse: Fastify router errors", () => {
+  it("a malformed URL maps to 400 VF_VALIDATION_FAILED without echoing the path", () => {
+    const result = toErrorResponse(fastifyError("FST_ERR_BAD_URL", 400), REQUEST_ID);
+
+    expect(result.status).toBe(400);
+    expect(result.unexpected).toBe(false);
+    expect(result.body.code).toBe("VF_VALIDATION_FAILED");
+    expect(result.body.message).not.toContain("fastify");
+  });
+
+  it("an over-long path parameter maps to 404 VF_NOT_FOUND", () => {
+    const result = toErrorResponse(fastifyError("FST_ERR_MAX_PARAM_LENGTH", 414), REQUEST_ID);
+
+    expect(result.status).toBe(404);
+    expect(result.unexpected).toBe(false);
+    expect(result.body.code).toBe("VF_NOT_FOUND");
+    expect(result.body.message).not.toContain("fastify");
+  });
+});
+
 describe("toErrorResponse: Nest not found", () => {
   it("NotFoundException maps to 404 VF_NOT_FOUND without echoing its message", () => {
     const result = toErrorResponse(

@@ -10,7 +10,7 @@ const VALID_ENV: Readonly<Record<string, string>> = {
   PORT: "3000",
   DATABASE_URL: "postgresql://s4_app:placeholder@127.0.0.1:5432/vf_control",
   DASHBOARD_ORIGIN: "http://localhost:5173",
-  TRUST_PROXY_HOPS: "0",
+  TRUSTED_PROXY_CIDRS: "none",
   READINESS_TIMEOUT_MS: "500",
 };
 
