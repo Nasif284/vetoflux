@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { ConfigError, field, loadConfig, type Config, type Env } from "@vetoflux/config";
 import { LOG_LEVELS } from "@vetoflux/logger";
 
@@ -7,8 +8,9 @@ export const controlPlaneConfigSchema = {
   LOG_LEVEL: field.enum({ values: LOG_LEVELS, default: "info" }),
   DATABASE_URL: field.secret(),
   DASHBOARD_ORIGIN: field.url({ protocols: ["https:", "http:"] }),
-  // Security: a hop count, never "trust all", so a client cannot fake X-Forwarded-For.
-  TRUST_PROXY_HOPS: field.int({ min: 0, max: 5 }),
+  // Security: the load balancer's addresses, never "trust all", so a client that reaches the
+  // pod directly cannot fake X-Forwarded-For. "none" trusts no proxy (local).
+  TRUSTED_PROXY_CIDRS: field.string(),
   BODY_LIMIT_BYTES: field.int({ min: 1_024, max: 4_194_304, default: 65_536 }),
   REQUEST_TIMEOUT_MS: field.int({ min: 1_000, max: 120_000, default: 30_000 }),
   // Longer than the ALB idle timeout (60 s), so the ALB never reuses a socket Node has closed.
@@ -26,7 +28,47 @@ export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
   const config = loadConfig(controlPlaneConfigSchema, env);
   checkDashboardOrigin(config.DASHBOARD_ORIGIN);
+  parseTrustedProxies(config.TRUSTED_PROXY_CIDRS);
   return config;
+}
+
+/** The proxy addresses and CIDRs to trust for X-Forwarded-*; empty when the setting is "none". */
+export function trustedProxies(config: ControlPlaneConfig): string[] {
+  return parseTrustedProxies(config.TRUSTED_PROXY_CIDRS);
+}
+
+function parseTrustedProxies(value: string): string[] {
+  if (value === "none") {
+    return [];
+  }
+  const entries = value.split(",").map((entry) => entry.trim());
+  for (const entry of entries) {
+    const rule = trustedProxyProblem(entry);
+    if (rule !== undefined) {
+      throw new ConfigError([{ variable: "TRUSTED_PROXY_CIDRS", rule }]);
+    }
+  }
+  return entries;
+}
+
+function trustedProxyProblem(entry: string): string | undefined {
+  const [address = "", prefix, ...rest] = entry.split("/");
+  const family = isIP(address);
+  if (family === 0 || rest.length > 0) {
+    return 'must be "none" or a comma-separated list of IP addresses or CIDRs';
+  }
+  if (prefix === undefined) {
+    return undefined;
+  }
+  const bits = /^\d+$/.test(prefix) ? Number(prefix) : Number.NaN;
+  if (!Number.isInteger(bits) || bits > (family === 4 ? 32 : 128)) {
+    return "has a CIDR with an invalid prefix length";
+  }
+  // Security: a /0 range would trust every peer, which is what this setting exists to prevent.
+  if (bits === 0) {
+    return "must not contain a /0 range";
+  }
+  return undefined;
 }
 
 function checkDashboardOrigin(value: string): void {

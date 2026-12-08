@@ -152,7 +152,7 @@ describe("main.ts as a real process", () => {
       PORT: String(port),
       DATABASE_URL: appUrl,
       DASHBOARD_ORIGIN: "http://localhost:5173",
-      TRUST_PROXY_HOPS: "0",
+      TRUSTED_PROXY_CIDRS: "none",
       SHUTDOWN_GRACE_MS: "5000",
     };
     const merged: Record<string, string | undefined> = { ...defaults, ...overrides };

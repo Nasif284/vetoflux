@@ -14,7 +14,7 @@ describe("ConfigModule", () => {
       PORT: "3000",
       DATABASE_URL: "postgres://s4_app:pw-not-real@localhost:5432/vf_control",
       DASHBOARD_ORIGIN: "http://localhost:5173",
-      TRUST_PROXY_HOPS: "0",
+      TRUSTED_PROXY_CIDRS: "none",
     });
 
     const moduleRef = await Test.createTestingModule({

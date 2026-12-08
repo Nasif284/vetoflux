@@ -75,6 +75,16 @@ describe("createApp", () => {
     expect(live.statusCode).toBe(200);
   });
 
+  it("starts within seconds when the database host drops packets", async () => {
+    const startedAt = Date.now();
+    // 192.0.2.0/24 is TEST-NET-1: nothing answers, so a connect attempt only ends by timeout.
+    const app = await start("postgresql://s4_app:x@192.0.2.1:5432/vf_control");
+
+    expect(Date.now() - startedAt).toBeLessThan(10_000);
+    const ready = await app.inject({ method: "GET", url: "/readyz" });
+    expect(ready.statusCode).toBe(503);
+  }, 30_000);
+
   it("health routes are at the root, not under /api/v1", async () => {
     const app = await start(appUrl);
 

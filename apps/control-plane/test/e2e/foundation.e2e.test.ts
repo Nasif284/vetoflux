@@ -23,6 +23,7 @@ import { FixturesModule } from "./fixtures/fixtures.module.ts";
 import {
   PublicWorkspaceModule,
   UnknownActionModule,
+  UnvalidatedInputModule,
   WorkspaceRouteWithoutActionModule,
 } from "./fixtures/policy-violation.modules.ts";
 
@@ -211,6 +212,61 @@ describe("foundation e2e", () => {
       });
 
       expectApiError(response, { status: 400, code: "VF_VALIDATION_FAILED" });
+    });
+
+    it("a form-encoded body is refused with 400 VF_VALIDATION_FAILED", async () => {
+      const app = await startWithFixtures();
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/accounts",
+        headers: { ...bearer(), "content-type": "application/x-www-form-urlencoded" },
+        payload: "name=Ada&password=correct-horse-battery&isAdmin=true",
+      });
+
+      expectApiError(response, { status: 400, code: "VF_VALIDATION_FAILED" });
+    });
+
+    it("a multipart body is refused with 400 VF_VALIDATION_FAILED", async () => {
+      const app = await startWithFixtures();
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/accounts",
+        headers: { ...bearer(), "content-type": "multipart/form-data; boundary=x" },
+        payload: '--x\r\nContent-Disposition: form-data; name="name"\r\n\r\nAda\r\n--x--\r\n',
+      });
+
+      expectApiError(response, { status: 400, code: "VF_VALIDATION_FAILED" });
+    });
+
+    it("a malformed URL returns 400 in the api.md shape with headers and no echoed path", async () => {
+      const app = await startWithFixtures();
+
+      const response = await app.inject({ method: "GET", url: "/api/v1/%zz-marker" });
+
+      expectApiError(response, { status: 400, code: "VF_VALIDATION_FAILED" });
+      expect(response.body).not.toContain("zz-marker");
+      for (const name of SECURITY_HEADER_NAMES) {
+        expect(response.headers[name], name).toBeDefined();
+      }
+    });
+
+    it("an over-long path parameter returns 404 in the api.md shape with no echoed path", async () => {
+      const app = await startWithFixtures();
+      const longId = `ws_${"a".repeat(150)}`;
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/api/v1/workspaces/${longId}/things`,
+        headers: bearer(),
+      });
+
+      expectApiError(response, { status: 404, code: "VF_NOT_FOUND" });
+      expect(response.body).not.toContain("aaaaaaaaaa");
+      for (const name of SECURITY_HEADER_NAMES) {
+        expect(response.headers[name], name).toBeDefined();
+      }
     });
 
     it("an unknown route returns 404 VF_NOT_FOUND in the api.md shape", async () => {
@@ -413,6 +469,12 @@ describe("foundation e2e", () => {
     it("the app refuses to start when an action name is unknown", async () => {
       await expect(builder().withModules(UnknownActionModule).build()).rejects.toThrow(
         /unknown action "mystery.destroy-everything"/,
+      );
+    });
+
+    it("the app refuses to start when a route reads the body or query without @ValidBody or @ValidQuery", async () => {
+      await expect(builder().withModules(UnvalidatedInputModule).build()).rejects.toThrow(
+        /POST \/unvalidated\/body[\s\S]*GET \/unvalidated\/query/,
       );
     });
 
@@ -650,6 +712,55 @@ describe("foundation e2e", () => {
 
       expect(response.headers["access-control-allow-origin"]).toBe(DASHBOARD_ORIGIN);
       expect(response.headers["access-control-allow-credentials"]).toBe("true");
+    });
+  });
+  describe("trusted proxies", () => {
+    function clientInfo(
+      app: NestFastifyApplication,
+      remoteAddress: string,
+    ): Promise<InjectResponse> {
+      return app.inject({
+        method: "GET",
+        url: "/api/v1/client",
+        remoteAddress,
+        headers: { "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https" },
+      });
+    }
+
+    it("forwarded headers from a peer outside TRUSTED_PROXY_CIDRS are ignored", async () => {
+      const app = await start(
+        builder()
+          .withConfig(
+            aConfig().with({ DATABASE_URL: appUrl, TRUSTED_PROXY_CIDRS: "10.0.0.0/8" }).build(),
+          )
+          .withModules(FixturesModule),
+      );
+
+      const response = await clientInfo(app, "192.168.1.5");
+
+      expect(response.json()).toEqual({ ip: "192.168.1.5", protocol: "http" });
+    });
+
+    it("with TRUSTED_PROXY_CIDRS none, forwarded headers are ignored from any peer", async () => {
+      const app = await startWithFixtures();
+
+      const response = await clientInfo(app, "10.1.2.3");
+
+      expect(response.json()).toEqual({ ip: "10.1.2.3", protocol: "http" });
+    });
+
+    it("forwarded headers from a peer inside TRUSTED_PROXY_CIDRS give the client address", async () => {
+      const app = await start(
+        builder()
+          .withConfig(
+            aConfig().with({ DATABASE_URL: appUrl, TRUSTED_PROXY_CIDRS: "10.0.0.0/8" }).build(),
+          )
+          .withModules(FixturesModule),
+      );
+
+      const response = await clientInfo(app, "10.1.2.3");
+
+      expect(response.json()).toEqual({ ip: "203.0.113.9", protocol: "https" });
     });
   });
 });

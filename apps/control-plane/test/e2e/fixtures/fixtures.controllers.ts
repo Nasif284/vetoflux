@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Post } from "@nestjs/common";
+import { Controller, Get, Post, Req } from "@nestjs/common";
 import { DomainError } from "@vetoflux/errors";
 import { IsString, MinLength } from "class-validator";
-import "reflect-metadata";
 import { Public } from "../../../src/shared/interface/http/decorators/public.decorator.ts";
+import { ValidBody } from "../../../src/shared/interface/http/decorators/valid-body.decorator.ts";
 import { RequireWorkspaceAction } from "../../../src/shared/interface/http/decorators/require-workspace-action.decorator.ts";
 import { slowRouteGate } from "./in-flight-gate.ts";
 
@@ -38,18 +38,20 @@ export class AuthenticatedFixtureController {
 @Controller("accounts")
 export class AccountFixtureController {
   @Post()
-  create(@Body() body: CreateAccountRequest): { name: string } {
+  create(@ValidBody(CreateAccountRequest) body: CreateAccountRequest): { name: string } {
     return { name: body.name };
   }
 }
-// The tests run without emitDecoratorMetadata, so Nest cannot see the DTO class from the
-// parameter type. Without this the global pipe would skip validation.
-Reflect.defineMetadata(
-  "design:paramtypes",
-  [CreateAccountRequest],
-  AccountFixtureController.prototype,
-  "create",
-);
+
+/** What the server believes about the client, for the trusted-proxy tests. */
+@Public()
+@Controller("client")
+export class ClientInfoFixtureController {
+  @Get()
+  info(@Req() request: { ip: string; protocol: string }): { ip: string; protocol: string } {
+    return { ip: request.ip, protocol: request.protocol };
+  }
+}
 
 @Controller("workspaces/:ws/things")
 export class WorkspaceFixtureController {

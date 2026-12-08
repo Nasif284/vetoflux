@@ -6,7 +6,10 @@ import { createLogger } from "@vetoflux/logger";
 import type { AppOverrides } from "./app-overrides.ts";
 import { AppModule } from "./app.module.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
-import type { ControlPlaneConfig } from "./shared/infrastructure/config/control-plane-config.ts";
+import {
+  type ControlPlaneConfig,
+  trustedProxies,
+} from "./shared/infrastructure/config/control-plane-config.ts";
 import { PinoNestLogger } from "./shared/infrastructure/logging/pino-nest-logger.ts";
 import { S4_REDACT_PATHS } from "./shared/infrastructure/logging/redact-paths.ts";
 import {
@@ -15,13 +18,22 @@ import {
 } from "./shared/infrastructure/prisma/database-role.check.ts";
 import { PRISMA_CLIENT } from "./shared/infrastructure/prisma/prisma.module.ts";
 import { newUuidV7 } from "./shared/infrastructure/system/uuidv7.ts";
+import { createFrameworkErrorHandler } from "./shared/interface/http/filters/framework-error.handler.ts";
 import { checkRoutePolicy } from "./shared/interface/http/guards/route-policy.check.ts";
+import { checkRequestValidation } from "./shared/interface/http/pipes/request-validation.check.ts";
 import { createConnectionDrainHooks } from "./shared/interface/http/hooks/connection-drain.hook.ts";
 import { createRequestContextHook } from "./shared/interface/http/hooks/request-context.hook.ts";
 import { createRequestLoggingHook } from "./shared/interface/http/hooks/request-logging.hook.ts";
 import { securityHeadersHook } from "./shared/interface/http/hooks/security-headers.hook.ts";
 
 export type { AppOverrides } from "./app-overrides.ts";
+
+type FrameworkErrors = NonNullable<
+  Extract<
+    ConstructorParameters<typeof FastifyAdapter>[0],
+    { frameworkErrors?: unknown }
+  >["frameworkErrors"]
+>;
 
 /**
  * Builds and initializes the S4 app without listening (spec §4.1). Rejects when a route's access
@@ -38,11 +50,14 @@ export async function createApp(
     destination: overrides.logDestination,
   });
 
+  const proxies = trustedProxies(config);
+  const handleFrameworkError: FrameworkErrors = createFrameworkErrorHandler(logger);
   const adapter = new FastifyAdapter({
     bodyLimit: config.BODY_LIMIT_BYTES,
-    // Security: trust only the first TRUST_PROXY_HOPS proxies, never `true`, so a client cannot
-    // fake X-Forwarded-For. This is what a numeric trustProxy means; Fastify 5's types take a function.
-    trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS,
+    // Security: X-Forwarded-* is believed only from a peer inside TRUSTED_PROXY_CIDRS (the load
+    // balancer). A hop count would trust any peer, including a client that reaches the pod directly.
+    trustProxy: proxies.length > 0 ? proxies : false,
+    frameworkErrors: handleFrameworkError,
     genReqId: () => newUuidV7(),
     requestIdHeader: false,
     // All logging goes through packages/logger; Fastify's own request log prints full URLs.
@@ -61,7 +76,9 @@ export async function createApp(
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(config, logger, overrides),
     adapter,
-    { bufferLogs: true, abortOnError: false },
+    // bodyParser false: Nest would add JSON and form-urlencoded parsers. A form is a CORS
+    // "simple" request any site can send with cookies, so only Fastify's own JSON parser stays.
+    { bufferLogs: true, abortOnError: false, bodyParser: false },
   );
   try {
     app.useLogger(new PinoNestLogger(logger));
@@ -97,6 +114,7 @@ export async function createApp(
     await fastify.ready();
 
     checkRoutePolicy(app);
+    checkRequestValidation(app);
     await checkDatabaseRoleAtStartup(app.get<PrismaClient>(PRISMA_CLIENT), logger);
     return app;
   } catch (error) {

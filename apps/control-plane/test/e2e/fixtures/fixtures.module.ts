@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import {
   AccountFixtureController,
   AuthenticatedFixtureController,
+  ClientInfoFixtureController,
   FailureFixtureController,
   PublicFixtureController,
   SlowFixtureController,
@@ -13,6 +14,7 @@ import {
   controllers: [
     PublicFixtureController,
     AuthenticatedFixtureController,
+    ClientInfoFixtureController,
     AccountFixtureController,
     WorkspaceFixtureController,
     FailureFixtureController,
