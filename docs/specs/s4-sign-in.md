@@ -259,7 +259,7 @@ Repository ports (`application/ports/repositories/`). Plain types declared in ea
 | File | Port | Methods (only what the use cases call) |
 |---|---|---|
 | `identity-lookup.repository.port.ts` | `IdentityLookupRepository` | Lookups before the user is known, each returning only a `UserId` or null: `findUserIdByEmail`, `findUserIdByRefreshTokenHash`, `findUserIdByExternalLogin`, `findUserIdByActionTokenHash` (Q3) |
-| `user.repository.port.ts` | `UserRepository` | `findById`, `add`, `save` (checks `version`; `VF_VERSION_CONFLICT` on a stale one) |
+| `user.repository.port.ts` | `UserRepository` | `findById`, `findByIdForUpdate` (row lock; resend's rate-limit count must not race), `add`, `save` (checks `version`; `VF_VERSION_CONFLICT` on a stale one) |
 | `refresh-token.repository.port.ts` | `RefreshTokenRepository` | `findByHashForUpdate`, `add`, `save`, `revokeFamily(familyId, now)` |
 | `action-token.repository.port.ts` | `ActionTokenRepository` | `findByHashForUpdate`, `add`, `save`, `markOpenTokensUsed(userId, purpose, now)`, `countCreatedSince(userId, purpose, since)` |
 | `external-login.repository.port.ts` | `ExternalLoginRepository` | `add` |
