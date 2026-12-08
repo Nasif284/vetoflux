@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 18 (identity: `AuthorizeWorkspaceAction`), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 19 (identity: `StartGoogleSignIn`), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -74,7 +74,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 16b. `email_verified` claim through IssueSession and RefreshSession [HRZ*] (amends 10–13)
 - [x] 17. AuthenticateAccessToken [HRZ*] (Q4), returns `emailVerified`
 - [x] 17a. shared: `@AllowUnverified()` and the verified check in `AuthenticationGuard` [HRZ]
-- [ ] 18. AuthorizeWorkspaceAction [HRZ*]
+- [x] 18. AuthorizeWorkspaceAction [HRZ*]
 - [ ] 19. StartGoogleSignIn [HRZ*] (Q9)
 - [ ] 20. CompleteGoogleSignIn [HRZ*] (Q8)
 
@@ -101,8 +101,17 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 18 [HRZ*] (`AuthorizeWorkspaceAction`, port `MembershipRepository`). Q2 still open;
-  it does not change the role model. Q4 (EdDSA vs HS256) matters at step 27, not before.
+- Next: step 19 [HRZ*] (`StartGoogleSignIn`, ports `GoogleIdentity`, `PkceGenerator`,
+  `OAuthStateSealer`). Q9 is still open; answer it before starting. Q4 matters at step 27.
+- Step 18: `AuthorizeWorkspaceAction.execute({ userId, workspaceId, action })` resolves when
+  allowed, else `VF_FORBIDDEN` with one message for "not a member" and "role not allowed". An
+  unknown action is forbidden before any lookup; a repository failure propagates (the guard
+  turns it into `VF_FORBIDDEN`). `knownActions()` is a second public method beside `execute`
+  (the spec binds the use case to `WORKSPACE_AUTHORIZER`, which needs both; please confirm vs.
+  the one-`execute` rule). The step 34 binding maps "resolved" to `authorize() → true`.
+  `MembershipRepository.findRole(workspaceId, userId) → Role | null`; workspaceId is a plain
+  UUID string (no `WorkspaceId` value object yet). Its Prisma adapter (Q2) must run under the
+  workspace RLS context. Archived workspaces are not checked here (the spec does not say).
 - Step 17a [HRZ: shared/interface/http] needs your review: `Principal.emailVerified`; the guard
   stores `emailVerified` as exactly `true` or `false` (a missing or malformed value → false) and,
   after authenticating, refuses an unverified principal with 403 `VF_EMAIL_NOT_VERIFIED` unless
