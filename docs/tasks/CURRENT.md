@@ -1,6 +1,6 @@
 # Current task
-Now: docs/specs/s4-foundation.md, step 19 (/review, /ship-check, foundation PR), on `feat/s4-sign-in`. This branch is rebased on
-`chore/testkit-postgres` (PR #6, merge it first; then rebase on main).
+Now: docs/specs/s4-sign-in.md, part 2 step 1 (errors: the 5 auth codes), on `feat/s4-sign-in-part2`.
+The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
 Done: steps 1–11, PR #6 (`chore/testkit-postgres`).
@@ -13,7 +13,7 @@ Specs (approved 7 Dec 2026):
 
 S4 control plane: NestJS/Fastify foundation, then sign-in (email and password, Google, email
 verification link, refresh-token rotation, roles)
-Branch: feat/s4-sign-in (from main; foundation is the first PR)
+Branch: feat/s4-sign-in-part2 (from main; the foundation PR #7 is merged)
 
 [HRZ] = touches a human-review zone · [HRZ*] = identity or guard code, treated as a review zone
 until sign-in Q1 is answered · [DEP] = needs dependency approval first (F16 / Q16)
@@ -46,7 +46,7 @@ a step depends on before starting that step.
 - [x] 16. app: foundation e2e suite (errors, guards, headers, CORS, log scan, shutdown)
 - [x] 17. app: `main.ts`, bootstrap only
 - [-] 18. OpenAPI generator with CI drift check: skipped, F12 = later (with sign-in DTOs or the dashboard client)
-- [ ] 19. /review and /ship-check, then the foundation PR
+- [x] 19. /review and /ship-check, then the foundation PR (#7, merged 8 Dec 2026)
 
 ## Part 2: sign-in (spec: s4-sign-in)
 Prerequisites
@@ -98,7 +98,7 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 19 (testkit is done, PR #6).
+- Next: sign-in part 2, step 1 (answer Q1 first: whether identity/guard code stays a review zone).
 - Review findings all fixed (blocker, high, mediums, lows 7–16). Foundation PR: #7.
 - Request DTOs: use `@ValidBody(Dto)` / `@ValidQuery(Dto)`; plain `@Body()`/`@Query()` refuses startup.
 - Add `TRUSTED_PROXY_CIDRS=none` to `.env.example` and your `.env` (replaces TRUST_PROXY_HOPS).
