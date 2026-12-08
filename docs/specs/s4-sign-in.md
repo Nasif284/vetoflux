@@ -765,7 +765,7 @@ database logins) are in `s4-foundation.md` §11.
     config (`EMAIL_PAYLOAD_KEY`), associated data = row id + template, replaced by envelope
     encryption on Day 4. OK?
 16. **New dependencies.** Approve §9: `jose`, `openid-client`, and which Argon2 option.
-17. **`packages/crypto` scope now.** Random token, SHA-256, constant-time compare, Argon2id and
+17. **Decided (8 Dec 2026): approved as proposed.** **`packages/crypto` scope now.** Random token, SHA-256, constant-time compare, Argon2id and
     AES-256-GCM only (HMAC and the KMS envelope wait for Day 4). OK?
 18. **Google adapter testing.** E2E replaces the `GoogleIdentity` port. Is the `openid-client`
     adapter tested now against a small fake OIDC issuer (needs a JWKS and signed ID tokens), or
