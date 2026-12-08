@@ -42,6 +42,9 @@ codes:
   - code: VF_IN_USE
     http_status: 409
     description: The object is in use and cannot be changed or removed
+  - code: VF_PAYLOAD_TOO_LARGE
+    http_status: 413
+    description: The request body is larger than the limit
   - code: VF_RULE_INVALID
     http_status: 422
     description: The policy rule is not valid
@@ -53,6 +56,9 @@ codes:
     # api.md: too fast; the client waits for Retry-After and tries again.
     retryable: true
     description: Too many requests; see Retry-After
+  - code: VF_INTERNAL
+    http_status: 500
+    description: An unexpected error; details are only in the server log
   - code: VF_GATEWAY_UNAVAILABLE
     http_status: 503
     retryable: true

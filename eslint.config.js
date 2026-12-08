@@ -14,6 +14,7 @@ export default tseslint.config(
       "**/.venv/**",
       "packages/*/gen/**",
       "packages/errors/src/generated/**",
+      "apps/control-plane/src/generated/**",
     ],
   },
   js.configs.recommended,
@@ -30,6 +31,8 @@ export default tseslint.config(
       "@typescript-eslint/no-non-null-assertion": "error",
       // Use packages/logger, which redacts secrets; console output is not redacted.
       "no-console": "error",
+      // NestJS modules are empty classes that carry a @Module decorator.
+      "@typescript-eslint/no-extraneous-class": ["error", { allowWithDecorator: true }],
     },
   },
   {

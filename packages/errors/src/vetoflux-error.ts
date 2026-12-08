@@ -1,4 +1,5 @@
 import { ERROR_CODES, type ErrorCode } from "./generated/codes.ts";
+import { copyErrorDetails, type ErrorDetail } from "./error-detail.ts";
 
 export interface VetofluxErrorOptions {
   requestId: string;
@@ -7,6 +8,8 @@ export interface VetofluxErrorOptions {
   retryable?: boolean;
   /** The underlying error. Kept for logs only; never sent to clients. */
   cause?: unknown;
+  /** Which inputs failed which rules (validation errors). */
+  details?: readonly ErrorDetail[];
 }
 
 /** The error shape every Vetoflux API returns (docs/plan/api.md "Error format"). */
@@ -16,6 +19,7 @@ export interface VetofluxErrorJSON {
   rule_id: string | null;
   request_id: string;
   retryable: boolean;
+  details?: ErrorDetail[];
 }
 
 export class VetofluxError extends Error {
@@ -24,6 +28,7 @@ export class VetofluxError extends Error {
   readonly ruleId: string | null;
   readonly requestId: string;
   readonly retryable: boolean;
+  readonly details: readonly ErrorDetail[] | undefined;
 
   constructor(code: ErrorCode, message: string, options: VetofluxErrorOptions) {
     super(message, { cause: options.cause });
@@ -33,6 +38,7 @@ export class VetofluxError extends Error {
     // When the catalog does not say a code is retryable, tell clients it is not.
     // Saying "retry" by mistake makes agents hammer a call that will keep failing.
     this.retryable = options.retryable ?? ERROR_CODES[code].retryable ?? false;
+    this.details = copyErrorDetails(options.details);
   }
 
   /**
@@ -40,13 +46,17 @@ export class VetofluxError extends Error {
    * the cause and the stack, which can hold secrets or internals, never leave the process.
    */
   toJSON(): VetofluxErrorJSON {
-    return {
+    const json: VetofluxErrorJSON = {
       code: this.code,
       message: this.message,
       rule_id: this.ruleId,
       request_id: this.requestId,
       retryable: this.retryable,
     };
+    if (this.details !== undefined) {
+      json.details = this.details.map(({ field, rule }) => ({ field, rule }));
+    }
+    return json;
   }
 }
 

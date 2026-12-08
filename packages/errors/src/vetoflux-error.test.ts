@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { VetofluxError, isVetofluxError, ERROR_CODES } from "./index.ts";
+import type { ErrorDetail } from "./index.ts";
 
 describe("VetofluxError", () => {
   it("toJSON returns exactly code, message, rule_id, request_id, retryable", () => {
@@ -112,6 +113,55 @@ describe("VetofluxError", () => {
     });
 
     expect(err.cause).toBe(cause);
+  });
+
+  it("toJSON includes details with field and rule when given", () => {
+    const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+      requestId: "req_1",
+      details: [{ field: "email", rule: "isEmail" }],
+    });
+
+    expect(err.toJSON()).toStrictEqual({
+      code: "VF_VALIDATION_FAILED",
+      message: "Invalid input",
+      rule_id: null,
+      request_id: "req_1",
+      retryable: false,
+      details: [{ field: "email", rule: "isEmail" }],
+    });
+  });
+
+  it("toJSON has no details key when none are given", () => {
+    const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+      requestId: "req_1",
+    });
+
+    expect("details" in err.toJSON()).toBe(false);
+    expect(err.details).toBeUndefined();
+  });
+
+  it("details in toJSON carry only field and rule", () => {
+    const withValue = { field: "password", rule: "minLength", value: "hunter2-secret" };
+    const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+      requestId: "req_1",
+      details: [withValue],
+    });
+
+    expect(JSON.stringify(err)).not.toContain("hunter2-secret");
+    expect(err.toJSON().details).toStrictEqual([{ field: "password", rule: "minLength" }]);
+  });
+
+  it("changing the caller's array after construction does not change details", () => {
+    const input: ErrorDetail[] = [{ field: "email", rule: "isEmail" }];
+    const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+      requestId: "req_1",
+      details: input,
+    });
+
+    input.push({ field: "name", rule: "isNotEmpty" });
+
+    expect(err.toJSON().details).toHaveLength(1);
+    expect(err.details).toHaveLength(1);
   });
 });
 

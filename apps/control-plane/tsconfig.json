@@ -3,7 +3,10 @@
   "compilerOptions": {
     // Same settings as packages/*: plain, erasable TS with explicit .ts import extensions.
     "erasableSyntaxOnly": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    // Nest needs legacy decorators. No emitDecoratorMetadata: every injection uses an explicit
+    // @Inject, so nothing depends on type metadata (docs/specs/s4-foundation.md §4.15).
+    "experimentalDecorators": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "vitest.config.ts", "prisma.config.ts"]
 }

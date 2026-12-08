@@ -1,0 +1,16 @@
+#!/bin/sh
+# Local dev only: creates the S4 logins with the same rights testkit gives them
+# (docs/specs/testkit-postgres.md §4.4; s4-foundation F11). In AWS, Terraform creates them.
+# Security: no SUPERUSER, no BYPASSRLS; only the migrator may create (and so own) tables.
+set -eu
+: "${S4_MIGRATOR_PASSWORD:?set S4_MIGRATOR_PASSWORD in .env}"
+: "${S4_APP_PASSWORD:?set S4_APP_PASSWORD in .env}"
+
+# Passwords travel as psql variables and are quoted by Postgres format(%L), never by the shell.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname vf_control \
+  -v migrator_password="$S4_MIGRATOR_PASSWORD" -v app_password="$S4_APP_PASSWORD" <<'SQL'
+SELECT format('CREATE ROLE s4_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L', :'migrator_password') \gexec
+SELECT format('CREATE ROLE s4_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L', :'app_password') \gexec
+GRANT CONNECT ON DATABASE vf_control TO s4_migrator, s4_app;
+GRANT CREATE ON SCHEMA public TO s4_migrator;
+SQL
