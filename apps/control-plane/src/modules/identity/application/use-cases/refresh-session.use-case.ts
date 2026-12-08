@@ -107,6 +107,12 @@ export class RefreshSession {
     if (decision === "expired") {
       return UNAUTHENTICATED;
     }
+    // Security: the claim comes from the user's state now, not from the old token, so a session
+    // turns unrestricted on the first refresh after verifying (spec §3.10).
+    const user = await repositories.users.findById(userId);
+    if (user === null) {
+      return UNAUTHENTICATED;
+    }
 
     const opaque = this.#tokens.create();
     const next = RefreshToken.issue({
@@ -126,6 +132,7 @@ export class RefreshSession {
     const accessToken = await this.#accessTokens.sign({
       userId,
       sessionFamilyId: current.familyId,
+      emailVerified: user.isEmailVerified,
     });
     return {
       kind: "rotated",

@@ -121,6 +121,7 @@ export class SignInWithPassword {
     await repositories.users.save(user);
     const session = await this.#issueSession.execute({
       userId,
+      emailVerified: user.isEmailVerified,
       ip: input.ip,
       userAgent: input.userAgent,
       repositories,

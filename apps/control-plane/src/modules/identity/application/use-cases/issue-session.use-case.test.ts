@@ -32,10 +32,13 @@ function setup() {
   const ids = new SequentialIdGenerator();
   const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
 
-  function run(input: { ip?: string | null; userAgent?: string | null } = {}) {
+  function run(
+    input: { ip?: string | null; userAgent?: string | null; emailVerified?: boolean } = {},
+  ) {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,
+        emailVerified: input.emailVerified ?? false,
         ip: input.ip === undefined ? "203.0.113.7" : input.ip,
         userAgent: input.userAgent === undefined ? "Mozilla/5.0" : input.userAgent,
         repositories,
@@ -150,6 +153,15 @@ describe("IssueSession", () => {
     const claims = accessTokens.signed[0];
     expect(claims?.userId.equals(USER_ID)).toBe(true);
     expect(claims?.sessionFamilyId).toBe(session.familyId);
+  });
+
+  it("signs emailVerified exactly as given, true and false", async () => {
+    const { accessTokens, run } = setup();
+
+    await run({ emailVerified: true });
+    await run({ emailVerified: false });
+
+    expect(accessTokens.signed.map((claims) => claims.emailVerified)).toEqual([true, false]);
   });
 
   it("returns the refresh token value and expiry and the access token and expiry", async () => {
