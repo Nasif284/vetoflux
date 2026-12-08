@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 19 (identity: `StartGoogleSignIn`), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 20 (identity: `CompleteGoogleSignIn`), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -75,7 +75,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 17. AuthenticateAccessToken [HRZ*] (Q4), returns `emailVerified`
 - [x] 17a. shared: `@AllowUnverified()` and the verified check in `AuthenticationGuard` [HRZ]
 - [x] 18. AuthorizeWorkspaceAction [HRZ*]
-- [ ] 19. StartGoogleSignIn [HRZ*] (Q9)
+- [x] 19. StartGoogleSignIn [HRZ*] (Q9)
 - [ ] 20. CompleteGoogleSignIn [HRZ*] (Q8)
 
 Outbound adapters
@@ -101,8 +101,16 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 19 [HRZ*] (`StartGoogleSignIn`, ports `GoogleIdentity`, `PkceGenerator`,
-  `OAuthStateSealer`). Q9 is still open; answer it before starting. Q4 matters at step 27.
+- Next: step 20 [HRZ*] (`CompleteGoogleSignIn`, ports `ExternalLoginRepository`,
+  `SecretComparer`; adds `exchangeCode` to `GoogleIdentity`). Q8 is decided. Q4 matters at step 27.
+- Q9 decided 8 Dec: state cookie sealed with AES-256-GCM, SameSite=Lax, HttpOnly, Secure,
+  10 minutes, Path=/api/v1/auth/google, cleared on every callback (spec §12).
+- Step 19: `StartGoogleSignIn.execute({ returnTo })` → `{ authorizationUrl, sealedState,
+  expiresAt }`. `ReturnPath` is checked first; a refusal makes nothing. `state` and `nonce` come
+  from `OpaqueTokenFactory.create().value` (no new random port; please confirm). `OAuthState`
+  (in the sealer port) carries `expiresAt`; `open` does not check it, so step 20 must compare it
+  with the clock. `GoogleIdentity.authorizationUrl` is async (discovery may run first). Google
+  gets only the S256 challenge. `OAUTH_STATE_LIFETIME_MINUTES = 10` is exported for the cookie.
 - Step 18: `AuthorizeWorkspaceAction.execute({ userId, workspaceId, action })` resolves when
   allowed, else `VF_FORBIDDEN` with one message for "not a member" and "role not allowed". An
   unknown action is forbidden before any lookup; a repository failure propagates (the guard

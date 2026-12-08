@@ -845,7 +845,8 @@ database logins) are in `s4-foundation.md` §11.
    email first. Alternative: never link automatically and return 409. Callback failures: JSON 400
    as api.md says, or a 302 to `/login?error=…` (better for a browser)? Timeout for calls to Google
    (recommended 5 s)?
-9. **State cookie.** api.md says "signed". Recommended: sealed with AES-256-GCM (tamper-proof, and
+9. **Decided (8 Dec 2026): sealed with AES-256-GCM, `SameSite=Lax`, `HttpOnly`, `Secure`, 10
+   minutes, `Path=/api/v1/auth/google`, cleared on every callback.** **State cookie.** api.md says "signed". Recommended: sealed with AES-256-GCM (tamper-proof, and
    it also hides the PKCE verifier and nonce), `SameSite=Lax` (Strict would drop it on the
    redirect back from Google), `HttpOnly`, `Secure`, 10 minutes, `Path=/api/v1/auth/google`,
    cleared on every callback. OK, or HMAC-signed only?
