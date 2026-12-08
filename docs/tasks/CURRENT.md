@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 6 (identity: `User` and `LockoutPolicy`), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 7 (identity: `RefreshToken` and `RefreshTokenRotation`), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -57,7 +57,7 @@ Prerequisites
 
 Domain
 - [x] 5. identity: value objects (8) [HRZ*]
-- [ ] 6. identity: `User` and `LockoutPolicy` [HRZ*] (Q11)
+- [x] 6. identity: `User` and `LockoutPolicy` [HRZ*] (Q11)
 - [ ] 7. identity: `RefreshToken` and `RefreshTokenRotation` [HRZ*] (Q7)
 - [ ] 8. identity: `ActionToken` and `ExternalLogin` [HRZ*]
 - [ ] 9. identity: `Role`, `WorkspaceAction`, `RolePermissions` [HRZ*] (Q2)
@@ -98,7 +98,11 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 6 [HRZ*] (`User`, `LockoutPolicy`; needs Q11 lock duration).
+- Next: sign-in part 2, step 7 [HRZ*] (`RefreshToken`, `RefreshTokenRotation`; check Q7 first).
+- Q8 decided: link + takeover. Q11 decided: 15-minute lock, separate locked code (new catalog
+  code and enumeration trade-off at step 12). Recorded in the spec §12.
+- Step 6: a failure during a lock does not extend it; after a lock expires the count restarts;
+  `takeOverByVerifiedGoogle` throws `VF_INTERNAL` on a verified user or an unchanged stamp.
 - Step 5: value-object lengths count code points; `ReturnPath` refuses any `\`, not only `/\`.
 - AES-GCM API: `seal(key, plaintext, ad) → { nonce, ciphertext+tag }`, `open(...) → bytes | null`.
 - Argon2 known-answer test uses the phc-winner-argon2 vector, not RFC 9106 (needs associated

@@ -737,7 +737,9 @@ database logins) are in `s4-foundation.md` §11.
    every 13 days. Add an absolute cap per family (for example 30 days)? Two tabs refreshing at once
    trigger reuse detection and sign the user out. Recommended: no grace window (matches the doc),
    and the dashboard runs one refresh at a time across tabs. OK?
-8. **Google account linking and callback errors.** Recommended: match by Google `sub` first; else
+8. **Partly decided (8 Dec 2026): link + takeover as recommended (a verified password account
+    keeps its password and gains Google; an unverified one is taken over). Callback error format
+    and the Google timeout are still open (step 20).** **Google account linking and callback errors.** Recommended: match by Google `sub` first; else
    require `email_verified`. An existing **verified** account with that email is linked. An
    existing **unverified** password account is taken over (password removed, stamp changed, all
    refresh tokens revoked), because its password may belong to someone who registered the victim's
@@ -753,7 +755,9 @@ database logins) are in `s4-foundation.md` §11.
     p=1.** **Password rules and Argon2id cost.** Minimum 12 (doc). Maximum length (recommended 128
     characters)? Unicode normalisation (NFC) before hashing? Parameters: OWASP's m=19 MiB, t=2,
     p=1, or RFC 9106's m=64 MiB, t=3, p=4 (slower, more memory per login)?
-11. **Lockout and rate limits.** Lockout after 5 (doc). For how long (recommended 15 minutes)?
+11. **Partly decided (8 Dec 2026): lock for 15 minutes; a locked account gets a separate code,
+    not `VF_INVALID_CREDENTIALS` (new catalog code and the enumeration trade-off to settle at
+    step 12). App-level rate limits still open.** **Lockout and rate limits.** Lockout after 5 (doc). For how long (recommended 15 minutes)?
     While locked, the same `VF_INVALID_CREDENTIALS` (recommended, no enumeration) or a separate
     code? Any app-level per-IP or per-email limit on login and signup now (api.md lists per-user
     limits as open), or the WAF only for v1?
