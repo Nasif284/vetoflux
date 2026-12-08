@@ -10,4 +10,7 @@ export interface OpaqueToken {
 export interface OpaqueTokenFactory {
   /** A new 256-bit random token, base64url encoded, with its hash. */
   create(): OpaqueToken;
+
+  /** SHA-256 of a token the client sent back, to look it up by its stored hash. */
+  hashOf(value: string): TokenHash;
 }

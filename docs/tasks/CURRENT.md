@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 13 (identity: `RefreshSession` use case), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 14 (identity: `SignOut` use case), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -66,7 +66,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 10. IssueSession [HRZ*]
 - [x] 11. SignUpWithPassword [HRZ*] (Q12)
 - [x] 12. SignInWithPassword [HRZ*]
-- [ ] 13. RefreshSession [HRZ*]
+- [x] 13. RefreshSession [HRZ*]
 - [ ] 14. SignOut [HRZ*]
 - [ ] 15. VerifyEmail [HRZ*] (Q13)
 - [ ] 16. ResendVerificationEmail [HRZ*]
@@ -98,7 +98,11 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 13 [HRZ*] (`RefreshSession`, via /new-use-case).
+- Next: sign-in part 2, step 14 [HRZ*] (`SignOut`, via /new-use-case).
+- Step 13: reuse revokes the family, commits, then throws `VF_REFRESH_REUSED`; a signed-out
+  family's token also gets `VF_REFRESH_REUSED` (spec §11). The refresh lookup must find tokens in
+  any state (step 21 function: no state filter). New: `RefreshToken.restore`; fake lookup hooks
+  `answerEmailWith` / `answerRefreshTokenWith` (two step 11–12 tests now use them, same asserts).
 - Q11 settled 8 Dec: `VF_ACCOUNT_LOCKED` (423, not retryable) added to the catalog; returned
   whenever locked, before any password check; 5 failures reveal that an account exists (accepted).
 - Step 12: refusals are returned from the transaction and thrown after it, so a counted failure

@@ -115,7 +115,11 @@ describe("SignUpWithPassword", () => {
   it("fails with VF_CONFLICT when the insert hits the unique email index (signup race) and writes nothing", async () => {
     // The lookup answers "free" while the user is already stored, as if it was added in between.
     const { store, run, expectNothingWritten } = setup({
-      lookup: () => ({ findUserIdByEmail: () => Promise.resolve(null) }),
+      lookup: (store) => {
+        const lookup = new InMemoryIdentityLookupRepository(store);
+        lookup.answerEmailWith(null);
+        return lookup;
+      },
     });
     store.users.set(EXISTING_USER_ID.value, existingUser("ada@example.com"));
 

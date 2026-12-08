@@ -24,6 +24,9 @@ interface RefreshTokenState {
   createdAt: Date;
 }
 
+/** Every stored field, for loading a token back from storage. */
+export type RestoreRefreshTokenInput = RefreshTokenState;
+
 export interface IssueRefreshTokenInput {
   id: string;
   userId: UserId;
@@ -85,6 +88,17 @@ export class RefreshToken {
       ip: input.ip,
       userAgent: cutUserAgent(input.userAgent),
       createdAt: copyDate(input.now),
+    });
+  }
+
+  // Loads a stored token as it is: the expiry and user-agent rules apply when it is issued.
+  static restore(input: RestoreRefreshTokenInput): RefreshToken {
+    return new RefreshToken({
+      ...input,
+      familyExpiresAt: copyDate(input.familyExpiresAt),
+      expiresAt: copyDate(input.expiresAt),
+      revokedAt: copyDate(input.revokedAt),
+      createdAt: copyDate(input.createdAt),
     });
   }
 
