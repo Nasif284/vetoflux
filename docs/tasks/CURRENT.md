@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 23 (Prisma refresh-token repository), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 24 (Prisma action-token and email-outbox repositories), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -82,7 +82,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 Outbound adapters
 - [x] 21. prisma: identity migration, models in `prisma/schema/identity.prisma` [HRZ] (Q3)
 - [x] 22. Prisma user and lookup repositories [HRZ*]
-- [ ] 23. Prisma refresh-token repository (row lock, concurrent-refresh test) [HRZ*]
+- [x] 23. Prisma refresh-token repository (row lock, concurrent-refresh test) [HRZ*]
 - [ ] 24. Prisma action-token and email-outbox repositories [HRZ*] (Q15)
 - [ ] 25. Prisma external logins and identity transaction [HRZ*]
 - [ ] 26. crypto adapters [HRZ*]
@@ -102,7 +102,16 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 23 (Prisma refresh-token repository). Q4 matters at step 27.
+- Next: step 24 (Prisma action-token and email-outbox repositories). Q15 and the open
+  concurrent-resend test question (step 16 note) apply. Q4 matters at step 27.
+- Step 23: `PrismaRefreshTokenRepository(tx)`. `findByHashForUpdate` locks with
+  `SELECT id … FOR UPDATE` on the hash, then reads through Prisma. `save` writes only
+  `replacedById` and `revokedAt`; 0 rows → plain Error (500: the token was loaded in the same
+  transaction, so it is a bug). `revokeFamily` / `revokeAllForUser` touch only unrevoked rows
+  (first revoke time kept). The spec §8 concurrent-refresh test runs at repository level (two
+  transactions doing `RefreshSession`'s steps: one rotate, one reuse, whole family revoked); the
+  full use-case race comes with the step 35 e2e suite. The mapper copies the hash into a new
+  `Uint8Array` because Prisma's `Bytes` type wants a plain `ArrayBuffer`.
 - Step 22: `PrismaUserRepository(tx)` works inside one RLS transaction; `PrismaIdentityLookupRepository(prisma)`
   calls the four SECURITY DEFINER functions with `$queryRaw` (no context). `findByIdForUpdate`
   locks with `SELECT id … FOR UPDATE`, then reads through Prisma. `save` is `updateMany` on
