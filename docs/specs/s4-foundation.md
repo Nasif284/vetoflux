@@ -208,7 +208,10 @@ await app.listen({ host: config.HOST, port: config.PORT });
 4. `app.useLogger(new PinoNestLogger(logger))`.
 5. Fastify plugins and hooks in the §4.5 order.
 6. `app.setGlobalPrefix("api/v1", { exclude: ["healthz", "readyz"] })`.
-7. `app.enableShutdownHooks()`.
+7. (Changed 8 Dec 2026) no `enableShutdownHooks()`: `main.ts` owns SIGTERM/SIGINT. Nest's
+   handler re-raises the signal after `close()`, so the process would die by signal instead of
+   exiting 0, and two handlers would close twice. `main` arms the grace deadline, then `app.close()`
+   (which runs every Nest shutdown hook).
 8. `await app.init()`, then `checkRoutePolicy(app)` and `checkDatabaseRole(prisma)`. Either can
    refuse to start.
 
