@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 14 (identity: `SignOut` use case), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 15 (identity: `VerifyEmail` use case), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -67,7 +67,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 11. SignUpWithPassword [HRZ*] (Q12)
 - [x] 12. SignInWithPassword [HRZ*]
 - [x] 13. RefreshSession [HRZ*]
-- [ ] 14. SignOut [HRZ*]
+- [x] 14. SignOut [HRZ*]
 - [ ] 15. VerifyEmail [HRZ*] (Q13)
 - [ ] 16. ResendVerificationEmail [HRZ*]
 - [ ] 17. AuthenticateAccessToken [HRZ*] (Q4)
@@ -98,7 +98,9 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 14 [HRZ*] (`SignOut`, via /new-use-case).
+- Next: sign-in part 2, step 15 [HRZ*] (`VerifyEmail`, via /new-use-case). Q13 needed.
+- Step 14: sign-out revokes the family of any presented token, whatever its state; an unknown
+  token gives `VF_UNAUTHENTICATED` (please confirm vs. a quiet 204). Recorded in spec §11.
 - Step 13: reuse revokes the family, commits, then throws `VF_REFRESH_REUSED`; a signed-out
   family's token also gets `VF_REFRESH_REUSED` (spec §11). The refresh lookup must find tokens in
   any state (step 21 function: no state filter). New: `RefreshToken.restore`; fake lookup hooks
