@@ -155,6 +155,7 @@ New codes, all named in api.md (statuses from the endpoint table):
 | `VF_REFRESH_REUSED` | 401 | false | Refresh |
 | `VF_TOKEN_INVALID` | 400 | false | Verify email |
 | `VF_ALREADY_VERIFIED` | 409 | false | Resend |
+| `VF_ACCOUNT_LOCKED` | 423 | false | Sign in, while the account is locked (Q11; not in api.md) |
 
 The 500 code, `VF_PAYLOAD_TOO_LARGE`, `details` and `DomainError` come from the foundation.
 Existing codes used: `VF_VALIDATION_FAILED`, `VF_UNAUTHENTICATED`, `VF_TOKEN_EXPIRED`,
@@ -416,10 +417,13 @@ Where tests go:
 ## 4. Data flows (the security-relevant ones)
 
 **Sign in.** `findUserIdByEmail` (SECURITY DEFINER). If null: `verifyDummy`, then
-`VF_INVALID_CREDENTIALS`. Else `asUser(id)`: load the user. If locked or no password:
-`verifyDummy`, same error. Else verify. On failure `recordFailedLogin` and save, same error. On
-success `recordSuccessfulLogin`, rehash if `needsRehash`, save, and `IssueSession` in the same
-transaction.
+`VF_INVALID_CREDENTIALS`. Else `asUser(id)`: load the user. If locked: `verifyDummy`, then
+`VF_ACCOUNT_LOCKED` (Q11), without checking the real password or counting the attempt. If no
+password: `verifyDummy`, `VF_INVALID_CREDENTIALS`. Else verify. On failure `recordFailedLogin` and
+save, **commit**, then `VF_INVALID_CREDENTIALS` (like refresh reuse, the transaction returns a
+"failed" result and the use case throws after it, so the count is not rolled back). On success
+`recordSuccessfulLogin`, `upgradePasswordHash` if `needsRehash`, save, and `IssueSession` in the
+same transaction.
 
 **Refresh.** Read the cookie → `hashOf` → `findUserIdByRefreshTokenHash`. If null:
 `VF_UNAUTHENTICATED`. Else `asUser(id)`: `findByHashForUpdate` (row lock), then
@@ -516,7 +520,8 @@ Wiring
 | What an attacker or a buggy agent could do | Defence |
 |---|---|
 | Guess passwords (brute force, credential stuffing) | Argon2id cost; lockout after 5 failures (doc); the same 401 for every failure; WAF rate rules at the edge (HLD); an app-level rate limit is Q11 |
-| Learn which emails have accounts from login timing or messages | Unknown email, Google-only account and locked account all run a dummy Argon2 verify and return the same `VF_INVALID_CREDENTIALS` body. Signup's documented 409 does reveal existence (Q12) |
+| Learn which emails have accounts from login timing or messages | Unknown email and Google-only account run a dummy Argon2 verify and return the same `VF_INVALID_CREDENTIALS` body. A locked account returns `VF_ACCOUNT_LOCKED` (Q11), so failing 5 times reveals that an account exists; accepted, since signup's documented 409 reveals it in one request (Q12) |
+| Keep guessing during a lock | The lock is checked before the password, and the real password is never checked while locked, so the answer is the same for a right and a wrong password |
 | Steal a refresh token and use it | Rotation on every use; reuse revokes the whole family (`VF_REFRESH_REUSED`); HttpOnly + Secure cookie scoped to `/api/v1/auth`; only the SHA-256 is stored |
 | Race two refreshes with one token so both succeed | Row lock (`SELECT … FOR UPDATE`) in one transaction; the second sees `replaced_by_id` → reuse |
 | Read the database (leaked backup, SQL injection elsewhere) | Tokens stored as SHA-256 of 256-bit random values; passwords as Argon2id; email payload encrypted and cleared after sending (Day 3); all SQL parameterised (`$queryRaw` tagged templates only) |
@@ -596,7 +601,7 @@ General failures (config, database down, unknown errors, bad input, shutdown) fo
 SignInWithPassword
 1. `fails with VF_INVALID_CREDENTIALS for an unknown email and still runs a dummy verify`
 2. `fails the same way for a Google-only user and runs a dummy verify`
-3. `fails the same way for a locked user without checking the real password`
+3. `fails with VF_ACCOUNT_LOCKED for a locked user, right or wrong password, without checking the real password or counting the attempt`
 4. `counts a failed attempt and locks on the 5th`
 5. `issues no session on any failure`
 6. `rehashes the password when needsRehash is true`
@@ -767,8 +772,10 @@ database logins) are in `s4-foundation.md` §11.
     characters)? Unicode normalisation (NFC) before hashing? Parameters: OWASP's m=19 MiB, t=2,
     p=1, or RFC 9106's m=64 MiB, t=3, p=4 (slower, more memory per login)?
 11. **Partly decided (8 Dec 2026): lock for 15 minutes; a locked account gets a separate code,
-    not `VF_INVALID_CREDENTIALS` (new catalog code and the enumeration trade-off to settle at
-    step 12). App-level rate limits still open.** **Lockout and rate limits.** Lockout after 5 (doc). For how long (recommended 15 minutes)?
+    not `VF_INVALID_CREDENTIALS`. Settled 8 Dec at step 12: `VF_ACCOUNT_LOCKED`, HTTP 423, not
+    retryable; returned whenever the account is locked, before any password check (checking
+    the password during a lock would let guessing go on), so 5 failures reveal that an account
+    exists, accepted given signup's 409. App-level rate limits still open.** **Lockout and rate limits.** Lockout after 5 (doc). For how long (recommended 15 minutes)?
     While locked, the same `VF_INVALID_CREDENTIALS` (recommended, no enumeration) or a separate
     code? Any app-level per-IP or per-email limit on login and signup now (api.md lists per-user
     limits as open), or the WAF only for v1?
