@@ -24,6 +24,7 @@ function copyOf(user: User, version = user.version): User {
 
 export class InMemoryUserRepository implements UserRepository {
   readonly #store: InMemoryIdentityStore;
+  readonly lockedIds: string[] = [];
 
   constructor(store: InMemoryIdentityStore) {
     this.#store = store;
@@ -32,6 +33,13 @@ export class InMemoryUserRepository implements UserRepository {
   findById(id: UserId): Promise<User | null> {
     const stored = this.#store.users.get(id.value);
     return Promise.resolve(stored === undefined ? null : copyOf(stored));
+  }
+
+  // The fake runs one request at a time, so there is nothing to lock; it records the call so a
+  // test can check that the use case asked for the lock.
+  findByIdForUpdate(id: UserId): Promise<User | null> {
+    this.lockedIds.push(id.value);
+    return this.findById(id);
   }
 
   add(user: User): Promise<void> {

@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 16 (identity: `ResendVerificationEmail` use case), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 16a (errors: `VF_EMAIL_NOT_VERIFIED`), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -69,7 +69,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 13. RefreshSession [HRZ*]
 - [x] 14. SignOut [HRZ*]
 - [x] 15. VerifyEmail [HRZ*] (Q13)
-- [ ] 16. ResendVerificationEmail [HRZ*]
+- [x] 16. ResendVerificationEmail [HRZ*]
 - [ ] 16a. errors: `VF_EMAIL_NOT_VERIFIED` (403) (spec §3.10)
 - [ ] 16b. `email_verified` claim through IssueSession and RefreshSession [HRZ*] (amends 10–13)
 - [ ] 17. AuthenticateAccessToken [HRZ*] (Q4), returns `emailVerified`
@@ -101,7 +101,12 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 16 [HRZ*] (`ResendVerificationEmail`). Q13 decided: it needs sign-in (`@AllowUnverified`).
+- Next: step 16a (`VF_EMAIL_NOT_VERIFIED`, 403, in the catalog).
+- Step 16: resend locks the user row (`UserRepository.findByIdForUpdate`, added to spec §3.2) so
+  concurrent resends cannot both pass the count. The signup token counts toward 3 per hour
+  (window `created_at >= now - 1h`), so 2 resends fit in the first hour (please confirm). Order:
+  missing user → `VF_UNAUTHENTICATED`, verified → `VF_ALREADY_VERIFIED`, then the limit; a refusal
+  writes nothing. `VF_RATE_LIMITED` has no Retry-After yet (open: add it at the controller?).
 - Step 15: verify fails with one `VF_TOKEN_INVALID` message for every reason (unknown, empty,
   used, expired, wrong purpose, token row gone, owner mismatch); a failure writes nothing, so a
   `password_reset` token presented here stays usable. New: `ActionToken.restore` (for the step 24

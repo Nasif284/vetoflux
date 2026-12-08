@@ -1,18 +1,20 @@
 import { ActionToken } from "../../../../src/modules/identity/domain/entities/action-token.entity.ts";
+import type { ActionTokenPurpose } from "../../../../src/modules/identity/domain/value-objects/action-token-purpose.value-object.ts";
+import type { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
 import type { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
 import type { ActionTokenRepository } from "../../../../src/modules/identity/application/ports/repositories/action-token.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { sameBytes } from "./in-memory-refresh-token.repository.ts";
 
 // Hands out and stores copies, like a database, so a rolled-back transaction leaves rows as they were.
-function copyOf(token: ActionToken): ActionToken {
+function copyOf(token: ActionToken, changes: { usedAt?: Date } = {}): ActionToken {
   return ActionToken.restore({
     id: token.id,
     userId: token.userId,
     purpose: token.purpose,
     tokenHash: token.tokenHash,
     expiresAt: token.expiresAt,
-    usedAt: token.usedAt,
+    usedAt: changes.usedAt ?? token.usedAt,
     requestedIp: token.requestedIp,
     createdAt: token.createdAt,
   });
@@ -50,5 +52,27 @@ export class InMemoryActionTokenRepository implements ActionTokenRepository {
     }
     this.#store.actionTokens.set(token.id, copyOf(token));
     return Promise.resolve();
+  }
+
+  markOpenTokensUsed(userId: UserId, purpose: ActionTokenPurpose, now: Date): Promise<void> {
+    for (const stored of this.#tokensOf(userId, purpose)) {
+      if (stored.usedAt === null) {
+        this.#store.actionTokens.set(stored.id, copyOf(stored, { usedAt: now }));
+      }
+    }
+    return Promise.resolve();
+  }
+
+  countCreatedSince(userId: UserId, purpose: ActionTokenPurpose, since: Date): Promise<number> {
+    const count = this.#tokensOf(userId, purpose).filter(
+      (stored) => stored.createdAt.getTime() >= since.getTime(),
+    ).length;
+    return Promise.resolve(count);
+  }
+
+  #tokensOf(userId: UserId, purpose: ActionTokenPurpose): ActionToken[] {
+    return [...this.#store.actionTokens.values()].filter(
+      (stored) => stored.userId.equals(userId) && stored.purpose.value === purpose.value,
+    );
   }
 }
