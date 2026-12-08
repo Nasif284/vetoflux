@@ -1,4 +1,4 @@
-import { NotFoundException } from "@nestjs/common";
+import { HttpException, NotFoundException } from "@nestjs/common";
 import {
   ERROR_CODES,
   isDomainError,
@@ -92,7 +92,10 @@ function toKnownError(error: unknown): KnownError | undefined {
   if (error instanceof NotFoundException) {
     return fixed("VF_NOT_FOUND", "Not found");
   }
-  const parserError = error instanceof Error ? fastifyParserError(error) : undefined;
+  // Nest's Fastify adapter wraps Fastify's 4xx errors in an HttpException and keeps the
+  // original as `cause`; only an allow-listed parser code there is trusted.
+  const source = error instanceof HttpException ? error.cause : error;
+  const parserError = source instanceof Error ? fastifyParserError(source) : undefined;
   if (parserError !== undefined) {
     return fixed(parserError.code, parserError.message);
   }

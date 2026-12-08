@@ -38,6 +38,7 @@ export class AppModule {
         overrides.dependencyProbes === undefined
           ? HealthModule
           : HealthModule.withProbes(overrides.dependencyProbes),
+        ...(overrides.extraModules ?? []),
       ],
       providers: [
         { provide: APP_PIPE, useFactory: createValidationPipe },

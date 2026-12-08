@@ -348,6 +348,9 @@ validationError: { target: false, value: false }, exceptionFactory })`.
 - If the e2e suite shows that some Fastify errors (body parsing, 404) skip the Nest filter, the
   same mapper is also installed with `setErrorHandler` and `setNotFoundHandler`, so there is still
   one mapping.
+  Found by the e2e suite (8 Dec 2026): they reach the filter, but Nest's Fastify adapter wraps a
+  4xx Fastify error in an `HttpException` with the original as `cause`. The mapper reads an
+  allow-listed parser code from that `cause`; no extra handlers were needed.
 
 `packages/errors` changes:
 - `DomainError` (code, safe message, optional `details`; no request ID). Domain and application
@@ -442,6 +445,10 @@ startup log line lists the non-secret settings only, and a test proves a `Secret
 - Shutdown on SIGTERM/SIGINT through `enableShutdownHooks()`: readiness turns to 503 at once,
   Fastify stops accepting (`return503OnClosing`), in-flight requests finish, Prisma disconnects,
   the logger flushes. If that takes longer than `SHUTDOWN_GRACE_MS`, exit with code 1.
+- Once shutdown starts, every response carries `Connection: close` (`connection-drain.hook.ts`).
+  Without it, a request in flight at shutdown leaves its keep-alive socket open and `close()`
+  waits the full `KEEP_ALIVE_TIMEOUT_MS` (65 s, past the 25 s grace). Found by the e2e suite.
+- Fastify's default `text/plain` parser is removed: the API accepts JSON bodies only.
 
 ### 4.13 Prefix and versioning
 `setGlobalPrefix("api/v1")`, health excluded. No Nest URI versioning: a future v2 is a second
