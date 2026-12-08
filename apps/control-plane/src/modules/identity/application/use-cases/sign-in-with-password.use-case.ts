@@ -1,4 +1,5 @@
 import { DomainError } from "@vetoflux/errors";
+import type { User } from "../../domain/entities/user.entity.ts";
 import type { LockoutPolicy } from "../../domain/services/lockout-policy.ts";
 import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
 import { PlainPassword } from "../../domain/value-objects/plain-password.value-object.ts";
@@ -21,11 +22,13 @@ export interface SignInWithPasswordInput {
 
 export interface SignInWithPasswordResult {
   userId: UserId;
+  /** The user as this sign-in saved it; the controller shows it in the response. */
+  user: User;
   session: IssuedSession;
 }
 
 type Outcome =
-  | { kind: "signed_in"; session: IssuedSession }
+  | { kind: "signed_in"; user: User; session: IssuedSession }
   | { kind: "refused"; code: "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" };
 
 const INVALID_CREDENTIALS = { kind: "refused", code: "VF_INVALID_CREDENTIALS" } as const;
@@ -81,7 +84,7 @@ export class SignInWithPassword {
     if (outcome.kind === "refused") {
       throw refusal(outcome.code);
     }
-    return { userId, session: outcome.session };
+    return { userId, user: outcome.user, session: outcome.session };
   }
 
   async #attempt(
@@ -126,6 +129,6 @@ export class SignInWithPassword {
       userAgent: input.userAgent,
       repositories,
     });
-    return { kind: "signed_in", session };
+    return { kind: "signed_in", user, session };
   }
 }
