@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 22 (Prisma user and lookup repositories), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 23 (Prisma refresh-token repository), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -81,7 +81,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 
 Outbound adapters
 - [x] 21. prisma: identity migration, models in `prisma/schema/identity.prisma` [HRZ] (Q3)
-- [ ] 22. Prisma user and lookup repositories [HRZ*]
+- [x] 22. Prisma user and lookup repositories [HRZ*]
 - [ ] 23. Prisma refresh-token repository (row lock, concurrent-refresh test) [HRZ*]
 - [ ] 24. Prisma action-token and email-outbox repositories [HRZ*] (Q15)
 - [ ] 25. Prisma external logins and identity transaction [HRZ*]
@@ -102,7 +102,17 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 22 (Prisma user and lookup repositories). Q4 matters at step 27.
+- Next: step 23 (Prisma refresh-token repository). Q4 matters at step 27.
+- Step 22: `PrismaUserRepository(tx)` works inside one RLS transaction; `PrismaIdentityLookupRepository(prisma)`
+  calls the four SECURITY DEFINER functions with `$queryRaw` (no context). `findByIdForUpdate`
+  locks with `SELECT id … FOR UPDATE`, then reads through Prisma. `save` is `updateMany` on
+  `(id, version)` with `version: { increment: 1 }`; 0 rows (stale, or hidden by RLS) →
+  `VF_VERSION_CONFLICT`. `add` maps only the `uq_users__email` violation to `VF_CONFLICT`, with
+  no `cause` (the driver's text can hold the email). Under RLS Postgres omits the key detail, so
+  the pg adapter gives no column list; `prisma-unique-violation.ts` reads the index name from
+  Postgres's message (if the wording ever changes: generic 500, never a false 409). Steps 23–25
+  can reuse it. `UserMapper.toDomain` turns a stored row that breaks a domain rule into a plain
+  Error (500), not a 400 `VF_VALIDATION_FAILED`. `has_mfa`/`totp_secret_enc` keep their defaults.
 - Step 21 [HRZ: migrations] needs your review. Q3 and Q2 (= A) decided 8 Dec, spec §2.3 and §12.
   Lookups: `identity_user_id_by_email(citext)`, `..._by_refresh_token_hash(bytea)`,
   `..._by_action_token_hash(bytea)`, `..._by_external_login(text, text)`, each `RETURNS uuid`
