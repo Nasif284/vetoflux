@@ -1,0 +1,107 @@
+// Identity tables (docs/plan/db/s4-control-plane.md; docs/specs/s4-sign-in.md §2.3).
+// CHECK constraints, row-level security, lookup functions and grants cannot be written in a
+// Prisma schema: they are hand-written SQL in the identity migration.
+
+// Global (no workspace): one person can belong to several workspaces.
+model User {
+  // UUIDv7, made by the application, not the database.
+  id               String    @id @db.Uuid
+  email            String    @unique(map: "uq_users__email") @db.Citext
+  emailVerifiedAt  DateTime? @map("email_verified_at") @db.Timestamptz
+  displayName      String    @map("display_name")
+  // Argon2id encoded string. Null for Google-only accounts.
+  passwordHash     String?   @map("password_hash")
+  securityStamp    String    @map("security_stamp")
+  hasMfa           Boolean   @default(false) @map("has_mfa")
+  totpSecretEnc    Bytes?    @map("totp_secret_enc")
+  failedLoginCount Int       @default(0) @map("failed_login_count")
+  lockedUntil      DateTime? @map("locked_until") @db.Timestamptz
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version          Int       @default(1)
+
+  externalLogins UserExternalLogin[]
+  refreshTokens  RefreshToken[]
+  actionTokens   UserActionToken[]
+
+  @@map("users")
+}
+
+model UserExternalLogin {
+  id             String   @id @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  provider       String
+  providerUserId String   @map("provider_user_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_user_external_logins__user_id")
+
+  @@unique([provider, providerUserId], map: "uq_user_external_logins__provider__provider_user_id")
+  @@index([userId], map: "ix_user_external_logins__user_id")
+  @@map("user_external_logins")
+}
+
+model RefreshToken {
+  id              String    @id @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  // SHA-256 of the token. The token itself is only in the cookie.
+  tokenHash       Bytes     @unique(map: "uq_refresh_tokens__token_hash") @map("token_hash")
+  familyId        String    @map("family_id") @db.Uuid
+  replacedById    String?   @map("replaced_by_id") @db.Uuid
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  // 30 days after sign-in, the same on every token of the family (spec Q7).
+  familyExpiresAt DateTime  @map("family_expires_at") @db.Timestamptz
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz
+  ip              String?   @db.Inet
+  userAgent       String?   @map("user_agent")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_refresh_tokens__user_id")
+  replacedBy RefreshToken?  @relation("RefreshTokenRotation", fields: [replacedById], references: [id], onDelete: SetNull, map: "fk_refresh_tokens__replaced_by_id")
+  replaces   RefreshToken[] @relation("RefreshTokenRotation")
+
+  @@index([familyId], map: "ix_refresh_tokens__family_id")
+  @@index([expiresAt], map: "ix_refresh_tokens__expires_at")
+  @@index([userId], map: "ix_refresh_tokens__user_id")
+  @@index([replacedById], map: "ix_refresh_tokens__replaced_by_id")
+  @@map("refresh_tokens")
+}
+
+// Append-only except used_at.
+model UserActionToken {
+  id          String    @id @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  purpose     String
+  // SHA-256 of the emailed token. The token itself is never stored.
+  tokenHash   Bytes     @unique(map: "uq_user_action_tokens__token_hash") @map("token_hash")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz
+  usedAt      DateTime? @map("used_at") @db.Timestamptz
+  requestedIp String?   @map("requested_ip") @db.Inet
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_user_action_tokens__user_id")
+
+  @@index([userId, purpose, createdAt], map: "ix_user_action_tokens__user_id__purpose__created_at")
+  @@map("user_action_tokens")
+}
+
+// Transactional outbox for email. workspace_id gets its foreign key once the workspaces table
+// exists (spec §11).
+model EmailOutbox {
+  id                String    @id @db.Uuid
+  workspaceId       String?   @map("workspace_id") @db.Uuid
+  toEmail           String    @map("to_email") @db.Citext
+  template          String
+  // Envelope-encrypted template data, including the one-time link.
+  payloadEnc        Bytes     @map("payload_enc")
+  status            String    @default("queued")
+  attempts          Int       @default(0)
+  lastError         String?   @map("last_error")
+  providerMessageId String?   @map("provider_message_id")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz
+
+  @@index([status, createdAt], map: "ix_email_outbox__status__created_at")
+  @@map("email_outbox")
+}

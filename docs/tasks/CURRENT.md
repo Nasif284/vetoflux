@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 21 (prisma: identity migration), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 22 (Prisma user and lookup repositories), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -80,7 +80,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 20. CompleteGoogleSignIn [HRZ*] (Q8)
 
 Outbound adapters
-- [ ] 21. prisma: identity migration, models in `prisma/schema/identity.prisma` [HRZ] (Q3)
+- [x] 21. prisma: identity migration, models in `prisma/schema/identity.prisma` [HRZ] (Q3)
 - [ ] 22. Prisma user and lookup repositories [HRZ*]
 - [ ] 23. Prisma refresh-token repository (row lock, concurrent-refresh test) [HRZ*]
 - [ ] 24. Prisma action-token and email-outbox repositories [HRZ*] (Q15)
@@ -102,8 +102,22 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 21 [HRZ] (identity migration, `prisma/schema/identity.prisma`). Q3 is open; answer
-  it before starting. Q4 matters at step 27.
+- Next: step 22 (Prisma user and lookup repositories). Q4 matters at step 27.
+- Step 21 [HRZ: migrations] needs your review. Q3 and Q2 (= A) decided 8 Dec, spec §2.3 and §12.
+  Lookups: `identity_user_id_by_email(citext)`, `..._by_refresh_token_hash(bytea)`,
+  `..._by_action_token_hash(bytea)`, `..._by_external_login(text, text)`, each `RETURNS uuid`
+  (null when none), no state or purpose filter. A read-only `definer_lookup` policy for
+  `s4_migrator` lets them see rows under FORCE RLS. `email_outbox`: INSERT only, and only when
+  `workspace_id IS NULL` and `to_email` is the context user's own email (so the step 24 adapter
+  must insert after the user row exists, and must not use INSERT ... RETURNING: s4_app has no
+  SELECT; use `createMany` or `$executeRaw`). Added `ck_email_outbox__status` (queued, sent,
+  failed; from the plan doc). Prisma's generated `CREATE SCHEMA IF NOT EXISTS "public"` is left
+  out (the migrator has no CREATE on the database). `down.sql` is run by hand.
+- citext (testkit Q4) decided 8 Dec: created by the superuser in
+  `docker/postgres/init/01-databases.sql`. **Recreate your local Postgres data volume** for it to
+  run. Terraform must do the same later.
+- The plan doc says the worker "clears `payload_enc`", but the column is NOT NULL: settle at the
+  Day 3 worker (empty bytes, or drop NOT NULL).
 - Step 20: order is state cookie (missing, empty, unopenable, `now >= expiresAt`, state compared
   through `SecretComparer`) → `exchangeCode` → match by Google subject → refuse if Google's email
   is unverified → match by email (link a verified user; take over an unverified one) → create.
