@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 28 (openid-client Google adapter), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 29 (clock and id generator), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -87,7 +87,7 @@ Outbound adapters
 - [x] 25. Prisma external logins and identity transaction [HRZ*]
 - [x] 26. crypto adapters [HRZ*]
 - [x] 27. jose access tokens [HRZ*][DEP]
-- [ ] 28. openid-client Google adapter [HRZ*][DEP] (Q18)
+- [x] 28. openid-client Google adapter [HRZ*][DEP] (Q18)
 - [ ] 29. clock and id generator [HRZ*]
 
 Inbound adapters
@@ -102,8 +102,24 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 28 (openid-client Google adapter): needs `openid-client` approval (Q16) and Q18.
-  Mind the repo's 2-day `minimumReleaseAge` when picking its version.
+- Next: step 29 (system clock and id generator).
+- Step 28 [HRZ: package.json, lockfile] needs your review. Decided 8 Dec: `openid-client` 6.9.1
+  pinned (Q16; brings `oauth4webapi` 3.8.9, shares `jose` 6.2.19), tested against a local fake
+  issuer (Q18), 5-second timeout per call (Q8), recorded in spec §12.
+  `OpenIdClientGoogleIdentity({ issuer, clientId, clientSecret, redirectUri })`: https issuer
+  only (plain http only for 127.0.0.1/localhost, for the fake); lazy discovery, cached once it
+  succeeds, retried after a failure; `client_secret_post`; ID token alg pinned to RS256 (refuses
+  `none`). openid-client skips the ID token signature check for token-endpoint responses by
+  default (OIDC Core §3.1.3.7); `enableNonRepudiationChecks` turns it on (checked: without it the
+  wrong-key test fails). `state` is not rechecked (`skipStateCheck`; the use case did it).
+  Mapping: network error, timeout, 5xx or non-JSON answer → `VF_DEPENDENCY_UNAVAILABLE` (no
+  `cause`, so no upstream body or ID token reaches a log); any other openid-client error →
+  `rejected`; a missing email → `rejected`; `emailVerified` only on JSON `true`; empty or
+  non-string `name` → null. Two `eslint-disable-next-line @typescript-eslint/no-deprecated` with
+  reasons: openid-client marks `skipStateCheck` and `allowInsecureRequests` deprecated only to
+  flag them. Test setup fix: the fake issuer's `/jwks` route was missing braces, so it never
+  answered; assertions unchanged. Step 34 passes `issuer = https://accounts.google.com` and the
+  `GOOGLE_*` settings.
 - Step 27 [HRZ: package.json, lockfile] needs your review. Q4 decided 8 Dec: HS256, claims as
   recommended, S4 adapter, 15-minute window after sign-out accepted (spec §12). `jose` 6.2.19
   pinned (6.3.1 was too new for `minimumReleaseAge`; its fix touches key resolvers, which we
