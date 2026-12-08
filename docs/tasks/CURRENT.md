@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 10 (identity: `IssueSession` use case), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 11 (identity: `SignUpWithPassword` use case), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -63,7 +63,7 @@ Domain
 - [x] 9. identity: `Role`, `WorkspaceAction`, `RolePermissions` [HRZ*] (Q2)
 
 Use cases (ports, fakes and failing tests first, via /new-use-case)
-- [ ] 10. IssueSession [HRZ*]
+- [x] 10. IssueSession [HRZ*]
 - [ ] 11. SignUpWithPassword [HRZ*] (Q12)
 - [ ] 12. SignInWithPassword [HRZ*]
 - [ ] 13. RefreshSession [HRZ*]
@@ -98,7 +98,10 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 10 [HRZ*] (`IssueSession`, via /new-use-case). Domain layer done.
+- Next: sign-in part 2, step 11 [HRZ*] (`SignUpWithPassword`, via /new-use-case). Q12 needed.
+- Step 10: `IssueSession` takes the caller's `repositories` (no transaction of its own; spec §3.2
+  updated, please confirm). Ports hold only the methods used so far; later steps add to them.
+  The in-memory store's rollback undoes inserts only; a fake `save` must store a new entity.
 - Step 9: roles table encoded as written; please confirm `start_audit_jobs` = owner, admin,
   viewer (not approver). Q2 still open; it does not change the role model.
 - Step 8: `ActionToken.issue` takes its lifetime from the purpose (spec §3.1 updated, no

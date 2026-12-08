@@ -241,7 +241,10 @@ Use cases (`application/use-cases/`), one line each. Each has a `.test.ts` besid
 | `get-current-user.use-case.ts` | `GetCurrentUser` | Only if Q2 = B: the user plus their memberships |
 
 `IssueSession` is a use case called by other use cases, because the conventions have no
-"application service" folder and three use cases need the same code.
+"application service" folder and three use cases need the same code. It never opens its own
+transaction: its input carries the caller's `IdentityRepositories` (the bag `asUser` hands to
+`work`), so the token row commits or rolls back with the sign-in. Prisma cannot nest interactive
+transactions. It adds the row before signing the access token, so a failed insert signs nothing.
 
 Repository ports (`application/ports/repositories/`). Plain types declared in each file.
 
