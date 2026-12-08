@@ -555,11 +555,14 @@ General failures (config, database down, unknown errors, bad input, shutdown) fo
 6. `verifyPassword returns invalid (does not throw) for a malformed encoded hash`
 7. `verifyPassword reports needsRehash for a hash made with weaker parameters`
 8. `hashPassword output starts with $argon2id$ and differs for the same password (salt)`
-9. `Argon2id matches the RFC 9106 test vector`
-10. `open returns null when ciphertext, tag, nonce or associated data is changed by one bit`
-11. `open returns null for a wrong key`
-12. `seal uses a fresh 12-byte nonce each time`
-13. `AES-GCM matches the NIST test vectors`
+9. `Argon2id matches the reference implementation's test vector` (phc-winner-argon2 `test.c`:
+   "password", salt "somesalt", m=64 MiB, t=2, p=1. The RFC 9106 vector needs associated data,
+   which `@node-rs/argon2` does not support)
+10. `hashPassword and verifyPassword treat the NFC and NFD forms of a password as the same`
+11. `open returns null when ciphertext, tag, nonce or associated data is changed by one bit`
+12. `open returns null for a wrong key`
+13. `seal uses a fresh 12-byte nonce each time`
+14. `AES-GCM matches the NIST test vectors`
 
 ### Domain
 1. `EmailAddress rejects empty, over 254 chars, no @, spaces and control characters`
@@ -745,7 +748,9 @@ database logins) are in `s4-foundation.md` §11.
    it also hides the PKCE verifier and nonce), `SameSite=Lax` (Strict would drop it on the
    redirect back from Google), `HttpOnly`, `Secure`, 10 minutes, `Path=/api/v1/auth/google`,
    cleared on every callback. OK, or HMAC-signed only?
-10. **Password rules and Argon2id cost.** Minimum 12 (doc). Maximum length (recommended 128
+10. **Decided (8 Dec 2026): max 128 characters (in `PlainPassword`), NFC before hashing and
+    verifying (in `packages/crypto` `password.ts`, so no caller can skip it), OWASP m=19 MiB, t=2,
+    p=1.** **Password rules and Argon2id cost.** Minimum 12 (doc). Maximum length (recommended 128
     characters)? Unicode normalisation (NFC) before hashing? Parameters: OWASP's m=19 MiB, t=2,
     p=1, or RFC 9106's m=64 MiB, t=3, p=4 (slower, more memory per login)?
 11. **Lockout and rate limits.** Lockout after 5 (doc). For how long (recommended 15 minutes)?
@@ -764,7 +769,8 @@ database logins) are in `s4-foundation.md` §11.
     emails have no workspace and KMS arrives Day 4. Recommended: a local AES-256-GCM key from
     config (`EMAIL_PAYLOAD_KEY`), associated data = row id + template, replaced by envelope
     encryption on Day 4. OK?
-16. **New dependencies.** Approve §9: `jose`, `openid-client`, and which Argon2 option.
+16. **Partly decided (8 Dec 2026): Argon2 = `@node-rs/argon2`; `jose` and `openid-client` still
+    open.** **New dependencies.** Approve §9: `jose`, `openid-client`, and which Argon2 option.
 17. **Decided (8 Dec 2026): approved as proposed.** **`packages/crypto` scope now.** Random token, SHA-256, constant-time compare, Argon2id and
     AES-256-GCM only (HMAC and the KMS envelope wait for Day 4). OK?
 18. **Google adapter testing.** E2E replaces the `GoogleIdentity` port. Is the `openid-client`

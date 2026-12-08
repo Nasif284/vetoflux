@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 3 (crypto: Argon2id), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 4 (crypto: AES-256-GCM), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -52,7 +52,7 @@ a step depends on before starting that step.
 Prerequisites
 - [x] 1. errors: the 5 auth codes
 - [x] 2. crypto: random token, sha256, constant-time compare [HRZ] (Q17 approved 8 Dec)
-- [ ] 3. crypto: Argon2id [HRZ][DEP] (Q10)
+- [x] 3. crypto: Argon2id [HRZ][DEP] (Q10 and Argon2 = `@node-rs/argon2` decided 8 Dec)
 - [ ] 4. crypto: AES-256-GCM with associated data [HRZ]
 
 Domain
@@ -98,8 +98,10 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 3 [HRZ][DEP] (answer Q10 and the Argon2 option in Q16 first).
-- New package `packages/crypto` (review zone): step 2 needs your review before merge.
+- Next: sign-in part 2, step 4 [HRZ] (AES-256-GCM, no open question).
+- Argon2 known-answer test uses the phc-winner-argon2 vector, not RFC 9106 (needs associated
+  data, which `@node-rs/argon2` lacks); spec test list updated, please confirm.
+- New package `packages/crypto` (review zone): steps 2–3 need your review before merge.
 - Review findings all fixed (blocker, high, mediums, lows 7–16). Foundation PR: #7.
 - Request DTOs: use `@ValidBody(Dto)` / `@ValidQuery(Dto)`; plain `@Body()`/`@Query()` refuses startup.
 - Add `TRUSTED_PROXY_CIDRS=none` to `.env.example` and your `.env` (replaces TRUST_PROXY_HOPS).
