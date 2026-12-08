@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 5 (identity: value objects), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 6 (identity: `User` and `LockoutPolicy`), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -56,7 +56,7 @@ Prerequisites
 - [x] 4. crypto: AES-256-GCM with associated data [HRZ]
 
 Domain
-- [ ] 5. identity: value objects (8) [HRZ*]
+- [x] 5. identity: value objects (8) [HRZ*]
 - [ ] 6. identity: `User` and `LockoutPolicy` [HRZ*] (Q11)
 - [ ] 7. identity: `RefreshToken` and `RefreshTokenRotation` [HRZ*] (Q7)
 - [ ] 8. identity: `ActionToken` and `ExternalLogin` [HRZ*]
@@ -98,7 +98,8 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: sign-in part 2, step 5 [HRZ*] (identity value objects; Q10 max length is decided).
+- Next: sign-in part 2, step 6 [HRZ*] (`User`, `LockoutPolicy`; needs Q11 lock duration).
+- Step 5: value-object lengths count code points; `ReturnPath` refuses any `\`, not only `/\`.
 - AES-GCM API: `seal(key, plaintext, ad) → { nonce, ciphertext+tag }`, `open(...) → bytes | null`.
 - Argon2 known-answer test uses the phc-winner-argon2 vector, not RFC 9106 (needs associated
   data, which `@node-rs/argon2` lacks); spec test list updated, please confirm.
