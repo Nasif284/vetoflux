@@ -92,7 +92,6 @@ export async function createApp(
     fastify.removeContentTypeParser("text/plain");
 
     app.setGlobalPrefix("api/v1", { exclude: ["healthz", "readyz"] });
-    app.enableShutdownHooks();
 
     await app.init();
     await fastify.ready();
