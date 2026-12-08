@@ -59,3 +59,16 @@ class UnvalidatedInputController {
 /** Reads the body and the query with plain @Body()/@Query(), so nothing validates them. */
 @Module({ controllers: [UnvalidatedInputController] })
 export class UnvalidatedInputModule {}
+
+/** A provider whose factory throws during startup; the message holds a token-like value. */
+@Module({
+  providers: [
+    {
+      provide: "FAILING_PROVIDER",
+      useFactory: (): never => {
+        throw new Error("factory failed token=sk-live-123");
+      },
+    },
+  ],
+})
+export class FailingProviderModule {}

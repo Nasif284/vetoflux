@@ -1,4 +1,5 @@
 import { Catch, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
+import { isDomainError } from "@vetoflux/errors";
 import type { Logger } from "@vetoflux/logger";
 import { toErrorResponse } from "./error-response.mapper.ts";
 
@@ -36,9 +37,33 @@ export class GlobalErrorFilter implements ExceptionFilter {
     } else {
       // A known error is normal traffic: the code is enough, and its cause may hold secrets.
       // `error_code`, not `code`: S4 redacts any `code` field, because that is the OAuth code.
-      this.#logger.info({ request_id: requestId, error_code: body.code }, "Request failed");
+      const crash = crashBehind(exception);
+      if (crash === undefined) {
+        this.#logger.info({ request_id: requestId, error_code: body.code }, "Request failed");
+      } else {
+        // A denial caused by a crash (say, the authenticator's database is down) must not look
+        // like normal 401 traffic. Security: only the cause's type and code, never its message.
+        this.#logger.warn(
+          { request_id: requestId, error_code: body.code, ...crash },
+          "Request failed because of an underlying error",
+        );
+      }
     }
 
     http.getResponse<JsonReply>().status(status).send(body);
   }
+}
+
+function crashBehind(
+  exception: unknown,
+): { cause_type: string; cause_code: string | null } | undefined {
+  if (!isDomainError(exception) || !(exception.cause instanceof Error)) {
+    return undefined;
+  }
+  const cause = exception.cause;
+  if (isDomainError(cause)) {
+    return undefined;
+  }
+  const code: unknown = Reflect.get(cause, "code");
+  return { cause_type: cause.constructor.name, cause_code: typeof code === "string" ? code : null };
 }

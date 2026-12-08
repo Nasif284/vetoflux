@@ -469,6 +469,18 @@ packets cannot hold startup or readiness for the OS TCP timeout.
   waits the full `KEEP_ALIVE_TIMEOUT_MS` (65 s, past the 25 s grace). Found by the e2e suite.
 - Fastify's default `text/plain` parser is removed: the API accepts JSON bodies only.
 
+Review lows fixed (8 Dec 2026):
+- A known error caused by a non-domain error (an authenticator that crashed) logs one `warn`
+  line with `cause_type` and `cause_code` only, never the cause's message or stack.
+- A request aborted by the client (Nest wraps it as a 400 with an `ECONNRESET` cause) maps to
+  400, not a 500 bug. Validation `details` are capped at 20 entries.
+- The route-policy check refuses a workspace ID parameter not named `:ws` (after `workspaces/`,
+  or a name like `:workspaceId`) and an optional `:ws?`.
+- `NestFactory.create` gets the redacting logger directly (no `bufferLogs`), so a DI error at
+  startup never reaches Nest's console logger. A failed `listen` closes the app before exiting.
+- `HealthModule` exports `CheckReadiness`; `@CurrentPrincipal()` exists and throws if no
+  principal was set. Turbo has a `build` task that runs `generate` first.
+
 ### 4.13 Prefix and versioning
 `setGlobalPrefix("api/v1")`, health excluded. No Nest URI versioning: a future v2 is a second
 prefix with its own controllers, running side by side (api.md) (F13).

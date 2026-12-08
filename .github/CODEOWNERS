@@ -7,7 +7,10 @@
 /packages/crypto/                  @Nasif284
 /packages/auth/                    @Nasif284
 /apps/control-plane/src/modules/identity/              @Nasif284
-/apps/control-plane/src/shared/interface/http/guards/  @Nasif284
+/apps/control-plane/src/shared/interface/http/  @Nasif284
+/apps/control-plane/src/app.module.ts          @Nasif284
+/apps/control-plane/src/app.factory.ts         @Nasif284
+/apps/control-plane/src/app-overrides.ts       @Nasif284
 /apps/edge-gateway/src/verdict/    @Nasif284
 /apps/policy-engine/               @Nasif284
 /apps/audit-ledger/                @Nasif284

@@ -1,5 +1,5 @@
 import type { DynamicModule, Type } from "@nestjs/common";
-import type { DependencyProbe } from "./modules/health/application/ports/services/dependency-probe.port.ts";
+import type { DependencyProbe } from "./modules/health/index.ts";
 import type { RequestAuthenticator } from "./shared/interface/http/guards/authentication.guard.ts";
 import type { WorkspaceAuthorizer } from "./shared/interface/http/guards/workspace-access.guard.ts";
 

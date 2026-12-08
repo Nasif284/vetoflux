@@ -89,8 +89,21 @@ describe("createValidationPipe", () => {
     expect(fields).toContain("second");
   });
 
+  it("caps details at 20 entries, so a body of unknown keys cannot inflate the response", async () => {
+    const value = Object.fromEntries(
+      Array.from({ length: 200 }, (_, index) => [`unknown${String(index)}`, 1]),
+    );
+
+    const error = await rejection({ ...value, first: "a", second: "b" }, TwoFieldsDto);
+
+    expect(error.details).toHaveLength(20);
+  });
+
   it("never puts the submitted values in the error", async () => {
-    const error = await rejection({ email: "not-an-email", password: "pw-not-real-9731" }, LoginDto);
+    const error = await rejection(
+      { email: "not-an-email", password: "pw-not-real-9731" },
+      LoginDto,
+    );
 
     const printed = JSON.stringify([error.details, error.message, error.cause]);
     expect(printed).not.toContain("pw-not-real-9731");

@@ -11,6 +11,10 @@ type LogLine = Record<string, unknown>;
 
 const CAUSE_TEXT = "password=hunter2";
 
+class DatabaseUnreachable extends Error {
+  readonly code = "P1001";
+}
+
 @Controller("fixture")
 class FixtureController {
   @Get("boom")
@@ -21,6 +25,13 @@ class FixtureController {
   @Get("missing")
   missing(): never {
     throw new DomainError("VF_NOT_FOUND", "Agent not found");
+  }
+
+  @Get("denied-by-crash")
+  deniedByCrash(): never {
+    throw new DomainError("VF_UNAUTHENTICATED", "Authentication required", {
+      cause: new DatabaseUnreachable(CAUSE_TEXT),
+    });
   }
 
   @Get("with-cause")
@@ -129,6 +140,20 @@ describe("GlobalErrorFilter", () => {
 
     expect(response.statusCode).toBe(503);
     expect(response.body).not.toContain("hunter2");
+    expect(raw.join("")).not.toContain("hunter2");
+  });
+
+  it("a known error caused by a crash logs the cause's type and code at warn, never its message", async () => {
+    const { nest, lines, raw } = await setup();
+
+    const response = await nest.inject({ method: "GET", url: "/fixture/denied-by-crash" });
+
+    expect(response.statusCode).toBe(401);
+    const line = onlyLine(lines);
+    expect(line["level"]).toBe(40);
+    expect(line["error_code"]).toBe("VF_UNAUTHENTICATED");
+    expect(line["cause_type"]).toBe("DatabaseUnreachable");
+    expect(line["cause_code"]).toBe("P1001");
     expect(raw.join("")).not.toContain("hunter2");
   });
 

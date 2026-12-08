@@ -19,6 +19,10 @@
       "inputs": ["proto/**", "$TURBO_ROOT$/buf.yaml", "$TURBO_ROOT$/buf.gen.yaml"],
       "outputs": ["gen/**"]
     },
+    "build": {
+      "dependsOn": ["^typecheck", "generate"],
+      "outputs": ["dist/**"]
+    },
     "typecheck": {
       "dependsOn": ["^typecheck", "generate"]
     },

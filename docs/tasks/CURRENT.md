@@ -99,14 +99,10 @@ Wiring
 
 Notes for the next session:
 - Next: step 19 (testkit is done, PR #6).
-- Review fixes applied (1, 2, 3, 5, 6, and 4 as TRUSTED_PROXY_CIDRS). Open review lows, to fix or
-  carry into sign-in: 7 (4xx HttpException cause not allow-listed → 500), 8 (bufferLogs: Nest
-  startup errors bypass redaction), 9 (`ws` param name), 10 (auth crash cause not logged),
-  11 (details size cap), 12 (review zone: app.module/app.factory/filters/decorators),
-  13 (listen failure leaves app open), 14 (HealthModule exports, current-principal decorator),
-  15 (turbo build task with generate), 16 (nits).
+- Review findings all fixed (blocker, high, mediums, lows 7–16). Foundation PR: #7.
 - Request DTOs: use `@ValidBody(Dto)` / `@ValidQuery(Dto)`; plain `@Body()`/`@Query()` refuses startup.
 - Add `TRUSTED_PROXY_CIDRS=none` to `.env.example` and your `.env` (replaces TRUST_PROXY_HOPS).
+- Review zone now covers all of `shared/interface/http/` plus app.module/app.factory/app-overrides.
 - Add `S4_MIGRATOR_PASSWORD` and `S4_APP_PASSWORD` to `.env.example` and your `.env`; compose now
   requires them (init/02-s4-logins.sh). A fresh data volume is needed for the script to run.
 - Step 15 decisions are in the spec: no `disableRequestLogging` (`logger: false` covers it),

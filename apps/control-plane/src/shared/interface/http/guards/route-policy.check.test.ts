@@ -94,6 +94,25 @@ class SecondOffenderController {
   list(): void {}
 }
 
+@Controller("workspaces/:workspaceId/agents")
+class RenamedWorkspaceParameterController {
+  @Get()
+  list(): void {}
+}
+
+@Controller("projects/:workspace_id/agents")
+class WorkspaceLikeParameterController {
+  @Get()
+  list(): void {}
+}
+
+@Controller("workspaces/:ws?")
+class OptionalWorkspaceController {
+  @RequireWorkspaceAction("read")
+  @Get()
+  list(): void {}
+}
+
 let app: INestApplication | undefined;
 
 afterEach(async () => {
@@ -210,5 +229,28 @@ describe("checkRoutePolicy", () => {
     expect(() => {
       checkRoutePolicy(nest);
     }).toThrow(/read/);
+  });
+  it("refuses a workspaces/ segment whose parameter is not named :ws", async () => {
+    const nest = await build([RenamedWorkspaceParameterController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/workspaces\/:workspaceId\/agents.*:ws/);
+  });
+
+  it("refuses a workspace-like parameter name other than :ws", async () => {
+    const nest = await build([WorkspaceLikeParameterController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/:workspace_id/);
+  });
+
+  it("refuses an optional :ws?, which would let the route run without a workspace", async () => {
+    const nest = await build([OptionalWorkspaceController]);
+
+    expect(() => {
+      checkRoutePolicy(nest);
+    }).toThrow(/optional/);
   });
 });

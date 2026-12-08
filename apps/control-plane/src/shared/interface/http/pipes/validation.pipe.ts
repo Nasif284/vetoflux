@@ -1,6 +1,8 @@
 import { type Type, ValidationPipe, type ValidationError } from "@nestjs/common";
 import { DomainError, type ErrorDetail } from "@vetoflux/errors";
 
+const MAX_DETAILS = 20;
+
 /**
  * Validates a request DTO and refuses anything not declared. `expectedType` names the DTO
  * class: without emitDecoratorMetadata Nest cannot see it, and the pipe would let the raw value
@@ -23,7 +25,9 @@ export function createValidationPipe(options: { expectedType?: Type } = {}): Val
     validationError: { target: false, value: false },
     exceptionFactory: (errors) =>
       new DomainError("VF_VALIDATION_FAILED", "Request validation failed", {
-        details: toErrorDetails(errors),
+        // Security: a body of many unknown keys would otherwise produce a response several
+        // times its own size.
+        details: toErrorDetails(errors).slice(0, MAX_DETAILS),
       }),
   });
 }
