@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-foundation.md, step 18 (OpenAPI, only if F12 says now), on `feat/s4-sign-in`. This branch is rebased on
+Now: docs/specs/s4-foundation.md, step 19 (/review, /ship-check, foundation PR), on `feat/s4-sign-in`. This branch is rebased on
 `chore/testkit-postgres` (PR #6, merge it first; then rebase on main).
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -45,7 +45,7 @@ a step depends on before starting that step.
 - [x] 15. app: `AppModule.forRoot` and `createApp()`, test builders (F6, F7, F13, F18)
 - [x] 16. app: foundation e2e suite (errors, guards, headers, CORS, log scan, shutdown)
 - [x] 17. app: `main.ts`, bootstrap only
-- [ ] 18. OpenAPI generator with CI drift check, only if F12 says now [DEP][HRZ]
+- [-] 18. OpenAPI generator with CI drift check: skipped, F12 = later (with sign-in DTOs or the dashboard client)
 - [ ] 19. /review and /ship-check, then the foundation PR
 
 ## Part 2: sign-in (spec: s4-sign-in)
@@ -98,7 +98,7 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 18 if F12 says now, else 19 (testkit is done, PR #6).
+- Next: step 19 (testkit is done, PR #6).
 - Decide before sign-in DTOs: without emitDecoratorMetadata, `@Body() body: Dto` gives the global
   ValidationPipe no class, so validation is skipped silently. The e2e fixture sets
   `design:paramtypes` by hand; production controllers need an agreed pattern (and a startup or

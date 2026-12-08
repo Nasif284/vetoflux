@@ -699,7 +699,7 @@ F11. **Decided (7 Dec 2026): init script locally (`docker/postgres/init/`, passw
      migration must not hold passwords. Options: the Docker init script from `.env` locally and
      Terraform in AWS (recommended), or roles in a migration with passwords set separately.
      OK to refuse to start as a table owner or a BYPASSRLS role?
-F12. **OpenAPI.** Generate `openapi.json` now with `@nestjs/swagger` and a CI drift check (needs
+F12. **Decided (8 Dec 2026): later**, with the sign-in DTOs or the dashboard client, after the DTO-metadata decision; step 18 is skipped in the foundation PR. **OpenAPI.** Generate `openapi.json` now with `@nestjs/swagger` and a CI drift check (needs
      `@ApiProperty` on every field without the CLI plugin), or later when the dashboard client is
      generated (Days 6–7)? The dashboard plan expects a generated client.
 F13. **Decided (8 Dec 2026): as recommended**, prefix `/api/v1` only, health excluded. **Versioning.** Global prefix `/api/v1` only, no Nest URI versioning (recommended)?
