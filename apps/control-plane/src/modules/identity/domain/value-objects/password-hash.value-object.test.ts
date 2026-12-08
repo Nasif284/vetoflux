@@ -31,7 +31,10 @@ describe("PasswordHash", () => {
   });
 
   it("rejects an Argon2i hash", () => {
-    expectRejected(() => PasswordHash.create("$argon2i$v=19$m=4096,t=3,p=1$c2FsdA$aGFzaA"), "password_hash");
+    expectRejected(
+      () => PasswordHash.create("$argon2i$v=19$m=4096,t=3,p=1$c2FsdA$aGFzaA"),
+      "password_hash",
+    );
   });
 
   it("rejects a bcrypt hash", () => {

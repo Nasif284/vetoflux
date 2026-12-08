@@ -109,6 +109,7 @@ Created in this task's migration (Prisma `@@map`/`@map` to the snake_case names 
   `token_hash bytea NOT NULL unique` "SHA-256 of the token; the token itself is only in the cookie";
   `family_id uuid NOT NULL` "All tokens from one sign-in share it";
   `replaced_by_id uuid FK → refresh_tokens` "Set when rotated"; `expires_at NOT NULL` "14 days";
+  `family_expires_at NOT NULL` "30 days after sign-in, the same on every token of the family (Q7)";
   `revoked_at`; `ip inet` "Kept 90 days"; `user_agent text ≤ 500 chars`; `created_at`.
   "Reuse detection: if a token that was already rotated is presented again, every token in its
   `family_id` is revoked."
@@ -200,8 +201,10 @@ Entities (`domain/entities/`). Private constructor, static factories, no public 
     `takeOverByVerifiedGoogle({ newSecurityStamp, now })` (only if Q8 is accepted: marks verified,
     removes `passwordHash`, sets a new security stamp).
   - `version` is carried for optimistic locking on save.
-- `refresh-token.entity.ts` → `RefreshToken`: `issue({ id, userId, tokenHash, familyId, expiresAt,
-  ip, userAgent, now })`, `markReplacedBy(id)`, `revoke(now)`, getters. `userAgent` is cut to 500 chars.
+- `refresh-token.entity.ts` → `RefreshToken`: `issue({ id, userId, tokenHash, familyId,
+  familyExpiresAt, ip, userAgent, now })` sets `expiresAt` to the earlier of now + 14 days and
+  `familyExpiresAt` (Q7); `RefreshToken.familyExpiresAtFor(now)` gives now + 30 days for a new
+  family; `markReplacedBy(id)`, `revoke(now)`, getters. `userAgent` is cut to 500 chars.
 - `action-token.entity.ts` → `ActionToken`: `issue({ id, userId, purpose, tokenHash, expiresAt,
   requestedIp, now })`. `consume(purpose, now)` throws `VF_TOKEN_INVALID` when the token is used,
   expired or for another purpose, and sets `usedAt` once.
@@ -209,7 +212,8 @@ Entities (`domain/entities/`). Private constructor, static factories, no public 
 
 Domain services (`domain/services/`, pure, no I/O):
 - `refresh-token-rotation.ts` → `RefreshTokenRotation.decide(token, now)` returns
-  `"rotate" | "reused" | "expired"`. `reused` when `replacedById` or `revokedAt` is set. Reuse is
+  `"rotate" | "reused" | "expired"`. `reused` when `replacedById` or `revokedAt` is set; `expired`
+  at or after `expiresAt` or `familyExpiresAt`. Reuse is
   checked **before** expiry, so an old stolen token still revokes its family.
 - `lockout-policy.ts` → `LockoutPolicy` with `maxFailures = 5` (doc) and `lockMinutes` (Q11).
 - `role-permissions.ts` → `RolePermissions.allows(role, action)`: the §2.2 table as a constant
@@ -733,7 +737,9 @@ database logins) are in `s4-foundation.md` §11.
 6. **Refresh cookie and CSRF.** Recommended: name `__Secure-vf_rt`, `Path=/api/v1/auth`,
    `HttpOnly`, `Secure`, `SameSite=Strict` (app. and api. are the same site), host-only, `Max-Age`
    14 days; `Origin` must equal `DASHBOARD_ORIGIN` on refresh and logout. OK?
-7. **Refresh lifetimes and races.** 14 days per token (doc) means a family lives forever if used
+7. **Decided (8 Dec 2026): 30-day absolute cap per family (`family_expires_at`, copied to every
+   token of the family; a new token expires at the earlier of now + 14 days and the cap); no
+   grace window, the dashboard runs one refresh at a time across tabs.** **Refresh lifetimes and races.** 14 days per token (doc) means a family lives forever if used
    every 13 days. Add an absolute cap per family (for example 30 days)? Two tabs refreshing at once
    trigger reuse detection and sign the user out. Recommended: no grace window (matches the doc),
    and the dashboard runs one refresh at a time across tabs. OK?
