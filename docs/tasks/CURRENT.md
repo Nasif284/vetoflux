@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-foundation.md, step 12 (Prisma), on `feat/s4-sign-in`. This branch is rebased on
+Now: docs/specs/s4-foundation.md, step 15 (createApp), on `feat/s4-sign-in`. This branch is rebased on
 `chore/testkit-postgres` (PR #6, merge it first; then rebase on main).
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -41,7 +41,7 @@ a step depends on before starting that step.
 - [x] 12. shared: `prisma/schema/main.prisma`, Prisma client and module, `withUser`/`withWorkspace`,
       database-role check [DEP] (F11, F15, F21)
 - [x] 13. health: `CheckReadiness` use case, `DependencyProbe` port, fake, unit tests
-- [ ] 14. health: Prisma probe and `HealthController` (`/healthz`, `/readyz`) (F9, F10)
+- [x] 14. health: Prisma probe and `HealthController` (`/healthz`, `/readyz`) (F9, F10)
 - [ ] 15. app: `AppModule.forRoot` and `createApp()`, test builders (F6, F7, F13, F18)
 - [ ] 16. app: foundation e2e suite (errors, guards, headers, CORS, log scan, shutdown)
 - [ ] 17. app: `main.ts`, bootstrap only
@@ -98,7 +98,7 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: steps 14 → 15 in order (testkit is done, PR #6).
+- Next: step 15 (testkit is done, PR #6).
 - Add `S4_MIGRATOR_PASSWORD` and `S4_APP_PASSWORD` to `.env.example` and your `.env`; compose now
   requires them (init/02-s4-logins.sh). A fresh data volume is needed for the script to run.
 - Step 15 decisions are in the spec: no `disableRequestLogging` (`logger: false` covers it),

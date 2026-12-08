@@ -678,10 +678,10 @@ F6. **Decided (7 Dec 2026): as recommended.** **Limits and timeouts.** Body limi
 F7. **Decided (7 Dec 2026): as recommended.** **Proxy hops.** CloudFront → ALB → pod is 2 hops for `api.`. Confirm, per environment (local 0).
 F8. **Decided (7 Dec 2026): as recommended**, server-generated only. **Request IDs.** Always server-generated UUIDv7, inbound `x-request-id` ignored (recommended)?
     W3C `traceparent` waits for the OpenTelemetry work?
-F9. **Health endpoints.** `/healthz` and `/readyz` outside `/api/v1` and not routed by the public
+F9. **Decided (8 Dec 2026): as recommended.** Bare `/healthz` and `/readyz`, `@Public`, outside `/api/v1`; readiness probes Postgres only. A failed `/readyz` lists the failed checks in the standard `details` field (`{ field: <check>, rule: "unavailable" }`), so no new error shape is needed. **Health endpoints.** `/healthz` and `/readyz` outside `/api/v1` and not routed by the public
     edge (an ALB/CloudFront path rule later)? Readiness checks Postgres only until S4 uses Redis or
     Kafka?
-F10. **Postgres down at startup.** Start and report not ready (recommended), or exit and let
+F10. **Decided (8 Dec 2026): start and report not ready.** **Postgres down at startup.** Start and report not ready (recommended), or exit and let
      Kubernetes restart?
 F11. **Decided (7 Dec 2026): init script locally (`docker/postgres/init/`, passwords from `.env`) and
      Terraform in AWS** create `s4_migrator` and `s4_app`; migrations only GRANT to existing roles. This
