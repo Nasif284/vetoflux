@@ -142,12 +142,18 @@ Row-level security (doc "Row-level security"):
 
 | Policy | Applies to | Condition |
 |---|---|---|
-| `own_identity` | `users`, `user_external_logins`, `refresh_tokens` | "`user_id` (or `id`) `= current_setting('app.user_id')::uuid`; the sign-in lookup by email runs through a single SECURITY DEFINER function" |
+| `own_identity` | `users`, `user_external_logins`, `refresh_tokens`, `user_action_tokens` (Q3) | "`user_id` (or `id`) `= current_setting('app.user_id')::uuid`; the sign-in lookup by email runs through a single SECURITY DEFINER function" |
 | `own_memberships` | `memberships` (read only) | "`user_id = current_setting('app.user_id')::uuid`" (only if Q2 = B) |
 
-Not settled by the doc and asked in Q3: RLS for `user_action_tokens` and `email_outbox`, and the
-other lookups needed before the user is known (by refresh-token hash, by Google subject, by
-action-token hash).
+Q3 decided 8 Dec 2026: `user_action_tokens` joins `own_identity`. `email_outbox` gets one
+INSERT-only policy for `s4_app` (`account_email_insert`): `workspace_id IS NULL` and `to_email`
+equal to the email of the user in `app.user_id`. `s4_app` has no SELECT or UPDATE on it, so it never
+reads a queued link back; the Day 3 sending worker gets its own login (`s4_system`) and policy.
+Four SECURITY DEFINER lookups, each returning one `uuid` or null, none filtering on state or
+purpose: `identity_user_id_by_email(citext)`, `identity_user_id_by_refresh_token_hash(bytea)`,
+`identity_user_id_by_action_token_hash(bytea)`,
+`identity_user_id_by_external_login(text, text)`. FORCE applies RLS to the owner too, so a
+read-only `definer_lookup` policy for `s4_migrator` lets these functions see the rows.
 
 ### 2.4 Error codes (`packages/errors/catalog.yaml`)
 
@@ -312,7 +318,10 @@ Settings come through constructors as plain values from the module's `useFactory
 
 ### 3.4 Database migration (`prisma/schema/identity.prisma` models, `prisma/migrations/<ts>_identity/`)
 - The §2.3 tables through the Prisma schema. The generated SQL is committed and reviewed as SQL.
-- Hand-written SQL in the same migration: `CREATE EXTENSION IF NOT EXISTS citext`; length and
+- Hand-written SQL in the same migration: `CREATE EXTENSION IF NOT EXISTS citext` (decided 8 Dec
+  2026, testkit Q4: the superuser creates `citext` in `docker/postgres/init/01-databases.sql`,
+  infrastructure code in AWS; the migrator gets no CREATE right on the database, and this line
+  only fails loudly if the extension is missing); length and
   value CHECKs (`ck_users__display_name_length`, `ck_users__failed_login_count`, …); `ENABLE` and
   `FORCE ROW LEVEL SECURITY` on each identity table; the `own_identity` policies (USING and WITH
   CHECK); the SECURITY DEFINER lookup functions (Q3). Each function has
@@ -812,13 +821,15 @@ database logins) are in `s4-foundation.md` §11.
    lives in `src/modules/identity/` (and the guards in `src/shared/interface/http/guards/`, see
    foundation F14). Will you update the zone (your edit; both files are zones)? This was
    monorepo-skeleton Q17, still open.
-2. **How much of "roles" lands now?** (A) Recommended: the role model, `AuthorizeWorkspaceAction`
+2. **Decided (8 Dec 2026): (A).** **How much of "roles" lands now?** (A) Recommended: the role model, `AuthorizeWorkspaceAction`
    and its binding to the foundation guard, tested with a fake `MembershipRepository`; the
    `workspaces`/`memberships` tables, the Prisma adapter and `GET /me` come on Day 3. Until then
    the real authorizer finds no memberships and denies every workspace route. (B) Create
    `workspaces` and `memberships` now (without `active_policy_version_id`'s FK, since
    `policy_versions` does not exist yet) and ship `GET /me`.
-3. **RLS for lookups before the user is known.** The doc gives one SECURITY DEFINER function (by
+3. **Decided (8 Dec 2026):** four lookup functions as recommended; `user_action_tokens` in
+   `own_identity`; `email_outbox` insert-only for `s4_app` (§2.3). Q2 decided the same day: (A),
+   tables and `GET /me` on Day 3. **RLS for lookups before the user is known.** The doc gives one SECURITY DEFINER function (by
    email). Refresh, Google and verify also need one. Recommended: four functions, each returning
    only `user_id`. Also: add `user_action_tokens` to `own_identity`? Which RLS does
    `email_outbox` get (insert under the user's context; the Day 3 worker as `s4_system`)?

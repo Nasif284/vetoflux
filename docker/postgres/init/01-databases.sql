@@ -13,3 +13,8 @@ REVOKE ALL ON DATABASE vf_control FROM PUBLIC;
 REVOKE ALL ON DATABASE vf_approvals FROM PUBLIC;
 REVOKE ALL ON DATABASE vf_audit FROM PUBLIC;
 REVOKE ALL ON DATABASE vf_insights_meta FROM PUBLIC;
+
+-- citext (case-insensitive emails) is created here, by the superuser, so the S4 migrator needs
+-- no CREATE right on the database. In AWS, infrastructure code does the same.
+\connect vf_control
+CREATE EXTENSION IF NOT EXISTS citext;
