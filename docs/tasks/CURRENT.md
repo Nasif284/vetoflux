@@ -1,24 +1,21 @@
 # Current task
-Reference: docs/architecture/conventions.md (adopted 7 Dec 2026; a standing convention, not a
-feature spec, so it lives in docs/architecture/ instead of docs/specs/)
-Architecture conventions: folder layout, naming, wiring and test placement for every service
-Branch: docs/architecture-conventions (from revert/s4-sign-in)
+Now: docs/specs/testkit-postgres.md (approved 7 Dec 2026, all §11 recommendations accepted).
+Branch: `chore/testkit-postgres` from `main`, own PR, merged first; then rebase `feat/s4-sign-in`
+and continue the S4 foundation at step 12 (its task list lives on that branch).
 
-[HRZ] = touches a human-review zone
+## testkit-postgres (spec: testkit-postgres)
+- [x] 1. testkit: package skeleton and the pinned image (+ CODEOWNERS/CLAUDE.md review zone, Q9) [HRZ][DEP]
+- [x] 2. testkit: option validation and connection URLs (tests first)
+- [x] 3. testkit: random passwords (Q3)
+- [x] 4. testkit: `startPostgres` without logins (integration tests first; check Q12, Q14, §7 points)
+- [x] 5. testkit: `createLogin` and the `logins` option (integration tests first)
+- [x] 6. testkit: `migrate` callback and `commandMigration` (tests first)
+- [x] 7. depcruise: testkit rules [HRZ]
+- [x] 8. turbo: `test:integration` task, not cached, and root script (Q6) [HRZ]
+- [x] 9. ci: integration job (Q6) [HRZ]
+- [x] 10. docs: testkit findings recorded in the spec (§11). The S4 part (s4-foundation §9, F16, §4.14, step 12; tick 12a) is done on feat/s4-sign-in, where that spec lives
+- [x] 11. /review and /ship-check, then the testkit PR
 
-- [x] 1. docs: conventions.md and service-layouts.md
-- [x] 2. rules: architecture, testing, typescript, python [HRZ: .claude/]
-- [x] 3. agents and skills: planner, code-reviewer, test-author, new-use-case [HRZ: .claude/]
-- [x] 4. layer checks: .dependency-cruiser.cjs [HRZ: lint/layer config]
-- [x] 5. skeleton: test/{fakes,integration,e2e} in TS apps, tests/{unit,integration} in Python
-      apps, tsconfig include ["src", "test"]
-- [x] 6. proof: each new depcruise rule fails on a wrong-way import, then passes
-- [x] 7. review (by hand: 2 fixes in f90013a), ship-check gates, PR stacked on #3
-
-Deferred to the first task that needs it (recorded in conventions.md):
-- Vitest `unit` / `integration` projects and `test:integration` scripts per app [HRZ: package.json]
-- A domain error type in packages/errors (VetofluxError needs a requestId the domain lacks)
 
 Notes for the next session:
 - Read the morning journal in docs/learning/ before starting.
-- The revert of S4 sign-in (branch revert/s4-sign-in) must merge before this branch.
