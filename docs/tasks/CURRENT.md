@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 26 (crypto adapters), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 27 (jose access tokens), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -85,7 +85,7 @@ Outbound adapters
 - [x] 23. Prisma refresh-token repository (row lock, concurrent-refresh test) [HRZ*]
 - [x] 24. Prisma action-token and email-outbox repositories [HRZ*] (Q15)
 - [x] 25. Prisma external logins and identity transaction [HRZ*]
-- [ ] 26. crypto adapters [HRZ*]
+- [x] 26. crypto adapters [HRZ*]
 - [ ] 27. jose access tokens [HRZ*][DEP]
 - [ ] 28. openid-client Google adapter [HRZ*][DEP] (Q18)
 - [ ] 29. clock and id generator [HRZ*]
@@ -102,7 +102,18 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 26 (crypto adapters). Q4 matters at step 27.
+- Next: step 27 (jose access tokens, [DEP: jose] still open in Q16). Q4 matters there.
+- Step 26: five adapters in `infrastructure/crypto/`, unit tests beside them (no I/O).
+  `Argon2PasswordHasher` hashes one random password at construction and `verifyDummy` verifies
+  against it (same cost as a real verify; made eagerly so the first dummy call is not slower).
+  `RandomOpaqueTokenFactory`: 32 random bytes, base64url, `TokenHash` = SHA-256 of the UTF-8
+  value. `S256PkceGenerator`: 43-char verifier, `s256Challenge` checked with the RFC 7636 example.
+  `ConstantTimeSecretComparer` compares SHA-256 digests, so neither length nor position leaks.
+  `AesGcmOAuthStateSealer(key)`: refuses a key that is not 32 bytes; cookie = base64url(nonce ||
+  ciphertext+tag), associated data `oauth_state`, JSON with `expiresAt` in epoch ms; `open`
+  refuses > 4096 chars or a non-base64url character before decoding, and any wrong shape after.
+  Step 34's config needs `OAUTH_STATE_KEY` (32 bytes, checked at startup), separate from
+  `EMAIL_PAYLOAD_KEY`.
 - Step 25 [HRZ: migrations] needs your review. Decided 8 Dec: one external login per provider
   for each user, enforced by a new migration `20261208010000_identity_one_login_per_provider`
   (unique `(user_id, provider)` replaces `ix_user_external_logins__user_id`; plan doc and spec
