@@ -49,7 +49,7 @@ Contracts
 
 Outbound adapters
 - [x] 25. prisma: workspaces migration, RLS tests first [HRZ: migrations]
-- [ ] 26. prisma: email-delivery migration and the `s4_system` login [HRZ: migrations]
+- [x] 26. prisma: email-delivery migration and the `s4_system` login [HRZ: migrations]
       (also `system_jobs` on `outbox_events`: moved here from step 25, because
       `CREATE POLICY … TO s4_system` needs the login to exist)
 - [ ] 27. shared: email payload codec; identity's outbox adapter moved onto it [HRZ: identity]
@@ -78,6 +78,8 @@ Wiring
 - [ ] 44. /review, /ship-check, one PR (Q23)
 
 Notes for the next session:
+- `.env.example` still needs `S4_SYSTEM_PASSWORD=<fake>` (step 26; not edited by Claude:
+  reading it was declined). Add it to `.env` too and recreate the local Postgres volume.
 - Read the morning journal in docs/spec/ before starting.
 - Carried over from sign-in, still open: review item 7 (outbox link tied to the sign-up request;
   see Q20 here), the per-IP / canonical-mailbox rate limit (sign-in Q11), the foundation e2e
