@@ -24,7 +24,7 @@ Domain (workspaces)
 - [x] 6. workspaces: value objects
 - [x] 7. workspaces: `Workspace` and `Membership` entities
 - [x] 8. workspaces: `OwnershipRules` (Q4)
-- [ ] 9. workspaces: `Invite` entity and `Membership.fromInvite`
+- [x] 9. workspaces: `Invite` entity and `Membership.fromInvite`
 
 Domain (email delivery)
 - [ ] 10. email-delivery: `EmailTemplate`, `EmailPayload`, `OutboundEmail`, `RetryPolicy` (Q18, Q20)

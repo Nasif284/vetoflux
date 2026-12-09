@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { DomainError } from "@vetoflux/errors";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
+import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { InviteId } from "../value-objects/invite-id.value-object.ts";
+import { InviteRole } from "../value-objects/invite-role.value-object.ts";
 import { MembershipId } from "../value-objects/membership-id.value-object.ts";
 import { Role } from "../value-objects/role.value-object.ts";
 import { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import { Invite } from "./invite.entity.ts";
 import { Membership } from "./membership.entity.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -115,5 +121,90 @@ describe("Membership", () => {
 
     expect(membership.createdAt.toISOString()).toBe("2026-12-01T08:00:00.000Z");
     expect(membership.updatedAt.toISOString()).toBe("2026-12-04T09:00:00.000Z");
+  });
+});
+
+function thrown(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected the call to throw");
+}
+
+describe("Membership.fromInvite", () => {
+  const ADA = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f91");
+  const OTHER_USER = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f94");
+  const ADMIN = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f93");
+  const MEMBERSHIP_ID = MembershipId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f92");
+
+  function openInvite(): Invite {
+    return Invite.issue({
+      id: InviteId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f95"),
+      workspaceId: WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90"),
+      email: EmailAddress.create("ada@example.com"),
+      role: InviteRole.create("approver"),
+      tokenHash: TokenHash.create(new Uint8Array(32).fill(7)),
+      createdBy: ADMIN,
+      now: T0,
+    });
+  }
+
+  function acceptedInvite(): Invite {
+    const invite = openInvite();
+    invite.accept({
+      userId: ADA,
+      userEmail: EmailAddress.create("ada@example.com"),
+      now: new Date("2026-12-09T10:00:00Z"),
+    });
+    return invite;
+  }
+
+  it("builds the membership the accepted invite grants", () => {
+    const now = new Date("2026-12-09T10:00:00Z");
+    const membership = Membership.fromInvite({
+      id: MEMBERSHIP_ID,
+      invite: acceptedInvite(),
+      userId: ADA,
+      now,
+    });
+    expect(membership.id.equals(MEMBERSHIP_ID)).toBe(true);
+    expect(membership.workspaceId.value).toBe("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90");
+    expect(membership.userId.equals(ADA)).toBe(true);
+    expect(membership.role.value).toBe("approver");
+    expect(membership.invitedBy?.equals(ADMIN)).toBe(true);
+    expect(membership.createdAt.toISOString()).toBe(now.toISOString());
+    expect(membership.updatedAt.toISOString()).toBe(now.toISOString());
+    expect(membership.version).toBe(1);
+  });
+
+  it("does not keep a reference to the date it is given", () => {
+    const now = new Date("2026-12-09T10:00:00Z");
+    const membership = Membership.fromInvite({
+      id: MEMBERSHIP_ID,
+      invite: acceptedInvite(),
+      userId: ADA,
+      now,
+    });
+    now.setFullYear(1999);
+    expect(membership.createdAt.toISOString()).toBe("2026-12-09T10:00:00.000Z");
+    expect(membership.updatedAt.toISOString()).toBe("2026-12-09T10:00:00.000Z");
+  });
+
+  it("refuses an invite that has not been accepted with VF_INTERNAL", () => {
+    const error = thrown(() =>
+      Membership.fromInvite({ id: MEMBERSHIP_ID, invite: openInvite(), userId: ADA, now: T0 }),
+    );
+    expect(error).toBeInstanceOf(DomainError);
+    expect((error as DomainError).code).toBe("VF_INTERNAL");
+  });
+
+  it("refuses an invite that was accepted by a different user with VF_INTERNAL", () => {
+    const error = thrown(() =>
+      Membership.fromInvite({ id: MEMBERSHIP_ID, invite: acceptedInvite(), userId: OTHER_USER, now: T0 }),
+    );
+    expect(error).toBeInstanceOf(DomainError);
+    expect((error as DomainError).code).toBe("VF_INTERNAL");
   });
 });
