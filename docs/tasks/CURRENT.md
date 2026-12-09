@@ -27,7 +27,7 @@ Domain (workspaces)
 - [x] 9. workspaces: `Invite` entity and `Membership.fromInvite`
 
 Domain (email delivery)
-- [ ] 10. email-delivery: `EmailTemplate`, `EmailPayload`, `OutboundEmail`, `RetryPolicy` (Q18, Q20)
+- [x] 10. email-delivery: `EmailTemplate`, `EmailPayload`, `OutboundEmail`, `RetryPolicy` (Q18, Q20)
 - [ ] 11. email-delivery: `EmailComposer` (Q21)
 
 Use cases (ports, fakes and failing tests first, via /new-use-case)
