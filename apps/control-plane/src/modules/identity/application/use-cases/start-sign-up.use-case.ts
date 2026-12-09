@@ -1,7 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { SignupRequest } from "../../domain/entities/signup-request.entity.ts";
 import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { IdGenerator } from "../ports/services/id-generator.port.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
@@ -27,7 +26,6 @@ const WINDOW_MILLISECONDS = 60 * 60 * 1000;
 
 export class StartSignUp {
   readonly #transaction: IdentityTransaction;
-  readonly #lookups: IdentityLookupRepository;
   readonly #tokens: OpaqueTokenFactory;
   readonly #ids: IdGenerator;
   readonly #clock: Clock;
@@ -35,14 +33,12 @@ export class StartSignUp {
 
   constructor(deps: {
     transaction: IdentityTransaction;
-    lookups: IdentityLookupRepository;
     tokens: OpaqueTokenFactory;
     ids: IdGenerator;
     clock: Clock;
     settings: StartSignUpSettings;
   }) {
     this.#transaction = deps.transaction;
-    this.#lookups = deps.lookups;
     this.#tokens = deps.tokens;
     this.#ids = deps.ids;
     this.#clock = deps.clock;
@@ -61,7 +57,7 @@ export class StartSignUp {
         throw new DomainError("VF_RATE_LIMITED", "Too many sign-up emails. Try again later.");
       }
 
-      const existingUserId = await this.#lookups.findUserIdByEmail(email);
+      const existingUserId = await repositories.lookups.findUserIdByEmail(email);
 
       // Security: a request and a token are made in both branches, so both make the same calls
       // and take the same time, and the answer never reveals whether the email has an account.

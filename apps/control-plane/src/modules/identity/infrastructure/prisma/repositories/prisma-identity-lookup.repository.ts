@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
+import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { IdentityLookupRepository } from "../../../application/ports/repositories/identity-lookup.repository.port.ts";
 import type { ExternalLoginProvider } from "../../../domain/entities/external-login.entity.ts";
 import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
@@ -10,13 +11,14 @@ interface LookupRow {
 }
 
 /**
- * Runs outside any RLS transaction. Each call goes through a SECURITY DEFINER function of the
- * identity migration, which returns one user ID or null and nothing else.
+ * Each call goes through a SECURITY DEFINER function of the identity migration, which returns one
+ * user ID or null and nothing else, whatever RLS setting the connection has. Give it the open
+ * transaction when there is one, so a lookup never waits for a second pooled connection.
  */
 export class PrismaIdentityLookupRepository implements IdentityLookupRepository {
-  readonly #prisma: PrismaClient;
+  readonly #prisma: PrismaClient | TransactionClient;
 
-  constructor(prisma: PrismaClient) {
+  constructor(prisma: PrismaClient | TransactionClient) {
     this.#prisma = prisma;
   }
 

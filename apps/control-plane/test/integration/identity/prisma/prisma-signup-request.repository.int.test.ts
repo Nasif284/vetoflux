@@ -12,7 +12,8 @@ import {
 } from "../../../../src/shared/infrastructure/prisma/rls-context.ts";
 
 const NOW = new Date("2026-12-08T10:00:00.000Z");
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
   const url = urls[name];
@@ -40,15 +41,22 @@ interface RequestOverrides {
 
 // Request number `n` gets its own id and hash, so tests only say what differs.
 function buildRequest(n: number, overrides: RequestOverrides = {}): SignupRequest {
+  const createdAt = overrides.createdAt ?? new Date("2026-12-08T08:09:10.789Z");
   return SignupRequest.restore({
     id: requestId(n),
     email: EmailAddress.create(overrides.email ?? "Alice@Example.com"),
     tokenHash: hashOf(n),
-    expiresAt: overrides.expiresAt ?? new Date("2026-12-09T10:00:00.456Z"),
+    // Inside the database limit: after created_at and at most 60 minutes later.
+    expiresAt: overrides.expiresAt ?? new Date(createdAt.getTime() + 30 * MINUTE_MS),
     usedAt: overrides.usedAt === undefined ? null : overrides.usedAt,
     requestedIp: overrides.requestedIp === undefined ? "203.0.113.7" : overrides.requestedIp,
-    createdAt: overrides.createdAt ?? new Date("2026-12-08T08:09:10.789Z"),
+    createdAt,
   });
+}
+
+// A request created now, for `add`: the database sets created_at itself.
+function buildFreshRequest(n: number, overrides: RequestOverrides = {}): SignupRequest {
+  return buildRequest(n, { createdAt: new Date(), ...overrides });
 }
 
 // Inserts the row as the superuser, so these tests do not depend on `add`.
@@ -116,14 +124,24 @@ function requireRequest(request: SignupRequest | null): SignupRequest {
   return request;
 }
 
-function expectSameRequest(actual: SignupRequest, expected: SignupRequest): void {
+// With `createdAtFromDatabase`, created_at is set by the database (s4_app cannot send it), so it
+// is only checked to be recent.
+function expectSameRequest(
+  actual: SignupRequest,
+  expected: SignupRequest,
+  options: { createdAtFromDatabase?: boolean } = {},
+): void {
   expect(actual.id).toBe(expected.id);
   expect(actual.email.value).toBe(expected.email.value);
   expect(Array.from(actual.tokenHash.toBytes())).toEqual(Array.from(expected.tokenHash.toBytes()));
   expect(actual.expiresAt.getTime()).toBe(expected.expiresAt.getTime());
   expect(actual.usedAt?.getTime() ?? null).toBe(expected.usedAt?.getTime() ?? null);
   expect(actual.requestedIp).toBe(expected.requestedIp);
-  expect(actual.createdAt.getTime()).toBe(expected.createdAt.getTime());
+  if (options.createdAtFromDatabase === true) {
+    expect(Math.abs(actual.createdAt.getTime() - Date.now())).toBeLessThan(MINUTE_MS);
+  } else {
+    expect(actual.createdAt.getTime()).toBe(expected.createdAt.getTime());
+  }
 }
 
 describe("PrismaSignupRequestRepository", () => {
@@ -164,17 +182,17 @@ describe("PrismaSignupRequestRepository", () => {
   }
 
   it("add then findByHash returns the same request, with the email as typed", async () => {
-    const request = buildRequest(1, { email: "Alice@Example.com" });
+    const request = buildFreshRequest(1, { email: "Alice@Example.com" });
 
     await app.$transaction((tx) => new PrismaSignupRequestRepository(tx).add(request));
     const found = requireRequest(await withToken(hashOf(1), (repo) => repo.findByHash(hashOf(1))));
 
-    expectSameRequest(found, request);
+    expectSameRequest(found, request, { createdAtFromDatabase: true });
     expect(found.email.value).toBe("Alice@Example.com");
   });
 
   it("add works without any setting and stores every field", async () => {
-    const request = buildRequest(1, { requestedIp: null });
+    const request = buildFreshRequest(1, { requestedIp: null });
 
     await app.$transaction((tx) => new PrismaSignupRequestRepository(tx).add(request));
 
@@ -185,7 +203,7 @@ describe("PrismaSignupRequestRepository", () => {
     expect(stored[0]?.tokenHashHex).toBe("01".repeat(32));
     expect(stored[0]?.requestedIp).toBeNull();
     expect(stored[0]?.usedAt).toBeNull();
-    expect(stored[0]?.createdAt.getTime()).toBe(request.createdAt.getTime());
+    expect(Math.abs((stored[0]?.createdAt.getTime() ?? 0) - Date.now())).toBeLessThan(MINUTE_MS);
   });
 
   it("add refuses a duplicate token hash", async () => {
@@ -194,10 +212,10 @@ describe("PrismaSignupRequestRepository", () => {
       id: requestId(2),
       email: EmailAddress.create("bob@example.com"),
       tokenHash: hashOf(1),
-      expiresAt: NOW,
+      expiresAt: new Date(Date.now() + 30 * MINUTE_MS),
       usedAt: null,
       requestedIp: null,
-      createdAt: NOW,
+      createdAt: new Date(),
     });
 
     await rejectionOf(
@@ -227,7 +245,10 @@ describe("PrismaSignupRequestRepository", () => {
 
   it("findByHash finds a used or expired request", async () => {
     const used = buildRequest(1, { usedAt: new Date("2026-12-08T09:00:00.000Z") });
-    const expired = buildRequest(2, { expiresAt: new Date("2026-12-07T09:00:00.000Z") });
+    const expired = buildRequest(2, {
+      createdAt: new Date("2026-12-07T08:00:00.000Z"),
+      expiresAt: new Date("2026-12-07T09:00:00.000Z"),
+    });
     await seedRequest(admin, used);
     await seedRequest(admin, expired);
 
@@ -246,6 +267,13 @@ describe("PrismaSignupRequestRepository", () => {
 
     expect(await withToken(hashOf(2), (repo) => repo.findByHashForUpdate(hashOf(1)))).toBeNull();
     expect(await withToken(hashOf(99), (repo) => repo.findByHashForUpdate(hashOf(99)))).toBeNull();
+  });
+
+  it("findByHashForUpdate returns null for a used request, while findByHash still finds it", async () => {
+    await seedRequest(admin, buildRequest(1, { usedAt: new Date("2026-12-08T09:00:00.000Z") }));
+
+    expect(await withToken(hashOf(1), (repo) => repo.findByHashForUpdate(hashOf(1)))).toBeNull();
+    expect(await withToken(hashOf(1), (repo) => repo.findByHash(hashOf(1)))).not.toBeNull();
   });
 
   it("findByHashForUpdate locks the row until the transaction ends", async () => {
@@ -288,7 +316,7 @@ describe("PrismaSignupRequestRepository", () => {
   });
 
   it("save writes used_at and nothing else", async () => {
-    const request = buildRequest(1);
+    const request = buildRequest(1, { createdAt: new Date(NOW.getTime() - 5 * MINUTE_MS) });
     await seedRequest(admin, request);
     const before = await readStored(admin);
 
@@ -303,9 +331,10 @@ describe("PrismaSignupRequestRepository", () => {
   });
 
   it("save of a request that is not stored or not visible throws and changes nothing", async () => {
-    const hidden = buildRequest(1);
+    const recent = { createdAt: new Date(NOW.getTime() - 5 * MINUTE_MS) };
+    const hidden = buildRequest(1, recent);
     await seedRequest(admin, hidden);
-    const neverAdded = buildRequest(2);
+    const neverAdded = buildRequest(2, recent);
     hidden.consume(NOW);
     neverAdded.consume(NOW);
 
@@ -345,7 +374,7 @@ describe("PrismaSignupRequestRepository", () => {
   it("a stored row that breaks a domain rule throws a plain Error, not a DomainError", async () => {
     // The hash is valid, so the row is found; the email is not an address, so mapping fails.
     await seedRawRequest(admin, requestId(1), "not an email", hashOf(5).toBytes(), {
-      expiresAt: NOW,
+      expiresAt: new Date(NOW.getTime() + 30 * MINUTE_MS),
       usedAt: null,
       requestedIp: null,
       createdAt: NOW,

@@ -110,8 +110,7 @@ export class RefreshSession {
     if (decision === "expired") {
       return UNAUTHENTICATED;
     }
-    // Security: the claim comes from the user's state now, not from the old token, so a session
-    // turns unrestricted on the first refresh after verifying (spec §3.10).
+    // Loaded for the response body; a user deleted since sign-in gets no new session.
     const user = await repositories.users.findById(userId);
     if (user === null) {
       return UNAUTHENTICATED;

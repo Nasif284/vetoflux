@@ -29,7 +29,7 @@ describe("ActionTokenPurpose", () => {
   });
 
   it("rejects a different case of a valid purpose", () => {
-    expectRejected(() => ActionTokenPurpose.create("EMAIL_VERIFY"), "purpose");
+    expectRejected(() => ActionTokenPurpose.create("PASSWORD_RESET"), "purpose");
   });
 
   it("rejects an empty string", () => {
@@ -41,7 +41,7 @@ describe("ActionTokenPurpose", () => {
   });
 
   it("rejects a valid purpose with surrounding spaces", () => {
-    expectRejected(() => ActionTokenPurpose.create(" email_verify "), "purpose");
+    expectRejected(() => ActionTokenPurpose.create(" password_reset "), "purpose");
   });
 
   it("equals is true for two purposes created from the same value", () => {

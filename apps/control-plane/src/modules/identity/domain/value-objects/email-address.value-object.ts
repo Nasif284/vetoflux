@@ -3,6 +3,9 @@ import { DomainError } from "@vetoflux/errors";
 const MIN_LENGTH = 3;
 const MAX_LENGTH = 254;
 const WHITESPACE_OR_CONTROL = /[\s\p{Cc}]/u;
+// Security: refuses display names, address lists, comments and quoted local parts, so the value is
+// one bare mailbox and a mail library can never read it as several recipients.
+const ADDRESS_SYNTAX = /[<>()[\],;:"\\]/;
 
 export class EmailAddress {
   readonly value: string;
@@ -19,7 +22,8 @@ export class EmailAddress {
       value.length <= MAX_LENGTH &&
       parts.length === 2 &&
       parts.every((part) => part.length > 0) &&
-      !WHITESPACE_OR_CONTROL.test(value);
+      !WHITESPACE_OR_CONTROL.test(value) &&
+      !ADDRESS_SYNTAX.test(value);
     if (!isValid) {
       // Security: the message never includes the submitted address.
       throw new DomainError("VF_VALIDATION_FAILED", "Email address is not valid.", {

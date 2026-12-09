@@ -3,7 +3,6 @@ import { User } from "../../domain/entities/user.entity.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
 import { PlainPassword } from "../../domain/value-objects/plain-password.value-object.ts";
 import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { IdGenerator } from "../ports/services/id-generator.port.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
@@ -25,13 +24,16 @@ export interface CompleteSignUpResult {
   session: IssuedSession;
 }
 
+function accountExists(): DomainError {
+  return new DomainError("VF_CONFLICT", "An account with this email already exists.");
+}
+
 function invalidLink(): DomainError {
   // Security: one message for unknown, used and expired links, so a caller learns nothing more.
   return new DomainError("VF_TOKEN_INVALID", "The link is invalid or has expired.");
 }
 
 export class CompleteSignUp {
-  readonly #lookup: IdentityLookupRepository;
   readonly #transaction: IdentityTransaction;
   readonly #passwords: PasswordHasher;
   readonly #tokens: OpaqueTokenFactory;
@@ -40,7 +42,6 @@ export class CompleteSignUp {
   readonly #issueSession: IssueSession;
 
   constructor(deps: {
-    lookup: IdentityLookupRepository;
     transaction: IdentityTransaction;
     passwords: PasswordHasher;
     tokens: OpaqueTokenFactory;
@@ -48,7 +49,6 @@ export class CompleteSignUp {
     clock: Clock;
     issueSession: IssueSession;
   }) {
-    this.#lookup = deps.lookup;
     this.#transaction = deps.transaction;
     this.#passwords = deps.passwords;
     this.#tokens = deps.tokens;
@@ -63,14 +63,17 @@ export class CompleteSignUp {
     const displayName = DisplayName.create(input.displayName);
     const tokenHash = this.#tokens.hashOf(input.token);
 
-    // Security: a short check before hashing, so junk or stale links never cost an Argon2 run.
-    const isUsable = await this.#transaction.asSignupToken(tokenHash, async (repositories) => {
+    // Security: a short check before hashing, so junk or stale links, and links for an email that
+    // already has an account, never cost an Argon2 run.
+    await this.#transaction.asSignupToken(tokenHash, async (repositories) => {
       const request = await repositories.signupRequests.findByHash(tokenHash);
-      return request !== null && request.isUsableAt(this.#clock.now());
+      if (request === null || !request.isUsableAt(this.#clock.now())) {
+        throw invalidLink();
+      }
+      if ((await repositories.lookups.findUserIdByEmail(request.email)) !== null) {
+        throw accountExists();
+      }
     });
-    if (!isUsable) {
-      throw invalidLink();
-    }
 
     // Security: hashed outside any transaction, so a slow Argon2 run holds no row lock.
     const passwordHash = await this.#passwords.hash(password);
@@ -86,10 +89,10 @@ export class CompleteSignUp {
       const now = this.#clock.now();
       request.consume(now);
 
-      // A user may have signed up with Google after the link was sent. A user added after this
-      // check is still refused by the unique email index in `users.add`.
-      if ((await this.#lookup.findUserIdByEmail(request.email)) !== null) {
-        throw new DomainError("VF_CONFLICT", "An account with this email already exists.");
+      // Checked again: a Google sign-in may have created the account while the password was
+      // hashed. One added after this check is still refused by the unique email index.
+      if ((await repositories.lookups.findUserIdByEmail(request.email)) !== null) {
+        throw accountExists();
       }
 
       const user = User.registerWithPassword({

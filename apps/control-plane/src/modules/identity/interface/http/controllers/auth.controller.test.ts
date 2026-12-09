@@ -119,7 +119,6 @@ async function setup() {
   const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
   const startSignUp = new StartSignUp({
     transaction,
-    lookups: lookup,
     tokens,
     ids,
     clock,
@@ -130,7 +129,6 @@ async function setup() {
     },
   });
   const completeSignUp = new CompleteSignUp({
-    lookup,
     transaction,
     passwords,
     tokens,
