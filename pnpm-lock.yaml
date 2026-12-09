@@ -258,6 +258,9 @@ importers:
       '@vetoflux/errors':
         specifier: workspace:*
         version: link:../../packages/errors
+      '@vetoflux/events':
+        specifier: workspace:*
+        version: link:../../packages/events
       '@vetoflux/logger':
         specifier: workspace:*
         version: link:../../packages/logger

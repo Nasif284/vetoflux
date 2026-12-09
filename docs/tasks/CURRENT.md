@@ -56,8 +56,8 @@ Outbound adapters
 - [x] 28. workspaces: Prisma workspace, membership and idempotency-key repositories; row-lock
       grant migration [HRZ: migrations] (transaction moved to step 30, decided 9 Dec 2026)
 - [x] 29. workspaces: Prisma invite repository, invite email outbox, member profiles
-- [ ] 30. workspaces: Prisma config-change outbox and `PrismaWorkspacesTransaction`
-      [HRZ: package.json, lockfile] (Q15)
+- [x] 30. workspaces: Prisma config-change outbox and `PrismaWorkspacesTransaction`
+      [HRZ: package.json, lockfile, migrations] (Q15; `invite_workspace` policy, 9 Dec 2026)
 - [ ] 31. workspaces: `IdentityUserDirectory`
 - [ ] 32. email-delivery: Prisma outbound-email repository and transaction (`SKIP LOCKED`)
 - [ ] 33. email-delivery: `SmtpEmailSender` (`nodemailer`, Mailpit) [DEP][HRZ: package.json, lockfile] (Q16 = A)

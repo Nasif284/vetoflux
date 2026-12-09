@@ -1,5 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // src/index.ts runs under Node's type stripping (through control-plane), which needs
+    // explicit .ts extensions in relative imports.
+    "allowImportingTsExtensions": true
+  },
   // Type-checks the generated code, so a codegen change that breaks strict TS fails the build.
-  "include": ["gen/ts", "test", "vitest.config.ts"]
+  "include": ["src", "gen/ts", "test", "vitest.config.ts"]
 }

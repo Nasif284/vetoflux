@@ -347,6 +347,7 @@ is never edited) with models in `prisma/schema/workspaces.prisma`:
 | `tenant_isolation` | `workspaces` SELECT, UPDATE | `id = app.workspace_id` | doc rule, the tenant is its own id |
 | `member_workspaces` | `workspaces` SELECT | `id IN (memberships of app.user_id)` | List my workspaces, `/me`, the authorizer's active check (Q14) |
 | `workspace_creation` | `workspaces` INSERT | `id = app.workspace_id AND created_by = app.user_id` | Creation runs before any membership exists |
+| `invite_workspace` | `workspaces` SELECT | `id IN (invites with token_hash = app.invite_token_hash)` | Accepting: the invitee is not a member yet, and AcceptInvite checks the workspace is active (decided 9 Dec 2026 at step 30; own migration `20261209000003_invite_workspace`) |
 | `own_memberships` | `memberships` SELECT | `user_id = app.user_id` | doc |
 | `tenant_isolation` | `memberships` SELECT, UPDATE, DELETE | `workspace_id = app.workspace_id` | doc; INSERT deliberately excluded |
 | `owner_at_creation` | `memberships` INSERT | `role = 'owner' AND user_id = app.user_id AND workspace_id = app.workspace_id` and the workspace's `created_by = app.user_id` and it has no membership yet | A bug in another path cannot add an owner |
