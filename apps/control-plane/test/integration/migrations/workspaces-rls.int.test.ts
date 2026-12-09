@@ -1306,6 +1306,69 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     });
   });
 
+  describe("invite_workspace", () => {
+    const holder = { userId: USER_C, tokenHashHex: TOKEN_HASH_A };
+
+    it("with only app.user_id and app.invite_token_hash, s4_app reads exactly the invite's workspace", async () => {
+      const rows = await withInviteToken(
+        app,
+        holder,
+        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
+      );
+
+      expect(ids(rows)).toEqual([WORKSPACE_A]);
+    });
+
+    it("shows the other workspace for the other invite's hash, and never both", async () => {
+      const rows = await withInviteToken(
+        app,
+        { userId: USER_C, tokenHashHex: TOKEN_HASH_B },
+        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
+      );
+
+      expect(ids(rows)).toEqual([WORKSPACE_B]);
+    });
+
+    it("shows no workspace when the hash matches no invite", async () => {
+      const rows = await withInviteToken(
+        app,
+        { userId: USER_C, tokenHashHex: TOKEN_HASH_UNKNOWN },
+        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces`,
+      );
+
+      expect(rows).toEqual([]);
+    });
+
+    it("shows no workspace with only app.user_id set", async () => {
+      const rows = await withUser(
+        app,
+        USER_C,
+        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces`,
+      );
+
+      expect(rows).toEqual([]);
+    });
+
+    it("does not let the invite holder update or delete the workspace", async () => {
+      await expect(
+        withInviteToken(
+          app,
+          holder,
+          (tx) => tx.$executeRaw`UPDATE workspaces SET name = 'x' WHERE id = ${WORKSPACE_A}::uuid`,
+        ),
+      ).rejects.toThrow(/permission denied|row-level security/i);
+      await expect(
+        withInviteToken(app, holder, (tx) => tx.$executeRaw`DELETE FROM workspaces`),
+      ).rejects.toThrow(/permission denied/i);
+      const name = await onlyRow(
+        admin.$queryRaw<
+          TextRow[]
+        >`SELECT name AS v FROM workspaces WHERE id = ${WORKSPACE_A}::uuid`,
+      );
+      expect(name.v).toBe("Test Workspace");
+    });
+  });
+
   describe("table privileges of s4_app", () => {
     it("has no TRUNCATE on any of the workspace tables", async () => {
       const row = await onlyRow(
