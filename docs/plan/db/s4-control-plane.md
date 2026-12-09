@@ -53,7 +53,7 @@ S4's own auth module (NestJS) reads and writes `users` directly with these colum
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK |  |
 | `email` | `citext` | NOT NULL, `uq_users__email` | Login name |
-| `email_verified_at` | `timestamptz` |  | Null until verified |
+| `email_verified_at` | `timestamptz` | NOT NULL | When the email was proven: at Complete sign-up, or at creation for Google. Every account is verified from the moment it exists (changed 9 Dec 2026) |
 | `display_name` | `text` | NOT NULL, 1–100 chars |  |
 | `password_hash` | `text` |  | Null for Google-only accounts; Argon2id encoded string (algorithm, parameters, salt and hash in one value) |
 | `security_stamp` | `text` | NOT NULL | Changes on password reset; invalidates sessions |
@@ -141,15 +141,15 @@ Every workspace keeps at least one owner. A check constraint cannot see other ro
 | `created_by`, `created_at` | standard |  |  |
 |  |  | unique `(workspace_id, email)` WHERE `accepted_at IS NULL` | One open invite per email |
 
-**`user_action_tokens`** (global, append-only except `used_at`) — added for UI alignment: forgot password and email verification
+**`user_action_tokens`** (global, append-only except `used_at`) — added for UI alignment: forgot password (email verification moved to `signup_requests`, 9 Dec 2026)
 
 | Field | Type | Constraints | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK |  |
 | `user_id` | `uuid` | NOT NULL, FK → `users`, ON DELETE CASCADE |  |
-| `purpose` | `text` | NOT NULL, CHECK in (`password_reset`, `email_verify`) |  |
+| `purpose` | `text` | NOT NULL, CHECK in (`password_reset`) |  |
 | `token_hash` | `bytea` | NOT NULL, unique | SHA-256 of the emailed token; the token is never stored |
-| `expires_at` | `timestamptz` | NOT NULL | 30 minutes for reset, 24 hours for verify |
+| `expires_at` | `timestamptz` | NOT NULL | 30 minutes |
 | `used_at` | `timestamptz` |  | Set once; a used token is refused |
 | `requested_ip` | `inet` |  |  |
 | `created_at` | `timestamptz` | NOT NULL |  |
@@ -157,14 +157,29 @@ Every workspace keeps at least one owner. A check constraint cannot see other ro
 
 A new token of the same purpose marks older unused ones as used. A successful reset also changes `users.security_stamp`, which revokes every refresh token.
 
-**`email_outbox`** (transactional outbox for email) — added for UI alignment: invite, reset and verify emails
+**`signup_requests`** (global, append-only except `used_at`) — added 9 Dec 2026: email-first sign-up. The account is created only when the emailed link is used, so no row exists in `users` before its email is proven
+
+| Field | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | `uuid` | PK | UUIDv7 |
+| `email` | `citext` | NOT NULL | The address typed at Start sign-up; may belong to an existing account |
+| `token_hash` | `bytea` | NOT NULL, unique | SHA-256 of the emailed token. Rows for an existing account also get a random token that is never sent, so every row has the same shape |
+| `expires_at` | `timestamptz` | NOT NULL | 60 minutes after `created_at` |
+| `used_at` | `timestamptz` |  | Set once by Complete sign-up; a used token is refused |
+| `requested_ip` | `inet` |  | Kept 90 days |
+| `created_at` | `timestamptz` | NOT NULL |  |
+|  |  | index `(email, created_at)` | Rate limit: 3 starts per hour per email, counted for new and existing emails alike |
+
+Completing a sign-up creates the user, marks the row used and starts a session in one transaction. A second link for the same email then fails on `uq_users__email`.
+
+**`email_outbox`** (transactional outbox for email) — added for UI alignment: invite, reset and sign-up emails
 
 | Field | Type | Constraints | Notes |
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK |  |
 | `workspace_id` | `uuid` | FK → `workspaces` | Null for account emails |
 | `to_email` | `citext` | NOT NULL |  |
-| `template` | `text` | NOT NULL, CHECK in (`invite`, `password_reset`, `email_verify`) |  |
+| `template` | `text` | NOT NULL, CHECK in (`invite`, `password_reset`, `signup_continue`, `signup_existing_account`) | `signup_continue` carries the link to finish creating an account; `signup_existing_account` tells an existing user they already have one (a sign-in link, no token) |
 | `payload_enc` | `bytea` | NOT NULL | Envelope-encrypted template data, including the one-time link |
 | `status` | `text` | NOT NULL, default `queued` | `queued`, `sent`, `failed` |
 | `attempts`, `last_error` | `integer`, `text` |  | Retries with backoff |
@@ -626,6 +641,7 @@ Every index below serves a named access pattern from the top of this tab; nothin
 | `users` | unique `email` | A1 |
 | `user_external_logins` | unique `(provider, provider_user_id)`; unique `(user_id, provider)` | A1 |
 | `refresh_tokens` | unique `token_hash`; `(family_id)`; `(expires_at)` | Sign-in, reuse detection, purge |
+| `signup_requests` | unique `token_hash`; `(email, created_at)` | Complete sign-up; the per-email rate limit |
 | `workspaces` | unique `slug` | URL lookup |
 | `memberships` | unique `(workspace_id, user_id)`; `(user_id)` | A2; A1 "my workspaces" |
 | `invites` | unique `token_hash`; unique `(workspace_id, email)` WHERE open | A14 |
@@ -656,6 +672,9 @@ Every index below serves a named access pattern from the top of this tab; nothin
 | `tenant_isolation` | Every tenant-owned table | `workspace_id = current_setting('app.workspace_id')::uuid` |
 | `own_memberships` | `memberships` (read only) | `user_id = current_setting('app.user_id')::uuid`, so sign-in can list a person's workspaces before one is chosen |
 | `own_identity` | `users`, `user_external_logins`, `refresh_tokens` | `user_id` (or `id`) `= current_setting('app.user_id')::uuid`; the sign-in lookup by email runs through a single SECURITY DEFINER function |
+| `own_signup_request` | `signup_requests` (SELECT, UPDATE of `used_at` only) | `token_hash` equals the transaction setting `app.signup_token_hash`, so the app sees only the request whose token it holds, never other people's pending emails |
+| `signup_request_insert` | `signup_requests` (INSERT) | Any row: Start sign-up runs before anyone is known. The per-email count runs through a SECURITY DEFINER function that also takes an advisory lock on the email, so concurrent starts cannot pass the limit together |
+| `signup_email_insert` | `email_outbox` (INSERT) | `workspace_id IS NULL` and `template` in (`signup_continue`, `signup_existing_account`); no user exists yet to tie `to_email` to |
 | `system_jobs` | `outbox_events`, `config_publications` | Login `s4_system` only, all rows; used by the relay and the config publisher, which work across workspaces |
 | none | `rule_templates` | Global and read-only to `s4_app` |
 
@@ -664,6 +683,7 @@ Every index below serves a named access pattern from the top of this tab; nothin
 | Data | Rule |
 | --- | --- |
 | `refresh_tokens` | Delete 30 days after expiry or revoke |
+| `signup_requests` | Delete 90 days after `created_at` (they hold emails and IPs of people who may never become users) |
 | `invites` | Delete 30 days after expiry or acceptance |
 | `upstream_credentials` | Delete non-current versions 7 days after rotation |
 | `outbox_events` | Delete 7 days after `published_at` |
