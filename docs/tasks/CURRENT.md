@@ -39,7 +39,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 17. workspaces: `ChangeMemberRole`
 - [x] 18. workspaces: `RemoveMember`
 - [x] 19. workspaces: `CreateInvite` (Q10, Q11)
-- [ ] 20. workspaces: `ListInvites`
+- [x] 20. workspaces: `ListInvites`
 - [ ] 21. workspaces: `CancelInvite`
 - [ ] 22. workspaces: `AcceptInvite` (Q5, Q8, Q9)
 - [ ] 23. email-delivery: `DeliverQueuedEmails` + ports and fakes
