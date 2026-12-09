@@ -373,8 +373,10 @@ is never edited) with models in `prisma/schema/workspaces.prisma`:
   `(expires_at)` for clean-up. RLS `own_idempotency_keys` ALL: `user_id = app.user_id`. Grants
   for `s4_app`: SELECT, INSERT (named columns), `UPDATE (result)`; no
   DELETE (clean-up runs as `s4_system`, step 43).
-- Grants for `s4_app`: `workspaces` SELECT, INSERT (named columns), UPDATE none yet (settings
-  arrive with PATCH); `memberships` SELECT, INSERT, `UPDATE (role, updated_at, version)`, DELETE;
+- Grants for `s4_app`: `workspaces` SELECT, INSERT (named columns), `UPDATE (updated_at)` only
+  (settings arrive with PATCH). Decided 9 Dec 2026 at step 28: Postgres refuses `SELECT … FOR
+  UPDATE` without UPDATE on at least one column, so `lockById` needs this one; it comes in its
+  own migration `20261209000002_workspace_row_lock`; `memberships` SELECT, INSERT, `UPDATE (role, updated_at, version)`, DELETE;
   `invites` SELECT, INSERT (named columns; the database sets `created_at`), `UPDATE (accepted_at,
   accepted_by)`, DELETE. No TRUNCATE anywhere.
 - `outbox_events` (Q15 = A): `tenant_isolation` INSERT for `s4_app`, plus
@@ -604,12 +606,14 @@ Outbound adapters
     first.
 27. **shared: email payload codec** [HRZ: identity]. Identity's outbox adapter moved onto it; a
     test that the old and new code give rows that open with the same key and associated data.
-28. **workspaces: Prisma transaction, workspace and membership repositories**, mappers,
-    `setInviteTokenHash`, Prisma idempotency-key repository (Q26); integration tests
+28. **workspaces: Prisma workspace and membership repositories**, mappers,
+    `setInviteTokenHash`, Prisma idempotency-key repository (Q26), the row-lock grant migration
+    [HRZ: migrations]; integration tests
     (cross-tenant, version conflict, owner-count race, two requests with one key).
 29. **workspaces: Prisma invite repository, invite email outbox, member profiles**; integration
     tests (concurrent accepts, open-invite race, encrypted payload).
-30. **workspaces: Prisma config-change outbox** [HRZ: package.json, lockfile] (Q15; adds
+30. **workspaces: Prisma config-change outbox and `PrismaWorkspacesTransaction`** (the transaction
+    moved here from step 28: it needs every repository) [HRZ: package.json, lockfile] (Q15; adds
     `@vetoflux/events` as a workspace dependency).
 31. **workspaces: `IdentityUserDirectory`**, unit test over a real `GetUserProfile` with identity
     fakes.

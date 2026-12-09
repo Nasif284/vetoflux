@@ -53,9 +53,11 @@ Outbound adapters
       (also `system_jobs` on `outbox_events`: moved here from step 25, because
       `CREATE POLICY … TO s4_system` needs the login to exist)
 - [x] 27. shared: email payload codec; identity's outbox adapter moved onto it [HRZ: identity]
-- [ ] 28. workspaces: Prisma transaction, workspace and membership repositories
+- [x] 28. workspaces: Prisma workspace, membership and idempotency-key repositories; row-lock
+      grant migration [HRZ: migrations] (transaction moved to step 30, decided 9 Dec 2026)
 - [ ] 29. workspaces: Prisma invite repository, invite email outbox, member profiles
-- [ ] 30. workspaces: Prisma config-change outbox [HRZ: package.json, lockfile] (Q15)
+- [ ] 30. workspaces: Prisma config-change outbox and `PrismaWorkspacesTransaction`
+      [HRZ: package.json, lockfile] (Q15)
 - [ ] 31. workspaces: `IdentityUserDirectory`
 - [ ] 32. email-delivery: Prisma outbound-email repository and transaction (`SKIP LOCKED`)
 - [ ] 33. email-delivery: `SmtpEmailSender` (`nodemailer`, Mailpit) [DEP][HRZ: package.json, lockfile] (Q16 = A)
