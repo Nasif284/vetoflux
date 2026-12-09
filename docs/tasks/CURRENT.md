@@ -48,8 +48,10 @@ Contracts
 - [x] 24. events: `ConfigChanged` proto [HRZ: *.proto] (Q15 = in)
 
 Outbound adapters
-- [ ] 25. prisma: workspaces migration, RLS tests first [HRZ: migrations]
+- [x] 25. prisma: workspaces migration, RLS tests first [HRZ: migrations]
 - [ ] 26. prisma: email-delivery migration and the `s4_system` login [HRZ: migrations]
+      (also `system_jobs` on `outbox_events`: moved here from step 25, because
+      `CREATE POLICY … TO s4_system` needs the login to exist)
 - [ ] 27. shared: email payload codec; identity's outbox adapter moved onto it [HRZ: identity]
 - [ ] 28. workspaces: Prisma transaction, workspace and membership repositories
 - [ ] 29. workspaces: Prisma invite repository, invite email outbox, member profiles
