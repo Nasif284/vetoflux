@@ -33,12 +33,11 @@ function setup() {
   const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
 
   function run(
-    input: { ip?: string | null; userAgent?: string | null; emailVerified?: boolean } = {},
+    input: { ip?: string | null; userAgent?: string | null } = {},
   ) {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,
-        emailVerified: input.emailVerified ?? false,
         ip: input.ip === undefined ? "203.0.113.7" : input.ip,
         userAgent: input.userAgent === undefined ? "Mozilla/5.0" : input.userAgent,
         repositories,
@@ -155,13 +154,12 @@ describe("IssueSession", () => {
     expect(claims?.sessionFamilyId).toBe(session.familyId);
   });
 
-  it("signs emailVerified exactly as given, true and false", async () => {
+  it("signs only the user and the session family", async () => {
     const { accessTokens, run } = setup();
 
-    await run({ emailVerified: true });
-    await run({ emailVerified: false });
+    await run();
 
-    expect(accessTokens.signed.map((claims) => claims.emailVerified)).toEqual([true, false]);
+    expect(Object.keys(accessTokens.signed[0] ?? {}).sort()).toEqual(["sessionFamilyId", "userId"]);
   });
 
   it("returns the refresh token value and expiry and the access token and expiry", async () => {

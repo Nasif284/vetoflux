@@ -18,7 +18,7 @@ const ALGORITHM = "HS256";
 const TOKEN_TYPE = "at+jwt";
 // RFC 7518 §3.2: an HS256 key must be at least as long as the hash output.
 const MIN_KEY_BYTES = 32;
-const REQUIRED_CLAIMS = ["iss", "aud", "sub", "sid", "jti", "iat", "exp", "email_verified"];
+const REQUIRED_CLAIMS = ["iss", "aud", "sub", "sid", "jti", "iat", "exp"];
 // Same rule as `UserId`: RFC 9562 version and variant bits.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MS_PER_SECOND = 1000;
@@ -52,17 +52,10 @@ export class JoseAccessTokens implements AccessTokenSigner, AccessTokenVerifier 
     this.#ids = ids;
   }
 
-  async sign(claims: {
-    userId: UserId;
-    sessionFamilyId: string;
-    emailVerified: boolean;
-  }): Promise<SignedAccessToken> {
+  async sign(claims: { userId: UserId; sessionFamilyId: string }): Promise<SignedAccessToken> {
     const issuedAt = Math.floor(this.#clock.now().getTime() / MS_PER_SECOND);
     const expiresAt = issuedAt + this.#ttlSeconds;
-    const token = await new SignJWT({
-      sid: claims.sessionFamilyId,
-      email_verified: claims.emailVerified,
-    })
+    const token = await new SignJWT({ sid: claims.sessionFamilyId })
       .setProtectedHeader({ alg: ALGORITHM, typ: TOKEN_TYPE })
       .setIssuer(this.#issuer)
       .setAudience(this.#audience)
@@ -97,21 +90,14 @@ export class JoseAccessTokens implements AccessTokenSigner, AccessTokenVerifier 
       throw error;
     }
 
-    const { sub, sid, email_verified: emailVerified } = payload;
-    // Security: the signature proves who made the token, not that its claims have the right
-    // types. Only a JSON boolean counts as email_verified, so "false" never reads as true.
-    if (
-      typeof sub !== "string" ||
-      !UUID_PATTERN.test(sub) ||
-      typeof sid !== "string" ||
-      !UUID_PATTERN.test(sid) ||
-      typeof emailVerified !== "boolean"
-    ) {
+    const { sub, sid } = payload;
+    // Security: the signature proves who made the token, not that its claims have the right types.
+    if (typeof sub !== "string" || !UUID_PATTERN.test(sub) || typeof sid !== "string" || !UUID_PATTERN.test(sid)) {
       return { outcome: "invalid" };
     }
     return {
       outcome: "valid",
-      claims: { userId: UserId.create(sub), sessionFamilyId: sid, emailVerified },
+      claims: { userId: UserId.create(sub), sessionFamilyId: sid },
     };
   }
 }

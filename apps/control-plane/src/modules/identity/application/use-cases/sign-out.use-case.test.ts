@@ -62,7 +62,6 @@ function setup(
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,
-        emailVerified: false,
         ip: "203.0.113.7",
         userAgent: "Mozilla/5.0",
         repositories,

@@ -81,7 +81,6 @@ describe("AuthenticateAccessToken", () => {
     verifier.accept(VALID_TOKEN, {
       userId: USER_ID,
       sessionFamilyId: SESSION_FAMILY_ID,
-      emailVerified: true,
     });
     verifier.failWith(new Error("verifier is broken"));
 
@@ -93,26 +92,12 @@ describe("AuthenticateAccessToken", () => {
     verifier.accept(VALID_TOKEN, {
       userId: USER_ID,
       sessionFamilyId: SESSION_FAMILY_ID,
-      emailVerified: true,
     });
 
     const principal = await authenticate.execute({ token: VALID_TOKEN });
 
     expect(principal.userId.value).toBe(USER_ID.value);
     expect(principal.sessionFamilyId).toBe(SESSION_FAMILY_ID);
-    expect(principal.emailVerified).toBe(true);
-  });
-
-  it("returns emailVerified false exactly as claimed", async () => {
-    const { authenticate, verifier } = setup();
-    verifier.accept(VALID_TOKEN, {
-      userId: USER_ID,
-      sessionFamilyId: SESSION_FAMILY_ID,
-      emailVerified: false,
-    });
-
-    const principal = await authenticate.execute({ token: VALID_TOKEN });
-
-    expect(principal.emailVerified).toBe(false);
+    expect(Object.keys(principal).sort()).toEqual(["sessionFamilyId", "userId"]);
   });
 });

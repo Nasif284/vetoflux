@@ -8,8 +8,6 @@ import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.
 
 export interface IssueSessionInput {
   userId: UserId;
-  /** The user's state now, from the caller's loaded user; false gives a restricted session. */
-  emailVerified: boolean;
   ip: string | null;
   userAgent: string | null;
   /** The caller's open transaction, so the new token row commits or rolls back with its work. */
@@ -60,7 +58,6 @@ export class IssueSession {
     const accessToken = await this.#accessTokens.sign({
       userId: input.userId,
       sessionFamilyId: familyId,
-      emailVerified: input.emailVerified,
     });
     return {
       familyId,

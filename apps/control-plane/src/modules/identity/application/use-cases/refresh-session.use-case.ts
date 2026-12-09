@@ -135,7 +135,6 @@ export class RefreshSession {
     const accessToken = await this.#accessTokens.sign({
       userId,
       sessionFamilyId: current.familyId,
-      emailVerified: user.isEmailVerified,
     });
     return {
       kind: "rotated",

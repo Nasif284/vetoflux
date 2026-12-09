@@ -142,20 +142,6 @@ describe("SignInWithPassword", () => {
     expect(result.user.id.equals(result.userId)).toBe(true);
   });
 
-  it("sign-in signs emailVerified from the user (false for an unverified user, true for a verified one)", async () => {
-    const unverified = setup();
-    unverified.addPasswordUser();
-    await unverified.run();
-    expect(unverified.accessTokens.signed).toHaveLength(1);
-    expect(unverified.accessTokens.signed[0]?.emailVerified).toBe(false);
-
-    const verified = setup();
-    verified.addPasswordUser().markEmailVerified(T0);
-    await verified.run();
-    expect(verified.accessTokens.signed).toHaveLength(1);
-    expect(verified.accessTokens.signed[0]?.emailVerified).toBe(true);
-  });
-
   it("fails with VF_INVALID_CREDENTIALS for an unknown email and still runs a dummy verify", async () => {
     const { passwords, transaction, run, expectNoSession } = setup();
 

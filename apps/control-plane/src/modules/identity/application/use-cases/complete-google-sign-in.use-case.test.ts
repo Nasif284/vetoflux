@@ -320,7 +320,7 @@ describe("CompleteGoogleSignIn", () => {
 
     expect(result.userId.equals(USER_ID)).toBe(true);
     expect(t.accessTokens.signed).toEqual([
-      expect.objectContaining({ userId: USER_ID, emailVerified: true }),
+      expect.objectContaining({ userId: USER_ID }),
     ]);
     expect(t.store.refreshTokens.size).toBe(1);
     expect(t.store.externalLogins.size).toBe(1);
@@ -352,7 +352,7 @@ describe("CompleteGoogleSignIn", () => {
     await t.run();
 
     expect(t.store.refreshTokens.size).toBe(1);
-    expect(t.accessTokens.signed[0]?.emailVerified).toBe(true);
+    expect(t.accessTokens.signed).toHaveLength(1);
     expect(t.store.externalLogins.size).toBe(1);
   });
 
@@ -381,7 +381,7 @@ describe("CompleteGoogleSignIn", () => {
     expect(login?.userId.equals(USER_ID)).toBe(true);
     expect(login?.provider).toBe("google");
     expect(login?.providerUserId).toBe(SUBJECT);
-    expect(t.accessTokens.signed[0]?.emailVerified).toBe(true);
+    expect(t.accessTokens.signed).toHaveLength(1);
     expect(t.storedUser().lastLoginAt).toEqual(T0);
   });
 
@@ -412,7 +412,7 @@ describe("CompleteGoogleSignIn", () => {
     expect(user.isLocked(T0)).toBe(false);
     expect(user.lastLoginAt).toEqual(T0);
     expect(t.store.externalLogins.size).toBe(1);
-    expect(t.accessTokens.signed[0]?.emailVerified).toBe(true);
+    expect(t.accessTokens.signed).toHaveLength(1);
     expect(t.transaction.repositories.users.lockedIds).toContain(USER_ID.value);
   });
 
@@ -451,7 +451,7 @@ describe("CompleteGoogleSignIn", () => {
     expect(login?.provider).toBe("google");
     expect(login?.providerUserId).toBe(SUBJECT);
     expect(t.store.refreshTokens.size).toBe(1);
-    expect(t.accessTokens.signed[0]?.emailVerified).toBe(true);
+    expect(t.accessTokens.signed).toHaveLength(1);
     expect(t.transaction.usersSeen.every((id) => id.equals(result.userId))).toBe(true);
   });
 

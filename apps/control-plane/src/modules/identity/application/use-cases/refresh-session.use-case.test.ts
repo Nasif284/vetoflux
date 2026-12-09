@@ -62,11 +62,10 @@ function setup(
   seedUser();
 
   /** Signs in for real, so the starting token is one the fakes know. */
-  function startSession(emailVerified = false): Promise<IssuedSession> {
+  function startSession(): Promise<IssuedSession> {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,
-        emailVerified,
         ip: "203.0.113.7",
         userAgent: "Mozilla/5.0",
         repositories,
@@ -403,31 +402,6 @@ describe("RefreshSession", () => {
     expect(accessTokens.signed).toHaveLength(2);
     expect(claims?.userId.value).toBe(USER_ID.value);
     expect(claims?.sessionFamilyId).toBe(first.familyId);
-  });
-
-  it("refresh after verifying signs emailVerified true for the same family", async () => {
-    const { store, accessTokens, startSession, refresh } = setup();
-    const first = await startSession(false);
-    expect(accessTokens.signed.at(-1)?.emailVerified).toBe(false);
-    // The user verifies their email between sign-in and the refresh.
-    store.users.get(USER_ID.value)?.markEmailVerified(T0);
-
-    await refresh(first.refreshToken.value);
-
-    const claims = accessTokens.signed.at(-1);
-    expect(accessTokens.signed).toHaveLength(2);
-    expect(claims?.emailVerified).toBe(true);
-    expect(claims?.sessionFamilyId).toBe(first.familyId);
-  });
-
-  it("refresh for an unverified user signs emailVerified false", async () => {
-    const { accessTokens, startSession, refresh } = setup();
-    const first = await startSession(false);
-
-    await refresh(first.refreshToken.value);
-
-    expect(accessTokens.signed).toHaveLength(2);
-    expect(accessTokens.signed.at(-1)?.emailVerified).toBe(false);
   });
 
   it("refuses with VF_UNAUTHENTICATED and rotates nothing when the user no longer exists", async () => {

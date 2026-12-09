@@ -26,7 +26,6 @@ function validClaims(clock: FixedClock): Claims {
     jti: "0193a5e0-3333-7000-8000-000000000003",
     iat,
     exp: iat + ttlSeconds,
-    email_verified: true,
   };
 }
 
@@ -61,10 +60,9 @@ describe("JoseAccessTokens", () => {
     tokens = new JoseAccessTokens({ signingKey, issuer, audience, ttlSeconds }, clock, ids);
   });
 
-  const signInput = (emailVerified = true) => ({
+  const signInput = () => ({
     userId: UserId.create(userIdText),
     sessionFamilyId,
-    emailVerified,
   });
 
   describe("construction", () => {
@@ -100,7 +98,6 @@ describe("JoseAccessTokens", () => {
         jti: ids.issued[0],
         iat,
         exp: iat + ttlSeconds,
-        email_verified: true,
       });
       expect(ids.issued).toHaveLength(1);
     });
@@ -116,30 +113,16 @@ describe("JoseAccessTokens", () => {
       const iat = Math.floor(startTime.getTime() / 1000);
       expect(expiresAt).toEqual(new Date((iat + ttlSeconds) * 1000));
     });
-
-    it("writes email_verified false for a restricted session", async () => {
-      const { token } = await tokens.sign(signInput(false));
-      expect(decodeJwt(token).email_verified).toBe(false);
-    });
   });
 
   describe("verify", () => {
     it("accepts its own token and returns the claims", async () => {
-      const { token } = await tokens.sign(signInput(true));
+      const { token } = await tokens.sign(signInput());
       const result = await tokens.verify(token);
       expect(result.outcome).toBe("valid");
       if (result.outcome !== "valid") return;
       expect(result.claims.userId.value).toBe(userIdText);
       expect(result.claims.sessionFamilyId).toBe(sessionFamilyId);
-      expect(result.claims.emailVerified).toBe(true);
-    });
-
-    it("returns email_verified false for a restricted session", async () => {
-      const { token } = await tokens.sign(signInput(false));
-      const result = await tokens.verify(token);
-      expect(result.outcome).toBe("valid");
-      if (result.outcome !== "valid") return;
-      expect(result.claims.emailVerified).toBe(false);
     });
 
     it("still accepts the token one second before it expires", async () => {
@@ -166,9 +149,9 @@ describe("JoseAccessTokens", () => {
     });
 
     it("rejects a token whose payload was changed after signing", async () => {
-      const { token } = await tokens.sign(signInput(false));
+      const { token } = await tokens.sign(signInput());
       const parts = token.split(".");
-      parts[1] = base64UrlOf({ ...decodeJwt(token), email_verified: true });
+      parts[1] = base64UrlOf({ ...decodeJwt(token), sub: "0193a5e0-9999-7000-8000-000000000099" });
       const tampered = parts.join(".");
       expect(await tokens.verify(tampered)).toEqual({ outcome: "invalid" });
     });
@@ -198,23 +181,13 @@ describe("JoseAccessTokens", () => {
       expect(await tokens.verify(token)).toEqual({ outcome: "invalid" });
     });
 
-    it.each(["sub", "sid", "jti", "iat", "exp", "email_verified"])(
+    it.each(["sub", "sid", "jti", "iat", "exp"])(
       "rejects a correctly signed token with no %s claim",
       async (name) => {
         const token = await forge(withoutClaim(validClaims(clock), name));
         expect(await tokens.verify(token)).toEqual({ outcome: "invalid" });
       },
     );
-
-    it("rejects email_verified given as the string true", async () => {
-      const token = await forge({ ...validClaims(clock), email_verified: "true" });
-      expect(await tokens.verify(token)).toEqual({ outcome: "invalid" });
-    });
-
-    it("rejects email_verified given as the number 1", async () => {
-      const token = await forge({ ...validClaims(clock), email_verified: 1 });
-      expect(await tokens.verify(token)).toEqual({ outcome: "invalid" });
-    });
 
     it("rejects a sub that is not a UUID", async () => {
       const token = await forge({ ...validClaims(clock), sub: "not-a-uuid" });

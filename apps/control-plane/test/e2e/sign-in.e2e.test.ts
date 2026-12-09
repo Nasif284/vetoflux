@@ -465,7 +465,7 @@ describe("sign-in e2e", () => {
     }
   });
 
-  describe("email verification gate", () => {
+  describe("email verification", () => {
     it("happy path: signup → verify → login → refresh → logout", async () => {
       const app = await start(builder());
       const email = newEmail();
@@ -503,55 +503,6 @@ describe("sign-in e2e", () => {
       expect(isCleared(loggedOut, REFRESH_COOKIE)).toBe(true);
       const afterLogout = await refresh(app, refreshedCookie);
       expect(afterLogout.statusCode).toBe(401);
-    });
-
-    it("after signup, a fixture route without @AllowUnverified returns 403 VF_EMAIL_NOT_VERIFIED; resend works", async () => {
-      const app = await start(builder());
-      const email = newEmail();
-      const { session } = await signUp(app, email);
-
-      const blocked = await app.inject({
-        method: "GET",
-        url: "/api/v1/verified-only/ping",
-        headers: bearer(session.access_token),
-      });
-      const resent = await app.inject({
-        method: "POST",
-        url: "/api/v1/auth/email/resend",
-        headers: bearer(session.access_token),
-      });
-
-      expect(blocked.statusCode).toBe(403);
-      expect(blocked.json<ErrorBody>().code).toBe("VF_EMAIL_NOT_VERIFIED");
-      expect(resent.statusCode).toBe(202);
-      expect(await readVerifyLinks(email)).toHaveLength(2);
-    });
-
-    it("after verifying, refresh gives a token that passes the same fixture route, with no new sign-in", async () => {
-      const app = await start(builder());
-      const email = newEmail();
-      const { session, refreshToken } = await signUp(app, email);
-      await verifyThroughEmail(app, email);
-
-      const refreshed = await refresh(app, refreshToken);
-      expect(refreshed.statusCode).toBe(200);
-      const fresh = refreshed.json<SessionBody>().access_token;
-
-      const withFresh = await app.inject({
-        method: "GET",
-        url: "/api/v1/verified-only/ping",
-        headers: bearer(fresh),
-      });
-      const withOld = await app.inject({
-        method: "GET",
-        url: "/api/v1/verified-only/ping",
-        headers: bearer(session.access_token),
-      });
-
-      expect(withFresh.statusCode).toBe(200);
-      // The signup token keeps its restricted claim until it expires: stale in the safe direction.
-      expect(withOld.statusCode).toBe(403);
-      expect(withOld.json<ErrorBody>().code).toBe("VF_EMAIL_NOT_VERIFIED");
     });
   });
 });
