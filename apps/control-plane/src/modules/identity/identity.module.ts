@@ -32,15 +32,15 @@ import { RolePermissions } from "./domain/services/role-permissions.ts";
 import { AesGcmOAuthStateSealer } from "./infrastructure/crypto/aes-gcm-oauth-state-sealer.ts";
 import { Argon2PasswordHasher } from "./infrastructure/crypto/argon2-password-hasher.ts";
 import { ConstantTimeSecretComparer } from "./infrastructure/crypto/constant-time-secret-comparer.ts";
-import { RandomOpaqueTokenFactory } from "./infrastructure/crypto/random-opaque-token-factory.ts";
+import { RandomOpaqueTokenFactory } from "../../shared/infrastructure/crypto/random-opaque-token-factory.ts";
 import { S256PkceGenerator } from "./infrastructure/crypto/s256-pkce-generator.ts";
 import { JoseAccessTokens } from "./infrastructure/jose/jose-access-tokens.ts";
 import { OpenIdClientGoogleIdentity } from "./infrastructure/openid/openid-client-google-identity.ts";
 import { NoMembershipsRepository } from "./infrastructure/placeholder/no-memberships.repository.ts";
 import { PrismaIdentityTransaction } from "./infrastructure/prisma/prisma-identity-transaction.ts";
 import { PrismaIdentityLookupRepository } from "./infrastructure/prisma/repositories/prisma-identity-lookup.repository.ts";
-import { SystemClock } from "./infrastructure/system/system-clock.ts";
-import { UuidV7IdGenerator } from "./infrastructure/system/uuidv7-id-generator.ts";
+import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
+import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
 import {
   AUTH_HTTP_OPTIONS,
   AuthController,

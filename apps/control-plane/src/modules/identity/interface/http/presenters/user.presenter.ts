@@ -1,5 +1,5 @@
 import type { User } from "../../../domain/entities/user.entity.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { UserResponse } from "../schemas/session.response.ts";
 
 // `usr_` + the UUID's 32 hex digits, lowercase and without dashes (spec §12 Q14).

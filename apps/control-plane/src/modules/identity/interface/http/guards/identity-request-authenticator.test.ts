@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FakeAccessTokenVerifier } from "../../../../../../test/fakes/identity/services/fake-access-token-verifier.ts";
 import { AuthenticateAccessToken } from "../../../application/use-cases/authenticate-access-token.use-case.ts";
-import { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { IdentityRequestAuthenticator } from "./identity-request-authenticator.ts";
 
 const USER = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";

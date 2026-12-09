@@ -1,6 +1,5 @@
-import type { Clock } from "../../../../src/modules/identity/application/ports/services/clock.port.ts";
-
-export class FixedClock implements Clock {
+// Shared by several modules, so it names no module's Clock port; TypeScript matches it by shape.
+export class FixedClock {
   #now: Date;
 
   constructor(now: Date) {

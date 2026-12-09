@@ -4,8 +4,8 @@ import type {
 } from "../../../../../generated/prisma/client.ts";
 import { ActionToken } from "../../../domain/entities/action-token.entity.ts";
 import { ActionTokenPurpose } from "../../../domain/value-objects/action-token-purpose.value-object.ts";
-import { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
-import { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export const ActionTokenMapper = {
   toDomain(row: ActionTokenRow): ActionToken {

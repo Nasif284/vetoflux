@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import type { RolePermissions } from "../../domain/services/role-permissions.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import {
   WORKSPACE_ACTIONS,
   WorkspaceAction,

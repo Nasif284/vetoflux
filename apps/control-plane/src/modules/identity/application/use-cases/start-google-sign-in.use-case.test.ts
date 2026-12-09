@@ -2,9 +2,9 @@ import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { FakeGoogleIdentity } from "../../../../../test/fakes/identity/services/fake-google-identity.ts";
 import { FakeOAuthStateSealer } from "../../../../../test/fakes/identity/services/fake-oauth-state-sealer.ts";
-import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/identity/services/fake-opaque-token-factory.ts";
+import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/shared/services/fake-opaque-token-factory.ts";
 import { FakePkceGenerator } from "../../../../../test/fakes/identity/services/fake-pkce-generator.ts";
-import { FixedClock } from "../../../../../test/fakes/identity/services/fixed-clock.ts";
+import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import {
   OAUTH_STATE_LIFETIME_MINUTES,
   StartGoogleSignIn,

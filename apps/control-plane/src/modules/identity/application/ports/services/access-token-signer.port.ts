@@ -1,4 +1,4 @@
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export interface SignedAccessToken {
   token: string;

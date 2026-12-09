@@ -3,7 +3,7 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { open } from "@vetoflux/crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
-import { UserId } from "../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { REFRESH_TOKEN_LIFETIME_DAYS } from "../../src/modules/identity/domain/entities/refresh-token.entity.ts";
 import { keyBytes } from "../../src/shared/infrastructure/config/control-plane-config.ts";
 import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";

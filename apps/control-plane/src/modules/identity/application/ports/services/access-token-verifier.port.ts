@@ -1,4 +1,4 @@
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 /** The claims of an access token whose signature, issuer, audience and expiry all checked out. */
 export interface VerifiedAccessTokenClaims {

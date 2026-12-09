@@ -1,7 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { EmailAddress } from "../value-objects/email-address.value-object.ts";
-import { TokenHash } from "../value-objects/token-hash.value-object.ts";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
+import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { SIGNUP_REQUEST_LIFETIME_MINUTES, SignupRequest } from "./signup-request.entity.ts";
 
 function thrown(fn: () => unknown): unknown {

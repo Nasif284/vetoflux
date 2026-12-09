@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { UserId } from "../value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { ExternalLogin } from "./external-login.entity.ts";
 
 function thrown(fn: () => unknown): unknown {

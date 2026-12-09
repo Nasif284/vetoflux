@@ -1,7 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { TokenHash } from "../value-objects/token-hash.value-object.ts";
-import { UserId } from "../value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import {
   REFRESH_FAMILY_LIFETIME_DAYS,
   REFRESH_TOKEN_LIFETIME_DAYS,

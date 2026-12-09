@@ -1,4 +1,4 @@
-import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
+import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 
 export interface SignupEmail {
   toEmail: EmailAddress;

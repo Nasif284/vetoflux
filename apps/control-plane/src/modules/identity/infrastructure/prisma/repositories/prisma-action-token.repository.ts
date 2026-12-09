@@ -2,8 +2,8 @@ import type { TransactionClient } from "../../../../../shared/infrastructure/pri
 import type { ActionTokenRepository } from "../../../application/ports/repositories/action-token.repository.port.ts";
 import type { ActionToken } from "../../../domain/entities/action-token.entity.ts";
 import type { ActionTokenPurpose } from "../../../domain/value-objects/action-token-purpose.value-object.ts";
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { ActionTokenMapper } from "../mappers/action-token.mapper.ts";
 
 /** Works inside one RLS transaction: it sees and changes only the tokens of `app.user_id`. */

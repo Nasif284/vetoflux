@@ -2,7 +2,7 @@ import { DomainError } from "@vetoflux/errors";
 import { User } from "../../domain/entities/user.entity.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
 import { PlainPassword } from "../../domain/value-objects/plain-password.value-object.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { IdGenerator } from "../ports/services/id-generator.port.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";

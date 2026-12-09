@@ -1,5 +1,5 @@
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export interface MembershipRepository {
   /**

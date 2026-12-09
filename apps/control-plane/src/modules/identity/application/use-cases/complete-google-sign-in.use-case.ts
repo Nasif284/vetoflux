@@ -5,8 +5,8 @@ import {
   DISPLAY_NAME_MAX_LENGTH,
   DisplayName,
 } from "../../domain/value-objects/display-name.value-object.ts";
-import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { GoogleIdentity, GoogleProfile } from "../ports/services/google-identity.port.ts";

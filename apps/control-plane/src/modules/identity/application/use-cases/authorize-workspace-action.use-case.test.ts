@@ -2,7 +2,7 @@ import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { InMemoryMembershipRepository } from "../../../../../test/fakes/identity/repositories/in-memory-membership.repository.ts";
 import { RolePermissions } from "../../domain/services/role-permissions.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { AuthorizeWorkspaceAction } from "./authorize-workspace-action.use-case.ts";
 
 const USER = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";

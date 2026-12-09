@@ -1,7 +1,7 @@
 import { ActionToken } from "../../../../src/modules/identity/domain/entities/action-token.entity.ts";
 import type { ActionTokenPurpose } from "../../../../src/modules/identity/domain/value-objects/action-token-purpose.value-object.ts";
-import type { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
-import type { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
+import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { ActionTokenRepository } from "../../../../src/modules/identity/application/ports/repositories/action-token.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { sameBytes } from "./in-memory-refresh-token.repository.ts";
