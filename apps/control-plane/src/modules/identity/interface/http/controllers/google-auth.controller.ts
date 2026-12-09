@@ -71,7 +71,8 @@ export class GoogleAuthController {
       returnTo: query.return_to ?? "/",
     });
     setOAuthStateCookie(reply, sealedState);
-    return { url: authorizationUrl };
+    // Security: Google's authorization endpoint, built from config, never from the request.
+    return { url: authorizationUrl }; // nosemgrep: typescript.nestjs.security.audit.nestjs-open-redirect.nestjs-open-redirect
   }
 
   @Get("callback")
@@ -101,7 +102,7 @@ export class GoogleAuthController {
       setRefreshCookie(reply, session.refreshToken.value);
       // Security: no token in the URL. The dashboard calls /auth/refresh for an access token.
       // returnTo was checked by ReturnPath, so this stays on the dashboard's origin.
-      return { url: `${this.#options.dashboardOrigin}${returnTo}` };
+      return { url: `${this.#options.dashboardOrigin}${returnTo}` }; // nosemgrep: typescript.nestjs.security.audit.nestjs-open-redirect.nestjs-open-redirect
     } catch (error) {
       if (error instanceof DomainError && REDIRECTED_CODES.has(error.code)) {
         return this.#loginWithError(error.code);
@@ -114,6 +115,6 @@ export class GoogleAuthController {
   // request is reflected into the dashboard's URL.
   #loginWithError(code: string): RedirectTo {
     const query = new URLSearchParams({ error: code }).toString();
-    return { url: `${this.#options.dashboardOrigin}/login?${query}` };
+    return { url: `${this.#options.dashboardOrigin}/login?${query}` }; // nosemgrep: typescript.nestjs.security.audit.nestjs-open-redirect.nestjs-open-redirect
   }
 }

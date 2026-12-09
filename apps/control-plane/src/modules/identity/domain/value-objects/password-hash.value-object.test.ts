@@ -39,6 +39,8 @@ describe("PasswordHash", () => {
 
   it("rejects a bcrypt hash", () => {
     expectRejected(
+      // A made-up bcrypt-shaped string, not a real hash.
+      // nosemgrep: generic.secrets.security.detected-bcrypt-hash.detected-bcrypt-hash
       () => PasswordHash.create("$2b$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234"),
       "password_hash",
     );
