@@ -72,4 +72,16 @@ describe("NoMembershipsRepository", () => {
 
     await expect(repository.save(membership)).rejects.toMatchObject({ code: "VF_INTERNAL" });
   });
+
+  it("remove refuses with VF_INTERNAL instead of pretending to delete", async () => {
+    const repository = new NoMembershipsRepository();
+    const membership = Membership.grantOwner({
+      id: MembershipId.create("0192f0c2-7a3e-7c1d-8f00-000000000001"),
+      workspaceId: WorkspaceId.create("0192f0c2-7a3e-7c1d-8f00-1234567890ab"),
+      userId: UserId.create("0192f0c2-7a3e-7c1d-8f00-ba0987654321"),
+      now: new Date("2026-12-09T10:00:00Z"),
+    });
+
+    await expect(repository.remove(membership)).rejects.toMatchObject({ code: "VF_INTERNAL" });
+  });
 });

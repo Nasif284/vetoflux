@@ -48,4 +48,7 @@ export interface MembershipRepository {
    * stored version differs or the row is gone.
    */
   save(membership: Membership): Promise<number>;
+
+  /** Deletes the membership. Read under the workspace row lock (`lockById`). */
+  remove(membership: Membership): Promise<void>;
 }

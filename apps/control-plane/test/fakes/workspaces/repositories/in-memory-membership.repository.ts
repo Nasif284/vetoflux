@@ -127,7 +127,15 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve(newVersion);
   }
 
-  #key(workspaceId: string, userId: UserId): string {
+  remove(membership: Membership): Promise<void> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    this.#store.memberships.delete(membership.id.value);
+    return Promise.resolve();
+  }
+
+    #key(workspaceId: string, userId: UserId): string {
     return `${workspaceId}:${userId.value}`;
   }
 }
