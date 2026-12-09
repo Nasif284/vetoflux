@@ -26,6 +26,13 @@ model User {
   refreshTokens  RefreshToken[]
   actionTokens   UserActionToken[]
 
+  createdWorkspaces Workspace[]      @relation("WorkspaceCreator")
+  memberships       Membership[]     @relation("MembershipUser")
+  invitedMembers    Membership[]     @relation("MembershipInviter")
+  createdInvites    Invite[]         @relation("InviteCreator")
+  acceptedInvites   Invite[]         @relation("InviteAccepter")
+  idempotencyKeys   IdempotencyKey[]
+
   @@map("users")
 }
 
@@ -88,8 +95,7 @@ model UserActionToken {
   @@map("user_action_tokens")
 }
 
-// Transactional outbox for email. workspace_id gets its foreign key once the workspaces table
-// exists (spec §11).
+// Transactional outbox for email.
 model EmailOutbox {
   id                String    @id @db.Uuid
   workspaceId       String?   @map("workspace_id") @db.Uuid
@@ -104,7 +110,11 @@ model EmailOutbox {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   sentAt            DateTime? @map("sent_at") @db.Timestamptz
 
+  // Null for account emails.
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_email_outbox__workspace_id")
+
   @@index([status, createdAt], map: "ix_email_outbox__status__created_at")
+  @@index([workspaceId], map: "ix_email_outbox__workspace_id")
   @@map("email_outbox")
 }
 
