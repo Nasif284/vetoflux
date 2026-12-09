@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 38, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 39, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -104,7 +104,6 @@ Wiring
 
 Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [x] 37. docs: api.md, db doc, uiux.md (P02, P33, P34, F1); fold §13 into §2–§8, drop §3.10
-- [ ] 38. errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED`
 - [ ] 39. identity: domain: `SignupRequest`, verified `registerWithPassword`, remove the
       unverified-account methods, `ActionTokenPurpose` = `password_reset` only [HRZ*]
 - [ ] 40. shared + identity: remove the verification gate and the `email_verified` claim
@@ -116,11 +115,13 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
       CHECKs, outbox policy; fold in step 25's migration, E-Q6) [HRZ: migrations]
 - [ ] 45. identity: Prisma signup-request repository, outbox methods, transaction modes [HRZ*]
 - [ ] 46. identity: controllers `signup/start`, `signup/complete`; remove EmailVerificationController [HRZ*]
+- [ ] 38. errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` (moved after 46 on 9 Dec:
+      the guard, resend use case and controller still throw them until then)
 - [ ] 47. identity: module wiring, config, e2e rewrite [HRZ*]
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 38 (errors). Step 37 folded §13 into §2–§8 (new §5 steps 37–48, §8 tests
+- Next: step 39 (domain); step 38 moved after 46 (9 Dec). Step 37 folded §13 into §2–§8 (new §5 steps 37–48, §8 tests
   StartSignUp/CompleteSignUp, integration 9–15, e2e 9–13 rewritten); §13 now keeps only why,
   what is removed and E-Q1–E-Q8. api.md is at 93 endpoints (modules.md count updated too).
   The db doc's aggregate table and "22 tables" count were not touched: they never listed
