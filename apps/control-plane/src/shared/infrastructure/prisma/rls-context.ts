@@ -16,6 +16,19 @@ export function withUser<T>(
   });
 }
 
+/**
+ * Makes row-level security show the sign-up request with this token hash, for the rest of the
+ * transaction `tx`. Call it first inside a transaction.
+ */
+export async function setSignupTokenHash(
+  tx: TransactionClient,
+  tokenHash: Uint8Array,
+): Promise<void> {
+  // Security: transaction-local like app.user_id; the hash is hex text and a bound parameter.
+  const hex = Buffer.from(tokenHash).toString("hex");
+  await tx.$queryRaw`SELECT set_config('app.signup_token_hash', ${hex}, true)`;
+}
+
 /** Runs `work` in one transaction where row-level security sees the workspace and the user. */
 export function withWorkspace<T>(
   prisma: PrismaClient,

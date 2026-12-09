@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 45, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 46, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -115,10 +115,14 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [x] 44. prisma: amend the identity migration, additive only (split 9 Dec, your decision):
       `signup_requests` with its policies, grants and count function; the two sign-up templates
       and `signup_email_insert`; step 25's migration folded in (E-Q6) [HRZ: migrations]
-- [ ] 45. identity: Prisma signup-request repository, outbox methods, transaction modes [HRZ*]
+- [x] 45. identity: Prisma signup-request repository, outbox methods, transaction modes, additive
+      only (9 Dec: `ActionTokenPurpose` = `password_reset` and the outbox's `email_verify`
+      template move to 46, like the migration's removals) [HRZ*]
 - [ ] 46. identity: controllers `signup/start`, `signup/complete`; remove EmailVerificationController,
       `POST /auth/signup`, SignUpWithPassword, VerifyEmail, ResendVerificationEmail; verified
-      `registerWithPassword`; remove `markEmailVerified`/`isEmailVerified` and the Google refusal [HRZ*]
+      `registerWithPassword`; remove `markEmailVerified`/`isEmailVerified` and the Google refusal;
+      `ActionTokenPurpose` = `password_reset` only, remove `enqueueVerificationEmail` (moved from
+      45 on 9 Dec) [HRZ*]
 - [ ] 46b. prisma: amend the identity migration again: `users.email_verified_at` NOT NULL, drop
       `email_verify` from the purpose and template CHECKs, integration test 14 (moved from 44 on
       9 Dec: the old sign-up path and its tests write unverified users and `email_verify` rows
@@ -129,7 +133,20 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 45. Step 44 (9 Dec): the identity migration now creates `signup_requests` (Prisma
+- Next: step 46. Step 45 (9 Dec): `PrismaSignupRequestRepository` (+ `SignupRequestMapper`;
+  `add` uses `createMany` so it needs no read-back under RLS; `save` writes `used_at` only;
+  `countCreatedSince` calls `identity_count_signup_requests`), the two outbox methods (one
+  private `#enqueue` now serves all three templates, same encryption and associated data
+  `${id}|${template}`), and `asSignup` / `asSignupToken` / `asNewUser` in
+  `PrismaIdentityTransaction`, with `setSignupTokenHash` in `shared/infrastructure/prisma/
+  rls-context.ts` (hex, transaction-local). Kept additive (my call, following your split for 44):
+  the `ActionTokenPurpose` and `email_verify` removals moved to 46. Tests by test-author: new
+  `prisma-signup-request.repository.int.test.ts` (13) and `sign-up-races.int.test.ts` (3: §8
+  12, 13, plus a mixed-case start race); new tests added to the outbox (3) and transaction (10)
+  integration files, no existing test changed. The test author ran them only after my code was
+  in; I then ran them against the HEAD adapters: 16 failed on the `VF_INTERNAL` stubs and the
+  repository file failed on the missing module, so they are red for the right reason.
+- Step 44 (9 Dec): the identity migration now creates `signup_requests` (Prisma
   model `SignupRequest`), ENABLE + FORCE RLS, policies `own_signup_request` (one `FOR ALL`
   policy so the doc's single name holds; s4_app has no DELETE grant and inserts are already
   open), `signup_request_insert`, `definer_lookup`; grants SELECT, INSERT, UPDATE (used_at);

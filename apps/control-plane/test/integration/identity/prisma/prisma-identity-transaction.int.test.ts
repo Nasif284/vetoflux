@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { SignupRequest } from "../../../../src/modules/identity/domain/entities/signup-request.entity.ts";
 import { ActionToken } from "../../../../src/modules/identity/domain/entities/action-token.entity.ts";
 import { User } from "../../../../src/modules/identity/domain/entities/user.entity.ts";
 import { ActionTokenPurpose } from "../../../../src/modules/identity/domain/value-objects/action-token-purpose.value-object.ts";
@@ -186,5 +187,232 @@ describe("PrismaIdentityTransaction", () => {
     expect(await countRows(admin, "users")).toBe(1);
     expect(await countRows(admin, "user_action_tokens")).toBe(1);
     expect(await countRows(admin, "email_outbox")).toBe(1);
+  });
+
+  describe("sign-up modes", () => {
+    const SIGNUP_EMAIL = "carol@example.com";
+
+    function hashOf(n: number): TokenHash {
+      return TokenHash.create(new Uint8Array(32).fill(n));
+    }
+
+    function requestId(n: number): string {
+      return `0190a1b2-0000-7000-8000-${(0x6000 + n).toString(16).padStart(12, "0")}`;
+    }
+
+    function seedRequest(n: number, email: string): Promise<number> {
+      return admin.$executeRaw`
+        INSERT INTO signup_requests (id, email, token_hash, expires_at, created_at)
+        VALUES (${requestId(n)}::uuid, ${email}::citext, ${Buffer.from(hashOf(n).toBytes())},
+                ${new Date(NOW.getTime() + 3_600_000)}::timestamptz, ${NOW}::timestamptz)`;
+    }
+
+    function issueRequest(n: number, email: string): SignupRequest {
+      return SignupRequest.issue({
+        id: requestId(n),
+        email: EmailAddress.create(email),
+        tokenHash: hashOf(n),
+        requestedIp: null,
+        now: NOW,
+      });
+    }
+
+    async function countRequests(): Promise<number> {
+      const rows = await admin.$queryRaw<{ count: bigint }[]>`
+        SELECT count(*) AS "count" FROM signup_requests`;
+      return Number(rows[0]?.count);
+    }
+
+    async function usedCount(): Promise<number> {
+      const rows = await admin.$queryRaw<{ count: bigint }[]>`
+        SELECT count(*) AS "count" FROM signup_requests WHERE used_at IS NOT NULL`;
+      return Number(rows[0]?.count);
+    }
+
+    beforeEach(async () => {
+      await admin.$executeRaw`TRUNCATE signup_requests`;
+    });
+
+    it("asSignup commits the request and the outbox row when the work resolves", async () => {
+      await transactionOn(app).asSignup(async (repositories) => {
+        await repositories.signupRequests.add(issueRequest(1, SIGNUP_EMAIL));
+        await repositories.emailOutbox.enqueueSignupEmail({
+          toEmail: EmailAddress.create(SIGNUP_EMAIL),
+          signupUrl: "https://app.example.com/signup/complete#token=abc",
+        });
+      });
+
+      expect(await countRequests()).toBe(1);
+      expect(await countRows(admin, "email_outbox")).toBe(1);
+    });
+
+    it("asSignup rolls back everything and rethrows when the work rejects", async () => {
+      const failure = new Error("work failed");
+
+      const error = await rejectionOf(
+        transactionOn(app).asSignup(async (repositories) => {
+          await repositories.signupRequests.add(issueRequest(1, SIGNUP_EMAIL));
+          await repositories.emailOutbox.enqueueExistingAccountEmail({
+            toEmail: EmailAddress.create(SIGNUP_EMAIL),
+            loginUrl: "https://app.example.com/login",
+          });
+          throw failure;
+        }),
+      );
+
+      expect(error).toBe(failure);
+      expect(await countRequests()).toBe(0);
+      expect(await countRows(admin, "email_outbox")).toBe(0);
+    });
+
+    it("asSignup has no app.user_id and no token hash, so it reads no existing request", async () => {
+      await seedRequest(1, SIGNUP_EMAIL);
+
+      const found = await transactionOn(app).asSignup((repositories) =>
+        repositories.signupRequests.findByHash(hashOf(1)),
+      );
+
+      expect(found).toBeNull();
+    });
+
+    it("asSignupToken commits the work when it resolves", async () => {
+      await seedRequest(1, SIGNUP_EMAIL);
+
+      await transactionOn(app).asSignupToken(hashOf(1), async (repositories) => {
+        const request = await repositories.signupRequests.findByHashForUpdate(hashOf(1));
+        if (request === null) {
+          throw new Error("expected the request to be visible");
+        }
+        request.consume(NOW);
+        await repositories.signupRequests.save(request);
+      });
+
+      expect(await usedCount()).toBe(1);
+    });
+
+    it("asSignupToken rolls back when the work rejects", async () => {
+      await seedRequest(1, SIGNUP_EMAIL);
+      const failure = new Error("work failed");
+
+      const error = await rejectionOf(
+        transactionOn(app).asSignupToken(hashOf(1), async (repositories) => {
+          const request = await repositories.signupRequests.findByHash(hashOf(1));
+          if (request === null) {
+            throw new Error("expected the request to be visible");
+          }
+          request.consume(NOW);
+          await repositories.signupRequests.save(request);
+          throw failure;
+        }),
+      );
+
+      expect(error).toBe(failure);
+      expect(await usedCount()).toBe(0);
+    });
+
+    it("asSignupToken sees only the request with that hash", async () => {
+      await seedRequest(1, SIGNUP_EMAIL);
+      await seedRequest(2, "dave@example.com");
+
+      const { own, other } = await transactionOn(app).asSignupToken(
+        hashOf(1),
+        async (repositories) => ({
+          own: await repositories.signupRequests.findByHash(hashOf(1)),
+          other: await repositories.signupRequests.findByHash(hashOf(2)),
+        }),
+      );
+
+      expect(own?.id).toBe(requestId(1));
+      expect(other).toBeNull();
+    });
+
+    it("asSignupToken does not leak app.signup_token_hash to the next transaction on the pool", async () => {
+      await seedRequest(1, SIGNUP_EMAIL);
+      const transaction = transactionOn(singleConnectionApp);
+
+      const first = await transaction.asSignupToken(hashOf(1), (repositories) =>
+        repositories.signupRequests.findByHash(hashOf(1)),
+      );
+      const second = await transaction.asSignup((repositories) =>
+        repositories.signupRequests.findByHash(hashOf(1)),
+      );
+      const third = await transaction.asSignupToken(hashOf(2), (repositories) =>
+        repositories.signupRequests.findByHash(hashOf(1)),
+      );
+
+      expect(first?.id).toBe(requestId(1));
+      expect(second).toBeNull();
+      expect(third).toBeNull();
+    });
+
+    it("asNewUser adds the user and marks the request used in one transaction", async () => {
+      await seedRequest(1, SIGNUP_EMAIL);
+      const user = newUser(USER_A, SIGNUP_EMAIL);
+
+      await transactionOn(app).asNewUser(user.id, hashOf(1), async (repositories) => {
+        const request = await repositories.signupRequests.findByHashForUpdate(hashOf(1));
+        if (request === null) {
+          throw new Error("expected the request to be visible");
+        }
+        request.consume(NOW);
+        await repositories.users.add(user);
+        await repositories.signupRequests.save(request);
+      });
+
+      expect(await countRows(admin, "users")).toBe(1);
+      expect(await usedCount()).toBe(1);
+    });
+
+    it("asNewUser rolls back the user and the used mark when the work rejects afterwards", async () => {
+      await seedRequest(1, SIGNUP_EMAIL);
+      const user = newUser(USER_A, SIGNUP_EMAIL);
+      const failure = new Error("work failed");
+
+      const error = await rejectionOf(
+        transactionOn(app).asNewUser(user.id, hashOf(1), async (repositories) => {
+          const request = await repositories.signupRequests.findByHashForUpdate(hashOf(1));
+          if (request === null) {
+            throw new Error("expected the request to be visible");
+          }
+          request.consume(NOW);
+          await repositories.users.add(user);
+          await repositories.signupRequests.save(request);
+          throw failure;
+        }),
+      );
+
+      expect(error).toBe(failure);
+      expect(await countRows(admin, "users")).toBe(0);
+      expect(await usedCount()).toBe(0);
+    });
+
+    it("asNewUser sets both settings: only the new user and only that request are visible, and neither leaks", async () => {
+      await seedRequest(1, SIGNUP_EMAIL);
+      await seedRequest(2, "dave@example.com");
+      await seedUser(admin, USER_B, EMAIL_B);
+      const transaction = transactionOn(singleConnectionApp);
+
+      const seen = await transaction.asNewUser(
+        UserId.create(USER_A),
+        hashOf(1),
+        async (repositories) => ({
+          request: await repositories.signupRequests.findByHash(hashOf(1)),
+          otherRequest: await repositories.signupRequests.findByHash(hashOf(2)),
+          otherUser: await repositories.users.findById(UserId.create(USER_B)),
+        }),
+      );
+      const after = await transaction.asSignup((repositories) =>
+        repositories.signupRequests.findByHash(hashOf(1)),
+      );
+      const afterUser = await transaction.asUser(UserId.create(USER_A), (repositories) =>
+        repositories.users.findById(UserId.create(USER_B)),
+      );
+
+      expect(seen.request?.id).toBe(requestId(1));
+      expect(seen.otherRequest).toBeNull();
+      expect(seen.otherUser).toBeNull();
+      expect(after).toBeNull();
+      expect(afterUser).toBeNull();
+    });
   });
 });

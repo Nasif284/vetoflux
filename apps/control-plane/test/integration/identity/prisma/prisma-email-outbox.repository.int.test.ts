@@ -1,6 +1,7 @@
 import { open } from "@vetoflux/crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { EmailAddress } from "../../../../src/modules/identity/domain/value-objects/email-address.value-object.ts";
+import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
 import { PrismaEmailOutboxRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-email-outbox.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -183,5 +184,127 @@ describe("PrismaEmailOutboxRepository", () => {
     await rejectionOf(() => enqueueAs(USER_A, EMAIL_A, () => ROW_ID, new Uint8Array(16).fill(7)));
 
     expect(await readOutbox(admin)).toEqual([]);
+  });
+
+  describe("sign-up emails (asSignup, no app.user_id)", () => {
+    const SIGNUP_ID = "0190a1b2-0000-7000-8000-0000000b0001";
+    const EXISTING_ID = "0190a1b2-0000-7000-8000-0000000b0002";
+    const SIGNUP_TOKEN = "tok-SIGNUP-SECRET-xyz789";
+    const SIGNUP_URL = `https://app.example.com/signup/complete#token=${SIGNUP_TOKEN}`;
+    const LOGIN_URL = "https://app.example.com/login";
+    const STRANGER = "stranger@example.com";
+
+    function transactionWith(ids: string[]): PrismaIdentityTransaction {
+      let next = 0;
+      return new PrismaIdentityTransaction(app, {
+        emailPayloadKey: PAYLOAD_KEY,
+        newId: () => {
+          const id = ids[next];
+          next += 1;
+          if (id === undefined) {
+            throw new Error("test setup: more ids requested than prepared");
+          }
+          return id;
+        },
+      });
+    }
+
+    function byId(rows: StoredEmail[], id: string): StoredEmail {
+      const row = rows.find((candidate) => candidate.id === id);
+      if (row === undefined) {
+        throw new Error(`expected an outbox row ${id}`);
+      }
+      return row;
+    }
+
+    it("enqueueSignupEmail stores one signup_continue row for an address with no account, with an encrypted link", async () => {
+      await transactionWith([SIGNUP_ID]).asSignup((repositories) =>
+        repositories.emailOutbox.enqueueSignupEmail({
+          toEmail: EmailAddress.create(STRANGER),
+          signupUrl: SIGNUP_URL,
+        }),
+      );
+
+      const row = requireRow(await readOutbox(admin));
+      expect(row.id).toBe(SIGNUP_ID);
+      expect(row.template).toBe("signup_continue");
+      expect(row.toEmail).toBe(STRANGER);
+      expect(row.workspaceId).toBeNull();
+      expect(row.status).toBe("queued");
+
+      const rawBytes = Buffer.from(row.payloadEnc);
+      expect(rawBytes.includes(Buffer.from(SIGNUP_URL, "utf8"))).toBe(false);
+      expect(rawBytes.includes(Buffer.from(SIGNUP_TOKEN, "utf8"))).toBe(false);
+
+      const plaintext = decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${SIGNUP_ID}|signup_continue`);
+      expect(JSON.parse(plaintext ?? "null")).toEqual({ signup_url: SIGNUP_URL });
+      expect(
+        decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${SIGNUP_ID}|signup_existing_account`),
+      ).toBeNull();
+      expect(
+        decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${EXISTING_ID}|signup_continue`),
+      ).toBeNull();
+      expect(decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${SIGNUP_ID}|email_verify`)).toBeNull();
+      expect(
+        decryptPayload(row.payloadEnc, new Uint8Array(32).fill(8), `${SIGNUP_ID}|signup_continue`),
+      ).toBeNull();
+    });
+
+    it("enqueueExistingAccountEmail stores one signup_existing_account row, encrypted, bound to its own template", async () => {
+      await transactionWith([EXISTING_ID]).asSignup((repositories) =>
+        repositories.emailOutbox.enqueueExistingAccountEmail({
+          toEmail: EmailAddress.create(EMAIL_A),
+          loginUrl: LOGIN_URL,
+        }),
+      );
+
+      const row = requireRow(await readOutbox(admin));
+      expect(row.id).toBe(EXISTING_ID);
+      expect(row.template).toBe("signup_existing_account");
+      expect(row.toEmail).toBe(EMAIL_A);
+      expect(row.workspaceId).toBeNull();
+      expect(row.status).toBe("queued");
+      expect(Buffer.from(row.payloadEnc).includes(Buffer.from(LOGIN_URL, "utf8"))).toBe(false);
+
+      const plaintext = decryptPayload(
+        row.payloadEnc,
+        PAYLOAD_KEY,
+        `${EXISTING_ID}|signup_existing_account`,
+      );
+      expect(JSON.parse(plaintext ?? "null")).toEqual({ login_url: LOGIN_URL });
+      expect(
+        decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${EXISTING_ID}|signup_continue`),
+      ).toBeNull();
+    });
+
+    it("both methods in one asSignup transaction store one row each, and a rejection stores neither", async () => {
+      await transactionWith([SIGNUP_ID, EXISTING_ID]).asSignup(async (repositories) => {
+        await repositories.emailOutbox.enqueueSignupEmail({
+          toEmail: EmailAddress.create(STRANGER),
+          signupUrl: SIGNUP_URL,
+        });
+        await repositories.emailOutbox.enqueueExistingAccountEmail({
+          toEmail: EmailAddress.create(EMAIL_A),
+          loginUrl: LOGIN_URL,
+        });
+      });
+
+      const rows = await readOutbox(admin);
+      expect(rows).toHaveLength(2);
+      expect(byId(rows, SIGNUP_ID).template).toBe("signup_continue");
+      expect(byId(rows, EXISTING_ID).template).toBe("signup_existing_account");
+
+      await admin.$executeRaw`TRUNCATE email_outbox`;
+      await rejectionOf(() =>
+        transactionWith([SIGNUP_ID]).asSignup(async (repositories) => {
+          await repositories.emailOutbox.enqueueSignupEmail({
+            toEmail: EmailAddress.create(STRANGER),
+            signupUrl: SIGNUP_URL,
+          });
+          throw new Error("work failed");
+        }),
+      );
+      expect(await readOutbox(admin)).toEqual([]);
+    });
   });
 });
