@@ -133,8 +133,8 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
       in 46; nothing left in config; 47 adds e2e 12 and 13)
 - [x] 47a. identity: fixes from the scoped review of b1d2d03..HEAD (9 Dec; your choice: items
       1–5 and 8, and 6 as "restrict EmailAddress") [HRZ: migrations, identity, startup check]
-- [ ] 48. /ship-check, one PR (Q21 settled by E-Q5); spec text update (review item 9) first if
-      you want it
+- [x] 47b. docs: spec and db doc match the review fixes (review item 9, 9 Dec)
+- [ ] 48. /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
 - Next: step 48. Step 47a (9 Dec), the review fixes:
