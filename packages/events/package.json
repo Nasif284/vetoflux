@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "generate": "cd ../.. && buf generate packages/events/proto --output packages/events",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.17.0"

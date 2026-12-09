@@ -1,0 +1,36 @@
+// A change to a workspace's configuration, sent on topic vf.config-changes.v1 inside an
+// EventEnvelope. Producer: S4, through its outbox, so a change and its event are saved together.
+// Consumers: S5, S6, S3. Source: docs/plan/db/events.txt, "ConfigChanged".
+// Field numbers are permanent within v1: never renumber, retype or rename a field, and put
+// removed numbers and names in `reserved`.
+//
+// Security: this message reaches the audit ledger. It never carries a secret, a token, an email
+// address or any other value a user typed; changed fields are named, never their values.
+syntax = "proto3";
+
+package vetoflux.events.v1;
+
+message ConfigChanged {
+  // Required. Equal to the envelope's event_type, for example "membership.role_changed".
+  string change_type = 1;
+  // Required. The kind of thing that changed, for example "membership" or "invite".
+  string entity_type = 2;
+  // Optional. The entity's name when the event was made, so the ledger reads well after a
+  // rename. Empty when the name is personal data: membership and invite events carry ids only.
+  string entity_name_at_event = 3;
+  // The user who made the change (a UUID). Empty for system jobs.
+  string actor_user_id = 4;
+  // The dashboard user's IP. Empty for system jobs.
+  string actor_ip = 5;
+  // Names only, such as "daily_budget_micros"; never values.
+  repeated string changed_fields = 6;
+  // Required. A readable line that never contains secrets or personal data.
+  string summary = 7;
+  // The config version this change produced; 0 until config publishing exists.
+  uint64 config_version = 8;
+  // Only for policy.* events.
+  uint32 policy_version_no = 9;
+  // Required. UUID of the entity that changed. events.txt lists it with entity_type under
+  // number 2; it takes the next free number, as span_id did in the envelope.
+  string entity_id = 10;
+}

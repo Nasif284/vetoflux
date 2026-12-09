@@ -10,6 +10,7 @@ syntax = "proto3";
 package vetoflux.events.v1;
 
 import "google/protobuf/timestamp.proto";
+import "vetoflux/events/v1/config_changed.proto";
 
 message EventEnvelope {
   // Required. UUIDv7, unique per event; consumers drop duplicates by it.
@@ -36,8 +37,12 @@ message EventEnvelope {
   // the next free number so no other field moves (spec Q2b).
   string span_id = 11;
 
-  // Numbers 20 and up are kept for the `payload` oneof of each topic's event messages. It is
-  // added with the first producer's task; adding a field is a compatible change within v1.
+  // The event itself, one message per topic. Numbers 20 and up are kept for it; adding a
+  // message here is a compatible change within v1. A consumer that sees no payload it knows
+  // rejects the event rather than process it with defaults.
+  oneof payload {
+    ConfigChanged config_changed = 20;
+  }
 }
 
 // The service instance that produced an event.

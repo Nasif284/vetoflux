@@ -45,7 +45,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 23. email-delivery: `DeliverQueuedEmails` + ports and fakes
 
 Contracts
-- [ ] 24. events: `ConfigChanged` proto [HRZ: *.proto] (Q15 = in)
+- [x] 24. events: `ConfigChanged` proto [HRZ: *.proto] (Q15 = in)
 
 Outbound adapters
 - [ ] 25. prisma: workspaces migration, RLS tests first [HRZ: migrations]
