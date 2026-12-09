@@ -1,5 +1,4 @@
 import type { RefreshToken } from "../../../domain/entities/refresh-token.entity.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
 import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
 
 export interface RefreshTokenRepository {
@@ -17,7 +16,4 @@ export interface RefreshTokenRepository {
 
   /** Sets `revokedAt = now` on every token of the family that is not revoked yet. */
   revokeFamily(familyId: string, now: Date): Promise<void>;
-
-  /** Sets `revokedAt = now` on every token of the user that is not revoked yet, in any family. */
-  revokeAllForUser(userId: UserId, now: Date): Promise<void>;
 }

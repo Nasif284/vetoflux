@@ -367,6 +367,32 @@ describe("CompleteGoogleSignIn", () => {
     t.expectNothingWritten();
   });
 
+  it("refuses an unverified password account with VF_UNAUTHENTICATED and changes nothing", async () => {
+    const t = setup();
+    t.seedUser({ verified: false, failures: 5 });
+    const old = t.seedOldRefreshToken();
+    t.googleSays();
+    const before = t.storedUser();
+    const failedLoginCount = before.failedLoginCount;
+    const lastLoginAt = before.lastLoginAt;
+
+    const error = await rejection(t.run());
+
+    expect(error).toMatchObject({ code: "VF_UNAUTHENTICATED" });
+    const user = t.storedUser();
+    expect(user.isEmailVerified).toBe(false);
+    expect(user.passwordHash?.value).toBe(PASSWORD_HASH);
+    expect(user.securityStamp).toBe("stamp-1");
+    expect(user.failedLoginCount).toBe(failedLoginCount);
+    expect(user.failedLoginCount).toBe(5);
+    expect(user.isLocked(T0)).toBe(true);
+    expect(user.lastLoginAt).toEqual(lastLoginAt);
+    expect(t.store.externalLogins.size).toBe(0);
+    expect(t.store.refreshTokens.size).toBe(1);
+    expect(t.store.refreshTokens.get(old.id)?.revokedAt).toBeNull();
+    expect(t.accessTokens.signed).toHaveLength(0);
+  });
+
   it("links a verified password account with the same email", async () => {
     const t = setup();
     t.seedUser({ verified: true });
@@ -397,38 +423,21 @@ describe("CompleteGoogleSignIn", () => {
     expect(t.transaction.repositories.users.lockedIds).toContain(USER_ID.value);
   });
 
-  it("takes over an unverified password account: password removed, sessions revoked", async () => {
+  it("links an existing password account with the same email; its password and sessions are kept", async () => {
     const t = setup();
-    t.seedUser({ verified: false, failures: 5 });
-    t.googleSays();
-
-    const result = await t.run();
-
-    const user = t.storedUser();
-    expect(result.userId.equals(USER_ID)).toBe(true);
-    expect(user.isEmailVerified).toBe(true);
-    expect(user.passwordHash).toBeNull();
-    expect(user.securityStamp).not.toBe("stamp-1");
-    expect(user.isLocked(T0)).toBe(false);
-    expect(user.lastLoginAt).toEqual(T0);
-    expect(t.store.externalLogins.size).toBe(1);
-    expect(t.accessTokens.signed).toHaveLength(1);
-    expect(t.transaction.repositories.users.lockedIds).toContain(USER_ID.value);
-  });
-
-  it("takeover revokes every refresh token of the user, and the new session stays valid", async () => {
-    const t = setup();
-    t.seedUser({ verified: false });
+    t.seedUser({ verified: true });
     const old = t.seedOldRefreshToken();
     t.googleSays();
 
     const result = await t.run();
 
-    expect(t.store.refreshTokens.get(old.id)?.revokedAt).toEqual(T0);
-    const fresh = [...t.store.refreshTokens.values()].filter((token) => token.id !== old.id);
-    expect(fresh).toHaveLength(1);
-    expect(fresh[0]?.revokedAt).toBeNull();
-    expect(fresh[0]?.familyId).toBe(result.session.familyId);
+    expect(result.userId.equals(USER_ID)).toBe(true);
+    expect(t.storedUser().passwordHash?.value).toBe(PASSWORD_HASH);
+    expect(t.storedUser().securityStamp).toBe("stamp-1");
+    expect(t.store.refreshTokens.get(old.id)?.revokedAt).toBeNull();
+    expect(t.store.externalLogins.size).toBe(1);
+    expect(t.accessTokens.signed).toHaveLength(1);
+    expect(t.store.refreshTokens.size).toBe(2);
   });
 
   it("creates a verified user and an external login for a new email", async () => {

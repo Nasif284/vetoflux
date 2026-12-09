@@ -213,59 +213,6 @@ describe("User", () => {
     expect(user.emailVerifiedAt?.toISOString()).toBe(first.toISOString());
   });
 
-  it("User takeover by verified Google removes the password and changes the security stamp", () => {
-    const user = passwordUser();
-    failTimes(user, 5, T0);
-    const later = minutesAfter(T0, 5);
-
-    user.takeOverByVerifiedGoogle({ newSecurityStamp: "stamp-2", now: later });
-
-    expect(user.passwordHash).toBeNull();
-    expect(user.canUsePassword()).toBe(false);
-    expect(user.securityStamp).toBe("stamp-2");
-    expect(user.isEmailVerified).toBe(true);
-    expect(user.emailVerifiedAt?.toISOString()).toBe(later.toISOString());
-    expect(user.failedLoginCount).toBe(0);
-    expect(user.lockedUntil).toBeNull();
-  });
-
-  it("User takeover refuses an already verified user and changes nothing", () => {
-    const user = passwordUser();
-    user.markEmailVerified(T0);
-    failTimes(user, 2, T0);
-
-    expectInternalError(() => {
-      user.takeOverByVerifiedGoogle({ newSecurityStamp: "stamp-2", now: minutesAfter(T0, 5) });
-    });
-
-    expect(user.passwordHash).not.toBeNull();
-    expect(user.securityStamp).toBe(STAMP);
-    expect(user.emailVerifiedAt?.toISOString()).toBe(T0.toISOString());
-    expect(user.failedLoginCount).toBe(2);
-  });
-
-  it("User takeover refuses a Google-created user, who is already verified", () => {
-    const user = googleUser();
-    expectInternalError(() => {
-      user.takeOverByVerifiedGoogle({ newSecurityStamp: "stamp-2", now: minutesAfter(T0, 5) });
-    });
-    expect(user.securityStamp).toBe(STAMP);
-  });
-
-  it("User takeover refuses the same security stamp and changes nothing", () => {
-    const user = passwordUser();
-    failTimes(user, 2, T0);
-
-    expectInternalError(() => {
-      user.takeOverByVerifiedGoogle({ newSecurityStamp: STAMP, now: minutesAfter(T0, 5) });
-    });
-
-    expect(user.passwordHash).not.toBeNull();
-    expect(user.securityStamp).toBe(STAMP);
-    expect(user.emailVerifiedAt).toBeNull();
-    expect(user.failedLoginCount).toBe(2);
-  });
-
   it("User date getters return copies that callers cannot use to change state", () => {
     const user = passwordUser();
     failTimes(user, 5, T0);

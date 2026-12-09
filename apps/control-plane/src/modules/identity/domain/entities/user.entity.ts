@@ -33,11 +33,6 @@ export type RegisterFromGoogleInput = Omit<RegisterWithPasswordInput, "passwordH
 /** Every stored field, for loading a user back from storage. */
 export type RestoreUserInput = UserState;
 
-export interface TakeOverByVerifiedGoogleInput {
-  newSecurityStamp: string;
-  now: Date;
-}
-
 // Dates are mutable objects, so they are copied on the way in and out to keep the state private.
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
@@ -188,25 +183,5 @@ export class User {
     if (this.#state.emailVerifiedAt === null) {
       this.#state.emailVerifiedAt = copyDate(now);
     }
-  }
-
-  // Security: an unverified password may have been set by someone who registered the owner's
-  // email first, so the verified Google owner takes the account and that password is removed.
-  // See docs/specs/s4-sign-in.md §12 Q8.
-  takeOverByVerifiedGoogle(input: TakeOverByVerifiedGoogleInput): void {
-    if (this.isEmailVerified) {
-      // Security: a verified account is linked, never taken over; reaching here is a bug that
-      // would delete the real owner's password.
-      throw new DomainError("VF_INTERNAL", "A verified account cannot be taken over.");
-    }
-    if (input.newSecurityStamp === this.#state.securityStamp) {
-      // Security: the stamp must change so sessions made with the old password stop working.
-      throw new DomainError("VF_INTERNAL", "Takeover needs a new security stamp.");
-    }
-    this.#state.emailVerifiedAt = copyDate(input.now);
-    this.#state.passwordHash = null;
-    this.#state.securityStamp = input.newSecurityStamp;
-    this.#state.failedLoginCount = 0;
-    this.#state.lockedUntil = null;
   }
 }

@@ -2,7 +2,6 @@ import type { TransactionClient } from "../../../../../shared/infrastructure/pri
 import type { RefreshTokenRepository } from "../../../application/ports/repositories/refresh-token.repository.port.ts";
 import type { RefreshToken } from "../../../domain/entities/refresh-token.entity.ts";
 import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
 import { RefreshTokenMapper } from "../mappers/refresh-token.mapper.ts";
 
 /** Works inside one RLS transaction: it sees and changes only the tokens of `app.user_id`. */
@@ -46,13 +45,6 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
     // revokedAt: null keeps the first revoke time of tokens already revoked.
     await this.#tx.refreshToken.updateMany({
       where: { familyId, revokedAt: null },
-      data: { revokedAt: now },
-    });
-  }
-
-  async revokeAllForUser(userId: UserId, now: Date): Promise<void> {
-    await this.#tx.refreshToken.updateMany({
-      where: { userId: userId.value, revokedAt: null },
       data: { revokedAt: now },
     });
   }

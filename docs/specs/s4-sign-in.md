@@ -659,13 +659,16 @@ Email-first sign-up (approved 9 Dec 2026)
     The guard tests stay green for every other rule.
 41. **identity: Google links, never takes over** [HRZ*]. Remove the takeover branch,
     `User.takeOverByVerifiedGoogle` (from step 39) and `revokeAllForUser`; tests for "existing
-    account → link, password kept".
+    account → link, password kept". Until step 43 an unverified account can still exist, so
+    Google refuses it with `VF_UNAUTHENTICATED` and changes nothing (fail closed, decided
+    9 Dec 2026).
 42. **identity: StartSignUp** [HRZ*]. Ports `SignupRequestRepository`, outbox methods,
     `IdentityTransaction.asSignup`; failing tests first.
 43. **identity: CompleteSignUp** [HRZ*]. `asSignupToken`, `asNewUser`; failing tests first.
     Remove `SignUpWithPassword`, `VerifyEmail`, `ResendVerificationEmail`. From step 39:
     `User.registerWithPassword` creates a verified user; remove `markEmailVerified` and
-    `isEmailVerified` (test setups that verified a user drop the call).
+    `isEmailVerified` (test setups that verified a user drop the call), and step 41's refusal of
+    an unverified account in `CompleteGoogleSignIn` with its test.
 44. **prisma: amend the identity migration** [HRZ: migrations]:
     - add `signup_requests` with its policies, column grant and definer function;
     - make `users.email_verified_at` NOT NULL;
