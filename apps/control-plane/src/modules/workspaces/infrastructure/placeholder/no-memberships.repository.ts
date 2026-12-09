@@ -22,4 +22,7 @@ export class NoMembershipsRepository implements MembershipRepository {
 
   save: MembershipRepository["save"] = () =>
     Promise.reject(new DomainError("VF_INTERNAL", "Memberships cannot be saved yet."));
+
+  remove: MembershipRepository["remove"] = () =>
+    Promise.reject(new DomainError("VF_INTERNAL", "Memberships cannot be removed yet."));
 }
