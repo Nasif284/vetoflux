@@ -196,7 +196,7 @@ describe("CompleteSignUp", () => {
 
     const { user, session } = await run();
 
-    expect(user.isEmailVerified).toBe(true);
+    expect(user.emailVerifiedAt).toEqual(T0);
     expect(user.email.value).toBe(SIGNUP_EMAIL);
     expect(user.displayName.value).toBe("Ada Lovelace");
     expect(user.passwordHash?.value).toBe("$argon2id$fake$1");

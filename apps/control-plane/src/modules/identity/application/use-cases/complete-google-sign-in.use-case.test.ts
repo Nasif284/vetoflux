@@ -109,8 +109,8 @@ function setup() {
     google.answerWith({ outcome: "verified", profile: profile(overrides) });
   }
 
-  /** Seeds a password user, verified or not. */
-  function seedUser(options: { verified: boolean; failures?: number }): User {
+  /** Seeds a password user, verified at T0 like every password user. */
+  function seedUser(options: { failures?: number } = {}): User {
     const user = User.registerWithPassword({
       id: USER_ID,
       email: EmailAddress.create(EMAIL),
@@ -119,9 +119,6 @@ function setup() {
       securityStamp: "stamp-1",
       now: T0,
     });
-    if (options.verified) {
-      user.markEmailVerified(T0);
-    }
     for (let i = 0; i < (options.failures ?? 0); i += 1) {
       user.recordFailedLogin(T0, lockout);
     }
@@ -282,7 +279,7 @@ describe("CompleteGoogleSignIn", () => {
 
   it("fails when Google says the email is not verified, even for an existing account with that email", async () => {
     const t = setup();
-    t.seedUser({ verified: false });
+    t.seedUser();
     t.googleSays({ emailVerified: false });
 
     const error = await rejection(t.run());
@@ -290,7 +287,7 @@ describe("CompleteGoogleSignIn", () => {
     expect(error).toMatchObject({ code: "VF_OAUTH_EMAIL_UNVERIFIED" });
     expect(t.store.externalLogins.size).toBe(0);
     expect(t.store.refreshTokens.size).toBe(0);
-    expect(t.storedUser().isEmailVerified).toBe(false);
+    expect(t.storedUser().emailVerifiedAt).toEqual(T0);
     expect(t.storedUser().passwordHash?.value).toBe(PASSWORD_HASH);
   });
 
@@ -312,16 +309,14 @@ describe("CompleteGoogleSignIn", () => {
 
   it("signs in the user already linked to this Google subject", async () => {
     const t = setup();
-    t.seedUser({ verified: true });
+    t.seedUser();
     t.seedLink();
     t.googleSays();
 
     const result = await t.run();
 
     expect(result.userId.equals(USER_ID)).toBe(true);
-    expect(t.accessTokens.signed).toEqual([
-      expect.objectContaining({ userId: USER_ID }),
-    ]);
+    expect(t.accessTokens.signed).toEqual([expect.objectContaining({ userId: USER_ID })]);
     expect(t.store.refreshTokens.size).toBe(1);
     expect(t.store.externalLogins.size).toBe(1);
     expect(t.store.users.size).toBe(1);
@@ -331,7 +326,7 @@ describe("CompleteGoogleSignIn", () => {
 
   it("signs in a linked user even when the account is locked, and clears the lock", async () => {
     const t = setup();
-    t.seedUser({ verified: true, failures: 5 });
+    t.seedUser({ failures: 5 });
     t.seedLink();
     t.googleSays();
     expect(t.storedUser().isLocked(T0)).toBe(true);
@@ -345,7 +340,7 @@ describe("CompleteGoogleSignIn", () => {
 
   it("a linked user signs in even when Google now says the email is not verified", async () => {
     const t = setup();
-    t.seedUser({ verified: true });
+    t.seedUser();
     t.seedLink();
     t.googleSays({ emailVerified: false });
 
@@ -367,35 +362,9 @@ describe("CompleteGoogleSignIn", () => {
     t.expectNothingWritten();
   });
 
-  it("refuses an unverified password account with VF_UNAUTHENTICATED and changes nothing", async () => {
-    const t = setup();
-    t.seedUser({ verified: false, failures: 5 });
-    const old = t.seedOldRefreshToken();
-    t.googleSays();
-    const before = t.storedUser();
-    const failedLoginCount = before.failedLoginCount;
-    const lastLoginAt = before.lastLoginAt;
-
-    const error = await rejection(t.run());
-
-    expect(error).toMatchObject({ code: "VF_UNAUTHENTICATED" });
-    const user = t.storedUser();
-    expect(user.isEmailVerified).toBe(false);
-    expect(user.passwordHash?.value).toBe(PASSWORD_HASH);
-    expect(user.securityStamp).toBe("stamp-1");
-    expect(user.failedLoginCount).toBe(failedLoginCount);
-    expect(user.failedLoginCount).toBe(5);
-    expect(user.isLocked(T0)).toBe(true);
-    expect(user.lastLoginAt).toEqual(lastLoginAt);
-    expect(t.store.externalLogins.size).toBe(0);
-    expect(t.store.refreshTokens.size).toBe(1);
-    expect(t.store.refreshTokens.get(old.id)?.revokedAt).toBeNull();
-    expect(t.accessTokens.signed).toHaveLength(0);
-  });
-
   it("links a verified password account with the same email", async () => {
     const t = setup();
-    t.seedUser({ verified: true });
+    t.seedUser();
     t.googleSays();
 
     const result = await t.run();
@@ -413,7 +382,7 @@ describe("CompleteGoogleSignIn", () => {
 
   it("linking keeps the password and the security stamp", async () => {
     const t = setup();
-    t.seedUser({ verified: true });
+    t.seedUser();
     t.googleSays();
 
     await t.run();
@@ -425,7 +394,7 @@ describe("CompleteGoogleSignIn", () => {
 
   it("links an existing password account with the same email; its password and sessions are kept", async () => {
     const t = setup();
-    t.seedUser({ verified: true });
+    t.seedUser();
     const old = t.seedOldRefreshToken();
     t.googleSays();
 
@@ -451,7 +420,7 @@ describe("CompleteGoogleSignIn", () => {
     expect(user?.id.equals(result.userId)).toBe(true);
     expect(user?.email.equals(EmailAddress.create("grace@example.com"))).toBe(true);
     expect(user?.displayName.value).toBe("Grace Hopper");
-    expect(user?.isEmailVerified).toBe(true);
+    expect(user?.emailVerifiedAt).toEqual(T0);
     expect(user?.passwordHash).toBeNull();
     expect(user?.lastLoginAt).toEqual(T0);
     expect(user?.securityStamp).not.toBe("");

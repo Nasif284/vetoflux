@@ -567,11 +567,11 @@ describe("foundation e2e", () => {
         "GET /auth/google/start",
         "GET /healthz",
         "GET /readyz",
-        "POST /auth/email/verify",
         "POST /auth/login",
         "POST /auth/logout",
         "POST /auth/refresh",
-        "POST /auth/signup",
+        "POST /auth/signup/complete",
+        "POST /auth/signup/start",
       ]);
     });
 

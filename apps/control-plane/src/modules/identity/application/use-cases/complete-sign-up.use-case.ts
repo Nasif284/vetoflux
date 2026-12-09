@@ -100,8 +100,6 @@ export class CompleteSignUp {
         securityStamp: this.#ids.newId(),
         now,
       });
-      // TODO(docs/specs/s4-sign-in.md step 46): drop once `registerWithPassword` creates a verified user.
-      user.markEmailVerified(now);
       await repositories.users.add(user);
       await repositories.signupRequests.save(request);
 

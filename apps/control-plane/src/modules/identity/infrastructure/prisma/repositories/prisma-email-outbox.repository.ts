@@ -4,12 +4,10 @@ import type {
   EmailOutboxRepository,
   ExistingAccountEmail,
   SignupEmail,
-  VerificationEmail,
 } from "../../../application/ports/repositories/email-outbox.repository.port.ts";
 import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
 
 const PAYLOAD_KEY_BYTES = 32;
-const VERIFY_TEMPLATE = "email_verify";
 const SIGNUP_CONTINUE_TEMPLATE = "signup_continue";
 const SIGNUP_EXISTING_ACCOUNT_TEMPLATE = "signup_existing_account";
 
@@ -36,10 +34,6 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
     this.#tx = tx;
     this.#payloadKey = settings.payloadKey;
     this.#newId = settings.newId;
-  }
-
-  enqueueVerificationEmail(email: VerificationEmail): Promise<void> {
-    return this.#enqueue(VERIFY_TEMPLATE, email.toEmail, { verify_url: email.verifyUrl });
   }
 
   enqueueSignupEmail(email: SignupEmail): Promise<void> {

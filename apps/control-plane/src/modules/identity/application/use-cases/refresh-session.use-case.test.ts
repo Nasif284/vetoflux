@@ -118,15 +118,14 @@ function setup(
 
 describe("RefreshSession", () => {
   it("returns the user's current state", async () => {
-    const { store, startSession, refresh } = setup();
+    const { startSession, refresh } = setup();
     const started = await startSession();
-    store.users.get(USER_ID.value)?.markEmailVerified(T0);
 
     const result = await refresh(started.refreshToken.value);
 
     expect(result.user.email.value).toBe("ada@example.com");
     expect(result.user.displayName.value).toBe("Ada Lovelace");
-    expect(result.user.isEmailVerified).toBe(true);
+    expect(result.user.emailVerifiedAt).toEqual(T0);
   });
 
   it("fails with VF_UNAUTHENTICATED for an unknown token", async () => {

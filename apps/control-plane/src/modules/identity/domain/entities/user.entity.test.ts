@@ -58,15 +58,14 @@ function failTimes(user: User, times: number, now: Date): void {
 }
 
 describe("User", () => {
-  it("registers with a password as unverified, unlocked and never logged in", () => {
+  it("registers with a password as verified at the given time, unlocked and never logged in", () => {
     const user = passwordUser();
     expect(user.id.value).toBe("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90");
     expect(user.email.value).toBe("ada@example.com");
     expect(user.displayName.value).toBe("Ada Lovelace");
     expect(user.passwordHash).not.toBeNull();
     expect(user.securityStamp).toBe(STAMP);
-    expect(user.emailVerifiedAt).toBeNull();
-    expect(user.isEmailVerified).toBe(false);
+    expect(user.emailVerifiedAt?.toISOString()).toBe(T0.toISOString());
     expect(user.failedLoginCount).toBe(0);
     expect(user.lockedUntil).toBeNull();
     expect(user.lastLoginAt).toBeNull();
@@ -77,7 +76,6 @@ describe("User", () => {
   it("User created from Google is verified and has no password", () => {
     const user = googleUser();
     expect(user.emailVerifiedAt?.toISOString()).toBe(T0.toISOString());
-    expect(user.isEmailVerified).toBe(true);
     expect(user.passwordHash).toBeNull();
     expect(user.failedLoginCount).toBe(0);
     expect(user.lockedUntil).toBeNull();
@@ -197,28 +195,11 @@ describe("User", () => {
     expect(user.lockedUntil).toBeNull();
   });
 
-  it("markEmailVerified sets the time on an unverified user", () => {
-    const user = passwordUser();
-    const later = minutesAfter(T0, 5);
-    user.markEmailVerified(later);
-    expect(user.isEmailVerified).toBe(true);
-    expect(user.emailVerifiedAt?.toISOString()).toBe(later.toISOString());
-  });
-
-  it("markEmailVerified keeps the first verification time", () => {
-    const user = passwordUser();
-    const first = minutesAfter(T0, 5);
-    user.markEmailVerified(first);
-    user.markEmailVerified(minutesAfter(T0, 60));
-    expect(user.emailVerifiedAt?.toISOString()).toBe(first.toISOString());
-  });
-
   it("User date getters return copies that callers cannot use to change state", () => {
     const user = passwordUser();
     failTimes(user, 5, T0);
     user.recordSuccessfulLogin(minutesAfter(T0, 20));
     failTimes(user, 5, minutesAfter(T0, 21));
-    user.markEmailVerified(T0);
 
     const created = user.createdAt;
     const lockedUntil = user.lockedUntil;
@@ -277,7 +258,6 @@ describe("User", () => {
     expect(user.passwordHash?.value).toBe("$argon2id$restored$hash");
     expect(user.securityStamp).toBe("stamp-restored");
     expect(user.emailVerifiedAt?.toISOString()).toBe(verifiedAt.toISOString());
-    expect(user.isEmailVerified).toBe(true);
     expect(user.failedLoginCount).toBe(5);
     expect(user.lockedUntil?.toISOString()).toBe(lockedUntil.toISOString());
     expect(user.isLocked(T0)).toBe(true);

@@ -14,11 +14,13 @@ import { InMemoryIdentityTransaction } from "../../../../../../test/fakes/identi
 import { SequentialIdGenerator } from "../../../../../../test/fakes/identity/services/sequential-id-generator.ts";
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { SignupRequest } from "../../../domain/entities/signup-request.entity.ts";
 import { RefreshSession } from "../../../application/use-cases/refresh-session.use-case.ts";
 import { IssueSession } from "../../../application/use-cases/issue-session.use-case.ts";
 import { SignInWithPassword } from "../../../application/use-cases/sign-in-with-password.use-case.ts";
 import { SignOut } from "../../../application/use-cases/sign-out.use-case.ts";
-import { SignUpWithPassword } from "../../../application/use-cases/sign-up-with-password.use-case.ts";
+import { CompleteSignUp } from "../../../application/use-cases/complete-sign-up.use-case.ts";
+import { StartSignUp } from "../../../application/use-cases/start-sign-up.use-case.ts";
 import { User } from "../../../domain/entities/user.entity.ts";
 import { LockoutPolicy } from "../../../domain/services/lockout-policy.ts";
 import { DisplayName } from "../../../domain/value-objects/display-name.value-object.ts";
@@ -30,11 +32,12 @@ import { AUTH_HTTP_OPTIONS, AuthController } from "./auth.controller.ts";
 const T0 = new Date("2026-12-08T10:00:00Z");
 const DASHBOARD_ORIGIN = "https://app.vetoflux.test";
 const PASSWORD = "correct horse battery";
-const SIGN_UP_BODY = {
-  email: "ada@example.com",
+const START_BODY = { email: "ada@example.com" };
+const COMPLETE_BODY = {
   password: PASSWORD,
   display_name: "Ada Lovelace",
 };
+const VERIFIED_AT_ISO = "2026-12-08T10:00:00.000Z";
 const FOURTEEN_DAYS_IN_SECONDS = 1_209_600;
 
 type LightMyRequestResponse = Awaited<ReturnType<NestFastifyApplication["inject"]>>;
@@ -114,7 +117,19 @@ async function setup() {
   const passwords = new FakePasswordHasher();
   const lookup = new InMemoryIdentityLookupRepository(store);
   const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
-  const signUp = new SignUpWithPassword({
+  const startSignUp = new StartSignUp({
+    transaction,
+    lookups: lookup,
+    tokens,
+    ids,
+    clock,
+    settings: {
+      dashboardOrigin: DASHBOARD_ORIGIN,
+      signupCompletePath: "/signup/complete",
+      loginPath: "/login",
+    },
+  });
+  const completeSignUp = new CompleteSignUp({
     lookup,
     transaction,
     passwords,
@@ -122,7 +137,6 @@ async function setup() {
     ids,
     clock,
     issueSession,
-    settings: { dashboardOrigin: DASHBOARD_ORIGIN, verifyEmailPath: "/verify-email" },
   });
   const signIn = new SignInWithPassword({
     lookup,
@@ -154,7 +168,8 @@ async function setup() {
   const moduleRef = await Test.createTestingModule({
     controllers: [AuthController],
     providers: [
-      { provide: SignUpWithPassword, useValue: signUp },
+      { provide: StartSignUp, useValue: startSignUp },
+      { provide: CompleteSignUp, useValue: completeSignUp },
       { provide: SignInWithPassword, useValue: signIn },
       { provide: RefreshSession, useValue: refreshSession },
       { provide: SignOut, useValue: signOut },
@@ -211,9 +226,23 @@ async function setup() {
     return user;
   }
 
-  /** Signs up through the route and returns the refresh token from the cookie. */
+  /** The token the last sign-up email carried in its link's fragment. */
+  function lastSignupToken(): string {
+    const email = store.signupEmails.at(-1);
+    if (email === undefined) {
+      throw new Error("no sign-up email was queued");
+    }
+    const token = new URL(email.signupUrl).hash.replace("#token=", "");
+    return decodeURIComponent(token);
+  }
+
+  /** Signs up through both routes and returns the refresh token from the cookie. */
   async function signUpThroughRoute(): Promise<string> {
-    const response = await post("/auth/signup", { payload: SIGN_UP_BODY });
+    const started = await post("/auth/signup/start", { payload: START_BODY });
+    expect(started.statusCode).toBe(202);
+    const response = await post("/auth/signup/complete", {
+      payload: { token: lastSignupToken(), ...COMPLETE_BODY },
+    });
     expect(response.statusCode).toBe(201);
     const cookie = refreshCookieOf(response);
     if (cookie === undefined) {
@@ -237,7 +266,9 @@ async function setup() {
     post,
     addPasswordUser,
     signUpThroughRoute,
+    lastSignupToken,
     onlyUser,
+    passwords,
   };
 }
 
@@ -257,21 +288,178 @@ function expectSessionBody(
   });
 }
 
-describe("AuthController signup", () => {
-  it("answers 201 with the user, an access token and the refresh cookie", async () => {
-    const { post, onlyUser } = await setup();
+const MAX_STARTS_PER_HOUR = 3;
 
-    const response = await post("/auth/signup", { payload: SIGN_UP_BODY });
+describe("AuthController signup/start", () => {
+  it("answers a rate-limited email with 429 VF_RATE_LIMITED and queues nothing more", async () => {
+    const { post, store } = await setup();
+    for (let i = 0; i < MAX_STARTS_PER_HOUR; i += 1) {
+      const accepted = await post("/auth/signup/start", { payload: START_BODY });
+      expect(accepted.statusCode).toBe(202);
+    }
+
+    const response = await post("/auth/signup/start", { payload: START_BODY });
+
+    expect(response.statusCode).toBe(429);
+    expect(bodyOf(response)["code"]).toBe("VF_RATE_LIMITED");
+    expect(store.signupRequests.size).toBe(MAX_STARTS_PER_HOUR);
+    expect(store.signupEmails).toHaveLength(MAX_STARTS_PER_HOUR);
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("refuses an unknown body field with 400 VF_VALIDATION_FAILED and starts nothing", async () => {
+    const { post, store } = await setup();
+
+    const response = await post("/auth/signup/start", {
+      payload: { ...START_BODY, is_admin: true },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(store.signupRequests.size).toBe(0);
+  });
+
+  it("refuses a missing or non-string email with 400 VF_VALIDATION_FAILED and starts nothing", async () => {
+    const { post, store } = await setup();
+
+    const missing = await post("/auth/signup/start", { payload: {} });
+    const notText = await post("/auth/signup/start", { payload: { email: 42 } });
+
+    for (const response of [missing, notText]) {
+      expect(response.statusCode).toBe(400);
+      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    }
+    expect(store.signupRequests.size).toBe(0);
+  });
+
+  it("refuses an email longer than 254 characters with 400, without echoing it or starting", async () => {
+    const { post, store } = await setup();
+    const tooLong = `${"a".repeat(250)}@example.com`;
+
+    const response = await post("/auth/signup/start", { payload: { email: tooLong } });
+
+    expect(response.statusCode).toBe(400);
+    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(response.body).not.toContain(tooLong);
+    expect(store.signupRequests.size).toBe(0);
+  });
+
+  it("accepts an email of exactly 254 characters with 202", async () => {
+    const { post } = await setup();
+    const atLimit = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(57)}.com`;
+    expect(atLimit).toHaveLength(254);
+
+    const response = await post("/auth/signup/start", { payload: { email: atLimit } });
+
+    expect(response.statusCode).toBe(202);
+  });
+
+  it("answers 202 with an empty body and no Set-Cookie for a new email", async () => {
+    const { post, store } = await setup();
+
+    const response = await post("/auth/signup/start", { payload: START_BODY });
+
+    expect(response.statusCode).toBe(202);
+    expect(response.body).toBe("");
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(store.signupEmails).toHaveLength(1);
+  });
+
+  it("answers a new email and an existing email with byte-identical responses", async () => {
+    const { post, addPasswordUser, store } = await setup();
+    addPasswordUser();
+
+    const existing = await post("/auth/signup/start", { payload: START_BODY });
+    const fresh = await post("/auth/signup/start", { payload: { email: "new@example.com" } });
+
+    expect(existing.statusCode).toBe(202);
+    expect(fresh.statusCode).toBe(202);
+    expect(existing.rawPayload.equals(fresh.rawPayload)).toBe(true);
+    const comparable = (response: LightMyRequestResponse): Record<string, unknown> =>
+      Object.fromEntries(Object.entries(response.headers).filter(([name]) => name !== "date"));
+    expect(comparable(existing)).toEqual(comparable(fresh));
+    // Only the email differs: the existing account gets the other template.
+    expect(store.existingAccountEmails).toHaveLength(1);
+    expect(store.signupEmails).toHaveLength(1);
+  });
+
+  it("passes the email and the client ip to StartSignUp", async () => {
+    const { post, store } = await setup();
+
+    await post("/auth/signup/start", { payload: START_BODY, remoteAddress: "203.0.113.9" });
+
+    const [request] = [...store.signupRequests.values()];
+    expect(request?.email.value).toBe("ada@example.com");
+    expect(request?.requestedIp).toBe("203.0.113.9");
+  });
+});
+
+describe("AuthController signup/complete", () => {
+  it("answers a token that was never issued with 400 VF_TOKEN_INVALID and no cookie", async () => {
+    const { post, store } = await setup();
+
+    const response = await post("/auth/signup/complete", {
+      payload: { token: "never-issued", ...COMPLETE_BODY },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(bodyOf(response)["code"]).toBe("VF_TOKEN_INVALID");
+    expect(refreshCookieOf(response)).toBeUndefined();
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(store.users.size).toBe(0);
+  });
+
+  it("answers a used token with 400 VF_TOKEN_INVALID and no cookie", async () => {
+    const { post, lastSignupToken, store } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
+    const token = lastSignupToken();
+    const first = await post("/auth/signup/complete", { payload: { token, ...COMPLETE_BODY } });
+    expect(first.statusCode).toBe(201);
+
+    const second = await post("/auth/signup/complete", { payload: { token, ...COMPLETE_BODY } });
+
+    expect(second.statusCode).toBe(400);
+    expect(bodyOf(second)["code"]).toBe("VF_TOKEN_INVALID");
+    expect(refreshCookieOf(second)).toBeUndefined();
+    expect(store.users.size).toBe(1);
+  });
+
+  it("answers 409 VF_CONFLICT with no cookie when the email got an account after the link was sent", async () => {
+    const { post, lastSignupToken, addPasswordUser, store } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
+    const token = lastSignupToken();
+    addPasswordUser();
+
+    const response = await post("/auth/signup/complete", { payload: { token, ...COMPLETE_BODY } });
+
+    expect(response.statusCode).toBe(409);
+    expect(bodyOf(response)["code"]).toBe("VF_CONFLICT");
+    expect(refreshCookieOf(response)).toBeUndefined();
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(store.users.size).toBe(1);
+    expect(store.refreshTokens.size).toBe(0);
+  });
+
+  it("answers 201 with the verified user, an access token and the refresh cookie", async () => {
+    const { post, lastSignupToken, onlyUser } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
+
+    const response = await post("/auth/signup/complete", {
+      payload: { token: lastSignupToken(), ...COMPLETE_BODY },
+    });
 
     expect(response.statusCode).toBe(201);
     const id = onlyUser().id.value.replaceAll("-", "");
-    expectSessionBody(bodyOf(response), { id: `usr_${id}`, emailVerifiedAt: null });
+    expectSessionBody(bodyOf(response), { id: `usr_${id}`, emailVerifiedAt: VERIFIED_AT_ISO });
   });
 
   it("sets the refresh cookie with the Q6 attributes", async () => {
-    const { post } = await setup();
+    const { post, lastSignupToken } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
 
-    const response = await post("/auth/signup", { payload: SIGN_UP_BODY });
+    const response = await post("/auth/signup/complete", {
+      payload: { token: lastSignupToken(), ...COMPLETE_BODY },
+    });
 
     const cookie = refreshCookieOf(response);
     expect(cookie?.name).toBe("__Secure-vf_rt");
@@ -285,9 +473,12 @@ describe("AuthController signup", () => {
   });
 
   it("puts the refresh token in the cookie and never in the body", async () => {
-    const { post, tokens } = await setup();
+    const { post, lastSignupToken, tokens } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
 
-    const response = await post("/auth/signup", { payload: SIGN_UP_BODY });
+    const response = await post("/auth/signup/complete", {
+      payload: { token: lastSignupToken(), ...COMPLETE_BODY },
+    });
 
     const issuedForSession = tokens.issued.at(-1)?.value;
     expect(issuedForSession).toBeDefined();
@@ -295,51 +486,114 @@ describe("AuthController signup", () => {
     expect(response.body).not.toContain(issuedForSession ?? "");
   });
 
-  it("refuses an unknown body field with 400 VF_VALIDATION_FAILED", async () => {
-    const { post, store } = await setup();
+  it("stores the client's ip and user-agent on the new refresh token row", async () => {
+    const { post, lastSignupToken, store } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
 
-    const response = await post("/auth/signup", {
-      payload: { ...SIGN_UP_BODY, is_admin: true },
+    await post("/auth/signup/complete", {
+      payload: { token: lastSignupToken(), ...COMPLETE_BODY },
+      userAgent: "Mozilla/5.0 (test)",
+      remoteAddress: "203.0.113.9",
+    });
+
+    const [row] = [...store.refreshTokens.values()];
+    expect(row?.ip).toBe("203.0.113.9");
+    expect(row?.userAgent).toBe("Mozilla/5.0 (test)");
+  });
+
+  it("refuses an unknown body field with 400 VF_VALIDATION_FAILED and uses up nothing", async () => {
+    const { post, lastSignupToken, store } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
+
+    const response = await post("/auth/signup/complete", {
+      payload: { token: lastSignupToken(), ...COMPLETE_BODY, is_admin: true },
     });
 
     expect(response.statusCode).toBe(400);
     expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(store.users.size).toBe(0);
+    expect(
+      [...store.signupRequests.values()].every((request: SignupRequest) => request.usedAt === null),
+    ).toBe(true);
     expect(refreshCookieOf(response)).toBeUndefined();
   });
 
   it("refuses a missing field with 400 VF_VALIDATION_FAILED", async () => {
-    const { post, store } = await setup();
+    const { post, lastSignupToken, store } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
+    const token = lastSignupToken();
 
-    const response = await post("/auth/signup", {
-      payload: { email: "ada@example.com", password: PASSWORD },
+    const noToken = await post("/auth/signup/complete", { payload: COMPLETE_BODY });
+    const noPassword = await post("/auth/signup/complete", {
+      payload: { token, display_name: "Ada Lovelace" },
     });
+    const noName = await post("/auth/signup/complete", { payload: { token, password: PASSWORD } });
 
-    expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    for (const response of [noToken, noPassword, noName]) {
+      expect(response.statusCode).toBe(400);
+      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    }
     expect(store.users.size).toBe(0);
   });
 
-  it("never echoes the submitted password, in a success or an error body", async () => {
-    const { post } = await setup();
+  it.each([
+    ["token", 44],
+    ["password", 129],
+    ["display_name", 101],
+  ])(
+    "refuses a %s of %i characters with 400 VF_VALIDATION_FAILED, without echoing it or calling the use case",
+    async (field, length) => {
+      const { post, lastSignupToken, store, passwords } = await setup();
+      await post("/auth/signup/start", { payload: START_BODY });
+      const tooLong = "z".repeat(length);
 
-    const created = await post("/auth/signup", { payload: SIGN_UP_BODY });
-    const conflict = await post("/auth/signup", { payload: SIGN_UP_BODY });
-    const invalid = await post("/auth/signup", {
-      payload: { ...SIGN_UP_BODY, extra: "x" },
+      const response = await post("/auth/signup/complete", {
+        payload: { token: lastSignupToken(), ...COMPLETE_BODY, [field]: tooLong },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(response.body).not.toContain(tooLong);
+      expect(store.users.size).toBe(0);
+      expect(passwords.hashed).toHaveLength(0);
+      expect(refreshCookieOf(response)).toBeUndefined();
+    },
+  );
+
+  it("never echoes the submitted password, in a success or an error body", async () => {
+    const { post, lastSignupToken } = await setup();
+    await post("/auth/signup/start", { payload: START_BODY });
+    const token = lastSignupToken();
+
+    const created = await post("/auth/signup/complete", { payload: { token, ...COMPLETE_BODY } });
+    const used = await post("/auth/signup/complete", { payload: { token, ...COMPLETE_BODY } });
+    const invalid = await post("/auth/signup/complete", {
+      payload: { token, ...COMPLETE_BODY, extra: "x" },
     });
 
     expect(created.statusCode).toBe(201);
-    expect(conflict.statusCode).toBe(409);
+    expect(used.statusCode).toBe(400);
     expect(invalid.statusCode).toBe(400);
-    for (const response of [created, conflict, invalid]) {
+    for (const response of [created, used, invalid]) {
       expect(response.body).not.toContain(PASSWORD);
     }
   });
 });
 
+describe("AuthController removed routes", () => {
+  it("has no POST /auth/signup any more", async () => {
+    const { post } = await setup();
+
+    const response = await post("/auth/signup", {
+      payload: { ...START_BODY, ...COMPLETE_BODY },
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
+});
+
 describe("AuthController login", () => {
-  it("answers 200 with the same body shape as signup and a refresh cookie", async () => {
+  it("answers 200 with the same body shape as signup/complete and a refresh cookie", async () => {
     const { post, addPasswordUser, tokens } = await setup();
     const user = addPasswordUser();
 
@@ -350,7 +604,7 @@ describe("AuthController login", () => {
     expect(response.statusCode).toBe(200);
     expectSessionBody(bodyOf(response), {
       id: `usr_${user.id.value.replaceAll("-", "")}`,
-      emailVerifiedAt: null,
+      emailVerifiedAt: VERIFIED_AT_ISO,
     });
     expect(refreshCookieOf(response)?.value).toBe(tokens.issued.at(-1)?.value);
     expect(refreshCookieOf(response)?.attributes.get("path")).toBe(REFRESH_COOKIE_PATH);
@@ -358,7 +612,7 @@ describe("AuthController login", () => {
 
   it("gives email_verified_at as an ISO string for a verified user", async () => {
     const { post, addPasswordUser } = await setup();
-    addPasswordUser().markEmailVerified(T0);
+    addPasswordUser();
 
     const response = await post("/auth/login", {
       payload: { email: "ada@example.com", password: PASSWORD },
@@ -430,15 +684,14 @@ describe("AuthController refresh", () => {
     expect(newCookie?.attributes.get("max-age")).toBe(String(FOURTEEN_DAYS_IN_SECONDS));
     expectSessionBody(bodyOf(response), {
       id: `usr_${onlyUser().id.value.replaceAll("-", "")}`,
-      emailVerifiedAt: null,
+      emailVerifiedAt: VERIFIED_AT_ISO,
     });
     expect(response.body).not.toContain(newCookie?.value ?? "");
   });
 
-  it("reflects the user's current email verification in email_verified_at", async () => {
-    const { post, signUpThroughRoute, onlyUser } = await setup();
+  it("gives email_verified_at as an ISO string for the signed-up user", async () => {
+    const { post, signUpThroughRoute } = await setup();
     const oldToken = await signUpThroughRoute();
-    onlyUser().markEmailVerified(T0);
 
     const response = await post("/auth/refresh", { cookie: oldToken });
 
@@ -590,18 +843,60 @@ describe("AuthController logout", () => {
 });
 
 describe("AuthController metadata", () => {
-  it("is public, so the authentication guard lets all four routes through", () => {
-    expect(Reflect.getMetadata(IS_PUBLIC_KEY, AuthController)).toBe(true);
+  const EXPECTED_PATHS = ["login", "logout", "refresh", "signup/complete", "signup/start"];
+
+  // Found by route metadata, not by method name, so renaming a handler does not break the test.
+  function routeHandlers(): { path: string; handler: object }[] {
+    return Object.getOwnPropertyNames(AuthController.prototype).flatMap((name) => {
+      // The constructor is the class itself, whose "path" is the controller prefix, not a route.
+      if (name === "constructor") {
+        return [];
+      }
+      const handler: unknown = Object.getOwnPropertyDescriptor(
+        AuthController.prototype,
+        name,
+      )?.value;
+      if (typeof handler !== "function") {
+        return [];
+      }
+      const path: unknown = Reflect.getMetadata("path", handler);
+      return typeof path === "string" ? [{ path, handler }] : [];
+    });
+  }
+
+  it("is not public as a whole class, so a new route is protected until it is marked", () => {
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, AuthController)).toBeUndefined();
   });
 
-  it("answers 200 for login and refresh, not Nest's default 201", async () => {
-    const { post, addPasswordUser } = await setup();
+  it("has exactly the five routes", () => {
+    expect(
+      routeHandlers()
+        .map((route) => route.path)
+        .sort(),
+    ).toEqual(EXPECTED_PATHS);
+  });
+
+  it.each(EXPECTED_PATHS)("marks the %s handler public", (path) => {
+    const route = routeHandlers().find((candidate) => candidate.path === path);
+
+    expect(route).toBeDefined();
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, route?.handler ?? {})).toBe(true);
+  });
+
+  it("answers 202 for signup/start, 201 for signup/complete and 200 for login and refresh", async () => {
+    const { post, lastSignupToken, addPasswordUser } = await setup();
     addPasswordUser();
+    const start = await post("/auth/signup/start", { payload: { email: "new@example.com" } });
+    const complete = await post("/auth/signup/complete", {
+      payload: { token: lastSignupToken(), ...COMPLETE_BODY },
+    });
     const login = await post("/auth/login", {
       payload: { email: "ada@example.com", password: PASSWORD },
     });
     const token = refreshCookieOf(login)?.value;
 
+    expect(start.statusCode).toBe(202);
+    expect(complete.statusCode).toBe(201);
     expect(login.statusCode).toBe(200);
     expect(token).toBeDefined();
     const refresh = await post("/auth/refresh", { cookie: token });
