@@ -274,7 +274,7 @@ async function setup() {
 
 function expectSessionBody(
   body: Record<string, unknown>,
-  user: { id: string; emailVerifiedAt: string | null },
+  user: { id: string; emailVerifiedAt: string },
 ): void {
   expect(Object.keys(body).sort()).toEqual(["access_token", "expires_in", "token_type", "user"]);
   expect(body["token_type"]).toBe("Bearer");

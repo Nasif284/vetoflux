@@ -14,6 +14,6 @@ export function toUserResponse(user: User): UserResponse {
     id: toPublicUserId(user.id),
     email: user.email.value,
     display_name: user.displayName.value,
-    email_verified_at: user.emailVerifiedAt?.toISOString() ?? null,
+    email_verified_at: user.emailVerifiedAt.toISOString(),
   };
 }

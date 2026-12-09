@@ -18,7 +18,7 @@ CREATE EXTENSION IF NOT EXISTS citext;
 CREATE TABLE "users" (
     "id" UUID NOT NULL,
     "email" CITEXT NOT NULL,
-    "email_verified_at" TIMESTAMPTZ,
+    "email_verified_at" TIMESTAMPTZ NOT NULL,
     "display_name" TEXT NOT NULL,
     "password_hash" TEXT,
     "security_stamp" TEXT NOT NULL,
@@ -176,12 +176,12 @@ ALTER TABLE "refresh_tokens"
 
 ALTER TABLE "user_action_tokens"
   ADD CONSTRAINT "ck_user_action_tokens__purpose"
-    CHECK ("purpose" IN ('password_reset', 'email_verify'));
+    CHECK ("purpose" IN ('password_reset'));
 
 ALTER TABLE "email_outbox"
   ADD CONSTRAINT "ck_email_outbox__template"
     CHECK ("template" IN (
-      'invite', 'password_reset', 'email_verify', 'signup_continue', 'signup_existing_account'
+      'invite', 'password_reset', 'signup_continue', 'signup_existing_account'
     )),
   ADD CONSTRAINT "ck_email_outbox__status"
     CHECK ("status" IN ('queued', 'sent', 'failed'));

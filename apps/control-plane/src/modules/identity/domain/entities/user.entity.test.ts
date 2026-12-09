@@ -65,7 +65,7 @@ describe("User", () => {
     expect(user.displayName.value).toBe("Ada Lovelace");
     expect(user.passwordHash).not.toBeNull();
     expect(user.securityStamp).toBe(STAMP);
-    expect(user.emailVerifiedAt?.toISOString()).toBe(T0.toISOString());
+    expect(user.emailVerifiedAt.toISOString()).toBe(T0.toISOString());
     expect(user.failedLoginCount).toBe(0);
     expect(user.lockedUntil).toBeNull();
     expect(user.lastLoginAt).toBeNull();
@@ -75,7 +75,7 @@ describe("User", () => {
 
   it("User created from Google is verified and has no password", () => {
     const user = googleUser();
-    expect(user.emailVerifiedAt?.toISOString()).toBe(T0.toISOString());
+    expect(user.emailVerifiedAt.toISOString()).toBe(T0.toISOString());
     expect(user.passwordHash).toBeNull();
     expect(user.failedLoginCount).toBe(0);
     expect(user.lockedUntil).toBeNull();
@@ -209,18 +209,18 @@ describe("User", () => {
       created: user.createdAt.getTime(),
       locked: user.lockedUntil?.getTime(),
       lastLogin: user.lastLoginAt?.getTime(),
-      verified: user.emailVerifiedAt?.getTime(),
+      verified: user.emailVerifiedAt.getTime(),
     };
 
     created.setFullYear(1999);
     lockedUntil?.setFullYear(1999);
     lastLogin?.setFullYear(1999);
-    verified?.setFullYear(1999);
+    verified.setFullYear(1999);
 
     expect(user.createdAt.getTime()).toBe(expected.created);
     expect(user.lockedUntil?.getTime()).toBe(expected.locked);
     expect(user.lastLoginAt?.getTime()).toBe(expected.lastLogin);
-    expect(user.emailVerifiedAt?.getTime()).toBe(expected.verified);
+    expect(user.emailVerifiedAt.getTime()).toBe(expected.verified);
   });
 
   it("User does not keep a reference to the date it was created with", () => {
@@ -228,7 +228,7 @@ describe("User", () => {
     const user = User.registerFromGoogle({ ...baseInput(), now });
     now.setFullYear(1999);
     expect(user.createdAt.toISOString()).toBe("2026-12-08T10:00:00.000Z");
-    expect(user.emailVerifiedAt?.toISOString()).toBe("2026-12-08T10:00:00.000Z");
+    expect(user.emailVerifiedAt.toISOString()).toBe("2026-12-08T10:00:00.000Z");
   });
 
   it("User.restore keeps every stored field", () => {
@@ -257,7 +257,7 @@ describe("User", () => {
     expect(user.displayName.value).toBe("Grace Hopper");
     expect(user.passwordHash?.value).toBe("$argon2id$restored$hash");
     expect(user.securityStamp).toBe("stamp-restored");
-    expect(user.emailVerifiedAt?.toISOString()).toBe(verifiedAt.toISOString());
+    expect(user.emailVerifiedAt.toISOString()).toBe(verifiedAt.toISOString());
     expect(user.failedLoginCount).toBe(5);
     expect(user.lockedUntil?.toISOString()).toBe(lockedUntil.toISOString());
     expect(user.isLocked(T0)).toBe(true);
@@ -287,7 +287,7 @@ describe("User", () => {
     input.lastLoginAt.setFullYear(1999);
     input.createdAt.setFullYear(1999);
 
-    expect(user.emailVerifiedAt?.toISOString()).toBe("2026-12-08T08:00:00.000Z");
+    expect(user.emailVerifiedAt.toISOString()).toBe("2026-12-08T08:00:00.000Z");
     expect(user.lockedUntil?.toISOString()).toBe("2026-12-08T10:15:00.000Z");
     expect(user.lastLoginAt?.toISOString()).toBe("2026-12-08T09:00:00.000Z");
     expect(user.createdAt.toISOString()).toBe("2026-12-08T06:00:00.000Z");

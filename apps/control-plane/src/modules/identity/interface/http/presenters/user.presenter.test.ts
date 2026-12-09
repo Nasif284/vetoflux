@@ -20,23 +20,6 @@ function aVerifiedUser(): User {
   });
 }
 
-// A stored row can still have no verification time until the column becomes NOT NULL.
-function anUnverifiedUser(): User {
-  return User.restore({
-    id: USER_ID,
-    email: EmailAddress.create("ada@example.com"),
-    displayName: DisplayName.create("Ada Lovelace"),
-    passwordHash: PasswordHash.create("$argon2id$fake$stored-hash"),
-    securityStamp: "stamp-1",
-    emailVerifiedAt: null,
-    failedLoginCount: 0,
-    lockedUntil: null,
-    lastLoginAt: null,
-    createdAt: NOW,
-    version: 1,
-  });
-}
-
 describe("toPublicUserId", () => {
   it("gives usr_ plus the 32 lowercase hex digits of the UUID, without dashes", () => {
     const id = UserId.create("0193A0C9-02D1-7C3A-9F1E-2B4D5C6A7E8F");
@@ -46,12 +29,12 @@ describe("toPublicUserId", () => {
 });
 
 describe("toUserResponse", () => {
-  it("maps an unverified user with email_verified_at null", () => {
-    expect(toUserResponse(anUnverifiedUser())).toEqual({
+  it("maps a user to its public fields with email_verified_at as an ISO string", () => {
+    expect(toUserResponse(aVerifiedUser())).toEqual({
       id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f99",
       email: "ada@example.com",
       display_name: "Ada Lovelace",
-      email_verified_at: null,
+      email_verified_at: "2026-12-08T10:00:00.000Z",
     });
   });
 
@@ -62,7 +45,7 @@ describe("toUserResponse", () => {
   });
 
   it("exposes only id, email, display_name and email_verified_at", () => {
-    const response = toUserResponse(anUnverifiedUser());
+    const response = toUserResponse(aVerifiedUser());
 
     expect(Object.keys(response).sort()).toEqual([
       "display_name",

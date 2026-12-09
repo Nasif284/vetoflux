@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 46b, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 38, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -123,7 +123,7 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
       `registerWithPassword`; remove `markEmailVerified`/`isEmailVerified` and the Google refusal;
       remove `enqueueVerificationEmail`; module wiring of StartSignUp/CompleteSignUp; e2e helpers
       swapped to the new flow (your decision, 9 Dec) [HRZ*]
-- [ ] 46b. prisma + identity: amend the identity migration again: `users.email_verified_at`
+- [x] 46b. prisma + identity: amend the identity migration again: `users.email_verified_at`
       NOT NULL, drop `email_verify` from the purpose and template CHECKs, integration test 14;
       with them the domain twins: `ActionTokenPurpose` = `password_reset` only (moved from 46 on
       9 Dec) and `User.emailVerifiedAt` typed `Date` (Prisma model non-null) [HRZ: migrations]
@@ -133,7 +133,25 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 46b. Step 46 (9 Dec): `AuthController` has `signup/start` (202, no body) and
+- Next: step 38. Step 46b (9 Dec): the identity migration (amended in place again) has
+  `users.email_verified_at` NOT NULL, purpose CHECK `('password_reset')`, template CHECK
+  without `email_verify`; Prisma `User.emailVerifiedAt` is non-null. Domain:
+  `ActionTokenPurpose` = `password_reset` only, lifetimes `{ password_reset: 30 }`,
+  `User.emailVerifiedAt: Date`, presenter and `SessionResponse.email_verified_at: string`.
+  **Your local database needs recreating again** (checksum). Tests by test-author (red before:
+  2 unit, 3 integration, 11 type errors). Every raw `INSERT INTO users` seed now sets
+  `email_verified_at`; `email_verify` in tests became `password_reset`. Deleted because a second
+  purpose can no longer exist: action-token entity tests "an email_verify token lasts 24
+  hours", "refuses the wrong purpose", "a wrong purpose does not mark it used…", the
+  wrong-purpose branch of the same-message test; in the action-token repository integration
+  test the other-purpose seeds of `markOpenTokensUsed` and `countCreatedSince`. Note: the
+  purpose check inside `ActionToken.consume` stays but is now untested (only one purpose
+  exists); it matters again when a second purpose is added. The presenter's null case is gone
+  (not representable). The signup-requests RLS loop still lists 'email_verify' among refused
+  templates and passes: RLS WITH CHECK runs before the CHECK constraint. One unit run hit a
+  failure in `argon2-password-hasher.test.ts` (the known load flake; message not captured);
+  the rerun passed 836/836.
+- Step 46 (9 Dec): `AuthController` has `signup/start` (202, no body) and
   `signup/complete` (201 + refresh cookie); `@Public()` is on each of its five routes, not the
   class. DTOs `StartSignUpRequest` (email ≤ 254) and `CompleteSignUpRequest` (token ≤ 43,
   password ≤ 128, display_name ≤ 100). Removed: the three old use cases, the verification

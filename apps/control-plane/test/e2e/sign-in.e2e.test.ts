@@ -31,7 +31,7 @@ interface ErrorBody {
 }
 
 interface SessionBody {
-  user: { id: string; email: string; display_name: string; email_verified_at: string | null };
+  user: { id: string; email: string; display_name: string; email_verified_at: string };
   access_token: string;
   token_type: string;
   expires_in: number;
@@ -373,7 +373,7 @@ describe("sign-in e2e", () => {
     // The session works: the dashboard gets its access token from /auth/refresh.
     const session = await refresh(withGoogle, cookieValue(callback, REFRESH_COOKIE));
     expect(session.statusCode).toBe(200);
-    expect(session.json<SessionBody>().user.email_verified_at).not.toBeNull();
+    expect(session.json<SessionBody>().user.email_verified_at).toEqual(expect.any(String));
   });
 
   describe("workspace routes through the real authenticator and authorizer", () => {
@@ -463,7 +463,7 @@ describe("sign-in e2e", () => {
       expect(signupUrl.startsWith(`${DASHBOARD_ORIGIN}/signup/complete#token=`)).toBe(true);
       expect(session.token_type).toBe("Bearer");
       expect(session.user.email).toBe(email);
-      expect(session.user.email_verified_at).not.toBeNull();
+      expect(session.user.email_verified_at).toEqual(expect.any(String));
 
       const loggedIn = await login(app, email);
       expect(loggedIn.statusCode).toBe(200);

@@ -52,8 +52,8 @@ function insertUser(
   const displayName = options.displayName ?? "Test User";
   const failedLoginCount = options.failedLoginCount ?? 0;
   return db.$executeRaw`
-    INSERT INTO users (id, email, display_name, security_stamp, failed_login_count, updated_at, version)
-    VALUES (${id}::uuid, ${email}::citext, ${displayName}, 'stamp', ${failedLoginCount}, now(), 1)`;
+    INSERT INTO users (id, email, display_name, security_stamp, email_verified_at, failed_login_count, updated_at, version)
+    VALUES (${id}::uuid, ${email}::citext, ${displayName}, 'stamp', now(), ${failedLoginCount}, now(), 1)`;
 }
 
 function insertExternalLogin(
@@ -127,7 +127,7 @@ interface OutboxOptions {
 
 function insertOutbox(db: Queryable, id: string, options: OutboxOptions): Promise<number> {
   const workspaceId = options.workspaceId ?? null;
-  const template = options.template ?? "email_verify";
+  const template = options.template ?? "password_reset";
   return db.$executeRaw`
     INSERT INTO email_outbox (id, workspace_id, to_email, template, payload_enc)
     VALUES (${id}::uuid, ${workspaceId}::uuid, ${options.toEmail}::citext, ${template}, decode('00', 'hex'))`;
@@ -469,9 +469,8 @@ describe("identity migration: row-level security, grants, lookups and checks", (
       expect(found).toBeNull();
     });
 
-    it("identity_user_id_by_action_token_hash finds used and expired tokens of either purpose", async () => {
+    it("identity_user_id_by_action_token_hash finds used and expired tokens", async () => {
       await insertActionToken(admin, "0190a1b2-0000-7000-8000-0000000003d1", USER_A, "e1e1e1e1", {
-        purpose: "email_verify",
         usedAt: new Date(),
       });
       await insertActionToken(admin, "0190a1b2-0000-7000-8000-0000000003d2", USER_A, "e2e2e2e2", {
@@ -649,6 +648,26 @@ describe("identity migration: row-level security, grants, lookups and checks", (
       await expect(
         insertExternalLogin(admin, NEW_ROW, USER_B, "google", "google-a"),
       ).rejects.toThrow(/unique|duplicate/i);
+    });
+
+    it("users.email_verified_at NOT NULL refuses an unverified insert", async () => {
+      await expect(
+        admin.$executeRaw`
+          INSERT INTO users (id, email, display_name, security_stamp, updated_at)
+          VALUES (${NEW_USER}::uuid, 'unverified@example.com'::citext, 'Test User', 'stamp', now())`,
+      ).rejects.toThrow(/not-null|null value/i);
+    });
+
+    it("user_action_tokens: refuses purpose 'email_verify'", async () => {
+      await expect(
+        insertActionToken(admin, NEW_ROW, USER_A, "f0f0f0f0", { purpose: "email_verify" }),
+      ).rejects.toThrow(/check constraint/i);
+    });
+
+    it("email_outbox: refuses template 'email_verify'", async () => {
+      await expect(
+        insertOutbox(admin, NEW_ROW, { toEmail: EMAIL_A, template: "email_verify" }),
+      ).rejects.toThrow(/check constraint/i);
     });
 
     it("user_action_tokens: refuses purpose 'other'", async () => {

@@ -12,7 +12,6 @@ const USER_A = "0190a1b2-0000-7000-8000-00000000000a";
 const USER_B = "0190a1b2-0000-7000-8000-00000000000b";
 const NOW = new Date("2026-12-08T10:00:00.000Z");
 const EARLIER = new Date("2026-12-07T09:00:00.123Z");
-const EMAIL_VERIFY = ActionTokenPurpose.create("email_verify");
 const PASSWORD_RESET = ActionTokenPurpose.create("password_reset");
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
@@ -45,7 +44,7 @@ function buildToken(n: number, overrides: TokenOverrides = {}): ActionToken {
   return ActionToken.restore({
     id: tokenId(n),
     userId: UserId.create(overrides.userId ?? USER_A),
-    purpose: overrides.purpose ?? EMAIL_VERIFY,
+    purpose: overrides.purpose ?? PASSWORD_RESET,
     tokenHash: hashOf(n),
     expiresAt: overrides.expiresAt ?? new Date("2026-12-09T10:00:00.456Z"),
     usedAt: overrides.usedAt === undefined ? null : overrides.usedAt,
@@ -56,8 +55,8 @@ function buildToken(n: number, overrides: TokenOverrides = {}): ActionToken {
 
 function seedUser(admin: PrismaClient, id: string, email: string): Promise<number> {
   return admin.$executeRaw`
-    INSERT INTO users (id, email, display_name, security_stamp, updated_at)
-    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now())`;
+    INSERT INTO users (id, email, display_name, security_stamp, email_verified_at, updated_at)
+    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
 // Inserts the row directly as the superuser, so these tests do not depend on `add`.
@@ -197,7 +196,7 @@ describe("PrismaActionTokenRepository", () => {
     const duplicate = ActionToken.restore({
       id: tokenId(2),
       userId: UserId.create(USER_A),
-      purpose: EMAIL_VERIFY,
+      purpose: PASSWORD_RESET,
       tokenHash: hashOf(1),
       expiresAt: new Date("2026-12-09T10:00:00.000Z"),
       usedAt: null,
@@ -222,7 +221,7 @@ describe("PrismaActionTokenRepository", () => {
     const token = buildToken(1);
     await seedToken(admin, token);
 
-    token.consume(EMAIL_VERIFY, NOW);
+    token.consume(PASSWORD_RESET, NOW);
     await saveAs(USER_A, token);
 
     const reloaded = requireToken(await findAs(USER_A, hashOf(1)));
@@ -233,8 +232,8 @@ describe("PrismaActionTokenRepository", () => {
     const hidden = buildToken(1, { userId: USER_B });
     await seedToken(admin, hidden);
     const neverAdded = buildToken(2);
-    hidden.consume(EMAIL_VERIFY, NOW);
-    neverAdded.consume(EMAIL_VERIFY, NOW);
+    hidden.consume(PASSWORD_RESET, NOW);
+    neverAdded.consume(PASSWORD_RESET, NOW);
 
     await rejectionOf(saveAs(USER_A, neverAdded));
     await rejectionOf(saveAs(USER_A, hidden));
@@ -243,17 +242,16 @@ describe("PrismaActionTokenRepository", () => {
     expect((await readStored(admin, hidden.id)).usedAt).toBeNull();
   });
 
-  it("markOpenTokensUsed marks every unused token of that user and purpose, expired or not, keeps used_at of used ones, and leaves the other purpose and other users alone", async () => {
+  it("markOpenTokensUsed marks every unused token of that user and purpose, expired or not, keeps used_at of used ones, and leaves other users alone", async () => {
     await seedToken(admin, buildToken(1));
     await seedToken(admin, buildToken(2, { expiresAt: EARLIER }));
     await seedToken(admin, buildToken(3, { usedAt: EARLIER }));
-    await seedToken(admin, buildToken(4, { purpose: PASSWORD_RESET }));
-    await seedToken(admin, buildToken(5, { userId: USER_B }));
+    await seedToken(admin, buildToken(4, { userId: USER_B }));
 
     await withUser(app, USER_A, (tx) =>
       new PrismaActionTokenRepository(tx).markOpenTokensUsed(
         UserId.create(USER_A),
-        EMAIL_VERIFY,
+        PASSWORD_RESET,
         NOW,
       ),
     );
@@ -262,22 +260,20 @@ describe("PrismaActionTokenRepository", () => {
     expect((await readStored(admin, tokenId(2))).usedAt?.getTime()).toBe(NOW.getTime());
     expect((await readStored(admin, tokenId(3))).usedAt?.getTime()).toBe(EARLIER.getTime());
     expect((await readStored(admin, tokenId(4))).usedAt).toBeNull();
-    expect((await readStored(admin, tokenId(5))).usedAt).toBeNull();
   });
 
-  it("countCreatedSince counts only this user's tokens of this purpose", async () => {
+  it("countCreatedSince counts only this user's tokens", async () => {
     const justBefore = new Date(NOW.getTime() - 1);
     await seedToken(admin, buildToken(1, { createdAt: NOW }));
     await seedToken(admin, buildToken(2, { createdAt: justBefore }));
     await seedToken(admin, buildToken(3, { createdAt: new Date(NOW.getTime() + 60_000) }));
     await seedToken(admin, buildToken(4, { createdAt: NOW, usedAt: NOW }));
-    await seedToken(admin, buildToken(5, { createdAt: NOW, purpose: PASSWORD_RESET }));
-    await seedToken(admin, buildToken(6, { createdAt: NOW, userId: USER_B }));
+    await seedToken(admin, buildToken(5, { createdAt: NOW, userId: USER_B }));
 
     const count = await withUser(app, USER_A, (tx) =>
       new PrismaActionTokenRepository(tx).countCreatedSince(
         UserId.create(USER_A),
-        EMAIL_VERIFY,
+        PASSWORD_RESET,
         NOW,
       ),
     );

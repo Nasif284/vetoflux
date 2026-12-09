@@ -20,8 +20,8 @@ function expectRejected(fn: () => unknown, field: string): void {
 }
 
 describe("ActionTokenPurpose", () => {
-  it("accepts email_verify", () => {
-    expect(ActionTokenPurpose.create("email_verify").value).toBe("email_verify");
+  it("rejects email_verify, which is no longer a purpose", () => {
+    expectRejected(() => ActionTokenPurpose.create("email_verify"), "purpose");
   });
 
   it("accepts password_reset", () => {
@@ -42,5 +42,12 @@ describe("ActionTokenPurpose", () => {
 
   it("rejects a valid purpose with surrounding spaces", () => {
     expectRejected(() => ActionTokenPurpose.create(" email_verify "), "purpose");
+  });
+
+  it("equals is true for two purposes created from the same value", () => {
+    const first = ActionTokenPurpose.create("password_reset");
+    const second = ActionTokenPurpose.create("password_reset");
+
+    expect(first.equals(second)).toBe(true);
   });
 });

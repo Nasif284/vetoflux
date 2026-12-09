@@ -7,7 +7,8 @@ model User {
   // UUIDv7, made by the application, not the database.
   id               String    @id @db.Uuid
   email            String    @unique(map: "uq_users__email") @db.Citext
-  emailVerifiedAt  DateTime? @map("email_verified_at") @db.Timestamptz
+  // Every account is verified when it is created (spec E-Q1).
+  emailVerifiedAt  DateTime  @map("email_verified_at") @db.Timestamptz
   displayName      String    @map("display_name")
   // Argon2id encoded string. Null for Google-only accounts.
   passwordHash     String?   @map("password_hash")

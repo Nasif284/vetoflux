@@ -111,9 +111,7 @@ function expectSameUser(actual: User, expected: User): void {
   expect(actual.displayName.value).toBe(expected.displayName.value);
   expect(actual.passwordHash?.value ?? null).toBe(expected.passwordHash?.value ?? null);
   expect(actual.securityStamp).toBe(expected.securityStamp);
-  expect(actual.emailVerifiedAt?.getTime() ?? null).toBe(
-    expected.emailVerifiedAt?.getTime() ?? null,
-  );
+  expect(actual.emailVerifiedAt.getTime()).toBe(expected.emailVerifiedAt.getTime());
   expect(actual.failedLoginCount).toBe(expected.failedLoginCount);
   expect(actual.lockedUntil?.getTime() ?? null).toBe(expected.lockedUntil?.getTime() ?? null);
   expect(actual.lastLoginAt?.getTime() ?? null).toBe(expected.lastLoginAt?.getTime() ?? null);
@@ -230,7 +228,7 @@ describe("PrismaUserRepository", () => {
     expect(reloaded.lockedUntil?.getTime()).toBe(
       new LockoutPolicy({ maxFailures: 1 }).lockedUntil(NOW).getTime(),
     );
-    expect(reloaded.emailVerifiedAt?.getTime()).toBe(CREATED_AT.getTime());
+    expect(reloaded.emailVerifiedAt.getTime()).toBe(CREATED_AT.getTime());
     expect(reloaded.version).toBe(2);
   });
 
