@@ -23,7 +23,7 @@ Prerequisites
 Domain (workspaces)
 - [x] 6. workspaces: value objects
 - [x] 7. workspaces: `Workspace` and `Membership` entities
-- [ ] 8. workspaces: `OwnershipRules` (Q4)
+- [x] 8. workspaces: `OwnershipRules` (Q4)
 - [ ] 9. workspaces: `Invite` entity and `Membership.fromInvite`
 
 Domain (email delivery)
