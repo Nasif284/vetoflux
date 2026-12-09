@@ -3,6 +3,8 @@ export { AuthenticateAccessToken } from "./application/use-cases/authenticate-ac
 export type { AuthenticatedUser } from "./application/use-cases/authenticate-access-token.use-case.ts";
 export { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
 export { CompleteSignUp } from "./application/use-cases/complete-sign-up.use-case.ts";
+export { GetUserProfile } from "./application/use-cases/get-user-profile.use-case.ts";
+export type { GetUserProfileResult } from "./application/use-cases/get-user-profile.use-case.ts";
 export { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
 export { RefreshSession } from "./application/use-cases/refresh-session.use-case.ts";
 export { SignInWithPassword } from "./application/use-cases/sign-in-with-password.use-case.ts";
