@@ -520,8 +520,102 @@ describe("sign-in e2e", () => {
       expect(forExisting.statusCode).toBe(202);
       expect(forNew.statusCode).toBe(202);
       expect(forExisting.body).toBe(forNew.body);
+      const comparableHeaders = (response: InjectResponse): Record<string, unknown> =>
+        Object.fromEntries(
+          Object.entries(response.headers).filter(
+            ([name]) => name !== "date" && !name.includes("request-id"),
+          ),
+        );
+      expect(comparableHeaders(forExisting)).toEqual(comparableHeaders(forNew));
       expect(setCookieLines(forExisting)).toEqual([]);
       expect(setCookieLines(forNew)).toEqual([]);
+    });
+
+    it("the squat story: an attacker starts sign-up with the victim's email, the victim completes it with their own password, and the attacker cannot sign in", async () => {
+      const app = await start(builder());
+      const victim = newEmail();
+      const victimPassword = "the-victims-own-passphrase";
+      const attackerPassword = "attacker-chosen-passphrase";
+
+      const attackerStart = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/signup/start",
+        payload: { email: victim },
+      });
+      expect(attackerStart.statusCode).toBe(202);
+      const [link] = await readSignupLinks(victim);
+      if (link === undefined) {
+        throw new Error("test setup: no sign-up email was queued");
+      }
+      const completed = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/signup/complete",
+        payload: { token: link.token, password: victimPassword, display_name: "Victim" },
+      });
+      expect(completed.statusCode).toBe(201);
+
+      const victimLogin = await login(app, victim, victimPassword);
+      expect(victimLogin.statusCode).toBe(200);
+      const attackerLogin = await login(app, victim, attackerPassword);
+      expect(attackerLogin.statusCode).toBe(401);
+      expect(attackerLogin.json<ErrorBody>().code).toBe("VF_INVALID_CREDENTIALS");
+
+      const secondStart = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/signup/start",
+        payload: { email: victim },
+      });
+      expect(secondStart.statusCode).toBe(202);
+      expect(secondStart.body).toBe(attackerStart.body);
+      const templates = await admin.$queryRaw<{ template: string }[]>`
+        SELECT template FROM email_outbox WHERE to_email::text = ${victim} ORDER BY id`;
+      expect(templates.map((row) => row.template).sort()).toEqual([
+        "signup_continue",
+        "signup_existing_account",
+      ]);
+      expect(await readSignupLinks(victim)).toHaveLength(1);
+      const users = await admin.$queryRaw<{ count: number }[]>`
+        SELECT count(*)::int AS "count" FROM users WHERE email::text = ${victim}`;
+      expect(users[0]?.count).toBe(1);
+    });
+
+    it("complete after a Google sign-in created the account returns 409 VF_CONFLICT and leaves the request unused", async () => {
+      const google = new FakeGoogleIdentity();
+      const app = await start(builder().withGoogleIdentity(google));
+      const email = newEmail();
+      const started = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/signup/start",
+        payload: { email },
+      });
+      expect(started.statusCode).toBe(202);
+      const [link] = await readSignupLinks(email);
+      if (link === undefined) {
+        throw new Error("test setup: no sign-up email was queued");
+      }
+      const viaGoogle = await googleSignIn(app, google, {
+        email,
+        returnTo: "/",
+        code: "oauth-code-conflict",
+      });
+      expect(viaGoogle.callback.statusCode).toBe(302);
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/signup/complete",
+        payload: { token: link.token, password: PASSWORD, display_name: "Test User" },
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json<ErrorBody>().code).toBe("VF_CONFLICT");
+      expect(setCookieLine(response, REFRESH_COOKIE)).toBeUndefined();
+      const users = await admin.$queryRaw<{ count: number }[]>`
+        SELECT count(*)::int AS "count" FROM users WHERE email::text = ${email}`;
+      expect(users[0]?.count).toBe(1);
+      const requests = await admin.$queryRaw<{ usedAt: Date | null }[]>`
+        SELECT used_at AS "usedAt" FROM signup_requests WHERE email::text = ${email}`;
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.usedAt).toBeNull();
     });
 
     it("the removed routes answer 404", async () => {
