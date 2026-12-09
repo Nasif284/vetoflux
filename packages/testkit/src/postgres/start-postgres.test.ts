@@ -22,6 +22,12 @@ vi.mock("@testcontainers/postgresql", () => {
     withCopyFilesToContainer(): this {
       return this;
     }
+    withCommand(): this {
+      return this;
+    }
+    withTmpFs(): this {
+      return this;
+    }
     withStartupTimeout(): this {
       return this;
     }
