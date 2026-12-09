@@ -66,7 +66,7 @@ Inbound adapters
 - [x] 34. shared: `@CurrentWorkspace()` [HRZ: shared/interface/http]
 - [x] 35. workspaces: workspaces controller, schemas, presenters, cursor
 - [x] 36. workspaces: members controller
-- [ ] 37. workspaces: invites controller and invite-acceptance controller
+- [x] 37. workspaces: invites controller and invite-acceptance controller
 - [ ] 38. workspaces: me controller
 - [ ] 39. email-delivery: `DeliverQueuedEmailsJob` poll loop
 
