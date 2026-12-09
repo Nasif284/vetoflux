@@ -9,7 +9,7 @@ import { keyBytes } from "../../src/shared/infrastructure/config/control-plane-c
 import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp, type TestAppBuilder } from "../builders/test-app.builder.ts";
-import { InMemoryMembershipRepository } from "../fakes/identity/repositories/in-memory-membership.repository.ts";
+import { InMemoryMembershipRepository } from "../fakes/workspaces/repositories/in-memory-membership.repository.ts";
 import { FakeGoogleIdentity } from "../fakes/identity/services/fake-google-identity.ts";
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
 import { SignInFixturesModule } from "./fixtures/sign-in.fixtures.ts";

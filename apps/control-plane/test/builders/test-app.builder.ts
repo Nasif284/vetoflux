@@ -1,7 +1,7 @@
 import type { DynamicModule, Type } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import type { DependencyProbe } from "../../src/modules/health/index.ts";
-import type { MembershipRepository } from "../../src/modules/identity/application/ports/repositories/membership.repository.port.ts";
+import type { MembershipRepository } from "../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
 import type { GoogleIdentity } from "../../src/modules/identity/application/ports/services/google-identity.port.ts";
 import { createApp, type AppOverrides } from "../../src/app.factory.ts";
 import type { ControlPlaneConfig } from "../../src/shared/infrastructure/config/control-plane-config.ts";

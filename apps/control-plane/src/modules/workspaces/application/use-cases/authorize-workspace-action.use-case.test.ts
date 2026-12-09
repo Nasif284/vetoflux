@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { InMemoryMembershipRepository } from "../../../../../test/fakes/identity/repositories/in-memory-membership.repository.ts";
+import { InMemoryMembershipRepository } from "../../../../../test/fakes/workspaces/repositories/in-memory-membership.repository.ts";
 import { RolePermissions } from "../../domain/services/role-permissions.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { AuthorizeWorkspaceAction } from "./authorize-workspace-action.use-case.ts";

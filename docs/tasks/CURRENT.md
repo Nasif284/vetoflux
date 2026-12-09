@@ -16,7 +16,7 @@ Prerequisites
       uiux.md, conventions.md §3.3 if Q2 = B
 - [x] 2. errors: `VF_LAST_OWNER` (409) and `VF_INVITE_EXPIRED` (410)
 - [x] 3. shared: move shared value objects and system adapters [HRZ: identity] (Q2)
-- [ ] 4. workspaces: move authorization out of identity [HRZ: identity, app.module.ts,
+- [x] 4. workspaces: move authorization out of identity [HRZ: identity, app.module.ts,
       app-overrides.ts] (Q1)
 - [ ] 5. identity: `GetUserProfile` [HRZ: identity]
 

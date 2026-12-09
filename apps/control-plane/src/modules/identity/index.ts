@@ -1,7 +1,6 @@
 export { IdentityModule } from "./identity.module.ts";
 export { AuthenticateAccessToken } from "./application/use-cases/authenticate-access-token.use-case.ts";
 export type { AuthenticatedUser } from "./application/use-cases/authenticate-access-token.use-case.ts";
-export { AuthorizeWorkspaceAction } from "./application/use-cases/authorize-workspace-action.use-case.ts";
 export { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
 export { CompleteSignUp } from "./application/use-cases/complete-sign-up.use-case.ts";
 export { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
@@ -11,7 +10,5 @@ export { SignOut } from "./application/use-cases/sign-out.use-case.ts";
 export { StartGoogleSignIn } from "./application/use-cases/start-google-sign-in.use-case.ts";
 export { StartSignUp } from "./application/use-cases/start-sign-up.use-case.ts";
 export type { IdentityOverrides } from "./identity.module.ts";
-export type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
 export type { GoogleIdentity } from "./application/ports/services/google-identity.port.ts";
 export { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
-export { IdentityWorkspaceAuthorizer } from "./interface/http/guards/identity-workspace-authorizer.ts";

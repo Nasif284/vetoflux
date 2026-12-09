@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryMembershipRepository } from "../../../../../../test/fakes/identity/repositories/in-memory-membership.repository.ts";
+import { InMemoryMembershipRepository } from "../../../../../../test/fakes/workspaces/repositories/in-memory-membership.repository.ts";
 import { AuthorizeWorkspaceAction } from "../../../application/use-cases/authorize-workspace-action.use-case.ts";
 import { RolePermissions } from "../../../domain/services/role-permissions.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { IdentityWorkspaceAuthorizer } from "./identity-workspace-authorizer.ts";
+import { MembershipWorkspaceAuthorizer } from "./membership-workspace-authorizer.ts";
 
 const USER = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const WORKSPACE = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8a01";
@@ -14,10 +14,10 @@ function setup() {
     memberships,
     permissions: new RolePermissions(),
   });
-  return { memberships, useCase, authorizer: new IdentityWorkspaceAuthorizer(useCase) };
+  return { memberships, useCase, authorizer: new MembershipWorkspaceAuthorizer(useCase) };
 }
 
-describe("IdentityWorkspaceAuthorizer", () => {
+describe("MembershipWorkspaceAuthorizer", () => {
   it("resolves exactly true for a role the action allows", async () => {
     const { memberships, authorizer } = setup();
     memberships.add(WORKSPACE, UserId.create(USER), "admin");
