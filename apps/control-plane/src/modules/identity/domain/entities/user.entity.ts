@@ -47,6 +47,7 @@ export class User {
     this.#state = state;
   }
 
+  // Called only once the emailed sign-up link has been used, so the email is already proven.
   static registerWithPassword(input: RegisterWithPasswordInput): User {
     return new User({
       id: input.id,
@@ -54,7 +55,7 @@ export class User {
       displayName: input.displayName,
       passwordHash: input.passwordHash,
       securityStamp: input.securityStamp,
-      emailVerifiedAt: null,
+      emailVerifiedAt: copyDate(input.now),
       failedLoginCount: 0,
       lockedUntil: null,
       lastLoginAt: null,
@@ -115,10 +116,6 @@ export class User {
     return copyDate(this.#state.emailVerifiedAt);
   }
 
-  get isEmailVerified(): boolean {
-    return this.#state.emailVerifiedAt !== null;
-  }
-
   get failedLoginCount(): number {
     return this.#state.failedLoginCount;
   }
@@ -177,11 +174,5 @@ export class User {
       throw new DomainError("VF_INTERNAL", "Only a user with a password can have it rehashed.");
     }
     this.#state.passwordHash = newHash;
-  }
-
-  markEmailVerified(now: Date): void {
-    if (this.#state.emailVerifiedAt === null) {
-      this.#state.emailVerifiedAt = copyDate(now);
-    }
   }
 }

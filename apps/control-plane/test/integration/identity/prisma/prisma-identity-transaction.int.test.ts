@@ -172,23 +172,6 @@ describe("PrismaIdentityTransaction", () => {
     expect(seenByB).toBeNull();
   });
 
-  it("the repositories work together in one transaction: signup-shaped work stores user, verify token and outbox row", async () => {
-    const user = newUser(USER_A, EMAIL_A);
-
-    await transactionOn(app).asUser(user.id, async (repositories) => {
-      await repositories.users.add(user);
-      await repositories.actionTokens.add(newVerifyToken(USER_A));
-      await repositories.emailOutbox.enqueueVerificationEmail({
-        toEmail: user.email,
-        verifyUrl: "https://app.example.com/verify-email?token=abc",
-      });
-    });
-
-    expect(await countRows(admin, "users")).toBe(1);
-    expect(await countRows(admin, "user_action_tokens")).toBe(1);
-    expect(await countRows(admin, "email_outbox")).toBe(1);
-  });
-
   describe("sign-up modes", () => {
     const SIGNUP_EMAIL = "carol@example.com";
 

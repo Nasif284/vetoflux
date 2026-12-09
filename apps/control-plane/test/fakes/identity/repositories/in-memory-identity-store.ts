@@ -6,14 +6,12 @@ import type { SignupRequest } from "../../../../src/modules/identity/domain/enti
 import type {
   ExistingAccountEmail,
   SignupEmail,
-  VerificationEmail,
 } from "../../../../src/modules/identity/application/ports/repositories/email-outbox.repository.port.ts";
 
 export interface IdentityStoreSnapshot {
   users: Map<string, User>;
   refreshTokens: Map<string, RefreshToken>;
   actionTokens: Map<string, ActionToken>;
-  emailOutbox: VerificationEmail[];
   externalLogins: Map<string, ExternalLogin>;
   signupRequests: Map<string, SignupRequest>;
   signupEmails: SignupEmail[];
@@ -25,10 +23,8 @@ export class InMemoryIdentityStore {
   users = new Map<string, User>();
   refreshTokens = new Map<string, RefreshToken>();
   actionTokens = new Map<string, ActionToken>();
-  emailOutbox: VerificationEmail[] = [];
   externalLogins = new Map<string, ExternalLogin>();
   signupRequests = new Map<string, SignupRequest>();
-  // Kept apart from `emailOutbox` (verification emails) so older tests keep their meaning.
   signupEmails: SignupEmail[] = [];
   existingAccountEmails: ExistingAccountEmail[] = [];
 
@@ -39,7 +35,6 @@ export class InMemoryIdentityStore {
       users: new Map(this.users),
       refreshTokens: new Map(this.refreshTokens),
       actionTokens: new Map(this.actionTokens),
-      emailOutbox: [...this.emailOutbox],
       externalLogins: new Map(this.externalLogins),
       signupRequests: new Map(this.signupRequests),
       signupEmails: [...this.signupEmails],
@@ -51,7 +46,6 @@ export class InMemoryIdentityStore {
     this.users = new Map(snapshot.users);
     this.refreshTokens = new Map(snapshot.refreshTokens);
     this.actionTokens = new Map(snapshot.actionTokens);
-    this.emailOutbox = [...snapshot.emailOutbox];
     this.externalLogins = new Map(snapshot.externalLogins);
     this.signupRequests = new Map(snapshot.signupRequests);
     this.signupEmails = [...snapshot.signupEmails];

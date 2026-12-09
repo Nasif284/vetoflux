@@ -5,14 +5,13 @@ import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infr
 import { PrismaEmailOutboxRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-email-outbox.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
-import { withUser } from "../../../../src/shared/infrastructure/prisma/rls-context.ts";
 
 const USER_A = "0190a1b2-0000-7000-8000-00000000000a";
 const USER_B = "0190a1b2-0000-7000-8000-00000000000b";
 const EMAIL_A = "alice@example.com";
 const EMAIL_B = "bob@example.com";
 const TOKEN = "tok-SECRET-abc123XYZ";
-const VERIFY_URL = `https://app.example.com/verify-email?token=${TOKEN}`;
+const LINK = `https://app.example.com/signup/complete#token=${TOKEN}`;
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
 const NONCE_BYTES = 12;
 const ROW_ID = "0190a1b2-0000-7000-8000-0000000a0001";
@@ -105,50 +104,14 @@ describe("PrismaEmailOutboxRepository", () => {
     await seedUser(admin, USER_B, EMAIL_B);
   });
 
-  function enqueueAs(
-    userId: string,
-    toEmail: string,
-    newId: () => string,
-    payloadKey: Uint8Array = PAYLOAD_KEY,
-  ): Promise<void> {
-    return withUser(app, userId, (tx) =>
-      new PrismaEmailOutboxRepository(tx, { payloadKey, newId }).enqueueVerificationEmail({
-        toEmail: EmailAddress.create(toEmail),
-        verifyUrl: VERIFY_URL,
+  function enqueueSignup(newId: () => string, payloadKey: Uint8Array = PAYLOAD_KEY): Promise<void> {
+    return app.$transaction((tx) =>
+      new PrismaEmailOutboxRepository(tx, { payloadKey, newId }).enqueueSignupEmail({
+        toEmail: EmailAddress.create(EMAIL_A),
+        signupUrl: LINK,
       }),
     );
   }
-
-  it("payload_enc does not contain the token or link in plain text, and decrypts only with the right associated data", async () => {
-    await enqueueAs(USER_A, EMAIL_A, () => ROW_ID);
-
-    const row = requireRow(await readOutbox(admin));
-    const rawBytes = Buffer.from(row.payloadEnc);
-    expect(rawBytes.includes(Buffer.from(VERIFY_URL, "utf8"))).toBe(false);
-    expect(rawBytes.includes(Buffer.from(TOKEN, "utf8"))).toBe(false);
-
-    const plaintext = decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${ROW_ID}|email_verify`);
-    expect(plaintext).not.toBeNull();
-    expect(JSON.parse(plaintext ?? "")).toEqual({ verify_url: VERIFY_URL });
-
-    const otherId = "0190a1b2-0000-7000-8000-0000000a0002";
-    expect(decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${otherId}|email_verify`)).toBeNull();
-    expect(decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${ROW_ID}|password_reset`)).toBeNull();
-    expect(
-      decryptPayload(row.payloadEnc, new Uint8Array(32).fill(8), `${ROW_ID}|email_verify`),
-    ).toBeNull();
-  });
-
-  it("queues a row with template email_verify, status queued, no workspace and the user's address", async () => {
-    await enqueueAs(USER_A, EMAIL_A, () => ROW_ID);
-
-    const row = requireRow(await readOutbox(admin));
-    expect(row.id).toBe(ROW_ID);
-    expect(row.template).toBe("email_verify");
-    expect(row.status).toBe("queued");
-    expect(row.workspaceId).toBeNull();
-    expect(row.toEmail).toBe(EMAIL_A);
-  });
 
   it("two enqueues give different nonces and ids", async () => {
     const ids = [ROW_ID, "0190a1b2-0000-7000-8000-0000000a0002"];
@@ -162,8 +125,8 @@ describe("PrismaEmailOutboxRepository", () => {
       return id;
     };
 
-    await enqueueAs(USER_A, EMAIL_A, newId);
-    await enqueueAs(USER_A, EMAIL_A, newId);
+    await enqueueSignup(newId);
+    await enqueueSignup(newId);
 
     const rows = await readOutbox(admin);
     expect(rows).toHaveLength(2);
@@ -174,14 +137,8 @@ describe("PrismaEmailOutboxRepository", () => {
     expect(nonceOf(first)).not.toBe(nonceOf(second));
   });
 
-  it("refuses an email to another user's address (RLS policy)", async () => {
-    await rejectionOf(() => enqueueAs(USER_A, EMAIL_B, () => ROW_ID));
-
-    expect(await readOutbox(admin)).toEqual([]);
-  });
-
   it("refuses when the payload key is not 32 bytes", async () => {
-    await rejectionOf(() => enqueueAs(USER_A, EMAIL_A, () => ROW_ID, new Uint8Array(16).fill(7)));
+    await rejectionOf(() => enqueueSignup(() => ROW_ID, new Uint8Array(16).fill(7)));
 
     expect(await readOutbox(admin)).toEqual([]);
   });

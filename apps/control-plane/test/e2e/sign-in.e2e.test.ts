@@ -100,22 +100,6 @@ function workspaceRoute(workspaceId: string): string {
   return `/api/v1/workspaces/ws_${workspaceId}/agents`;
 }
 
-async function signUp(
-  app: NestFastifyApplication,
-  email: string,
-): Promise<{ session: SessionBody; refreshToken: string }> {
-  const response = await app.inject({
-    method: "POST",
-    url: "/api/v1/auth/signup",
-    payload: { email, password: PASSWORD, display_name: "Test User" },
-  });
-  expect(response.statusCode).toBe(201);
-  return {
-    session: response.json<SessionBody>(),
-    refreshToken: cookieValue(response, REFRESH_COOKIE),
-  };
-}
-
 function login(app: NestFastifyApplication, email: string, password = PASSWORD) {
   return app.inject({ method: "POST", url: "/api/v1/auth/login", payload: { email, password } });
 }
@@ -126,10 +110,6 @@ function refresh(app: NestFastifyApplication, refreshToken: string, origin = DAS
     url: "/api/v1/auth/refresh",
     headers: { origin, cookie: `${REFRESH_COOKIE}=${refreshToken}` },
   });
-}
-
-function verifyEmail(app: NestFastifyApplication, token: string) {
-  return app.inject({ method: "POST", url: "/api/v1/auth/email/verify", payload: { token } });
 }
 
 describe("sign-in e2e", () => {
@@ -151,11 +131,11 @@ describe("sign-in e2e", () => {
   }
 
   // s4_app cannot SELECT email_outbox, so the superuser reads the queued link.
-  async function readVerifyLinks(email: string): Promise<{ verifyUrl: string; token: string }[]> {
+  async function readSignupLinks(email: string): Promise<{ signupUrl: string; token: string }[]> {
     const rows = await admin.$queryRaw<{ id: string; payloadEnc: Uint8Array }[]>`
       SELECT id::text AS "id", payload_enc AS "payloadEnc"
       FROM email_outbox
-      WHERE to_email::text = ${email} AND template = 'email_verify'
+      WHERE to_email::text = ${email} AND template = 'signup_continue'
       ORDER BY id`;
     return rows.map((row) => {
       const plaintext = open(
@@ -164,28 +144,54 @@ describe("sign-in e2e", () => {
           nonce: row.payloadEnc.subarray(0, NONCE_BYTES),
           ciphertext: row.payloadEnc.subarray(NONCE_BYTES),
         },
-        new TextEncoder().encode(`${row.id}|email_verify`),
+        new TextEncoder().encode(`${row.id}|signup_continue`),
       );
       if (plaintext === null) {
         throw new Error("test setup: the outbox payload did not decrypt");
       }
-      const payload = JSON.parse(new TextDecoder().decode(plaintext)) as { verify_url: string };
-      const token = new URL(payload.verify_url).searchParams.get("token");
+      const payload = JSON.parse(new TextDecoder().decode(plaintext)) as { signup_url: string };
+      // The token travels in the fragment, so it never reaches a server log.
+      const fragment = new URLSearchParams(new URL(payload.signup_url).hash.slice(1));
+      const token = fragment.get("token");
       if (token === null) {
-        throw new Error("test setup: the verify link has no token");
+        throw new Error("test setup: the signup link has no token");
       }
-      return { verifyUrl: payload.verify_url, token };
+      return { signupUrl: payload.signup_url, token };
     });
   }
 
-  async function verifyThroughEmail(app: NestFastifyApplication, email: string): Promise<string> {
-    const [link] = await readVerifyLinks(email);
+  /** Creates a user through POST signup/start, the queued email and POST signup/complete. */
+  async function signUp(
+    app: NestFastifyApplication,
+    email: string,
+  ): Promise<{
+    session: SessionBody;
+    refreshToken: string;
+    signupToken: string;
+    signupUrl: string;
+  }> {
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/signup/start",
+      payload: { email },
+    });
+    expect(started.statusCode).toBe(202);
+    const [link] = await readSignupLinks(email);
     if (link === undefined) {
-      throw new Error("test setup: no verification email was queued");
+      throw new Error("test setup: no sign-up email was queued");
     }
-    const response = await verifyEmail(app, link.token);
-    expect(response.statusCode).toBe(200);
-    return link.token;
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/signup/complete",
+      payload: { token: link.token, password: PASSWORD, display_name: "Test User" },
+    });
+    expect(response.statusCode).toBe(201);
+    return {
+      session: response.json<SessionBody>(),
+      refreshToken: cookieValue(response, REFRESH_COOKIE),
+      signupToken: link.token,
+      signupUrl: link.signupUrl,
+    };
   }
 
   async function verifiedUser(
@@ -193,7 +199,6 @@ describe("sign-in e2e", () => {
     email: string,
   ): Promise<{ userId: string; accessToken: string }> {
     const { session } = await signUp(app, email);
-    await verifyThroughEmail(app, email);
     const response = await login(app, email);
     expect(response.statusCode).toBe(200);
     return {
@@ -245,7 +250,7 @@ describe("sign-in e2e", () => {
 
   beforeEach(async () => {
     await admin.$executeRaw`
-      TRUNCATE email_outbox, refresh_tokens, user_action_tokens, user_external_logins, users CASCADE`;
+      TRUNCATE email_outbox, signup_requests, refresh_tokens, user_action_tokens, user_external_logins, users CASCADE`;
   });
 
   afterEach(async () => {
@@ -417,23 +422,7 @@ describe("sign-in e2e", () => {
     });
   });
 
-  it("resend without a bearer token returns 401 VF_UNAUTHENTICATED", async () => {
-    const app = await start(builder());
-
-    const missing = await app.inject({ method: "POST", url: "/api/v1/auth/email/resend" });
-    const garbage = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/email/resend",
-      headers: bearer("not-a-real-token"),
-    });
-
-    expect(missing.statusCode).toBe(401);
-    expect(missing.json<ErrorBody>().code).toBe("VF_UNAUTHENTICATED");
-    expect(garbage.statusCode).toBe(401);
-    expect(garbage.json<ErrorBody>().code).toBe("VF_UNAUTHENTICATED");
-  });
-
-  it("log scan: after a full signup, login, refresh, verify and Google flow, no captured log line contains the password, any token, the OAuth code or a cookie value", async () => {
+  it("log scan: after a full signup, login, refresh and Google flow, no captured log line contains the password, any token, the signup token or link, the OAuth code or a cookie value", async () => {
     const logs = new CapturedLogDestination();
     const google = new FakeGoogleIdentity();
     const app = await start(builder().withLogDestination(logs).withGoogleIdentity(google));
@@ -443,7 +432,7 @@ describe("sign-in e2e", () => {
 
     const signedUp = await signUp(app, email);
     secrets.push(signedUp.session.access_token, signedUp.refreshToken);
-    secrets.push(await verifyThroughEmail(app, email));
+    secrets.push(signedUp.signupToken, signedUp.signupUrl);
     const loggedIn = await login(app, email);
     secrets.push(loggedIn.json<SessionBody>().access_token, cookieValue(loggedIn, REFRESH_COOKIE));
     const refreshed = await refresh(app, cookieValue(loggedIn, REFRESH_COOKIE));
@@ -465,27 +454,19 @@ describe("sign-in e2e", () => {
     }
   });
 
-  describe("email verification", () => {
-    it("happy path: signup → verify → login → refresh → logout", async () => {
+  describe("email-first sign-up", () => {
+    it("happy path: signup/start → email link → signup/complete → login → refresh → logout", async () => {
       const app = await start(builder());
       const email = newEmail();
 
-      const { session, refreshToken } = await signUp(app, email);
+      const { session, refreshToken, signupUrl } = await signUp(app, email);
+      expect(signupUrl.startsWith(`${DASHBOARD_ORIGIN}/signup/complete#token=`)).toBe(true);
       expect(session.token_type).toBe("Bearer");
       expect(session.user.email).toBe(email);
-      expect(session.user.email_verified_at).toBeNull();
-
-      const links = await readVerifyLinks(email);
-      expect(links).toHaveLength(1);
-      expect(links[0]?.verifyUrl.startsWith(`${DASHBOARD_ORIGIN}/verify-email?token=`)).toBe(true);
-      const verified = await verifyEmail(app, links[0]?.token ?? "");
-      expect(verified.statusCode).toBe(200);
-      expect(verified.json<{ email_verified_at: string }>().email_verified_at).toBeTypeOf("string");
-      expect(setCookieLines(verified)).toEqual([]);
+      expect(session.user.email_verified_at).not.toBeNull();
 
       const loggedIn = await login(app, email);
       expect(loggedIn.statusCode).toBe(200);
-      expect(loggedIn.json<SessionBody>().user.email_verified_at).not.toBeNull();
       const loginCookie = cookieValue(loggedIn, REFRESH_COOKIE);
       expect(loginCookie).not.toBe(refreshToken);
 
@@ -503,6 +484,57 @@ describe("sign-in e2e", () => {
       expect(isCleared(loggedOut, REFRESH_COOKIE)).toBe(true);
       const afterLogout = await refresh(app, refreshedCookie);
       expect(afterLogout.statusCode).toBe(401);
+    });
+
+    it("signup/complete with a used token returns 400 VF_TOKEN_INVALID and sets no cookie", async () => {
+      const app = await start(builder());
+      const { signupToken } = await signUp(app, newEmail());
+
+      const again = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/signup/complete",
+        payload: { token: signupToken, password: PASSWORD, display_name: "Test User" },
+      });
+
+      expect(again.statusCode).toBe(400);
+      expect(again.json<ErrorBody>().code).toBe("VF_TOKEN_INVALID");
+      expect(setCookieLines(again)).toEqual([]);
+    });
+
+    it("signup/start answers a new and an existing email identically, with no cookie", async () => {
+      const app = await start(builder());
+      const existing = newEmail();
+      await signUp(app, existing);
+
+      const forExisting = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/signup/start",
+        payload: { email: existing },
+      });
+      const forNew = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/signup/start",
+        payload: { email: newEmail() },
+      });
+
+      expect(forExisting.statusCode).toBe(202);
+      expect(forNew.statusCode).toBe(202);
+      expect(forExisting.body).toBe(forNew.body);
+      expect(setCookieLines(forExisting)).toEqual([]);
+      expect(setCookieLines(forNew)).toEqual([]);
+    });
+
+    it("the removed routes answer 404", async () => {
+      const app = await start(builder());
+
+      for (const url of [
+        "/api/v1/auth/signup",
+        "/api/v1/auth/email/verify",
+        "/api/v1/auth/email/resend",
+      ]) {
+        const response = await app.inject({ method: "POST", url, payload: {} });
+        expect(response.statusCode).toBe(404);
+      }
     });
   });
 });

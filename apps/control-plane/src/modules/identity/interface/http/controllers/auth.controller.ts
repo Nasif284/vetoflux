@@ -3,10 +3,11 @@ import { DomainError } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Clock } from "../../../application/ports/services/clock.port.ts";
+import { CompleteSignUp } from "../../../application/use-cases/complete-sign-up.use-case.ts";
 import { RefreshSession } from "../../../application/use-cases/refresh-session.use-case.ts";
 import { SignInWithPassword } from "../../../application/use-cases/sign-in-with-password.use-case.ts";
 import { SignOut } from "../../../application/use-cases/sign-out.use-case.ts";
-import { SignUpWithPassword } from "../../../application/use-cases/sign-up-with-password.use-case.ts";
+import { StartSignUp } from "../../../application/use-cases/start-sign-up.use-case.ts";
 import {
   clearRefreshCookie,
   type CookieReply,
@@ -15,9 +16,10 @@ import {
   setRefreshCookie,
 } from "../cookies/refresh-token.cookie.ts";
 import { toSessionResponse } from "../presenters/session.presenter.ts";
+import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
 import type { SessionResponse } from "../schemas/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
-import { SignUpRequest } from "../schemas/sign-up.request.ts";
+import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
 
 export const AUTH_HTTP_OPTIONS = Symbol("AuthHttpOptions");
 
@@ -39,38 +41,55 @@ interface AuthRequest extends CookieRequest {
 // error is not one of them: the token may still be good, and clearing it would sign the user out.
 const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set(["VF_UNAUTHENTICATED", "VF_REFRESH_REUSED"]);
 
-@Public()
+// Every route runs before the caller has an access token, but @Public() is set route by route,
+// so a route added here later is authenticated unless it opts out.
 @Controller("auth")
 export class AuthController {
-  readonly #signUp: SignUpWithPassword;
+  readonly #startSignUp: StartSignUp;
+  readonly #completeSignUp: CompleteSignUp;
   readonly #signIn: SignInWithPassword;
   readonly #refreshSession: RefreshSession;
   readonly #signOut: SignOut;
   readonly #options: AuthHttpOptions;
 
   constructor(
-    @Inject(SignUpWithPassword) signUp: SignUpWithPassword,
+    @Inject(StartSignUp) startSignUp: StartSignUp,
+    @Inject(CompleteSignUp) completeSignUp: CompleteSignUp,
     @Inject(SignInWithPassword) signIn: SignInWithPassword,
     @Inject(RefreshSession) refreshSession: RefreshSession,
     @Inject(SignOut) signOut: SignOut,
     @Inject(AUTH_HTTP_OPTIONS) options: AuthHttpOptions,
   ) {
-    this.#signUp = signUp;
+    this.#startSignUp = startSignUp;
+    this.#completeSignUp = completeSignUp;
     this.#signIn = signIn;
     this.#refreshSession = refreshSession;
     this.#signOut = signOut;
     this.#options = options;
   }
 
-  @Post("signup")
+  // Security: 202 with no body in every case, so the answer never shows whether the email has
+  // an account.
+  @Public()
+  @Post("signup/start")
+  @HttpCode(202)
+  async startSignUp(
+    @ValidBody(StartSignUpRequest) body: StartSignUpRequest,
+    @Req() request: AuthRequest,
+  ): Promise<void> {
+    await this.#startSignUp.execute({ email: body.email, ip: clientOf(request).ip });
+  }
+
+  @Public()
+  @Post("signup/complete")
   @HttpCode(201)
-  async signUp(
-    @ValidBody(SignUpRequest) body: SignUpRequest,
+  async completeSignUp(
+    @ValidBody(CompleteSignUpRequest) body: CompleteSignUpRequest,
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,
   ): Promise<SessionResponse> {
-    const { user, session } = await this.#signUp.execute({
-      email: body.email,
+    const { user, session } = await this.#completeSignUp.execute({
+      token: body.token,
       password: body.password,
       displayName: body.display_name,
       ...clientOf(request),
@@ -79,6 +98,7 @@ export class AuthController {
     return toSessionResponse(user, session, this.#options.clock.now());
   }
 
+  @Public()
   @Post("login")
   @HttpCode(200)
   async login(
@@ -95,6 +115,7 @@ export class AuthController {
     return toSessionResponse(user, session, this.#options.clock.now());
   }
 
+  @Public()
   @Post("refresh")
   @HttpCode(200)
   async refresh(
@@ -117,6 +138,7 @@ export class AuthController {
     }
   }
 
+  @Public()
   @Post("logout")
   @HttpCode(204)
   async logout(

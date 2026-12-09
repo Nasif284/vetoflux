@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 46, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 46b, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -118,22 +118,43 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [x] 45. identity: Prisma signup-request repository, outbox methods, transaction modes, additive
       only (9 Dec: `ActionTokenPurpose` = `password_reset` and the outbox's `email_verify`
       template move to 46, like the migration's removals) [HRZ*]
-- [ ] 46. identity: controllers `signup/start`, `signup/complete`; remove EmailVerificationController,
+- [x] 46. identity: controllers `signup/start`, `signup/complete`; remove EmailVerificationController,
       `POST /auth/signup`, SignUpWithPassword, VerifyEmail, ResendVerificationEmail; verified
       `registerWithPassword`; remove `markEmailVerified`/`isEmailVerified` and the Google refusal;
-      `ActionTokenPurpose` = `password_reset` only, remove `enqueueVerificationEmail` (moved from
-      45 on 9 Dec) [HRZ*]
-- [ ] 46b. prisma: amend the identity migration again: `users.email_verified_at` NOT NULL, drop
-      `email_verify` from the purpose and template CHECKs, integration test 14 (moved from 44 on
-      9 Dec: the old sign-up path and its tests write unverified users and `email_verify` rows
-      until 46 removes them) [HRZ: migrations]
+      remove `enqueueVerificationEmail`; module wiring of StartSignUp/CompleteSignUp; e2e helpers
+      swapped to the new flow (your decision, 9 Dec) [HRZ*]
+- [ ] 46b. prisma + identity: amend the identity migration again: `users.email_verified_at`
+      NOT NULL, drop `email_verify` from the purpose and template CHECKs, integration test 14;
+      with them the domain twins: `ActionTokenPurpose` = `password_reset` only (moved from 46 on
+      9 Dec) and `User.emailVerifiedAt` typed `Date` (Prisma model non-null) [HRZ: migrations]
 - [ ] 38. errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` (moved after 46 on 9 Dec:
       the guard, resend use case and controller still throw them until then)
 - [ ] 47. identity: module wiring, config, e2e rewrite [HRZ*]
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 46. Step 45 (9 Dec): `PrismaSignupRequestRepository` (+ `SignupRequestMapper`;
+- Next: step 46b. Step 46 (9 Dec): `AuthController` has `signup/start` (202, no body) and
+  `signup/complete` (201 + refresh cookie); `@Public()` is on each of its five routes, not the
+  class. DTOs `StartSignUpRequest` (email ≤ 254) and `CompleteSignUpRequest` (token ≤ 43,
+  password ≤ 128, display_name ≤ 100). Removed: the three old use cases, the verification
+  controller, its three schemas, `enqueueVerificationEmail` (port, adapter, fake, the fake
+  store's `emailOutbox`), `markEmailVerified`, `isEmailVerified`, the Google refusal,
+  `VERIFY_EMAIL_PATH`. The module wires StartSignUp/CompleteSignUp with module constants
+  `SIGNUP_COMPLETE_PATH` = `/signup/complete` and `LOGIN_PATH` = `/login` (so step 47 has
+  little wiring left: the new e2e tests 9, 11, 12, 13 and the log scan). Tests by test-author
+  (red before the code: 60 unit, 12 e2e). Test changes I made, beyond deleting the files of
+  removed code: in the outbox integration test I deleted the three tests of the verification
+  email itself (its encryption and row shape are covered by the sign-up email tests, its
+  "another user's address" policy by the migration test) and pointed the nonce and key-length
+  tests at `enqueueSignupEmail`; in the transaction integration test I deleted "signup-shaped
+  work stores user, verify token and outbox row" (the removed flow; `asNewUser` tests cover the
+  new one); in start-sign-up's test I removed one assertion on the fake store's
+  `emailOutbox`, which no longer exists; in the new controller test I fixed the route-list
+  helper, which counted the constructor's `auth` prefix as a route. The test author's own list
+  of changed tests is long (every `markEmailVerified` setup and `isEmailVerified` assertion);
+  read `git show` for it. Deferred to 46b (my call): `ActionTokenPurpose` narrowing and a
+  non-null `emailVerifiedAt`, which belong with the migration change.
+- Step 45 (9 Dec): `PrismaSignupRequestRepository` (+ `SignupRequestMapper`;
   `add` uses `createMany` so it needs no read-back under RLS; `save` writes `used_at` only;
   `countCreatedSince` calls `identity_count_signup_requests`), the two outbox methods (one
   private `#enqueue` now serves all three templates, same encryption and associated data

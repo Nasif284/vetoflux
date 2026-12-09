@@ -9,7 +9,7 @@ import { toPublicUserId, toUserResponse } from "./user.presenter.ts";
 const NOW = new Date("2026-12-08T10:00:00Z");
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f99");
 
-function anUnverifiedUser(): User {
+function aVerifiedUser(): User {
   return User.registerWithPassword({
     id: USER_ID,
     email: EmailAddress.create("ada@example.com"),
@@ -17,6 +17,23 @@ function anUnverifiedUser(): User {
     passwordHash: PasswordHash.create("$argon2id$fake$stored-hash"),
     securityStamp: "stamp-1",
     now: NOW,
+  });
+}
+
+// A stored row can still have no verification time until the column becomes NOT NULL.
+function anUnverifiedUser(): User {
+  return User.restore({
+    id: USER_ID,
+    email: EmailAddress.create("ada@example.com"),
+    displayName: DisplayName.create("Ada Lovelace"),
+    passwordHash: PasswordHash.create("$argon2id$fake$stored-hash"),
+    securityStamp: "stamp-1",
+    emailVerifiedAt: null,
+    failedLoginCount: 0,
+    lockedUntil: null,
+    lastLoginAt: null,
+    createdAt: NOW,
+    version: 1,
   });
 }
 
@@ -39,8 +56,7 @@ describe("toUserResponse", () => {
   });
 
   it("gives email_verified_at as an ISO 8601 string for a verified user", () => {
-    const user = anUnverifiedUser();
-    user.markEmailVerified(NOW);
+    const user = aVerifiedUser();
 
     expect(toUserResponse(user).email_verified_at).toBe("2026-12-08T10:00:00.000Z");
   });

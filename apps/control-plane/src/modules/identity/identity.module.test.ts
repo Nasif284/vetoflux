@@ -8,21 +8,20 @@ import { ConfigModule } from "../../shared/infrastructure/config/config.module.t
 import { PrismaModule } from "../../shared/infrastructure/prisma/prisma.module.ts";
 import { AuthenticateAccessToken } from "./application/use-cases/authenticate-access-token.use-case.ts";
 import { AuthorizeWorkspaceAction } from "./application/use-cases/authorize-workspace-action.use-case.ts";
+import { CompleteSignUp } from "./application/use-cases/complete-sign-up.use-case.ts";
 import { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
 import { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
 import { RefreshSession } from "./application/use-cases/refresh-session.use-case.ts";
-import { ResendVerificationEmail } from "./application/use-cases/resend-verification-email.use-case.ts";
 import { SignInWithPassword } from "./application/use-cases/sign-in-with-password.use-case.ts";
 import { SignOut } from "./application/use-cases/sign-out.use-case.ts";
-import { SignUpWithPassword } from "./application/use-cases/sign-up-with-password.use-case.ts";
 import { StartGoogleSignIn } from "./application/use-cases/start-google-sign-in.use-case.ts";
-import { VerifyEmail } from "./application/use-cases/verify-email.use-case.ts";
+import { StartSignUp } from "./application/use-cases/start-sign-up.use-case.ts";
 import { IdentityModule } from "./identity.module.ts";
+import * as identityIndex from "./index.ts";
 import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
 import { IdentityWorkspaceAuthorizer } from "./interface/http/guards/identity-workspace-authorizer.ts";
 import { UserId } from "./domain/value-objects/user-id.value-object.ts";
 import { AuthController } from "./interface/http/controllers/auth.controller.ts";
-import { EmailVerificationController } from "./interface/http/controllers/email-verification.controller.ts";
 import { GoogleAuthController } from "./interface/http/controllers/google-auth.controller.ts";
 
 const EXPORTED_AUTHENTICATE = Symbol("ExportedAuthenticate");
@@ -80,19 +79,18 @@ class ConsumerModule {}
 
 const USE_CASES = [
   IssueSession,
-  SignUpWithPassword,
+  StartSignUp,
+  CompleteSignUp,
   SignInWithPassword,
   RefreshSession,
   SignOut,
-  VerifyEmail,
-  ResendVerificationEmail,
   AuthenticateAccessToken,
   AuthorizeWorkspaceAction,
   StartGoogleSignIn,
   CompleteGoogleSignIn,
 ] as const;
 
-const CONTROLLERS = [AuthController, EmailVerificationController, GoogleAuthController] as const;
+const CONTROLLERS = [AuthController, GoogleAuthController] as const;
 
 async function compile(...extra: NonNullable<ModuleMetadata["imports"]>): Promise<TestingModule> {
   // Prisma connects lazily, so compiling the module needs no database.
@@ -134,6 +132,21 @@ describe("IdentityModule", () => {
       await moduleRef.close();
     },
   );
+
+  it("provides exactly the two controllers, with no email-verification controller", () => {
+    const controllers: unknown = Reflect.getMetadata("controllers", IdentityModule);
+
+    expect(controllers).toEqual([AuthController, GoogleAuthController]);
+  });
+
+  it("index.ts exports StartSignUp and CompleteSignUp, not the removed sign-up use cases", () => {
+    expect(identityIndex.StartSignUp).toBe(StartSignUp);
+    expect(identityIndex.CompleteSignUp).toBe(CompleteSignUp);
+    const exported = Object.keys(identityIndex);
+    expect(exported).not.toContain("SignUpWithPassword");
+    expect(exported).not.toContain("VerifyEmail");
+    expect(exported).not.toContain("ResendVerificationEmail");
+  });
 
   it("exports AuthenticateAccessToken and AuthorizeWorkspaceAction to importing modules", async () => {
     const moduleRef = await compile(ConsumerModule);

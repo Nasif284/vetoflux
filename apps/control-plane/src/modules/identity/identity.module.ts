@@ -20,14 +20,13 @@ import type { SecretComparer } from "./application/ports/services/secret-compare
 import { AuthenticateAccessToken } from "./application/use-cases/authenticate-access-token.use-case.ts";
 import { AuthorizeWorkspaceAction } from "./application/use-cases/authorize-workspace-action.use-case.ts";
 import { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
+import { CompleteSignUp } from "./application/use-cases/complete-sign-up.use-case.ts";
 import { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
 import { RefreshSession } from "./application/use-cases/refresh-session.use-case.ts";
-import { ResendVerificationEmail } from "./application/use-cases/resend-verification-email.use-case.ts";
 import { SignInWithPassword } from "./application/use-cases/sign-in-with-password.use-case.ts";
 import { SignOut } from "./application/use-cases/sign-out.use-case.ts";
-import { SignUpWithPassword } from "./application/use-cases/sign-up-with-password.use-case.ts";
 import { StartGoogleSignIn } from "./application/use-cases/start-google-sign-in.use-case.ts";
-import { VerifyEmail } from "./application/use-cases/verify-email.use-case.ts";
+import { StartSignUp } from "./application/use-cases/start-sign-up.use-case.ts";
 import { LockoutPolicy } from "./domain/services/lockout-policy.ts";
 import { RolePermissions } from "./domain/services/role-permissions.ts";
 import { AesGcmOAuthStateSealer } from "./infrastructure/crypto/aes-gcm-oauth-state-sealer.ts";
@@ -47,7 +46,6 @@ import {
   AuthController,
   type AuthHttpOptions,
 } from "./interface/http/controllers/auth.controller.ts";
-import { EmailVerificationController } from "./interface/http/controllers/email-verification.controller.ts";
 import {
   GOOGLE_HTTP_OPTIONS,
   GoogleAuthController,
@@ -66,8 +64,9 @@ export interface IdentityOverrides {
 const ACCESS_TOKEN_ISSUER = "vetoflux-control-plane";
 const ACCESS_TOKEN_AUDIENCE = "vetoflux-dashboard";
 const GOOGLE_ISSUER = new URL("https://accounts.google.com");
-// The dashboard page that reads `?token=` and calls POST /auth/email/verify (uiux.md P33).
-const VERIFY_EMAIL_PATH = "/verify-email";
+// Dashboard pages the sign-up emails link to (uiux.md P33 reads `#token=`; the login page).
+const SIGNUP_COMPLETE_PATH = "/signup/complete";
+const LOGIN_PATH = "/login";
 
 const CLOCK = Symbol("Clock");
 const ID_GENERATOR = Symbol("IdGenerator");
@@ -83,7 +82,7 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
 const MEMBERSHIPS = Symbol("MembershipRepository");
 
 @Module({
-  controllers: [AuthController, EmailVerificationController, GoogleAuthController],
+  controllers: [AuthController, GoogleAuthController],
   providers: [
     { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
     { provide: ID_GENERATOR, useFactory: (): IdGenerator => new UuidV7IdGenerator() },
@@ -176,7 +175,31 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
       inject: [OPAQUE_TOKENS, ACCESS_TOKENS, ID_GENERATOR, CLOCK],
     },
     {
-      provide: SignUpWithPassword,
+      provide: StartSignUp,
+      useFactory: (
+        transaction: IdentityTransaction,
+        lookups: IdentityLookupRepository,
+        tokens: OpaqueTokenFactory,
+        ids: IdGenerator,
+        clock: Clock,
+        config: ControlPlaneConfig,
+      ): StartSignUp =>
+        new StartSignUp({
+          transaction,
+          lookups,
+          tokens,
+          ids,
+          clock,
+          settings: {
+            dashboardOrigin: config.DASHBOARD_ORIGIN,
+            signupCompletePath: SIGNUP_COMPLETE_PATH,
+            loginPath: LOGIN_PATH,
+          },
+        }),
+      inject: [IDENTITY_TRANSACTION, IDENTITY_LOOKUP, OPAQUE_TOKENS, ID_GENERATOR, CLOCK, CONFIG],
+    },
+    {
+      provide: CompleteSignUp,
       useFactory: (
         lookup: IdentityLookupRepository,
         transaction: IdentityTransaction,
@@ -185,21 +208,8 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
         ids: IdGenerator,
         clock: Clock,
         issueSession: IssueSession,
-        config: ControlPlaneConfig,
-      ): SignUpWithPassword =>
-        new SignUpWithPassword({
-          lookup,
-          transaction,
-          passwords,
-          tokens,
-          ids,
-          clock,
-          issueSession,
-          settings: {
-            dashboardOrigin: config.DASHBOARD_ORIGIN,
-            verifyEmailPath: VERIFY_EMAIL_PATH,
-          },
-        }),
+      ): CompleteSignUp =>
+        new CompleteSignUp({ lookup, transaction, passwords, tokens, ids, clock, issueSession }),
       inject: [
         IDENTITY_LOOKUP,
         IDENTITY_TRANSACTION,
@@ -208,7 +218,6 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
         ID_GENERATOR,
         CLOCK,
         IssueSession,
-        CONFIG,
       ],
     },
     {
@@ -259,37 +268,6 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
         clock: Clock,
       ): SignOut => new SignOut({ lookup, transaction, tokens, clock }),
       inject: [IDENTITY_LOOKUP, IDENTITY_TRANSACTION, OPAQUE_TOKENS, CLOCK],
-    },
-    {
-      provide: VerifyEmail,
-      useFactory: (
-        lookup: IdentityLookupRepository,
-        transaction: IdentityTransaction,
-        tokens: OpaqueTokenFactory,
-        clock: Clock,
-      ): VerifyEmail => new VerifyEmail({ lookup, transaction, tokens, clock }),
-      inject: [IDENTITY_LOOKUP, IDENTITY_TRANSACTION, OPAQUE_TOKENS, CLOCK],
-    },
-    {
-      provide: ResendVerificationEmail,
-      useFactory: (
-        transaction: IdentityTransaction,
-        tokens: OpaqueTokenFactory,
-        ids: IdGenerator,
-        clock: Clock,
-        config: ControlPlaneConfig,
-      ): ResendVerificationEmail =>
-        new ResendVerificationEmail({
-          transaction,
-          tokens,
-          ids,
-          clock,
-          settings: {
-            dashboardOrigin: config.DASHBOARD_ORIGIN,
-            verifyEmailPath: VERIFY_EMAIL_PATH,
-          },
-        }),
-      inject: [IDENTITY_TRANSACTION, OPAQUE_TOKENS, ID_GENERATOR, CLOCK, CONFIG],
     },
     {
       provide: AuthenticateAccessToken,

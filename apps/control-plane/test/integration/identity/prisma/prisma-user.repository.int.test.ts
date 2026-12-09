@@ -222,7 +222,6 @@ describe("PrismaUserRepository", () => {
     await seedUser(admin, newPasswordUser());
     const user = requireUser(await findAs(USER_A, USER_A));
     user.recordFailedLogin(NOW, new LockoutPolicy({ maxFailures: 1 }));
-    user.markEmailVerified(NOW);
 
     await saveAs(USER_A, user);
 
@@ -231,7 +230,7 @@ describe("PrismaUserRepository", () => {
     expect(reloaded.lockedUntil?.getTime()).toBe(
       new LockoutPolicy({ maxFailures: 1 }).lockedUntil(NOW).getTime(),
     );
-    expect(reloaded.emailVerifiedAt?.getTime()).toBe(NOW.getTime());
+    expect(reloaded.emailVerifiedAt?.getTime()).toBe(CREATED_AT.getTime());
     expect(reloaded.version).toBe(2);
   });
 

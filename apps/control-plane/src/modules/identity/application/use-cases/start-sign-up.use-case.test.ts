@@ -222,7 +222,6 @@ describe("StartSignUp", () => {
     expect(store.actionTokens.size).toBe(0);
     expect(store.refreshTokens.size).toBe(0);
     expect(store.externalLogins.size).toBe(0);
-    expect(store.emailOutbox).toHaveLength(0);
   });
 
   it("makes the same repository and service calls in both cases, except the email template", async () => {

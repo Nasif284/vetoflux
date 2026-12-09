@@ -132,13 +132,13 @@ function setup(
 describe("SignInWithPassword", () => {
   it("returns the signed-in user", async () => {
     const { addPasswordUser, run } = setup();
-    addPasswordUser().markEmailVerified(T0);
+    addPasswordUser();
 
     const result = await run();
 
     expect(result.user.email.value).toBe("ada@example.com");
     expect(result.user.displayName.value).toBe("Ada Lovelace");
-    expect(result.user.isEmailVerified).toBe(true);
+    expect(result.user.emailVerifiedAt).toEqual(T0);
     expect(result.user.id.equals(result.userId)).toBe(true);
   });
 
