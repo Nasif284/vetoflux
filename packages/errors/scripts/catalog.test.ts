@@ -209,6 +209,44 @@ describe("the real catalog.yaml", () => {
     },
   );
 
+  it.each([
+    ["VF_INVALID_CREDENTIALS", 401],
+    ["VF_OAUTH_STATE_INVALID", 400],
+    ["VF_REFRESH_REUSED", 401],
+    ["VF_TOKEN_INVALID", 400],
+  ])(
+    "catalog defines auth code %s with HTTP %i, no JSON-RPC code and retryable false",
+    (code, status) => {
+      const found = entries.find((item) => item.code === code);
+      expect(found).toBeDefined();
+      expect(found?.httpStatus).toBe(status);
+      expect(found?.jsonRpcCode).toBeNull();
+      expect(found?.retryable).toBe(false);
+    },
+  );
+
+  it("catalog defines VF_ACCOUNT_LOCKED with HTTP 423, no JSON-RPC code and retryable false", () => {
+    const found = entries.find((item) => item.code === "VF_ACCOUNT_LOCKED");
+    expect(found).toBeDefined();
+    expect(found?.httpStatus).toBe(423);
+    expect(found?.jsonRpcCode).toBeNull();
+    expect(found?.retryable).toBe(false);
+  });
+
+  it("the email-first sign-up removed VF_EMAIL_NOT_VERIFIED and VF_ALREADY_VERIFIED from the catalog", () => {
+    const codes = entries.map((item) => item.code);
+    expect(codes).not.toContain("VF_EMAIL_NOT_VERIFIED");
+    expect(codes).not.toContain("VF_ALREADY_VERIFIED");
+  });
+
+  it("catalog defines VF_OAUTH_EMAIL_UNVERIFIED with HTTP 400, no JSON-RPC code and retryable false", () => {
+    const found = entries.find((item) => item.code === "VF_OAUTH_EMAIL_UNVERIFIED");
+    expect(found).toBeDefined();
+    expect(found?.httpStatus).toBe(400);
+    expect(found?.jsonRpcCode).toBeNull();
+    expect(found?.retryable).toBe(false);
+  });
+
   it("VF_INTERNAL is the only code with http_status 500", () => {
     const owners = entries.filter((item) => item.httpStatus === 500);
     expect(owners.map((item) => item.code)).toEqual(["VF_INTERNAL"]);

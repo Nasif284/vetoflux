@@ -16,7 +16,9 @@ import { CurrentPrincipal } from "./current-principal.decorator.ts";
 @Injectable()
 class SetsPrincipalGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    context.switchToHttp().getRequest<{ principal?: Principal }>().principal = { userId: "user-1" };
+    context.switchToHttp().getRequest<{ principal?: Principal }>().principal = {
+      userId: "user-1",
+    };
     return true;
   }
 }

@@ -2,6 +2,11 @@ import { Module, type DynamicModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
 import type { Logger } from "@vetoflux/logger";
 import { HealthModule } from "./modules/health/index.ts";
+import {
+  IdentityModule,
+  IdentityRequestAuthenticator,
+  IdentityWorkspaceAuthorizer,
+} from "./modules/identity/index.ts";
 import { ConfigModule } from "./shared/infrastructure/config/config.module.ts";
 import type { ControlPlaneConfig } from "./shared/infrastructure/config/control-plane-config.ts";
 import { LOGGER, LoggerModule } from "./shared/infrastructure/logging/logger.module.ts";
@@ -11,10 +16,6 @@ import {
   AuthenticationGuard,
   REQUEST_AUTHENTICATOR,
 } from "./shared/interface/http/guards/authentication.guard.ts";
-import {
-  DenyAllRequestAuthenticator,
-  DenyAllWorkspaceAuthorizer,
-} from "./shared/interface/http/guards/deny-all.authenticators.ts";
 import {
   WORKSPACE_AUTHORIZER,
   WorkspaceAccessGuard,
@@ -38,6 +39,12 @@ export class AppModule {
         overrides.dependencyProbes === undefined
           ? HealthModule
           : HealthModule.withProbes(overrides.dependencyProbes),
+        overrides.memberships === undefined && overrides.googleIdentity === undefined
+          ? IdentityModule
+          : IdentityModule.withOverrides({
+              memberships: overrides.memberships,
+              googleIdentity: overrides.googleIdentity,
+            }),
         ...(overrides.extraModules ?? []),
       ],
       providers: [
@@ -49,11 +56,13 @@ export class AppModule {
         },
         {
           provide: REQUEST_AUTHENTICATOR,
-          useValue: overrides.authenticator ?? new DenyAllRequestAuthenticator(),
+          useFactory: (real: IdentityRequestAuthenticator) => overrides.authenticator ?? real,
+          inject: [IdentityRequestAuthenticator],
         },
         {
           provide: WORKSPACE_AUTHORIZER,
-          useValue: overrides.authorizer ?? new DenyAllWorkspaceAuthorizer(),
+          useFactory: (real: IdentityWorkspaceAuthorizer) => overrides.authorizer ?? real,
+          inject: [IdentityWorkspaceAuthorizer],
         },
         // Security: guards run in this order, so authentication always happens before the
         // workspace check. Overrides can swap the authenticator, never remove a guard.

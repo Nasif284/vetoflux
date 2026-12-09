@@ -1,5 +1,12 @@
 import { isIP } from "node:net";
-import { ConfigError, field, loadConfig, type Config, type Env } from "@vetoflux/config";
+import {
+  ConfigError,
+  field,
+  loadConfig,
+  type Config,
+  type ConfigProblem,
+  type Env,
+} from "@vetoflux/config";
 import { LOG_LEVELS } from "@vetoflux/logger";
 
 export const controlPlaneConfigSchema = {
@@ -17,7 +24,24 @@ export const controlPlaneConfigSchema = {
   KEEP_ALIVE_TIMEOUT_MS: field.int({ min: 1_000, max: 300_000, default: 65_000 }),
   SHUTDOWN_GRACE_MS: field.int({ min: 1_000, max: 120_000, default: 25_000 }),
   READINESS_TIMEOUT_MS: field.int({ min: 100, max: 5_000, default: 1_000 }),
+  // Sign-in (spec s4-sign-in §3.7). The three keys are base64 of exactly 32 bytes, see keyBytes.
+  ACCESS_TOKEN_SIGNING_KEY: field.secret(),
+  OAUTH_STATE_KEY: field.secret(),
+  EMAIL_PAYLOAD_KEY: field.secret(),
+  GOOGLE_CLIENT_ID: field.string(),
+  GOOGLE_CLIENT_SECRET: field.secret(),
+  GOOGLE_REDIRECT_URI: field.url({ protocols: ["https:", "http:"] }),
+  ACCESS_TOKEN_TTL_SECONDS: field.int({ min: 60, max: 3_600, default: 900 }),
 };
+
+export type KeyVariable = "ACCESS_TOKEN_SIGNING_KEY" | "OAUTH_STATE_KEY" | "EMAIL_PAYLOAD_KEY";
+
+const KEY_VARIABLES: readonly KeyVariable[] = [
+  "ACCESS_TOKEN_SIGNING_KEY",
+  "OAUTH_STATE_KEY",
+  "EMAIL_PAYLOAD_KEY",
+];
+const KEY_BYTES = 32;
 
 export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 
@@ -28,8 +52,55 @@ export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
   const config = loadConfig(controlPlaneConfigSchema, env);
   checkDashboardOrigin(config.DASHBOARD_ORIGIN);
+  checkGoogleRedirectUri(config.GOOGLE_REDIRECT_URI);
   parseTrustedProxies(config.TRUSTED_PROXY_CIDRS);
+  checkKeys(config);
   return config;
+}
+
+/**
+ * The 32 bytes of one of the sign-in keys. Throws a ConfigError (variable name only) when the
+ * value is not canonical base64 of exactly 32 bytes; loadControlPlaneConfig already checked it.
+ */
+export function keyBytes(config: ControlPlaneConfig, variable: KeyVariable): Uint8Array {
+  const raw = config[variable].reveal();
+  const bytes = Buffer.from(raw, "base64");
+  // Security: Node's base64 decoder skips characters it does not know and accepts base64url, so
+  // a typo could silently give a different or shorter key. Only a value that encodes back to
+  // exactly itself is accepted.
+  if (bytes.length !== KEY_BYTES || bytes.toString("base64") !== raw) {
+    throw new ConfigError([{ variable, rule: "must be standard base64 of exactly 32 bytes" }]);
+  }
+  return new Uint8Array(bytes);
+}
+
+/** Checks all three keys at startup and reports every bad one in a single ConfigError. */
+function checkKeys(config: ControlPlaneConfig): void {
+  const problems: ConfigProblem[] = [];
+  for (const variable of KEY_VARIABLES) {
+    try {
+      keyBytes(config, variable);
+    } catch (error) {
+      if (!(error instanceof ConfigError)) {
+        throw error;
+      }
+      problems.push(...error.problems);
+    }
+  }
+  if (problems.length > 0) {
+    throw new ConfigError(problems);
+  }
+}
+
+function checkGoogleRedirectUri(value: string): void {
+  const url = new URL(value);
+  // Security: Google sends the authorization code to this address; plain http would expose it on
+  // the network, so it is allowed only for local development.
+  if (url.protocol === "http:" && url.hostname !== "localhost") {
+    throw new ConfigError([
+      { variable: "GOOGLE_REDIRECT_URI", rule: "must use https: unless the host is localhost" },
+    ]);
+  }
 }
 
 /** The proxy addresses and CIDRs to trust for X-Forwarded-*; empty when the setting is "none". */

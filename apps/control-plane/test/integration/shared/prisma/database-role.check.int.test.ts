@@ -62,6 +62,18 @@ describe("checkDatabaseRole", () => {
     }
   });
 
+  it("startup is refused when the login can create temporary objects", async () => {
+    const admin = connect(adminUrl);
+    await admin.$executeRaw`GRANT TEMP ON DATABASE vf_control TO s4_app`;
+    try {
+      await expect(checkDatabaseRole(connect(requireUrl(urls, "s4_app")))).rejects.toThrow(
+        /create temporary objects/,
+      );
+    } finally {
+      await admin.$executeRaw`REVOKE TEMP ON DATABASE vf_control FROM s4_app`;
+    }
+  });
+
   it("startup is refused for a role with BYPASSRLS", async () => {
     const bypassUrl = await createLogin(adminUrl, {
       database: "vf_control",

@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 import { ConfigError, type Env } from "@vetoflux/config";
 import { describe, expect, it } from "vitest";
-import { loadControlPlaneConfig, trustedProxies } from "./control-plane-config.ts";
+import { keyBytes, loadControlPlaneConfig, trustedProxies } from "./control-plane-config.ts";
 
 const DATABASE_URL = "postgres://s4_app:pw-not-real@localhost:5432/vf_control";
 
@@ -12,6 +12,12 @@ function validEnv(overrides: Record<string, string | undefined> = {}): Env {
     DATABASE_URL,
     DASHBOARD_ORIGIN: "http://localhost:5173",
     TRUSTED_PROXY_CIDRS: "none",
+    ACCESS_TOKEN_SIGNING_KEY: "ERERERERERERERERERERERERERERERERERERERERERE=",
+    OAUTH_STATE_KEY: "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
+    EMAIL_PAYLOAD_KEY: "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+    GOOGLE_CLIENT_ID: "google-client-id-not-real",
+    GOOGLE_CLIENT_SECRET: "google-secret-not-real",
+    GOOGLE_REDIRECT_URI: "http://localhost:3000/api/v1/auth/google/callback",
     ...overrides,
   };
   return Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
@@ -158,5 +164,160 @@ describe("loadControlPlaneConfig", () => {
     const config = loadControlPlaneConfig(validEnv({ EXTRA_VALUE: "unrelated-value-123" }));
 
     expect(Object.keys(config)).not.toContain("EXTRA_VALUE");
+  });
+});
+
+const KEY_VARIABLES = ["ACCESS_TOKEN_SIGNING_KEY", "OAUTH_STATE_KEY", "EMAIL_PAYLOAD_KEY"] as const;
+
+function base64OfBytes(length: number, fill: number): string {
+  return Buffer.alloc(length, fill).toString("base64");
+}
+
+describe("loadControlPlaneConfig sign-in settings", () => {
+  it.each([
+    "ACCESS_TOKEN_SIGNING_KEY",
+    "OAUTH_STATE_KEY",
+    "EMAIL_PAYLOAD_KEY",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "GOOGLE_REDIRECT_URI",
+  ])("%s has no default: startup fails naming it", (name) => {
+    const error = loadError(validEnv({ [name]: undefined }));
+
+    expect(problemVariables(error)).toContain(name);
+  });
+
+  it("ACCESS_TOKEN_TTL_SECONDS defaults to 900", () => {
+    const config = loadControlPlaneConfig(validEnv());
+
+    expect(config.ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+  });
+
+  it.each(["59", "3601", "0", "-1", "abc", "15.5"])(
+    "ACCESS_TOKEN_TTL_SECONDS refuses %j",
+    (value) => {
+      const error = loadError(validEnv({ ACCESS_TOKEN_TTL_SECONDS: value }));
+
+      expect(problemVariables(error)).toContain("ACCESS_TOKEN_TTL_SECONDS");
+    },
+  );
+
+  it.each(["60", "3600"])("ACCESS_TOKEN_TTL_SECONDS accepts the limit %s", (value) => {
+    const config = loadControlPlaneConfig(validEnv({ ACCESS_TOKEN_TTL_SECONDS: value }));
+
+    expect(config.ACCESS_TOKEN_TTL_SECONDS).toBe(Number(value));
+  });
+
+  it.each(KEY_VARIABLES)("%s refuses a key of 31 bytes or 33 bytes", (name) => {
+    for (const length of [31, 33]) {
+      const value = base64OfBytes(length, 0x41);
+
+      const error = loadError(validEnv({ [name]: value }));
+
+      expect(problemVariables(error)).toContain(name);
+      expect(error.message).not.toContain(value);
+    }
+  });
+
+  it.each(KEY_VARIABLES)("%s refuses an empty value", (name) => {
+    const error = loadError(validEnv({ [name]: "" }));
+
+    expect(problemVariables(error)).toContain(name);
+  });
+
+  it.each([
+    ["base64url characters", "-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_8="],
+    ["a space", "ERERERERERERERERERERERERERERERERER ERERERERE="],
+    ["missing padding", "ERERERERERERERERERERERERERERERERERERERERERE"],
+    ["a trailing newline", "ERERERERERERERERERERERERERERERERERERERERERE=\n"],
+    ["a non-base64 character", "ERERERERERERERERERERERERERERERERERERERERER!="],
+    ["extra padding", "ERERERERERERERERERERERERERERERERERERERERER==="],
+    ["non-zero trailing bits", "ERERERERERERERERERERERERERERERERERERERERERF="],
+  ])("each key refuses a value that is not canonical base64: %s", (_label, value) => {
+    for (const name of KEY_VARIABLES) {
+      const error = loadError(validEnv({ [name]: value }));
+
+      expect(problemVariables(error)).toContain(name);
+      expect(error.message).not.toContain(value.trim());
+    }
+  });
+
+  it("two bad keys are both named in one ConfigError, without their values", () => {
+    const badSigning = base64OfBytes(16, 0x42);
+    const badState = "not_base64_at_all-";
+
+    const error = loadError(
+      validEnv({ ACCESS_TOKEN_SIGNING_KEY: badSigning, OAUTH_STATE_KEY: badState }),
+    );
+
+    expect(problemVariables(error)).toEqual(
+      expect.arrayContaining(["ACCESS_TOKEN_SIGNING_KEY", "OAUTH_STATE_KEY"]),
+    );
+    expect(problemVariables(error)).not.toContain("EMAIL_PAYLOAD_KEY");
+    expect(error.message).not.toContain(badSigning);
+    expect(error.message).not.toContain(badState);
+  });
+
+  it("keyBytes returns exactly the 32 decoded bytes", () => {
+    const config = loadControlPlaneConfig(
+      validEnv({
+        ACCESS_TOKEN_SIGNING_KEY: base64OfBytes(32, 0x01),
+        OAUTH_STATE_KEY: base64OfBytes(32, 0x02),
+        EMAIL_PAYLOAD_KEY: base64OfBytes(32, 0x03),
+      }),
+    );
+
+    expect(keyBytes(config, "ACCESS_TOKEN_SIGNING_KEY")).toEqual(new Uint8Array(32).fill(0x01));
+    expect(keyBytes(config, "OAUTH_STATE_KEY")).toEqual(new Uint8Array(32).fill(0x02));
+    expect(keyBytes(config, "EMAIL_PAYLOAD_KEY")).toEqual(new Uint8Array(32).fill(0x03));
+  });
+
+  it("GOOGLE_REDIRECT_URI with http: is refused unless the host is localhost", () => {
+    const error = loadError(
+      validEnv({ GOOGLE_REDIRECT_URI: "http://app.example.com/api/v1/auth/google/callback" }),
+    );
+
+    expect(problemVariables(error)).toContain("GOOGLE_REDIRECT_URI");
+    expect(error.message).not.toContain("app.example.com");
+    expect(
+      loadControlPlaneConfig(
+        validEnv({ GOOGLE_REDIRECT_URI: "http://localhost:3000/api/v1/auth/google/callback" }),
+      ).GOOGLE_REDIRECT_URI,
+    ).toBe("http://localhost:3000/api/v1/auth/google/callback");
+    expect(
+      loadControlPlaneConfig(
+        validEnv({ GOOGLE_REDIRECT_URI: "https://app.example.com/api/v1/auth/google/callback" }),
+      ).GOOGLE_REDIRECT_URI,
+    ).toBe("https://app.example.com/api/v1/auth/google/callback");
+  });
+
+  it("GOOGLE_REDIRECT_URI with http: is refused for a host that only starts with localhost", () => {
+    const error = loadError(
+      validEnv({ GOOGLE_REDIRECT_URI: "http://localhost.evil.example/callback" }),
+    );
+
+    expect(problemVariables(error)).toContain("GOOGLE_REDIRECT_URI");
+    expect(error.message).not.toContain("evil.example");
+  });
+
+  it("GOOGLE_CLIENT_SECRET and the three keys print as [redacted]", () => {
+    const config = loadControlPlaneConfig(validEnv());
+    const printed = `${JSON.stringify(config)} ${inspect(config)}`;
+
+    expect(printed).not.toContain("google-secret-not-real");
+    for (const name of KEY_VARIABLES) {
+      expect(printed).not.toContain(base64OfBytes(32, 0x11));
+      expect(JSON.stringify(config)).toContain(`"${name}":"[redacted]"`);
+    }
+    expect(JSON.stringify(config)).toContain(`"GOOGLE_CLIENT_SECRET":"[redacted]"`);
+  });
+
+  it("the dropped lifetime variables are not in the loaded config", () => {
+    const config = loadControlPlaneConfig(
+      validEnv({ REFRESH_TOKEN_TTL_SECONDS: "100", EMAIL_VERIFY_TTL_SECONDS: "100" }),
+    );
+
+    expect(Object.keys(config)).not.toContain("REFRESH_TOKEN_TTL_SECONDS");
+    expect(Object.keys(config)).not.toContain("EMAIL_VERIFY_TTL_SECONDS");
   });
 });

@@ -204,22 +204,21 @@ If the provider fails mid-stream, S1 sends one `data:` chunk with an `error` obj
 
 ## S4 Control Plane API · 1 Identity and workspaces
 
-The Control Plane (TypeScript, NestJS) is the API behind the dashboard and the only public API for people: 94 endpoints in four parts, all under `{api_url}/api/v1`. Part 1 covers sign-in (password and Google), password reset, email verification, profile, workspaces, search, members, invites and notifications (28 endpoints).
+The Control Plane (TypeScript, NestJS) is the API behind the dashboard and the only public API for people: 93 endpoints in four parts, all under `{api_url}/api/v1`. Part 1 covers sign-in (password and Google), password reset, email-first sign-up, profile, workspaces, search, members, invites and notifications (27 endpoints).
 
 Paths below are relative to `/api/v1`; `{ws}` is the workspace ID (`ws_…`). Every row also returns the common errors from Conventions (401, 403, 400, 429, 500).
 
 | Area | Endpoint | Method and path | Success | Error |
 | --- | --- | --- | --- | --- |
-| Auth | Sign up | `POST /auth/signup` | 201 account created, verification email sent (password at least 12 characters) | 409 `VF_CONFLICT` email already registered |
+| Auth | Start sign-up | `POST /auth/signup/start` | 202 an email is on its way (the same answer whether or not the email has an account) | 429 `VF_RATE_LIMITED` (3 per hour per email) |
+| Auth | Complete sign-up | `POST /auth/signup/complete` | 201 account created and signed in: access token + refresh cookie (password at least 12 characters) | 400 `VF_TOKEN_INVALID` expired or used; 409 `VF_CONFLICT` an account was created for this email meanwhile |
 | Auth | Sign in | `POST /auth/login` | 200 access token + refresh cookie | 401 `VF_INVALID_CREDENTIALS` |
 | Auth | Start Google sign-in | `GET /auth/google/start?return_to=…` | 302 to Google, state in a signed cookie | 400 `VF_VALIDATION_FAILED` bad return path |
-| Auth | Google sign-in callback | `GET /auth/google/callback` | 302 to the app, refresh cookie set | 400 `VF_OAUTH_STATE_INVALID` |
+| Auth | Google sign-in callback | `GET /auth/google/callback` | 302 to the app, refresh cookie set | 400 `VF_OAUTH_STATE_INVALID`; 400 `VF_OAUTH_EMAIL_UNVERIFIED` Google has not verified the email (added 8 Dec 2026, spec s4-sign-in Q8) |
 | Auth | Refresh session | `POST /auth/refresh` | 200 new access token | 401 `VF_REFRESH_REUSED` (whole token family revoked) |
 | Auth | Sign out | `POST /auth/logout` | 204 | 401 `VF_UNAUTHENTICATED` |
 | Auth | Forgot password | `POST /auth/password/forgot` | 202 always, reset link valid 30 minutes | 429 `VF_RATE_LIMITED` (3 per hour) |
 | Auth | Reset password | `POST /auth/password/reset` | 200 password changed, other sessions revoked | 400 `VF_TOKEN_INVALID` expired or used |
-| Auth | Verify email | `POST /auth/email/verify` | 200 `email_verified_at` set | 400 `VF_TOKEN_INVALID` |
-| Auth | Resend verification email | `POST /auth/email/resend` | 202 sent | 409 `VF_ALREADY_VERIFIED` |
 | Auth | Get current user | `GET /me` | 200 user + workspaces and roles | 401 `VF_TOKEN_EXPIRED` |
 | Auth | Update my profile | `PATCH /me` | 200 display name changed | 409 `VF_VERSION_CONFLICT` |
 | Workspaces | Create workspace | `POST /workspaces` | 201 workspace, caller is owner | 409 `VF_CONFLICT` slug taken |
@@ -241,7 +240,9 @@ Paths below are relative to `/api/v1`; `{ws}` is the workspace ID (`ws_…`). Ev
 
 Refresh tokens rotate on every use. If an old refresh token is presented again, S4 treats it as stolen and revokes the whole family, which is why the Refresh error example is `VF_REFRESH_REUSED`.
 
-Reset and verification links carry a one-time token; only its hash is stored (`user_action_tokens`). Emails are queued in `email_outbox` and sent by a background worker in S4, so a slow mail provider never slows the API. Unverified users can sign in but cannot create agent keys.
+Sign-up is email first (changed 9 Dec 2026, spec s4-sign-in; replaces Sign up, Verify email and Resend verification email). Start sign-up takes only an email and always answers 202, so it never reveals whether an account exists: a new address gets a one-time link to finish creating the account, an existing one gets a "you already have an account" email. The password is chosen on the page the link opens, and Complete sign-up creates the account already verified. No account ever exists with an unproven email, so nobody can claim someone else's address first, and there is no unverified state to restrict.
+
+Reset and sign-up links carry a one-time token; only its hash is stored (`user_action_tokens` for reset, `signup_requests` for sign-up). The sign-up token travels in the link's fragment (`/signup/complete#token=…`), which browsers never send to a server. Emails are queued in `email_outbox` and sent by a background worker in S4, so a slow mail provider never slows the API.
 
 ## S4 Control Plane API · 2 Agents, keys, upstreams and tools
 
@@ -465,3 +466,4 @@ Every HTTP request and gRPC method has exactly one Success and one Error example
 | 2026-11-18 | Added `daily_budget_micros` to workspace settings and `max_calls_per_minute` to agents; `agent_id` and `tool_name` filters on the live feed; `tool_changed` alert kind documented; no manual alert resolve | Align with module M7 and the S6 alert design |
 | 2026-11-18 | Added the Roles table | Admins manage members; viewers can start exports and integrity checks |
 | 2026-11-19 | LLM proxy: x-vetoflux-session on model calls, streaming behaviour, max\_tokens cap, final usage chunk, OpenAI-style error table (VF\_MODEL\_NOT\_GRANTED, VF\_PROVIDER\_ERROR, VF\_PROVIDER\_TIMEOUT); VF\_CALL\_LIMIT\_REACHED (-32007); grant fields allowed\_models and max\_output\_tokens; agent max\_calls\_per\_day; workspace restore\_llm\_replies; GET model-prices | Make cost caps and streamed PII restore explicit, and give agents without the proxy a real daily limit (Database Design and Module plan section 11) |
+| 2026-12-09 | Email-first sign-up: Start sign-up and Complete sign-up replace Sign up, Verify email and Resend verification email (93 endpoints); `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` removed | An account created before its email is proven could be claimed by whoever registered the address first (spec s4-sign-in §13) |

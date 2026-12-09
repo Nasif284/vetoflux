@@ -558,10 +558,21 @@ describe("foundation e2e", () => {
       expectApiError(denied, { status: 403, code: "VF_FORBIDDEN" });
     });
 
-    it("the public routes are exactly /healthz and /readyz", async () => {
+    it("the public routes are exactly health plus the spec's sign-in routes", async () => {
       const app = await start(builder());
 
-      expect(listPublicRoutes(app)).toEqual(["GET /healthz", "GET /readyz"]);
+      // Security: a new @Public route fails here until it is added on purpose (s4-sign-in §3.6).
+      expect(listPublicRoutes(app)).toEqual([
+        "GET /auth/google/callback",
+        "GET /auth/google/start",
+        "GET /healthz",
+        "GET /readyz",
+        "POST /auth/login",
+        "POST /auth/logout",
+        "POST /auth/refresh",
+        "POST /auth/signup/complete",
+        "POST /auth/signup/start",
+      ]);
     });
 
     it("a @Public route works without a token", async () => {
