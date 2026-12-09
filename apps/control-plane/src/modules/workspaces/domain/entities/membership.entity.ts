@@ -1,7 +1,9 @@
+import { DomainError } from "@vetoflux/errors";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { MembershipId } from "../value-objects/membership-id.value-object.ts";
 import { Role } from "../value-objects/role.value-object.ts";
 import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import type { Invite } from "./invite.entity.ts";
 
 interface MembershipState {
   id: MembershipId;
@@ -17,6 +19,13 @@ interface MembershipState {
 export interface GrantOwnerInput {
   id: MembershipId;
   workspaceId: WorkspaceId;
+  userId: UserId;
+  now: Date;
+}
+
+export interface FromInviteInput {
+  id: MembershipId;
+  invite: Invite;
   userId: UserId;
   now: Date;
 }
@@ -44,6 +53,30 @@ export class Membership {
       userId: input.userId,
       role: Role.create("owner"),
       invitedBy: null,
+      createdAt: copyDate(input.now),
+      updatedAt: copyDate(input.now),
+      version: 1,
+    });
+  }
+
+  // Role, workspace and inviter all come from the invite, never from the request, so a caller
+  // cannot pick their own role.
+  static fromInvite(input: FromInviteInput): Membership {
+    const { invite } = input;
+    const acceptedBy = invite.acceptedBy;
+    // Security: only an invite this same user has just accepted can become a membership.
+    if (acceptedBy === null || !acceptedBy.equals(input.userId)) {
+      throw new DomainError(
+        "VF_INTERNAL",
+        "A membership can only come from an invite accepted by the same user.",
+      );
+    }
+    return new Membership({
+      id: input.id,
+      workspaceId: invite.workspaceId,
+      userId: input.userId,
+      role: invite.role.toRole(),
+      invitedBy: invite.createdBy,
       createdAt: copyDate(input.now),
       updatedAt: copyDate(input.now),
       version: 1,
