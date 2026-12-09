@@ -2,11 +2,13 @@ import type { UserId } from "../../../../src/modules/identity/domain/value-objec
 import type {
   IdentityRepositories,
   IdentityTransaction,
+  SignupRepositories,
 } from "../../../../src/modules/identity/application/ports/services/identity-transaction.port.ts";
 import { InMemoryActionTokenRepository } from "../repositories/in-memory-action-token.repository.ts";
 import { InMemoryEmailOutboxRepository } from "../repositories/in-memory-email-outbox.repository.ts";
 import { InMemoryExternalLoginRepository } from "../repositories/in-memory-external-login.repository.ts";
 import { InMemoryRefreshTokenRepository } from "../repositories/in-memory-refresh-token.repository.ts";
+import { InMemorySignupRequestRepository } from "../repositories/in-memory-signup-request.repository.ts";
 import { InMemoryUserRepository } from "../repositories/in-memory-user.repository.ts";
 import type { InMemoryIdentityStore } from "../repositories/in-memory-identity-store.ts";
 
@@ -23,6 +25,14 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     externalLogins: InMemoryExternalLoginRepository;
   };
 
+  // True while a `work` callback runs, so a test can prove something happened outside any transaction.
+  isOpen = false;
+  // Public, like `repositories`, so a test can make the sign-up repositories fail.
+  readonly signupRepositories: {
+    signupRequests: InMemorySignupRequestRepository;
+    emailOutbox: InMemoryEmailOutboxRepository;
+  };
+
   constructor(store: InMemoryIdentityStore) {
     this.#store = store;
     this.repositories = {
@@ -32,6 +42,10 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
       emailOutbox: new InMemoryEmailOutboxRepository(store),
       externalLogins: new InMemoryExternalLoginRepository(store),
     };
+    this.signupRepositories = {
+      signupRequests: new InMemorySignupRequestRepository(store),
+      emailOutbox: this.repositories.emailOutbox,
+    };
   }
 
   async asUser<T>(
@@ -40,11 +54,27 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
   ): Promise<T> {
     this.usersSeen.push(userId);
     const before = this.#store.snapshot();
+    this.isOpen = true;
     try {
       return await work(this.repositories);
     } catch (error) {
       this.#store.restore(before);
       throw error;
+    } finally {
+      this.isOpen = false;
+    }
+  }
+
+  async asSignup<T>(work: (repositories: SignupRepositories) => Promise<T>): Promise<T> {
+    const before = this.#store.snapshot();
+    this.isOpen = true;
+    try {
+      return await work(this.signupRepositories);
+    } catch (error) {
+      this.#store.restore(before);
+      throw error;
+    } finally {
+      this.isOpen = false;
     }
   }
 }
