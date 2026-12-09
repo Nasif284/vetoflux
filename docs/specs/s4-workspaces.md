@@ -562,9 +562,11 @@ Prerequisites
 Domain (workspaces)
 6. **workspaces: value objects**: `WorkspaceId`, `WorkspaceSlug`, `WorkspaceName`, `TimeZone`,
    `InviteRole`, `InviteId`, `MembershipId`, tests first.
-7. **workspaces: `Workspace` and `Membership` entities**.
+7. **workspaces: `Workspace` and `Membership` entities**. `Membership.fromInvite` and its test
+   (§8 item 14) move to step 9, which brings `Invite`.
 8. **workspaces: `OwnershipRules`** (Q4), a test per cell.
-9. **workspaces: `Invite` entity**, tests first (expiry, single accept, email match, cancel).
+9. **workspaces: `Invite` entity**, tests first (expiry, single accept, email match, cancel),
+   and `Membership.fromInvite`.
 
 Domain (email delivery)
 10. **email-delivery: `EmailTemplate`, `EmailPayload`, `OutboundEmail`, `RetryPolicy`** (Q18, Q20).
