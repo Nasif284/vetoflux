@@ -1,0 +1,23 @@
+# Gitleaks rules: the built-in set, plus known test fixtures that are not secrets.
+# Security: each entry is one exact value, anchored at both ends, so any other value is still
+# reported. No path entries: gitleaks then skips whole files, even with condition = "AND".
+# CI reads this file from the base branch only, so a pull request cannot widen it for itself.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up tokens and a fixed UUID in control-plane tests"
+regexTarget = "secret"
+regexes = [
+  '''^tok-SECRET-abc123XYZ$''',
+  '''^tok-SIGNUP-SECRET-xyz789$''',
+  '''^0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01$''',
+]
+
+[[allowlists]]
+description = "Published AES-GCM test vector key (McGrew and Viega, test case 16)"
+regexTarget = "secret"
+regexes = [
+  '''^feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308$''',
+]
