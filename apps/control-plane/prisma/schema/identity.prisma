@@ -106,3 +106,20 @@ model EmailOutbox {
   @@index([status, createdAt], map: "ix_email_outbox__status__created_at")
   @@map("email_outbox")
 }
+
+// Email-first sign-up: one row per start. Append-only except used_at.
+model SignupRequest {
+  // UUIDv7, made by the application, not the database.
+  id          String    @id @db.Uuid
+  // The address typed at start; it may belong to an existing account.
+  email       String    @db.Citext
+  // SHA-256 of the emailed token. The token itself is never stored.
+  tokenHash   Bytes     @unique(map: "uq_signup_requests__token_hash") @map("token_hash")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz
+  usedAt      DateTime? @map("used_at") @db.Timestamptz
+  requestedIp String?   @map("requested_ip") @db.Inet
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([email, createdAt], map: "ix_signup_requests__email__created_at")
+  @@map("signup_requests")
+}

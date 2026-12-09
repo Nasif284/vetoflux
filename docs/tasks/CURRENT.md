@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 44, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 45, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -112,19 +112,41 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [x] 41. identity: Google links, never takes over; remove `revokeAllForUser` [HRZ*]
 - [x] 42. identity: StartSignUp [HRZ*]
 - [x] 43. identity: CompleteSignUp, additive only (9 Dec: the removals moved to 46) [HRZ*]
-- [ ] 44. prisma: amend the identity migration (`signup_requests`, NOT NULL `email_verified_at`,
-      CHECKs, outbox policy; fold in step 25's migration, E-Q6) [HRZ: migrations]
+- [x] 44. prisma: amend the identity migration, additive only (split 9 Dec, your decision):
+      `signup_requests` with its policies, grants and count function; the two sign-up templates
+      and `signup_email_insert`; step 25's migration folded in (E-Q6) [HRZ: migrations]
 - [ ] 45. identity: Prisma signup-request repository, outbox methods, transaction modes [HRZ*]
 - [ ] 46. identity: controllers `signup/start`, `signup/complete`; remove EmailVerificationController,
       `POST /auth/signup`, SignUpWithPassword, VerifyEmail, ResendVerificationEmail; verified
       `registerWithPassword`; remove `markEmailVerified`/`isEmailVerified` and the Google refusal [HRZ*]
+- [ ] 46b. prisma: amend the identity migration again: `users.email_verified_at` NOT NULL, drop
+      `email_verify` from the purpose and template CHECKs, integration test 14 (moved from 44 on
+      9 Dec: the old sign-up path and its tests write unverified users and `email_verify` rows
+      until 46 removes them) [HRZ: migrations]
 - [ ] 38. errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` (moved after 46 on 9 Dec:
       the guard, resend use case and controller still throw them until then)
 - [ ] 47. identity: module wiring, config, e2e rewrite [HRZ*]
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 44. Step 43 (9 Dec, your decision: additive only): `CompleteSignUp`,
+- Next: step 45. Step 44 (9 Dec): the identity migration now creates `signup_requests` (Prisma
+  model `SignupRequest`), ENABLE + FORCE RLS, policies `own_signup_request` (one `FOR ALL`
+  policy so the doc's single name holds; s4_app has no DELETE grant and inserts are already
+  open), `signup_request_insert`, `definer_lookup`; grants SELECT, INSERT, UPDATE (used_at);
+  `identity_count_signup_requests(citext, timestamptz)`, VOLATILE because it locks. Its
+  advisory-lock key is the LOWER-CASED email (my choice; the spec text says
+  `hashtextextended(email, 0)`), so 'A@x' and 'a@x' wait for each other: please confirm.
+  Outbox CHECK gains the two sign-up templates (keeps `email_verify` until 46b) and policy
+  `signup_email_insert`. Step 25's migration folder is removed (you approved) and its unique
+  index is in the identity migration; down.sql updated. Your local database has the old
+  migration applied, so Prisma will report a changed checksum: recreate it before the next
+  local run. New test `test/integration/migrations/signup-requests-rls.int.test.ts` (27 tests,
+  by test-author). After its first red run against the real migration I fixed two bugs in that
+  new file, no assertion loosened: the IP read uses `host(requested_ip)` (`inet::text` adds
+  `/32`), and the lock test empties the table first (it relied on rows the previous test left).
+  For step 45: Prisma `create` uses RETURNING, which needs the new row visible under
+  `own_signup_request`, so set `app.signup_token_hash` before inserting.
+- Step 43 (9 Dec, your decision: additive only): `CompleteSignUp`,
   `asSignupToken`, `asNewUser`, `SignupRequest.isUsableAt`. The Prisma adapters reject the new
   modes with `VF_INTERNAL` until step 45. `CompleteSignUp` calls `markEmailVerified` after
   `registerWithPassword` until step 46 (TODO). Step 43 also fixed lint in step 42's code (unused
