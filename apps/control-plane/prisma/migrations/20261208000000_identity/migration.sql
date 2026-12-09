@@ -93,14 +93,27 @@ CREATE TABLE "email_outbox" (
     CONSTRAINT "email_outbox_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "signup_requests" (
+    "id" UUID NOT NULL,
+    "email" CITEXT NOT NULL,
+    "token_hash" BYTEA NOT NULL,
+    "expires_at" TIMESTAMPTZ NOT NULL,
+    "used_at" TIMESTAMPTZ,
+    "requested_ip" INET,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "signup_requests_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "uq_users__email" ON "users"("email");
 
 -- CreateIndex
-CREATE INDEX "ix_user_external_logins__user_id" ON "user_external_logins"("user_id");
+CREATE UNIQUE INDEX "uq_user_external_logins__provider__provider_user_id" ON "user_external_logins"("provider", "provider_user_id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "uq_user_external_logins__provider__provider_user_id" ON "user_external_logins"("provider", "provider_user_id");
+CREATE UNIQUE INDEX "uq_user_external_logins__user_id__provider" ON "user_external_logins"("user_id", "provider");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "uq_refresh_tokens__token_hash" ON "refresh_tokens"("token_hash");
@@ -125,6 +138,12 @@ CREATE INDEX "ix_user_action_tokens__user_id__purpose__created_at" ON "user_acti
 
 -- CreateIndex
 CREATE INDEX "ix_email_outbox__status__created_at" ON "email_outbox"("status", "created_at");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "uq_signup_requests__token_hash" ON "signup_requests"("token_hash");
+
+-- CreateIndex
+CREATE INDEX "ix_signup_requests__email__created_at" ON "signup_requests"("email", "created_at");
 
 -- AddForeignKey
 ALTER TABLE "user_external_logins" ADD CONSTRAINT "fk_user_external_logins__user_id" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -161,7 +180,9 @@ ALTER TABLE "user_action_tokens"
 
 ALTER TABLE "email_outbox"
   ADD CONSTRAINT "ck_email_outbox__template"
-    CHECK ("template" IN ('invite', 'password_reset', 'email_verify')),
+    CHECK ("template" IN (
+      'invite', 'password_reset', 'email_verify', 'signup_continue', 'signup_existing_account'
+    )),
   ADD CONSTRAINT "ck_email_outbox__status"
     CHECK ("status" IN ('queued', 'sent', 'failed'));
 
@@ -177,6 +198,8 @@ ALTER TABLE "user_action_tokens" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "user_action_tokens" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "email_outbox" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "email_outbox" FORCE ROW LEVEL SECURITY;
+ALTER TABLE "signup_requests" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "signup_requests" FORCE ROW LEVEL SECURITY;
 
 -- own_identity: s4_app reads and writes only the rows of the user in app.user_id.
 -- Security: current_setting(..., true) is NULL when never set and '' on a pooled connection
@@ -217,6 +240,32 @@ CREATE POLICY "account_email_insert" ON "email_outbox"
     )
   );
 
+-- signup_email_insert: sign-up emails are queued before any user exists, so no app.user_id can
+-- scope them. Only the two sign-up templates and no workspace; the per-email start limit bounds
+-- how many one address can receive.
+CREATE POLICY "signup_email_insert" ON "email_outbox"
+  FOR INSERT TO s4_app
+  WITH CHECK (
+    "workspace_id" IS NULL
+    AND "template" IN ('signup_continue', 'signup_existing_account')
+  );
+
+-- own_signup_request: s4_app sees and updates only the request whose token it holds. The setting
+-- is the hex of the token's SHA-256, set per transaction. Security: as with own_identity, a
+-- missing or '' setting gives NULL, so no setting means no rows, never every pending email.
+-- FOR ALL because one policy cannot name just SELECT and UPDATE; s4_app has no DELETE grant, and
+-- signup_request_insert already allows any insert.
+CREATE POLICY "own_signup_request" ON "signup_requests"
+  FOR ALL TO s4_app
+  USING ("token_hash" = decode(NULLIF(current_setting('app.signup_token_hash', true), ''), 'hex'))
+  WITH CHECK ("token_hash" = decode(NULLIF(current_setting('app.signup_token_hash', true), ''), 'hex'));
+
+-- signup_request_insert: start runs before anyone is known, so there is nothing to scope the
+-- insert to. The column grant below and the per-email count limit what it can do.
+CREATE POLICY "signup_request_insert" ON "signup_requests"
+  FOR INSERT TO s4_app
+  WITH CHECK (true);
+
 -- definer_lookup: the lookup functions below run as their owner, s4_migrator, and FORCE applies
 -- RLS to it too. This read-only policy lets them find a row before the user is known. It gives
 -- s4_app nothing; s4_migrator owns the tables and could turn RLS off anyway.
@@ -227,6 +276,8 @@ CREATE POLICY "definer_lookup" ON "user_external_logins"
 CREATE POLICY "definer_lookup" ON "refresh_tokens"
   FOR SELECT TO s4_migrator USING (true);
 CREATE POLICY "definer_lookup" ON "user_action_tokens"
+  FOR SELECT TO s4_migrator USING (true);
+CREATE POLICY "definer_lookup" ON "signup_requests"
   FOR SELECT TO s4_migrator USING (true);
 
 -- Lookups before the user is known. SECURITY DEFINER runs each with its owner's rights, so it
@@ -271,6 +322,23 @@ AS $$
   WHERE l.provider = p_provider AND l.provider_user_id = p_provider_user_id;
 $$;
 
+-- Counts the sign-up starts for one email since a time, for the per-email rate limit. It first
+-- takes a transaction-scoped advisory lock on the email, so two concurrent starts for one address
+-- run one after the other and cannot both pass the limit. Security: the lock key is lower-cased,
+-- because citext treats 'A@x' and 'a@x' as one address but hashing its text would not.
+-- VOLATILE, not STABLE: taking a lock is a side effect.
+CREATE FUNCTION identity_count_signup_requests(p_email citext, p_since timestamptz)
+  RETURNS integer
+  LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, public
+AS $$
+  SELECT pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(pg_catalog.lower(p_email::text), 0)
+  );
+  SELECT pg_catalog.count(*)::integer FROM public.signup_requests AS r
+  WHERE r.email = p_email AND r.created_at >= p_since;
+$$;
+
 -- Postgres lets every role (PUBLIC) execute a new function. Only s4_app may call these.
 REVOKE ALL ON FUNCTION identity_user_id_by_email(citext) FROM PUBLIC;
 REVOKE ALL ON FUNCTION identity_user_id_by_refresh_token_hash(bytea) FROM PUBLIC;
@@ -280,6 +348,8 @@ GRANT EXECUTE ON FUNCTION identity_user_id_by_email(citext) TO s4_app;
 GRANT EXECUTE ON FUNCTION identity_user_id_by_refresh_token_hash(bytea) TO s4_app;
 GRANT EXECUTE ON FUNCTION identity_user_id_by_action_token_hash(bytea) TO s4_app;
 GRANT EXECUTE ON FUNCTION identity_user_id_by_external_login(text, text) TO s4_app;
+REVOKE ALL ON FUNCTION identity_count_signup_requests(citext, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION identity_count_signup_requests(citext, timestamptz) TO s4_app;
 
 -- Grants for the running service. No DELETE: nothing in sign-in deletes rows (clean-up jobs get
 -- their own grant later). No rights on _prisma_migrations.
@@ -287,3 +357,6 @@ GRANT SELECT, INSERT, UPDATE
   ON "users", "user_external_logins", "refresh_tokens", "user_action_tokens"
   TO s4_app;
 GRANT INSERT ON "email_outbox" TO s4_app;
+-- Append-only except used_at: complete marks a request used and may change nothing else.
+GRANT SELECT, INSERT ON "signup_requests" TO s4_app;
+GRANT UPDATE ("used_at") ON "signup_requests" TO s4_app;
