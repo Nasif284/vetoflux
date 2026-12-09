@@ -8,6 +8,7 @@ import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/valu
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
 import { InMemoryIdempotencyKeyRepository } from "../repositories/in-memory-idempotency-key.repository.ts";
+import { InMemoryMemberProfileRepository } from "../repositories/in-memory-member-profile.repository.ts";
 import { InMemoryMembershipRepository } from "../repositories/in-memory-membership.repository.ts";
 import { InMemoryWorkspaceRepository } from "../repositories/in-memory-workspace.repository.ts";
 import type { InMemoryWorkspacesStore } from "../repositories/in-memory-workspaces-store.ts";
@@ -27,6 +28,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     memberships: InMemoryMembershipRepository;
     configChanges: InMemoryConfigChangeOutboxRepository;
     idempotencyKeys: InMemoryIdempotencyKeyRepository;
+    memberProfiles: InMemoryMemberProfileRepository;
   };
 
   // True while a `work` callback runs, so a test can prove something happened outside any transaction.
@@ -39,6 +41,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
       memberships: new InMemoryMembershipRepository(store),
       configChanges: new InMemoryConfigChangeOutboxRepository(store),
       idempotencyKeys: new InMemoryIdempotencyKeyRepository(store),
+      memberProfiles: new InMemoryMemberProfileRepository(store),
     };
   }
 
@@ -64,7 +67,9 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     return this.#run(work);
   }
 
-  async #run<T>(work: (repositories: NewWorkspaceRepositories) => Promise<T>): Promise<T> {
+  async #run<T>(
+    work: (repositories: NewWorkspaceRepositories & WorkspaceRepositories) => Promise<T>,
+  ): Promise<T> {
     const before = this.#store.snapshot();
     this.isOpen = true;
     try {
