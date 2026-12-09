@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 34 (`IdentityModule`, `index.ts`, config fields); step 33 is skipped (Q2 = A), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 35 (bind identity to the global guards, e2e suite); step 33 is skipped (Q2 = A), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -97,13 +97,29 @@ Inbound adapters
 - [-] 33. `GET /me` [HRZ*]: skipped, Q2 = A (Day 3)
 
 Wiring
-- [ ] 34. `IdentityModule` and `index.ts`, config fields [HRZ*]
+- [x] 34. `IdentityModule` and `index.ts`, config fields [HRZ*]
 - [ ] 35. bind identity use cases to the foundation guards in `app.module.ts`, e2e suite [HRZ]
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 34 (`IdentityModule`). Open for it: drop `REFRESH_TOKEN_TTL_SECONDS` (step 30)?
-  Access-token issuer and audience as constants or settings (step 27)?
+- Next: step 35 (import `IdentityModule` in `app.module.ts`, map `AuthenticateAccessToken` to
+  `REQUEST_AUTHENTICATOR` and `AuthorizeWorkspaceAction` to `WORKSPACE_AUTHORIZER`, e2e suite).
+- Step 34 [HRZ*]: decided 9 Dec (spec §3.7): `REFRESH_TOKEN_TTL_SECONDS` and
+  `EMAIL_VERIFY_TTL_SECONDS` dropped; issuer `vetoflux-control-plane` and audience
+  `vetoflux-dashboard` are constants in `identity.module.ts`; the three keys are standard base64
+  of exactly 32 bytes, accepted only if they re-encode to the same text (`keyBytes`), all bad
+  keys reported in one `ConfigError`; `GOOGLE_REDIRECT_URI` https, or http only on localhost;
+  `ACCESS_TOKEN_TTL_SECONDS` 60–3600 (bounds my choice), default 900. `MembershipRepository` →
+  `NoMembershipsRepository` (always null). One `JoseAccessTokens` instance is both signer and
+  verifier. Verify link path `/verify-email` is a module constant. Module exports
+  `AuthenticateAccessToken` and `AuthorizeWorkspaceAction`; `index.ts` exports the module and
+  the 11 use cases. **Add to `.env.example` and your `.env`**: `ACCESS_TOKEN_SIGNING_KEY`,
+  `OAUTH_STATE_KEY`, `EMAIL_PAYLOAD_KEY` (each `openssl rand -base64 32`, all different),
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`; I can't read env files.
+  Test setup fix (typecheck): the module test's `compile()` took `unknown[]` and cast to `[]`;
+  now typed `ModuleMetadata["imports"]`, assertions unchanged. The Argon2 adapter test timed
+  out once more under load (5015 ms) and passed on the next two runs; still not changed.
+  Possible addition (not done, ask): refuse startup if two of the three keys are equal.
 - Step 32: Q8 callback errors decided 9 Dec (spec §12, e2e 6 reworded): known refusals 302 to
   `{DASHBOARD_ORIGIN}/login?error=<CODE>`; other errors go to the global filter (JSON 500).
   `GoogleAuthController` (`@Public`, `auth/google/start|callback`, Nest `@Redirect()` with a
