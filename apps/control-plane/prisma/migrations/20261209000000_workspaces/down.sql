@@ -7,8 +7,11 @@ DROP FUNCTION IF EXISTS workspaces_member_profiles(uuid);
 DROP FUNCTION IF EXISTS workspaces_invite_emails_since(uuid, timestamptz);
 
 -- email_outbox belongs to the identity migration: take back only what this one added. Invite
--- emails go first, because their workspaces go below.
+-- emails go first, because their workspaces go below. FORCE row-level security would hide every
+-- row from this DELETE (s4_migrator has no delete policy), so it is off around it.
+ALTER TABLE "email_outbox" NO FORCE ROW LEVEL SECURITY;
 DELETE FROM "email_outbox" WHERE "workspace_id" IS NOT NULL;
+ALTER TABLE "email_outbox" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "invite_email_insert" ON "email_outbox";
 DROP POLICY IF EXISTS "definer_lookup" ON "email_outbox";
 ALTER TABLE "email_outbox" DROP CONSTRAINT IF EXISTS "fk_email_outbox__workspace_id";

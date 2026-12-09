@@ -21,6 +21,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
     logins: [
       { name: "s4_migrator", kind: "migrator" },
       { name: "s4_app", kind: "app" },
+      // The email worker's login: CONNECT only, like s4_app; the migrations grant its rights.
+      { name: "s4_system", kind: "app" },
     ],
     migrate: {
       as: "s4_migrator",
