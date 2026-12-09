@@ -13,7 +13,33 @@ export interface NewWorkspaceRepositories {
   idempotencyKeys: IdempotencyKeyRepository;
 }
 
+/** The repositories for reading the caller's own data, bound to one open transaction. */
+export interface UserRepositories {
+  memberships: MembershipRepository;
+}
+
+/** The repositories for one workspace route, bound to one open transaction. */
+export interface WorkspaceRepositories {
+  workspaces: WorkspaceRepository;
+  memberships: MembershipRepository;
+}
+
 export interface WorkspacesTransaction {
+  /**
+   * Runs `work` in one database transaction with only `app.user_id` set, so row-level security
+   * shows the user's own memberships and the workspaces they belong to (lists and `/me`).
+   */
+  asUser<T>(userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T>;
+
+  /**
+   * Runs `work` in one database transaction with `app.user_id` and `app.workspace_id` set. Used
+   * by every `{ws}` route, after the guard has checked the caller's role.
+   */
+  asWorkspace<T>(
+    scope: { workspaceId: WorkspaceId; userId: UserId },
+    work: (repositories: WorkspaceRepositories) => Promise<T>,
+  ): Promise<T>;
+
   /**
    * Runs `work` in one database transaction with `app.user_id` set to `userId` and
    * `app.workspace_id` set to the workspace being created. Commits when `work` resolves; rolls

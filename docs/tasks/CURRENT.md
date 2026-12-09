@@ -32,7 +32,7 @@ Domain (email delivery)
 
 Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 12. workspaces: `CreateWorkspace` + transaction, workspace and config-change outbox ports (Q15)
-- [ ] 13. workspaces: `ListMyWorkspaces` and `GetWorkspace` (Q24)
+- [x] 13. workspaces: `ListMyWorkspaces` and `GetWorkspace` (Q24)
 - [ ] 14. workspaces: `GetCurrentUser` + `UserDirectory` port
 - [ ] 15. workspaces: `AuthorizeWorkspaceAction` denies inactive workspaces (Q14)
 - [ ] 16. workspaces: `ListMembers` + `MemberProfileRepository` port

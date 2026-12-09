@@ -1,4 +1,8 @@
-import type { MembershipRepository } from "../../../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
+import type {
+  MembershipRepository,
+  MyWorkspace,
+  MyWorkspacesPage,
+} from "../../../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
 import type { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
@@ -38,6 +42,27 @@ export class InMemoryMembershipRepository implements MembershipRepository {
       }
     }
     return Promise.resolve(null);
+  }
+
+  // Like the real query: the user's memberships joined to active workspaces, by workspace id.
+  // Lower-case UUIDv7 strings sort in the same order as the uuid column.
+  listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const found: MyWorkspace[] = [];
+    for (const membership of this.#store.memberships.values()) {
+      const workspace = this.#store.workspaces.get(membership.workspaceId.value);
+      if (
+        membership.userId.equals(userId) &&
+        workspace?.isActive() === true &&
+        (page.after === null || workspace.id.value > page.after.value)
+      ) {
+        found.push({ workspace, role: membership.role });
+      }
+    }
+    found.sort((a, b) => (a.workspace.id.value < b.workspace.id.value ? -1 : 1));
+    return Promise.resolve(found.slice(0, page.limit));
   }
 
   add(membership: Membership): Promise<void> {

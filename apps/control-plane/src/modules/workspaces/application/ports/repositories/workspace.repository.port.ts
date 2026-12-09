@@ -1,5 +1,6 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
+import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 
 export interface WorkspaceRepository {
   /**
@@ -7,6 +8,9 @@ export interface WorkspaceRepository {
    * sees every workspace, even those row-level security hides from this caller.
    */
   add(workspace: Workspace): Promise<void>;
+
+  /** The workspace, or null when it does not exist (or row-level security hides it). */
+  findById(id: WorkspaceId): Promise<Workspace | null>;
 
   /** How many workspaces this user has created (for the per-user cap, spec Q11). */
   countCreatedBy(userId: UserId): Promise<number>;

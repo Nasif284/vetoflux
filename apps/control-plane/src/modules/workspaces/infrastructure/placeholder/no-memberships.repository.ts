@@ -9,6 +9,8 @@ export class NoMembershipsRepository implements MembershipRepository {
   // The port's type supplies the (workspaceId, userId) parameters, which this stand-in ignores.
   findRole: MembershipRepository["findRole"] = () => Promise.resolve(null);
 
+  listForUser: MembershipRepository["listForUser"] = () => Promise.resolve([]);
+
   // Security: a stand-in has nowhere to save, so it refuses rather than pretend a write happened.
   add: MembershipRepository["add"] = () =>
     Promise.reject(new DomainError("VF_INTERNAL", "Memberships cannot be saved yet."));

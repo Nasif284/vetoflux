@@ -1,5 +1,7 @@
 import type {
   NewWorkspaceRepositories,
+  UserRepositories,
+  WorkspaceRepositories,
   WorkspacesTransaction,
 } from "../../../../src/modules/workspaces/application/ports/services/workspaces-transaction.port.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
@@ -14,6 +16,10 @@ import type { InMemoryWorkspacesStore } from "../repositories/in-memory-workspac
 export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
   /** `[workspaceId, userId]` given to `asNewWorkspace`, in order. */
   readonly newWorkspacesSeen: [WorkspaceId, UserId][] = [];
+  /** Users given to `asUser`, in order. */
+  readonly usersSeen: UserId[] = [];
+  /** Scopes given to `asWorkspace`, in order. */
+  readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
   readonly #store: InMemoryWorkspacesStore;
   // Public, so a test can make one repository fail (for example `configChanges.failWith`).
   readonly repositories: {
@@ -36,12 +42,29 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     };
   }
 
-  async asNewWorkspace<T>(
+  asUser<T>(userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T> {
+    this.usersSeen.push(userId);
+    return this.#run(work);
+  }
+
+  asWorkspace<T>(
+    scope: { workspaceId: WorkspaceId; userId: UserId },
+    work: (repositories: WorkspaceRepositories) => Promise<T>,
+  ): Promise<T> {
+    this.workspacesSeen.push({ ...scope });
+    return this.#run(work);
+  }
+
+  asNewWorkspace<T>(
     workspaceId: WorkspaceId,
     userId: UserId,
     work: (repositories: NewWorkspaceRepositories) => Promise<T>,
   ): Promise<T> {
     this.newWorkspacesSeen.push([workspaceId, userId]);
+    return this.#run(work);
+  }
+
+  async #run<T>(work: (repositories: NewWorkspaceRepositories) => Promise<T>): Promise<T> {
     const before = this.#store.snapshot();
     this.isOpen = true;
     try {

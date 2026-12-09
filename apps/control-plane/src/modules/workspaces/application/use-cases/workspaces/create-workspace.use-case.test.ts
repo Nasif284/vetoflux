@@ -42,6 +42,14 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
   /** The same use case, with every call on the collaborators written to `log`. */
   function loggedCreateWorkspace(log: string[]): CreateWorkspace {
     const loggedTransaction: WorkspacesTransaction = {
+      asUser: (userId, work) => {
+        log.push("transaction.asUser");
+        return transaction.asUser(userId, work);
+      },
+      asWorkspace: (scope, work) => {
+        log.push("transaction.asWorkspace");
+        return transaction.asWorkspace(scope, work);
+      },
       asNewWorkspace: (workspaceId, userId, work) => {
         log.push("transaction.asNewWorkspace");
         return transaction.asNewWorkspace(
@@ -69,6 +77,8 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
   function failingOnceCreateWorkspace(): CreateWorkspace {
     let failed = false;
     const flakyTransaction: WorkspacesTransaction = {
+      asUser: (userId, work) => transaction.asUser(userId, work),
+      asWorkspace: (scope, work) => transaction.asWorkspace(scope, work),
       asNewWorkspace: (workspaceId, userId, work) =>
         transaction.asNewWorkspace(workspaceId, userId, (repositories) =>
           work({
