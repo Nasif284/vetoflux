@@ -1,6 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import type { WorkspaceRepository } from "../../../../src/modules/workspaces/application/ports/repositories/workspace.repository.port.ts";
 import type { Workspace } from "../../../../src/modules/workspaces/domain/entities/workspace.entity.ts";
+import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
@@ -31,6 +32,13 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     }
     this.#store.workspaces.set(workspace.id.value, workspace);
     return Promise.resolve();
+  }
+
+  findById(id: WorkspaceId): Promise<Workspace | null> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    return Promise.resolve(this.#store.workspaces.get(id.value) ?? null);
   }
 
   countCreatedBy(userId: UserId): Promise<number> {

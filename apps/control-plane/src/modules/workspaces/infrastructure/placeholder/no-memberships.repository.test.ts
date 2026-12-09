@@ -17,6 +17,17 @@ describe("NoMembershipsRepository", () => {
     expect(role).toBeNull();
   });
 
+  it("listForUser resolves an empty list for any user", async () => {
+    const repository = new NoMembershipsRepository();
+
+    const memberships = await repository.listForUser(
+      UserId.create("0192f0c2-7a3e-7c1d-8f00-ba0987654321"),
+      { after: null, limit: 50 },
+    );
+
+    expect(memberships).toEqual([]);
+  });
+
   it("add refuses with VF_INTERNAL instead of pretending to save", async () => {
     const repository = new NoMembershipsRepository();
     const membership = Membership.grantOwner({
