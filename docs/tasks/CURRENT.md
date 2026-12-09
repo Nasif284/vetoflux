@@ -18,7 +18,7 @@ Prerequisites
 - [x] 3. shared: move shared value objects and system adapters [HRZ: identity] (Q2)
 - [x] 4. workspaces: move authorization out of identity [HRZ: identity, app.module.ts,
       app-overrides.ts] (Q1)
-- [ ] 5. identity: `GetUserProfile` [HRZ: identity]
+- [x] 5. identity: `GetUserProfile` [HRZ: identity]
 
 Domain (workspaces)
 - [ ] 6. workspaces: value objects

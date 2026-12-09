@@ -19,6 +19,7 @@ import type { SecretComparer } from "./application/ports/services/secret-compare
 import { AuthenticateAccessToken } from "./application/use-cases/authenticate-access-token.use-case.ts";
 import { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
 import { CompleteSignUp } from "./application/use-cases/complete-sign-up.use-case.ts";
+import { GetUserProfile } from "./application/use-cases/get-user-profile.use-case.ts";
 import { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
 import { RefreshSession } from "./application/use-cases/refresh-session.use-case.ts";
 import { SignInWithPassword } from "./application/use-cases/sign-in-with-password.use-case.ts";
@@ -264,6 +265,12 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
       inject: [ACCESS_TOKENS],
     },
     {
+      provide: GetUserProfile,
+      useFactory: (transaction: IdentityTransaction): GetUserProfile =>
+        new GetUserProfile({ transaction }),
+      inject: [IDENTITY_TRANSACTION],
+    },
+    {
       provide: StartGoogleSignIn,
       useFactory: (
         google: GoogleIdentity,
@@ -314,7 +321,7 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
       inject: [AuthenticateAccessToken],
     },
   ],
-  exports: [AuthenticateAccessToken, IdentityRequestAuthenticator],
+  exports: [AuthenticateAccessToken, GetUserProfile, IdentityRequestAuthenticator],
 })
 export class IdentityModule {
   /** IdentityModule with the given Google instead of the real adapter (tests). */
