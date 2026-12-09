@@ -218,7 +218,7 @@ Value objects (`domain/value-objects/`), immutable, static `create()` throwing `
 | `workspace-id.value-object.ts` | `WorkspaceId` | A lowercase canonical UUID |
 | `workspace-slug.value-object.ts` | `WorkspaceSlug` | `^[a-z0-9-]{3,40}$` (doc CHECK). No trimming or lower-casing: what is stored is what was sent |
 | `workspace-name.value-object.ts` | `WorkspaceName` | Trimmed, 1–100 code points, no control characters (it goes into emails) |
-| `time-zone.value-object.ts` | `TimeZone` | `UTC` or a name in `Intl.supportedValuesOf("timeZone")` (that list leaves `UTC` out on some Node builds, so it is accepted explicitly) |
+| `time-zone.value-object.ts` | `TimeZone` | A zone name `Intl.DateTimeFormat` accepts, stored as sent (lookup ignores case). Raw offsets (`+05:30`) are refused: Postgres reads them with POSIX signs. Decided 9 Dec 2026 at step 6: `Intl.supportedValuesOf("timeZone")` lists old names on Node 22 / ICU 78 (`Asia/Calcutta`, not `Asia/Kolkata`) |
 | `role.value-object.ts` (moved) | `Role` | `owner`, `admin`, `approver`, `viewer` |
 | `workspace-action.value-object.ts` (moved) | `WorkspaceAction` | The eight actions |
 | `invite-role.value-object.ts` | `InviteRole` | `admin`, `approver` or `viewer`; `owner` is refused (uiux: "a stray invite link can never hand over a workspace"). `toRole()` widens it |

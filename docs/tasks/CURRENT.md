@@ -21,7 +21,7 @@ Prerequisites
 - [x] 5. identity: `GetUserProfile` [HRZ: identity]
 
 Domain (workspaces)
-- [ ] 6. workspaces: value objects
+- [x] 6. workspaces: value objects
 - [ ] 7. workspaces: `Workspace` and `Membership` entities
 - [ ] 8. workspaces: `OwnershipRules` (Q4)
 - [ ] 9. workspaces: `Invite` entity
