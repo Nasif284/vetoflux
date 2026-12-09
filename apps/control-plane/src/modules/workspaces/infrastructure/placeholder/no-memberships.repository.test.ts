@@ -51,6 +51,17 @@ describe("NoMembershipsRepository", () => {
     expect(membership).toBeNull();
   });
 
+  it("findByUser resolves null, so nobody is ever found to be a member already", async () => {
+    const repository = new NoMembershipsRepository();
+
+    const membership = await repository.findByUser(
+      WorkspaceId.create("0192f0c2-7a3e-7c1d-8f00-1234567890ab"),
+      UserId.create("0192f0c2-7a3e-7c1d-8f00-0000000000aa"),
+    );
+
+    expect(membership).toBeNull();
+  });
+
   it("countOwners resolves 0, so the last-owner rule refuses every demotion", async () => {
     const repository = new NoMembershipsRepository();
 

@@ -13,6 +13,8 @@ export class NoMembershipsRepository implements MembershipRepository {
 
   findById: MembershipRepository["findById"] = () => Promise.resolve(null);
 
+  findByUser: MembershipRepository["findByUser"] = () => Promise.resolve(null);
+
   // Security: 0, not 1 or more, so the last-owner rule refuses any demotion or removal.
   countOwners: MembershipRepository["countOwners"] = () => Promise.resolve(0);
 

@@ -1,10 +1,12 @@
 import type {
+  InviteTokenRepositories,
   NewWorkspaceRepositories,
   UserRepositories,
   WorkspaceRepositories,
   WorkspacesTransaction,
 } from "../../../../src/modules/workspaces/application/ports/services/workspaces-transaction.port.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
 import { InMemoryIdempotencyKeyRepository } from "../repositories/in-memory-idempotency-key.repository.ts";
@@ -21,6 +23,8 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
   readonly newWorkspacesSeen: [WorkspaceId, UserId][] = [];
   /** Users given to `asUser`, in order. */
   readonly usersSeen: UserId[] = [];
+  /** `[userId, tokenHash]` given to `asInviteToken`, in order. */
+  readonly inviteTokensSeen: [UserId, TokenHash][] = [];
   /** Scopes given to `asWorkspace`, in order. */
   readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
   readonly #store: InMemoryWorkspacesStore;
@@ -74,8 +78,19 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     return this.#run(work);
   }
 
+  asInviteToken<T>(
+    userId: UserId,
+    tokenHash: TokenHash,
+    work: (repositories: InviteTokenRepositories) => Promise<T>,
+  ): Promise<T> {
+    this.inviteTokensSeen.push([userId, tokenHash]);
+    return this.#run(work);
+  }
+
   async #run<T>(
-    work: (repositories: NewWorkspaceRepositories & WorkspaceRepositories) => Promise<T>,
+    work: (
+      repositories: NewWorkspaceRepositories & WorkspaceRepositories & InviteTokenRepositories,
+    ) => Promise<T>,
   ): Promise<T> {
     const before = this.#store.snapshot();
     this.isOpen = true;

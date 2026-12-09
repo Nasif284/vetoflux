@@ -1,3 +1,4 @@
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { ConfigChangeOutboxRepository } from "../repositories/config-change-outbox.repository.port.ts";
@@ -19,6 +20,14 @@ export interface NewWorkspaceRepositories {
 /** The repositories for reading the caller's own data, bound to one open transaction. */
 export interface UserRepositories {
   memberships: MembershipRepository;
+}
+
+/** The repositories for accepting one invite, bound to one open transaction. */
+export interface InviteTokenRepositories {
+  invites: InviteRepository;
+  workspaces: WorkspaceRepository;
+  memberships: MembershipRepository;
+  configChanges: ConfigChangeOutboxRepository;
 }
 
 /** The repositories for one workspace route, bound to one open transaction. */
@@ -57,5 +66,17 @@ export interface WorkspacesTransaction {
     workspaceId: WorkspaceId,
     userId: UserId,
     work: (repositories: NewWorkspaceRepositories) => Promise<T>,
+  ): Promise<T>;
+
+  /**
+   * Runs `work` in one database transaction with `app.user_id` and `app.invite_token_hash` set,
+   * so row-level security shows only the invite with that token hash, and lets the caller join
+   * its workspace only as that invite allows (spec Q8). Used to accept an invite: the caller is
+   * not yet a member, so `asWorkspace` would show nothing.
+   */
+  asInviteToken<T>(
+    userId: UserId,
+    tokenHash: TokenHash,
+    work: (repositories: InviteTokenRepositories) => Promise<T>,
   ): Promise<T>;
 }

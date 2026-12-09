@@ -1,11 +1,12 @@
 import { DomainError } from "@vetoflux/errors";
+import { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type {
   InviteRepository,
   InvitesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/invite.repository.port.ts";
-import type { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type { InviteId } from "../../../../src/modules/workspaces/domain/value-objects/invite-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
@@ -50,6 +51,34 @@ export class InMemoryInviteRepository implements InviteRepository {
     return Promise.resolve(invite !== undefined && invite.workspaceId.equals(workspaceId) ? invite : null);
   }
 
+  // Returns a copy, like a row read from the database: accepting it does not change the store
+  // until `save`, so a rollback undoes the accept.
+  findByHashForUpdate(tokenHash: TokenHash): Promise<Invite | null> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const wanted = tokenHash.toBytes();
+    for (const invite of this.#store.invites.values()) {
+      const stored = invite.tokenHash.toBytes();
+      if (stored.length === wanted.length && stored.every((byte, index) => byte === wanted[index])) {
+        return Promise.resolve(copyOf(invite));
+      }
+    }
+    return Promise.resolve(null);
+  }
+
+  // Stores a fresh entry, because the store's rollback copies maps, not entries.
+  save(invite: Invite): Promise<void> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    if (!this.#store.invites.has(invite.id.value)) {
+      return Promise.reject(new Error(`No invite ${invite.id.value}`));
+    }
+    this.#store.invites.set(invite.id.value, copyOf(invite));
+    return Promise.resolve();
+  }
+
   // Lower-case UUIDv7 strings sort in the same order as the uuid column.
   listOpen(workspaceId: WorkspaceId, page: InvitesPage): Promise<Invite[]> {
     if (this.#failure !== null) {
@@ -81,4 +110,19 @@ export class InMemoryInviteRepository implements InviteRepository {
     }
     return null;
   }
+}
+
+function copyOf(invite: Invite): Invite {
+  return Invite.restore({
+    id: invite.id,
+    workspaceId: invite.workspaceId,
+    email: invite.email,
+    role: invite.role,
+    tokenHash: invite.tokenHash,
+    createdBy: invite.createdBy,
+    createdAt: invite.createdAt,
+    expiresAt: invite.expiresAt,
+    acceptedAt: invite.acceptedAt,
+    acceptedBy: invite.acceptedBy,
+  });
 }

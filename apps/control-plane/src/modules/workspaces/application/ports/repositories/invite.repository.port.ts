@@ -1,3 +1,4 @@
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import type { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
@@ -29,6 +30,16 @@ export interface InviteRepository {
    * or null when there is none. The lock stops a cancel and an accept of one invite racing.
    */
   findByIdForUpdate(workspaceId: WorkspaceId, inviteId: InviteId): Promise<Invite | null>;
+
+  /**
+   * The invite with this token hash, locked (`FOR UPDATE`) until the transaction ends, or null
+   * when there is none. Accepted invites are returned too, so a second accept is refused by the
+   * entity. Runs only in `asInviteToken`, where row-level security shows that one invite.
+   */
+  findByHashForUpdate(tokenHash: TokenHash): Promise<Invite | null>;
+
+  /** Saves `acceptedAt` and `acceptedBy`; nothing else of an invite ever changes. */
+  save(invite: Invite): Promise<void>;
 
   /**
    * The workspace's invites that have not been accepted, expired ones included, ordered by id

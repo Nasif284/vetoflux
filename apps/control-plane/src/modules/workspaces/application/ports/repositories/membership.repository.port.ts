@@ -36,6 +36,9 @@ export interface MembershipRepository {
   /** The membership with this id in this workspace, or null when there is none. */
   findById(workspaceId: WorkspaceId, membershipId: MembershipId): Promise<Membership | null>;
 
+  /** The user's membership in the workspace, or null when the user is not a member. */
+  findByUser(workspaceId: WorkspaceId, userId: UserId): Promise<Membership | null>;
+
   /** How many owners the workspace has. Read under the workspace row lock (`lockById`). */
   countOwners(workspaceId: WorkspaceId): Promise<number>;
 
