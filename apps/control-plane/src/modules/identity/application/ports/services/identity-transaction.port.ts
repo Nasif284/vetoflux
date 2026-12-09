@@ -1,3 +1,4 @@
+import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
 import type { ActionTokenRepository } from "../repositories/action-token.repository.port.ts";
 import type { EmailOutboxRepository } from "../repositories/email-outbox.repository.port.ts";
@@ -24,6 +25,16 @@ export interface SignupRepositories {
   emailOutbox: EmailOutboxRepository;
 }
 
+/** The repositories for checking one sign-up link, bound to one open transaction. */
+export interface SignupTokenRepositories {
+  signupRequests: SignupRequestRepository;
+}
+
+/** Everything `asUser` gives, plus the sign-up request that is creating the user. */
+export interface NewUserRepositories extends IdentityRepositories {
+  signupRequests: SignupRequestRepository;
+}
+
 export interface IdentityTransaction {
   /**
    * Runs `work` in one database transaction with `app.user_id` set to `userId`.
@@ -36,4 +47,24 @@ export interface IdentityTransaction {
    * rolls back and rethrows when it rejects.
    */
   asSignup<T>(work: (repositories: SignupRepositories) => Promise<T>): Promise<T>;
+
+  /**
+   * Runs `work` in one database transaction that can see only the sign-up request with this
+   * token hash. Commits when `work` resolves; rolls back and rethrows when it rejects.
+   */
+  asSignupToken<T>(
+    tokenHash: TokenHash,
+    work: (repositories: SignupTokenRepositories) => Promise<T>,
+  ): Promise<T>;
+
+  /**
+   * Runs `work` in one database transaction with `app.user_id` set to `userId` (the user being
+   * created) and access to the sign-up request with this token hash. Commits when `work`
+   * resolves; rolls back and rethrows when it rejects.
+   */
+  asNewUser<T>(
+    userId: UserId,
+    tokenHash: TokenHash,
+    work: (repositories: NewUserRepositories) => Promise<T>,
+  ): Promise<T>;
 }

@@ -45,6 +45,10 @@ function setup() {
   function loggedStartSignUp(log: string[]): StartSignUp {
     const loggedTransaction: IdentityTransaction = {
       asUser: () => Promise.reject(new Error("StartSignUp must not open a user transaction")),
+      asSignupToken: () =>
+        Promise.reject(new Error("StartSignUp must not open a sign-up token transaction")),
+      asNewUser: () =>
+        Promise.reject(new Error("StartSignUp must not open a new-user transaction")),
       asSignup: (work) => {
         log.push("transaction.asSignup");
         return transaction.asSignup((repositories: SignupRepositories) =>
@@ -157,9 +161,10 @@ describe("StartSignUp", () => {
     const { store, startSignUp, seedUser } = setup();
     const user = seedUser();
 
-    const result = await startSignUp.execute({ email: "ADA@example.com", ip: IP });
+    await expect(
+      startSignUp.execute({ email: "ADA@example.com", ip: IP }),
+    ).resolves.toBeUndefined();
 
-    expect(result).toBeUndefined();
     expect(store.signupEmails).toHaveLength(0);
     expect(store.existingAccountEmails).toHaveLength(1);
     expect(store.existingAccountEmails[0]?.toEmail.value).toBe("ADA@example.com");

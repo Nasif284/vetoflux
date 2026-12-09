@@ -665,10 +665,9 @@ Email-first sign-up (approved 9 Dec 2026)
 42. **identity: StartSignUp** [HRZ*]. Ports `SignupRequestRepository`, outbox methods,
     `IdentityTransaction.asSignup`; failing tests first.
 43. **identity: CompleteSignUp** [HRZ*]. `asSignupToken`, `asNewUser`; failing tests first.
-    Remove `SignUpWithPassword`, `VerifyEmail`, `ResendVerificationEmail`. From step 39:
-    `User.registerWithPassword` creates a verified user; remove `markEmailVerified` and
-    `isEmailVerified` (test setups that verified a user drop the call), and step 41's refusal of
-    an unverified account in `CompleteGoogleSignIn` with its test.
+    Additive only (decided 9 Dec 2026): the old use cases still serve live routes and the e2e
+    suite until step 46, so every removal moves there. Until then `CompleteSignUp` calls
+    `registerWithPassword` and then `markEmailVerified`.
 44. **prisma: amend the identity migration** [HRZ: migrations]:
     - add `signup_requests` with its policies, column grant and definer function;
     - make `users.email_verified_at` NOT NULL;
@@ -681,11 +680,17 @@ Email-first sign-up (approved 9 Dec 2026)
     39: `ActionTokenPurpose` becomes `password_reset` only (the migration CHECK changed at 44,
     and the outbox adapter's `email_verify` template goes here).
 46. **identity: controllers** [HRZ*]. `signup/start`, `signup/complete`, per-route `@Public()`, the
-    new DTOs; remove `EmailVerificationController`.
+    new DTOs; remove `EmailVerificationController` and `POST /auth/signup`. Moved here from step 43
+    (decided 9 Dec 2026): remove `SignUpWithPassword`, `VerifyEmail`, `ResendVerificationEmail`
+    and their wiring; `User.registerWithPassword` creates a verified user; remove
+    `markEmailVerified` and `isEmailVerified` (test setups that verified a user drop the call,
+    and so does `CompleteSignUp`), and step 41's refusal of an unverified account in
+    `CompleteGoogleSignIn` with its test. The e2e tests that go through the old signup and verify
+    routes go with them; step 47 rewrites the suite.
 38. **errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED`**, with the catalog tests.
     Runs after step 46 (decided 9 Dec 2026): `ErrorCode` is generated from the catalog, so the
-    codes can go only once the guard check (step 40), the resend use case (step 43) and the
-    controller (step 46) that throw them are gone; earlier, control-plane would fail typecheck.
+    codes can go only once the guard check (step 40), the resend use case and the
+    controller (both step 46) that throw them are gone; earlier, control-plane would fail typecheck.
 47. **identity: module wiring, config and e2e** [HRZ*] [HRZ: app.module.ts if touched]. Rewrite
     the e2e suite for the new flow; update the foundation's pinned public-route list.
 48. Not a commit: `/review`, `/ship-check`, CURRENT.md, one PR (E-Q5).
