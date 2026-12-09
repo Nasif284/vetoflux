@@ -1,7 +1,10 @@
 import { seal } from "@vetoflux/crypto";
+import { DomainError } from "@vetoflux/errors";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   EmailOutboxRepository,
+  ExistingAccountEmail,
+  SignupEmail,
   VerificationEmail,
 } from "../../../application/ports/repositories/email-outbox.repository.port.ts";
 
@@ -31,6 +34,17 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
     this.#tx = tx;
     this.#payloadKey = settings.payloadKey;
     this.#newId = settings.newId;
+  }
+
+  // TODO(docs/specs/s4-sign-in.md step 45): store the row once the migration allows the template.
+  // Security: until then it fails closed, so no sign-up email is ever reported as queued.
+  enqueueSignupEmail(_email: SignupEmail): Promise<void> {
+    return Promise.reject(new DomainError("VF_INTERNAL", "Sign-up emails are not available yet."));
+  }
+
+  // TODO(docs/specs/s4-sign-in.md step 45): store the row once the migration allows the template.
+  enqueueExistingAccountEmail(_email: ExistingAccountEmail): Promise<void> {
+    return Promise.reject(new DomainError("VF_INTERNAL", "Sign-up emails are not available yet."));
   }
 
   async enqueueVerificationEmail(email: VerificationEmail): Promise<void> {

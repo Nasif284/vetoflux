@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 42, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 43, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -110,7 +110,7 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [x] 40. shared + identity: remove the verification gate and the `email_verified` claim
       [HRZ: shared/interface/http]
 - [x] 41. identity: Google links, never takes over; remove `revokeAllForUser` [HRZ*]
-- [ ] 42. identity: StartSignUp [HRZ*]
+- [x] 42. identity: StartSignUp [HRZ*]
 - [ ] 43. identity: CompleteSignUp; remove SignUpWithPassword, VerifyEmail, ResendVerificationEmail [HRZ*]
 - [ ] 44. prisma: amend the identity migration (`signup_requests`, NOT NULL `email_verified_at`,
       CHECKs, outbox policy; fold in step 25's migration, E-Q6) [HRZ: migrations]
@@ -122,7 +122,12 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 42. Step 41 (9 Dec): Google links a verified account and REFUSES an unverified
+- Next: step 43. Step 42 (9 Dec): `StartSignUp`, the `SignupRequestRepository` port, the two
+  outbox methods and `IdentityTransaction.asSignup`. Until step 45 the Prisma adapters reject
+  `asSignup`, `enqueueSignupEmail` and `enqueueExistingAccountEmail` with `VF_INTERNAL` (fail
+  closed; no controller calls them yet); TODOs mark them. Test helper
+  `test/fakes/shared/services/call-recorder.ts` logs calls for the same-calls test.
+- Step 41 (9 Dec): Google links a verified account and REFUSES an unverified
   one with VF_UNAUTHENTICATED until step 43 (your decision: fail closed while password sign-up
   can still create unverified accounts). Step 43 removes that check and its test (TODO in
   `complete-google-sign-in.use-case.ts`). `argon2-password-hasher.test.ts` can time out at
