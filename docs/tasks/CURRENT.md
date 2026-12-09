@@ -14,7 +14,7 @@ Q26 brings `Idempotency-Key` into steps 12, 19, 25, 28, 35, 37, 43; spec §3.9 n
 Prerequisites
 - [x] 1. docs: settle the plan docs (after the open questions are answered): db doc, api.md,
       uiux.md, conventions.md §3.3 if Q2 = B
-- [ ] 2. errors: `VF_LAST_OWNER` (409) and `VF_INVITE_EXPIRED` (410)
+- [x] 2. errors: `VF_LAST_OWNER` (409) and `VF_INVITE_EXPIRED` (410)
 - [ ] 3. shared: move shared value objects and system adapters [HRZ: identity] (Q2)
 - [ ] 4. workspaces: move authorization out of identity [HRZ: identity, app.module.ts,
       app-overrides.ts] (Q1)
