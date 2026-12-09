@@ -1,5 +1,6 @@
 import { open } from "@vetoflux/crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { openEmailPayload } from "../../../../src/shared/infrastructure/email/email-payload-codec.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
 import { PrismaEmailOutboxRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-email-outbox.repository.ts";
@@ -141,6 +142,42 @@ describe("PrismaEmailOutboxRepository", () => {
     await rejectionOf(() => enqueueSignup(() => ROW_ID, new Uint8Array(16).fill(7)));
 
     expect(await readOutbox(admin)).toEqual([]);
+  });
+
+  it("payload codec: identity's rows still open after the move to the shared codec", async () => {
+    const SIGNUP_ROW_ID = "0190a1b2-0000-7000-8000-0000000c0001";
+    const EXISTING_ROW_ID = "0190a1b2-0000-7000-8000-0000000c0002";
+    const ids = [SIGNUP_ROW_ID, EXISTING_ROW_ID];
+    let next = 0;
+    const newId = (): string => {
+      const id = ids[next];
+      next += 1;
+      if (id === undefined) {
+        throw new Error("test setup: more ids requested than prepared");
+      }
+      return id;
+    };
+    const loginUrl = "https://app.example.com/login";
+
+    await app.$transaction(async (tx) => {
+      const repository = new PrismaEmailOutboxRepository(tx, { payloadKey: PAYLOAD_KEY, newId });
+      await repository.enqueueSignupEmail({ toEmail: EmailAddress.create(EMAIL_A), signupUrl: LINK });
+      await repository.enqueueExistingAccountEmail({
+        toEmail: EmailAddress.create(EMAIL_B),
+        loginUrl,
+      });
+    });
+
+    const rows = await readOutbox(admin);
+    expect(rows).toHaveLength(2);
+    const opened = new Map(
+      rows.map((row) => [
+        row.template,
+        openEmailPayload(PAYLOAD_KEY, { rowId: row.id, template: row.template }, row.payloadEnc),
+      ]),
+    );
+    expect(opened.get("signup_continue")).toEqual({ signup_url: LINK });
+    expect(opened.get("signup_existing_account")).toEqual({ login_url: loginUrl });
   });
 
   describe("sign-up emails (asSignup, no app.user_id)", () => {

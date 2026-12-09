@@ -1,4 +1,4 @@
-import { seal } from "@vetoflux/crypto";
+import { sealEmailPayload } from "../../../../../shared/infrastructure/email/email-payload-codec.ts";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   EmailOutboxRepository,
@@ -20,7 +20,8 @@ export interface EmailOutboxSettings {
 
 /**
  * Queues account emails in the caller's transaction. The payload, which may hold a one-time
- * link, is stored only encrypted: `payload_enc` = 12-byte nonce || ciphertext with its tag.
+ * link, is stored only encrypted, through the shared email payload codec, bound to its row id
+ * and template.
  */
 export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
   readonly #tx: TransactionClient;
@@ -52,14 +53,7 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
     payload: Record<string, string>,
   ): Promise<void> {
     const id = this.#newId();
-    const plaintext = new TextEncoder().encode(JSON.stringify(payload));
-    // Security: the associated data binds the ciphertext to this row and template, so a payload
-    // copied into another row, or read as another template, does not decrypt.
-    const associatedData = new TextEncoder().encode(`${id}|${template}`);
-    const sealed = seal(this.#payloadKey, plaintext, associatedData);
-    const payloadEnc = new Uint8Array(sealed.nonce.length + sealed.ciphertext.length);
-    payloadEnc.set(sealed.nonce, 0);
-    payloadEnc.set(sealed.ciphertext, sealed.nonce.length);
+    const payloadEnc = sealEmailPayload(this.#payloadKey, { rowId: id, template }, payload);
 
     // createMany, not create: create reads the row back (INSERT … RETURNING), and s4_app has no
     // SELECT on the outbox, so it can never read a queued link.
