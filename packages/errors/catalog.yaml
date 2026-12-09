@@ -52,10 +52,6 @@ codes:
   - code: VF_FORBIDDEN
     http_status: 403
     description: The caller's role does not allow this action
-  - code: VF_EMAIL_NOT_VERIFIED
-    http_status: 403
-    retryable: false
-    description: The email address is not verified yet; only verification routes are open (s4-sign-in §3.10)
   - code: VF_UPSTREAM_NOT_GRANTED
     http_status: 403
     description: The agent has no grant for this upstream
@@ -68,10 +64,6 @@ codes:
   - code: VF_CONFLICT
     http_status: 409
     description: The current state conflicts with the request
-  - code: VF_ALREADY_VERIFIED
-    http_status: 409
-    retryable: false
-    description: The email address is already verified
   - code: VF_IN_USE
     http_status: 409
     description: The object is in use and cannot be changed or removed

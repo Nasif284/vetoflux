@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 38, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 47, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -127,13 +127,21 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
       NOT NULL, drop `email_verify` from the purpose and template CHECKs, integration test 14;
       with them the domain twins: `ActionTokenPurpose` = `password_reset` only (moved from 46 on
       9 Dec) and `User.emailVerifiedAt` typed `Date` (Prisma model non-null) [HRZ: migrations]
-- [ ] 38. errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` (moved after 46 on 9 Dec:
+- [x] 38. errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` (moved after 46 on 9 Dec:
       the guard, resend use case and controller still throw them until then)
 - [ ] 47. identity: module wiring, config, e2e rewrite [HRZ*]
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 38. Step 46b (9 Dec): the identity migration (amended in place again) has
+- Next: step 47. Step 38 (9 Dec): `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` are gone
+  from `catalog.yaml`; catalog test (by test-author) now asserts their absence, and the old
+  test of `VF_EMAIL_NOT_VERIFIED` and the 409 entry of `VF_ALREADY_VERIFIED` are removed.
+  Nothing else used them. **Correction to step 46b:** its commit did not pass lint; I had said
+  lint passed, but turbo stopped at the test failure and lint never ran. Two "always true"
+  purpose comparisons (`ActionToken.consume` and the in-memory fake) once only one purpose
+  existed. Fixed by `ActionTokenPurpose.equals` (compares as plain strings, with a unit test),
+  amended into the 46b commit (not pushed).
+- Step 46b (9 Dec): the identity migration (amended in place again) has
   `users.email_verified_at` NOT NULL, purpose CHECK `('password_reset')`, template CHECK
   without `email_verify`; Prisma `User.emailVerifiedAt` is non-null. Domain:
   `ActionTokenPurpose` = `password_reset` only, lifetimes `{ password_reset: 30 }`,
