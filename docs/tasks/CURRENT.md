@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 31 (email verification controller), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 32 (Google controller and state cookie), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -92,7 +92,7 @@ Outbound adapters
 
 Inbound adapters
 - [x] 30. auth controller [HRZ*] (Q6, Q14)
-- [ ] 31. email verification controller [HRZ*]
+- [x] 31. email verification controller [HRZ*]
 - [ ] 32. Google controller and state cookie [HRZ*]
 - [ ] 33. `GET /me` [HRZ*] (only if Q2 = B)
 
@@ -102,7 +102,20 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 31 (email verification controller).
+- Next: step 32 (Google controller; Q8 callback error format first: JSON 400 or a 302 to
+  `/login?error=…`).
+- Step 31: `EmailVerificationController` at `auth/email`, no class-level `@Public` (each route opts
+  out, so a later route is closed by default). `POST verify` is `@Public`, 200
+  `{ email_verified_at }`, sets no cookie and returns no token. `POST resend` is
+  `@AllowUnverified`, reads `@CurrentPrincipal()` and `request.ip`, 202 with an empty body.
+  The controller test uses the real `AuthenticationGuard` with `FakeRequestAuthenticator`.
+  No Retry-After on the 429 yet (still open from step 16). Test setup fix (lint
+  `unbound-method`): the metadata tests read the handlers through `Reflect.get`; assertions
+  unchanged. The Argon2 adapter test once ran past Vitest's 5 s timeout under load (5047 ms);
+  it passed alone (858 ms) and on the full rerun. Not changed; tell me if you want a longer
+  timeout on it.
+  Test-author note: the `bash-guard.sh` hook blocked writing a test file through a heredoc
+  ("Blocked: reading secrets"); the Write tool worked. The pattern may be too broad.
 - Step 30: Q6 and Q14 decided 8 Dec as recommended (spec §12). `AuthController` (`@Public`,
   `auth/signup|login|refresh|logout`) injects the four use cases by class and `AUTH_HTTP_OPTIONS`
   (`{ dashboardOrigin, clock }`, a Symbol in the controller file, since the module file imports
