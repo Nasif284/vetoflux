@@ -27,6 +27,7 @@ export class ActionTokenPurpose {
   equals(other: ActionTokenPurpose): boolean {
     // Compared as plain strings: with one purpose today the literal types always match, but the
     // check must still hold once password reset gets a sibling purpose.
+    // TODO(docs/specs/s4-sign-in.md Q20): with a second purpose, restore the wrong-purpose tests.
     const mine: string = this.value;
     return mine === other.value;
   }

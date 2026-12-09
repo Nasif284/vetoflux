@@ -3,11 +3,11 @@ export interface UserResponse {
   id: string;
   email: string;
   display_name: string;
-  // ISO 8601 UTC, or null while the email is not verified.
+  // ISO 8601 UTC.
   email_verified_at: string;
 }
 
-// Signup, login and refresh. The refresh token travels only in the cookie, never here.
+// Sign-up complete, login and refresh. The refresh token travels only in the cookie, never here.
 export interface SessionResponse {
   user: UserResponse;
   access_token: string;

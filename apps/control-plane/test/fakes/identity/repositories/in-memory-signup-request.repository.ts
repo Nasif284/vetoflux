@@ -20,9 +20,15 @@ function copyOf(request: SignupRequest): SignupRequest {
 
 export class InMemorySignupRequestRepository implements SignupRequestRepository {
   readonly #store: InMemoryIdentityStore;
+  readonly #visibleHash: TokenHash | null;
 
-  constructor(store: InMemoryIdentityStore) {
+  /**
+   * With `visibleHash`, the repository sees only the request with that hash, like the database
+   * after `app.signup_token_hash` is set. Without it, it sees every request.
+   */
+  constructor(store: InMemoryIdentityStore, visibleHash: TokenHash | null = null) {
     this.#store = store;
+    this.#visibleHash = visibleHash;
   }
 
   add(request: SignupRequest): Promise<void> {
@@ -41,9 +47,11 @@ export class InMemorySignupRequestRepository implements SignupRequestRepository 
     return Promise.resolve(this.#find(hash));
   }
 
-  // No row locks in memory; tests run one request at a time.
+  // No row locks in memory; tests run one request at a time. Like the database, it sees only
+  // unused requests: the UPDATE policy hides a used row from FOR UPDATE.
   findByHashForUpdate(hash: TokenHash): Promise<SignupRequest | null> {
-    return Promise.resolve(this.#find(hash));
+    const found = this.#find(hash);
+    return Promise.resolve(found === null || found.usedAt !== null ? null : found);
   }
 
   save(request: SignupRequest): Promise<void> {
@@ -62,6 +70,9 @@ export class InMemorySignupRequestRepository implements SignupRequestRepository 
   }
 
   #find(hash: TokenHash): SignupRequest | null {
+    if (this.#visibleHash !== null && !sameBytes(this.#visibleHash.toBytes(), hash.toBytes())) {
+      return null;
+    }
     const found = [...this.#store.signupRequests.values()].find((stored) =>
       sameBytes(stored.tokenHash.toBytes(), hash.toBytes()),
     );

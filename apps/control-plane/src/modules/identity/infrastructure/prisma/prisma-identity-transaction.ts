@@ -16,6 +16,7 @@ import type { UserId } from "../../domain/value-objects/user-id.value-object.ts"
 import { PrismaActionTokenRepository } from "./repositories/prisma-action-token.repository.ts";
 import { PrismaEmailOutboxRepository } from "./repositories/prisma-email-outbox.repository.ts";
 import { PrismaExternalLoginRepository } from "./repositories/prisma-external-login.repository.ts";
+import { PrismaIdentityLookupRepository } from "./repositories/prisma-identity-lookup.repository.ts";
 import { PrismaRefreshTokenRepository } from "./repositories/prisma-refresh-token.repository.ts";
 import { PrismaSignupRequestRepository } from "./repositories/prisma-signup-request.repository.ts";
 import { PrismaUserRepository } from "./repositories/prisma-user.repository.ts";
@@ -52,6 +53,7 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
       work({
         signupRequests: new PrismaSignupRequestRepository(tx),
         emailOutbox: this.#emailOutbox(tx),
+        lookups: new PrismaIdentityLookupRepository(tx),
       }),
     );
   }
@@ -62,7 +64,10 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
   ): Promise<T> {
     return this.#prisma.$transaction(async (tx) => {
       await setSignupTokenHash(tx, tokenHash.toBytes());
-      return work({ signupRequests: new PrismaSignupRequestRepository(tx) });
+      return work({
+        signupRequests: new PrismaSignupRequestRepository(tx),
+        lookups: new PrismaIdentityLookupRepository(tx),
+      });
     });
   }
 
@@ -76,6 +81,7 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
       return work({
         ...this.#userRepositories(tx),
         signupRequests: new PrismaSignupRequestRepository(tx),
+        lookups: new PrismaIdentityLookupRepository(tx),
       });
     });
   }

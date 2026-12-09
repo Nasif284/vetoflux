@@ -131,10 +131,37 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
       the guard, resend use case and controller still throw them until then)
 - [x] 47. identity: module wiring, config, e2e rewrite [HRZ*] (wiring and the helper swap landed
       in 46; nothing left in config; 47 adds e2e 12 and 13)
-- [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
+- [x] 47a. identity: fixes from the scoped review of b1d2d03..HEAD (9 Dec; your choice: items
+      1–5 and 8, and 6 as "restrict EmailAddress") [HRZ: migrations, identity, startup check]
+- [ ] 48. /ship-check, one PR (Q21 settled by E-Q5); spec text update (review item 9) first if
+      you want it
 
 Notes for the next session:
-- Next: step 48 (/review and /ship-check; you run them). Step 47 (9 Dec): new e2e tests (by
+- Next: step 48. Step 47a (9 Dec), the review fixes:
+  1 (high) pool starvation: the three sign-up bags carry `lookups`, a
+  `PrismaIdentityLookupRepository` on the transaction's own client; StartSignUp and
+  CompleteSignUp lost their pool-level lookup dependency. Regression test: 5 concurrent starts
+  on a pool of 2 all succeed (it failed with the old wiring, checked by test-author).
+  2 (medium) all five SECURITY DEFINER functions: `search_path = pg_catalog, public, pg_temp`,
+  cast `p_email::pg_catalog.text`; `checkDatabaseRole` refuses a login with TEMP on the database
+  (infra must REVOKE TEMP from PUBLIC on every service database; the docker init already
+  revokes ALL). 3 the purpose tests use `PASSWORD_RESET` / ` password_reset `. 4 `own_signup_request`
+  is SELECT only; `own_signup_request_use` (UPDATE) allows only unused → used, so FOR UPDATE
+  finds only unused rows; INSERT is a column grant (id, email, token_hash, expires_at,
+  requested_ip): the database sets `created_at`, `used_at` starts null; CHECKs
+  `ck_signup_requests__expires_at` (> created_at, < created_at + 61 min) and
+  `ck_signup_requests__used_at` (> created_at − 1 min). The minute of slack in both: my choice,
+  because created_at is database time and expires_at/used_at are application time; the strict
+  60-minute bound failed on every real insert. `add` is now a raw INSERT naming the five
+  columns (Prisma's createMany named columns outside the grant); the mapper's toCreateData is
+  gone. Two integration files now anchor `NOW` at real time instead of a fixed 2026-12-08 date
+  (assertions unchanged), because the CHECKs compare database time with the app clock.
+  5 comments: VOLATILE snapshot reason, three stale ones, `TODO(… Q20)` at `equals`, describe
+  renamed. 8 CompleteSignUp's pre-check also looks up the email: 409 before any Argon2 run.
+  6 `EmailAddress` refuses `< > ( ) [ ] , ; : " \`. Not done (your decision pending): 7
+  (outbox link tied to the request), canonical-mailbox / per-IP rate limit (Q11), 9 (spec text),
+  nits. Local database: recreate it (migration changed again).
+- Step 47 (9 Dec): new e2e tests (by
   test-author) "the squat story…" (§8 e2e 12) and "complete after a Google sign-in created the
   account returns 409 VF_CONFLICT and leaves the request unused" (§8 e2e 13); the e2e 9 test
   gained one assertion comparing all headers except `date` and request id. They test code that

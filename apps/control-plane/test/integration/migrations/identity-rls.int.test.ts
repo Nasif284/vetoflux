@@ -583,7 +583,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
       expect(functions).toHaveLength(4);
       for (const f of functions) {
         expect(f.security_definer).toBe(true);
-        expect(f.config).toContain("search_path=pg_catalog, public");
+        expect(f.config).toContain("search_path=pg_catalog, public, pg_temp");
         expect(f.owner).toBe("s4_migrator");
       }
     });

@@ -186,6 +186,16 @@ ALTER TABLE "email_outbox"
   ADD CONSTRAINT "ck_email_outbox__status"
     CHECK ("status" IN ('queued', 'sent', 'failed'));
 
+-- Security: single use and the 60-minute lifetime hold in the database too, not only in the
+-- application, so a bug cannot issue a longer-lived link or a link used before it existed.
+-- created_at is the database's transaction start, while expires_at and used_at come from the
+-- application's clock, so both bounds allow under one minute of difference between the clocks.
+ALTER TABLE "signup_requests"
+  ADD CONSTRAINT "ck_signup_requests__expires_at"
+    CHECK ("expires_at" > "created_at" AND "expires_at" < "created_at" + interval '61 minutes'),
+  ADD CONSTRAINT "ck_signup_requests__used_at"
+    CHECK ("used_at" IS NULL OR "used_at" > "created_at" - interval '1 minute');
+
 -- Row-level security. FORCE applies it to the owner (s4_migrator) as well, so no login reads
 -- these tables unless a policy below says it may.
 ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;
@@ -250,18 +260,30 @@ CREATE POLICY "signup_email_insert" ON "email_outbox"
     AND "template" IN ('signup_continue', 'signup_existing_account')
   );
 
--- own_signup_request: s4_app sees and updates only the request whose token it holds. The setting
--- is the hex of the token's SHA-256, set per transaction. Security: as with own_identity, a
--- missing or '' setting gives NULL, so no setting means no rows, never every pending email.
--- FOR ALL because one policy cannot name just SELECT and UPDATE; s4_app has no DELETE grant, and
--- signup_request_insert already allows any insert.
+-- own_signup_request: s4_app sees only the request whose token it holds. The setting is the hex
+-- of the token's SHA-256, set per transaction. Security: as with own_identity, a missing or ''
+-- setting gives NULL, so no setting means no rows, never every pending email.
 CREATE POLICY "own_signup_request" ON "signup_requests"
-  FOR ALL TO s4_app
-  USING ("token_hash" = decode(NULLIF(current_setting('app.signup_token_hash', true), ''), 'hex'))
-  WITH CHECK ("token_hash" = decode(NULLIF(current_setting('app.signup_token_hash', true), ''), 'hex'));
+  FOR SELECT TO s4_app
+  USING ("token_hash" = decode(NULLIF(current_setting('app.signup_token_hash', true), ''), 'hex'));
+
+-- own_signup_request_use: the only change allowed is marking an unused request used, so a used
+-- link cannot be reopened or used twice. SELECT … FOR UPDATE applies this USING too, so a locked
+-- read finds only unused requests.
+CREATE POLICY "own_signup_request_use" ON "signup_requests"
+  FOR UPDATE TO s4_app
+  USING (
+    "used_at" IS NULL
+    AND "token_hash" = decode(NULLIF(current_setting('app.signup_token_hash', true), ''), 'hex')
+  )
+  WITH CHECK (
+    "used_at" IS NOT NULL
+    AND "token_hash" = decode(NULLIF(current_setting('app.signup_token_hash', true), ''), 'hex')
+  );
 
 -- signup_request_insert: start runs before anyone is known, so there is nothing to scope the
--- insert to. The column grant below and the per-email count limit what it can do.
+-- insert to. The column grant below keeps created_at (database time) and used_at out of reach,
+-- and the per-email count limits how many rows one address gets.
 CREATE POLICY "signup_request_insert" ON "signup_requests"
   FOR INSERT TO s4_app
   WITH CHECK (true);
@@ -283,13 +305,14 @@ CREATE POLICY "definer_lookup" ON "signup_requests"
 -- Lookups before the user is known. SECURITY DEFINER runs each with its owner's rights, so it
 -- can search every row; it returns only the user ID, or null. The service then sets app.user_id
 -- to that ID and loads the rows under own_identity.
--- Security: search_path is pinned and every name is schema-qualified, so a caller cannot put a
--- look-alike table or operator in front of the real one.
+-- Security: search_path is pinned, with pg_temp named last (Postgres otherwise searches the
+-- caller's temporary schema first), and every name is schema-qualified, so a caller cannot put a
+-- look-alike table, type or function in front of the real one.
 
 CREATE FUNCTION identity_user_id_by_email(p_email citext)
   RETURNS uuid
   LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = pg_catalog, public
+  SET search_path = pg_catalog, public, pg_temp
 AS $$
   SELECT u.id FROM public.users AS u WHERE u.email = p_email;
 $$;
@@ -298,7 +321,7 @@ $$;
 CREATE FUNCTION identity_user_id_by_refresh_token_hash(p_token_hash bytea)
   RETURNS uuid
   LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = pg_catalog, public
+  SET search_path = pg_catalog, public, pg_temp
 AS $$
   SELECT t.user_id FROM public.refresh_tokens AS t WHERE t.token_hash = p_token_hash;
 $$;
@@ -308,7 +331,7 @@ $$;
 CREATE FUNCTION identity_user_id_by_action_token_hash(p_token_hash bytea)
   RETURNS uuid
   LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = pg_catalog, public
+  SET search_path = pg_catalog, public, pg_temp
 AS $$
   SELECT t.user_id FROM public.user_action_tokens AS t WHERE t.token_hash = p_token_hash;
 $$;
@@ -316,7 +339,7 @@ $$;
 CREATE FUNCTION identity_user_id_by_external_login(p_provider text, p_provider_user_id text)
   RETURNS uuid
   LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = pg_catalog, public
+  SET search_path = pg_catalog, public, pg_temp
 AS $$
   SELECT l.user_id FROM public.user_external_logins AS l
   WHERE l.provider = p_provider AND l.provider_user_id = p_provider_user_id;
@@ -326,14 +349,16 @@ $$;
 -- takes a transaction-scoped advisory lock on the email, so two concurrent starts for one address
 -- run one after the other and cannot both pass the limit. Security: the lock key is lower-cased,
 -- because citext treats 'A@x' and 'a@x' as one address but hashing its text would not.
--- VOLATILE, not STABLE: taking a lock is a side effect.
+-- Security: VOLATILE, not STABLE. A VOLATILE SQL function takes a new snapshot for each statement,
+-- so the count after the lock wait sees the row the other start committed; STABLE would reuse the
+-- snapshot from before the wait and let both starts pass the limit.
 CREATE FUNCTION identity_count_signup_requests(p_email citext, p_since timestamptz)
   RETURNS integer
   LANGUAGE sql VOLATILE SECURITY DEFINER
-  SET search_path = pg_catalog, public
+  SET search_path = pg_catalog, public, pg_temp
 AS $$
   SELECT pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended(pg_catalog.lower(p_email::text), 0)
+    pg_catalog.hashtextextended(pg_catalog.lower(p_email::pg_catalog.text), 0)
   );
   SELECT pg_catalog.count(*)::integer FROM public.signup_requests AS r
   WHERE r.email = p_email AND r.created_at >= p_since;
@@ -358,5 +383,6 @@ GRANT SELECT, INSERT, UPDATE
   TO s4_app;
 GRANT INSERT ON "email_outbox" TO s4_app;
 -- Append-only except used_at: complete marks a request used and may change nothing else.
-GRANT SELECT, INSERT ON "signup_requests" TO s4_app;
+GRANT SELECT ON "signup_requests" TO s4_app;
+GRANT INSERT ("id", "email", "token_hash", "expires_at", "requested_ip") ON "signup_requests" TO s4_app;
 GRANT UPDATE ("used_at") ON "signup_requests" TO s4_app;

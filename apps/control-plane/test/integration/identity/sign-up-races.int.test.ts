@@ -10,11 +10,12 @@ import { IssueSession } from "../../../src/modules/identity/application/use-case
 import { StartSignUp } from "../../../src/modules/identity/application/use-cases/start-sign-up.use-case.ts";
 import { RandomOpaqueTokenFactory } from "../../../src/modules/identity/infrastructure/crypto/random-opaque-token-factory.ts";
 import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
-import { PrismaIdentityLookupRepository } from "../../../src/modules/identity/infrastructure/prisma/repositories/prisma-identity-lookup.repository.ts";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
 
-const NOW = new Date("2026-12-08T10:00:00.000Z");
+// Real time: the database sets signup_requests.created_at itself and the CHECKs compare it
+// with times from this clock.
+const NOW = new Date();
 const MS_PER_MINUTE = 60_000;
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
 const EMAIL = "alice@example.com";
@@ -40,7 +41,7 @@ function seedRequest(
   return admin.$executeRaw`
     INSERT INTO signup_requests (id, email, token_hash, expires_at, created_at)
     VALUES (${id}::uuid, ${email}::citext, ${Buffer.from(hash)},
-            ${new Date(NOW.getTime() + 60 * MS_PER_MINUTE)}::timestamptz, ${createdAt}::timestamptz)`;
+            ${new Date(createdAt.getTime() + 30 * MS_PER_MINUTE)}::timestamptz, ${createdAt}::timestamptz)`;
 }
 
 async function count(
@@ -89,14 +90,13 @@ describe("sign-up races with Postgres", () => {
       TRUNCATE email_outbox, signup_requests, refresh_tokens, user_action_tokens, user_external_logins, users CASCADE`;
   });
 
-  function buildStart(): StartSignUp {
+  function buildStart(client: PrismaClient = app): StartSignUp {
     const ids = new SequentialIdGenerator();
     return new StartSignUp({
-      transaction: new PrismaIdentityTransaction(app, {
+      transaction: new PrismaIdentityTransaction(client, {
         emailPayloadKey: PAYLOAD_KEY,
         newId: () => ids.newId(),
       }),
-      lookups: new PrismaIdentityLookupRepository(app),
       tokens: new FakeOpaqueTokenFactory(),
       ids,
       clock: new FixedClock(NOW),
@@ -112,7 +112,6 @@ describe("sign-up races with Postgres", () => {
     const ids = new SequentialIdGenerator();
     const clock = new FixedClock(NOW);
     return new CompleteSignUp({
-      lookup: new PrismaIdentityLookupRepository(app),
       transaction: new PrismaIdentityTransaction(app, {
         emailPayloadKey: PAYLOAD_KEY,
         newId: () => ids.newId(),
@@ -129,6 +128,22 @@ describe("sign-up races with Postgres", () => {
       }),
     });
   }
+
+  it("concurrent starts for distinct emails do not starve the connection pool", async () => {
+    // Two connections and five starts: every start must finish on the one connection of its
+    // own transaction. A start that asks the pool for a second connection (a lookup outside
+    // the transaction) deadlocks here until the pool times out.
+    const small = connect(requireUrl(urls, "s4_app"), 2);
+    const start = buildStart(small);
+    const emails = ["a1", "a2", "a3", "a4", "a5"].map((name) => `${name}@example.com`);
+
+    const results = await Promise.allSettled(
+      emails.map((email) => start.execute({ email, ip: null })),
+    );
+
+    expect(results.map((result) => result.status)).toEqual(Array(5).fill("fulfilled"));
+    expect(await count(admin, "requests")).toBe(5);
+  }, 10_000);
 
   it("two concurrent starts for an email with 2 starts in the last hour give one success and one VF_RATE_LIMITED", async () => {
     await seedRequest(admin, 1, EMAIL, new Uint8Array(32).fill(201), 30);

@@ -7,7 +7,7 @@ import { TokenHash } from "../../domain/value-objects/token-hash.value-object.ts
 
 const TOKEN_BYTES = 32;
 
-/** 256-bit random tokens (refresh, email verification, OAuth state and nonce); only SHA-256 is stored. */
+/** 256-bit random tokens (refresh, sign-up links, OAuth state and nonce); only SHA-256 is stored. */
 export class RandomOpaqueTokenFactory implements OpaqueTokenFactory {
   create(): OpaqueToken {
     const value = randomToken(TOKEN_BYTES);

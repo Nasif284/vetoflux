@@ -9,6 +9,7 @@ import type {
 } from "../../../../src/modules/identity/application/ports/services/identity-transaction.port.ts";
 import { InMemoryActionTokenRepository } from "../repositories/in-memory-action-token.repository.ts";
 import { InMemoryEmailOutboxRepository } from "../repositories/in-memory-email-outbox.repository.ts";
+import { InMemoryIdentityLookupRepository } from "../repositories/in-memory-identity-lookup.repository.ts";
 import { InMemoryExternalLoginRepository } from "../repositories/in-memory-external-login.repository.ts";
 import { InMemoryRefreshTokenRepository } from "../repositories/in-memory-refresh-token.repository.ts";
 import { InMemorySignupRequestRepository } from "../repositories/in-memory-signup-request.repository.ts";
@@ -31,6 +32,9 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     externalLogins: InMemoryExternalLoginRepository;
   };
 
+  /** The lookups every bag carries; public so a test can stage an answer (`answerEmailWith`). */
+  readonly lookups: InMemoryIdentityLookupRepository;
+
   // True while a `work` callback runs, so a test can prove something happened outside any transaction.
   isOpen = false;
   // Public, like `repositories`, so a test can make the sign-up repositories fail.
@@ -41,6 +45,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
 
   constructor(store: InMemoryIdentityStore) {
     this.#store = store;
+    this.lookups = new InMemoryIdentityLookupRepository(store);
     this.repositories = {
       users: new InMemoryUserRepository(store),
       refreshTokens: new InMemoryRefreshTokenRepository(store),
@@ -75,7 +80,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     const before = this.#store.snapshot();
     this.isOpen = true;
     try {
-      return await work(this.signupRepositories);
+      return await work({ ...this.signupRepositories, lookups: this.lookups });
     } catch (error) {
       this.#store.restore(before);
       throw error;
@@ -92,7 +97,10 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     const before = this.#store.snapshot();
     this.isOpen = true;
     try {
-      return await work({ signupRequests: this.signupRepositories.signupRequests });
+      return await work({
+        signupRequests: new InMemorySignupRequestRepository(this.#store, tokenHash),
+        lookups: this.lookups,
+      });
     } catch (error) {
       this.#store.restore(before);
       throw error;
@@ -113,7 +121,8 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     try {
       return await work({
         ...this.repositories,
-        signupRequests: this.signupRepositories.signupRequests,
+        signupRequests: new InMemorySignupRequestRepository(this.#store, tokenHash),
+        lookups: this.lookups,
       });
     } catch (error) {
       this.#store.restore(before);

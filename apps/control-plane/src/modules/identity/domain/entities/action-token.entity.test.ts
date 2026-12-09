@@ -76,7 +76,7 @@ describe("ActionToken", () => {
     expect(token.usedAt?.toISOString()).toBe(almost.toISOString());
   });
 
-  describe("ActionToken refuses a used token, an expired token and the wrong purpose", () => {
+  describe("ActionToken refuses a used token and an expired token", () => {
     it("refuses a token that is already used", () => {
       const token = issueAt(T0);
       token.consume(PASSWORD_RESET, minutesAfter(T0, 1));

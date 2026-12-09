@@ -178,7 +178,6 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
       provide: StartSignUp,
       useFactory: (
         transaction: IdentityTransaction,
-        lookups: IdentityLookupRepository,
         tokens: OpaqueTokenFactory,
         ids: IdGenerator,
         clock: Clock,
@@ -186,7 +185,6 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
       ): StartSignUp =>
         new StartSignUp({
           transaction,
-          lookups,
           tokens,
           ids,
           clock,
@@ -196,12 +194,11 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
             loginPath: LOGIN_PATH,
           },
         }),
-      inject: [IDENTITY_TRANSACTION, IDENTITY_LOOKUP, OPAQUE_TOKENS, ID_GENERATOR, CLOCK, CONFIG],
+      inject: [IDENTITY_TRANSACTION, OPAQUE_TOKENS, ID_GENERATOR, CLOCK, CONFIG],
     },
     {
       provide: CompleteSignUp,
       useFactory: (
-        lookup: IdentityLookupRepository,
         transaction: IdentityTransaction,
         passwords: PasswordHasher,
         tokens: OpaqueTokenFactory,
@@ -209,9 +206,8 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
         clock: Clock,
         issueSession: IssueSession,
       ): CompleteSignUp =>
-        new CompleteSignUp({ lookup, transaction, passwords, tokens, ids, clock, issueSession }),
+        new CompleteSignUp({ transaction, passwords, tokens, ids, clock, issueSession }),
       inject: [
-        IDENTITY_LOOKUP,
         IDENTITY_TRANSACTION,
         PASSWORD_HASHER,
         OPAQUE_TOKENS,

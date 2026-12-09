@@ -87,6 +87,32 @@ describe("EmailAddress", () => {
     expectRejected(() => EmailAddress.create(`a${char}b@x.io`), "email");
   });
 
+  it.each([
+    ["a display name", "Bob<victim@corp.example>"],
+    ["a trailing comma (address list)", "victim@corp.example,"],
+    ["a comment", "victim(x)@corp.example"],
+    ["a group", "x:victim@corp.example;"],
+    ["a quoted local part", '"a b"@x.io'],
+    ["a quoted local part without a space", '"ab"@x.io'],
+    ["a backslash", "a\\b@x.io"],
+    ["square brackets", "[a]@x.io"],
+  ])("rejects an address with %s", (_name, address) => {
+    expectRejected(() => EmailAddress.create(address), "email");
+  });
+
+  it("does not echo a rejected address with special characters", () => {
+    const submitted = "Bob<victim@corp.example>";
+    const error = thrown(() => EmailAddress.create(submitted)) as DomainError;
+    expect(error.message).not.toContain(submitted);
+    expect(JSON.stringify(error.details)).not.toContain(submitted);
+  });
+
+  it("still accepts dots, a plus tag and a subdomain", () => {
+    expect(EmailAddress.create("first.last+tag@sub.example.co").value).toBe(
+      "first.last+tag@sub.example.co",
+    );
+  });
+
   it("does not put the submitted address in the error message or details", () => {
     const submitted = "secret person@x.io";
     const error = thrown(() => EmailAddress.create(submitted)) as DomainError;

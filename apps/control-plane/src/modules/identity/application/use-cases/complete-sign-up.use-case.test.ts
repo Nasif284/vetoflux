@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryIdentityLookupRepository } from "../../../../../test/fakes/identity/repositories/in-memory-identity-lookup.repository.ts";
 import { InMemoryIdentityStore } from "../../../../../test/fakes/identity/repositories/in-memory-identity-store.ts";
 import { FakeAccessTokens } from "../../../../../test/fakes/identity/services/fake-access-tokens.ts";
 import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/identity/services/fake-opaque-token-factory.ts";
@@ -30,10 +29,10 @@ function setup() {
   const accessTokens = new FakeAccessTokens({ clock, ttlSeconds: ACCESS_TTL_SECONDS });
   const ids = new SequentialIdGenerator();
   const passwords = new FakePasswordHasher();
-  const lookup = new InMemoryIdentityLookupRepository(store);
+  // The same lookups the transaction hands out, so a test can stage an answer.
+  const lookup = transaction.lookups;
   const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
   const completeSignUp = new CompleteSignUp({
-    lookup,
     transaction,
     passwords,
     tokens,
@@ -159,6 +158,18 @@ describe("CompleteSignUp", () => {
 
     await expect(run()).rejects.toMatchObject({ code: "VF_CONFLICT" });
 
+    expect(storedRequest().usedAt).toBeNull();
+    expect(store.users.size).toBe(1);
+    expect(store.refreshTokens.size).toBe(0);
+  });
+
+  it("a usable link for an email that already has an account fails with VF_CONFLICT without hashing the password", async () => {
+    const { store, passwords, addUserWithEmail, run, storedRequest } = setup();
+    addUserWithEmail(SIGNUP_EMAIL);
+
+    await expect(run()).rejects.toMatchObject({ code: "VF_CONFLICT" });
+
+    expect(passwords.hashed).toHaveLength(0);
     expect(storedRequest().usedAt).toBeNull();
     expect(store.users.size).toBe(1);
     expect(store.refreshTokens.size).toBe(0);

@@ -21,9 +21,13 @@ export class PrismaSignupRequestRepository implements SignupRequestRepository {
   }
 
   async add(request: SignupRequest): Promise<void> {
-    // createMany, not create: create reads the row back (INSERT … RETURNING), and at start no
-    // token hash is set, so row-level security would hide the new row and Postgres would refuse.
-    await this.#tx.signupRequest.createMany({ data: [SignupRequestMapper.toCreateData(request)] });
+    // Raw INSERT naming only the five columns s4_app may write: the database sets created_at and a
+    // new row is unused. Prisma's create would also read the row back (RETURNING), which RLS hides
+    // at start, and its createMany names columns outside the grant.
+    await this.#tx.$executeRaw`
+      INSERT INTO signup_requests (id, email, token_hash, expires_at, requested_ip)
+      VALUES (${request.id}::uuid, ${request.email.value}::citext, ${request.tokenHash.toBytes()}::bytea,
+              ${request.expiresAt}::timestamptz, ${request.requestedIp}::inet)`;
   }
 
   async findByHash(hash: TokenHash): Promise<SignupRequest | null> {

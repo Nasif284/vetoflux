@@ -1,6 +1,5 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { InMemoryIdentityLookupRepository } from "../../../../../test/fakes/identity/repositories/in-memory-identity-lookup.repository.ts";
 import { InMemoryIdentityStore } from "../../../../../test/fakes/identity/repositories/in-memory-identity-store.ts";
 import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/identity/services/fake-opaque-token-factory.ts";
 import { FixedClock } from "../../../../../test/fakes/identity/services/fixed-clock.ts";
@@ -30,7 +29,6 @@ const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 function setup() {
   const store = new InMemoryIdentityStore();
   const transaction = new InMemoryIdentityTransaction(store);
-  const lookups = new InMemoryIdentityLookupRepository(store);
   const clock = new FixedClock(T0);
   const tokens = new FakeOpaqueTokenFactory();
   const ids = new SequentialIdGenerator();
@@ -39,7 +37,7 @@ function setup() {
     signupCompletePath: SIGNUP_COMPLETE_PATH,
     loginPath: LOGIN_PATH,
   };
-  const startSignUp = new StartSignUp({ transaction, lookups, tokens, ids, clock, settings });
+  const startSignUp = new StartSignUp({ transaction, tokens, ids, clock, settings });
 
   /** The same use case, with every call on the collaborators written to `log`. */
   function loggedStartSignUp(log: string[]): StartSignUp {
@@ -55,13 +53,13 @@ function setup() {
           work({
             signupRequests: recordCalls(repositories.signupRequests, "signupRequests", log),
             emailOutbox: recordCalls(repositories.emailOutbox, "emailOutbox", log),
+            lookups: recordCalls(repositories.lookups, "lookups", log),
           }),
         );
       },
     };
     return new StartSignUp({
       transaction: loggedTransaction,
-      lookups: recordCalls(lookups, "lookups", log),
       tokens: recordCalls(tokens, "tokens", log),
       ids: recordCalls(ids, "ids", log),
       clock,

@@ -10,7 +10,7 @@ const HASH_UNKNOWN = "f0f0f0f0";
 const EMAIL_A = "alice@example.com";
 const EMAIL_B = "bob@example.com";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
 type Queryable = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
 
@@ -26,8 +26,8 @@ function rowId(n: number): string {
   return `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
 }
 
-function daysFromNow(days: number): Date {
-  return new Date(Date.now() + days * DAY_MS);
+function minutesAfter(date: Date, minutes: number): Date {
+  return new Date(date.getTime() + minutes * MINUTE_MS);
 }
 
 interface SignupRequestOptions {
@@ -45,13 +45,29 @@ function insertSignupRequest(
   options: SignupRequestOptions = {},
 ): Promise<number> {
   const createdAt = options.createdAt ?? null;
-  const expiresAt = options.expiresAt ?? daysFromNow(1);
+  // Inside the 60-minute limit of ck_signup_requests__expires_at, counted from created_at.
+  const expiresAt = options.expiresAt ?? minutesAfter(createdAt ?? new Date(), 30);
   const usedAt = options.usedAt ?? null;
   const requestedIp = options.requestedIp ?? null;
   return db.$executeRaw`
     INSERT INTO signup_requests (id, email, token_hash, expires_at, used_at, requested_ip, created_at)
     VALUES (${id}::uuid, ${email}::citext, decode(${hashHex}, 'hex'), ${expiresAt}::timestamptz,
             ${usedAt}::timestamptz, ${requestedIp}::inet, COALESCE(${createdAt}::timestamptz, now()))`;
+}
+
+// What s4_app may insert: created_at and used_at are not in its column grant.
+function insertSignupRequestAsApp(
+  db: Queryable,
+  id: string,
+  email: string,
+  hashHex: string,
+  options: { requestedIp?: string | null } = {},
+): Promise<number> {
+  const requestedIp = options.requestedIp ?? null;
+  return db.$executeRaw`
+    INSERT INTO signup_requests (id, email, token_hash, expires_at, requested_ip)
+    VALUES (${id}::uuid, ${email}::citext, decode(${hashHex}, 'hex'),
+            ${minutesAfter(new Date(), 30)}::timestamptz, ${requestedIp}::inet)`;
 }
 
 function insertOutbox(
@@ -251,11 +267,83 @@ describe("signup_requests migration: row-level security, grants, count function,
     });
   });
 
+
+  describe("a used request cannot be changed back or used again", () => {
+    const createdAt = new Date("2026-01-10T10:00:00.000Z");
+    const usedAt = new Date("2026-01-10T10:10:00.000Z");
+
+    beforeEach(async () => {
+      await admin.$executeRaw`TRUNCATE signup_requests CASCADE`;
+      await insertSignupRequest(admin, rowId(1), EMAIL_A, HASH_A, { createdAt, usedAt });
+    });
+
+    async function storedUsedAt(): Promise<string | null> {
+      const row = await onlyRow(
+        admin.$queryRaw<
+          TextRow[]
+        >`SELECT used_at::text AS v FROM signup_requests WHERE id = ${rowId(1)}::uuid`,
+      );
+      return row.v;
+    }
+
+    it("s4_app with the hash cannot set used_at back to NULL on a used row", async () => {
+      const before = await storedUsedAt();
+
+      // Either no row matches the policy or the update is refused; the row must stay as it is.
+      const outcome = await withSignupToken(
+        app,
+        HASH_A,
+        (tx) => tx.$executeRaw`UPDATE signup_requests SET used_at = NULL`,
+      ).catch((error: unknown) => error);
+
+      expect(outcome === 0 || outcome instanceof Error).toBe(true);
+      expect(await storedUsedAt()).toBe(before);
+      expect(before).not.toBeNull();
+    });
+
+    it("s4_app with the hash cannot set used_at again on an already used row", async () => {
+      const before = await storedUsedAt();
+
+      const outcome = await withSignupToken(
+        app,
+        HASH_A,
+        (tx) => tx.$executeRaw`UPDATE signup_requests SET used_at = now()`,
+      ).catch((error: unknown) => error);
+
+      expect(outcome === 0 || outcome instanceof Error).toBe(true);
+      expect(await storedUsedAt()).toBe(before);
+    });
+
+    it("s4_app with the hash can still read the used row", async () => {
+      const rows = await withSignupToken(app, HASH_A, (tx) => visibleSignupIds(tx));
+
+      expect(rows).toEqual([{ id: rowId(1) }]);
+    });
+  });
+
   describe("inserting", () => {
     beforeEach(seedSignupRequests);
 
+    it("s4_app cannot insert a row that sets created_at", async () => {
+      await expect(
+        app.$executeRaw`
+          INSERT INTO signup_requests (id, email, token_hash, expires_at, created_at)
+          VALUES (${rowId(40)}::uuid, 'x@example.com'::citext, decode('aa01', 'hex'),
+                  now() + interval '30 minutes', now())`,
+      ).rejects.toThrow(/permission denied/i);
+    });
+
+    it("s4_app cannot insert a row that sets used_at", async () => {
+      await expect(
+        app.$executeRaw`
+          INSERT INTO signup_requests (id, email, token_hash, expires_at, used_at)
+          VALUES (${rowId(41)}::uuid, 'x@example.com'::citext, decode('aa02', 'hex'),
+                  now() + interval '30 minutes', now())`,
+      ).rejects.toThrow(/permission denied/i);
+    });
+
     it("s4_app can insert a signup request without any setting", async () => {
-      await insertSignupRequest(app, rowId(3), "carol@example.com", "c3c3c3c3", {
+      await insertSignupRequestAsApp(app, rowId(3), "carol@example.com", "c3c3c3c3", {
         requestedIp: "203.0.113.5",
       });
 
@@ -343,7 +431,7 @@ describe("signup_requests migration: row-level security, grants, count function,
       expect(row).toEqual({
         definer: true,
         owner: "s4_migrator",
-        config: "search_path=pg_catalog, public",
+        config: "search_path=pg_catalog, public, pg_temp",
         returnsSet: false,
         returnType: "integer",
       });
@@ -437,6 +525,53 @@ describe("signup_requests migration: row-level security, grants, count function,
 
   describe("constraints", () => {
     beforeEach(seedSignupRequests);
+
+    const createdAt = new Date("2026-01-10T10:00:00.000Z");
+
+    it("expires_at more than 60 minutes after created_at violates ck_signup_requests__expires_at", async () => {
+      await expect(
+        insertSignupRequest(admin, rowId(33), "carol@example.com", "e3e3", {
+          createdAt,
+          expiresAt: minutesAfter(createdAt, 61),
+        }),
+      ).rejects.toThrow(/ck_signup_requests__expires_at/);
+    });
+
+    it("expires_at before created_at violates ck_signup_requests__expires_at", async () => {
+      await expect(
+        insertSignupRequest(admin, rowId(34), "carol@example.com", "e4e4", {
+          createdAt,
+          expiresAt: minutesAfter(createdAt, -1),
+        }),
+      ).rejects.toThrow(/ck_signup_requests__expires_at/);
+    });
+
+    it("expires_at equal to created_at violates ck_signup_requests__expires_at", async () => {
+      await expect(
+        insertSignupRequest(admin, rowId(35), "carol@example.com", "e5e5", {
+          createdAt,
+          expiresAt: createdAt,
+        }),
+      ).rejects.toThrow(/ck_signup_requests__expires_at/);
+    });
+
+    it("used_at before created_at violates ck_signup_requests__used_at", async () => {
+      await expect(
+        insertSignupRequest(admin, rowId(36), "carol@example.com", "e6e6", {
+          createdAt,
+          usedAt: minutesAfter(createdAt, -1),
+        }),
+      ).rejects.toThrow(/ck_signup_requests__used_at/);
+    });
+
+    it("expires_at exactly 60 minutes after created_at is accepted", async () => {
+      await expect(
+        insertSignupRequest(admin, rowId(37), "carol@example.com", "e7e7", {
+          createdAt,
+          expiresAt: minutesAfter(createdAt, 60),
+        }),
+      ).resolves.toBe(1);
+    });
 
     it("token_hash is unique", async () => {
       await expect(
