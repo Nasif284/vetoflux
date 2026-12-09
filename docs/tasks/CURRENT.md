@@ -55,7 +55,7 @@ Outbound adapters
 - [x] 27. shared: email payload codec; identity's outbox adapter moved onto it [HRZ: identity]
 - [x] 28. workspaces: Prisma workspace, membership and idempotency-key repositories; row-lock
       grant migration [HRZ: migrations] (transaction moved to step 30, decided 9 Dec 2026)
-- [ ] 29. workspaces: Prisma invite repository, invite email outbox, member profiles
+- [x] 29. workspaces: Prisma invite repository, invite email outbox, member profiles
 - [ ] 30. workspaces: Prisma config-change outbox and `PrismaWorkspacesTransaction`
       [HRZ: package.json, lockfile] (Q15)
 - [ ] 31. workspaces: `IdentityUserDirectory`
