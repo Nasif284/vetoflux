@@ -1,0 +1,13 @@
+export { IdentityModule } from "./identity.module.ts";
+export { AuthenticateAccessToken } from "./application/use-cases/authenticate-access-token.use-case.ts";
+export type { AuthenticatedUser } from "./application/use-cases/authenticate-access-token.use-case.ts";
+export { AuthorizeWorkspaceAction } from "./application/use-cases/authorize-workspace-action.use-case.ts";
+export { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
+export { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
+export { RefreshSession } from "./application/use-cases/refresh-session.use-case.ts";
+export { ResendVerificationEmail } from "./application/use-cases/resend-verification-email.use-case.ts";
+export { SignInWithPassword } from "./application/use-cases/sign-in-with-password.use-case.ts";
+export { SignOut } from "./application/use-cases/sign-out.use-case.ts";
+export { SignUpWithPassword } from "./application/use-cases/sign-up-with-password.use-case.ts";
+export { StartGoogleSignIn } from "./application/use-cases/start-google-sign-in.use-case.ts";
+export { VerifyEmail } from "./application/use-cases/verify-email.use-case.ts";

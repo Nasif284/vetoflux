@@ -15,6 +15,12 @@ describe("ConfigModule", () => {
       DATABASE_URL: "postgres://s4_app:pw-not-real@localhost:5432/vf_control",
       DASHBOARD_ORIGIN: "http://localhost:5173",
       TRUSTED_PROXY_CIDRS: "none",
+      ACCESS_TOKEN_SIGNING_KEY: "ERERERERERERERERERERERERERERERERERERERERERE=",
+      OAUTH_STATE_KEY: "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
+      EMAIL_PAYLOAD_KEY: "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+      GOOGLE_CLIENT_ID: "google-client-id-not-real",
+      GOOGLE_CLIENT_SECRET: "google-secret-not-real",
+      GOOGLE_REDIRECT_URI: "http://localhost:3000/api/v1/auth/google/callback",
     });
 
     const moduleRef = await Test.createTestingModule({

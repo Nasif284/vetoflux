@@ -387,9 +387,16 @@ Origin check: refresh and logout reject a request whose `Origin` is not `DASHBOA
 - Config fields added to `shared/infrastructure/config/control-plane-config.ts`:
   `ACCESS_TOKEN_SIGNING_KEY` (secret, Q4), `OAUTH_STATE_KEY` (secret), `EMAIL_PAYLOAD_KEY` (secret,
   Q17), `GOOGLE_CLIENT_ID` (string), `GOOGLE_CLIENT_SECRET` (secret), `GOOGLE_REDIRECT_URI` (url),
-  `ACCESS_TOKEN_TTL_SECONDS` (int, default 900), `REFRESH_TOKEN_TTL_SECONDS` (int, default
-  1209600), `EMAIL_VERIFY_TTL_SECONDS` (int, default 86400). There is no setting that turns off
+  `ACCESS_TOKEN_TTL_SECONDS` (int, default 900, 60–3600). There is no setting that turns off
   `Secure` cookies: browsers accept them on `http://localhost`.
+  Decided 9 Dec 2026 (step 34): `REFRESH_TOKEN_TTL_SECONDS` and `EMAIL_VERIFY_TTL_SECONDS` are
+  dropped; the lifetimes stay domain constants (`REFRESH_TOKEN_LIFETIME_DAYS`,
+  `ACTION_TOKEN_LIFETIME_MINUTES`). The three keys are standard base64 of exactly 32 bytes
+  (`openssl rand -base64 32`), checked strictly at startup; `GOOGLE_REDIRECT_URI` is https, or
+  http only on `localhost`. Access-token issuer and audience are constants in
+  `identity.module.ts`, not settings. Until the Day 3 memberships table (Q2 = A),
+  `MembershipRepository` is bound to `NoMembershipsRepository` (always null), so every
+  workspace route is denied.
 
 ### 3.8 `packages/crypto` (new) **[HRZ]**
 Wrappers over `node:crypto` plus one Argon2id library. No new algorithms.
