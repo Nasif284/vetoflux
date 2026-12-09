@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { Module, type DynamicModule, type Provider } from "@nestjs/common";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { CONFIG } from "../../shared/infrastructure/config/config.module.ts";
 import {
@@ -53,6 +53,14 @@ import {
   GoogleAuthController,
   type GoogleHttpOptions,
 } from "./interface/http/controllers/google-auth.controller.ts";
+import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
+import { IdentityWorkspaceAuthorizer } from "./interface/http/guards/identity-workspace-authorizer.ts";
+
+/** Test-only replacements for the two bindings that e2e tests cannot reach for real. */
+export interface IdentityOverrides {
+  memberships?: MembershipRepository;
+  googleIdentity?: GoogleIdentity;
+}
 
 // Only S4 signs and verifies access tokens, so these are fixed names, not settings.
 const ACCESS_TOKEN_ISSUER = "vetoflux-control-plane";
@@ -339,7 +347,36 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
         IssueSession,
       ],
     },
+    {
+      provide: IdentityRequestAuthenticator,
+      useFactory: (authenticate: AuthenticateAccessToken): IdentityRequestAuthenticator =>
+        new IdentityRequestAuthenticator(authenticate),
+      inject: [AuthenticateAccessToken],
+    },
+    {
+      provide: IdentityWorkspaceAuthorizer,
+      useFactory: (authorize: AuthorizeWorkspaceAction): IdentityWorkspaceAuthorizer =>
+        new IdentityWorkspaceAuthorizer(authorize),
+      inject: [AuthorizeWorkspaceAction],
+    },
   ],
-  exports: [AuthenticateAccessToken, AuthorizeWorkspaceAction],
+  exports: [
+    AuthenticateAccessToken,
+    AuthorizeWorkspaceAction,
+    IdentityRequestAuthenticator,
+    IdentityWorkspaceAuthorizer,
+  ],
 })
-export class IdentityModule {}
+export class IdentityModule {
+  /** IdentityModule with the given memberships and Google instead of the real adapters (tests). */
+  static withOverrides(overrides: IdentityOverrides): DynamicModule {
+    const providers: Provider[] = [];
+    if (overrides.memberships !== undefined) {
+      providers.push({ provide: MEMBERSHIPS, useValue: overrides.memberships });
+    }
+    if (overrides.googleIdentity !== undefined) {
+      providers.push({ provide: GOOGLE_IDENTITY, useValue: overrides.googleIdentity });
+    }
+    return { module: IdentityModule, providers };
+  }
+}

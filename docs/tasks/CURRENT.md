@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 35 (bind identity to the global guards, e2e suite); step 33 is skipped (Q2 = A), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 36 (/review, /ship-check, PR; Q21 one or two PRs); step 33 is skipped (Q2 = A), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -98,12 +98,31 @@ Inbound adapters
 
 Wiring
 - [x] 34. `IdentityModule` and `index.ts`, config fields [HRZ*]
-- [ ] 35. bind identity use cases to the foundation guards in `app.module.ts`, e2e suite [HRZ]
+- [x] 35. bind identity use cases to the foundation guards in `app.module.ts`, e2e suite [HRZ]
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 35 (import `IdentityModule` in `app.module.ts`, map `AuthenticateAccessToken` to
-  `REQUEST_AUTHENTICATOR` and `AuthorizeWorkspaceAction` to `WORKSPACE_AUTHORIZER`, e2e suite).
+- Next: step 36 (/review, /ship-check, PR). Q21 (one or two PRs) still open.
+- Step 35 [HRZ: app.module.ts, app-overrides.ts] needs your review. Decided 9 Dec (spec §3.7):
+  two adapters in `identity/interface/http/guards/` (`IdentityRequestAuthenticator` maps the
+  use case result to `Principal`; `IdentityWorkspaceAuthorizer` returns `true` only when the use
+  case resolves, every rejection propagates to the guard), provided and exported by
+  `IdentityModule`. `AppModule` imports `IdentityModule` and binds `REQUEST_AUTHENTICATOR` /
+  `WORKSPACE_AUTHORIZER` to them unless a test override is given; deny-all is no longer the
+  default (the classes stay, the guard unit tests use them). Test-only seams `memberships` and
+  `googleIdentity` in `AppOverrides` → `IdentityModule.withOverrides` (like
+  `HealthModule.withProbes`). New `test/e2e/sign-in.e2e.test.ts` (14 tests for §8 e2e 1–13; 8
+  is two tests: membership override, and none → 403) with fixture module
+  `test/e2e/fixtures/sign-in.fixtures.ts`; the test author added two checks of its own (refresh
+  still works after a foreign-Origin refusal; the signup access token stays 403 after verifying).
+  Test changed with your approval (9 Dec): foundation e2e "the public routes are exactly …" now
+  asserts the exact list of 9 (health + the 7 sign-in routes). Not changed: the foundation e2e
+  titled "with the default deny-all authenticator, a valid-looking token returns 401" still
+  passes through the real authenticator, but its title is now inaccurate; rename it? Flaky load:
+  under `turbo run typecheck lint test`, unit tests sometimes hit the 5 s timeout (one run 10
+  files, the next 0; the unit project alone always passes, ~8 s); nothing changed, your call at
+  /ship-check (turbo ordering or testTimeout, both review-zone config). Still to check in a real
+  browser: the refresh cookie set on Google's cross-site redirect (step 32 note).
 - Step 34 [HRZ*]: decided 9 Dec (spec §3.7): `REFRESH_TOKEN_TTL_SECONDS` and
   `EMAIL_VERIFY_TTL_SECONDS` dropped; issuer `vetoflux-control-plane` and audience
   `vetoflux-dashboard` are constants in `identity.module.ts`; the three keys are standard base64
