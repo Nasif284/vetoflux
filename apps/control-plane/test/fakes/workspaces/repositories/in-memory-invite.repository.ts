@@ -4,6 +4,7 @@ import type {
   InvitesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/invite.repository.port.ts";
 import type { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
+import type { InviteId } from "../../../../src/modules/workspaces/domain/value-objects/invite-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
@@ -39,6 +40,14 @@ export class InMemoryInviteRepository implements InviteRepository {
       return Promise.reject(this.#failure);
     }
     return Promise.resolve(this.#findOpen(workspaceId, email));
+  }
+
+  findByIdForUpdate(workspaceId: WorkspaceId, inviteId: InviteId): Promise<Invite | null> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const invite = this.#store.invites.get(inviteId.value);
+    return Promise.resolve(invite !== undefined && invite.workspaceId.equals(workspaceId) ? invite : null);
   }
 
   // Lower-case UUIDv7 strings sort in the same order as the uuid column.
