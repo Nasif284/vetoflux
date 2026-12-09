@@ -93,9 +93,12 @@ export class SignupRequest {
     return copyDate(this.#state.createdAt);
   }
 
+  isUsableAt(now: Date): boolean {
+    return this.#state.usedAt === null && now.getTime() < this.#state.expiresAt.getTime();
+  }
+
   consume(now: Date): void {
-    const isUsable = this.#state.usedAt === null && now.getTime() < this.#state.expiresAt.getTime();
-    if (!isUsable) {
+    if (!this.isUsableAt(now)) {
       // Security: one message for every reason, so a caller cannot learn which rule failed.
       throw new DomainError("VF_TOKEN_INVALID", "The link is invalid or has expired.");
     }

@@ -4,7 +4,6 @@ import { withUser } from "../../../../shared/infrastructure/prisma/rls-context.t
 import type {
   IdentityRepositories,
   IdentityTransaction,
-  SignupRepositories,
 } from "../../application/ports/services/identity-transaction.port.ts";
 import type { UserId } from "../../domain/value-objects/user-id.value-object.ts";
 import { PrismaActionTokenRepository } from "./repositories/prisma-action-token.repository.ts";
@@ -51,7 +50,17 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
 
   // TODO(docs/specs/s4-sign-in.md step 45): open the transaction once `signup_requests` exists.
   // Security: until then it fails closed and runs no work.
-  asSignup<T>(_work: (repositories: SignupRepositories) => Promise<T>): Promise<T> {
+  asSignup<T>(): Promise<T> {
+    return Promise.reject(new DomainError("VF_INTERNAL", "Sign-up is not available yet."));
+  }
+
+  // TODO(docs/specs/s4-sign-in.md step 45): open the transaction once `signup_requests` exists.
+  asSignupToken<T>(): Promise<T> {
+    return Promise.reject(new DomainError("VF_INTERNAL", "Sign-up is not available yet."));
+  }
+
+  // TODO(docs/specs/s4-sign-in.md step 45): open the transaction once `signup_requests` exists.
+  asNewUser<T>(): Promise<T> {
     return Promise.reject(new DomainError("VF_INTERNAL", "Sign-up is not available yet."));
   }
 }

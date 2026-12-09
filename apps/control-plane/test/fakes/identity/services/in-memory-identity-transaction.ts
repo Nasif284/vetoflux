@@ -1,8 +1,11 @@
+import type { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
 import type {
   IdentityRepositories,
   IdentityTransaction,
+  NewUserRepositories,
   SignupRepositories,
+  SignupTokenRepositories,
 } from "../../../../src/modules/identity/application/ports/services/identity-transaction.port.ts";
 import { InMemoryActionTokenRepository } from "../repositories/in-memory-action-token.repository.ts";
 import { InMemoryEmailOutboxRepository } from "../repositories/in-memory-email-outbox.repository.ts";
@@ -14,7 +17,10 @@ import type { InMemoryIdentityStore } from "../repositories/in-memory-identity-s
 
 // Restores the store when `work` rejects, so a test can prove that nothing was written.
 export class InMemoryIdentityTransaction implements IdentityTransaction {
+  /** User ids given to `asUser` and `asNewUser`, in order. */
   readonly usersSeen: UserId[] = [];
+  /** Token hashes given to `asSignupToken`, in order. */
+  readonly signupTokenHashesSeen: TokenHash[] = [];
   readonly #store: InMemoryIdentityStore;
   // Public, so a test can make one repository fail (for example `emailOutbox.failWith`).
   readonly repositories: {
@@ -70,6 +76,45 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     this.isOpen = true;
     try {
       return await work(this.signupRepositories);
+    } catch (error) {
+      this.#store.restore(before);
+      throw error;
+    } finally {
+      this.isOpen = false;
+    }
+  }
+
+  async asSignupToken<T>(
+    tokenHash: TokenHash,
+    work: (repositories: SignupTokenRepositories) => Promise<T>,
+  ): Promise<T> {
+    this.signupTokenHashesSeen.push(tokenHash);
+    const before = this.#store.snapshot();
+    this.isOpen = true;
+    try {
+      return await work({ signupRequests: this.signupRepositories.signupRequests });
+    } catch (error) {
+      this.#store.restore(before);
+      throw error;
+    } finally {
+      this.isOpen = false;
+    }
+  }
+
+  async asNewUser<T>(
+    userId: UserId,
+    tokenHash: TokenHash,
+    work: (repositories: NewUserRepositories) => Promise<T>,
+  ): Promise<T> {
+    this.usersSeen.push(userId);
+    this.signupTokenHashesSeen.push(tokenHash);
+    const before = this.#store.snapshot();
+    this.isOpen = true;
+    try {
+      return await work({
+        ...this.repositories,
+        signupRequests: this.signupRepositories.signupRequests,
+      });
     } catch (error) {
       this.#store.restore(before);
       throw error;

@@ -213,4 +213,22 @@ describe("SignupRequest", () => {
     expect(request.usedAt?.toISOString()).toBe(minutesAfter(T0, 5).toISOString());
     expect(request.createdAt.toISOString()).toBe(T0.toISOString());
   });
+
+  it("isUsableAt is true for a fresh request before it expires", () => {
+    const request = issueAt(T0);
+    expect(request.isUsableAt(T0)).toBe(true);
+    expect(request.isUsableAt(minutesAfter(T0, SIGNUP_REQUEST_LIFETIME_MINUTES - 1))).toBe(true);
+  });
+
+  it("isUsableAt is false once the request is used", () => {
+    const request = issueAt(T0);
+    request.consume(minutesAfter(T0, 5));
+    expect(request.isUsableAt(minutesAfter(T0, 6))).toBe(false);
+  });
+
+  it("isUsableAt is false at exactly expiresAt and after", () => {
+    const request = issueAt(T0);
+    expect(request.isUsableAt(request.expiresAt)).toBe(false);
+    expect(request.isUsableAt(minutesAfter(request.expiresAt, 1))).toBe(false);
+  });
 });
