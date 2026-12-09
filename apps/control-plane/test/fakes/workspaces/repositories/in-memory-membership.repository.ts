@@ -86,6 +86,18 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve(copyOf(stored, stored.version));
   }
 
+  findByUser(workspaceId: WorkspaceId, userId: UserId): Promise<Membership | null> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    for (const stored of this.#store.memberships.values()) {
+      if (stored.workspaceId.equals(workspaceId) && stored.userId.equals(userId)) {
+        return Promise.resolve(copyOf(stored, stored.version));
+      }
+    }
+    return Promise.resolve(null);
+  }
+
   countOwners(workspaceId: WorkspaceId): Promise<number> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

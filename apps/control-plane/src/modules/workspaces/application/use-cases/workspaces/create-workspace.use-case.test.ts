@@ -50,6 +50,10 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
         log.push("transaction.asWorkspace");
         return transaction.asWorkspace(scope, work);
       },
+      asInviteToken: (userId, tokenHash, work) => {
+        log.push("transaction.asInviteToken");
+        return transaction.asInviteToken(userId, tokenHash, work);
+      },
       asNewWorkspace: (workspaceId, userId, work) => {
         log.push("transaction.asNewWorkspace");
         return transaction.asNewWorkspace(
@@ -79,6 +83,8 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
     const flakyTransaction: WorkspacesTransaction = {
       asUser: (userId, work) => transaction.asUser(userId, work),
       asWorkspace: (scope, work) => transaction.asWorkspace(scope, work),
+      asInviteToken: (userId, tokenHash, work) =>
+        transaction.asInviteToken(userId, tokenHash, work),
       asNewWorkspace: (workspaceId, userId, work) =>
         transaction.asNewWorkspace(workspaceId, userId, (repositories) =>
           work({
