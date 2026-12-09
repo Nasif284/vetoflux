@@ -647,7 +647,6 @@ Email-first sign-up (approved 9 Dec 2026)
 37. **docs: email-first sign-up.** Update api.md, `docs/plan/db/s4-control-plane.md`
     (`signup_requests`, the `users` and outbox changes) and uiux.md (P02, P33, P34, F1). Fold
     §13 into §2–§8 and drop §3.10.
-38. **errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED`**, with the catalog tests.
 39. **identity: domain** [HRZ*]. Tests first:
     - add the `SignupRequest` entity;
     - `User.registerWithPassword` creates a verified user; remove `markEmailVerified`,
@@ -677,6 +676,10 @@ Email-first sign-up (approved 9 Dec 2026)
     Integration tests, including the concurrent-start and concurrent-complete races.
 46. **identity: controllers** [HRZ*]. `signup/start`, `signup/complete`, per-route `@Public()`, the
     new DTOs; remove `EmailVerificationController`.
+38. **errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED`**, with the catalog tests.
+    Runs after step 46 (decided 9 Dec 2026): `ErrorCode` is generated from the catalog, so the
+    codes can go only once the guard check (step 40), the resend use case (step 43) and the
+    controller (step 46) that throw them are gone; earlier, control-plane would fail typecheck.
 47. **identity: module wiring, config and e2e** [HRZ*] [HRZ: app.module.ts if touched]. Rewrite
     the e2e suite for the new flow; update the foundation's pinned public-route list.
 48. Not a commit: `/review`, `/ship-check`, CURRENT.md, one PR (E-Q5).
