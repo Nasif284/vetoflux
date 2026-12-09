@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 36 (/review, /ship-check, PR; Q21 one or two PRs); step 33 is skipped (Q2 = A), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 38, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -99,10 +99,36 @@ Inbound adapters
 Wiring
 - [x] 34. `IdentityModule` and `index.ts`, config fields [HRZ*]
 - [x] 35. bind identity use cases to the foundation guards in `app.module.ts`, e2e suite [HRZ]
-- [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
+- [-] 36. replaced by steps 37–48: the /review of 9 Dec 2026 found account squatting (high),
+      fixed by the email-first sign-up of spec §13 (approved 9 Dec 2026)
+
+Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
+- [x] 37. docs: api.md, db doc, uiux.md (P02, P33, P34, F1); fold §13 into §2–§8, drop §3.10
+- [ ] 38. errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED`
+- [ ] 39. identity: domain: `SignupRequest`, verified `registerWithPassword`, remove the
+      unverified-account methods, `ActionTokenPurpose` = `password_reset` only [HRZ*]
+- [ ] 40. shared + identity: remove the verification gate and the `email_verified` claim
+      [HRZ: shared/interface/http]
+- [ ] 41. identity: Google links, never takes over; remove `revokeAllForUser` [HRZ*]
+- [ ] 42. identity: StartSignUp [HRZ*]
+- [ ] 43. identity: CompleteSignUp; remove SignUpWithPassword, VerifyEmail, ResendVerificationEmail [HRZ*]
+- [ ] 44. prisma: amend the identity migration (`signup_requests`, NOT NULL `email_verified_at`,
+      CHECKs, outbox policy; fold in step 25's migration, E-Q6) [HRZ: migrations]
+- [ ] 45. identity: Prisma signup-request repository, outbox methods, transaction modes [HRZ*]
+- [ ] 46. identity: controllers `signup/start`, `signup/complete`; remove EmailVerificationController [HRZ*]
+- [ ] 47. identity: module wiring, config, e2e rewrite [HRZ*]
+- [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 36 (/review, /ship-check, PR). Q21 (one or two PRs) still open.
+- Next: step 38 (errors). Step 37 folded §13 into §2–§8 (new §5 steps 37–48, §8 tests
+  StartSignUp/CompleteSignUp, integration 9–15, e2e 9–13 rewritten); §13 now keeps only why,
+  what is removed and E-Q1–E-Q8. api.md is at 93 endpoints (modules.md count updated too).
+  The db doc's aggregate table and "22 tables" count were not touched: they never listed
+  `user_action_tokens`/`email_outbox` either.
+- /review of 9 Dec 2026: follow-ups outside §13 (not in steps 37–48 unless you say so): #5
+  `REDIRECTED_CODES` vs Q8, #6 row lock on sign-in/verify paths, #7 `ON DELETE SET NULL` on
+  `replaced_by_id`, #8 column-level UPDATE grants, #9 DTO `@MaxLength` (covered for signup by
+  §13), #10–#18 low and nits; Q11 rate limits.
 - Step 35 [HRZ: app.module.ts, app-overrides.ts] needs your review. Decided 9 Dec (spec §3.7):
   two adapters in `identity/interface/http/guards/` (`IdentityRequestAuthenticator` maps the
   use case result to `Principal`; `IdentityWorkspaceAuthorizer` returns `true` only when the use
