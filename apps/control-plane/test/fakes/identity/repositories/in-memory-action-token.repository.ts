@@ -72,7 +72,7 @@ export class InMemoryActionTokenRepository implements ActionTokenRepository {
 
   #tokensOf(userId: UserId, purpose: ActionTokenPurpose): ActionToken[] {
     return [...this.#store.actionTokens.values()].filter(
-      (stored) => stored.userId.equals(userId) && stored.purpose.value === purpose.value,
+      (stored) => stored.userId.equals(userId) && stored.purpose.equals(purpose),
     );
   }
 }

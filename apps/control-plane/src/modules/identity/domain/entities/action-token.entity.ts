@@ -4,7 +4,6 @@ import type { TokenHash } from "../value-objects/token-hash.value-object.ts";
 import type { UserId } from "../value-objects/user-id.value-object.ts";
 
 export const ACTION_TOKEN_LIFETIME_MINUTES = {
-  email_verify: 1440,
   password_reset: 30,
 } as const;
 
@@ -107,7 +106,7 @@ export class ActionToken {
     const isUsable =
       this.#state.usedAt === null &&
       now.getTime() < this.#state.expiresAt.getTime() &&
-      purpose.value === this.#state.purpose.value;
+      purpose.equals(this.#state.purpose);
     if (!isUsable) {
       // Security: one message for every reason, so a caller cannot learn which rule failed.
       throw new DomainError("VF_TOKEN_INVALID", "The link is invalid or has expired.");

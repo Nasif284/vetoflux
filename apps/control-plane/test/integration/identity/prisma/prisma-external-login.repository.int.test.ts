@@ -39,8 +39,8 @@ function buildLogin(n: number, userId: string, providerUserId: string): External
 
 function seedUser(admin: PrismaClient, id: string, email: string): Promise<number> {
   return admin.$executeRaw`
-    INSERT INTO users (id, email, display_name, security_stamp, updated_at)
-    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now())`;
+    INSERT INTO users (id, email, display_name, security_stamp, email_verified_at, updated_at)
+    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
 // Inserts the row directly as the superuser, so these tests do not depend on `add`.

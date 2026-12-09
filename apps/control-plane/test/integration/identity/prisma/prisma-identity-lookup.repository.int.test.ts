@@ -33,8 +33,8 @@ function daysFromNow(days: number): Date {
 
 function insertUser(admin: PrismaClient, id: string, email: string): Promise<number> {
   return admin.$executeRaw`
-    INSERT INTO users (id, email, display_name, security_stamp, updated_at, version)
-    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), 1)`;
+    INSERT INTO users (id, email, display_name, security_stamp, email_verified_at, updated_at, version)
+    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now(), 1)`;
 }
 
 // The lookups run with no app.user_id, so these rows are invisible to s4_app except through

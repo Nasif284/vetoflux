@@ -21,7 +21,7 @@ const HASH = "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHQ$aGFzaC1hLWhhc2gtYQ";
 const NOW = new Date("2026-12-08T10:00:00.000Z");
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
 const TOKEN_ID = "0190a1b2-0000-7000-8000-000000004001";
-const EMAIL_VERIFY = ActionTokenPurpose.create("email_verify");
+const PASSWORD_RESET = ActionTokenPurpose.create("password_reset");
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
   const url = urls[name];
@@ -46,7 +46,7 @@ function newVerifyToken(userId: string): ActionToken {
   return ActionToken.issue({
     id: TOKEN_ID,
     userId: UserId.create(userId),
-    purpose: EMAIL_VERIFY,
+    purpose: PASSWORD_RESET,
     tokenHash: TokenHash.create(new Uint8Array(32).fill(9)),
     requestedIp: null,
     now: NOW,
@@ -55,8 +55,8 @@ function newVerifyToken(userId: string): ActionToken {
 
 function seedUser(admin: PrismaClient, id: string, email: string): Promise<number> {
   return admin.$executeRaw`
-    INSERT INTO users (id, email, display_name, security_stamp, updated_at)
-    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now())`;
+    INSERT INTO users (id, email, display_name, security_stamp, email_verified_at, updated_at)
+    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
 async function countRows(admin: PrismaClient, table: string): Promise<number> {

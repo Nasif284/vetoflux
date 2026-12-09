@@ -11,7 +11,7 @@ interface UserState {
   displayName: DisplayName;
   passwordHash: PasswordHash | null;
   securityStamp: string;
-  emailVerifiedAt: Date | null;
+  emailVerifiedAt: Date;
   failedLoginCount: number;
   lockedUntil: Date | null;
   lastLoginAt: Date | null;
@@ -112,7 +112,7 @@ export class User {
     return this.#state.securityStamp;
   }
 
-  get emailVerifiedAt(): Date | null {
+  get emailVerifiedAt(): Date {
     return copyDate(this.#state.emailVerifiedAt);
   }
 

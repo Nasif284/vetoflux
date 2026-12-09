@@ -26,8 +26,8 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
 
 function seedUser(admin: PrismaClient, id: string, email: string): Promise<number> {
   return admin.$executeRaw`
-    INSERT INTO users (id, email, display_name, security_stamp, updated_at)
-    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now())`;
+    INSERT INTO users (id, email, display_name, security_stamp, email_verified_at, updated_at)
+    VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
 interface StoredEmail {
@@ -201,7 +201,7 @@ describe("PrismaEmailOutboxRepository", () => {
       expect(
         decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${EXISTING_ID}|signup_continue`),
       ).toBeNull();
-      expect(decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${SIGNUP_ID}|email_verify`)).toBeNull();
+      expect(decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${SIGNUP_ID}|password_reset`)).toBeNull();
       expect(
         decryptPayload(row.payloadEnc, new Uint8Array(32).fill(8), `${SIGNUP_ID}|signup_continue`),
       ).toBeNull();

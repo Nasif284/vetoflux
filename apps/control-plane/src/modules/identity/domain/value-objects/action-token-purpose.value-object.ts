@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 
-const PURPOSES = ["email_verify", "password_reset"] as const;
+const PURPOSES = ["password_reset"] as const;
 
 export type ActionTokenPurposeValue = (typeof PURPOSES)[number];
 
@@ -22,5 +22,12 @@ export class ActionTokenPurpose {
       });
     }
     return new ActionTokenPurpose(raw);
+  }
+
+  equals(other: ActionTokenPurpose): boolean {
+    // Compared as plain strings: with one purpose today the literal types always match, but the
+    // check must still hold once password reset gets a sibling purpose.
+    const mine: string = this.value;
+    return mine === other.value;
   }
 }

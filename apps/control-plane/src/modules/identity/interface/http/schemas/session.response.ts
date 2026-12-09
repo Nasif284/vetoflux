@@ -4,7 +4,7 @@ export interface UserResponse {
   email: string;
   display_name: string;
   // ISO 8601 UTC, or null while the email is not verified.
-  email_verified_at: string | null;
+  email_verified_at: string;
 }
 
 // Signup, login and refresh. The refresh token travels only in the cookie, never here.
