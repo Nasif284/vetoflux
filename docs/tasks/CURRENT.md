@@ -38,7 +38,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 16. workspaces: `ListMembers` + `MemberProfileRepository` port
 - [x] 17. workspaces: `ChangeMemberRole`
 - [x] 18. workspaces: `RemoveMember`
-- [ ] 19. workspaces: `CreateInvite` (Q10, Q11)
+- [x] 19. workspaces: `CreateInvite` (Q10, Q11)
 - [ ] 20. workspaces: `ListInvites`
 - [ ] 21. workspaces: `CancelInvite`
 - [ ] 22. workspaces: `AcceptInvite` (Q5, Q8, Q9)

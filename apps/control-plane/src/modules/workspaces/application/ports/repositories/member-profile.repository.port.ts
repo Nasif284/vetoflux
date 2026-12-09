@@ -31,4 +31,10 @@ export interface MemberProfileRepository {
    * in the transaction's `app.workspace_id`, and only to one of its members (spec Q12).
    */
   list(workspaceId: WorkspaceId, page: MemberProfilesPage): Promise<MemberProfile[]>;
+
+  /**
+   * True when a member of the workspace has this email (compared ignoring case). Read through
+   * the same definer function as `list`, for the same reason.
+   */
+  isMemberByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<boolean>;
 }

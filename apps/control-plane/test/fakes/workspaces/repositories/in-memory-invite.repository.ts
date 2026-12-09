@@ -1,0 +1,57 @@
+import { DomainError } from "@vetoflux/errors";
+import type { InviteRepository } from "../../../../src/modules/workspaces/application/ports/repositories/invite.repository.port.ts";
+import type { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
+import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
+import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
+
+export class InMemoryInviteRepository implements InviteRepository {
+  readonly #store: InMemoryWorkspacesStore;
+  #failure: Error | null = null;
+
+  constructor(store: InMemoryWorkspacesStore) {
+    this.#store = store;
+  }
+
+  failWith(error: Error): void {
+    this.#failure = error;
+  }
+
+  // Refuses a second open invite for one email, like the partial unique index.
+  add(invite: Invite): Promise<void> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    if (this.#findOpen(invite.workspaceId, invite.email) !== null) {
+      return Promise.reject(
+        new DomainError("VF_CONFLICT", "An open invite for this email already exists."),
+      );
+    }
+    this.#store.invites.set(invite.id.value, invite);
+    return Promise.resolve();
+  }
+
+  findOpenByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<Invite | null> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    return Promise.resolve(this.#findOpen(workspaceId, email));
+  }
+
+  remove(invite: Invite): Promise<void> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    this.#store.invites.delete(invite.id.value);
+    return Promise.resolve();
+  }
+
+  #findOpen(workspaceId: WorkspaceId, email: EmailAddress): Invite | null {
+    for (const invite of this.#store.invites.values()) {
+      if (invite.workspaceId.equals(workspaceId) && invite.email.equals(email) && !invite.isAccepted()) {
+        return invite;
+      }
+    }
+    return null;
+  }
+}

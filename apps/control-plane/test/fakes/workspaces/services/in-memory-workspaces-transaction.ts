@@ -8,6 +8,8 @@ import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/valu
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
 import { InMemoryIdempotencyKeyRepository } from "../repositories/in-memory-idempotency-key.repository.ts";
+import { InMemoryInviteEmailOutboxRepository } from "../repositories/in-memory-invite-email-outbox.repository.ts";
+import { InMemoryInviteRepository } from "../repositories/in-memory-invite.repository.ts";
 import { InMemoryMemberProfileRepository } from "../repositories/in-memory-member-profile.repository.ts";
 import { InMemoryMembershipRepository } from "../repositories/in-memory-membership.repository.ts";
 import { InMemoryWorkspaceRepository } from "../repositories/in-memory-workspace.repository.ts";
@@ -29,12 +31,15 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     configChanges: InMemoryConfigChangeOutboxRepository;
     idempotencyKeys: InMemoryIdempotencyKeyRepository;
     memberProfiles: InMemoryMemberProfileRepository;
+    invites: InMemoryInviteRepository;
+    inviteEmails: InMemoryInviteEmailOutboxRepository;
   };
 
   // True while a `work` callback runs, so a test can prove something happened outside any transaction.
   isOpen = false;
 
-  constructor(store: InMemoryWorkspacesStore) {
+  // `clock` stamps queued invite emails, as the database's `now()` would.
+  constructor(store: InMemoryWorkspacesStore, clock: { now(): Date } = { now: () => new Date() }) {
     this.#store = store;
     this.repositories = {
       workspaces: new InMemoryWorkspaceRepository(store),
@@ -42,6 +47,8 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
       configChanges: new InMemoryConfigChangeOutboxRepository(store),
       idempotencyKeys: new InMemoryIdempotencyKeyRepository(store),
       memberProfiles: new InMemoryMemberProfileRepository(store),
+      invites: new InMemoryInviteRepository(store),
+      inviteEmails: new InMemoryInviteEmailOutboxRepository(store, clock),
     };
   }
 
