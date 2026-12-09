@@ -18,7 +18,7 @@ import { FakeRequestAuthenticator } from "../fakes/shared/services/fake-request-
 import { FakeWorkspaceAuthorizer } from "../fakes/shared/services/fake-workspace-authorizer.ts";
 import { ThrowingRequestAuthenticator } from "../fakes/shared/services/throwing-request-authenticator.ts";
 import { ThrowingWorkspaceAuthorizer } from "../fakes/shared/services/throwing-workspace-authorizer.ts";
-import { FIXTURE_ACTION } from "./fixtures/fixtures.controllers.ts";
+import { FAKE_AUTHORIZER_ACTIONS, FIXTURE_ACTION } from "./fixtures/fixtures.controllers.ts";
 import { FixturesModule } from "./fixtures/fixtures.module.ts";
 import {
   FailingProviderModule,
@@ -124,7 +124,7 @@ describe("foundation e2e", () => {
 
   function grants(): FakeWorkspaceAuthorizer {
     return new FakeWorkspaceAuthorizer(
-      [FIXTURE_ACTION],
+      FAKE_AUTHORIZER_ACTIONS,
       [{ userId: USER_ID, workspaceId: WORKSPACE_UUID, action: FIXTURE_ACTION }],
     );
   }
@@ -510,7 +510,7 @@ describe("foundation e2e", () => {
     it("an authorizer that throws results in 403", async () => {
       const app = await start(
         builder()
-          .withAuthorizer(new ThrowingWorkspaceAuthorizer([FIXTURE_ACTION]))
+          .withAuthorizer(new ThrowingWorkspaceAuthorizer(FAKE_AUTHORIZER_ACTIONS))
           .withModules(FixturesModule),
       );
 

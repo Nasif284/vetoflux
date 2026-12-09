@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryMembershipRepository } from "../../../../../../test/fakes/workspaces/repositories/in-memory-membership.repository.ts";
+import { InMemoryWorkspacesStore } from "../../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
+import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
 import { AuthorizeWorkspaceAction } from "../../../application/use-cases/authorize-workspace-action.use-case.ts";
 import { RolePermissions } from "../../../domain/services/role-permissions.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
@@ -9,9 +10,10 @@ const USER = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const WORKSPACE = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8a01";
 
 function setup() {
-  const memberships = new InMemoryMembershipRepository();
+  const transaction = new InMemoryWorkspacesTransaction(new InMemoryWorkspacesStore());
+  const memberships = transaction.repositories.memberships;
   const useCase = new AuthorizeWorkspaceAction({
-    memberships,
+    transaction,
     permissions: new RolePermissions(),
   });
   return { memberships, useCase, authorizer: new MembershipWorkspaceAuthorizer(useCase) };

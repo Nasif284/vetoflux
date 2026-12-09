@@ -71,7 +71,10 @@ Inbound adapters
 - [x] 39. email-delivery: `DeliverQueuedEmailsJob` poll loop
 
 Wiring
-- [ ] 40. workspaces: module wiring and config
+- [x] 40. workspaces: module wiring and config [HRZ: app.module.ts] (decided 9 Dec 2026:
+      `AuthorizeWorkspaceAction` reads the role through `asUser`; invite path and Q11 limits are
+      module constants; `WorkspacesModule.register({ identity, memberships? })` so the app builds
+      identity once; e2e fake authorizers know the real actions)
 - [ ] 41. app: bind and import `WorkspacesModule`, e2e suites [HRZ: app.module.ts, app-overrides.ts]
 - [ ] 42. email worker: entry point, module, config, start script, worker e2e and log scan
       [HRZ: startup check, package.json]

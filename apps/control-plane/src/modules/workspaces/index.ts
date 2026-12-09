@@ -1,5 +1,16 @@
 export { WorkspacesModule } from "./workspaces.module.ts";
+export type { WorkspacesModuleOptions } from "./workspaces.module.ts";
 export { AuthorizeWorkspaceAction } from "./application/use-cases/authorize-workspace-action.use-case.ts";
-export type { WorkspacesOverrides } from "./workspaces.module.ts";
+export { AcceptInvite } from "./application/use-cases/invites/accept-invite.use-case.ts";
+export { CancelInvite } from "./application/use-cases/invites/cancel-invite.use-case.ts";
+export { CreateInvite } from "./application/use-cases/invites/create-invite.use-case.ts";
+export { ListInvites } from "./application/use-cases/invites/list-invites.use-case.ts";
+export { ChangeMemberRole } from "./application/use-cases/members/change-member-role.use-case.ts";
+export { ListMembers } from "./application/use-cases/members/list-members.use-case.ts";
+export { RemoveMember } from "./application/use-cases/members/remove-member.use-case.ts";
+export { CreateWorkspace } from "./application/use-cases/workspaces/create-workspace.use-case.ts";
+export { GetCurrentUser } from "./application/use-cases/workspaces/get-current-user.use-case.ts";
+export { GetWorkspace } from "./application/use-cases/workspaces/get-workspace.use-case.ts";
+export { ListMyWorkspaces } from "./application/use-cases/workspaces/list-my-workspaces.use-case.ts";
 export type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
 export { MembershipWorkspaceAuthorizer } from "./interface/http/guards/membership-workspace-authorizer.ts";

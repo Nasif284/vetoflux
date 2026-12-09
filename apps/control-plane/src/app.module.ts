@@ -27,6 +27,11 @@ export class AppModule {
     logger: Logger,
     overrides: AppOverrides = {},
   ): DynamicModule {
+    // One object for both imports, so Nest builds identity once and declares its routes once.
+    const identity =
+      overrides.googleIdentity === undefined
+        ? IdentityModule
+        : IdentityModule.withOverrides({ googleIdentity: overrides.googleIdentity });
     return {
       module: AppModule,
       imports: [
@@ -36,12 +41,12 @@ export class AppModule {
         overrides.dependencyProbes === undefined
           ? HealthModule
           : HealthModule.withProbes(overrides.dependencyProbes),
-        overrides.googleIdentity === undefined
-          ? IdentityModule
-          : IdentityModule.withOverrides({ googleIdentity: overrides.googleIdentity }),
-        overrides.memberships === undefined
-          ? WorkspacesModule
-          : WorkspacesModule.withOverrides({ memberships: overrides.memberships }),
+        identity,
+        WorkspacesModule.register(
+          overrides.memberships === undefined
+            ? { identity }
+            : { identity, memberships: overrides.memberships },
+        ),
         ...(overrides.extraModules ?? []),
       ],
       providers: [

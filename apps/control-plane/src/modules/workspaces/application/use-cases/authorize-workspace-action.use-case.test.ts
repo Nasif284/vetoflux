@@ -1,7 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { InMemoryMembershipRepository } from "../../../../../test/fakes/workspaces/repositories/in-memory-membership.repository.ts";
 import { InMemoryWorkspacesStore } from "../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
+import { InMemoryWorkspacesTransaction } from "../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
 import { Membership } from "../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../domain/entities/workspace.entity.ts";
 import type { WorkspaceStatus } from "../../domain/entities/workspace.entity.ts";
@@ -30,12 +30,13 @@ const API_ACTIONS = [
 ];
 
 function setup() {
-  const memberships = new InMemoryMembershipRepository();
+  const transaction = new InMemoryWorkspacesTransaction(new InMemoryWorkspacesStore());
+  const memberships = transaction.repositories.memberships;
   const useCase = new AuthorizeWorkspaceAction({
-    memberships,
+    transaction,
     permissions: new RolePermissions(),
   });
-  return { memberships, useCase };
+  return { memberships, transaction, useCase };
 }
 
 const MEMBERSHIP_ID = "0193a5e1-7b1c-7d2e-8f3a-4b5c6d7e8c11";
@@ -78,9 +79,9 @@ function setupWithStoredWorkspace(status: WorkspaceStatus) {
     now: T0,
   });
   store.memberships.set(membership.id.value, membership);
-  const memberships = new InMemoryMembershipRepository(store);
+  const transaction = new InMemoryWorkspacesTransaction(store);
   const useCase = new AuthorizeWorkspaceAction({
-    memberships,
+    transaction,
     permissions: new RolePermissions(),
   });
   return { useCase };
@@ -164,6 +165,22 @@ describe("AuthorizeWorkspaceAction", () => {
       expectForbidden(error);
     }
     expect(memberships.findRoleCalls).toBe(0);
+  });
+
+  it("reads the role inside an asUser transaction for the caller", async () => {
+    const { memberships, transaction, useCase } = setup();
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "owner");
+    await useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "read" });
+    expect(transaction.usersSeen).toEqual([UserId.create(USER)]);
+  });
+
+  it("opens no transaction for an unknown action", async () => {
+    const { transaction, useCase } = setup();
+    const error = await rejection(
+      useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "delete_everything" }),
+    );
+    expectForbidden(error);
+    expect(transaction.usersSeen).toEqual([]);
   });
 
   it("does not turn a repository failure into an allow", async () => {

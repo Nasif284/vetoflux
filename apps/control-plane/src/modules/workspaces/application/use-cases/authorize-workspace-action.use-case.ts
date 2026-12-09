@@ -5,7 +5,7 @@ import {
   WORKSPACE_ACTIONS,
   WorkspaceAction,
 } from "../../domain/value-objects/workspace-action.value-object.ts";
-import type { MembershipRepository } from "../ports/repositories/membership.repository.port.ts";
+import type { WorkspacesTransaction } from "../ports/services/workspaces-transaction.port.ts";
 
 export interface AuthorizeWorkspaceActionInput {
   userId: string;
@@ -15,11 +15,11 @@ export interface AuthorizeWorkspaceActionInput {
 }
 
 export class AuthorizeWorkspaceAction {
-  readonly #memberships: MembershipRepository;
+  readonly #transaction: WorkspacesTransaction;
   readonly #permissions: RolePermissions;
 
-  constructor(deps: { memberships: MembershipRepository; permissions: RolePermissions }) {
-    this.#memberships = deps.memberships;
+  constructor(deps: { transaction: WorkspacesTransaction; permissions: RolePermissions }) {
+    this.#transaction = deps.transaction;
     this.#permissions = deps.permissions;
   }
 
@@ -33,7 +33,11 @@ export class AuthorizeWorkspaceAction {
       throw forbidden();
     }
 
-    const role = await this.#memberships.findRole(input.workspaceId, UserId.create(input.userId));
+    // Security: read with only the caller set (`app.user_id`), so RLS shows no one else's role.
+    const userId = UserId.create(input.userId);
+    const role = await this.#transaction.asUser(userId, (repositories) =>
+      repositories.memberships.findRole(input.workspaceId, userId),
+    );
     // Security: one answer for "not a member" and "role not allowed", so a refusal does not
     // reveal whether the caller belongs to the workspace.
     if (role === null || !this.#permissions.allows(role, action)) {

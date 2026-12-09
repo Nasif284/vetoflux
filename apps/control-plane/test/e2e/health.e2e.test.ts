@@ -6,7 +6,7 @@ import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp, type TestAppBuilder } from "../builders/test-app.builder.ts";
 import { FakeDependencyProbe } from "../fakes/health/services/fake-dependency-probe.ts";
 import { FakeWorkspaceAuthorizer } from "../fakes/shared/services/fake-workspace-authorizer.ts";
-import { FIXTURE_ACTION } from "./fixtures/fixtures.controllers.ts";
+import { FAKE_AUTHORIZER_ACTIONS } from "./fixtures/fixtures.controllers.ts";
 import { FixturesModule } from "./fixtures/fixtures.module.ts";
 import { InFlightGate, slowRouteGate } from "./fixtures/in-flight-gate.ts";
 
@@ -91,9 +91,8 @@ describe("health and shutdown e2e", () => {
     async function listen(): Promise<{ app: NestFastifyApplication; baseUrl: string }> {
       const app = await start(
         builder()
-          // The fixture workspace route declares FIXTURE_ACTION; the route-policy check needs an
-          // authorizer that knows it.
-          .withAuthorizer(new FakeWorkspaceAuthorizer([FIXTURE_ACTION], []))
+          // The route-policy check needs an authorizer that knows every declared action.
+          .withAuthorizer(new FakeWorkspaceAuthorizer(FAKE_AUTHORIZER_ACTIONS, []))
           .withModules(FixturesModule),
       );
       await app.listen({ host: "127.0.0.1", port: 0 });
