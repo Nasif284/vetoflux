@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 41, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 42, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -109,7 +109,7 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
       `isEmailVerified` → 43; `ActionTokenPurpose` = `password_reset` only → 45)
 - [x] 40. shared + identity: remove the verification gate and the `email_verified` claim
       [HRZ: shared/interface/http]
-- [ ] 41. identity: Google links, never takes over; remove `revokeAllForUser` [HRZ*]
+- [x] 41. identity: Google links, never takes over; remove `revokeAllForUser` [HRZ*]
 - [ ] 42. identity: StartSignUp [HRZ*]
 - [ ] 43. identity: CompleteSignUp; remove SignUpWithPassword, VerifyEmail, ResendVerificationEmail [HRZ*]
 - [ ] 44. prisma: amend the identity migration (`signup_requests`, NOT NULL `email_verified_at`,
@@ -122,12 +122,11 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 41. Step 40 (9 Dec, you approved deleting the gate's tests with it): the
-  decorator file and its tests, the 6 guard gate cases, the 2 route-policy refusals, every
-  claim assertion and e2e 12/13 (plus the `verified-only` fixture route) are gone. New guard
-  tests: a principal with only a userId passes; the request principal keeps only the userId.
-  New IssueSession test: signs only userId and sessionFamilyId. `argon2-password-hasher.test.ts`
-  can time out at 5 s under load (passed on rerun).
+- Next: step 42. Step 41 (9 Dec): Google links a verified account and REFUSES an unverified
+  one with VF_UNAUTHENTICATED until step 43 (your decision: fail closed while password sign-up
+  can still create unverified accounts). Step 43 removes that check and its test (TODO in
+  `complete-google-sign-in.use-case.ts`). `argon2-password-hasher.test.ts` can time out at
+  5 s under load.
 - /review of 9 Dec 2026: follow-ups outside §13 (not in steps 37–48 unless you say so): #5
   `REDIRECTED_CODES` vs Q8, #6 row lock on sign-in/verify paths, #7 `ON DELETE SET NULL` on
   `replaced_by_id`, #8 column-level UPDATE grants, #9 DTO `@MaxLength` (covered for signup by

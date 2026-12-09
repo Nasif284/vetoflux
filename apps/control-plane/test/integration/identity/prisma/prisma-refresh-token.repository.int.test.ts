@@ -325,22 +325,6 @@ describe("PrismaRefreshTokenRepository", () => {
     expect((await readStored(admin, tokenId(4))).revokedAt).toBeNull();
   });
 
-  it("revokeAllForUser revokes every token of the user in every family and leaves other users' tokens alone", async () => {
-    await seedToken(admin, buildToken(1));
-    await seedToken(admin, buildToken(2, { familyId: FAMILY_2 }));
-    await seedToken(admin, buildToken(3, { revokedAt: EARLIER }));
-    await seedToken(admin, buildToken(4, { userId: USER_B, familyId: FAMILY_2 }));
-
-    await withUser(app, USER_A, (tx) =>
-      new PrismaRefreshTokenRepository(tx).revokeAllForUser(UserId.create(USER_A), NOW),
-    );
-
-    expect((await readStored(admin, tokenId(1))).revokedAt?.getTime()).toBe(NOW.getTime());
-    expect((await readStored(admin, tokenId(2))).revokedAt?.getTime()).toBe(NOW.getTime());
-    expect((await readStored(admin, tokenId(3))).revokedAt?.getTime()).toBe(EARLIER.getTime());
-    expect((await readStored(admin, tokenId(4))).revokedAt).toBeNull();
-  });
-
   it("findByHashForUpdate locks the row until the transaction ends", async () => {
     await seedToken(admin, buildToken(1));
     const events: string[] = [];

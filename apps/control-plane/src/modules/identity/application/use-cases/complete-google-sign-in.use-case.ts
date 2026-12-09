@@ -164,11 +164,11 @@ export class CompleteGoogleSignIn {
       if (user === null) {
         throw new DomainError("VF_UNAUTHENTICATED", "Google sign-in failed.");
       }
+      // Security: an unverified account may have been registered by someone else with this email,
+      // so Google never links to it; it fails closed and changes nothing.
+      // TODO(docs/specs/s4-sign-in.md step 43): remove once every account is verified at creation.
       if (!user.isEmailVerified) {
-        // Security: the password may belong to someone who registered this email before its
-        // owner, so it is removed and every session made with it is revoked (spec §12 Q8).
-        user.takeOverByVerifiedGoogle({ newSecurityStamp: this.#ids.newId(), now: context.now });
-        await repositories.refreshTokens.revokeAllForUser(userId, context.now);
+        throw new DomainError("VF_UNAUTHENTICATED", "Google sign-in failed.");
       }
       user.recordSuccessfulLogin(context.now);
       await repositories.users.save(user);
