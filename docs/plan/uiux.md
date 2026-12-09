@@ -58,14 +58,14 @@ Each row is one Figma frame set (desktop 1440, plus its states). Routes are the 
 | ID | Page | Route | Purpose | Main actions | API used | Priority |
 | --- | --- | --- | --- | --- | --- | --- |
 | P01 | Sign in | `/login` | Get into the app | Sign in with email or Google, forgot password, go to sign up | Sign in, Start Google sign-in | MVP |
-| P02 | Sign up | `/signup` | Create an account | Sign up with email or Google | Sign up, Start Google sign-in | MVP |
+| P02 | Sign up | `/signup` | Create an account | Enter only the email, or continue with Google; then "Check your email" (the same message whether or not the email has an account) | Start sign-up, Start Google sign-in | MVP |
 | P31 | Forgot password | `/forgot-password` | Ask for a reset link | Enter email; same "check your inbox" message whether or not the account exists | Forgot password | MVP |
 | P32 | Reset password | `/reset-password?token=…` | Set a new password from the email link | New password twice; expired-link state with "send a new link" | Reset password | MVP |
-| P33 | Verify email | `/verify-email?token=…` | Confirm the email address | Auto-verifies on open; expired-link state with resend | Verify email, Resend verification email | MVP |
+| P33 | Create your account | `/signup/complete#token=…` | Finish sign-up from the email link | Name and password (at least 12 characters); opening the page changes nothing, only submitting does. Account already exists (409) → offer sign-in; expired or used link (400) → offer to start again. The token is in the fragment, read once and removed from the address bar; served with `Referrer-Policy: no-referrer`, no third-party scripts | Complete sign-up | MVP |
 | P03 | Accept invite | `/invite/:token` | Join a teammate's workspace | Accept, sign in or sign up first | Accept invite | MVP |
 | P04 | Create workspace | `/new` | First workspace after sign-up | Name, slug, time zone | Create workspace | MVP |
 | P05 | Get started | `/w/:ws/get-started` | Guided setup to the first protected call | 4 steps: add upstream, label tools, create agent and key, connect; progress is worked out from existing data | Upstreams, Tools, Agents, Keys, Live feed | MVP |
-| P06 | Home | `/w/:ws` | Health of the workspace at a glance | Open pending approvals, open alerts, jump to blocked calls; banner if email not verified | Calls over time, Costs, List approvals, List alerts | MVP |
+| P06 | Home | `/w/:ws` | Health of the workspace at a glance | Open pending approvals, open alerts, jump to blocked calls | Calls over time, Costs, List approvals, List alerts | MVP |
 | P07 | Activity | `/w/:ws/activity` | Live feed of every agent call | Filter by agent, tool, outcome; open a call | Live call feed, List audit events | MVP |
 | P08 | Call detail | `/w/:ws/activity/:requestId` | Why one call was allowed, blocked or held | See matched rules, redacted arguments, approval, audit trail | Get everything about one call | MVP |
 | P09 | Approvals | `/w/:ws/approvals` | Inbox of calls waiting for a person | Approve, reject, filter by status | List approvals, Decide approval | MVP |
@@ -119,7 +119,7 @@ Dialogs and drawers open over a page, so they keep the user in context.
 | E03 | Something went wrong | Server error, with `request_id` to copy |
 | X01 | Slack approval card | Four states: pending, approved, rejected, expired |
 | X02 | Agent-facing message | What the agent reads when blocked or held (text the LLM sees) |
-| X03 | Emails | Three templates: invite (join link, inviter, workspace), password reset (link valid 30 minutes), verify email (link valid 24 hours) |
+| X03 | Emails | Four templates: invite (join link, inviter, workspace), password reset (link valid 30 minutes), finish creating your account (link valid 60 minutes; asks not to forward it), you already have an account (sign-in link, no token) |
 
 ## Main user flows
 
@@ -129,7 +129,7 @@ Seven flows cover every module. Each one is a Figma prototype: the frames named 
 
 Goal: under 10 minutes, no docs needed.
 
-1. Sign up with email or Google \[P02\] → Create workspace \[P04\] → land on Get started \[P05\]. Email sign-ups get a verify link \[X03 → P33\]; until verified, a banner shows and creating a key is blocked.
+1. Sign up with email or Google \[P02\] → Create workspace \[P04\] → land on Get started \[P05\]. Email sign-up asks only for the email and shows "Check your email"; the link \[X03\] opens Create your account \[P33\], where the person picks a name and password and is signed in. The account exists only from then on, already verified, so there is no unverified state. Google sign-ups go straight to P04 (changed 9 Dec 2026: email first, replaces the verify page and P34).
 2. Step 1, add upstream: pick MCP server or LLM provider, paste URL and credential, **Test connection**. Failure shows `VF_UPSTREAM_UNREACHABLE` inline with a retry.
 3. Step 2, label tools: tools sync automatically; Vetoflux suggests labels (from `ScanToolDefinition`); the admin confirms them in one table.
 4. Step 3, create agent: name, environment, daily budget → Key created \[O02\], shown once, with copy button.
@@ -447,7 +447,7 @@ Every page was checked against the Postman collections, the database design and 
 
 | Pages | API (Postman collection) | Database tables | Module |
 | --- | --- | --- | --- |
-| P01, P02, P31–P33, P30 | S4 · 1 Auth: sign up, sign in, Google start and callback, forgot and reset password, verify and resend email, me, update profile | `users`, `user_external_logins`, `refresh_tokens`, `user_action_tokens`, `email_outbox` | M1 |
+| P01, P02, P31–P33, P30 | S4 · 1 Auth: start and complete sign-up, sign in, Google start and callback, forgot and reset password, me, update profile | `users`, `user_external_logins`, `refresh_tokens`, `user_action_tokens`, `signup_requests`, `email_outbox` | M1 |
 | P03, P04, P26, P27 | S4 · 1 Workspaces, Members and invites (incl. List invites) | `workspaces` (incl. `daily_budget_micros`), `memberships`, `invites`, `email_outbox` | M1, M7 |
 | Search, O11 | S4 · 1 Search the workspace; Notifications (incl. Mark all read) | trigram indexes on `agents`, `upstreams`, `tools`, `policy_rules`; `notifications` | M12, M10 |
 | P05 | Upstreams, Tools, Agents, Keys, Live call feed | progress worked out from existing rows; no extra table | M12 |
@@ -534,7 +534,7 @@ Designs, API, database and module plan were checked against each other module by
 ### Gaps closed (20 Nov 2026)
 
 - System pages E01 Not found, E02 No access (shown as the viewer Meera) and E03 Something went wrong (with a request ID to copy).
-- 3.0 Get started with the unverified-email banner from F1: setup continues, key creation waits for the confirmation.
+- 3.0 Get started with the unverified-email banner from F1: setup continues, key creation waits for the confirmation. (Superseded 8 Dec 2026, then 9 Dec 2026: no banner and no unverified state; every account is verified from the moment it exists.)
 - Expired-link states for P32 (1.12), P33 (1.13) and P03 (1.14).
 - 11.2b Policy editor with a validate warning (a route with no group, and a one-click fix).
 - Page 16 · Prototype A–Z: flows F1–F7 as clickable copies of the real frames, one row per flow, each with its own starting point. Figma cannot link across pages, so this page is the end-to-end demo; the module pages keep their own local prototypes.

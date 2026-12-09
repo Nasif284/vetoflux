@@ -55,6 +55,14 @@ class WhoAmIController {
   }
 }
 
+@Controller("principal")
+class PrincipalController {
+  @Get()
+  principal(@Req() request: unknown): { principal: unknown } {
+    return { principal: asRecord(request)["principal"] };
+  }
+}
+
 class ThrowingAuthenticator implements RequestAuthenticator {
   readonly #error: Error;
   constructor(error: Error) {
@@ -103,7 +111,12 @@ async function setup(
     },
   });
   const moduleRef = await Test.createTestingModule({
-    controllers: [MixedController, PublicClassController, WhoAmIController],
+    controllers: [
+      MixedController,
+      PublicClassController,
+      WhoAmIController,
+      PrincipalController,
+    ],
     providers: [
       { provide: REQUEST_AUTHENTICATOR, useValue: authenticator },
       { provide: APP_GUARD, useClass: AuthenticationGuard },
@@ -334,5 +347,29 @@ describe("AuthenticationGuard", () => {
     const logged = raw.join("");
     expect(logged).not.toContain("bad-token-xyz");
     expect(logged).not.toContain("good-token");
+  });
+});
+
+describe("AuthenticationGuard principal", () => {
+  const AUTH = { authorization: "Bearer some-token" };
+
+  it("a principal with only a userId passes a protected route", async () => {
+    const { nest } = await setup(new ResolvingAuthenticator({ userId: "user-1" }));
+
+    const response = await nest.inject({ method: "GET", url: "/principal", headers: AUTH });
+
+    expect(response.statusCode).toBe(200);
+    expect(asRecord(response.json())["principal"]).toEqual({ userId: "user-1" });
+  });
+
+  it("the request principal keeps only the userId, whatever else the authenticator returns", async () => {
+    const { nest } = await setup(
+      new ResolvingAuthenticator({ userId: "user-1", emailVerified: false, role: "owner" }),
+    );
+
+    const response = await nest.inject({ method: "GET", url: "/principal", headers: AUTH });
+
+    expect(response.statusCode).toBe(200);
+    expect(asRecord(response.json())["principal"]).toEqual({ userId: "user-1" });
   });
 });

@@ -21,10 +21,13 @@
     "@prisma/adapter-pg": "7.9.1",
     "@prisma/client": "7.9.1",
     "@vetoflux/config": "workspace:*",
+    "@vetoflux/crypto": "workspace:*",
     "@vetoflux/errors": "workspace:*",
     "@vetoflux/logger": "workspace:*",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
+    "jose": "6.2.19",
+    "openid-client": "6.9.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "uuid": "14.0.3"

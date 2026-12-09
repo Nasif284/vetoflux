@@ -61,8 +61,7 @@ export class AuthenticationGuard implements CanActivate {
       throw unauthenticated();
     }
 
-    const principal = await this.#authenticate(token);
-    request.principal = principal;
+    request.principal = await this.#authenticate(token);
     return true;
   }
 
@@ -79,9 +78,10 @@ export class AuthenticationGuard implements CanActivate {
       throw unauthenticated(error);
     }
     // Security: a buggy authenticator that resolves without a user ID denies too.
-    if (!isPrincipal(principal)) {
+    if (!hasUserId(principal)) {
       throw unauthenticated();
     }
+    // Security: copy only the userId, so nothing else the authenticator returns reaches handlers.
     return { userId: principal.userId };
   }
 }
@@ -94,7 +94,7 @@ function readBearerToken(header: string | string[] | undefined): string | undefi
   return BEARER_HEADER.exec(header)?.[1];
 }
 
-function isPrincipal(value: unknown): value is Principal {
+function hasUserId(value: unknown): value is { userId: string } {
   return (
     typeof value === "object" &&
     value !== null &&
