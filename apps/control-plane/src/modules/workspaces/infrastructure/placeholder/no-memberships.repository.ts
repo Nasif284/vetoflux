@@ -1,3 +1,4 @@
+import { DomainError } from "@vetoflux/errors";
 import type { MembershipRepository } from "../../application/ports/repositories/membership.repository.port.ts";
 
 /**
@@ -7,4 +8,8 @@ import type { MembershipRepository } from "../../application/ports/repositories/
 export class NoMembershipsRepository implements MembershipRepository {
   // The port's type supplies the (workspaceId, userId) parameters, which this stand-in ignores.
   findRole: MembershipRepository["findRole"] = () => Promise.resolve(null);
+
+  // Security: a stand-in has nowhere to save, so it refuses rather than pretend a write happened.
+  add: MembershipRepository["add"] = () =>
+    Promise.reject(new DomainError("VF_INTERNAL", "Memberships cannot be saved yet."));
 }

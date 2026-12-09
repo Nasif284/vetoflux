@@ -20,7 +20,7 @@ function setup() {
 describe("MembershipWorkspaceAuthorizer", () => {
   it("resolves exactly true for a role the action allows", async () => {
     const { memberships, authorizer } = setup();
-    memberships.add(WORKSPACE, UserId.create(USER), "admin");
+    memberships.seedRole(WORKSPACE, UserId.create(USER), "admin");
 
     const allowed = await authorizer.authorize({
       userId: USER,
@@ -41,7 +41,7 @@ describe("MembershipWorkspaceAuthorizer", () => {
 
   it("rejects with VF_FORBIDDEN for a role the action does not allow", async () => {
     const { memberships, authorizer } = setup();
-    memberships.add(WORKSPACE, UserId.create(USER), "viewer");
+    memberships.seedRole(WORKSPACE, UserId.create(USER), "viewer");
 
     await expect(
       authorizer.authorize({ userId: USER, workspaceId: WORKSPACE, action: "manage_agents" }),

@@ -149,7 +149,7 @@ describe("WorkspacesModule", () => {
 
   it("withOverrides({ memberships }) makes the exported authorizer use that repository", async () => {
     const memberships = new InMemoryMembershipRepository();
-    memberships.add(WORKSPACE, UserId.create(USER), "admin");
+    memberships.seedRole(WORKSPACE, UserId.create(USER), "admin");
     const moduleRef = await compileOnly(
       consumerOf(WorkspacesModule.withOverrides({ memberships })),
     );

@@ -56,7 +56,7 @@ describe("AuthorizeWorkspaceAction", () => {
 
   it("fails with VF_FORBIDDEN for a viewer managing agents", async () => {
     const { memberships, useCase } = setup();
-    memberships.add(WORKSPACE_A, UserId.create(USER), "viewer");
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "viewer");
     const error = await rejection(
       useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "manage_agents" }),
     );
@@ -65,7 +65,7 @@ describe("AuthorizeWorkspaceAction", () => {
 
   it("fails for an admin archiving the workspace", async () => {
     const { memberships, useCase } = setup();
-    memberships.add(WORKSPACE_A, UserId.create(USER), "admin");
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "admin");
     const error = await rejection(
       useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "archive_workspace" }),
     );
@@ -74,7 +74,7 @@ describe("AuthorizeWorkspaceAction", () => {
 
   it("allows a viewer to start an audit export", async () => {
     const { memberships, useCase } = setup();
-    memberships.add(WORKSPACE_A, UserId.create(USER), "viewer");
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "viewer");
     await expect(
       useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "start_audit_jobs" }),
     ).resolves.toBeUndefined();
@@ -82,7 +82,7 @@ describe("AuthorizeWorkspaceAction", () => {
 
   it("allows an owner to archive the workspace", async () => {
     const { memberships, useCase } = setup();
-    memberships.add(WORKSPACE_A, UserId.create(USER), "owner");
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "owner");
     await expect(
       useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "archive_workspace" }),
     ).resolves.toBeUndefined();
@@ -90,7 +90,7 @@ describe("AuthorizeWorkspaceAction", () => {
 
   it("a membership in workspace A gives nothing in workspace B", async () => {
     const { memberships, useCase } = setup();
-    memberships.add(WORKSPACE_A, UserId.create(USER), "owner");
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "owner");
     const error = await rejection(
       useCase.execute({ userId: USER, workspaceId: WORKSPACE_B, action: "read" }),
     );
@@ -99,7 +99,7 @@ describe("AuthorizeWorkspaceAction", () => {
 
   it("fails with VF_FORBIDDEN for an unknown action without asking the repository", async () => {
     const { memberships, useCase } = setup();
-    memberships.add(WORKSPACE_A, UserId.create(USER), "owner");
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "owner");
     for (const action of ["delete_everything", "", "__proto__", "READ"]) {
       const error = await rejection(
         useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action }),
@@ -111,7 +111,7 @@ describe("AuthorizeWorkspaceAction", () => {
 
   it("does not turn a repository failure into an allow", async () => {
     const { memberships, useCase } = setup();
-    memberships.add(WORKSPACE_A, UserId.create(USER), "owner");
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "owner");
     const failure = new Error("database down");
     memberships.failWith(failure);
     const error = await rejection(
@@ -122,7 +122,7 @@ describe("AuthorizeWorkspaceAction", () => {
 
   it("uses the same message for a non-member and for a role that is not allowed", async () => {
     const { memberships, useCase } = setup();
-    memberships.add(WORKSPACE_A, UserId.create(USER), "viewer");
+    memberships.seedRole(WORKSPACE_A, UserId.create(USER), "viewer");
     const notMember = expectForbidden(
       await rejection(
         useCase.execute({ userId: USER, workspaceId: WORKSPACE_B, action: "manage_agents" }),
