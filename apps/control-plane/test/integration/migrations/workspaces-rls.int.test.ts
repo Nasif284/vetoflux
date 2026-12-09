@@ -1419,4 +1419,68 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       ).rejects.toThrow(/uq_memberships__workspace_id__user_id|unique|duplicate/i);
     });
   });
+
+  describe("workspaces: row lock", () => {
+    const context = { workspaceId: WORKSPACE_A, userId: USER_A };
+
+    it("s4_app can SELECT … FOR UPDATE its own workspace row", async () => {
+      const rows = await withWorkspace(
+        app,
+        context,
+        (tx) =>
+          tx.$queryRaw<
+            IdRow[]
+          >`SELECT id::text AS id FROM workspaces WHERE id = ${WORKSPACE_A}::uuid FOR UPDATE`,
+      );
+
+      expect(ids(rows)).toEqual([WORKSPACE_A]);
+    });
+
+    it("SELECT … FOR UPDATE of another workspace's row finds nothing", async () => {
+      const rows = await withWorkspace(
+        app,
+        context,
+        (tx) =>
+          tx.$queryRaw<
+            IdRow[]
+          >`SELECT id::text AS id FROM workspaces WHERE id = ${WORKSPACE_B}::uuid FOR UPDATE`,
+      );
+
+      expect(rows).toEqual([]);
+    });
+
+    it("s4_app can update updated_at of its own workspace", async () => {
+      const changed = await withWorkspace(
+        app,
+        context,
+        (tx) =>
+          tx.$executeRaw`UPDATE workspaces SET updated_at = now() WHERE id = ${WORKSPACE_A}::uuid`,
+      );
+
+      expect(changed).toBe(1);
+    });
+
+    it("updating updated_at of workspace B under workspace A's context affects no row", async () => {
+      const changed = await withWorkspace(
+        app,
+        context,
+        (tx) =>
+          tx.$executeRaw`UPDATE workspaces SET updated_at = now() WHERE id = ${WORKSPACE_B}::uuid`,
+      );
+
+      expect(changed).toBe(0);
+    });
+
+    for (const [column, update] of [
+      ["status", (tx: Queryable) => tx.$executeRaw`UPDATE workspaces SET status = 'archived'`],
+      [
+        "config_version",
+        (tx: Queryable) => tx.$executeRaw`UPDATE workspaces SET config_version = 5`,
+      ],
+    ] as const) {
+      it(`s4_app still cannot update ${column}`, async () => {
+        await expect(withWorkspace(app, context, update)).rejects.toThrow(/permission denied/i);
+      });
+    }
+  });
 });

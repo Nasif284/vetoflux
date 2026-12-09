@@ -1,6 +1,9 @@
 import { Prisma } from "../../../generated/prisma/client.ts";
 
 const UNIQUE_VIOLATION = "23505";
+// P2002 comes from model queries; a raw query ($executeRaw) reports every failure as P2010, so
+// the Postgres code and message below decide for both.
+const PRISMA_CODES = ["P2002", "P2010"];
 
 /**
  * True when `error` is a Postgres unique violation on the index named `indexName`.
@@ -9,7 +12,10 @@ const UNIQUE_VIOLATION = "23505";
  * changes form this returns false, and the caller treats the error as a server fault.
  */
 export function isUniqueViolationOf(error: unknown, indexName: string): boolean {
-  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    !PRISMA_CODES.includes(error.code)
+  ) {
     return false;
   }
   const cause = field(field(error.meta, "driverAdapterError"), "cause");
