@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 47, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 48, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -129,11 +129,23 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
       9 Dec) and `User.emailVerifiedAt` typed `Date` (Prisma model non-null) [HRZ: migrations]
 - [x] 38. errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` (moved after 46 on 9 Dec:
       the guard, resend use case and controller still throw them until then)
-- [ ] 47. identity: module wiring, config, e2e rewrite [HRZ*]
+- [x] 47. identity: module wiring, config, e2e rewrite [HRZ*] (wiring and the helper swap landed
+      in 46; nothing left in config; 47 adds e2e 12 and 13)
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 47. Step 38 (9 Dec): `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` are gone
+- Next: step 48 (/review and /ship-check; you run them). Step 47 (9 Dec): new e2e tests (by
+  test-author) "the squat story…" (§8 e2e 12) and "complete after a Google sign-in created the
+  account returns 409 VF_CONFLICT and leaves the request unused" (§8 e2e 13); the e2e 9 test
+  gained one assertion comparing all headers except `date` and request id. They test code that
+  already existed, so they passed at once; to show they can fail I mutated the code and
+  restored it: Start sending a sign-up link to an existing account fails only e2e 12, and
+  CompleteSignUp's conflict check throwing another code fails only e2e 13. Already covered
+  before 47: e2e 9, 11 (happy path), the log scan (step 46's helper swap). Config: nothing left
+  (`EMAIL_VERIFY_TTL_SECONDS` dropped at 34, `VERIFY_EMAIL_PATH` at 46). Still open from earlier
+  notes: the inaccurate foundation e2e title "with the default deny-all authenticator…", the
+  Argon2 timeout flake, the lock-key lower-casing (44), and the real-browser cookie check.
+- Step 38 (9 Dec): `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` are gone
   from `catalog.yaml`; catalog test (by test-author) now asserts their absence, and the old
   test of `VF_EMAIL_NOT_VERIFIED` and the 409 entry of `VF_ALREADY_VERIFIED` are removed.
   Nothing else used them. **Correction to step 46b:** its commit did not pass lint; I had said
