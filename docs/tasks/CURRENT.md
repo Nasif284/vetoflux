@@ -63,7 +63,7 @@ Outbound adapters
 - [x] 33. email-delivery: `SmtpEmailSender` (`nodemailer`, Mailpit) [DEP][HRZ: package.json, lockfile] (Q16 = A)
 
 Inbound adapters
-- [ ] 34. shared: `@CurrentWorkspace()` [HRZ: shared/interface/http]
+- [x] 34. shared: `@CurrentWorkspace()` [HRZ: shared/interface/http]
 - [ ] 35. workspaces: workspaces controller, schemas, presenters, cursor
 - [ ] 36. workspaces: members controller
 - [ ] 37. workspaces: invites controller and invite-acceptance controller
