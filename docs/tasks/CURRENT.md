@@ -42,7 +42,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 20. workspaces: `ListInvites`
 - [x] 21. workspaces: `CancelInvite`
 - [x] 22. workspaces: `AcceptInvite` (Q5, Q8, Q9)
-- [ ] 23. email-delivery: `DeliverQueuedEmails` + ports and fakes
+- [x] 23. email-delivery: `DeliverQueuedEmails` + ports and fakes
 
 Contracts
 - [ ] 24. events: `ConfigChanged` proto [HRZ: *.proto] (Q15 = in)
