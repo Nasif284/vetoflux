@@ -225,6 +225,20 @@ describe("the real catalog.yaml", () => {
     },
   );
 
+  it.each([
+    ["VF_LAST_OWNER", 409],
+    ["VF_INVITE_EXPIRED", 410],
+  ])(
+    "catalog defines workspace code %s with HTTP %i, no JSON-RPC code and retryable false",
+    (code, status) => {
+      const found = entries.find((item) => item.code === code);
+      expect(found).toBeDefined();
+      expect(found?.httpStatus).toBe(status);
+      expect(found?.jsonRpcCode).toBeNull();
+      expect(found?.retryable).toBe(false);
+    },
+  );
+
   it("catalog defines VF_ACCOUNT_LOCKED with HTTP 423, no JSON-RPC code and retryable false", () => {
     const found = entries.find((item) => item.code === "VF_ACCOUNT_LOCKED");
     expect(found).toBeDefined();
