@@ -11,7 +11,15 @@ export class NoMembershipsRepository implements MembershipRepository {
 
   listForUser: MembershipRepository["listForUser"] = () => Promise.resolve([]);
 
+  findById: MembershipRepository["findById"] = () => Promise.resolve(null);
+
+  // Security: 0, not 1 or more, so the last-owner rule refuses any demotion or removal.
+  countOwners: MembershipRepository["countOwners"] = () => Promise.resolve(0);
+
   // Security: a stand-in has nowhere to save, so it refuses rather than pretend a write happened.
   add: MembershipRepository["add"] = () =>
+    Promise.reject(new DomainError("VF_INTERNAL", "Memberships cannot be saved yet."));
+
+  save: MembershipRepository["save"] = () =>
     Promise.reject(new DomainError("VF_INTERNAL", "Memberships cannot be saved yet."));
 }

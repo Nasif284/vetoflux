@@ -39,4 +39,37 @@ describe("NoMembershipsRepository", () => {
 
     await expect(repository.add(membership)).rejects.toMatchObject({ code: "VF_INTERNAL" });
   });
+
+  it("findById resolves null, so no member is ever found", async () => {
+    const repository = new NoMembershipsRepository();
+
+    const membership = await repository.findById(
+      WorkspaceId.create("0192f0c2-7a3e-7c1d-8f00-1234567890ab"),
+      MembershipId.create("0192f0c2-7a3e-7c1d-8f00-000000000001"),
+    );
+
+    expect(membership).toBeNull();
+  });
+
+  it("countOwners resolves 0, so the last-owner rule refuses every demotion", async () => {
+    const repository = new NoMembershipsRepository();
+
+    const count = await repository.countOwners(
+      WorkspaceId.create("0192f0c2-7a3e-7c1d-8f00-1234567890ab"),
+    );
+
+    expect(count).toBe(0);
+  });
+
+  it("save refuses with VF_INTERNAL instead of pretending to save", async () => {
+    const repository = new NoMembershipsRepository();
+    const membership = Membership.grantOwner({
+      id: MembershipId.create("0192f0c2-7a3e-7c1d-8f00-000000000001"),
+      workspaceId: WorkspaceId.create("0192f0c2-7a3e-7c1d-8f00-1234567890ab"),
+      userId: UserId.create("0192f0c2-7a3e-7c1d-8f00-ba0987654321"),
+      now: new Date("2026-12-09T10:00:00Z"),
+    });
+
+    await expect(repository.save(membership)).rejects.toMatchObject({ code: "VF_INTERNAL" });
+  });
 });

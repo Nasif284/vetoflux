@@ -8,6 +8,8 @@ import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 export class InMemoryWorkspaceRepository implements WorkspaceRepository {
   readonly #store: InMemoryWorkspacesStore;
   #failure: Error | null = null;
+  /** Workspace ids given to `lockById`, in order. */
+  readonly lockedIds: string[] = [];
 
   constructor(store: InMemoryWorkspacesStore) {
     this.#store = store;
@@ -38,6 +40,14 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
+    return Promise.resolve(this.#store.workspaces.get(id.value) ?? null);
+  }
+
+  lockById(id: WorkspaceId): Promise<Workspace | null> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    this.lockedIds.push(id.value);
     return Promise.resolve(this.#store.workspaces.get(id.value) ?? null);
   }
 

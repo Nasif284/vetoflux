@@ -12,6 +12,13 @@ export interface WorkspaceRepository {
   /** The workspace, or null when it does not exist (or row-level security hides it). */
   findById(id: WorkspaceId): Promise<Workspace | null>;
 
+  /**
+   * Loads the workspace and locks its row (`FOR UPDATE`) until the transaction ends, or null when
+   * it does not exist. Every membership change takes this lock first, so two changes in one
+   * workspace run one after the other and cannot both pass the last-owner check.
+   */
+  lockById(id: WorkspaceId): Promise<Workspace | null>;
+
   /** How many workspaces this user has created (for the per-user cap, spec Q11). */
   countCreatedBy(userId: UserId): Promise<number>;
 }

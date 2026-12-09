@@ -3,8 +3,11 @@ import type {
   MyWorkspace,
   MyWorkspacesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
-import type { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
+import { DomainError } from "@vetoflux/errors";
+import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
+import type { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
+import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
@@ -71,6 +74,31 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve(found.slice(0, page.limit));
   }
 
+  // Returns a copy, like a row read from the database: changing it does not change the store.
+  findById(workspaceId: WorkspaceId, membershipId: MembershipId): Promise<Membership | null> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const stored = this.#store.memberships.get(membershipId.value);
+    if (stored === undefined || !stored.workspaceId.equals(workspaceId)) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve(copyOf(stored, stored.version));
+  }
+
+  countOwners(workspaceId: WorkspaceId): Promise<number> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    let count = 0;
+    for (const membership of this.#store.memberships.values()) {
+      if (membership.workspaceId.equals(workspaceId) && membership.role.value === "owner") {
+        count += 1;
+      }
+    }
+    return Promise.resolve(count);
+  }
+
   add(membership: Membership): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -82,7 +110,37 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve();
   }
 
+  // Like `UPDATE … WHERE id = $1 AND version = $2`: stores a fresh entry (the store's rollback
+  // copies maps, not entries) with the version bumped.
+  save(membership: Membership): Promise<number> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const stored = this.#store.memberships.get(membership.id.value);
+    if (stored === undefined || stored.version !== membership.version) {
+      return Promise.reject(
+        new DomainError("VF_VERSION_CONFLICT", "The membership was changed by someone else."),
+      );
+    }
+    const newVersion = membership.version + 1;
+    this.#store.memberships.set(membership.id.value, copyOf(membership, newVersion));
+    return Promise.resolve(newVersion);
+  }
+
   #key(workspaceId: string, userId: UserId): string {
     return `${workspaceId}:${userId.value}`;
   }
+}
+
+function copyOf(membership: Membership, version: number): Membership {
+  return Membership.restore({
+    id: membership.id,
+    workspaceId: membership.workspaceId,
+    userId: membership.userId,
+    role: membership.role,
+    invitedBy: membership.invitedBy,
+    createdAt: membership.createdAt,
+    updatedAt: membership.updatedAt,
+    version,
+  });
 }
