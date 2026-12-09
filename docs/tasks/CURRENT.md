@@ -33,7 +33,7 @@ Domain (email delivery)
 Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 12. workspaces: `CreateWorkspace` + transaction, workspace and config-change outbox ports (Q15)
 - [x] 13. workspaces: `ListMyWorkspaces` and `GetWorkspace` (Q24)
-- [ ] 14. workspaces: `GetCurrentUser` + `UserDirectory` port
+- [x] 14. workspaces: `GetCurrentUser` + `UserDirectory` port
 - [ ] 15. workspaces: `AuthorizeWorkspaceAction` denies inactive workspaces (Q14)
 - [ ] 16. workspaces: `ListMembers` + `MemberProfileRepository` port
 - [ ] 17. workspaces: `ChangeMemberRole`
@@ -76,7 +76,7 @@ Wiring
 - [ ] 44. /review, /ship-check, one PR (Q23)
 
 Notes for the next session:
-- Read the morning journal in docs/learning/ before starting.
+- Read the morning journal in docs/spec/ before starting.
 - Carried over from sign-in, still open: review item 7 (outbox link tied to the sign-up request;
   see Q20 here), the per-IP / canonical-mailbox rate limit (sign-in Q11), the foundation e2e
   title "with the default deny-all authenticator…", the Argon2 timeout flake, the lock-key
