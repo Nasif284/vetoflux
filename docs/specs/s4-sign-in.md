@@ -397,6 +397,13 @@ Origin check: refresh and logout reject a request whose `Origin` is not `DASHBOA
   `identity.module.ts`, not settings. Until the Day 3 memberships table (Q2 = A),
   `MembershipRepository` is bound to `NoMembershipsRepository` (always null), so every
   workspace route is denied.
+  Decided 9 Dec 2026 (step 35): the guard bindings go through two small adapters in
+  `interface/http/guards/` (`IdentityRequestAuthenticator`, `IdentityWorkspaceAuthorizer`),
+  exported by `IdentityModule`. `AppOverrides` gains two test-only seams, `memberships` and
+  `googleIdentity` (`IdentityModule.withOverrides`), so e2e 8 can show viewer 403 / admin 200
+  through the real authenticator and authorizer, and e2e 7 and 10 can complete a Google sign-in
+  with a fake `GoogleIdentity`. The openid-client adapter keeps its own test against the fake
+  issuer.
 
 ### 3.8 `packages/crypto` (new) **[HRZ]**
 Wrappers over `node:crypto` plus one Argon2id library. No new algorithms.

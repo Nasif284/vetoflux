@@ -1,6 +1,8 @@
 import type { DynamicModule, Type } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import type { DependencyProbe } from "../../src/modules/health/index.ts";
+import type { MembershipRepository } from "../../src/modules/identity/application/ports/repositories/membership.repository.port.ts";
+import type { GoogleIdentity } from "../../src/modules/identity/application/ports/services/google-identity.port.ts";
 import { createApp, type AppOverrides } from "../../src/app.factory.ts";
 import type { ControlPlaneConfig } from "../../src/shared/infrastructure/config/control-plane-config.ts";
 import type { RequestAuthenticator } from "../../src/shared/interface/http/guards/authentication.guard.ts";
@@ -25,6 +27,18 @@ export class TestAppBuilder {
 
   withAuthorizer(authorizer: WorkspaceAuthorizer): this {
     this.#overrides = { ...this.#overrides, authorizer };
+    return this;
+  }
+
+  /** Replaces the membership lookup, until the real workspace tables exist. */
+  withMemberships(memberships: MembershipRepository): this {
+    this.#overrides = { ...this.#overrides, memberships };
+    return this;
+  }
+
+  /** Replaces Google, the third-party edge of sign-in. */
+  withGoogleIdentity(googleIdentity: GoogleIdentity): this {
+    this.#overrides = { ...this.#overrides, googleIdentity };
     return this;
   }
 

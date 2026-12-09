@@ -11,3 +11,8 @@ export { SignOut } from "./application/use-cases/sign-out.use-case.ts";
 export { SignUpWithPassword } from "./application/use-cases/sign-up-with-password.use-case.ts";
 export { StartGoogleSignIn } from "./application/use-cases/start-google-sign-in.use-case.ts";
 export { VerifyEmail } from "./application/use-cases/verify-email.use-case.ts";
+export type { IdentityOverrides } from "./identity.module.ts";
+export type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
+export type { GoogleIdentity } from "./application/ports/services/google-identity.port.ts";
+export { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
+export { IdentityWorkspaceAuthorizer } from "./interface/http/guards/identity-workspace-authorizer.ts";
