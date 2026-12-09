@@ -647,11 +647,9 @@ Email-first sign-up (approved 9 Dec 2026)
 37. **docs: email-first sign-up.** Update api.md, `docs/plan/db/s4-control-plane.md`
     (`signup_requests`, the `users` and outbox changes) and uiux.md (P02, P33, P34, F1). Fold
     §13 into §2–§8 and drop §3.10.
-39. **identity: domain** [HRZ*]. Tests first:
-    - add the `SignupRequest` entity;
-    - `User.registerWithPassword` creates a verified user; remove `markEmailVerified`,
-      `takeOverByVerifiedGoogle` and `isEmailVerified`;
-    - `ActionTokenPurpose`: `password_reset` only.
+39. **identity: domain: the `SignupRequest` entity** [HRZ*]. Tests first. Only additive (decided
+    9 Dec 2026): each removal below moves to the step that removes its last caller, so every
+    commit stays green.
 40. **shared + identity: remove the verification gate** [HRZ: `shared/interface/http`]:
     - remove `@AllowUnverified()`, the guard check, the two route-policy refusals and
       `Principal.emailVerified`;
@@ -659,12 +657,15 @@ Email-first sign-up (approved 9 Dec 2026)
       `AuthenticateAccessToken`.
 
     The guard tests stay green for every other rule.
-41. **identity: Google links, never takes over** [HRZ*]. Remove the takeover branch and
-    `revokeAllForUser`; tests for "existing account → link, password kept".
+41. **identity: Google links, never takes over** [HRZ*]. Remove the takeover branch,
+    `User.takeOverByVerifiedGoogle` (from step 39) and `revokeAllForUser`; tests for "existing
+    account → link, password kept".
 42. **identity: StartSignUp** [HRZ*]. Ports `SignupRequestRepository`, outbox methods,
     `IdentityTransaction.asSignup`; failing tests first.
 43. **identity: CompleteSignUp** [HRZ*]. `asSignupToken`, `asNewUser`; failing tests first.
-    Remove `SignUpWithPassword`, `VerifyEmail`, `ResendVerificationEmail`.
+    Remove `SignUpWithPassword`, `VerifyEmail`, `ResendVerificationEmail`. From step 39:
+    `User.registerWithPassword` creates a verified user; remove `markEmailVerified` and
+    `isEmailVerified` (test setups that verified a user drop the call).
 44. **prisma: amend the identity migration** [HRZ: migrations]:
     - add `signup_requests` with its policies, column grant and definer function;
     - make `users.email_verified_at` NOT NULL;
@@ -673,7 +674,9 @@ Email-first sign-up (approved 9 Dec 2026)
     - `down.sql`;
     - RLS integration tests first.
 45. **identity: Prisma signup-request repository, outbox methods, transaction modes** [HRZ*].
-    Integration tests, including the concurrent-start and concurrent-complete races.
+    Integration tests, including the concurrent-start and concurrent-complete races. From step
+    39: `ActionTokenPurpose` becomes `password_reset` only (the migration CHECK changed at 44,
+    and the outbox adapter's `email_verify` template goes here).
 46. **identity: controllers** [HRZ*]. `signup/start`, `signup/complete`, per-route `@Public()`, the
     new DTOs; remove `EmailVerificationController`.
 38. **errors: remove `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED`**, with the catalog tests.
