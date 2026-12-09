@@ -10,7 +10,8 @@ import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
 export class InMemoryMembershipRepository implements MembershipRepository {
   readonly #store: InMemoryWorkspacesStore;
-  // Roles given by `seedRole`, for tests that need a role but no full membership.
+  // Roles given by `seedRole`, for tests that need a role but no full membership; treated as
+  // belonging to an active workspace.
   readonly #seededRoles = new Map<string, Role>();
   #failure: Error | null = null;
   findRoleCalls = 0;
@@ -35,6 +36,11 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     const seeded = this.#seededRoles.get(this.#key(workspaceId, userId));
     if (seeded !== undefined) {
       return Promise.resolve(seeded);
+    }
+    // Like the real query: the membership counts only while its workspace is active (Q14).
+    const workspace = this.#store.workspaces.get(workspaceId);
+    if (workspace?.isActive() !== true) {
+      return Promise.resolve(null);
     }
     for (const membership of this.#store.memberships.values()) {
       if (membership.workspaceId.value === workspaceId && membership.userId.equals(userId)) {

@@ -21,6 +21,8 @@ export interface MembershipRepository {
   /**
    * The user's role in the workspace (`workspaceId` is the database UUID, without `ws_`), or null
    * when the user is not a member of it (or RLS hides the row).
+   * Security: also null unless the workspace is `active`, so a suspended or archived workspace
+   * denies every route, its own members included (spec Q14).
    */
   findRole(workspaceId: string, userId: UserId): Promise<Role | null>;
 
