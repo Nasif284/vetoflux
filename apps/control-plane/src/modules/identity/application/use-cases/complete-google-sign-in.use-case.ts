@@ -215,7 +215,6 @@ export class CompleteGoogleSignIn {
   ): Promise<IssuedSession> {
     return this.#issueSession.execute({
       userId: user.id,
-      emailVerified: user.isEmailVerified,
       ip: context.ip,
       userAgent: context.userAgent,
       repositories,

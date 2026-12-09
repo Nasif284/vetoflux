@@ -1,5 +1,4 @@
 import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
-import { AllowUnverified } from "../../../../../shared/interface/http/decorators/allow-unverified.decorator.ts";
 import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
@@ -16,7 +15,7 @@ interface ClientRequest {
 }
 
 // Security: no class-level @Public. Each route opts out on its own, so a route added here later
-// is authenticated and verified by default.
+// is authenticated by default.
 @Controller("auth/email")
 export class EmailVerificationController {
   readonly #verifyEmail: VerifyEmail;
@@ -43,7 +42,6 @@ export class EmailVerificationController {
   }
 
   // Signed in, so its refusals (409, 429) reveal nothing about other people's accounts (Q13).
-  @AllowUnverified()
   @Post("resend")
   @HttpCode(202)
   async resend(

@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 40, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
+Now: docs/specs/s4-sign-in.md (email-first sign-up, approved 9 Dec 2026; folded into §2–§8 at step 37), step 41, on `feat/s4-sign-in-part2`. Step 33 is skipped (Q2 = A); step 36 is replaced by steps 37–48.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -107,7 +107,7 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [x] 39. identity: domain: the `SignupRequest` entity, additive only [HRZ*] (split 9 Dec:
       takeover removal → 41; verified `registerWithPassword`, `markEmailVerified`,
       `isEmailVerified` → 43; `ActionTokenPurpose` = `password_reset` only → 45)
-- [ ] 40. shared + identity: remove the verification gate and the `email_verified` claim
+- [x] 40. shared + identity: remove the verification gate and the `email_verified` claim
       [HRZ: shared/interface/http]
 - [ ] 41. identity: Google links, never takes over; remove `revokeAllForUser` [HRZ*]
 - [ ] 42. identity: StartSignUp [HRZ*]
@@ -122,14 +122,12 @@ Email-first sign-up (spec §13, approved 9 Dec 2026; E-Q1–E-Q8 decided)
 - [ ] 48. /review and /ship-check, one PR (Q21 settled by E-Q5)
 
 Notes for the next session:
-- Next: step 40. Open before it starts: do the gate's guard tests and e2e 12/13 go at step 40
-  (they test removed behaviour) or stay red until 47? Step 38 moved after 46, and step 39's
-  removals split into 41/43/45 (9 Dec). `argon2-password-hasher.test.ts` timed out once at
-  5 s under load (load average 12); it passed on rerun. Step 37 folded §13 into §2–§8 (new §5 steps 37–48, §8 tests
-  StartSignUp/CompleteSignUp, integration 9–15, e2e 9–13 rewritten); §13 now keeps only why,
-  what is removed and E-Q1–E-Q8. api.md is at 93 endpoints (modules.md count updated too).
-  The db doc's aggregate table and "22 tables" count were not touched: they never listed
-  `user_action_tokens`/`email_outbox` either.
+- Next: step 41. Step 40 (9 Dec, you approved deleting the gate's tests with it): the
+  decorator file and its tests, the 6 guard gate cases, the 2 route-policy refusals, every
+  claim assertion and e2e 12/13 (plus the `verified-only` fixture route) are gone. New guard
+  tests: a principal with only a userId passes; the request principal keeps only the userId.
+  New IssueSession test: signs only userId and sessionFamilyId. `argon2-password-hasher.test.ts`
+  can time out at 5 s under load (passed on rerun).
 - /review of 9 Dec 2026: follow-ups outside §13 (not in steps 37–48 unless you say so): #5
   `REDIRECTED_CODES` vs Q8, #6 row lock on sign-in/verify paths, #7 `ON DELETE SET NULL` on
   `replaced_by_id`, #8 column-level UPDATE grants, #9 DTO `@MaxLength` (covered for signup by

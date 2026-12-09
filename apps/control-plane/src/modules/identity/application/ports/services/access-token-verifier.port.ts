@@ -4,8 +4,6 @@ import type { UserId } from "../../../domain/value-objects/user-id.value-object.
 export interface VerifiedAccessTokenClaims {
   userId: UserId;
   sessionFamilyId: string;
-  /** The `email_verified` claim; false means the session is restricted (spec §3.10). */
-  emailVerified: boolean;
 }
 
 /**

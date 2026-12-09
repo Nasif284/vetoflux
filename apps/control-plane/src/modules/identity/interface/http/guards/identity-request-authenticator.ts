@@ -15,6 +15,6 @@ export class IdentityRequestAuthenticator implements RequestAuthenticator {
   async authenticate(token: string): Promise<Principal> {
     // A rejection (VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED) is left for the guard to handle.
     const user = await this.#authenticate.execute({ token });
-    return { userId: user.userId.value, emailVerified: user.emailVerified };
+    return { userId: user.userId.value };
   }
 }

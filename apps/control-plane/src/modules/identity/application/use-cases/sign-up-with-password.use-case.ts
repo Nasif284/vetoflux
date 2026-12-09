@@ -109,7 +109,6 @@ export class SignUpWithPassword {
       });
       const session = await this.#issueSession.execute({
         userId: user.id,
-        emailVerified: user.isEmailVerified,
         ip: input.ip,
         userAgent: input.userAgent,
         repositories,

@@ -10,7 +10,6 @@ import { FixedClock } from "../../../../../../test/fakes/identity/services/fixed
 import { InMemoryIdentityTransaction } from "../../../../../../test/fakes/identity/services/in-memory-identity-transaction.ts";
 import { SequentialIdGenerator } from "../../../../../../test/fakes/identity/services/sequential-id-generator.ts";
 import { FakeRequestAuthenticator } from "../../../../../../test/fakes/shared/services/fake-request-authenticator.ts";
-import { ALLOW_UNVERIFIED_KEY } from "../../../../../shared/interface/http/decorators/allow-unverified.decorator.ts";
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
 import {
@@ -75,13 +74,12 @@ async function setup() {
     clock,
     settings: { dashboardOrigin: DASHBOARD_ORIGIN, verifyEmailPath: "/verify-email" },
   });
-  // Both bearer values belong to the seeded user; one of them is an unverified session.
+  // Both bearer values belong to the seeded user.
   const authenticator = new FakeRequestAuthenticator(
     new Map([
       [UNVERIFIED_BEARER, USER_ID.value],
       [VERIFIED_BEARER, USER_ID.value],
     ]),
-    new Set([UNVERIFIED_BEARER]),
   );
 
   const logger = createLogger({
@@ -99,7 +97,7 @@ async function setup() {
       { provide: VerifyEmail, useValue: verifyEmail },
       { provide: ResendVerificationEmail, useValue: resend },
       { provide: REQUEST_AUTHENTICATOR, useValue: authenticator },
-      // The real guard, so the real @Public and @AllowUnverified metadata is what is tested.
+      // The real guard, so the real @Public metadata is what is tested.
       { provide: APP_GUARD, useClass: AuthenticationGuard },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
     ],
@@ -325,10 +323,6 @@ describe("EmailVerificationController metadata", () => {
   it("marks verify public and leaves resend authenticated", () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, handler("verify"))).toBe(true);
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, handler("resend"))).toBeUndefined();
-  });
-
-  it("lets resend accept an unverified user", () => {
-    expect(Reflect.getMetadata(ALLOW_UNVERIFIED_KEY, handler("resend"))).toBe(true);
   });
 
   it("is not public at class level, so a new route stays closed by default", () => {

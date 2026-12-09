@@ -10,7 +10,6 @@ export interface AuthenticateAccessTokenInput {
 export interface AuthenticatedUser {
   userId: UserId;
   sessionFamilyId: string;
-  emailVerified: boolean;
 }
 
 export class AuthenticateAccessToken {
@@ -32,7 +31,6 @@ export class AuthenticateAccessToken {
         return {
           userId: verification.claims.userId,
           sessionFamilyId: verification.claims.sessionFamilyId,
-          emailVerified: verification.claims.emailVerified,
         };
       case "expired":
         throw new DomainError("VF_TOKEN_EXPIRED", "Your session has expired.");

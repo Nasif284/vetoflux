@@ -19,27 +19,9 @@ describe("IdentityRequestAuthenticator", () => {
     verifier.accept("good", {
       userId: UserId.create(USER),
       sessionFamilyId: SESSION_FAMILY,
-      emailVerified: true,
     });
 
-    await expect(authenticator.authenticate("good")).resolves.toStrictEqual({
-      userId: USER,
-      emailVerified: true,
-    });
-  });
-
-  it("keeps emailVerified false for a restricted session", async () => {
-    const { verifier, authenticator } = setup();
-    verifier.accept("restricted", {
-      userId: UserId.create(USER),
-      sessionFamilyId: SESSION_FAMILY,
-      emailVerified: false,
-    });
-
-    await expect(authenticator.authenticate("restricted")).resolves.toStrictEqual({
-      userId: USER,
-      emailVerified: false,
-    });
+    await expect(authenticator.authenticate("good")).resolves.toStrictEqual({ userId: USER });
   });
 
   it("rejects an unknown token with VF_UNAUTHENTICATED", async () => {

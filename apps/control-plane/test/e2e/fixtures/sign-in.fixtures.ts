@@ -11,15 +11,6 @@ class AgentsFixtureController {
   }
 }
 
-// Authenticated only: no @AllowUnverified and no workspace, so an unverified session is refused.
-@Controller("verified-only")
-class VerifiedOnlyFixtureController {
-  @Get("ping")
-  ping(): { ok: boolean } {
-    return { ok: true };
-  }
-}
-
 /** Test-only routes for the sign-in e2e suite, behind the real guards. */
-@Module({ controllers: [AgentsFixtureController, VerifiedOnlyFixtureController] })
+@Module({ controllers: [AgentsFixtureController] })
 export class SignInFixturesModule {}

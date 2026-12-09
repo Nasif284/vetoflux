@@ -18,7 +18,6 @@ class SetsPrincipalGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     context.switchToHttp().getRequest<{ principal?: Principal }>().principal = {
       userId: "user-1",
-      emailVerified: true,
     };
     return true;
   }
@@ -73,6 +72,6 @@ describe("CurrentPrincipal", () => {
     const response = await nest.inject({ method: "GET", url: "/signed-in" });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ userId: "user-1", emailVerified: true });
+    expect(response.json()).toEqual({ userId: "user-1" });
   });
 });
