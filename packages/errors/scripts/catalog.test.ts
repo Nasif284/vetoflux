@@ -214,7 +214,6 @@ describe("the real catalog.yaml", () => {
     ["VF_OAUTH_STATE_INVALID", 400],
     ["VF_REFRESH_REUSED", 401],
     ["VF_TOKEN_INVALID", 400],
-    ["VF_ALREADY_VERIFIED", 409],
   ])(
     "catalog defines auth code %s with HTTP %i, no JSON-RPC code and retryable false",
     (code, status) => {
@@ -234,12 +233,10 @@ describe("the real catalog.yaml", () => {
     expect(found?.retryable).toBe(false);
   });
 
-  it("catalog defines VF_EMAIL_NOT_VERIFIED with HTTP 403, no JSON-RPC code and retryable false", () => {
-    const found = entries.find((item) => item.code === "VF_EMAIL_NOT_VERIFIED");
-    expect(found).toBeDefined();
-    expect(found?.httpStatus).toBe(403);
-    expect(found?.jsonRpcCode).toBeNull();
-    expect(found?.retryable).toBe(false);
+  it("the email-first sign-up removed VF_EMAIL_NOT_VERIFIED and VF_ALREADY_VERIFIED from the catalog", () => {
+    const codes = entries.map((item) => item.code);
+    expect(codes).not.toContain("VF_EMAIL_NOT_VERIFIED");
+    expect(codes).not.toContain("VF_ALREADY_VERIFIED");
   });
 
   it("catalog defines VF_OAUTH_EMAIL_UNVERIFIED with HTTP 400, no JSON-RPC code and retryable false", () => {
