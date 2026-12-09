@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   // Type-checks the generated code, so a codegen change that breaks strict TS fails the build.
-  "include": ["gen/ts"]
+  "include": ["gen/ts", "test", "vitest.config.ts"]
 }
