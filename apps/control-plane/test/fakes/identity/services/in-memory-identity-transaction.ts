@@ -1,5 +1,5 @@
-import type { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
-import type { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type {
   IdentityRepositories,
   IdentityTransaction,

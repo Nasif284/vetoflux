@@ -20,7 +20,7 @@ import { IdentityModule } from "./identity.module.ts";
 import * as identityIndex from "./index.ts";
 import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
 import { IdentityWorkspaceAuthorizer } from "./interface/http/guards/identity-workspace-authorizer.ts";
-import { UserId } from "./domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../shared/domain/value-objects/user-id.value-object.ts";
 import { AuthController } from "./interface/http/controllers/auth.controller.ts";
 import { GoogleAuthController } from "./interface/http/controllers/google-auth.controller.ts";
 

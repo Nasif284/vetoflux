@@ -1,8 +1,8 @@
 import { decodeJwt, decodeProtectedHeader, SignJWT, UnsecuredJWT } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
-import { FixedClock } from "../../../../../test/fakes/identity/services/fixed-clock.ts";
-import { SequentialIdGenerator } from "../../../../../test/fakes/identity/services/sequential-id-generator.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
+import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { JoseAccessTokens } from "./jose-access-tokens.ts";
 
 const signingKey = new Uint8Array(32).fill(7);

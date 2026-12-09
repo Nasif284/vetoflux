@@ -3,9 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "v
 import { User } from "../../../../src/modules/identity/domain/entities/user.entity.ts";
 import { LockoutPolicy } from "../../../../src/modules/identity/domain/services/lockout-policy.ts";
 import { DisplayName } from "../../../../src/modules/identity/domain/value-objects/display-name.value-object.ts";
-import { EmailAddress } from "../../../../src/modules/identity/domain/value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../../../src/modules/identity/domain/value-objects/password-hash.value-object.ts";
-import { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { PrismaUserRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-user.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";

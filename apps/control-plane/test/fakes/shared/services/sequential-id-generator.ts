@@ -1,7 +1,5 @@
-import type { IdGenerator } from "../../../../src/modules/identity/application/ports/services/id-generator.port.ts";
-
 // UUIDv7-shaped ids that count up: 0193a5e0-0000-7000-8000-000000000001, …02, …
-export class SequentialIdGenerator implements IdGenerator {
+export class SequentialIdGenerator {
   readonly issued: string[] = [];
 
   newId(): string {

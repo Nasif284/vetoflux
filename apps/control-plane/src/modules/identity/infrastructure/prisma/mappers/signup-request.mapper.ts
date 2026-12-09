@@ -1,7 +1,7 @@
 import type { SignupRequest as SignupRequestRow } from "../../../../../generated/prisma/client.ts";
 import { SignupRequest } from "../../../domain/entities/signup-request.entity.ts";
-import { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
-import { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
+import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
+import { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export const SignupRequestMapper = {
   toDomain(row: SignupRequestRow): SignupRequest {

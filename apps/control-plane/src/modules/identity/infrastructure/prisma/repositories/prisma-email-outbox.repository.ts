@@ -5,7 +5,7 @@ import type {
   ExistingAccountEmail,
   SignupEmail,
 } from "../../../application/ports/repositories/email-outbox.repository.port.ts";
-import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
+import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 
 const PAYLOAD_KEY_BYTES = 32;
 const SIGNUP_CONTINUE_TEMPLATE = "signup_continue";

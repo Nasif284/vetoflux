@@ -1,6 +1,6 @@
 import { SignupRequest } from "../../../../src/modules/identity/domain/entities/signup-request.entity.ts";
-import type { EmailAddress } from "../../../../src/modules/identity/domain/value-objects/email-address.value-object.ts";
-import type { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
+import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
+import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { SignupRequestRepository } from "../../../../src/modules/identity/application/ports/repositories/signup-request.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { sameBytes } from "./in-memory-refresh-token.repository.ts";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RefreshToken } from "../entities/refresh-token.entity.ts";
-import { TokenHash } from "../value-objects/token-hash.value-object.ts";
-import { UserId } from "../value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { RefreshTokenRotation } from "./refresh-token-rotation.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");

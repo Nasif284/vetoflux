@@ -5,20 +5,20 @@ import { InMemoryIdentityStore } from "../../../../../test/fakes/identity/reposi
 import { FakeAccessTokens } from "../../../../../test/fakes/identity/services/fake-access-tokens.ts";
 import { FakeGoogleIdentity } from "../../../../../test/fakes/identity/services/fake-google-identity.ts";
 import { FakeOAuthStateSealer } from "../../../../../test/fakes/identity/services/fake-oauth-state-sealer.ts";
-import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/identity/services/fake-opaque-token-factory.ts";
+import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/shared/services/fake-opaque-token-factory.ts";
 import { FakeSecretComparer } from "../../../../../test/fakes/identity/services/fake-secret-comparer.ts";
-import { FixedClock } from "../../../../../test/fakes/identity/services/fixed-clock.ts";
+import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { InMemoryIdentityTransaction } from "../../../../../test/fakes/identity/services/in-memory-identity-transaction.ts";
-import { SequentialIdGenerator } from "../../../../../test/fakes/identity/services/sequential-id-generator.ts";
+import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
 import { ExternalLogin } from "../../domain/entities/external-login.entity.ts";
 import { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
 import { User } from "../../domain/entities/user.entity.ts";
 import { LockoutPolicy } from "../../domain/services/lockout-policy.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
-import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
-import { TokenHash } from "../../domain/value-objects/token-hash.value-object.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { GoogleProfile } from "../ports/services/google-identity.port.ts";
 import {
   CompleteGoogleSignIn,

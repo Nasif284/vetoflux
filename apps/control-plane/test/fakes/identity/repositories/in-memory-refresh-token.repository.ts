@@ -1,5 +1,5 @@
 import { RefreshToken } from "../../../../src/modules/identity/domain/entities/refresh-token.entity.ts";
-import type { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
+import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { RefreshTokenRepository } from "../../../../src/modules/identity/application/ports/repositories/refresh-token.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 

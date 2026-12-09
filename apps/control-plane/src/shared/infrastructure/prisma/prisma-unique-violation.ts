@@ -1,4 +1,4 @@
-import { Prisma } from "../../../../generated/prisma/client.ts";
+import { Prisma } from "../../../generated/prisma/client.ts";
 
 const UNIQUE_VIOLATION = "23505";
 

@@ -1,6 +1,6 @@
 import type { SignupRequest } from "../../../domain/entities/signup-request.entity.ts";
-import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
+import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export interface SignupRequestRepository {
   /** Inserts a new request row. Rejects if the id or token hash already exists. */

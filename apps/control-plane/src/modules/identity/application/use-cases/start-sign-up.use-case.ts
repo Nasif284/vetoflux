@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { SignupRequest } from "../../domain/entities/signup-request.entity.ts";
-import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { IdGenerator } from "../ports/services/id-generator.port.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";

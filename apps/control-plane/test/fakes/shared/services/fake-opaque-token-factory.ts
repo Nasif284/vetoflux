@@ -1,12 +1,14 @@
-import { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
-import type {
-  OpaqueToken,
-  OpaqueTokenFactory,
-} from "../../../../src/modules/identity/application/ports/services/opaque-token-factory.port.ts";
+import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
+
+// Shared by several modules, so it names no module's port; TypeScript matches it by shape.
+interface OpaqueToken {
+  value: string;
+  hash: TokenHash;
+}
 
 // Token n is "opaque-token-n"; its hash is 32 bytes of value n, so value and hash never match.
 // A value it never issued hashes to 32 zero bytes, which no issued token has.
-export class FakeOpaqueTokenFactory implements OpaqueTokenFactory {
+export class FakeOpaqueTokenFactory {
   readonly issued: OpaqueToken[] = [];
 
   create(): OpaqueToken {

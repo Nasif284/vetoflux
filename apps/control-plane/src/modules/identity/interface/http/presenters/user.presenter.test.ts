@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { User } from "../../../domain/entities/user.entity.ts";
 import { DisplayName } from "../../../domain/value-objects/display-name.value-object.ts";
-import { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../../domain/value-objects/password-hash.value-object.ts";
-import { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { toPublicUserId, toUserResponse } from "./user.presenter.ts";
 
 const NOW = new Date("2026-12-08T10:00:00Z");

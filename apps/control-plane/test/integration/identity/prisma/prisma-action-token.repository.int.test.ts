@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { ActionToken } from "../../../../src/modules/identity/domain/entities/action-token.entity.ts";
 import { ActionTokenPurpose } from "../../../../src/modules/identity/domain/value-objects/action-token-purpose.value-object.ts";
-import { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
-import { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { PrismaActionTokenRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-action-token.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";

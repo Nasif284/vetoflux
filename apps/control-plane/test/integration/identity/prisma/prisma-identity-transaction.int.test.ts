@@ -4,10 +4,10 @@ import { ActionToken } from "../../../../src/modules/identity/domain/entities/ac
 import { User } from "../../../../src/modules/identity/domain/entities/user.entity.ts";
 import { ActionTokenPurpose } from "../../../../src/modules/identity/domain/value-objects/action-token-purpose.value-object.ts";
 import { DisplayName } from "../../../../src/modules/identity/domain/value-objects/display-name.value-object.ts";
-import { EmailAddress } from "../../../../src/modules/identity/domain/value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../../../src/modules/identity/domain/value-objects/password-hash.value-object.ts";
-import { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
-import { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
