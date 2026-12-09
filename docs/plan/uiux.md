@@ -62,7 +62,7 @@ Each row is one Figma frame set (desktop 1440, plus its states). Routes are the 
 | P31 | Forgot password | `/forgot-password` | Ask for a reset link | Enter email; same "check your inbox" message whether or not the account exists | Forgot password | MVP |
 | P32 | Reset password | `/reset-password?token=…` | Set a new password from the email link | New password twice; expired-link state with "send a new link" | Reset password | MVP |
 | P33 | Create your account | `/signup/complete#token=…` | Finish sign-up from the email link | Name and password (at least 12 characters); opening the page changes nothing, only submitting does. Account already exists (409) → offer sign-in; expired or used link (400) → offer to start again. The token is in the fragment, read once and removed from the address bar; served with `Referrer-Policy: no-referrer`, no third-party scripts | Complete sign-up | MVP |
-| P03 | Accept invite | `/invite/:token` | Join a teammate's workspace | Accept, sign in or sign up first | Accept invite | MVP |
+| P03 | Accept invite | `/invite#token=…` | Join a teammate's workspace | Accept, sign in or sign up first | Accept invite | MVP |
 | P04 | Create workspace | `/new` | First workspace after sign-up | Name, slug, time zone | Create workspace | MVP |
 | P05 | Get started | `/w/:ws/get-started` | Guided setup to the first protected call | 4 steps: add upstream, label tools, create agent and key, connect; progress is worked out from existing data | Upstreams, Tools, Agents, Keys, Live feed | MVP |
 | P06 | Home | `/w/:ws` | Health of the workspace at a glance | Open pending approvals, open alerts, jump to blocked calls | Calls over time, Costs, List approvals, List alerts | MVP |
@@ -119,7 +119,7 @@ Dialogs and drawers open over a page, so they keep the user in context.
 | E03 | Something went wrong | Server error, with `request_id` to copy |
 | X01 | Slack approval card | Four states: pending, approved, rejected, expired |
 | X02 | Agent-facing message | What the agent reads when blocked or held (text the LLM sees) |
-| X03 | Emails | Four templates: invite (join link, inviter, workspace), password reset (link valid 30 minutes), finish creating your account (link valid 60 minutes; asks not to forward it), you already have an account (sign-in link, no token) |
+| X03 | Emails | Plain text only. Four templates: invite (join link, inviter, workspace; the names are cut and stripped of line breaks, because users choose them), password reset (link valid 30 minutes), finish creating your account (link valid 60 minutes; asks not to forward it), you already have an account (sign-in link, no token) |
 
 ## Main user flows
 
@@ -482,6 +482,9 @@ Changes made on 2026-11-18 to align everything:
 | Google sign-in and email verification | Added, because the database already had `user_external_logins` and `email_verified_at` |
 | MFA | Later: `has_mfa` exists, but no pages or endpoints yet |
 | Marketing and docs sites | Out of scope |
+| Invite link form (9 Dec 2026) | `/invite#token=…`: the token is in the fragment, so it never reaches the server, CDN logs or `Referer`. P03 reads it, removes it with `history.replaceState`, sends `Referrer-Policy: no-referrer` and loads no third-party scripts (spec s4-workspaces Q7) |
+| Invitee without an account (9 Dec 2026) | P03 sends them through the normal sign-up (email first or Google), then back to the invite; they must sign in with the invited email. No separate accept-and-create path (Q5, Q6) |
+| Emails (9 Dec 2026) | Plain text only, sender from config (`EMAIL_FROM`) (Q21) |
 
 ## Sync review decisions (19 Nov 2026)
 

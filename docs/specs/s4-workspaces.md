@@ -1,7 +1,8 @@
 # Spec · s4-workspaces
 
-Status: APPROVED 9 Dec 2026; open questions in §12 still to answer · Branch: `feat/s4-workspaces` (proposed, from `main` after the
-sign-in PR merges; Q23) · Planned: 9 Dec 2026
+Status: APPROVED 9 Dec 2026; open questions in §12 answered 9 Dec 2026 (Q9, Q13, Q26 differ from the
+draft; the design below follows the answers; §3.9 and the Q26 parts of the step list are new and
+need your review) · Branch: `feat/s4-workspaces`, one PR (Q23) · Planned: 9 Dec 2026
 Source: `docs/plan/timeline.md` Week 1, Day 3
 **Depends on:** `docs/specs/s4-foundation.md` (guards, RLS helpers, test harness) and
 `docs/specs/s4-sign-in.md` (identity, `AuthorizeWorkspaceAction`, the email outbox writer).
@@ -15,8 +16,8 @@ link.
 
 **Out of scope:** `PATCH /workspaces/{ws}` (it "publishes a new gateway config": Day 5), archive
 (`DELETE /workspaces/{ws}`), search, notifications, `PATCH /me`, forgot/reset password (s4-sign-in
-Q20), the Kafka relay for `outbox_events` (Q15), SES in AWS (Week 5 Day 5), dashboard pages,
-`Idempotency-Key` (Q26). Each is confirmed or moved by Q3.
+Q20), the Kafka relay for `outbox_events` (Q15), SES in AWS (Week 5 Day 5), dashboard pages.
+Confirmed by Q3. `Idempotency-Key` on the two POSTs of this task is **in** scope (Q26, §3.9).
 
 Paths are relative to `apps/control-plane/` unless they start with `packages/`, `docker/` or
 `docs/`. Where an open question changes the design, the design below follows the
@@ -273,27 +274,28 @@ because the folder passes ten files; each has a `.test.ts` beside it)
 | File | Class | What it does |
 |---|---|---|
 | `members/authorize-workspace-action.use-case.ts` (moved) | `AuthorizeWorkspaceAction` | Unchanged, plus: `findRole` returns null unless the workspace is `active` (Q14), so a suspended or archived workspace is denied |
-| `workspaces/create-workspace.use-case.ts` | `CreateWorkspace` | Validates slug, name, time zone (before any I/O); new `WorkspaceId`; Q11 per-user cap; `asNewWorkspace(id, userId)`: add workspace (slug unique index → `VF_CONFLICT`), add the owner membership, record `workspace.created` (Q15). Returns the workspace and role |
+| `workspaces/create-workspace.use-case.ts` | `CreateWorkspace` | Validates slug, name, time zone (before any I/O); new `WorkspaceId`; Q11 per-user cap; `asNewWorkspace(id, userId)`: add workspace (slug unique index → `VF_CONFLICT`), add the owner membership, record `workspace.created` (Q15). Returns the workspace and role. With an `Idempotency-Key`, the key is claimed first in the same transaction (§3.9) |
 | `workspaces/list-my-workspaces.use-case.ts` | `ListMyWorkspaces` | `asUser`: the caller's memberships joined to active workspaces, keyset page by workspace id (UUIDv7 is time-ordered), `limit` 1–100 |
 | `workspaces/get-workspace.use-case.ts` | `GetWorkspace` | `asWorkspace`: load by id; missing (only possible in a race) → `VF_NOT_FOUND` |
 | `workspaces/get-current-user.use-case.ts` | `GetCurrentUser` | `UserDirectory.profileOf(userId)` + the caller's memberships with workspace id, slug, name and role (`GET /me`) |
 | `members/list-members.use-case.ts` | `ListMembers` | `asWorkspace`: member profiles through `MemberProfileRepository` (Q12) |
-| `members/change-member-role.use-case.ts` | `ChangeMemberRole` | `asWorkspace`: lock the workspace row (doc rule), load actor and target memberships, count owners, `OwnershipRules.checkRoleChange`, `version` check → `VF_VERSION_CONFLICT`, save, record `membership.role_changed`. Unknown target → `VF_NOT_FOUND` |
+| `members/change-member-role.use-case.ts` | `ChangeMemberRole` | `asWorkspace`: lock the workspace row (doc rule), load the actor's membership and the target membership by its `MembershipId` (Q13), count owners, `OwnershipRules.checkRoleChange`, `version` check → `VF_VERSION_CONFLICT`, save, record `membership.role_changed`. Unknown target → `VF_NOT_FOUND` |
 | `members/remove-member.use-case.ts` | `RemoveMember` | Same lock and count; `OwnershipRules.checkRemoval`; delete the membership; record `membership.removed`. Access ends on the target's next request, because roles are looked up per request and never cached or put in the access token |
-| `invites/create-invite.use-case.ts` | `CreateInvite` | `EmailAddress`, `InviteRole` first. `asWorkspace`: Q11 rate limit; the email already a member → `VF_CONFLICT`; an open unexpired invite → `VF_CONFLICT`; an open expired one is deleted first (Q10); `OpaqueTokenFactory.create()`; add the invite (hash only); `enqueueInviteEmail({ toEmail, inviteUrl, workspaceName, inviterName, role, expiresAt })`; record the event. Returns the invite, **never** the token |
+| `invites/create-invite.use-case.ts` | `CreateInvite` | `EmailAddress`, `InviteRole` first. `asWorkspace`: claim the `Idempotency-Key` if sent (§3.9); Q11 rate limit (invite emails queued for this workspace in the last hour, counted from `email_outbox`); the email already a member → `VF_CONFLICT`; an open unexpired invite → `VF_CONFLICT`; an open expired one is deleted first (Q10); `OpaqueTokenFactory.create()`; add the invite (hash only); `enqueueInviteEmail({ toEmail, inviteUrl, workspaceName, inviterName, role, expiresAt })`; record the event. Returns the invite, **never** the token |
 | `invites/list-invites.use-case.ts` | `ListInvites` | `asWorkspace`: `status=open` = not accepted (expired ones included, flagged, so an admin can re-invite) |
 | `invites/cancel-invite.use-case.ts` | `CancelInvite` | `asWorkspace`: lock by id; missing → `VF_NOT_FOUND`; accepted → `VF_CONFLICT`; delete; record the event |
-| `invites/accept-invite.use-case.ts` | `AcceptInvite` | `hashOf(token)` (empty or over-long tokens fail as `VF_TOKEN_INVALID` before any I/O); `UserDirectory.profileOf(userId)`; `asInviteToken(userId, hash)`: `findByHashForUpdate` → none → `VF_TOKEN_INVALID`; `invite.accept(...)` (expired, used, email mismatch); workspace not active → `VF_TOKEN_INVALID`; already a member → Q9; add `Membership.fromInvite`; save the invite; record `membership.added`. Returns workspace id and role |
+| `invites/accept-invite.use-case.ts` | `AcceptInvite` | `hashOf(token)` (empty or over-long tokens fail as `VF_TOKEN_INVALID` before any I/O); `UserDirectory.profileOf(userId)`; `asInviteToken(userId, hash)`: `findByHashForUpdate` → none → `VF_TOKEN_INVALID`; `invite.accept(...)` (expired, used, email mismatch); workspace not active → `VF_TOKEN_INVALID`; already a member (Q9) → save the accepted invite, add no membership, change no role, record no `membership.added`, and return the existing role; else add `Membership.fromInvite`; save the invite; record `membership.added`. Returns workspace id and role |
 
 Repository ports (`application/ports/repositories/`), only the methods the use cases call:
 
 | File | Port | Methods |
 |---|---|---|
 | `workspace.repository.port.ts` | `WorkspaceRepository` | `add`, `findById`, `lockById` (FOR UPDATE), `countCreatedBy(userId)` (Q11) |
-| `membership.repository.port.ts` (moved, grown) | `MembershipRepository` | `findRole(workspaceId, userId)`, `findByUser(workspaceId, userId)`, `listForUser(userId, page)`, `countOwners(workspaceId)`, `add`, `save` (version check), `remove` |
-| `invite.repository.port.ts` | `InviteRepository` | `add`, `findOpenByEmail(workspaceId, email)`, `findByIdForUpdate`, `findByHashForUpdate`, `listOpen(workspaceId, page)`, `save` (`accepted_at`/`accepted_by` only), `remove`, `countCreatedSince(workspaceId, since)` (Q11) |
-| `member-profile.repository.port.ts` | `MemberProfileRepository` | `list(workspaceId, page) → { membershipId, userId, email, displayName, role, version, joinedAt }[]`, `isMemberByEmail(workspaceId, email)` |
-| `invite-email-outbox.repository.port.ts` | `InviteEmailOutboxRepository` | `enqueueInviteEmail(...)` (the adapter encrypts) |
+| `membership.repository.port.ts` (moved, grown) | `MembershipRepository` | `findRole(workspaceId, userId)`, `findByUser(workspaceId, userId)`, `findById(workspaceId, membershipId)` (Q13), `listForUser(userId, page)`, `countOwners(workspaceId)`, `add`, `save` (version check), `remove` |
+| `invite.repository.port.ts` | `InviteRepository` | `add`, `findOpenByEmail(workspaceId, email)`, `findByIdForUpdate`, `findByHashForUpdate`, `listOpen(workspaceId, page)`, `save` (`accepted_at`/`accepted_by` only), `remove` |
+| `member-profile.repository.port.ts` | `MemberProfileRepository` | `list(workspaceId, page) → { membershipId, userId, email, displayName, role, version, joinedAt }[]` (paged by membership id, Q24), `isMemberByEmail(workspaceId, email)` |
+| `invite-email-outbox.repository.port.ts` | `InviteEmailOutboxRepository` | `enqueueInviteEmail(...)` (the adapter encrypts), `countQueuedSince(workspaceId, since)` (Q11: a definer function, so cancelled invites still count and `s4_app` still cannot read the table) |
+| `idempotency-key.repository.port.ts` | `IdempotencyKeyRepository` | `claim({ userId, scope, key, requestHash, now }) → { status: "new" } \| { status: "replay", result } \| { status: "mismatch" }`, `complete(id, result)` (Q26, §3.9) |
 | `config-change-outbox.repository.port.ts` | `ConfigChangeOutboxRepository` | `record({ workspaceId, eventType, entityType, entityId, actorUserId, actorIp, changedFields, summary, occurredAt })` (only if Q15 = in) |
 
 Service ports (`application/ports/services/`):
@@ -338,7 +340,7 @@ is never edited) with models in `prisma/schema/workspaces.prisma`:
   `invite_email_insert` for `s4_app`: `workspace_id = app.workspace_id AND template = 'invite'`.
 - `ENABLE` + `FORCE ROW LEVEL SECURITY` on the three tables. Proposed policies (no policy means
   no access; each USING/WITH CHECK uses the `NULLIF(current_setting(…, true), '')` form of
-  `own_identity`):
+  `own_identity`). Q8, Q12 and Q14 accepted these as written:
 
 | Policy | Table, command | Condition | Why |
 |---|---|---|---|
@@ -357,13 +359,28 @@ is never edited) with models in `prisma/schema/workspaces.prisma`:
   membership id, user id, role, version, joined at, email, display name, nothing else. Same
   rules as the identity functions: `search_path = pg_catalog, public, pg_temp`, schema-qualified
   names, owned by `s4_migrator`, `EXECUTE` revoked from `PUBLIC`, granted to `s4_app` only.
+- `workspaces_invite_emails_since(p_workspace_id uuid, p_since timestamptz) → integer` SECURITY
+  DEFINER (Q11): counts `email_outbox` rows with `template = 'invite'` for that workspace since
+  `p_since`, only when `p_workspace_id = app.workspace_id`. In any other context it raises an
+  error instead of returning 0, because a wrong context is a bug, not "no invites", and a 0 would
+  let the limit pass. Same definer rules as above.
+- `idempotency_keys` (Q26, §3.9): `id uuid PK`; `user_id uuid NOT NULL FK → users ON DELETE
+  CASCADE`; `scope text NOT NULL` (`POST /workspaces` or `POST /workspaces/<uuid>/invites`, route
+  plus workspace); `key text NOT NULL, 1–255 printable ASCII`; `request_hash bytea NOT NULL, 32
+  bytes`; `result jsonb` (the use case output, null until the request finishes);
+  `created_at timestamptz NOT NULL DEFAULT now()`; `expires_at timestamptz NOT NULL` (24 hours,
+  CHECK under `created_at` + 24 h + 1 min); `uq_idempotency_keys__user_id__scope__key`; index
+  `(expires_at)` for clean-up. RLS `own_idempotency_keys` ALL: `user_id = app.user_id`. Grants
+  for `s4_app`: SELECT, INSERT (named columns), `UPDATE (result)`; no
+  DELETE (clean-up runs as `s4_system`, step 43).
 - Grants for `s4_app`: `workspaces` SELECT, INSERT (named columns), UPDATE none yet (settings
   arrive with PATCH); `memberships` SELECT, INSERT, `UPDATE (role, updated_at, version)`, DELETE;
   `invites` SELECT, INSERT (named columns; the database sets `created_at`), `UPDATE (accepted_at,
   accepted_by)`, DELETE. No TRUNCATE anywhere.
-- If Q15 = in: `outbox_events` with `tenant_isolation` INSERT for `s4_app` (plus an
-  `invite_acceptance_event` INSERT for the accept mode, or the adapter sets `app.workspace_id`
-  from the locked invite: settled with Q8), no SELECT/UPDATE for `s4_app`; `system_jobs` for
+- `outbox_events` (Q15 = A): `tenant_isolation` INSERT for `s4_app`, plus
+  `invite_acceptance_event` INSERT: `event_type = 'membership.added'` and `workspace_id` equals
+  that of the invite with `token_hash = app.invite_token_hash` and `accepted_by = app.user_id`
+  (the invite is marked accepted earlier in the same transaction) (Q8); no SELECT/UPDATE for `s4_app`; `system_jobs` for
   `s4_system` as in the doc.
 - `down.sql` beside it.
 
@@ -395,7 +412,7 @@ Migration `prisma/migrations/<ts>_email_delivery/`:
 | `…/infrastructure/identity/identity-user-directory.ts` | `IdentityUserDirectory` | `UserDirectory` | Calls identity's `GetUserProfile` (imported from `identity/index.ts`) |
 | `src/modules/email-delivery/infrastructure/prisma/prisma-email-delivery-transaction.ts` | `PrismaEmailDeliveryTransaction` | `EmailDeliveryTransaction` | One transaction per email, on the `s4_system` client |
 | `…/prisma/repositories/prisma-outbound-email.repository.ts` | `PrismaOutboundEmailRepository` | `OutboundEmailRepository` | `SELECT … WHERE status = 'queued' AND next_attempt_at <= $now ORDER BY next_attempt_at, created_at LIMIT 1 FOR UPDATE SKIP LOCKED`; opens the payload with the codec |
-| `…/infrastructure/<tech>/<tech>-email-sender.ts` | per Q16 | `EmailSender` | 10-second timeout per send; maps errors to `rejected` or `VF_DEPENDENCY_UNAVAILABLE` with no `cause` (the provider's text can hold the address) |
+| `…/infrastructure/smtp/smtp-email-sender.ts` | `SmtpEmailSender` (`nodemailer`, Q16 = A) | `EmailSender` | Mailpit locally, SES's SMTP endpoint in AWS; TLS required outside local; 10-second timeout per send; maps errors to `rejected` or `VF_DEPENDENCY_UNAVAILABLE` with no `cause` (the provider's text can hold the address) |
 
 ### 3.7 Inbound adapters and proposed wire shapes (Q13, Q24, Q25)
 
@@ -429,8 +446,8 @@ Proposed bodies (Q25):
 - Workspace: `{ id: "ws_…", slug, name, status, time_zone, fail_mode_write_tools,
   fail_mode_read_tools, audit_retention_class, daily_budget_micros, restore_llm_replies,
   config_version, created_at, version, my_role }`.
-- Member: `{ id: "usr_…", email, display_name, role, version, joined_at }` (Q13: `member_id` is
-  the user's public id).
+- Member: `{ id: "mem_…", user_id: "usr_…", email, display_name, role, version, joined_at }`
+  (Q13: `{member_id}` is the membership's public id, `mem_` + dashed UUID).
 - Invite: `{ id: "inv_…", email, role, expires_at, expired, created_at, created_by: "usr_…" }`.
   Never a token or link.
 - Accept: `{ workspace_id: "ws_…", role }`. `/me`: `{ user, workspaces: [{ id, slug, name, role }] }`.
@@ -461,6 +478,39 @@ shutdown stops claiming and waits for the email in flight (bounded by the send t
   `S4_SYSTEM_PASSWORD` (compose env, `.env.example`). Recreate the local data volume.
   `test/integration/global-setup.ts`: `{ name: "s4_system", kind: "app" }` (testkit needs no
   change). Week 5 Terraform must create it the same way (timeline note).
+
+### 3.9 `Idempotency-Key` (Q26, new; needs your review)
+
+api.md: "Retries on POST are safe with an `Idempotency-Key` header: repeating it returns the first
+result." This task supports it on `POST /workspaces` and `POST /workspaces/{ws}/invites` only.
+
+- **Header.** Optional. 1–255 printable ASCII characters; anything else is 400
+  `VF_VALIDATION_FAILED`. It is not a secret, but it is never logged (a client may put anything in
+  it).
+- **Scope.** A key belongs to one user and one route (with the workspace for invites): the same key
+  on another route, or from another user, is a different key. RLS keeps users apart.
+- **Request hash.** SHA-256 (`sha256` from `packages/crypto`) of the validated body, serialised
+  with sorted keys, so field order does not matter.
+- **Flow.** Inside the use case's transaction, before any other write: `claim()` inserts the key
+  row (`ON CONFLICT DO NOTHING`, then reads it `FOR UPDATE`). A concurrent request with the same
+  key waits on the unique index until the first one commits or rolls back.
+  - New key → the use case runs; `complete()` stores the use case output in the same
+    transaction; commit.
+  - Same key, same hash, completed → the stored output is returned (the controller answers 201
+    again, as the first time); nothing else runs.
+  - Same key, **different** hash → 409 `VF_CONFLICT` ("Idempotency-Key was used with a different
+    request"); nothing runs.
+  - The first request failed → its transaction rolled back, so the key row is gone too and a
+    retry runs again. Errors are never stored or replayed.
+- **What is stored.** The use case's output as plain JSON (so these two use cases return plain
+  result objects, not entities): a workspace with the caller's role, or an invite (email, role,
+  ids; never a token). Kept 24 hours, then deleted by the clean-up job (step 43).
+- **Layers.** `IdempotencyKeyRepository` is a workspaces port (the only module using it now); the
+  controller reads and validates the header, hashes the validated body and passes
+  `idempotency?: { key, requestHash }` to the use case; first call and replay go through the same
+  presenter, so they answer the same body. No HTTP detail is stored.
+- **Not in this task:** keys on other POSTs (each later task adds its own), and a shared module for
+  them (if a second module needs keys, the port and table move to `shared/` then).
 
 ## 4. Data flows (security-relevant)
 
@@ -522,7 +572,7 @@ Domain (email delivery)
 
 Use cases (ports, fakes and failing tests first, via `/new-use-case`)
 12. **workspaces: `CreateWorkspace`** + `WorkspacesTransaction`, `WorkspaceRepository`,
-    `ConfigChangeOutboxRepository` (Q15) and their fakes.
+    `ConfigChangeOutboxRepository` (Q15), `IdempotencyKeyRepository` (Q26) and their fakes.
 13. **workspaces: `ListMyWorkspaces` and `GetWorkspace`** (Q24).
 14. **workspaces: `GetCurrentUser`** + `UserDirectory` port and fake.
 15. **workspaces: `AuthorizeWorkspaceAction` denies inactive workspaces** (Q14).
@@ -530,7 +580,7 @@ Use cases (ports, fakes and failing tests first, via `/new-use-case`)
 17. **workspaces: `ChangeMemberRole`**.
 18. **workspaces: `RemoveMember`**.
 19. **workspaces: `CreateInvite`** + `InviteRepository`, `InviteEmailOutboxRepository`,
-    `OpaqueTokenFactory` (Q10, Q11).
+    `OpaqueTokenFactory` (Q10, Q11), with `Idempotency-Key` replay (Q26).
 20. **workspaces: `ListInvites`**.
 21. **workspaces: `CancelInvite`**.
 22. **workspaces: `AcceptInvite`** (Q5, Q8, Q9).
@@ -544,6 +594,7 @@ Contracts
 
 Outbound adapters
 25. **prisma: workspaces migration** [HRZ: migrations]. §3.5 first migration, `down.sql`;
+    includes `idempotency_keys` and the two definer functions (Q11, Q12, Q26);
     `test/integration/migrations/workspaces-rls.int.test.ts` written first.
 26. **prisma: email-delivery migration and the `s4_system` login** [HRZ: migrations]. §3.5 second
     migration; `docker/postgres/init/02-s4-logins.sh`, `docker-compose.yml`, `.env.example`,
@@ -552,7 +603,8 @@ Outbound adapters
 27. **shared: email payload codec** [HRZ: identity]. Identity's outbox adapter moved onto it; a
     test that the old and new code give rows that open with the same key and associated data.
 28. **workspaces: Prisma transaction, workspace and membership repositories**, mappers,
-    `setInviteTokenHash`; integration tests (cross-tenant, version conflict, owner-count race).
+    `setInviteTokenHash`, Prisma idempotency-key repository (Q26); integration tests
+    (cross-tenant, version conflict, owner-count race, two requests with one key).
 29. **workspaces: Prisma invite repository, invite email outbox, member profiles**; integration
     tests (concurrent accepts, open-invite race, encrypted payload).
 30. **workspaces: Prisma config-change outbox** [HRZ: package.json, lockfile] (Q15; adds
@@ -561,14 +613,17 @@ Outbound adapters
     fakes.
 32. **email-delivery: Prisma outbound-email repository and transaction**; integration tests
     (two workers never claim one row, payload cleared, `s4_app` still cannot read).
-33. **email-delivery: `EmailSender` adapter** [DEP] [HRZ: package.json, lockfile] (Q16); tested
-    against a local fake server, never a real provider.
+33. **email-delivery: `SmtpEmailSender`** [DEP: `nodemailer`] [HRZ: package.json, lockfile,
+    `docker-compose.yml` for Mailpit] (Q16 = A); tested against a local fake SMTP server, never a
+    real provider.
 
 Inbound adapters
 34. **shared: `@CurrentWorkspace()`** [HRZ: shared/interface/http]. Tests first.
-35. **workspaces: workspaces controller**, schemas, presenters, cursor; Nest testing-module tests.
+35. **workspaces: workspaces controller**, schemas, presenters, cursor, the `Idempotency-Key`
+    header schema and request hash (Q26); Nest testing-module tests.
 36. **workspaces: members controller**.
-37. **workspaces: invites controller and invite-acceptance controller**.
+37. **workspaces: invites controller and invite-acceptance controller** (`Idempotency-Key` on
+    create invite).
 38. **workspaces: me controller**.
 39. **email-delivery: `DeliverQueuedEmailsJob`** (poll loop, shutdown); unit tests with fake timers.
 
@@ -581,10 +636,11 @@ Wiring
     `start:email-worker` script** [HRZ: startup check, package.json];
     `test/e2e/email-worker.e2e.test.ts` (sign-up and invite emails delivered to the fake sender;
     log scan).
-43. **Clean-up jobs** (only if Q22 = in) [HRZ: migrations, identity]: `s4_system` DELETE grants
-    and policies for `signup_requests` (90 days) and `invites` (30 days after expiry or
-    acceptance); use cases and job; integration tests.
-44. Not a commit: `/review`, `/ship-check`, CURRENT.md, PR(s) (Q23).
+43. **Clean-up jobs** (Q22 = in) [HRZ: migrations, identity]: `s4_system` DELETE grants and
+    policies for `signup_requests` (90 days), `invites` (30 days after expiry or acceptance),
+    `email_outbox` (30 days after `sent` or `failed`) and `idempotency_keys` (after
+    `expires_at`, Q26); use cases and job; integration tests.
+44. Not a commit: `/review`, `/ship-check`, CURRENT.md, one PR (Q23).
 
 ## 6. Threat notes
 
@@ -597,7 +653,7 @@ Wiring
 | Accept an invite meant for someone else (forwarded or leaked link) | Accept requires sign-in and the account's email equal to the invited email (Q5), checked in the entity and again by the database policy |
 | Guess or replay an invite token | 256-bit random token, SHA-256 stored, single use (row lock + `accepted_at`), 7-day expiry in code and in a CHECK |
 | Leak the token through URLs, logs or `Referer` | Token in the fragment (Q7), POST body only to the API, never in a response, log or event; the request log has route patterns only |
-| Timing attack on the token | Lookups are by SHA-256 of the token through a unique index, so response time depends on a hash the attacker cannot steer, not on the stored secret. No in-memory comparison of secrets exists in these paths, so `SecretComparer` is not used (Q28 asks whether to add a redundant one) |
+| Timing attack on the token | Lookups are by SHA-256 of the token through a unique index, so response time depends on a hash the attacker cannot steer, not on the stored secret. No in-memory comparison of secrets exists in these paths, so `SecretComparer` is not used (Q28: a redundant one would compare two values the attacker already controls) |
 | Read a queued invite link through an app bug | `s4_app` has INSERT only on `email_outbox`; only the worker's login can SELECT; payload AES-256-GCM-encrypted with row-bound associated data; cleared once sent |
 | Use Vetoflux to send phishing (invite spam to any address, a workspace named "Reset your bank password at …") | Per-workspace invite limit and per-user workspace cap (Q11); plain-text emails; names cut and stripped of line breaks; the only link in an invite email is built from `DASHBOARD_ORIGIN` and checked again by `EmailPayload` |
 | Header injection in emails | Subject lines built only from fixed text and validated names with line breaks removed; addresses are bare mailboxes (`EmailAddress`) |
@@ -609,6 +665,7 @@ Wiring
 | Sending a dead link (expired sign-up link retried hours later) | `link_expires_at` in the payload; the worker marks it `failed` (`link_expired`) instead (Q20) |
 | Removed member keeps access | Roles are never cached or put in tokens; removal takes effect on the next request |
 | Mass assignment (`role: "owner"`, `status`, `created_by` in a body) | Pipe forbids unknown fields; use case inputs list fields one by one; column-level grants |
+| Read another user's stored result by reusing their `Idempotency-Key` | Keys are scoped by user and route, `own_idempotency_keys` RLS, and a different body with the same key is 409, never a replay (Q26) |
 | A coding agent weakens an RLS policy or a test | Migrations are a review zone; RLS tests are written first; CLAUDE.md rule 5 |
 
 ## 7. Failure behaviour (fail closed)
@@ -621,7 +678,7 @@ General failures follow `s4-foundation.md` §7.
 | Workspace suspended or archived | Every `{ws}` route denies (Q14) |
 | Postgres down during any write | 503 `VF_DEPENDENCY_UNAVAILABLE`; transaction rolled back: no workspace without its owner, no invite without its email row, no membership without the accepted invite, no change without its event |
 | Outbox insert fails during an invite | Whole transaction rolls back; 5xx; nothing half-created |
-| Malformed `ws_`, `usr_`, `inv_` id or cursor | 404 for path ids (foundation rule), 400 `VF_VALIDATION_FAILED` for a cursor or body |
+| Malformed `ws_`, `mem_`, `inv_` id or cursor | 404 for path ids (foundation rule), 400 `VF_VALIDATION_FAILED` for a cursor or body |
 | Stale `version` on PATCH | 409 `VF_VERSION_CONFLICT`, nothing changed |
 | Invite token empty, unknown, used, cancelled | 400 `VF_TOKEN_INVALID` (Q9), nothing written |
 | Invite expired | 410 `VF_INVITE_EXPIRED`, nothing written |
@@ -660,6 +717,9 @@ CreateWorkspace
 2. `fails with VF_CONFLICT when the slug is taken, and writes nothing`
 3. `fails with VF_RATE_LIMITED past the per-user workspace cap` (Q11)
 4. `creates the workspace, the owner membership and the event in one transaction`
+5. `with a repeated Idempotency-Key and the same body returns the first result and writes nothing` (Q26)
+6. `with a repeated Idempotency-Key and a different body fails with VF_CONFLICT and writes nothing` (Q26)
+7. `a failed request leaves no key behind, so a retry runs again` (Q26)
 
 AuthorizeWorkspaceAction (moved tests, plus)
 1. `denies a member of a suspended or archived workspace` (Q14)
@@ -674,7 +734,7 @@ ListMembers
 1. `lists members of this workspace only`
 
 ChangeMemberRole
-1. `fails with VF_NOT_FOUND for a user who is not a member of this workspace`
+1. `fails with VF_NOT_FOUND for a membership id of another workspace or none` (Q13)
 2. `fails with VF_LAST_OWNER when demoting the only owner, and changes nothing`
 3. `fails with VF_FORBIDDEN when an admin touches the owner role` (Q4)
 4. `fails with VF_VERSION_CONFLICT on a stale version`
@@ -694,6 +754,8 @@ CreateInvite
 6. `writes nothing when the outbox insert fails`
 7. `stores only the token hash, queues the link with the token in the fragment, and returns no token`
 8. `the event and the result contain no email address or token`
+9. `the rate limit counts invites that were cancelled` (Q11)
+10. `with a repeated Idempotency-Key returns the first invite, queues no second email` (Q26)
 
 CancelInvite
 1. `fails with VF_NOT_FOUND for an invite of another workspace`
@@ -705,7 +767,7 @@ AcceptInvite
 2. `fails with VF_INVITE_EXPIRED for an expired invite, and writes nothing`
 3. `fails with VF_FORBIDDEN when the signed-in email differs, and leaves the invite usable` (Q5)
 4. `fails with VF_TOKEN_INVALID when the workspace is not active`
-5. `when already a member: ` the Q9 answer
+5. `when already a member: marks the invite accepted, returns the existing role, adds no membership and records no event` (Q9)
 6. `adds the membership with the invite's role, marks the invite accepted, records the event`
 7. `a second accept with the same token fails`
 
@@ -739,7 +801,9 @@ DeliverQueuedEmails
 16. `two workers polling together never claim the same row`
 17. `payload codec: identity's rows still open after the move to the shared codec`
 18. `config-change outbox: the stored payload decodes to ConfigChanged with the right type and no email` (Q15)
-19. `email sender: a slow fake server times out after 10 s and maps to VF_DEPENDENCY_UNAVAILABLE without the server's text` (Q16)
+19. `email sender: a slow fake SMTP server times out after 10 s and maps to VF_DEPENDENCY_UNAVAILABLE without the server's text` (Q16)
+20. `workspaces_invite_emails_since counts only its own workspace's invite rows and raises outside that workspace context` (Q11)
+21. `idempotency_keys: a user cannot see another user's keys; two concurrent requests with one key run the use case once` (Q26)
 
 ### Interface and e2e
 1. `every new {ws} route returns 403 for a member of another workspace` (cross-tenant, one per route)
@@ -750,20 +814,19 @@ DeliverQueuedEmails
 6. `create invite response contains no token, link or hash`
 7. `accept with a token for another email returns 403 and the invite still works for the right user`
 8. `a removed member's next request is 403`
-9. `malformed ws_, usr_, inv_ ids return 404; a bad cursor returns 400`
+9. `malformed ws_, mem_, inv_ ids return 404 (a usr_ id in the member path is malformed too); a bad cursor returns 400`
 10. `happy path: create workspace → invite → worker sends to the fake sender → invitee signs in → accept → sees the workspace in /me and GET /workspaces`
 11. `sign-up email from s4-sign-in is now delivered by the worker`
 12. `log scan: after the happy path and the worker run, no log line contains a token, a link, an email address or a cookie`
 13. `the worker refuses to start with the s4_app login (it can read nothing) or a BYPASSRLS login`
+14. `an Idempotency-Key over 255 characters or with control characters returns 400` (Q26)
 
 ## 9. New dependencies (each needs approval)
 
 | Dependency | Where | Why | Maintenance (check release dates before approving) |
 |---|---|---|---|
 | `@vetoflux/events` (workspace package) | control-plane | Encode `ConfigChanged` (only if Q15 = in) | Ours; pulls `@bufbuild/protobuf` 2.17.0, already in the lockfile |
-| Q16 option A: `nodemailer` + a Mailpit image in compose | control-plane, `docker-compose.yml` | SMTP sender; SES offers SMTP too | nodemailer: one maintainer, long-lived, no runtime dependencies. Mailpit: active; pin by digest like the other images |
-| Q16 option B: `@aws-sdk/client-sesv2` | control-plane | SES API, IAM role in AWS (no static secret) | AWS, very active; a large dependency tree |
-| Q16 option C: none | — | Port + fakes now, real sender at Week 5 Day 5 | — |
+| Q16 = A (chosen): `nodemailer` + a Mailpit image in compose | control-plane, `docker-compose.yml` | SMTP sender; SES offers SMTP too | nodemailer: one maintainer, long-lived, no runtime dependencies. Mailpit: active; pin by digest like the other images |
 | `pg-boss` (named in the HLD for S4 jobs) | not proposed now | The doc's `SKIP LOCKED` loop needs no job library; pg-boss creates its own tables, which the worker login would then own, and `checkDatabaseRole` refuses a login that owns tables (Q17) | — |
 
 ## 10. Verification per step
@@ -787,99 +850,99 @@ DeliverQueuedEmails
 
 ## 12. Open questions
 
-1. **Who owns memberships and authorization?** (A, recommended) Move `Role`, `WorkspaceAction`,
+1. **Decided (9 Dec 2026): (A): workspaces owns memberships, authorization and `GET /me`.** **Who owns memberships and authorization?** (A, recommended) Move `Role`, `WorkspaceAction`,
    `RolePermissions`, `MembershipRepository`, `AuthorizeWorkspaceAction` and the guard adapter to
    the new workspaces module, which also serves `GET /me`; dependency direction workspaces →
    identity only. (B) Keep them in identity and let identity's Prisma adapter read `memberships`,
    a table of another module (against conventions §3.3).
-2. **Shared value objects and adapters across modules.** `EmailAddress`, `TokenHash`, `UserId` are
+2. **Decided (9 Dec 2026): (B): `src/shared/domain/value-objects/`; the system adapters and the unique-violation helper move to `shared/infrastructure/` too.** **Shared value objects and adapters across modules.** `EmailAddress`, `TokenHash`, `UserId` are
    needed by identity and workspaces. (A) Copy them, with a shared test table so they cannot drift.
    (B, recommended) `src/shared/domain/value-objects/`, a narrow, written exception to "shared
    holds plumbing only". (C) Export them from `identity/index.ts` (it is meant to export use cases
    only). Also: move `SystemClock`, `UuidV7IdGenerator`, `RandomOpaqueTokenFactory` and the unique-
    violation helper to `shared/infrastructure/`?
-3. **Endpoint scope.** In: the eleven rows of §2.1. Out: `PATCH /workspaces/{ws}`, archive, search,
+3. **Decided (9 Dec 2026): yes, the eleven rows of §2.1 (plus `Idempotency-Key`, Q26).** **Endpoint scope.** In: the eleven rows of §2.1. Out: `PATCH /workspaces/{ws}`, archive, search,
    notifications, `PATCH /me`. Right?
-4. **Owner-role rules** (api.md is silent). Recommended: only an owner may grant or take the owner
+4. **Decided (9 Dec 2026): as recommended.** **Owner-role rules** (api.md is silent). Recommended: only an owner may grant or take the owner
    role, or remove an owner; an admin may change and remove admins, approvers and viewers; any
    member may remove themselves (leave) unless they are the last owner. OK?
-5. **Accept requires the invited email?** Recommended yes: the signed-in account's email must equal
+5. **Decided (9 Dec 2026): yes, must match; a mismatch is 403 and the invite stays usable.** **Accept requires the invited email?** Recommended yes: the signed-in account's email must equal
    the invite's (uiux "invited email fixed"); a mismatch is 403 and the invite stays usable.
-6. **Invitee without an account.** (A, recommended) P03 sends them through the normal email-first
+6. **Decided (9 Dec 2026): (A), the normal sign-up, then back to the invite.** **Invitee without an account.** (A, recommended) P03 sends them through the normal email-first
    sign-up (or Google) and back to the invite: two emails, no new endpoint. (B) The invite token
    also proves the mailbox, so a new "accept and create account" endpoint creates the account
    directly (one email, but a second account-creation path to secure, not in api.md).
-7. **Invite link form.** uiux.md says `/invite/:token` (token in the path, so in CDN logs and
+7. **Decided (9 Dec 2026): `/invite#token=…`; uiux.md updated.** **Invite link form.** uiux.md says `/invite/:token` (token in the path, so in CDN logs and
    `Referer`). Recommended: `/invite#token=…` like sign-up (E-Q8), with `replaceState`,
    `no-referrer`, no third-party scripts on P03. Update uiux.md?
-8. **RLS for accepting.** (A, recommended) A token-scoped mode like `signup_requests`:
+8. **Decided (9 Dec 2026): (A), token-scoped RLS; the accept event row passes `outbox_events` RLS through an `invite_acceptance_event` policy (§3.5).** **RLS for accepting.** (A, recommended) A token-scoped mode like `signup_requests`:
    `app.invite_token_hash` + `own_invite`, and a membership INSERT policy that checks token,
    workspace, role, expiry and email in the database. (B) A SECURITY DEFINER lookup returning the
    workspace id, then an ordinary `withWorkspace` transaction for a not-yet-member (simpler; the
    checks live only in code). Also: how the accept event row passes `outbox_events` RLS in (A).
-9. **Accept error codes.** Recommended: unknown, used or cancelled → 400 `VF_TOKEN_INVALID`;
+9. **Decided (9 Dec 2026): as recommended, except already a member: the invite is marked accepted and the answer is 200 with the existing role (unchanged, even if the invite named another role); no second membership.** **Accept error codes.** Recommended: unknown, used or cancelled → 400 `VF_TOKEN_INVALID`;
    expired → 410 `VF_INVITE_EXPIRED`; email mismatch → 403 `VF_FORBIDDEN`; already a member →
    409 `VF_CONFLICT` with the invite left open (or: mark it accepted and answer 200 with the
    existing role?).
-10. **Re-inviting.** An expired unaccepted invite still holds the "one open invite per email" index.
+10. **Decided (9 Dec 2026): as recommended.** **Re-inviting.** An expired unaccepted invite still holds the "one open invite per email" index.
     Recommended: creating a new invite deletes the expired one in the same transaction; an
     unexpired one gives 409 (api.md). Inviting an existing member gives 409. OK?
-11. **Limits** (none in the docs, api.md lists rate limits as open). Proposed numbers, please pick:
+11. **Decided (9 Dec 2026): 20 invites per workspace per hour, 10 workspaces created per user; invites are counted from `email_outbox` through a SECURITY DEFINER function, so cancelled invites still count.** **Limits** (none in the docs, api.md lists rate limits as open). Proposed numbers, please pick:
     invites per workspace per hour (20?), workspaces a user may create (10?). Both give 429
     `VF_RATE_LIMITED`. Counting invites by `invites.created_at` misses cancelled (deleted) ones;
     count from the outbox instead (needs a definer count function, `s4_app` cannot read it)?
-12. **Member names and emails.** `users` is `own_identity`, so listing members cannot read other
+12. **Decided (9 Dec 2026): as recommended: `workspaces_member_profiles(ws)`.** **Member names and emails.** `users` is `own_identity`, so listing members cannot read other
     users. Recommended: a SECURITY DEFINER `workspaces_member_profiles(ws)` in the workspaces
     migration that returns profile columns only to a member in that workspace's context. It reads
     `users` from the workspaces side in SQL. OK, or another shape (an identity-owned function
     taking user ids)?
-13. **Public ids.** `ws_` uses the dashed UUID (foundation §4.8), `usr_` the 32 hex digits without
+13. **Decided (9 Dec 2026): `{member_id}` is a membership id with a new `mem_` prefix; invites use `inv_`. Both use the dashed UUID, like `ws_`. Member bodies also carry the user's `usr_` id.** **Public ids.** `ws_` uses the dashed UUID (foundation §4.8), `usr_` the 32 hex digits without
     dashes (s4-sign-in Q14). Is `{member_id}` the member's `usr_` id (recommended) or a membership
     id with a new prefix? Invite ids: add `inv_` to api.md, and with or without dashes?
-14. **`workspaces` RLS and status** (not in the doc). Proposed policies in §3.5. And should a
+14. **Decided (9 Dec 2026): deny every `{ws}` route (fail closed), policies as in §3.5.** **`workspaces` RLS and status** (not in the doc). Proposed policies in §3.5. And should a
     suspended or archived workspace deny every `{ws}` route (recommended, fail closed), or allow
     reads?
-15. **Audit events now?** (A, recommended) Create `outbox_events`, add the `ConfigChanged` proto
+15. **Decided (9 Dec 2026): (A), with the six event types proposed; events carry ids only.** **Audit events now?** (A, recommended) Create `outbox_events`, add the `ConfigChanged` proto
     [zone], and write one row per change in the same transaction; the Kafka relay is a later task
     (with the Kafka client dependency). (B) No events in this task. If A: event type names
     (proposed `workspace.created`, `membership.added`, `membership.role_changed`,
     `membership.removed`, `membership.invited`, `membership.invite_cancelled`; the doc lists only
     `membership.*` and `workspace.settings_changed`), and confirm events carry ids only, no email
     or display name (S5 keeps "no raw PII in the ledger").
-16. **Mail sender.** (A) SMTP with `nodemailer` + Mailpit locally, SES's SMTP endpoint in AWS (SMTP
+16. **Decided (9 Dec 2026): (A), SMTP with `nodemailer`, Mailpit locally, SES's SMTP endpoint in AWS (dependency approval is still asked at step 33).** **Mail sender.** (A) SMTP with `nodemailer` + Mailpit locally, SES's SMTP endpoint in AWS (SMTP
     credentials are a secret). (B) SES API with `@aws-sdk/client-sesv2` now (IAM role in AWS, no
     static secret; local tests need a fake HTTP endpoint). (C) Port and fakes only; the real
     adapter at Week 5 Day 5 (then local Compose sends no mail). No recommendation is made on the
     dependency itself: your call on the trade-off.
-17. **Worker runtime.** Recommended: a separate process (`main-email-worker.ts`), its own login
+17. **Decided (9 Dec 2026): as recommended: a separate process, `s4_system`, no pg-boss.** **Worker runtime.** Recommended: a separate process (`main-email-worker.ts`), its own login
     `s4_system`, its own config without the API's other secrets, and no pg-boss (the doc's `SKIP
     LOCKED` loop is enough; pg-boss's own tables would make the login a table owner, which
     `checkDatabaseRole` refuses). It needs one more Deployment in Week 5. OK?
-18. **Retries.** The doc has `attempts` and "Retries with backoff" but no column for when to retry.
+18. **Decided (9 Dec 2026): add `next_attempt_at`; 8 attempts, 1 minute doubling (1, 2, 4 … 64 minutes, about 2 hours in all); `last_error` is a category code.** **Retries.** The doc has `attempts` and "Retries with backoff" but no column for when to retry.
     Add `next_attempt_at` (recommended) to the doc and the table? Schedule: how many attempts and
     which delays (for example 8 attempts, 1 min doubling to about 2 hours)? `last_error` as a fixed
     category code instead of free text?
-19. **`payload_enc` after sending** (open since s4-sign-in step 21: the doc says "clears", the
+19. **Decided (9 Dec 2026): nullable with the CHECK; cleared on `sent` and `failed`.** **`payload_enc` after sending** (open since s4-sign-in step 21: the doc says "clears", the
     column is NOT NULL). Recommended: make it nullable with a CHECK "queued ⇔ payload present", and
     clear it on `failed` too. Or keep NOT NULL and store empty bytes?
-20. **Dead links.** Put `link_expires_at` in every payload so the worker never sends an expired
+20. **Decided (9 Dec 2026): yes, `link_expires_at` in every payload.** **Dead links.** Put `link_expires_at` in every payload so the worker never sends an expired
     sign-up or invite link? It changes identity's sign-up payload (a zone).
-21. **Email content.** Plain text only (recommended) or HTML? Include the user-chosen workspace name
+21. **Decided (9 Dec 2026): plain text only; workspace and inviter names included, stripped and cut; `EMAIL_FROM` from config, required (startup fails without it).** **Email content.** Plain text only (recommended) or HTML? Include the user-chosen workspace name
     and inviter name in invite emails (X03 says so; they are a phishing vector), cut and stripped?
     `EMAIL_FROM` address and display name?
-22. **Clean-up jobs.** s4-sign-in E-Q4 said `signup_requests` clean-up is "built with the Day 3
+22. **Decided (9 Dec 2026): in this task (step 43); `email_outbox` rows deleted 30 days after `sent` or `failed`.** **Clean-up jobs.** s4-sign-in E-Q4 said `signup_requests` clean-up is "built with the Day 3
     outbox worker". In this task (step 43, with `invites` 30-day clean-up), or a follow-up? How
     long are `email_outbox` rows kept (the doc's retention table does not list them)?
-23. **Branch and PRs.** New branch from `main` once the sign-in PR merges? One PR, or three
+23. **Decided (9 Dec 2026): one PR for the whole task, from `feat/s4-workspaces`.** **Branch and PRs.** New branch from `main` once the sign-in PR merges? One PR, or three
     (workspaces + members + authorizer move; invites; email worker)? About 44 commits.
-24. **Pagination.** Keyset on the UUIDv7 id; `limit` default 50, max 100? Are members and invites
+24. **Decided (9 Dec 2026): as recommended, all three lists paginated.** **Pagination.** Keyset on the UUIDv7 id; `limit` default 50, max 100? Are members and invites
     lists paginated too (api.md's list rule says yes)?
-25. **Wire shapes.** Bodies live in Postman, not `docs/plan/`. Confirm §3.7 or export the examples.
-26. **`Idempotency-Key`** on `POST /workspaces` and `POST …/invites`: still out of scope (foundation
+25. **Decided (9 Dec 2026): §3.7 confirmed as the wire shapes (as changed by Q13).** **Wire shapes.** Bodies live in Postman, not `docs/plan/`. Confirm §3.7 or export the examples.
+26. **Decided (9 Dec 2026): in scope now (the draft recommended leaving it out): optional `Idempotency-Key` on `POST /workspaces` and `POST …/invites`, stored in Postgres for 24 hours (§3.9).** **`Idempotency-Key`** on `POST /workspaces` and `POST …/invites`: still out of scope (foundation
     left it out)?
-27. **Get workspace for a non-member** is 403 from the guard (s4-sign-in §11), while api.md's
+27. **Decided (9 Dec 2026): keep 403; api.md's example changed.** **Get workspace for a non-member** is 403 from the guard (s4-sign-in §11), while api.md's
     example error is 404 `VF_NOT_FOUND`. Keep 403?
-28. **Constant-time compare for invite tokens.** Lookups are by SHA-256 through a unique index, so
+28. **Decided (9 Dec 2026): leave it out (reason kept in §6).** **Constant-time compare for invite tokens.** Lookups are by SHA-256 through a unique index, so
     no secret is compared in memory (§6). Add a redundant `SecretComparer` check of the loaded hash
     anyway, or leave it out (recommended, it would compare two values the attacker already
     controls)?
