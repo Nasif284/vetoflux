@@ -1,6 +1,15 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { InMemoryMembershipRepository } from "../../../../../test/fakes/workspaces/repositories/in-memory-membership.repository.ts";
+import { InMemoryWorkspacesStore } from "../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
+import { Membership } from "../../domain/entities/membership.entity.ts";
+import { Workspace } from "../../domain/entities/workspace.entity.ts";
+import type { WorkspaceStatus } from "../../domain/entities/workspace.entity.ts";
+import { MembershipId } from "../../domain/value-objects/membership-id.value-object.ts";
+import { TimeZone } from "../../domain/value-objects/time-zone.value-object.ts";
+import { WorkspaceId } from "../../domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceName } from "../../domain/value-objects/workspace-name.value-object.ts";
+import { WorkspaceSlug } from "../../domain/value-objects/workspace-slug.value-object.ts";
 import { RolePermissions } from "../../domain/services/role-permissions.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { AuthorizeWorkspaceAction } from "./authorize-workspace-action.use-case.ts";
@@ -27,6 +36,54 @@ function setup() {
     permissions: new RolePermissions(),
   });
   return { memberships, useCase };
+}
+
+const MEMBERSHIP_ID = "0193a5e1-7b1c-7d2e-8f3a-4b5c6d7e8c11";
+const T0 = new Date("2026-12-08T10:00:00Z");
+
+// The user owns WORKSPACE_A, stored with a real workspace in the given status.
+function setupWithStoredWorkspace(status: WorkspaceStatus) {
+  const store = new InMemoryWorkspacesStore();
+  const userId = UserId.create(USER);
+  const created = Workspace.create({
+    id: WorkspaceId.create(WORKSPACE_A),
+    slug: WorkspaceSlug.create("acme"),
+    name: WorkspaceName.create("Acme"),
+    timeZone: TimeZone.create("UTC"),
+    createdBy: userId,
+    now: T0,
+  });
+  const workspace = Workspace.restore({
+    id: created.id,
+    slug: created.slug,
+    name: created.name,
+    timeZone: created.timeZone,
+    status,
+    failModeWriteTools: created.failModeWriteTools,
+    failModeReadTools: created.failModeReadTools,
+    auditRetentionClass: created.auditRetentionClass,
+    dailyBudgetMicros: created.dailyBudgetMicros,
+    restoreLlmReplies: created.restoreLlmReplies,
+    configVersion: created.configVersion,
+    createdBy: created.createdBy,
+    createdAt: created.createdAt,
+    archivedAt: status === "archived" ? T0 : null,
+    version: created.version,
+  });
+  store.workspaces.set(workspace.id.value, workspace);
+  const membership = Membership.grantOwner({
+    id: MembershipId.create(MEMBERSHIP_ID),
+    workspaceId: workspace.id,
+    userId,
+    now: T0,
+  });
+  store.memberships.set(membership.id.value, membership);
+  const memberships = new InMemoryMembershipRepository(store);
+  const useCase = new AuthorizeWorkspaceAction({
+    memberships,
+    permissions: new RolePermissions(),
+  });
+  return { useCase };
 }
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
@@ -139,5 +196,29 @@ describe("AuthorizeWorkspaceAction", () => {
   it("knownActions lists exactly the eight api.md actions", () => {
     const { useCase } = setup();
     expect([...useCase.knownActions()].sort()).toEqual([...API_ACTIONS].sort());
+  });
+
+  it.each(["suspended", "archived"] as const)(
+    "denies a member of a workspace that is %s",
+    async (status) => {
+      const { useCase } = setupWithStoredWorkspace(status);
+      const { useCase: nonMemberUseCase } = setup();
+      const notMember = expectForbidden(
+        await rejection(
+          nonMemberUseCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "read" }),
+        ),
+      );
+      const denied = expectForbidden(
+        await rejection(useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "read" })),
+      );
+      expect(denied.message).toBe(notMember.message);
+    },
+  );
+
+  it("allows a member of an active workspace stored with its membership", async () => {
+    const { useCase } = setupWithStoredWorkspace("active");
+    await expect(
+      useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "read" }),
+    ).resolves.toBeUndefined();
   });
 });
