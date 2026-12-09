@@ -1,6 +1,14 @@
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
+import type { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+
+/** One keyset page of a workspace's open invites (spec Q24). */
+export interface InvitesPage {
+  /** Only invites whose id sorts after this one; null for the first page. */
+  after: InviteId | null;
+  limit: number;
+}
 
 export interface InviteRepository {
   /**
@@ -15,6 +23,12 @@ export interface InviteRepository {
    * Emails are compared ignoring case, like the citext column.
    */
   findOpenByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<Invite | null>;
+
+  /**
+   * The workspace's invites that have not been accepted, expired ones included, ordered by id
+   * (UUIDv7, so oldest first), at most `page.limit` of them.
+   */
+  listOpen(workspaceId: WorkspaceId, page: InvitesPage): Promise<Invite[]>;
 
   /** Deletes the invite. Invites are short-lived data, so cancel and replace are hard deletes. */
   remove(invite: Invite): Promise<void>;

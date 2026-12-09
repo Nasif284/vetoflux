@@ -1,5 +1,8 @@
 import { DomainError } from "@vetoflux/errors";
-import type { InviteRepository } from "../../../../src/modules/workspaces/application/ports/repositories/invite.repository.port.ts";
+import type {
+  InviteRepository,
+  InvitesPage,
+} from "../../../../src/modules/workspaces/application/ports/repositories/invite.repository.port.ts";
 import type { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
@@ -36,6 +39,21 @@ export class InMemoryInviteRepository implements InviteRepository {
       return Promise.reject(this.#failure);
     }
     return Promise.resolve(this.#findOpen(workspaceId, email));
+  }
+
+  // Lower-case UUIDv7 strings sort in the same order as the uuid column.
+  listOpen(workspaceId: WorkspaceId, page: InvitesPage): Promise<Invite[]> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const found = [...this.#store.invites.values()].filter(
+      (invite) =>
+        invite.workspaceId.equals(workspaceId) &&
+        !invite.isAccepted() &&
+        (page.after === null || invite.id.value > page.after.value),
+    );
+    found.sort((a, b) => (a.id.value < b.id.value ? -1 : 1));
+    return Promise.resolve(found.slice(0, page.limit));
   }
 
   remove(invite: Invite): Promise<void> {
