@@ -25,6 +25,12 @@ export interface InviteRepository {
   findOpenByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<Invite | null>;
 
   /**
+   * The invite with this id in this workspace, locked (`FOR UPDATE`) until the transaction ends,
+   * or null when there is none. The lock stops a cancel and an accept of one invite racing.
+   */
+  findByIdForUpdate(workspaceId: WorkspaceId, inviteId: InviteId): Promise<Invite | null>;
+
+  /**
    * The workspace's invites that have not been accepted, expired ones included, ordered by id
    * (UUIDv7, so oldest first), at most `page.limit` of them.
    */
