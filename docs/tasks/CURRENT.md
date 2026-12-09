@@ -52,7 +52,7 @@ Outbound adapters
 - [x] 26. prisma: email-delivery migration and the `s4_system` login [HRZ: migrations]
       (also `system_jobs` on `outbox_events`: moved here from step 25, because
       `CREATE POLICY … TO s4_system` needs the login to exist)
-- [ ] 27. shared: email payload codec; identity's outbox adapter moved onto it [HRZ: identity]
+- [x] 27. shared: email payload codec; identity's outbox adapter moved onto it [HRZ: identity]
 - [ ] 28. workspaces: Prisma transaction, workspace and membership repositories
 - [ ] 29. workspaces: Prisma invite repository, invite email outbox, member profiles
 - [ ] 30. workspaces: Prisma config-change outbox [HRZ: package.json, lockfile] (Q15)
