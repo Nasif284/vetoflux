@@ -24,6 +24,7 @@ export interface WorkspaceRepositories {
   workspaces: WorkspaceRepository;
   memberships: MembershipRepository;
   memberProfiles: MemberProfileRepository;
+  configChanges: ConfigChangeOutboxRepository;
 }
 
 export interface WorkspacesTransaction {

@@ -1,3 +1,4 @@
+import type { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import type { Membership } from "../../../domain/entities/membership.entity.ts";
 import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
@@ -32,6 +33,19 @@ export interface MembershipRepository {
    */
   listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]>;
 
+  /** The membership with this id in this workspace, or null when there is none. */
+  findById(workspaceId: WorkspaceId, membershipId: MembershipId): Promise<Membership | null>;
+
+  /** How many owners the workspace has. Read under the workspace row lock (`lockById`). */
+  countOwners(workspaceId: WorkspaceId): Promise<number>;
+
   /** Inserts a new membership. */
   add(membership: Membership): Promise<void>;
+
+  /**
+   * Saves the role and `updatedAt` only if the stored version still equals `membership.version`,
+   * and bumps the version. Returns the new version. Fails with `VF_VERSION_CONFLICT` when the
+   * stored version differs or the row is gone.
+   */
+  save(membership: Membership): Promise<number>;
 }
