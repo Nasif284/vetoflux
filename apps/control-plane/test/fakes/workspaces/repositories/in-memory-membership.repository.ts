@@ -1,14 +1,22 @@
 import type { MembershipRepository } from "../../../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
+import type { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
+import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
 export class InMemoryMembershipRepository implements MembershipRepository {
-  readonly #roles = new Map<string, Role>();
+  readonly #store: InMemoryWorkspacesStore;
+  // Roles given by `seedRole`, for tests that need a role but no full membership.
+  readonly #seededRoles = new Map<string, Role>();
   #failure: Error | null = null;
   findRoleCalls = 0;
 
-  add(workspaceId: string, userId: UserId, role: string): void {
-    this.#roles.set(this.#key(workspaceId, userId), Role.create(role));
+  constructor(store: InMemoryWorkspacesStore = new InMemoryWorkspacesStore()) {
+    this.#store = store;
+  }
+
+  seedRole(workspaceId: string, userId: UserId, role: string): void {
+    this.#seededRoles.set(this.#key(workspaceId, userId), Role.create(role));
   }
 
   failWith(error: Error): void {
@@ -20,7 +28,27 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    return Promise.resolve(this.#roles.get(this.#key(workspaceId, userId)) ?? null);
+    const seeded = this.#seededRoles.get(this.#key(workspaceId, userId));
+    if (seeded !== undefined) {
+      return Promise.resolve(seeded);
+    }
+    for (const membership of this.#store.memberships.values()) {
+      if (membership.workspaceId.value === workspaceId && membership.userId.equals(userId)) {
+        return Promise.resolve(membership.role);
+      }
+    }
+    return Promise.resolve(null);
+  }
+
+  add(membership: Membership): Promise<void> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    if (this.#store.memberships.has(membership.id.value)) {
+      return Promise.reject(new Error("Duplicate membership id"));
+    }
+    this.#store.memberships.set(membership.id.value, membership);
+    return Promise.resolve();
   }
 
   #key(workspaceId: string, userId: UserId): string {

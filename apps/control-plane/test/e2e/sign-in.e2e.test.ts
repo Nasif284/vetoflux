@@ -381,8 +381,8 @@ describe("sign-in e2e", () => {
       const memberships = new InMemoryMembershipRepository();
       const app = await start(builder().withMemberships(memberships));
       const { userId, accessToken } = await verifiedUser(app, newEmail());
-      memberships.add(WORKSPACE_A, UserId.create(userId), "viewer");
-      memberships.add(WORKSPACE_B, UserId.create(userId), "admin");
+      memberships.seedRole(WORKSPACE_A, UserId.create(userId), "viewer");
+      memberships.seedRole(WORKSPACE_B, UserId.create(userId), "admin");
 
       const asViewer = await app.inject({
         method: "GET",

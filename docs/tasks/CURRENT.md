@@ -31,7 +31,7 @@ Domain (email delivery)
 - [x] 11. email-delivery: `EmailComposer` (Q21)
 
 Use cases (ports, fakes and failing tests first, via /new-use-case)
-- [ ] 12. workspaces: `CreateWorkspace` + transaction, workspace and config-change outbox ports (Q15)
+- [x] 12. workspaces: `CreateWorkspace` + transaction, workspace and config-change outbox ports (Q15)
 - [ ] 13. workspaces: `ListMyWorkspaces` and `GetWorkspace` (Q24)
 - [ ] 14. workspaces: `GetCurrentUser` + `UserDirectory` port
 - [ ] 15. workspaces: `AuthorizeWorkspaceAction` denies inactive workspaces (Q14)
