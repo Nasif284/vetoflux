@@ -78,8 +78,6 @@ Wiring
 - [ ] 44. /review, /ship-check, one PR (Q23)
 
 Notes for the next session:
-- `.env.example` still needs `S4_SYSTEM_PASSWORD=<fake>` (step 26; not edited by Claude:
-  reading it was declined). Add it to `.env` too and recreate the local Postgres volume.
 - Read the morning journal in docs/spec/ before starting.
 - Carried over from sign-in, still open: review item 7 (outbox link tied to the sign-up request;
   see Q20 here), the per-IP / canonical-mailbox rate limit (sign-in Q11), the foundation e2e
