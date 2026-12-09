@@ -35,7 +35,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [x] 13. workspaces: `ListMyWorkspaces` and `GetWorkspace` (Q24)
 - [x] 14. workspaces: `GetCurrentUser` + `UserDirectory` port
 - [x] 15. workspaces: `AuthorizeWorkspaceAction` denies inactive workspaces (Q14)
-- [ ] 16. workspaces: `ListMembers` + `MemberProfileRepository` port
+- [x] 16. workspaces: `ListMembers` + `MemberProfileRepository` port
 - [ ] 17. workspaces: `ChangeMemberRole`
 - [ ] 18. workspaces: `RemoveMember`
 - [ ] 19. workspaces: `CreateInvite` (Q10, Q11)

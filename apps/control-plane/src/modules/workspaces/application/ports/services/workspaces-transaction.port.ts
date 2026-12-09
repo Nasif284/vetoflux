@@ -2,6 +2,7 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { ConfigChangeOutboxRepository } from "../repositories/config-change-outbox.repository.port.ts";
 import type { IdempotencyKeyRepository } from "../repositories/idempotency-key.repository.port.ts";
+import type { MemberProfileRepository } from "../repositories/member-profile.repository.port.ts";
 import type { MembershipRepository } from "../repositories/membership.repository.port.ts";
 import type { WorkspaceRepository } from "../repositories/workspace.repository.port.ts";
 
@@ -22,6 +23,7 @@ export interface UserRepositories {
 export interface WorkspaceRepositories {
   workspaces: WorkspaceRepository;
   memberships: MembershipRepository;
+  memberProfiles: MemberProfileRepository;
 }
 
 export interface WorkspacesTransaction {
