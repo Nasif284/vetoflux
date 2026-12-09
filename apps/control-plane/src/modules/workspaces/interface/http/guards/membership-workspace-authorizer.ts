@@ -5,7 +5,7 @@ import type {
 import type { AuthorizeWorkspaceAction } from "../../../application/use-cases/authorize-workspace-action.use-case.ts";
 
 /** Lets the global WorkspaceAccessGuard check workspace actions with AuthorizeWorkspaceAction. */
-export class IdentityWorkspaceAuthorizer implements WorkspaceAuthorizer {
+export class MembershipWorkspaceAuthorizer implements WorkspaceAuthorizer {
   readonly #authorize: AuthorizeWorkspaceAction;
 
   constructor(authorize: AuthorizeWorkspaceAction) {

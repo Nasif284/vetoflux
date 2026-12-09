@@ -1,6 +1,7 @@
 import type { DynamicModule, Type } from "@nestjs/common";
 import type { DependencyProbe } from "./modules/health/index.ts";
-import type { GoogleIdentity, MembershipRepository } from "./modules/identity/index.ts";
+import type { GoogleIdentity } from "./modules/identity/index.ts";
+import type { MembershipRepository } from "./modules/workspaces/index.ts";
 import type { RequestAuthenticator } from "./shared/interface/http/guards/authentication.guard.ts";
 import type { WorkspaceAuthorizer } from "./shared/interface/http/guards/workspace-access.guard.ts";
 

@@ -7,7 +7,6 @@ import {
 } from "../../shared/infrastructure/config/control-plane-config.ts";
 import { PRISMA_CLIENT } from "../../shared/infrastructure/prisma/prisma.module.ts";
 import type { IdentityLookupRepository } from "./application/ports/repositories/identity-lookup.repository.port.ts";
-import type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
 import type { GoogleIdentity } from "./application/ports/services/google-identity.port.ts";
 import type { IdGenerator } from "./application/ports/services/id-generator.port.ts";
@@ -18,7 +17,6 @@ import type { PasswordHasher } from "./application/ports/services/password-hashe
 import type { PkceGenerator } from "./application/ports/services/pkce-generator.port.ts";
 import type { SecretComparer } from "./application/ports/services/secret-comparer.port.ts";
 import { AuthenticateAccessToken } from "./application/use-cases/authenticate-access-token.use-case.ts";
-import { AuthorizeWorkspaceAction } from "./application/use-cases/authorize-workspace-action.use-case.ts";
 import { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
 import { CompleteSignUp } from "./application/use-cases/complete-sign-up.use-case.ts";
 import { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
@@ -28,7 +26,6 @@ import { SignOut } from "./application/use-cases/sign-out.use-case.ts";
 import { StartGoogleSignIn } from "./application/use-cases/start-google-sign-in.use-case.ts";
 import { StartSignUp } from "./application/use-cases/start-sign-up.use-case.ts";
 import { LockoutPolicy } from "./domain/services/lockout-policy.ts";
-import { RolePermissions } from "./domain/services/role-permissions.ts";
 import { AesGcmOAuthStateSealer } from "./infrastructure/crypto/aes-gcm-oauth-state-sealer.ts";
 import { Argon2PasswordHasher } from "./infrastructure/crypto/argon2-password-hasher.ts";
 import { ConstantTimeSecretComparer } from "./infrastructure/crypto/constant-time-secret-comparer.ts";
@@ -36,7 +33,6 @@ import { RandomOpaqueTokenFactory } from "../../shared/infrastructure/crypto/ran
 import { S256PkceGenerator } from "./infrastructure/crypto/s256-pkce-generator.ts";
 import { JoseAccessTokens } from "./infrastructure/jose/jose-access-tokens.ts";
 import { OpenIdClientGoogleIdentity } from "./infrastructure/openid/openid-client-google-identity.ts";
-import { NoMembershipsRepository } from "./infrastructure/placeholder/no-memberships.repository.ts";
 import { PrismaIdentityTransaction } from "./infrastructure/prisma/prisma-identity-transaction.ts";
 import { PrismaIdentityLookupRepository } from "./infrastructure/prisma/repositories/prisma-identity-lookup.repository.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
@@ -52,11 +48,9 @@ import {
   type GoogleHttpOptions,
 } from "./interface/http/controllers/google-auth.controller.ts";
 import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
-import { IdentityWorkspaceAuthorizer } from "./interface/http/guards/identity-workspace-authorizer.ts";
 
-/** Test-only replacements for the two bindings that e2e tests cannot reach for real. */
+/** Test-only replacement for the binding that e2e tests cannot reach for real. */
 export interface IdentityOverrides {
-  memberships?: MembershipRepository;
   googleIdentity?: GoogleIdentity;
 }
 
@@ -79,7 +73,6 @@ const OAUTH_STATE_SEALER = Symbol("OAuthStateSealer");
 const GOOGLE_IDENTITY = Symbol("GoogleIdentity");
 const IDENTITY_LOOKUP = Symbol("IdentityLookupRepository");
 const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
-const MEMBERSHIPS = Symbol("MembershipRepository");
 
 @Module({
   controllers: [AuthController, GoogleAuthController],
@@ -96,7 +89,6 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
       provide: SECRET_COMPARER,
       useFactory: (): SecretComparer => new ConstantTimeSecretComparer(),
     },
-    { provide: MEMBERSHIPS, useFactory: (): MembershipRepository => new NoMembershipsRepository() },
     {
       // One instance is both the signer and the verifier, so both use the same key and claims.
       provide: ACCESS_TOKENS,
@@ -272,12 +264,6 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
       inject: [ACCESS_TOKENS],
     },
     {
-      provide: AuthorizeWorkspaceAction,
-      useFactory: (memberships: MembershipRepository): AuthorizeWorkspaceAction =>
-        new AuthorizeWorkspaceAction({ memberships, permissions: new RolePermissions() }),
-      inject: [MEMBERSHIPS],
-    },
-    {
       provide: StartGoogleSignIn,
       useFactory: (
         google: GoogleIdentity,
@@ -327,27 +313,13 @@ const MEMBERSHIPS = Symbol("MembershipRepository");
         new IdentityRequestAuthenticator(authenticate),
       inject: [AuthenticateAccessToken],
     },
-    {
-      provide: IdentityWorkspaceAuthorizer,
-      useFactory: (authorize: AuthorizeWorkspaceAction): IdentityWorkspaceAuthorizer =>
-        new IdentityWorkspaceAuthorizer(authorize),
-      inject: [AuthorizeWorkspaceAction],
-    },
   ],
-  exports: [
-    AuthenticateAccessToken,
-    AuthorizeWorkspaceAction,
-    IdentityRequestAuthenticator,
-    IdentityWorkspaceAuthorizer,
-  ],
+  exports: [AuthenticateAccessToken, IdentityRequestAuthenticator],
 })
 export class IdentityModule {
-  /** IdentityModule with the given memberships and Google instead of the real adapters (tests). */
+  /** IdentityModule with the given Google instead of the real adapter (tests). */
   static withOverrides(overrides: IdentityOverrides): DynamicModule {
     const providers: Provider[] = [];
-    if (overrides.memberships !== undefined) {
-      providers.push({ provide: MEMBERSHIPS, useValue: overrides.memberships });
-    }
     if (overrides.googleIdentity !== undefined) {
       providers.push({ provide: GOOGLE_IDENTITY, useValue: overrides.googleIdentity });
     }

@@ -1,5 +1,5 @@
-import type { MembershipRepository } from "../../../../src/modules/identity/application/ports/repositories/membership.repository.port.ts";
-import { Role } from "../../../../src/modules/identity/domain/value-objects/role.value-object.ts";
+import type { MembershipRepository } from "../../../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
+import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 
 export class InMemoryMembershipRepository implements MembershipRepository {
