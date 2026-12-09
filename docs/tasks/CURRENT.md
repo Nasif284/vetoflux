@@ -75,7 +75,8 @@ Wiring
       `AuthorizeWorkspaceAction` reads the role through `asUser`; invite path and Q11 limits are
       module constants; `WorkspacesModule.register({ identity, memberships? })` so the app builds
       identity once; e2e fake authorizers know the real actions)
-- [ ] 41. app: bind and import `WorkspacesModule`, e2e suites [HRZ: app.module.ts, app-overrides.ts]
+- [x] 41. app: bind and import `WorkspacesModule`, e2e suites [HRZ: app.module.ts, app-overrides.ts]
+      (binding done in step 40; e2e §8 tests 11–13 and the worker half of 10 move to step 42)
 - [ ] 42. email worker: entry point, module, config, start script, worker e2e and log scan
       [HRZ: startup check, package.json]
 - [ ] 43. clean-up jobs for `signup_requests` and `invites` [HRZ: migrations, identity]

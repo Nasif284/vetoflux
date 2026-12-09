@@ -11,7 +11,7 @@ export interface AppOverrides {
   authorizer?: WorkspaceAuthorizer;
   logDestination?: { write(line: string): void };
   dependencyProbes?: readonly DependencyProbe[];
-  /** Memberships for the real authorizer, until the memberships table exists (spec s4-sign-in Q2). */
+  /** Memberships the real authorizer reads roles from, instead of the database (tests). */
   memberships?: MembershipRepository;
   /** A fake Google for e2e sign-in; the real one needs accounts.google.com. */
   googleIdentity?: GoogleIdentity;
