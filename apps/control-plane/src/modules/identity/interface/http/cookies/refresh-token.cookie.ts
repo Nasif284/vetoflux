@@ -18,9 +18,16 @@ const ATTRIBUTES = {
   sameSite: "strict",
 } as const;
 
-type CookieAttributes = typeof ATTRIBUTES & { maxAge?: number };
+export interface CookieAttributes {
+  path: string;
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: "strict" | "lax";
+  // Seconds.
+  maxAge?: number;
+}
 
-// Structural types for what @fastify/cookie adds, so this file does not depend on Fastify.
+// Structural types for what @fastify/cookie adds, so the cookie files do not depend on Fastify.
 export interface CookieReply {
   setCookie(name: string, value: string, options: CookieAttributes): unknown;
   clearCookie(name: string, options: CookieAttributes): unknown;

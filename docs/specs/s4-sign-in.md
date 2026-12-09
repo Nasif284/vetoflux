@@ -764,7 +764,7 @@ CompleteGoogleSignIn
 3. `refresh from a foreign Origin is refused`
 4. `refresh reuse returns 401 VF_REFRESH_REUSED and clears the cookie`
 5. `google start with return_to=//evil.com returns 400 VF_VALIDATION_FAILED`
-6. `google callback without the state cookie returns 400 VF_OAUTH_STATE_INVALID`
+6. `google callback without the state cookie redirects to /login?error=VF_OAUTH_STATE_INVALID` (Q8, 9 Dec)
 7. `google callback redirects to the dashboard with no token in the Location URL`
 8. `after binding identity, a fixture workspace route denies a viewer and allows an admin`
 9. `resend without a bearer token returns 401 VF_UNAUTHENTICATED`
@@ -866,7 +866,10 @@ database logins) are in `s4-foundation.md` §11.
     `VF_OAUTH_EMAIL_UNVERIFIED` (400); Google sign-in works on a password-locked account and clears
     the lock; a missing or invalid Google `name` falls back to the email's local part. Google timeout
     decided 8 Dec: 5 seconds per call (discovery, token exchange, JWKS), a constant in the
-    adapter. Callback error format (JSON or redirect) is still open (step 32).** **Google account linking and callback errors.** Recommended: match by Google `sub` first; else
+    adapter. Callback errors decided 9 Dec: a known refusal (`VF_OAUTH_STATE_INVALID`,
+    `VF_OAUTH_EMAIL_UNVERIFIED`, `VF_VALIDATION_FAILED`, `VF_DEPENDENCY_UNAVAILABLE`) is a 302 to
+    `{DASHBOARD_ORIGIN}/login?error=<code>` (the code only); any other error goes to the global
+    filter (JSON 500, logged). The state cookie is cleared either way; `/google/start` keeps JSON 400.** **Google account linking and callback errors.** Recommended: match by Google `sub` first; else
    require `email_verified`. An existing **verified** account with that email is linked. An
    existing **unverified** password account is taken over (password removed, stamp changed, all
    refresh tokens revoked), because its password may belong to someone who registered the victim's
