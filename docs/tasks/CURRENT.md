@@ -60,7 +60,7 @@ Outbound adapters
       [HRZ: package.json, lockfile, migrations] (Q15; `invite_workspace` policy, 9 Dec 2026)
 - [x] 31. workspaces: `IdentityUserDirectory`
 - [x] 32. email-delivery: Prisma outbound-email repository and transaction (`SKIP LOCKED`)
-- [ ] 33. email-delivery: `SmtpEmailSender` (`nodemailer`, Mailpit) [DEP][HRZ: package.json, lockfile] (Q16 = A)
+- [x] 33. email-delivery: `SmtpEmailSender` (`nodemailer`, Mailpit) [DEP][HRZ: package.json, lockfile] (Q16 = A)
 
 Inbound adapters
 - [ ] 34. shared: `@CurrentWorkspace()` [HRZ: shared/interface/http]
