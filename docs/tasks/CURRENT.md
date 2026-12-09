@@ -68,7 +68,7 @@ Inbound adapters
 - [x] 36. workspaces: members controller
 - [x] 37. workspaces: invites controller and invite-acceptance controller
 - [x] 38. workspaces: me controller
-- [ ] 39. email-delivery: `DeliverQueuedEmailsJob` poll loop
+- [x] 39. email-delivery: `DeliverQueuedEmailsJob` poll loop
 
 Wiring
 - [ ] 40. workspaces: module wiring and config
