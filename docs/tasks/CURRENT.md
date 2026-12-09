@@ -8,11 +8,11 @@ Workspaces, members and invites; email outbox worker
 
 [HRZ] = touches a human-review zone · [DEP] = needs dependency approval first
 
-Open questions are still unanswered: spec §12 Q1–Q28. Answer the ones a step depends on before
-starting that step (the step names them).
+Open questions spec §12 Q1–Q28: all answered 9 Dec 2026 (Q9, Q13, Q26 differ from the draft;
+Q26 brings `Idempotency-Key` into steps 12, 19, 25, 28, 35, 37, 43; spec §3.9 needs your review).
 
 Prerequisites
-- [ ] 1. docs: settle the plan docs (after the open questions are answered): db doc, api.md,
+- [x] 1. docs: settle the plan docs (after the open questions are answered): db doc, api.md,
       uiux.md, conventions.md §3.3 if Q2 = B
 - [ ] 2. errors: `VF_LAST_OWNER` (409) and `VF_INVITE_EXPIRED` (410)
 - [ ] 3. shared: move shared value objects and system adapters [HRZ: identity] (Q2)
@@ -45,7 +45,7 @@ Use cases (ports, fakes and failing tests first, via /new-use-case)
 - [ ] 23. email-delivery: `DeliverQueuedEmails` + ports and fakes
 
 Contracts
-- [ ] 24. events: `ConfigChanged` proto [HRZ: *.proto] (only if Q15 = in)
+- [ ] 24. events: `ConfigChanged` proto [HRZ: *.proto] (Q15 = in)
 
 Outbound adapters
 - [ ] 25. prisma: workspaces migration, RLS tests first [HRZ: migrations]
@@ -56,7 +56,7 @@ Outbound adapters
 - [ ] 30. workspaces: Prisma config-change outbox [HRZ: package.json, lockfile] (Q15)
 - [ ] 31. workspaces: `IdentityUserDirectory`
 - [ ] 32. email-delivery: Prisma outbound-email repository and transaction (`SKIP LOCKED`)
-- [ ] 33. email-delivery: `EmailSender` adapter [DEP][HRZ: package.json, lockfile] (Q16)
+- [ ] 33. email-delivery: `SmtpEmailSender` (`nodemailer`, Mailpit) [DEP][HRZ: package.json, lockfile] (Q16 = A)
 
 Inbound adapters
 - [ ] 34. shared: `@CurrentWorkspace()` [HRZ: shared/interface/http]
@@ -72,12 +72,11 @@ Wiring
 - [ ] 42. email worker: entry point, module, config, start script, worker e2e and log scan
       [HRZ: startup check, package.json]
 - [ ] 43. clean-up jobs for `signup_requests` and `invites` [HRZ: migrations, identity]
-      (only if Q22 = in)
-- [ ] 44. /review, /ship-check, PR(s) (Q23)
+      (Q22 = in; also `email_outbox` and `idempotency_keys`)
+- [ ] 44. /review, /ship-check, one PR (Q23)
 
 Notes for the next session:
 - Read the morning journal in docs/learning/ before starting.
-- Answer Q1 and Q2 before steps 3–4; step 1 needs all of Q1–Q28.
 - Carried over from sign-in, still open: review item 7 (outbox link tied to the sign-up request;
   see Q20 here), the per-IP / canonical-mailbox rate limit (sign-in Q11), the foundation e2e
   title "with the default deny-all authenticator…", the Argon2 timeout flake, the lock-key
