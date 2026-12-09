@@ -1,5 +1,5 @@
 # Current task
-Now: docs/specs/s4-sign-in.md, part 2 step 32 (Google controller and state cookie), on `feat/s4-sign-in-part2`.
+Now: docs/specs/s4-sign-in.md, part 2 step 34 (`IdentityModule`, `index.ts`, config fields); step 33 is skipped (Q2 = A), on `feat/s4-sign-in-part2`.
 The foundation (part 1) is merged: PR #7.
 
 ## testkit-postgres (spec: testkit-postgres)
@@ -93,8 +93,8 @@ Outbound adapters
 Inbound adapters
 - [x] 30. auth controller [HRZ*] (Q6, Q14)
 - [x] 31. email verification controller [HRZ*]
-- [ ] 32. Google controller and state cookie [HRZ*]
-- [ ] 33. `GET /me` [HRZ*] (only if Q2 = B)
+- [x] 32. Google controller and state cookie [HRZ*]
+- [-] 33. `GET /me` [HRZ*]: skipped, Q2 = A (Day 3)
 
 Wiring
 - [ ] 34. `IdentityModule` and `index.ts`, config fields [HRZ*]
@@ -102,8 +102,24 @@ Wiring
 - [ ] 36. /review and /ship-check, PR (Q21: one or two PRs)
 
 Notes for the next session:
-- Next: step 32 (Google controller; Q8 callback error format first: JSON 400 or a 302 to
-  `/login?error=…`).
+- Next: step 34 (`IdentityModule`). Open for it: drop `REFRESH_TOKEN_TTL_SECONDS` (step 30)?
+  Access-token issuer and audience as constants or settings (step 27)?
+- Step 32: Q8 callback errors decided 9 Dec (spec §12, e2e 6 reworded): known refusals 302 to
+  `{DASHBOARD_ORIGIN}/login?error=<CODE>`; other errors go to the global filter (JSON 500).
+  `GoogleAuthController` (`@Public`, `auth/google/start|callback`, Nest `@Redirect()` with a
+  returned `{ url }`) injects both use cases and `GOOGLE_HTTP_OPTIONS` (`{ dashboardOrigin }`,
+  Symbol in the controller file, like step 30). State cookie `__Secure-vf_oauth` (my name),
+  SameSite=Lax, Path=/api/v1/auth/google, Max-Age 600 from `OAUTH_STATE_LIFETIME_MINUTES`; the
+  callback clears it first, on every outcome. Redirected codes: the four decided plus
+  `VF_UNAUTHENTICATED` (the use case's "linked user row gone"; please confirm). Missing `code` or
+  `state`, or Google's `error=` (user cancelled) → `VF_OAUTH_STATE_INVALID`, use case not called.
+  The callback DTO declares Google's extra parameters (`scope`, `authuser`, `prompt`, `hd`,
+  `iss`, `error*`) because the pipe refuses undeclared fields; an unknown extra parameter or a
+  repeated one is still a JSON 400 from the pipe (the state cookie then just expires). A missing
+  `return_to` on start means "/". `CookieReply` options widened to a shared `CookieAttributes`
+  (SameSite strict or lax). Check in a real browser at step 35 or later: the refresh cookie
+  (SameSite=Strict) is set on the response to Google's cross-site redirect; browsers accept that
+  on a top-level navigation, and it is sent on the dashboard's next same-site call.
 - Step 31: `EmailVerificationController` at `auth/email`, no class-level `@Public` (each route opts
   out, so a later route is closed by default). `POST verify` is `@Public`, 200
   `{ email_verified_at }`, sets no cookie and returns no token. `POST resend` is
