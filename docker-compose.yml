@@ -106,6 +106,19 @@ services:
       timeout: 5s
       retries: 10
 
+  mailpit:
+    # Catches every email the S4 worker sends locally; nothing leaves this machine. Read the
+    # inbox at http://127.0.0.1:8025. Messages are kept in memory only.
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # web inbox
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   postgres-data:
   redis-data:
