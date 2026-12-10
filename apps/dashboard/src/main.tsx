@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "./shared/styles/base.css";
 import { parseApiBaseUrl } from "./app/api-base-url.ts";
 
 const rootElement = document.getElementById("root");

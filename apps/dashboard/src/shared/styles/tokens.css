@@ -1,0 +1,124 @@
+/* Design tokens from Figma "Vetoflux · Design" (1:5 Foundations: 5:110, 5:240, 5:370, 5:430). */
+:root {
+  --vf-bg-page: #ffffff;
+  --vf-bg-subtle: #fafafa;
+  --vf-bg-muted: #f4f4f5;
+  --vf-bg-raised: #ffffff;
+  --vf-bg-inverse: #0a0a0a;
+
+  --vf-border-default: #e4e4e7;
+  --vf-border-strong: #d4d4d8;
+
+  --vf-text-primary: #0a0a0a;
+  --vf-text-secondary: #52525b;
+  --vf-text-tertiary: #a1a1aa;
+  --vf-text-inverse: #ffffff;
+
+  --vf-action-primary: #0a0a0a;
+  --vf-action-primary-hover: #27272a;
+  --vf-action-on-primary: #ffffff;
+
+  --vf-status-blocked: #dc2626;
+  --vf-status-blocked-bg: #fef2f2;
+  --vf-status-held: #b45309;
+  --vf-status-held-bg: #fffbeb;
+  --vf-status-approved: #15803d;
+  --vf-status-approved-bg: #f0fdf4;
+  --vf-status-info: #2563eb;
+  --vf-status-info-bg: #eff6ff;
+
+  --vf-space-2: 2px;
+  --vf-space-4: 4px;
+  --vf-space-6: 6px;
+  --vf-space-8: 8px;
+  --vf-space-12: 12px;
+  --vf-space-16: 16px;
+  --vf-space-20: 20px;
+  --vf-space-24: 24px;
+  --vf-space-32: 32px;
+  --vf-space-40: 40px;
+  --vf-space-48: 48px;
+  --vf-space-64: 64px;
+
+  --vf-radius-sm: 4px;
+  --vf-radius-md: 6px;
+  --vf-radius-lg: 8px;
+  --vf-radius-xl: 12px;
+
+  --vf-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --vf-shadow-overlay: 0 12px 32px -4px rgb(0 0 0 / 0.12), 0 2px 6px 0 rgb(0 0 0 / 0.06);
+
+  --vf-font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --vf-font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --vf-bg-page: #0a0a0a;
+    --vf-bg-subtle: #18181b;
+    --vf-bg-muted: #27272a;
+    --vf-bg-raised: #18181b;
+    --vf-bg-inverse: #ffffff;
+
+    --vf-border-default: #27272a;
+    --vf-border-strong: #3f3f46;
+
+    --vf-text-primary: #fafafa;
+    --vf-text-secondary: #a1a1aa;
+    --vf-text-tertiary: #52525b;
+    --vf-text-inverse: #0a0a0a;
+
+    --vf-action-primary: #ffffff;
+    --vf-action-primary-hover: #e4e4e7;
+    --vf-action-on-primary: #0a0a0a;
+
+    --vf-status-blocked: #f87171;
+    --vf-status-blocked-bg: #450a0a;
+    --vf-status-held: #fbbf24;
+    --vf-status-held-bg: #451a03;
+    --vf-status-approved: #4ade80;
+    --vf-status-approved-bg: #052e16;
+    --vf-status-info: #60a5fa;
+    --vf-status-info-bg: #172554;
+  }
+}
+
+@theme inline {
+  --color-bg-page: var(--vf-bg-page);
+  --color-bg-subtle: var(--vf-bg-subtle);
+  --color-bg-muted: var(--vf-bg-muted);
+  --color-bg-raised: var(--vf-bg-raised);
+  --color-bg-inverse: var(--vf-bg-inverse);
+
+  --color-border-default: var(--vf-border-default);
+  --color-border-strong: var(--vf-border-strong);
+
+  --color-text-primary: var(--vf-text-primary);
+  --color-text-secondary: var(--vf-text-secondary);
+  --color-text-tertiary: var(--vf-text-tertiary);
+  --color-text-inverse: var(--vf-text-inverse);
+
+  --color-action-primary: var(--vf-action-primary);
+  --color-action-primary-hover: var(--vf-action-primary-hover);
+  --color-action-on-primary: var(--vf-action-on-primary);
+
+  --color-status-blocked: var(--vf-status-blocked);
+  --color-status-blocked-bg: var(--vf-status-blocked-bg);
+  --color-status-held: var(--vf-status-held);
+  --color-status-held-bg: var(--vf-status-held-bg);
+  --color-status-approved: var(--vf-status-approved);
+  --color-status-approved-bg: var(--vf-status-approved-bg);
+  --color-status-info: var(--vf-status-info);
+  --color-status-info-bg: var(--vf-status-info-bg);
+
+  --font-sans: var(--vf-font-sans);
+  --font-mono: var(--vf-font-mono);
+
+  --radius-sm: var(--vf-radius-sm);
+  --radius-md: var(--vf-radius-md);
+  --radius-lg: var(--vf-radius-lg);
+  --radius-xl: var(--vf-radius-xl);
+
+  --shadow-sm: var(--vf-shadow-sm);
+  --shadow-overlay: var(--vf-shadow-overlay);
+}
