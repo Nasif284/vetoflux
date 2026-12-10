@@ -1,8 +1,8 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { ActionTokenPurpose } from "../value-objects/action-token-purpose.value-object.ts";
-import { TokenHash } from "../value-objects/token-hash.value-object.ts";
-import { UserId } from "../value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { ACTION_TOKEN_LIFETIME_MINUTES, ActionToken } from "./action-token.entity.ts";
 
 function thrown(fn: () => unknown): unknown {

@@ -1,5 +1,5 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { AccessTokenVerifier } from "../ports/services/access-token-verifier.port.ts";
 
 export interface AuthenticateAccessTokenInput {

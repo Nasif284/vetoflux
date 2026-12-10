@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
-import type { EmailAddress } from "../value-objects/email-address.value-object.ts";
-import type { TokenHash } from "../value-objects/token-hash.value-object.ts";
+import type { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
+import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export const SIGNUP_REQUEST_LIFETIME_MINUTES = 60;
 

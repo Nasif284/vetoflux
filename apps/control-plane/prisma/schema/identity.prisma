@@ -26,6 +26,13 @@ model User {
   refreshTokens  RefreshToken[]
   actionTokens   UserActionToken[]
 
+  createdWorkspaces Workspace[]      @relation("WorkspaceCreator")
+  memberships       Membership[]     @relation("MembershipUser")
+  invitedMembers    Membership[]     @relation("MembershipInviter")
+  createdInvites    Invite[]         @relation("InviteCreator")
+  acceptedInvites   Invite[]         @relation("InviteAccepter")
+  idempotencyKeys   IdempotencyKey[]
+
   @@map("users")
 }
 
@@ -88,23 +95,29 @@ model UserActionToken {
   @@map("user_action_tokens")
 }
 
-// Transactional outbox for email. workspace_id gets its foreign key once the workspaces table
-// exists (spec §11).
+// Transactional outbox for email.
 model EmailOutbox {
   id                String    @id @db.Uuid
   workspaceId       String?   @map("workspace_id") @db.Uuid
   toEmail           String    @map("to_email") @db.Citext
   template          String
-  // Envelope-encrypted template data, including the one-time link.
-  payloadEnc        Bytes     @map("payload_enc")
+  // Envelope-encrypted template data, including the one-time link. Present only while queued:
+  // the worker clears it once the row is sent or failed.
+  payloadEnc        Bytes?    @map("payload_enc")
   status            String    @default("queued")
   attempts          Int       @default(0)
   lastError         String?   @map("last_error")
   providerMessageId String?   @map("provider_message_id")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   sentAt            DateTime? @map("sent_at") @db.Timestamptz
+  // When a queued row is next due; the worker backs off after each failed attempt.
+  nextAttemptAt     DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
 
-  @@index([status, createdAt], map: "ix_email_outbox__status__created_at")
+  // Null for account emails.
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_email_outbox__workspace_id")
+
+  @@index([status, nextAttemptAt], map: "ix_email_outbox__status__next_attempt_at")
+  @@index([workspaceId], map: "ix_email_outbox__workspace_id")
   @@map("email_outbox")
 }
 

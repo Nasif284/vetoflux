@@ -1,5 +1,5 @@
 import type { User } from "../../../domain/entities/user.entity.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export interface UserRepository {
   /** The user, or null if there is none (or RLS hides it). */

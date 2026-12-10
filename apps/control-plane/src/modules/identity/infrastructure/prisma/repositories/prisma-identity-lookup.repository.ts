@@ -2,9 +2,9 @@ import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { IdentityLookupRepository } from "../../../application/ports/repositories/identity-lookup.repository.port.ts";
 import type { ExternalLoginProvider } from "../../../domain/entities/external-login.entity.ts";
-import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
-import { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 interface LookupRow {
   user_id: string | null;

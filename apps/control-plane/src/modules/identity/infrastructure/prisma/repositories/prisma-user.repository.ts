@@ -2,9 +2,9 @@ import { DomainError } from "@vetoflux/errors";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { UserRepository } from "../../../application/ports/repositories/user.repository.port.ts";
 import type { User } from "../../../domain/entities/user.entity.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { UserMapper } from "../mappers/user.mapper.ts";
-import { isUniqueViolationOf } from "../prisma-unique-violation.ts";
+import { isUniqueViolationOf } from "../../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 
 const EMAIL_UNIQUE_INDEX = "uq_users__email";
 

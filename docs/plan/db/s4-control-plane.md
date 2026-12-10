@@ -117,7 +117,7 @@ Reuse detection: if a token that was already rotated is presented again, every t
 
 | Field | Type | Constraints | Notes |
 | --- | --- | --- | --- |
-| `id` | `uuid` | PK |  |
+| `id` | `uuid` | PK | Public id `mem_` + dashed UUID; it is the `{member_id}` in the API (9 Dec 2026, s4-workspaces Q13) |
 | `workspace_id` | `uuid` | NOT NULL, FK → `workspaces` |  |
 | `user_id` | `uuid` | NOT NULL, FK → `users` |  |
 | `role` | `text` | NOT NULL, CHECK in (`owner`, `admin`, `approver`, `viewer`) |  |
@@ -127,19 +127,23 @@ Reuse detection: if a token that was already rotated is presented again, every t
 
 Every workspace keeps at least one owner. A check constraint cannot see other rows, so S4 enforces this in the same transaction that changes a role, with a row lock on the workspace.
 
+Who may change what (9 Dec 2026, s4-workspaces Q4): only an owner may give or take the owner role or remove an owner; an admin may change and remove admins, approvers and viewers; any member may leave unless they are the last owner.
+
 **`invites`**
 
 | Field | Type | Constraints | Notes |
 | --- | --- | --- | --- |
-| `id` | `uuid` | PK |  |
+| `id` | `uuid` | PK | Public id `inv_` + dashed UUID |
 | `workspace_id` | `uuid` | NOT NULL, FK → `workspaces` |  |
-| `email` | `citext` | NOT NULL |  |
+| `email` | `citext` | NOT NULL | Only an account with this email can accept |
 | `role` | `text` | NOT NULL, CHECK in ( admin , approver , viewer ); owner is only given by changing a member's `role` |  |
 | `token_hash` | `bytea` | NOT NULL, unique | The link carries the token; only its hash is stored |
-| `expires_at` | `timestamptz` | NOT NULL | 7 days |
+| `expires_at` | `timestamptz` | NOT NULL, CHECK after `created_at` and under `created_at` + 7 days + 1 min | 7 days |
 | `accepted_at`, `accepted_by` | `timestamptz`, `uuid` |  |  |
 | `created_by`, `created_at` | standard |  |  |
 |  |  | unique `(workspace_id, email)` WHERE `accepted_at IS NULL` | One open invite per email |
+
+Cancelling an invite deletes the row. A new invite for an email whose open invite has expired deletes the expired one in the same transaction; an unexpired one is a conflict. Accepting by someone who is already a member marks the invite accepted and changes nothing else (9 Dec 2026, s4-workspaces Q9, Q10).
 
 **`user_action_tokens`** (global, append-only except `used_at`) — added for UI alignment: forgot password (email verification moved to `signup_requests`, 9 Dec 2026)
 
@@ -180,14 +184,34 @@ Completing a sign-up creates the user, marks the row used and starts a session i
 | `workspace_id` | `uuid` | FK → `workspaces` | Null for account emails |
 | `to_email` | `citext` | NOT NULL |  |
 | `template` | `text` | NOT NULL, CHECK in (`invite`, `password_reset`, `signup_continue`, `signup_existing_account`) | `signup_continue` carries the link to finish creating an account; `signup_existing_account` tells an existing user they already have one (a sign-in link, no token) |
-| `payload_enc` | `bytea` | NOT NULL | Envelope-encrypted template data, including the one-time link |
-| `status` | `text` | NOT NULL, default `queued` | `queued`, `sent`, `failed` |
-| `attempts`, `last_error` | `integer`, `text` |  | Retries with backoff |
+| `payload_enc` | `bytea` | CHECK `(status = 'queued') = (payload_enc IS NOT NULL)` | Envelope-encrypted template data, including the one-time link and `link_expires_at`. Present only while queued (nullable since 9 Dec 2026, s4-workspaces Q19) |
+| `status` | `text` | NOT NULL, default `queued`, CHECK in (`queued`, `sent`, `failed`) |  |
+| `attempts` | `integer` | NOT NULL DEFAULT 0 | Send attempts so far; 8 at most |
+| `next_attempt_at` | `timestamptz` | NOT NULL DEFAULT `now()` | When a queued row is next due; backoff 1 minute doubling to 64 minutes (added 9 Dec 2026, s4-workspaces Q18) |
+| `last_error` | `text` | CHECK null or in (`provider_rejected`, `provider_unavailable`, `timeout`, `payload_unreadable`, `link_expired`, `link_off_origin`, `row_invalid`) | A category code, never the provider's text (it can quote the address) |
 | `provider_message_id` | `text` |  | From the mail provider |
 | `created_at`, `sent_at` | `timestamptz` |  |  |
-|  |  | index `(status, created_at)` | Worker picks queued rows with `FOR UPDATE SKIP LOCKED` |
+|  |  | index `(status, next_attempt_at)` | Worker picks due queued rows with `FOR UPDATE SKIP LOCKED`; replaces `(status, created_at)` |
+|  |  | index `(workspace_id)` | FK; the invite rate limit counts by workspace |
 
-The row is written in the same transaction as the invite or token, so an email is never lost or sent for a rolled-back change. After sending, the worker clears `payload_enc` so the link does not stay in the database.
+The row is written in the same transaction as the invite or token, so an email is never lost or sent for a rolled-back change. The sender is a separate worker process with its own login, `s4_system`; the API login `s4_app` can only insert. After sending, or when the row fails for good, the worker clears `payload_enc` so the link does not stay in the database. A payload whose link has expired is marked `failed` (`link_expired`) instead of being sent. Delivery is at least once: the row id is the email's `Message-ID`, so a resend after a crash can be dropped by the receiver.
+
+**`idempotency_keys`** (per user) — added 9 Dec 2026 (s4-workspaces Q26): safe retries for `POST /workspaces` and `POST /workspaces/{ws}/invites`
+
+| Field | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | `uuid` | PK |  |
+| `user_id` | `uuid` | NOT NULL, FK → `users` ON DELETE CASCADE |  |
+| `scope` | `text` | NOT NULL | Route, with the workspace for invites |
+| `key` | `text` | NOT NULL, 1–255 printable ASCII | The client's `Idempotency-Key` header; never logged |
+| `request_hash` | `bytea` | NOT NULL, 32 bytes | SHA-256 of the validated body; the same key with another body is a conflict |
+| `result` | `jsonb` |  | The use case's output; null until the request finishes. Never a token |
+| `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` |  |
+| `expires_at` | `timestamptz` | NOT NULL, CHECK under `created_at` + 24 h + 1 min | 24 hours |
+|  |  | `uq_idempotency_keys__user_id__scope__key` | One result per key |
+|  |  | index `(expires_at)` | Clean-up |
+
+The key row is written first, in the same transaction as the change, so a failed request leaves no key and a retry runs again; a concurrent request with the same key waits on the unique index.
 
 ## Tables: agents and keys
 
@@ -442,7 +466,7 @@ Flow: one transaction increments `workspaces.config_version` and inserts a `pend
 | `id` | `uuid` | PK | Also the Kafka event's `event_id`, so consumers can drop duplicates |
 | `workspace_id` | `uuid` | NOT NULL | Kafka message key |
 | `topic` | `text` | NOT NULL | `vf.config-changes.v1`, `vf.tool-changes.v1` |
-| `event_type` | `text` | NOT NULL | `agent.key_revoked`, `policy.published` |
+| `event_type` | `text` | NOT NULL | `agent.key_revoked`, `policy.published`; workspaces and members: `workspace.created`, `membership.added`, `membership.role_changed`, `membership.removed`, `membership.invited`, `membership.invite_cancelled` (9 Dec 2026, s4-workspaces Q15). Payloads carry ids, never emails or names |
 | `schema_version` | `integer` | NOT NULL |  |
 | `payload` | `bytea` | NOT NULL | Protobuf-encoded event |
 | `created_at` | standard |  |  |
@@ -643,8 +667,10 @@ Every index below serves a named access pattern from the top of this tab; nothin
 | `refresh_tokens` | unique `token_hash`; `(family_id)`; `(expires_at)` | Sign-in, reuse detection, purge |
 | `signup_requests` | unique `token_hash`; `(email, created_at)` | Complete sign-up; the per-email rate limit |
 | `workspaces` | unique `slug` | URL lookup |
-| `memberships` | unique `(workspace_id, user_id)`; `(user_id)` | A2; A1 "my workspaces" |
-| `invites` | unique `token_hash`; unique `(workspace_id, email)` WHERE open | A14 |
+| `memberships` | unique `(workspace_id, user_id)`; `(user_id)`; `(invited_by)` | A2; A1 "my workspaces"; FK |
+| `invites` | unique `token_hash`; unique `(workspace_id, email)` WHERE open; `(created_by)`; `(accepted_by)` | A14; FKs |
+| `email_outbox` | `(status, next_attempt_at)`; `(workspace_id)` | Email worker; invite rate limit |
+| `idempotency_keys` | unique `(user_id, scope, key)`; `(expires_at)` | Retried POSTs; clean-up |
 | `agents` | unique `(workspace_id, name)` WHERE not archived | A3 |
 | `agent_keys` | unique `key_hash`; `(workspace_id, agent_id)` WHERE `revoked_at IS NULL` | A4, A11 |
 | `agent_grants` | unique `(workspace_id, agent_id, upstream_id)`; `(workspace_id, upstream_id)` | A11 |
@@ -669,15 +695,33 @@ Every index below serves a named access pattern from the top of this tab; nothin
 
 | Policy | Applies to | Condition |
 | --- | --- | --- |
-| `tenant_isolation` | Every tenant-owned table | `workspace_id = current_setting('app.workspace_id')::uuid` |
+| `tenant_isolation` | Every tenant-owned table | `workspace_id = current_setting('app.workspace_id')::uuid` (on `workspaces` itself: `id = …`; on `memberships` not for INSERT, see below) |
 | `own_memberships` | `memberships` (read only) | `user_id = current_setting('app.user_id')::uuid`, so sign-in can list a person's workspaces before one is chosen |
+| `member_workspaces` | `workspaces` (SELECT) | `id` is a workspace the `app.user_id` user is a member of: list my workspaces, `GET /me`, and the authorizer's check that the workspace is `active` (a suspended or archived workspace denies every `{ws}` route) |
+| `workspace_creation` | `workspaces` (INSERT) | `id = app.workspace_id AND created_by = app.user_id`: creation runs before any membership exists |
+| `owner_at_creation` | `memberships` (INSERT) | `role = 'owner'`, `user_id = app.user_id`, the workspace is `app.workspace_id`, was created by that user and has no membership yet. `tenant_isolation` on `memberships` covers SELECT, UPDATE and DELETE only, so no other path can insert a membership |
+| `invite_acceptance` | `memberships` (INSERT) | `user_id = app.user_id`, and an unaccepted, unexpired invite with `token_hash = app.invite_token_hash` has the same `workspace_id`, the same `role` and the caller's email. The database itself refuses a membership no invite backs |
+| `own_invite` | `invites` (SELECT, UPDATE) | `token_hash = app.invite_token_hash`; UPDATE only sets `accepted_at` and `accepted_by = app.user_id`. Used to accept, like `own_signup_request_use` |
+| `invite_email_insert` | `email_outbox` (INSERT) | `workspace_id = app.workspace_id AND template = 'invite'` |
+| `email_delivery` | `email_outbox` (SELECT, UPDATE) | Login `s4_system` only, all rows; UPDATE of the delivery columns only. `s4_app` never reads this table, so it cannot read a link back |
+| `invite_acceptance_event` | `outbox_events` (INSERT) | `event_type = 'membership.added'` and `workspace_id` of the invite with `token_hash = app.invite_token_hash` accepted by `app.user_id` in the same transaction. Other `s4_app` inserts use `tenant_isolation` |
+| `own_idempotency_keys` | `idempotency_keys` | `user_id = app.user_id` |
 | `own_identity` | `users`, `user_external_logins`, `refresh_tokens` | `user_id` (or `id`) `= current_setting('app.user_id')::uuid`; the sign-in lookup by email runs through a single SECURITY DEFINER function |
 | `own_signup_request` | `signup_requests` (SELECT) | `token_hash` equals the transaction setting `app.signup_token_hash`, so the app sees only the request whose token it holds, never other people's pending emails |
 | `own_signup_request_use` | `signup_requests` (UPDATE of `used_at` only) | Same token match, and only unused → used, so a used link cannot be reopened |
 | `signup_request_insert` | `signup_requests` (INSERT) | Any row, but only `id`, `email`, `token_hash`, `expires_at`, `requested_ip` (column grant): Start sign-up runs before anyone is known. The per-email count runs through a SECURITY DEFINER function that also takes an advisory lock on the email, so concurrent starts cannot pass the limit together |
 | `signup_email_insert` | `email_outbox` (INSERT) | `workspace_id IS NULL` and `template` in (`signup_continue`, `signup_existing_account`); no user exists yet to tie `to_email` to |
 | `system_jobs` | `outbox_events`, `config_publications` | Login `s4_system` only, all rows; used by the relay and the config publisher, which work across workspaces |
+| `retention_read`, `retention_delete` | `signup_requests`, `invites`, `idempotency_keys` (SELECT of ids and timestamps only, DELETE); `email_outbox` (DELETE) | Login `s4_system` only, and only rows already past the retention table's age rule below; added 10 Dec 2026, s4-workspaces Q22. A bug in the clean-up job cannot delete a live row; a queued email is never deleted |
 | none | `rule_templates` | Global and read-only to `s4_app` |
+
+**SECURITY DEFINER functions for workspaces** (added 9 Dec 2026, s4-workspaces Q11, Q12). Same rules as the identity functions: `search_path = pg_catalog, public, pg_temp`, schema-qualified names, owned by `s4_migrator`, `EXECUTE` revoked from `PUBLIC` and granted to `s4_app` only.
+
+| Function | Returns | Why |
+| --- | --- | --- |
+| `workspaces_member_profiles(p_workspace_id)` | Membership id, user id, role, version, joined at, email, display name; rows only when `p_workspace_id = app.workspace_id` and `app.user_id` is a member of it | `users` is `own_identity`, so a member list cannot read other members' names any other way |
+| `workspaces_invite_emails_since(p_workspace_id, p_since)` | The number of `invite` rows in `email_outbox` for that workspace since `p_since`; raises an error outside that workspace's context | The invite limit (20 per workspace per hour) counts emails, so cancelled invites still count, and `s4_app` still cannot read the outbox |
+| `workspaces_count_created_by(p_user_id)` | The number of workspaces `p_user_id` created, including ones they have left; raises unless `p_user_id` is the user in context; holds a per-user advisory lock until the transaction ends | The cap of 10 workspaces per user; row-level security would hide a workspace the creator left, and the lock stops parallel creates from all passing |
 
 **Retention and clean-up jobs** (run nightly)
 
@@ -688,6 +732,8 @@ Every index below serves a named access pattern from the top of this tab; nothin
 | `invites` | Delete 30 days after expiry or acceptance |
 | `upstream_credentials` | Delete non-current versions 7 days after rotation |
 | `outbox_events` | Delete 7 days after `published_at` |
+| `email_outbox` | Delete 30 days after `sent` or `failed` (the payload is already cleared) |
+| `idempotency_keys` | Delete after `expires_at` (24 hours) |
 | `notifications` | Delete after 90 days |
 | IP addresses | Set to null after 90 days |
 | Archived workspace | Purge its configuration 30 days after archiving |

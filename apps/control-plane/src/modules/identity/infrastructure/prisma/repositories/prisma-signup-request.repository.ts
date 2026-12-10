@@ -1,8 +1,8 @@
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { SignupRequestRepository } from "../../../application/ports/repositories/signup-request.repository.port.ts";
 import type { SignupRequest } from "../../../domain/entities/signup-request.entity.ts";
-import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
+import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { SignupRequestMapper } from "../mappers/signup-request.mapper.ts";
 
 interface CountRow {

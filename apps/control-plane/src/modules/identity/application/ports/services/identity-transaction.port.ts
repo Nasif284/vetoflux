@@ -1,5 +1,5 @@
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { ActionTokenRepository } from "../repositories/action-token.repository.port.ts";
 import type { EmailOutboxRepository } from "../repositories/email-outbox.repository.port.ts";
 import type { ExternalLoginRepository } from "../repositories/external-login.repository.port.ts";

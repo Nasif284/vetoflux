@@ -66,6 +66,18 @@ export async function startPostgres(options: StartPostgresOptions): Promise<Star
     .withPassword(superuserPassword)
     .withDatabase(SUPERUSER)
     .withLabels({ [CONTAINER_LABEL]: "postgres", [SESSION_LABEL]: SESSION_ID })
+    // Speed only: no disk flushes and data in memory. Safe because the container is thrown
+    // away after the run, and no test checks crash durability. Locks, RLS and grants are unchanged.
+    .withCommand([
+      "postgres",
+      "-c",
+      "fsync=off",
+      "-c",
+      "synchronous_commit=off",
+      "-c",
+      "full_page_writes=off",
+    ])
+    .withTmpFs({ "/var/lib/postgresql/data": "rw" })
     .withCopyFilesToContainer([
       { source: DATABASES_INIT_FILE, target: "/docker-entrypoint-initdb.d/01-databases.sql" },
     ])

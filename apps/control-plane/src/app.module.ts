@@ -2,11 +2,8 @@ import { Module, type DynamicModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
 import type { Logger } from "@vetoflux/logger";
 import { HealthModule } from "./modules/health/index.ts";
-import {
-  IdentityModule,
-  IdentityRequestAuthenticator,
-  IdentityWorkspaceAuthorizer,
-} from "./modules/identity/index.ts";
+import { IdentityModule, IdentityRequestAuthenticator } from "./modules/identity/index.ts";
+import { MembershipWorkspaceAuthorizer, WorkspacesModule } from "./modules/workspaces/index.ts";
 import { ConfigModule } from "./shared/infrastructure/config/config.module.ts";
 import type { ControlPlaneConfig } from "./shared/infrastructure/config/control-plane-config.ts";
 import { LOGGER, LoggerModule } from "./shared/infrastructure/logging/logger.module.ts";
@@ -30,6 +27,11 @@ export class AppModule {
     logger: Logger,
     overrides: AppOverrides = {},
   ): DynamicModule {
+    // One object for both imports, so Nest builds identity once and declares its routes once.
+    const identity =
+      overrides.googleIdentity === undefined
+        ? IdentityModule
+        : IdentityModule.withOverrides({ googleIdentity: overrides.googleIdentity });
     return {
       module: AppModule,
       imports: [
@@ -39,12 +41,12 @@ export class AppModule {
         overrides.dependencyProbes === undefined
           ? HealthModule
           : HealthModule.withProbes(overrides.dependencyProbes),
-        overrides.memberships === undefined && overrides.googleIdentity === undefined
-          ? IdentityModule
-          : IdentityModule.withOverrides({
-              memberships: overrides.memberships,
-              googleIdentity: overrides.googleIdentity,
-            }),
+        identity,
+        WorkspacesModule.register(
+          overrides.memberships === undefined
+            ? { identity }
+            : { identity, memberships: overrides.memberships },
+        ),
         ...(overrides.extraModules ?? []),
       ],
       providers: [
@@ -61,8 +63,8 @@ export class AppModule {
         },
         {
           provide: WORKSPACE_AUTHORIZER,
-          useFactory: (real: IdentityWorkspaceAuthorizer) => overrides.authorizer ?? real,
-          inject: [IdentityWorkspaceAuthorizer],
+          useFactory: (real: MembershipWorkspaceAuthorizer) => overrides.authorizer ?? real,
+          inject: [MembershipWorkspaceAuthorizer],
         },
         // Security: guards run in this order, so authentication always happens before the
         // workspace check. Overrides can swap the authenticator, never remove a guard.

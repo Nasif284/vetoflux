@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryIdentityStore } from "../../../../../test/fakes/identity/repositories/in-memory-identity-store.ts";
 import { FakeAccessTokens } from "../../../../../test/fakes/identity/services/fake-access-tokens.ts";
-import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/identity/services/fake-opaque-token-factory.ts";
-import { FixedClock } from "../../../../../test/fakes/identity/services/fixed-clock.ts";
+import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/shared/services/fake-opaque-token-factory.ts";
+import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { InMemoryIdentityTransaction } from "../../../../../test/fakes/identity/services/in-memory-identity-transaction.ts";
-import { SequentialIdGenerator } from "../../../../../test/fakes/identity/services/sequential-id-generator.ts";
+import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
 import {
   REFRESH_FAMILY_LIFETIME_DAYS,
   REFRESH_TOKEN_LIFETIME_DAYS,
   RefreshToken,
   USER_AGENT_MAX_LENGTH,
 } from "../../domain/entities/refresh-token.entity.ts";
-import { TokenHash } from "../../domain/value-objects/token-hash.value-object.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { IssueSession } from "./issue-session.use-case.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -32,9 +32,7 @@ function setup() {
   const ids = new SequentialIdGenerator();
   const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
 
-  function run(
-    input: { ip?: string | null; userAgent?: string | null } = {},
-  ) {
+  function run(input: { ip?: string | null; userAgent?: string | null } = {}) {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,

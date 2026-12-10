@@ -67,6 +67,14 @@ codes:
   - code: VF_IN_USE
     http_status: 409
     description: The object is in use and cannot be changed or removed
+  - code: VF_LAST_OWNER
+    http_status: 409
+    retryable: false
+    description: The workspace's last owner cannot be removed or demoted (s4-workspaces §2.5)
+  - code: VF_INVITE_EXPIRED
+    http_status: 410
+    retryable: false
+    description: The invite has expired; an admin must send a new one (s4-workspaces §2.5)
   - code: VF_PAYLOAD_TOO_LARGE
     http_status: 413
     description: The request body is larger than the limit

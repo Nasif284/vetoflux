@@ -2,9 +2,9 @@ import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { LockoutPolicy } from "../services/lockout-policy.ts";
 import { DisplayName } from "../value-objects/display-name.value-object.ts";
-import { EmailAddress } from "../value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../value-objects/password-hash.value-object.ts";
-import { UserId } from "../value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { User } from "./user.entity.ts";
 
 function thrown(fn: () => unknown): unknown {

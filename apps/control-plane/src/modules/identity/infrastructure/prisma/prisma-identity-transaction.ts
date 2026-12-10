@@ -11,8 +11,8 @@ import type {
   SignupRepositories,
   SignupTokenRepositories,
 } from "../../application/ports/services/identity-transaction.port.ts";
-import type { TokenHash } from "../../domain/value-objects/token-hash.value-object.ts";
-import type { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { PrismaActionTokenRepository } from "./repositories/prisma-action-token.repository.ts";
 import { PrismaEmailOutboxRepository } from "./repositories/prisma-email-outbox.repository.ts";
 import { PrismaExternalLoginRepository } from "./repositories/prisma-external-login.repository.ts";

@@ -9,7 +9,7 @@ import type {
 } from "../../application/ports/services/access-token-verifier.port.ts";
 import type { Clock } from "../../application/ports/services/clock.port.ts";
 import type { IdGenerator } from "../../application/ports/services/id-generator.port.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 // Security: one pinned algorithm (spec §12 Q4). jose refuses every other `alg`, including
 // "none" and HS512, before it checks the signature.
@@ -92,7 +92,12 @@ export class JoseAccessTokens implements AccessTokenSigner, AccessTokenVerifier 
 
     const { sub, sid } = payload;
     // Security: the signature proves who made the token, not that its claims have the right types.
-    if (typeof sub !== "string" || !UUID_PATTERN.test(sub) || typeof sid !== "string" || !UUID_PATTERN.test(sid)) {
+    if (
+      typeof sub !== "string" ||
+      !UUID_PATTERN.test(sub) ||
+      typeof sid !== "string" ||
+      !UUID_PATTERN.test(sid)
+    ) {
       return { outcome: "invalid" };
     }
     return {

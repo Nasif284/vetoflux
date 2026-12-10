@@ -1,0 +1,123 @@
+// Workspace tables (docs/plan/db/s4-control-plane.md; docs/specs/s4-workspaces.md §2.3, §3.5).
+// CHECK constraints, the open-invite partial index, row-level security, the member-profile and
+// invite-count functions and grants cannot be written in a Prisma schema: they are hand-written
+// SQL in the workspaces migration.
+
+// The tenant itself: its id is the workspace_id of every tenant-owned row.
+model Workspace {
+  // UUIDv7, made by the application, not the database.
+  id                    String    @id @db.Uuid
+  slug                  String    @unique(map: "uq_workspaces__slug")
+  name                  String
+  status                String
+  // IANA time zone name.
+  timeZone              String    @default("UTC") @map("time_zone")
+  // Null until the first policy publish. Its foreign key arrives with policy_versions.
+  activePolicyVersionId String?   @map("active_policy_version_id") @db.Uuid
+  configVersion         BigInt    @default(0) @map("config_version")
+  failModeWriteTools    String    @default("closed") @map("fail_mode_write_tools")
+  failModeReadTools     String    @default("open") @map("fail_mode_read_tools")
+  auditRetentionClass   String    @default("1y") @map("audit_retention_class")
+  // Null means no daily cap.
+  dailyBudgetMicros     BigInt?   @map("daily_budget_micros")
+  restoreLlmReplies     Boolean   @default(true) @map("restore_llm_replies")
+  createdBy             String?   @map("created_by") @db.Uuid
+  archivedAt            DateTime? @map("archived_at") @db.Timestamptz
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version               Int       @default(1)
+
+  creator     User?         @relation("WorkspaceCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_workspaces__created_by")
+  memberships Membership[]
+  invites     Invite[]
+  emails      EmailOutbox[]
+
+  @@index([createdBy], map: "ix_workspaces__created_by")
+  @@map("workspaces")
+}
+
+// One role per person per workspace.
+model Membership {
+  id          String   @id @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  role        String
+  invitedBy   String?  @map("invited_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int      @default(1)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_memberships__workspace_id")
+  user      User      @relation("MembershipUser", fields: [userId], references: [id], onDelete: Restrict, map: "fk_memberships__user_id")
+  inviter   User?     @relation("MembershipInviter", fields: [invitedBy], references: [id], onDelete: SetNull, map: "fk_memberships__invited_by")
+
+  @@unique([workspaceId, userId], map: "uq_memberships__workspace_id__user_id")
+  @@index([userId], map: "ix_memberships__user_id")
+  @@index([invitedBy], map: "ix_memberships__invited_by")
+  @@map("memberships")
+}
+
+// Cancelling deletes the row. Append-only otherwise, except accepted_at and accepted_by.
+model Invite {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  // Only an account with this email can accept.
+  email       String    @db.Citext
+  role        String
+  // SHA-256 of the emailed token. The token itself is never stored.
+  tokenHash   Bytes     @unique(map: "uq_invites__token_hash") @map("token_hash")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz
+  acceptedBy  String?   @map("accepted_by") @db.Uuid
+  createdBy   String?   @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_invites__workspace_id")
+  accepter  User?     @relation("InviteAccepter", fields: [acceptedBy], references: [id], onDelete: SetNull, map: "fk_invites__accepted_by")
+  creator   User?     @relation("InviteCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_invites__created_by")
+
+  @@index([createdBy], map: "ix_invites__created_by")
+  @@index([acceptedBy], map: "ix_invites__accepted_by")
+  @@map("invites")
+}
+
+// Safe retries of POST /workspaces and POST /workspaces/{ws}/invites, per user, for 24 hours.
+model IdempotencyKey {
+  id          String   @id @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  // Route, with the workspace for invites.
+  scope       String
+  // The client's Idempotency-Key header; never logged.
+  key         String
+  // SHA-256 of the validated body.
+  requestHash Bytes    @map("request_hash")
+  // The use case's output; null until the request finishes. Never a token.
+  result      Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_idempotency_keys__user_id")
+
+  @@unique([userId, scope, key], map: "uq_idempotency_keys__user_id__scope__key")
+  @@index([expiresAt], map: "ix_idempotency_keys__expires_at")
+  @@map("idempotency_keys")
+}
+
+// Transactional outbox for Kafka events. The relay that publishes them is a later task.
+model OutboxEvent {
+  // Also the Kafka event's event_id, so consumers can drop duplicates.
+  id            String    @id @db.Uuid
+  // The Kafka message key.
+  workspaceId   String    @map("workspace_id") @db.Uuid
+  topic         String
+  eventType     String    @map("event_type")
+  schemaVersion Int       @map("schema_version")
+  // Protobuf-encoded event; ids only, never emails or names.
+  payload       Bytes
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+
+  @@map("outbox_events")
+}

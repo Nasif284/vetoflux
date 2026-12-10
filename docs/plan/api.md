@@ -65,16 +65,16 @@ Every Control Plane endpoint checks the caller's workspace role. The dashboard u
 | Start integrity checks and audit exports | Yes | Yes | No | Yes |
 | Archive the workspace | Yes | No | No | No |
 
-The last owner can never be removed or demoted (`VF_LAST_OWNER`).
+The last owner can never be removed or demoted (`VF_LAST_OWNER`). Only an owner may give or take the owner role or remove an owner; an admin may change and remove admins, approvers and viewers; any member may leave unless they are the last owner (decided 9 Dec 2026). A suspended or archived workspace refuses every `{ws}` route.
 
 ### Request rules
 
-- **IDs** carry a readable prefix in the public API: `ws_`, `usr_`, `agt_`, `key_`, `up_`, `tool_`, `fp_`, `pol_`, `apr_`, `grp_`, `alr_`, `rpl_`, `exp_`, `ver_`. Inside the databases they are UUIDv7.
+- **IDs** carry a readable prefix in the public API: `ws_`, `usr_`, `mem_` (a membership), `inv_` (an invite), `agt_`, `key_`, `up_`, `tool_`, `fp_`, `pol_`, `apr_`, `grp_`, `alr_`, `rpl_`, `exp_`, `ver_`. Inside the databases they are UUIDv7.
 - **Money** is in micros of USD: $1.00 = `1000000`. No floats anywhere.
 - **Time** is ISO 8601 in UTC; ranges use `from` and `to`.
 - **Lists** use cursor pagination: `?limit=50&cursor=…`, response has `next_cursor` (null on the last page).
 - **Updates** send back the `version` they read. A stale version returns `409 VF_VERSION_CONFLICT`, so two admins never overwrite each other silently.
-- **Retries** on POST are safe with an `Idempotency-Key` header: repeating it returns the first result.
+- **Retries** on POST are safe with an `Idempotency-Key` header: repeating it returns the first result. The key is 1–255 printable ASCII characters, belongs to one user and one route, and is kept 24 hours. The same key with a different body returns `409 VF_CONFLICT`; a request that failed stores nothing, so its retry runs again. Supported so far on Create workspace and Invite a teammate.
 - **Session**: agents send `x-vetoflux-session: <conversation id>` on every call, so the gateway can track taint, loops and PII placeholders across a conversation.
 - **PII** never leaves Vetoflux raw in any response: arguments and results show placeholders such as `[EMAIL_1]`.
 - **Versioning** is in the path (`/api/v1`, `/v1/...`) and in package names for gRPC (`vetoflux.policy.v1`) and Kafka topics (`vf.decisions.v1`). Breaking changes get a new version; old ones run side by side until retired.
@@ -221,9 +221,9 @@ Paths below are relative to `/api/v1`; `{ws}` is the workspace ID (`ws_…`). Ev
 | Auth | Reset password | `POST /auth/password/reset` | 200 password changed, other sessions revoked | 400 `VF_TOKEN_INVALID` expired or used |
 | Auth | Get current user | `GET /me` | 200 user + workspaces and roles | 401 `VF_TOKEN_EXPIRED` |
 | Auth | Update my profile | `PATCH /me` | 200 display name changed | 409 `VF_VERSION_CONFLICT` |
-| Workspaces | Create workspace | `POST /workspaces` | 201 workspace, caller is owner | 409 `VF_CONFLICT` slug taken |
+| Workspaces | Create workspace | `POST /workspaces` | 201 workspace, caller is owner | 409 `VF_CONFLICT` slug taken; 429 `VF_RATE_LIMITED` (10 workspaces created per user) |
 | Workspaces | List my workspaces | `GET /workspaces` | 200 page of workspaces | 400 `VF_VALIDATION_FAILED` invalid cursor |
-| Workspaces | Get workspace | `GET /workspaces/{ws}` | 200 workspace and settings | 404 `VF_NOT_FOUND` |
+| Workspaces | Get workspace | `GET /workspaces/{ws}` | 200 workspace and settings | 403 `VF_FORBIDDEN` not a member (404 `VF_NOT_FOUND` only for a malformed id) |
 | Workspaces | Update workspace settings | `PATCH /workspaces/{ws}` | 200 updated (name, time zone, fail modes, audit retention, workspace daily budget, restore\_llm\_replies; the slug can't change); publishes a new gateway config | 409 `VF_VERSION_CONFLICT` |
 | Workspaces | Archive workspace | `DELETE /workspaces/{ws}` | 202 archive started | 403 `VF_FORBIDDEN` owners only |
 | Workspaces | Search the workspace | `GET /workspaces/{ws}/search?q=…` | 200 agents, upstreams, tools, rules, or a call by request ID | 400 `VF_VALIDATION_FAILED` query under 2 characters |
@@ -231,8 +231,8 @@ Paths below are relative to `/api/v1`; `{ws}` is the workspace ID (`ws_…`). Ev
 | Members | Change member role | `PATCH /workspaces/{ws}/members/{member_id}` | 200 role changed | 409 `VF_LAST_OWNER` |
 | Members | Remove member | `DELETE /workspaces/{ws}/members/{member_id}` | 204 | 404 `VF_NOT_FOUND` |
 | Invites | List invites | `GET /workspaces/{ws}/invites?status=open` | 200 invites | 403 `VF_FORBIDDEN` owners and admins only |
-| Invites | Invite a teammate | `POST /workspaces/{ws}/invites` | 201 invite emailed (role admin, approver or viewer; owner is only given by changing a member's role) | 409 `VF_CONFLICT` open invite exists |
-| Invites | Accept invite | `POST /invites/accept` | 200 joined | 410 `VF_INVITE_EXPIRED` |
+| Invites | Invite a teammate | `POST /workspaces/{ws}/invites` | 201 invite emailed (role admin, approver or viewer; owner is only given by changing a member's role; never returns the token) | 409 `VF_CONFLICT` unexpired open invite or already a member; 429 `VF_RATE_LIMITED` (20 per workspace per hour) |
+| Invites | Accept invite | `POST /invites/accept` | 200 joined, with the workspace and role (already a member: 200 with the existing role, invite marked accepted) | 410 `VF_INVITE_EXPIRED`; 400 `VF_TOKEN_INVALID` unknown, used or cancelled; 403 `VF_FORBIDDEN` signed in with another email (the invite stays usable) |
 | Invites | Cancel invite | `DELETE /workspaces/{ws}/invites/{invite_id}` | 204 | 409 `VF_CONFLICT` already accepted |
 | Notifications | List notifications | `GET /workspaces/{ws}/notifications?unread=true` | 200 notifications | 400 `VF_VALIDATION_FAILED` |
 | Notifications | Mark notification read | `POST /workspaces/{ws}/notifications/{notification_id}/read` | 204 | 404 `VF_NOT_FOUND` |
@@ -456,7 +456,7 @@ Every HTTP request and gRPC method has exactly one Success and one Error example
 
 - [ ] Write the AsyncAPI 3.0 file for the six topics and publish it to Spec Hub next to the gRPC specs.
 - [ ] Should the public Control Plane API also be published as an OpenAPI 3.1 spec (generated from the NestJS code with @nestjs/swagger) so customers get a Swagger page?
-- [ ] Rate limits per agent key and per user are not yet fixed numbers; the docs only name `VF_RATE_LIMITED`.
+- [ ] Rate limits per agent key and per user are not yet fixed numbers; the docs only name `VF_RATE_LIMITED`. Fixed so far (9 Dec 2026): 3 sign-up starts per hour per email, 20 invites per workspace per hour, 10 workspaces created per user.
 
 ## Change log
 
@@ -467,3 +467,4 @@ Every HTTP request and gRPC method has exactly one Success and one Error example
 | 2026-11-18 | Added the Roles table | Admins manage members; viewers can start exports and integrity checks |
 | 2026-11-19 | LLM proxy: x-vetoflux-session on model calls, streaming behaviour, max\_tokens cap, final usage chunk, OpenAI-style error table (VF\_MODEL\_NOT\_GRANTED, VF\_PROVIDER\_ERROR, VF\_PROVIDER\_TIMEOUT); VF\_CALL\_LIMIT\_REACHED (-32007); grant fields allowed\_models and max\_output\_tokens; agent max\_calls\_per\_day; workspace restore\_llm\_replies; GET model-prices | Make cost caps and streamed PII restore explicit, and give agents without the proxy a real daily limit (Database Design and Module plan section 11) |
 | 2026-12-09 | Email-first sign-up: Start sign-up and Complete sign-up replace Sign up, Verify email and Resend verification email (93 endpoints); `VF_EMAIL_NOT_VERIFIED` and `VF_ALREADY_VERIFIED` removed | An account created before its email is proven could be claimed by whoever registered the address first (spec s4-sign-in §13) |
+| 2026-12-09 | `mem_` and `inv_` id prefixes (`{member_id}` is a membership id); owner-role rules; Accept invite errors and the already-a-member answer; Get workspace returns 403 to a non-member; `Idempotency-Key` rules; invite and workspace limits | Settled with spec s4-workspaces §12 before building workspaces, members and invites |

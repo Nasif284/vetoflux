@@ -1,14 +1,14 @@
 import { isDomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { FakeAccessTokens } from "../../fakes/identity/services/fake-access-tokens.ts";
-import { FakeOpaqueTokenFactory } from "../../fakes/identity/services/fake-opaque-token-factory.ts";
+import { FakeOpaqueTokenFactory } from "../../fakes/shared/services/fake-opaque-token-factory.ts";
 import { FakePasswordHasher } from "../../fakes/identity/services/fake-password-hasher.ts";
-import { FixedClock } from "../../fakes/identity/services/fixed-clock.ts";
-import { SequentialIdGenerator } from "../../fakes/identity/services/sequential-id-generator.ts";
+import { FixedClock } from "../../fakes/shared/services/fixed-clock.ts";
+import { SequentialIdGenerator } from "../../fakes/shared/services/sequential-id-generator.ts";
 import { CompleteSignUp } from "../../../src/modules/identity/application/use-cases/complete-sign-up.use-case.ts";
 import { IssueSession } from "../../../src/modules/identity/application/use-cases/issue-session.use-case.ts";
 import { StartSignUp } from "../../../src/modules/identity/application/use-cases/start-sign-up.use-case.ts";
-import { RandomOpaqueTokenFactory } from "../../../src/modules/identity/infrastructure/crypto/random-opaque-token-factory.ts";
+import { RandomOpaqueTokenFactory } from "../../../src/shared/infrastructure/crypto/random-opaque-token-factory.ts";
 import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";

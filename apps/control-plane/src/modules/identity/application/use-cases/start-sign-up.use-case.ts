@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { SignupRequest } from "../../domain/entities/signup-request.entity.ts";
-import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { IdGenerator } from "../ports/services/id-generator.port.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
@@ -62,25 +62,26 @@ export class StartSignUp {
       // Security: a request and a token are made in both branches, so both make the same calls
       // and take the same time, and the answer never reveals whether the email has an account.
       const token = this.#tokens.create();
-      await repositories.signupRequests.add(
-        SignupRequest.issue({
-          id: this.#ids.newId(),
-          email,
-          tokenHash: token.hash,
-          requestedIp: input.ip,
-          now,
-        }),
-      );
+      const request = SignupRequest.issue({
+        id: this.#ids.newId(),
+        email,
+        tokenHash: token.hash,
+        requestedIp: input.ip,
+        now,
+      });
+      await repositories.signupRequests.add(request);
 
       if (existingUserId !== null) {
         await repositories.emailOutbox.enqueueExistingAccountEmail({
           toEmail: email,
           loginUrl: this.#loginUrl(),
+          linkExpiresAt: request.expiresAt,
         });
       } else {
         await repositories.emailOutbox.enqueueSignupEmail({
           toEmail: email,
           signupUrl: this.#signupUrl(token.value),
+          linkExpiresAt: request.expiresAt,
         });
       }
     });

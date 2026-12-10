@@ -1,5 +1,5 @@
 import { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
-import type { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { AccessTokenSigner } from "../ports/services/access-token-signer.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { IdGenerator } from "../ports/services/id-generator.port.ts";

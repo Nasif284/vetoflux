@@ -1,7 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import type { ActionTokenPurpose } from "../value-objects/action-token-purpose.value-object.ts";
-import type { TokenHash } from "../value-objects/token-hash.value-object.ts";
-import type { UserId } from "../value-objects/user-id.value-object.ts";
+import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export const ACTION_TOKEN_LIFETIME_MINUTES = {
   password_reset: 30,

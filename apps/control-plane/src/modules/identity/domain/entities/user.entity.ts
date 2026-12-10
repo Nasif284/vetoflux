@@ -1,9 +1,9 @@
 import { DomainError } from "@vetoflux/errors";
 import type { LockoutPolicy } from "../services/lockout-policy.ts";
 import type { DisplayName } from "../value-objects/display-name.value-object.ts";
-import type { EmailAddress } from "../value-objects/email-address.value-object.ts";
+import type { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { PasswordHash } from "../value-objects/password-hash.value-object.ts";
-import type { UserId } from "../value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 interface UserState {
   id: UserId;

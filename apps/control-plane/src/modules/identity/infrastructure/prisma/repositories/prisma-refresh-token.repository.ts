@@ -1,7 +1,7 @@
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { RefreshTokenRepository } from "../../../application/ports/repositories/refresh-token.repository.port.ts";
 import type { RefreshToken } from "../../../domain/entities/refresh-token.entity.ts";
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { RefreshTokenMapper } from "../mappers/refresh-token.mapper.ts";
 
 /** Works inside one RLS transaction: it sees and changes only the tokens of `app.user_id`. */

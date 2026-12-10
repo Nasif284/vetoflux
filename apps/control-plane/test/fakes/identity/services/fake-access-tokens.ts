@@ -1,4 +1,4 @@
-import type { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type {
   AccessTokenSigner,
   SignedAccessToken,
