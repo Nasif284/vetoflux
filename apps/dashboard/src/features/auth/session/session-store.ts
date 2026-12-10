@@ -1,4 +1,8 @@
-import type { SessionData, SessionState, UnauthenticatedReason } from "../model.ts";
+import type {
+  SessionData,
+  SessionState,
+  UnauthenticatedReason,
+} from "../interfaces/auth.interfaces.ts";
 
 export type SessionListener = () => void;
 

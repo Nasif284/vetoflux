@@ -1,3 +1,7 @@
+import type { components } from "../../../shared/api-client/schema.gen.ts";
+
+export type MeResponse = components["schemas"]["MeResponse"];
+
 export type WorkspaceRole = "owner" | "admin" | "approver" | "viewer";
 
 export interface HomeWorkspace {

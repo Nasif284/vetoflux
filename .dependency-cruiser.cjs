@@ -145,15 +145,15 @@ module.exports = {
       },
     },
     {
-      name: "dashboard-api-client-only-in-api-and-auth-session",
+      name: "dashboard-api-client-only-in-services",
       comment:
-        "only features/<x>/api.ts and features/auth/session/ import shared/api-client/ (dashboard-conventions §2)",
+        "inside features/, only services/, interfaces/, messages/ and auth/session/ may import shared/api-client/ (dashboard-conventions §2)",
       severity: "error",
       from: {
         path: "^apps/dashboard/src/",
         pathNot: [
           "^apps/dashboard/src/shared/api-client/",
-          "^apps/dashboard/src/features/[^/]+/api\\.ts$",
+          "^apps/dashboard/src/features/[^/]+/(services|interfaces|messages)/",
           "^apps/dashboard/src/features/auth/session/",
         ],
       },

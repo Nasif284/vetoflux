@@ -5,12 +5,12 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
-import { mapCompleteSignUpError } from "../api.ts";
 import { useCompleteSignUp } from "../hooks/use-complete-sign-up.ts";
+import { mapCompleteSignUpError } from "../messages/auth.messages.ts";
 import {
   completeSignUpSchema,
   type CompleteSignUpFormValues,
-} from "../schemas/complete-sign-up.schema.ts";
+} from "../validators/complete-sign-up.schema.ts";
 
 export interface CompleteSignUpFormProps {
   readonly token: string;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cleanReturnPath } from "../../../shared/lib/return-path.ts";
-import type { OAuthLoginErrorCode } from "../error-messages.ts";
+import type { OAuthLoginErrorCode } from "../messages/auth.messages.ts";
 
 const oauthErrorSchema = z.enum([
   "VF_OAUTH_STATE_INVALID",

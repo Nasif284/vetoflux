@@ -1,5 +1,5 @@
 import { Button } from "../../../shared/ui/button.tsx";
-import { buildGoogleStartUrl } from "../api.ts";
+import { buildGoogleStartUrl } from "../services/auth.service.ts";
 import { useSessionRuntime } from "../session/session-context.tsx";
 
 export interface GoogleButtonProps {

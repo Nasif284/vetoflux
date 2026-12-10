@@ -4,9 +4,9 @@ import { useForm } from "react-hook-form";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
-import { mapSignUpError } from "../api.ts";
 import { useSignUp } from "../hooks/use-sign-up.ts";
-import { signUpSchema, type SignUpFormValues } from "../schemas/sign-up.schema.ts";
+import { mapSignUpError } from "../messages/auth.messages.ts";
+import { signUpSchema, type SignUpFormValues } from "../validators/sign-up.schema.ts";
 
 export interface SignUpFormProps {
   readonly onSent: (email: string) => void;

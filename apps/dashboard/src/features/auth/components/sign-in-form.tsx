@@ -4,9 +4,9 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
-import { mapSignInError } from "../api.ts";
 import { useSignIn } from "../hooks/use-sign-in.ts";
-import { signInSchema, type SignInFormValues } from "../schemas/sign-in.schema.ts";
+import { mapSignInError } from "../messages/auth.messages.ts";
+import { signInSchema, type SignInFormValues } from "../validators/sign-in.schema.ts";
 
 export interface SignInFormProps {
   readonly onSignedIn: () => void;

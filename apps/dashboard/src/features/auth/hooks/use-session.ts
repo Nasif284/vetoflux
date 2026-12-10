@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { SessionState } from "../model.ts";
+import type { SessionState } from "../interfaces/auth.interfaces.ts";
 import { useSessionRuntime } from "../session/session-context.tsx";
 
 export interface UseSessionResult {

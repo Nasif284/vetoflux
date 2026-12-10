@@ -1,11 +1,8 @@
 import { ApiError } from "../../../shared/api-client/api-error.ts";
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
-import type { components } from "../../../shared/api-client/schema.gen.ts";
-import type { SessionData } from "../model.ts";
+import type { SessionData, SessionResponse } from "../interfaces/auth.interfaces.ts";
 import type { SessionStore } from "./session-store.ts";
 import type { SignOutBroadcast } from "./sign-out-broadcast.ts";
-
-type SessionResponse = components["schemas"]["SessionResponse"];
 
 const REFRESH_LOCK_NAME = "vetoflux-refresh";
 

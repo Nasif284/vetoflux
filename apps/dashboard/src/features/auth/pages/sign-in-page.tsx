@@ -4,9 +4,9 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { GoogleButton } from "../components/google-button.tsx";
 import { SessionEndedBanner } from "../components/session-ended-banner.tsx";
 import { SignInForm } from "../components/sign-in-form.tsx";
-import { getOAuthErrorCopy } from "../error-messages.ts";
 import { useSession } from "../hooks/use-session.ts";
-import { parseLoginSearch } from "../schemas/login-search.schema.ts";
+import { getOAuthErrorCopy } from "../messages/auth.messages.ts";
+import { parseLoginSearch } from "../validators/login-search.schema.ts";
 
 export interface SignInPageProps {
   readonly signUpPath: string;
