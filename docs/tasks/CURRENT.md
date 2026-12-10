@@ -16,7 +16,14 @@ Blocks Gate A of `docs/tasks/DASHBOARD_CURRENT.md` (worktree `../vetoflux-dashbo
       its body, responses and errors. Test 3 passes from the start; it guards against anyone
       serving the document later. `@scarf/scarf`'s install script, analytics only, is refused
       in pnpm-workspace.yaml.)
-- [ ] 2. `@ApiProperty` and response docs: identity schemas and controllers [HRZ: identity]
+- [x] 2. `@ApiProperty` and response docs: identity schemas and controllers [HRZ: identity,
+      shared/interface/http]
+      (10 Dec 2026: `@ApiErrors(...codes)` takes catalog codes and finds their HTTP status;
+      VF_INTERNAL is always added. Response shapes stay interfaces (presenters build literals);
+      a `…Doc` class `implements` each one and carries the docs under the same schema name.
+      Every `@ApiProperty` needs an explicit `type`: S4 has no emitDecoratorMetadata. Step 3
+      adds the workspace rows to IDENTITY_CONTRACTS' list and a test that every documented
+      operation has a contract row.)
 - [ ] 3. The same for workspaces and health
 - [ ] 4. Generator script, `openapi.json`, tests 1 (up to date) and 4 (real responses match)
 - [ ] 5. CI check [HRZ: .github/]; /review, /ship-check, PR

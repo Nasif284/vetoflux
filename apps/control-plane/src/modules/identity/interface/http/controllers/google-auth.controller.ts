@@ -1,3 +1,5 @@
+import { ApiFoundResponse, ApiQuery, ApiTags } from "@nestjs/swagger";
+import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Controller, Get, Inject, Redirect, Req, Res } from "@nestjs/common";
 import { DomainError } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
@@ -44,6 +46,7 @@ const REDIRECTED_CODES: ReadonlySet<string> = new Set([
   "VF_UNAUTHENTICATED",
 ]);
 
+@ApiTags("auth")
 @Public()
 @Controller("auth/google")
 export class GoogleAuthController {
@@ -63,6 +66,9 @@ export class GoogleAuthController {
 
   @Get("start")
   @Redirect()
+  @ApiQuery({ type: StartGoogleSignInRequest })
+  @ApiFoundResponse({ description: "To Google's sign-in page; sets the OAuth state cookie." })
+  @ApiErrors("VF_VALIDATION_FAILED")
   async start(
     @ValidQuery(StartGoogleSignInRequest) query: StartGoogleSignInRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -77,6 +83,14 @@ export class GoogleAuthController {
 
   @Get("callback")
   @Redirect()
+  @ApiQuery({ type: GoogleCallbackRequest })
+  @ApiFoundResponse({
+    description:
+      "To the dashboard with the refresh cookie set, or to `/login?error=<code>` with one of " +
+      "VF_OAUTH_STATE_INVALID, VF_OAUTH_EMAIL_UNVERIFIED, VF_DEPENDENCY_UNAVAILABLE, " +
+      "VF_UNAUTHENTICATED.",
+  })
+  @ApiErrors()
   async callback(
     @ValidQuery(GoogleCallbackRequest) query: GoogleCallbackRequest,
     @Req() request: CallbackRequest,

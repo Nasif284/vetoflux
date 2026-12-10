@@ -1,3 +1,13 @@
+import {
+  ApiAcceptedResponse,
+  ApiBody,
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiTags,
+} from "@nestjs/swagger";
+import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Controller, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
 import { DomainError } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
@@ -17,7 +27,7 @@ import {
 } from "../cookies/refresh-token.cookie.ts";
 import { toSessionResponse } from "../presenters/session.presenter.ts";
 import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
-import type { SessionResponse } from "../schemas/session.response.ts";
+import { type SessionResponse, SessionResponseDoc } from "../schemas/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
 import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
 
@@ -43,6 +53,7 @@ const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set(["VF_UNAUTHENTICATED", "V
 
 // Every route runs before the caller has an access token, but @Public() is set route by route,
 // so a route added here later is authenticated unless it opts out.
+@ApiTags("auth")
 @Controller("auth")
 export class AuthController {
   readonly #startSignUp: StartSignUp;
@@ -73,6 +84,9 @@ export class AuthController {
   @Public()
   @Post("signup/start")
   @HttpCode(202)
+  @ApiBody({ type: StartSignUpRequest })
+  @ApiAcceptedResponse({ description: "Same answer whether or not the email has an account." })
+  @ApiErrors("VF_VALIDATION_FAILED", "VF_PAYLOAD_TOO_LARGE", "VF_RATE_LIMITED")
   async startSignUp(
     @ValidBody(StartSignUpRequest) body: StartSignUpRequest,
     @Req() request: AuthRequest,
@@ -83,6 +97,9 @@ export class AuthController {
   @Public()
   @Post("signup/complete")
   @HttpCode(201)
+  @ApiBody({ type: CompleteSignUpRequest })
+  @ApiCreatedResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
+  @ApiErrors("VF_VALIDATION_FAILED", "VF_TOKEN_INVALID", "VF_PAYLOAD_TOO_LARGE", "VF_CONFLICT")
   async completeSignUp(
     @ValidBody(CompleteSignUpRequest) body: CompleteSignUpRequest,
     @Req() request: AuthRequest,
@@ -101,6 +118,14 @@ export class AuthController {
   @Public()
   @Post("login")
   @HttpCode(200)
+  @ApiBody({ type: SignInRequest })
+  @ApiOkResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
+  @ApiErrors(
+    "VF_VALIDATION_FAILED",
+    "VF_PAYLOAD_TOO_LARGE",
+    "VF_INVALID_CREDENTIALS",
+    "VF_ACCOUNT_LOCKED",
+  )
   async login(
     @ValidBody(SignInRequest) body: SignInRequest,
     @Req() request: AuthRequest,
@@ -118,6 +143,9 @@ export class AuthController {
   @Public()
   @Post("refresh")
   @HttpCode(200)
+  @ApiCookieAuth()
+  @ApiOkResponse({ type: SessionResponseDoc, description: "Also rotates the refresh cookie." })
+  @ApiErrors("VF_UNAUTHENTICATED", "VF_REFRESH_REUSED", "VF_FORBIDDEN")
   async refresh(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -141,6 +169,9 @@ export class AuthController {
   @Public()
   @Post("logout")
   @HttpCode(204)
+  @ApiCookieAuth()
+  @ApiNoContentResponse({ description: "Also clears the refresh cookie." })
+  @ApiErrors("VF_UNAUTHENTICATED", "VF_FORBIDDEN")
   async logout(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,
