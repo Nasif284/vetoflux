@@ -83,9 +83,9 @@ export class EmailDeliveryModule
               port: config.SMTP_PORT,
               requireTls: config.SMTP_REQUIRE_TLS,
               auth:
-                config.SMTP_PASSWORD === null
+                config.SMTP_USER === null || config.SMTP_PASSWORD === null
                   ? null
-                  : { user: config.SMTP_USER, pass: config.SMTP_PASSWORD.reveal() },
+                  : { user: config.SMTP_USER.reveal(), pass: config.SMTP_PASSWORD.reveal() },
               from: { name: config.EMAIL_FROM_NAME, address: config.EMAIL_FROM },
             }),
         },

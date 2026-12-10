@@ -23,14 +23,18 @@ export const emailWorkerConfigSchema = {
   SMTP_HOST: field.string(),
   SMTP_PORT: field.int({ min: 1, max: 65_535, default: 587 }),
   SMTP_REQUIRE_TLS: field.bool({ default: true }),
-  SMTP_USER: field.string({ default: "" }),
   EMAIL_POLL_INTERVAL_MS: field.int({ min: 100, max: 60_000, default: 2_000 }),
   EMAIL_BATCH_SIZE: field.int({ min: 1, max: 100, default: 10 }),
   SHUTDOWN_GRACE_MS: field.int({ min: 1_000, max: 120_000, default: 25_000 }),
 };
 
 export type EmailWorkerConfig = Config<typeof emailWorkerConfigSchema> & {
-  /** Set only when SMTP_USER is; null means the SMTP server takes no login. */
+  /**
+   * Null means the SMTP server takes no login. A Secret, because for some providers the user
+   * name is an access key id or the API token itself, and the config is logged at startup.
+   */
+  readonly SMTP_USER: Secret | null;
+  /** Set only when SMTP_USER is. */
   readonly SMTP_PASSWORD: Secret | null;
 };
 
@@ -53,10 +57,13 @@ export function loadEmailWorkerConfig(env: Env): EmailWorkerConfig {
   }
   problems.push(...rawValueProblems(env));
 
+  let user: Secret | null = null;
   let password: Secret | null = null;
   if (present(env.SMTP_USER)) {
     try {
-      password = loadConfig({ SMTP_PASSWORD: field.secret() }, env).SMTP_PASSWORD;
+      const login = loadConfig({ SMTP_USER: field.secret(), SMTP_PASSWORD: field.secret() }, env);
+      user = login.SMTP_USER;
+      password = login.SMTP_PASSWORD;
     } catch (error) {
       problems.push(...problemsOf(error));
     }
@@ -65,7 +72,7 @@ export function loadEmailWorkerConfig(env: Env): EmailWorkerConfig {
   if (problems.length > 0 || config === null) {
     throw new ConfigError(problems);
   }
-  return Object.freeze({ ...config, SMTP_PASSWORD: password });
+  return Object.freeze({ ...config, SMTP_USER: user, SMTP_PASSWORD: password });
 }
 
 /** The 32 bytes of EMAIL_PAYLOAD_KEY; loadEmailWorkerConfig already checked it. */
