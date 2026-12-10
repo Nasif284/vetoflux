@@ -1,0 +1,142 @@
+import type { RetentionRepository } from "../../../../src/modules/retention/application/ports/repositories/retention.repository.port.ts";
+
+type Method = keyof RetentionRepository;
+
+export interface RetentionCall {
+  method: Method;
+  cutoff: Date;
+  limit: number;
+}
+
+interface SignupRequestRow {
+  createdAt: Date;
+}
+
+interface InviteRow {
+  expiresAt: Date;
+  acceptedAt: Date | null;
+}
+
+interface EmailRow {
+  status: "queued" | "sent" | "failed";
+  sentAt: Date | null;
+  nextAttemptAt: Date;
+}
+
+interface IdempotencyKeyRow {
+  expiresAt: Date;
+}
+
+/** Applies the retention rules to the cutoff it is given, like the database does. */
+export class InMemoryRetentionRepository implements RetentionRepository {
+  readonly calls: RetentionCall[] = [];
+  #signupRequests: SignupRequestRow[] = [];
+  #invites: InviteRow[] = [];
+  #emails: EmailRow[] = [];
+  #idempotencyKeys: IdempotencyKeyRow[] = [];
+  readonly #failures = new Map<Method, Error>();
+
+  addSignupRequest(row: SignupRequestRow): void {
+    this.#signupRequests.push(row);
+  }
+
+  addInvite(row: InviteRow): void {
+    this.#invites.push(row);
+  }
+
+  addEmail(row: EmailRow): void {
+    this.#emails.push(row);
+  }
+
+  addIdempotencyKey(row: IdempotencyKeyRow): void {
+    this.#idempotencyKeys.push(row);
+  }
+
+  failWith(method: Method, error: Error): void {
+    this.#failures.set(method, error);
+  }
+
+  remaining(): {
+    signupRequests: number;
+    invites: number;
+    emails: number;
+    idempotencyKeys: number;
+  } {
+    return {
+      signupRequests: this.#signupRequests.length,
+      invites: this.#invites.length,
+      emails: this.#emails.length,
+      idempotencyKeys: this.#idempotencyKeys.length,
+    };
+  }
+
+  remainingEmails(): readonly EmailRow[] {
+    return [...this.#emails];
+  }
+
+  callsTo(method: Method): RetentionCall[] {
+    return this.calls.filter((call) => call.method === method);
+  }
+
+  deleteSignupRequestsCreatedBefore(cutoff: Date, limit: number): Promise<number> {
+    return this.#delete("deleteSignupRequestsCreatedBefore", cutoff, limit, () => {
+      const [gone, kept] = take(this.#signupRequests, limit, (r) => r.createdAt < cutoff);
+      this.#signupRequests = kept;
+      return gone;
+    });
+  }
+
+  deleteInvitesFinishedBefore(cutoff: Date, limit: number): Promise<number> {
+    return this.#delete("deleteInvitesFinishedBefore", cutoff, limit, () => {
+      const [gone, kept] = take(this.#invites, limit, (r) =>
+        r.acceptedAt === null ? r.expiresAt < cutoff : r.acceptedAt < cutoff,
+      );
+      this.#invites = kept;
+      return gone;
+    });
+  }
+
+  deleteEmailsFinishedBefore(cutoff: Date, limit: number): Promise<number> {
+    return this.#delete("deleteEmailsFinishedBefore", cutoff, limit, () => {
+      const [gone, kept] = take(this.#emails, limit, (r) => {
+        if (r.status === "sent") {
+          return r.sentAt !== null && r.sentAt < cutoff;
+        }
+        return r.status === "failed" && r.nextAttemptAt < cutoff;
+      });
+      this.#emails = kept;
+      return gone;
+    });
+  }
+
+  deleteIdempotencyKeysExpiredBefore(cutoff: Date, limit: number): Promise<number> {
+    return this.#delete("deleteIdempotencyKeysExpiredBefore", cutoff, limit, () => {
+      const [gone, kept] = take(this.#idempotencyKeys, limit, (r) => r.expiresAt < cutoff);
+      this.#idempotencyKeys = kept;
+      return gone;
+    });
+  }
+
+  #delete(method: Method, cutoff: Date, limit: number, run: () => number): Promise<number> {
+    this.calls.push({ method, cutoff, limit });
+    const failure = this.#failures.get(method);
+    if (failure !== undefined) {
+      return Promise.reject(failure);
+    }
+    return Promise.resolve(run());
+  }
+}
+
+// Removes at most `limit` rows that match, keeping the order of the rest.
+function take<T>(rows: T[], limit: number, matches: (row: T) => boolean): [number, T[]] {
+  const kept: T[] = [];
+  let removed = 0;
+  for (const row of rows) {
+    if (removed < limit && matches(row)) {
+      removed += 1;
+    } else {
+      kept.push(row);
+    }
+  }
+  return [removed, kept];
+}

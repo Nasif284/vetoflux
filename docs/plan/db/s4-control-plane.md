@@ -712,6 +712,7 @@ Every index below serves a named access pattern from the top of this tab; nothin
 | `signup_request_insert` | `signup_requests` (INSERT) | Any row, but only `id`, `email`, `token_hash`, `expires_at`, `requested_ip` (column grant): Start sign-up runs before anyone is known. The per-email count runs through a SECURITY DEFINER function that also takes an advisory lock on the email, so concurrent starts cannot pass the limit together |
 | `signup_email_insert` | `email_outbox` (INSERT) | `workspace_id IS NULL` and `template` in (`signup_continue`, `signup_existing_account`); no user exists yet to tie `to_email` to |
 | `system_jobs` | `outbox_events`, `config_publications` | Login `s4_system` only, all rows; used by the relay and the config publisher, which work across workspaces |
+| `retention_read`, `retention_delete` | `signup_requests`, `invites`, `idempotency_keys` (SELECT of ids and timestamps only, DELETE); `email_outbox` (DELETE) | Login `s4_system` only, and only rows already past the retention table's age rule below; added 10 Dec 2026, s4-workspaces Q22. A bug in the clean-up job cannot delete a live row; a queued email is never deleted |
 | none | `rule_templates` | Global and read-only to `s4_app` |
 
 **SECURITY DEFINER functions for workspaces** (added 9 Dec 2026, s4-workspaces Q11, Q12). Same rules as the identity functions: `search_path = pg_catalog, public, pg_temp`, schema-qualified names, owned by `s4_migrator`, `EXECUTE` revoked from `PUBLIC` and granted to `s4_app` only.

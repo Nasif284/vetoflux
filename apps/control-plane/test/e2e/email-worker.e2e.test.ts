@@ -278,6 +278,34 @@ describe("email worker e2e", () => {
     }, 30_000);
   });
 
+  it("deletes a sign-up request created 91 days ago and keeps one created 89 days ago", async () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const oldId = "0190a1b2-0000-7000-8000-000000000091";
+    const youngId = "0190a1b2-0000-7000-8000-000000000089";
+    for (const [id, days] of [
+      [oldId, 91],
+      [youngId, 89],
+    ] as const) {
+      const createdAt = new Date(Date.now() - days * dayMs);
+      const expiresAt = new Date(createdAt.getTime() + 30 * 60 * 1000);
+      await admin.$executeRaw`
+        INSERT INTO signup_requests (id, email, token_hash, expires_at, created_at)
+        VALUES (${id}::uuid, ${`${id}@example.com`}::citext, sha256(${id}::bytea),
+                ${expiresAt}::timestamptz, ${createdAt}::timestamptz)`;
+    }
+
+    await startWorker();
+
+    await waitFor("the old sign-up request to be deleted", async () => {
+      const rows = await admin.$queryRaw<{ id: string }[]>`
+        SELECT id::text AS id FROM signup_requests WHERE id = ${oldId}::uuid`;
+      return rows.length === 0 ? true : undefined;
+    });
+    const remaining = await admin.$queryRaw<{ id: string }[]>`
+      SELECT id::text AS id FROM signup_requests`;
+    expect(remaining.map((row) => row.id)).toEqual([youngId]);
+  });
+
   it("close resolves and nothing is claimed afterwards", async () => {
     const worker = await startWorker();
     await worker.close();

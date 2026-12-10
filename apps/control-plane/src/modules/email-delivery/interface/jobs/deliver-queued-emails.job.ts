@@ -1,5 +1,5 @@
-import { DomainError } from "@vetoflux/errors";
 import type { Logger } from "@vetoflux/logger";
+import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type { DeliverQueuedEmails } from "../../application/use-cases/deliver-queued-emails.use-case.ts";
 
 export interface DeliverQueuedEmailsJobSettings {
@@ -113,12 +113,4 @@ export class DeliverQueuedEmailsJob {
       this.#wake = null;
     });
   }
-}
-
-function errorCodeOf(error: unknown): string {
-  if (error instanceof DomainError) {
-    return error.code;
-  }
-  // The class name, not `error.name`, which any library may set to any text.
-  return error instanceof Error ? error.constructor.name : "unknown";
 }

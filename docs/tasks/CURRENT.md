@@ -81,12 +81,14 @@ Wiring
       [HRZ: startup check, package.json, identity] (decided 10 Dec 2026: SMTP_* names, exit 1 when
       the database is unreachable at startup; identity's sign-up payloads gain link_expires_at,
       the missing half of Q20)
-- [ ] 43. clean-up jobs for `signup_requests` and `invites` [HRZ: migrations, identity]
-      (Q22 = in; also `email_outbox` and `idempotency_keys`)
+- [x] 43. clean-up jobs for `signup_requests` and `invites` [HRZ: migrations, identity]
+      (Q22 = in; also `email_outbox` and `idempotency_keys`) (decided 10 Dec 2026: a retention
+      module in the email worker; age rules repeated in s4_system's RLS policies; hourly, batches
+      of 1,000; the email-delivery RLS test now pins an exact allowlist of s4_system's rights)
 - [ ] 44. /review, /ship-check, one PR (Q23)
 
 Notes for the next session:
-- Read the morning journal in docs/spec/ before starting.
+- Read the morning journal in docs/specs/ before starting.
 - Carried over from sign-in, still open: review item 7 (outbox link tied to the sign-up request;
   see Q20 here), the per-IP / canonical-mailbox rate limit (sign-in Q11), the foundation e2e
   title "with the default deny-all authenticator…", the Argon2 timeout flake, the lock-key
