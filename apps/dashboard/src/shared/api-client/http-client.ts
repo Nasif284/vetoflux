@@ -1,4 +1,9 @@
-import { ApiError, NetworkError, type ApiErrorCode, type ApiErrorDetail } from "./api-error.ts";
+import {
+  ApiError,
+  NetworkError,
+  parseApiErrorCode,
+  type ApiErrorDetail,
+} from "./api-error.ts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -67,11 +72,7 @@ function buildApiError(response: Response, payload: unknown): ApiError {
   const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
 
   if (isRecord(payload)) {
-    const code =
-      typeof payload["code"] === "string"
-        ? // Cast is safe: unknown codes fall back to generic copy in the UI error map.
-          (payload["code"] as ApiErrorCode)
-        : "UNKNOWN_ERROR";
+    const code = parseApiErrorCode(payload["code"]);
     const requestId =
       typeof payload["request_id"] === "string" ? payload["request_id"] : headerRequestId;
     const retryable = typeof payload["retryable"] === "boolean" ? payload["retryable"] : false;
@@ -155,6 +156,7 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
 
     if (response.ok) {
       const payload = await parseJsonSafely(response);
+      // Response types come from openapi.json, which the backend's tests check against real responses.
       return payload as TResponse;
     }
 

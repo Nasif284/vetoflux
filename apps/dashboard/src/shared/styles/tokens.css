@@ -1,4 +1,4 @@
-/* Design tokens from Figma "Vetoflux · Design" (1:5 Foundations: 5:110, 5:240, 5:370, 5:430). */
+/* Design tokens locked to Figma "Vetoflux · Design" (BbEENS1U6JVmj78pmsDNlh). */
 :root {
   --vf-bg-page: #ffffff;
   --vf-bg-subtle: #fafafa;
@@ -27,29 +27,8 @@
   --vf-status-info: #2563eb;
   --vf-status-info-bg: #eff6ff;
 
-  --vf-space-2: 2px;
-  --vf-space-4: 4px;
-  --vf-space-6: 6px;
-  --vf-space-8: 8px;
-  --vf-space-12: 12px;
-  --vf-space-16: 16px;
-  --vf-space-20: 20px;
-  --vf-space-24: 24px;
-  --vf-space-32: 32px;
-  --vf-space-40: 40px;
-  --vf-space-48: 48px;
-  --vf-space-64: 64px;
-
-  --vf-radius-sm: 4px;
-  --vf-radius-md: 6px;
-  --vf-radius-lg: 8px;
-  --vf-radius-xl: 12px;
-
-  --vf-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --vf-shadow-overlay: 0 12px 32px -4px rgb(0 0 0 / 0.12), 0 2px 6px 0 rgb(0 0 0 / 0.06);
-
-  --vf-font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
-  --vf-font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+  --vf-font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --vf-font-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
 .vf-dark {
@@ -81,7 +60,23 @@
   --vf-status-info-bg: #172554;
 }
 
-@theme inline {
+@theme {
+  --color-*: initial;
+  --spacing-*: initial;
+  --radius-*: initial;
+  --text-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+  --font-weight-*: initial;
+  --tracking-*: initial;
+  --leading-*: initial;
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
   --color-bg-page: var(--vf-bg-page);
   --color-bg-subtle: var(--vf-bg-subtle);
   --color-bg-muted: var(--vf-bg-muted);
@@ -109,14 +104,90 @@
   --color-status-info: var(--vf-status-info);
   --color-status-info-bg: var(--vf-status-info-bg);
 
-  --font-sans: var(--vf-font-sans);
-  --font-mono: var(--vf-font-mono);
+  --spacing-0: 0px;
+  --spacing-2: 2px;
+  --spacing-4: 4px;
+  --spacing-6: 6px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-20: 20px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
 
-  --radius-sm: var(--vf-radius-sm);
-  --radius-md: var(--vf-radius-md);
-  --radius-lg: var(--vf-radius-lg);
-  --radius-xl: var(--vf-radius-xl);
+  --spacing-control: 36px;
+  --spacing-control-sm: 28px;
+  --spacing-row: 40px;
+  --spacing-row-compact: 32px;
+  --spacing-topbar: 56px;
+  --spacing-sidebar: 240px;
+  --spacing-content-max: 1200px;
+  --spacing-frame: 1440px;
 
-  --shadow-sm: var(--vf-shadow-sm);
-  --shadow-overlay: var(--vf-shadow-overlay);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  --text-display: 32px;
+  --text-display--line-height: 40px;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+
+  --text-heading-1: 24px;
+  --text-heading-1--line-height: 32px;
+  --text-heading-1--letter-spacing: -0.015em;
+  --text-heading-1--font-weight: 600;
+
+  --text-heading-2: 18px;
+  --text-heading-2--line-height: 26px;
+  --text-heading-2--letter-spacing: -0.01em;
+  --text-heading-2--font-weight: 600;
+
+  --text-heading-3: 15px;
+  --text-heading-3--line-height: 22px;
+  --text-heading-3--letter-spacing: -0.005em;
+  --text-heading-3--font-weight: 600;
+
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body--letter-spacing: 0em;
+  --text-body--font-weight: 400;
+
+  --text-body-medium: 14px;
+  --text-body-medium--line-height: 20px;
+  --text-body-medium--letter-spacing: 0em;
+  --text-body-medium--font-weight: 500;
+
+  --text-small: 12px;
+  --text-small--line-height: 16px;
+  --text-small--letter-spacing: 0em;
+  --text-small--font-weight: 400;
+
+  --text-small-medium: 12px;
+  --text-small-medium--line-height: 16px;
+  --text-small-medium--letter-spacing: 0em;
+  --text-small-medium--font-weight: 500;
+
+  --text-label: 11px;
+  --text-label--line-height: 16px;
+  --text-label--letter-spacing: 0.02em;
+  --text-label--font-weight: 500;
+
+  --text-mono: 13px;
+  --text-mono--line-height: 20px;
+  --text-mono--letter-spacing: 0em;
+  --text-mono--font-weight: 400;
+
+  --text-mono-small: 12px;
+  --text-mono-small--line-height: 16px;
+  --text-mono-small--letter-spacing: 0em;
+  --text-mono-small--font-weight: 400;
+
+  --shadow-small: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-overlay: 0 12px 32px -4px rgb(0 0 0 / 0.12), 0 2px 6px 0 rgb(0 0 0 / 0.06);
 }

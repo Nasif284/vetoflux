@@ -30,29 +30,27 @@ export function SignUpPage({ loginPath }: SignUpPageProps) {
       title="Create your account"
       subtitle="Enter your work email. We'll send you a link to finish signing up."
       footer={
-        <span>
-          Already have an account?{" "}
-          <Link to={loginPath} className="font-medium text-text-primary underline">
+        <>
+          <span>Already have an account?</span>
+          <Link to={loginPath} className="text-small-medium text-text-primary">
             Sign in
           </Link>
-        </span>
+        </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <GoogleButton returnTo="/" />
+      <GoogleButton returnTo="/" />
 
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-border-default" />
-          <span className="text-xs leading-4 text-text-tertiary">or with email</span>
-          <div className="h-px flex-1 bg-border-default" />
-        </div>
-
-        <SignUpForm
-          onSent={(email) => {
-            setSentEmail(email);
-          }}
-        />
+      <div className="flex items-center gap-12">
+        <div className="h-[1px] flex-1 bg-border-default" />
+        <span className="text-small text-text-tertiary">or with email</span>
+        <div className="h-[1px] flex-1 bg-border-default" />
       </div>
+
+      <SignUpForm
+        onSent={(email) => {
+          setSentEmail(email);
+        }}
+      />
     </AuthLayout>
   );
 }

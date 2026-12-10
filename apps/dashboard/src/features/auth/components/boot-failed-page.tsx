@@ -9,11 +9,11 @@ export interface BootFailedPageProps {
 
 export function BootFailedPage({ onRetry, retrying = false }: BootFailedPageProps) {
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-bg-page px-12 py-10">
+    <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
       <header className="flex w-full items-center">
         <Logo variant="horizontal" size="md" />
       </header>
-      <main className="flex flex-1 items-center justify-center py-8">
+      <main className="flex flex-1 items-center justify-center py-32">
         <div className="w-full max-w-[380px]">
           <Banner
             tone="blocked"
@@ -28,7 +28,7 @@ export function BootFailedPage({ onRetry, retrying = false }: BootFailedPageProp
         </div>
       </main>
       <footer className="flex w-full items-center">
-        <p className="text-xs leading-4 text-text-tertiary">© 2026 Vetoflux</p>
+        <p className="text-small text-text-tertiary">© 2026 Vetoflux</p>
       </footer>
     </div>
   );

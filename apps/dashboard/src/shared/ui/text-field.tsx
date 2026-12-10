@@ -46,13 +46,13 @@ export function TextField({
   const borderClasses = disabled
     ? "bg-bg-muted border-border-strong text-text-tertiary cursor-not-allowed"
     : hasError
-      ? "bg-bg-raised border-status-blocked text-text-primary focus-within:border-[1.5px] focus-within:border-status-blocked"
-      : "bg-bg-raised border-border-strong text-text-primary focus-within:border-[1.5px] focus-within:border-text-primary";
+      ? "bg-bg-raised border-status-blocked text-text-primary focus-within:border-status-blocked"
+      : "bg-bg-raised border-border-strong text-text-primary focus-within:border-text-primary";
 
   return (
     <FormField id={id} label={label} help={help} error={error} className={className}>
       <div
-        className={`flex h-9 w-full items-center gap-2 rounded-md border px-3 py-2 ${borderClasses}`}
+        className={`flex h-control w-full items-center gap-8 rounded-md border px-12 py-8 ${borderClasses}`}
       >
         {icon !== undefined ? (
           <span className="shrink-0 text-text-secondary" aria-hidden="true">
@@ -74,7 +74,7 @@ export function TextField({
           aria-describedby={describedBy}
           onChange={onChange}
           onBlur={onBlur}
-          className="w-full min-w-0 bg-transparent text-sm leading-5 text-inherit placeholder:text-text-tertiary focus:outline-none disabled:cursor-not-allowed"
+          className="w-full min-w-0 bg-transparent text-body text-inherit placeholder:text-text-tertiary focus:outline-none disabled:cursor-not-allowed"
         />
       </div>
     </FormField>

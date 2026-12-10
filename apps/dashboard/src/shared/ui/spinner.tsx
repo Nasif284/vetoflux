@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { IconRefresh } from "./icons/refresh.tsx";
 
 export interface SpinnerProps {
   readonly size?: "sm" | "md";
@@ -11,19 +11,12 @@ export function Spinner({ size = "md", label, className = "" }: SpinnerProps) {
 
   if (label !== undefined) {
     return (
-      <span role="status" className={`inline-flex items-center gap-2 ${className}`.trim()}>
-        <Loader2 size={iconSize} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+      <span role="status" className={`inline-flex items-center gap-8 ${className}`.trim()}>
+        <IconRefresh size={iconSize} className="animate-spin" />
         <span className="sr-only">{label}</span>
       </span>
     );
   }
 
-  return (
-    <Loader2
-      size={iconSize}
-      strokeWidth={1.5}
-      className={`animate-spin ${className}`.trim()}
-      aria-hidden="true"
-    />
-  );
+  return <IconRefresh size={iconSize} className={`animate-spin ${className}`.trim()} />;
 }

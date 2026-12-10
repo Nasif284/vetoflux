@@ -96,12 +96,41 @@ describe("P01 Sign in", () => {
       password: "correct-horse-battery-staple",
     });
 
+    const oauthCases = [
+      {
+        code: "VF_OAUTH_EMAIL_UNVERIFIED",
+        message: /your google email isn't verified yet/i,
+      },
+      {
+        code: "VF_OAUTH_STATE_INVALID",
+        message: /the sign-in took too long or started in another tab/i,
+      },
+      {
+        code: "VF_DEPENDENCY_UNAVAILABLE",
+        message: /google isn't answering right now/i,
+      },
+      {
+        code: "VF_UNAUTHENTICATED",
+        message: /google didn't confirm the sign-in/i,
+      },
+    ] as const;
+
+    for (const oauthCase of oauthCases) {
+      const oauthApp = renderApp({
+        initialEntries: [`/login?error=${oauthCase.code}`],
+      });
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(/google sign-in didn't work/i);
+      expect(alert).toHaveTextContent(oauthCase.message);
+      oauthApp.unmount();
+    }
+
     const app = renderApp({
       initialEntries: ["/login?error=VF_OAUTH_EMAIL_UNVERIFIED"],
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /verify your email address on google/i,
+      /google sign-in didn't work/i,
     );
 
     await app.user.type(screen.getByLabelText(/work email/i), user.email);

@@ -21,8 +21,8 @@ const VARIANT_CLASSES: Record<NonNullable<ButtonProps["variant"]>, string> = {
 };
 
 const SIZE_CLASSES: Record<NonNullable<ButtonProps["size"]>, string> = {
-  md: "h-9 px-3 py-2 text-sm leading-5",
-  sm: "h-7 px-2 py-1 text-xs leading-4",
+  md: "h-control px-12 py-8 text-body-medium",
+  sm: "h-control-sm px-8 py-4 text-small-medium",
 };
 
 export function Button({
@@ -44,7 +44,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
+      className={`inline-flex items-center justify-center gap-6 rounded-md whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
     >
       {loading ? <Spinner size="sm" /> : icon}
       <span>{children}</span>

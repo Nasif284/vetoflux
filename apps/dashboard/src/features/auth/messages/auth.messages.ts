@@ -2,10 +2,11 @@ import { ApiError } from "../../../shared/api-client/api-error.ts";
 import { formatRetryAfterMinutes } from "../../../shared/lib/retry-after.ts";
 
 export const OAUTH_LOGIN_ERRORS = {
-  VF_OAUTH_STATE_INVALID: "Google sign-in expired. Please try again.",
-  VF_OAUTH_EMAIL_UNVERIFIED: "Verify your email address on Google before signing in.",
-  VF_DEPENDENCY_UNAVAILABLE: "Google sign-in is temporarily unavailable. Try again.",
-  VF_UNAUTHENTICATED: "Could not complete Google sign-in. Please try again.",
+  VF_OAUTH_STATE_INVALID: "The sign-in took too long or started in another tab. Try again.",
+  VF_OAUTH_EMAIL_UNVERIFIED:
+    "Your Google email isn't verified yet. Verify it with Google, or sign in with email.",
+  VF_DEPENDENCY_UNAVAILABLE: "Google isn't answering right now. Try again, or sign in with email.",
+  VF_UNAUTHENTICATED: "Google didn't confirm the sign-in. Try again.",
 } as const;
 
 export type OAuthLoginErrorCode = keyof typeof OAUTH_LOGIN_ERRORS;
@@ -16,7 +17,10 @@ export interface DisplayError {
 }
 
 export function getOAuthErrorCopy(code: OAuthLoginErrorCode): DisplayError {
-  return { title: OAUTH_LOGIN_ERRORS[code] };
+  return {
+    title: "Google sign-in didn't work",
+    message: OAUTH_LOGIN_ERRORS[code],
+  };
 }
 
 export function getSignInErrorCopy(

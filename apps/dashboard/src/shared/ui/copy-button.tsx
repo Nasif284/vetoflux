@@ -1,5 +1,6 @@
-import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { IconCheck } from "./icons/check.tsx";
+import { IconCopy } from "./icons/copy.tsx";
 
 export interface CopyButtonProps {
   readonly value: string;
@@ -39,7 +40,7 @@ export function CopyButton({
     }
   }
 
-  const sizeClass = size === "sm" ? "size-7" : "size-9";
+  const sizeClass = size === "sm" ? "w-control-sm h-control-sm" : "w-control h-control";
   const variantClass =
     variant === "secondary"
       ? "bg-bg-raised border border-border-strong hover:bg-bg-muted"
@@ -56,9 +57,11 @@ export function CopyButton({
       className={`inline-flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary transition-colors cursor-pointer ${sizeClass} ${variantClass} ${className}`.trim()}
     >
       {copied ? (
-        <Check size={16} strokeWidth={1.5} className="text-status-approved" aria-hidden="true" />
+        <span className="text-status-approved">
+          <IconCheck size={16} />
+        </span>
       ) : (
-        <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+        <IconCopy size={16} />
       )}
     </button>
   );

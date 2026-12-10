@@ -21,17 +21,17 @@ export function fieldDescribedBy(id: string, help?: string, error?: string): str
 
 export function FormField({ id, label, help, error, className = "", children }: FormFieldProps) {
   return (
-    <div className={`flex flex-col gap-1.5 w-full ${className}`.trim()}>
-      <label htmlFor={id} className="text-xs leading-4 font-medium text-text-primary">
+    <div className={`flex flex-col gap-6 w-full ${className}`.trim()}>
+      <label htmlFor={id} className="text-small-medium text-text-primary">
         {label}
       </label>
       {children}
       {error !== undefined ? (
-        <p id={`${id}-error`} role="alert" className="text-xs leading-4 text-status-blocked">
+        <p id={`${id}-error`} role="alert" className="text-small text-status-blocked">
           {error}
         </p>
       ) : help !== undefined ? (
-        <p id={`${id}-help`} className="text-xs leading-4 text-text-secondary">
+        <p id={`${id}-help`} className="text-small text-text-secondary">
           {help}
         </p>
       ) : null}

@@ -1,6 +1,7 @@
-import { Eye, EyeOff } from "lucide-react";
 import { useState, type ChangeEventHandler, type FocusEventHandler, type Ref } from "react";
 import { fieldDescribedBy, FormField } from "./form-field.tsx";
+import { IconEye } from "./icons/eye.tsx";
+import { IconEyeOff } from "./icons/eye-off.tsx";
 
 export interface PasswordFieldProps {
   readonly id: string;
@@ -44,13 +45,13 @@ export function PasswordField({
   const borderClasses = disabled
     ? "bg-bg-muted border-border-strong text-text-tertiary cursor-not-allowed"
     : hasError
-      ? "bg-bg-raised border-status-blocked text-text-primary focus-within:border-[1.5px] focus-within:border-status-blocked"
-      : "bg-bg-raised border-border-strong text-text-primary focus-within:border-[1.5px] focus-within:border-text-primary";
+      ? "bg-bg-raised border-status-blocked text-text-primary focus-within:border-status-blocked"
+      : "bg-bg-raised border-border-strong text-text-primary focus-within:border-text-primary";
 
   return (
     <FormField id={id} label={label} help={help} error={error} className={className}>
       <div
-        className={`flex h-9 w-full items-center gap-2 rounded-md border px-3 py-2 ${borderClasses}`}
+        className={`flex h-control w-full items-center gap-8 rounded-md border px-12 py-8 ${borderClasses}`}
       >
         <input
           ref={inputRef}
@@ -67,7 +68,7 @@ export function PasswordField({
           aria-describedby={describedBy}
           onChange={onChange}
           onBlur={onBlur}
-          className="w-full min-w-0 bg-transparent text-sm leading-5 text-inherit placeholder:text-text-tertiary focus:outline-none disabled:cursor-not-allowed"
+          className="w-full min-w-0 bg-transparent text-body text-inherit placeholder:text-text-tertiary focus:outline-none disabled:cursor-not-allowed"
         />
         <button
           type="button"
@@ -77,9 +78,9 @@ export function PasswordField({
           onClick={() => {
             setVisible((prev) => !prev);
           }}
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-text-secondary hover:text-text-primary cursor-pointer disabled:pointer-events-none"
+          className="inline-flex w-[24px] h-[24px] shrink-0 items-center justify-center rounded-sm text-text-secondary hover:text-text-primary cursor-pointer disabled:pointer-events-none"
         >
-          {visible ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
+          {visible ? <IconEyeOff size={16} /> : <IconEye size={16} />}
         </button>
       </div>
     </FormField>

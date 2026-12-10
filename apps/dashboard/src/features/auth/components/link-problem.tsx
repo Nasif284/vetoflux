@@ -22,7 +22,7 @@ export function LinkProblem({ kind, signUpPath, loginPath }: LinkProblemProps) {
     <AuthLayout title={title} subtitle={subtitle}>
       <Link
         to={actionTo}
-        className="inline-flex h-9 w-full items-center justify-center rounded-md bg-action-primary px-3 py-2 text-sm leading-5 font-medium text-action-on-primary transition-colors hover:bg-action-primary-hover"
+        className="inline-flex h-control w-full items-center justify-center rounded-md bg-action-primary px-12 py-8 text-body-medium text-action-on-primary transition-colors hover:bg-action-primary-hover"
       >
         {actionLabel}
       </Link>

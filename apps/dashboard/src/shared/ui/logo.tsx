@@ -5,12 +5,12 @@ export interface LogoProps {
 }
 
 export function Logo({ variant = "horizontal", size = "md", className = "" }: LogoProps) {
-  const symbolSize = size === "sm" ? "size-6" : "size-8";
-  const wordmarkHeight = size === "sm" ? "h-6 w-[78px]" : "h-[30px] w-[98px]";
+  const symbolSize = size === "sm" ? "w-[24px] h-[24px]" : "w-[32px] h-[32px]";
+  const wordmarkSize = size === "sm" ? "w-[78px] h-[24px]" : "w-[112px] h-[34px]";
 
   return (
     <span
-      className={`inline-flex items-center gap-3 text-text-primary ${className}`.trim()}
+      className={`inline-flex items-center gap-12 text-text-primary ${className}`.trim()}
       aria-label="Vetoflux"
     >
       <svg
@@ -32,7 +32,7 @@ export function Logo({ variant = "horizontal", size = "md", className = "" }: Lo
           viewBox="0 0 207.75 64"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className={`shrink-0 ${wordmarkHeight}`}
+          className={`shrink-0 ${wordmarkSize}`}
           aria-hidden="true"
         >
           <path

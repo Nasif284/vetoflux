@@ -188,6 +188,47 @@ export default tseslint.config(
           selector: "MemberExpression[property.name='innerHTML']",
           message: "innerHTML is forbidden (dashboard-conventions §5).",
         },
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: "Inline style props are forbidden (dashboard-design-system §5).",
+        },
+      ],
+    },
+  },
+  {
+    // Dashboard design system: lock className to Figma tokens only (dashboard-design-system §5).
+    files: ["apps/dashboard/src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: "Inline style props are forbidden (dashboard-design-system §5).",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='className'] Literal[value=/(?:^|\\s)(?:font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)|tracking-|leading-|text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl))(?:\\s|$)/]",
+          message:
+            "Use Figma text-style tokens (e.g. text-body, text-heading-1) instead of font-weight, tracking, leading, or default Tailwind text sizes (dashboard-design-system §5).",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='className'] TemplateElement[value.raw=/(?:^|\\s)(?:font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)|tracking-|leading-|text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl))(?:\\s|$)/]",
+          message:
+            "Use Figma text-style tokens (e.g. text-body, text-heading-1) instead of font-weight, tracking, leading, or default Tailwind text sizes (dashboard-design-system §5).",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='className'] Literal[value=/(?:^|\\s)(?!(?:w|h|min-w|max-w|min-h|max-h)-\\[\\d+px\\](?:\\s|$))[^\\s]*-\\[[^\\]]+\\]/]",
+          message:
+            "Arbitrary Tailwind values are forbidden except w/h/min-w/max-w/min-h/max-h-[Npx] (dashboard-design-system §5).",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='className'] TemplateElement[value.raw=/(?:^|\\s)(?!(?:w|h|min-w|max-w|min-h|max-h)-\\[\\d+px\\](?:\\s|$))[^\\s]*-\\[[^\\]]+\\]/]",
+          message:
+            "Arbitrary Tailwind values are forbidden except w/h/min-w/max-w/min-h/max-h-[Npx] (dashboard-design-system §5).",
+        },
       ],
     },
   },

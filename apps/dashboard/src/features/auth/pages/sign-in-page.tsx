@@ -27,34 +27,37 @@ export function SignInPage({ signUpPath }: SignInPageProps) {
       title="Welcome back"
       subtitle="Sign in to your Vetoflux workspace."
       footer={
-        <span>
-          New to Vetoflux?{" "}
-          <Link to={signUpPath} className="font-medium text-text-primary underline">
+        <>
+          <span>New to Vetoflux?</span>
+          <Link to={signUpPath} className="text-small-medium text-text-primary">
             Create an account
           </Link>
-        </span>
+        </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <SessionEndedBanner visible={sessionEnded} />
-        {oauthBanner !== null ? (
-          <Banner tone="blocked" title={oauthBanner.title} role="alert" />
-        ) : null}
-
-        <GoogleButton returnTo={returnTo} />
-
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-border-default" />
-          <span className="text-xs leading-4 text-text-tertiary">or with email</span>
-          <div className="h-px flex-1 bg-border-default" />
-        </div>
-
-        <SignInForm
-          onSignedIn={() => {
-            void navigate(returnTo, { replace: true });
-          }}
+      <SessionEndedBanner visible={sessionEnded} />
+      {oauthBanner !== null ? (
+        <Banner
+          tone="blocked"
+          title={oauthBanner.title}
+          message={oauthBanner.message}
+          role="alert"
         />
+      ) : null}
+
+      <GoogleButton returnTo={returnTo} />
+
+      <div className="flex items-center gap-12">
+        <div className="h-[1px] flex-1 bg-border-default" />
+        <span className="text-small text-text-tertiary">or with email</span>
+        <div className="h-[1px] flex-1 bg-border-default" />
       </div>
+
+      <SignInForm
+        onSignedIn={() => {
+          void navigate(returnTo, { replace: true });
+        }}
+      />
     </AuthLayout>
   );
 }

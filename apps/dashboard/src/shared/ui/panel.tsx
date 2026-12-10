@@ -8,7 +8,7 @@ export interface PanelProps {
 export function Panel({ className = "", children }: PanelProps) {
   return (
     <div
-      className={`rounded-xl border border-border-default bg-bg-raised p-6 shadow-sm ${className}`.trim()}
+      className={`rounded-xl border border-border-default bg-bg-raised p-24 shadow-small ${className}`.trim()}
     >
       {children}
     </div>

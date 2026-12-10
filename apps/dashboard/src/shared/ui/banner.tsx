@@ -1,5 +1,8 @@
-import { AlertCircle, CheckCircle2, Clock, Info } from "lucide-react";
 import type { ReactNode } from "react";
+import { IconBan } from "./icons/ban.tsx";
+import { IconCheckCircle } from "./icons/check-circle.tsx";
+import { IconClock } from "./icons/clock.tsx";
+import { IconInfo } from "./icons/info.tsx";
 
 export interface BannerProps {
   readonly tone?: "info" | "blocked" | "held" | "approved" | "neutral";
@@ -29,14 +32,14 @@ const TONE_ICON_COLOR: Record<NonNullable<BannerProps["tone"]>, string> = {
 function BannerIcon({ tone }: { readonly tone: NonNullable<BannerProps["tone"]> }) {
   switch (tone) {
     case "blocked":
-      return <AlertCircle size={18} strokeWidth={1.5} aria-hidden="true" />;
+      return <IconBan size={18} />;
     case "held":
-      return <Clock size={18} strokeWidth={1.5} aria-hidden="true" />;
+      return <IconClock size={18} />;
     case "approved":
-      return <CheckCircle2 size={18} strokeWidth={1.5} aria-hidden="true" />;
+      return <IconCheckCircle size={18} />;
     case "info":
     case "neutral":
-      return <Info size={18} strokeWidth={1.5} aria-hidden="true" />;
+      return <IconInfo size={18} />;
   }
 }
 
@@ -51,16 +54,14 @@ export function Banner({
   return (
     <div
       role={role}
-      className={`flex w-full items-start gap-3 rounded-lg px-4 py-3 ${TONE_BG[tone]} ${className}`.trim()}
+      className={`flex w-full items-start gap-12 rounded-lg px-16 py-12 ${TONE_BG[tone]} ${className}`.trim()}
     >
-      <span className={`mt-0.5 shrink-0 ${TONE_ICON_COLOR[tone]}`}>
+      <span className={`mt-2 shrink-0 ${TONE_ICON_COLOR[tone]}`}>
         <BannerIcon tone={tone} />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-sm leading-5 font-medium text-text-primary">{title}</p>
-        {message !== undefined ? (
-          <p className="text-xs leading-4 text-text-secondary">{message}</p>
-        ) : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="text-body-medium text-text-primary">{title}</p>
+        {message !== undefined ? <p className="text-small text-text-secondary">{message}</p> : null}
       </div>
       {action !== undefined ? <div className="shrink-0">{action}</div> : null}
     </div>

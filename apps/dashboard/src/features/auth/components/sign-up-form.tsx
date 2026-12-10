@@ -53,7 +53,7 @@ export function SignUpForm({ onSent }: SignUpFormProps) {
       onSubmit={(event) => {
         void handleSubmit(submitValues)(event);
       }}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-16"
     >
       {bannerError !== null ? (
         <Banner

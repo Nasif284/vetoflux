@@ -31,12 +31,12 @@ export function CompleteSignUpPage({ signUpPath, loginPath }: CompleteSignUpPage
     <AuthLayout
       title="Create your account"
       footer={
-        <span>
-          Already have an account?{" "}
-          <Link to={loginPath} className="font-medium text-text-primary underline">
+        <>
+          <span>Already have an account?</span>
+          <Link to={loginPath} className="text-small-medium text-text-primary">
             Sign in
           </Link>
-        </span>
+        </>
       }
     >
       <CompleteSignUpForm

@@ -35,7 +35,7 @@ export function SignInForm({ onSignedIn }: SignInFormProps) {
           signInMutation.mutate(values);
         })(event);
       }}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-16"
     >
       {formError !== null ? (
         <Banner tone="blocked" title={formError.title} message={formError.message} role="alert" />
