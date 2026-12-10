@@ -29,7 +29,13 @@ Blocks Gate A of `docs/tasks/DASHBOARD_CURRENT.md` (worktree `../vetoflux-dashbo
       all 20 routes: auth scheme, path/query/header parameters, body, success and other
       responses, exact error codes. A test now fails when a documented route has no row, or a
       parameter has no type. Enums come from the domain's own lists (ROLES, FAIL_MODES…).)
-- [ ] 4. Generator script, `openapi.json`, tests 1 (up to date) and 4 (real responses match)
+- [x] 4. Generator script, `openapi.json`, tests 1 (up to date) and 4 (real responses match)
+      (10 Dec 2026: the generator is src/main-openapi.ts, not scripts/: Node cannot run the
+      decorated sources, so it is compiled with the app; spec §2 updated. Test 4 checks real
+      responses against the committed file with closed objects: an undocumented field fails.
+      A self-test proves the checker catches extra, missing and wrong-type fields. Both tests
+      were seen failing when one field was removed from openapi.json. 24 files already on main
+      fail `prettier --check`; not touched here.)
 - [ ] 5. CI check [HRZ: .github/]; /review, /ship-check, PR
 
 Notes for the next session:

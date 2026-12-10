@@ -1,0 +1,181 @@
+import { readFileSync } from "node:fs";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import type { OpenAPIObject } from "@nestjs/swagger";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import type { PrismaClient } from "../../src/generated/prisma/client.ts";
+import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";
+import { aConfig } from "../builders/config.builder.ts";
+import { aTestApp } from "../builders/test-app.builder.ts";
+import { responseSchema, schemaProblems } from "./fixtures/openapi-schema-check.ts";
+import {
+  PASSWORD,
+  WorkspaceWorld,
+  type InjectResponse,
+  type Page,
+  type MemberBody,
+} from "./fixtures/workspace-e2e.fixtures.ts";
+
+type Method = "get" | "post" | "patch" | "delete";
+
+function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
+  const url = urls[name];
+  if (url === undefined) {
+    throw new Error(`test setup: no URL for login ${name}`);
+  }
+  return url;
+}
+
+// The committed file, not a fresh build: it is what the dashboard generates its types from.
+function committedDocument(): OpenAPIObject {
+  const parsed: unknown = JSON.parse(
+    readFileSync(new URL("../../openapi.json", import.meta.url), "utf8"),
+  );
+  if (typeof parsed !== "object" || parsed === null || !("paths" in parsed)) {
+    throw new Error("openapi.json is not an OpenAPI document");
+  }
+  // Checked just above as far as these tests rely on it.
+  return parsed as OpenAPIObject;
+}
+
+describe("real responses match the committed OpenAPI document", () => {
+  const { adminUrl, urls } = inject("postgres");
+  const config = aConfig()
+    .with({ DATABASE_URL: requireUrl(urls, "s4_app") })
+    .build();
+  const document = committedDocument();
+  const apps: NestFastifyApplication[] = [];
+  let admin: PrismaClient;
+  let app: NestFastifyApplication;
+  let world: WorkspaceWorld;
+
+  function expectDocumented(method: Method, path: string, response: InjectResponse): void {
+    const schema = responseSchema(document, method, path, response.statusCode);
+
+    expect(schema, `${method} ${path} ${String(response.statusCode)} has a schema`).toBeDefined();
+    expect(schemaProblems(document, schema ?? {}, response.json())).toEqual([]);
+  }
+
+  beforeAll(() => {
+    admin = createPrismaClient(adminUrl);
+  });
+
+  afterAll(async () => {
+    await admin.$disconnect();
+  });
+
+  beforeEach(async () => {
+    await admin.$executeRaw`
+      TRUNCATE email_outbox, signup_requests, refresh_tokens, user_action_tokens,
+        user_external_logins, idempotency_keys, outbox_events, workspaces, users CASCADE`;
+    app = await aTestApp().withConfig(config).build();
+    apps.push(app);
+    world = new WorkspaceWorld(app, admin, config);
+  });
+
+  afterEach(async () => {
+    await Promise.all(apps.splice(0).map((running) => running.close()));
+  });
+
+  it("would catch an undocumented field, a missing field and a wrong type", () => {
+    const schema = responseSchema(document, "get", "/api/v1/me", 200) ?? {};
+    const user = { id: `usr_${"a".repeat(32)}`, email: "a@example.com", display_name: "A" };
+
+    expect(schemaProblems(document, schema, { user, workspaces: [] })).toEqual([]);
+    expect(schemaProblems(document, schema, { user, workspaces: [], token: "x" })).toEqual([
+      "body.token: is not documented",
+    ]);
+    expect(schemaProblems(document, schema, { user: { ...user, id: 7 }, workspaces: [] })).toEqual([
+      "body.user.id: is integer, expected string",
+    ]);
+    expect(schemaProblems(document, schema, { user })).toEqual(["body.workspaces: is missing"]);
+  });
+
+  it("matches for sign-in and refresh", async () => {
+    const user = await world.signUp();
+    const login = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: user.email, password: PASSWORD },
+    });
+    const cookie = login.cookies.find((entry) => entry.name === "__Secure-vf_rt");
+    const refresh = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/refresh",
+      headers: { origin: config.DASHBOARD_ORIGIN },
+      cookies: { "__Secure-vf_rt": cookie?.value ?? "" },
+    });
+
+    expect([login.statusCode, refresh.statusCode]).toEqual([200, 200]);
+    expectDocumented("post", "/api/v1/auth/login", login);
+    expectDocumented("post", "/api/v1/auth/refresh", refresh);
+  });
+
+  it("matches for /me and the workspace reads", async () => {
+    const owner = await world.signUp();
+    const created = await world.request(owner, "POST", "/workspaces", {
+      payload: { slug: "acme-docs", name: "Acme", time_zone: "Asia/Kolkata" },
+    });
+    const id = created.json<{ id: string }>().id;
+
+    expect(created.statusCode).toBe(201);
+    expectDocumented("post", "/api/v1/workspaces", created);
+    expectDocumented("get", "/api/v1/me", await world.request(owner, "GET", "/me"));
+    expectDocumented("get", "/api/v1/workspaces", await world.request(owner, "GET", "/workspaces"));
+    expectDocumented(
+      "get",
+      "/api/v1/workspaces/{ws}",
+      await world.request(owner, "GET", `/workspaces/${id}`),
+    );
+  });
+
+  it("matches for invites, accepting one and member changes", async () => {
+    const owner = await world.signUp();
+    const workspace = await world.createWorkspace(owner);
+    const teammate = await world.signUp();
+    const invite = await world.request(owner, "POST", `/workspaces/${workspace.id}/invites`, {
+      payload: { email: teammate.email, role: "viewer" },
+    });
+    const invites = await world.request(owner, "GET", `/workspaces/${workspace.id}/invites`);
+    const accepted = await world.acceptInvite(teammate, await world.inviteTokenFor(teammate.email));
+    const members = await world.request(owner, "GET", `/workspaces/${workspace.id}/members`);
+    const member = members
+      .json<Page<MemberBody>>()
+      .items.find((item) => item.user_id === teammate.publicId);
+    const changed = await world.request(
+      owner,
+      "PATCH",
+      `/workspaces/${workspace.id}/members/${member?.id ?? ""}`,
+      { payload: { role: "approver", version: member?.version ?? 0 } },
+    );
+
+    expect([invite, invites, accepted, members, changed].map((r) => r.statusCode)).toEqual([
+      201, 200, 200, 200, 200,
+    ]);
+    expectDocumented("post", "/api/v1/workspaces/{ws}/invites", invite);
+    expectDocumented("get", "/api/v1/workspaces/{ws}/invites", invites);
+    expectDocumented("post", "/api/v1/invites/accept", accepted);
+    expectDocumented("get", "/api/v1/workspaces/{ws}/members", members);
+    expectDocumented("patch", "/api/v1/workspaces/{ws}/members/{member_id}", changed);
+  });
+
+  it("matches for error answers, including field details", async () => {
+    const owner = await world.signUp();
+    const noToken = await world.request(null, "GET", "/me");
+    const invalid = await world.request(owner, "POST", "/workspaces", {
+      payload: { slug: "x", name: "" },
+    });
+
+    expect([noToken.statusCode, invalid.statusCode]).toEqual([401, 400]);
+    expectDocumented("get", "/api/v1/me", noToken);
+    expectDocumented("post", "/api/v1/workspaces", invalid);
+  });
+
+  it("matches for the health probes", async () => {
+    const live = await app.inject({ method: "GET", url: "/healthz" });
+    const ready = await app.inject({ method: "GET", url: "/readyz" });
+
+    expect([live.statusCode, ready.statusCode]).toEqual([200, 200]);
+    expectDocumented("get", "/healthz", live);
+    expectDocumented("get", "/readyz", ready);
+  });
+});
