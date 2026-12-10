@@ -183,10 +183,28 @@ describe("session lifecycle", () => {
   });
 
   it("loading with no session cookie goes to /login and keeps return_to", async () => {
-    renderApp({ initialEntries: ["/?view=overview"] });
+    const assignSpy = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { assign: assignSpy },
+    });
 
-    expect(await screen.findByRole("heading", { name: /sign in/i })).toBeInTheDocument();
-    expect(screen.getByText("/?view=overview")).toBeInTheDocument();
+    try {
+      const app = renderApp({ initialEntries: ["/?view=overview"] });
+
+      expect(await screen.findByRole("heading", { name: /^sign in$/i })).toBeInTheDocument();
+      await app.user.click(screen.getByRole("button", { name: /continue with google/i }));
+
+      expect(assignSpy).toHaveBeenCalledWith(
+        "http://localhost:3000/api/v1/auth/google/start?return_to=%2F%3Fview%3Doverview",
+      );
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
   });
 
   it("loading with a valid cookie restores the session and shows the home page", async () => {

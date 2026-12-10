@@ -7,6 +7,7 @@ import { createSessionStore, type SessionStore } from "./session-store.ts";
 import { createSignOutBroadcast, type SignOutBroadcast } from "./sign-out-broadcast.ts";
 
 export interface SessionRuntime {
+  readonly apiBaseUrl: string;
   readonly store: SessionStore;
   readonly httpClient: HttpClient;
   readonly coordinator: RefreshCoordinator;
@@ -59,6 +60,7 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
   });
 
   return {
+    apiBaseUrl: options.apiBaseUrl,
     store,
     httpClient,
     coordinator,

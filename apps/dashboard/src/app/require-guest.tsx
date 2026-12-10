@@ -1,12 +1,14 @@
-import { Navigate, Outlet } from "react-router";
+import { Navigate, Outlet, useSearchParams } from "react-router";
 import { useSession } from "../features/auth/index.ts";
-import { ROUTES } from "./routes.ts";
+import { cleanReturnPath } from "../shared/lib/return-path.ts";
 
 export function RequireGuest() {
   const { state } = useSession();
+  const [searchParams] = useSearchParams();
 
   if (state.status === "authenticated") {
-    return <Navigate to={ROUTES.home} replace />;
+    const returnTo = cleanReturnPath(searchParams.get("return_to"));
+    return <Navigate to={returnTo} replace />;
   }
 
   return <Outlet />;

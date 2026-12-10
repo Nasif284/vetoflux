@@ -4,4 +4,5 @@ export { useHttpClient } from "./hooks/use-http-client.ts";
 export { useSession } from "./hooks/use-session.ts";
 export { useSignOut } from "./hooks/use-sign-out.ts";
 export type { SessionData, SessionState, SignedInUser, UnauthenticatedReason } from "./model.ts";
+export { SignInPage } from "./pages/sign-in-page.tsx";
 export { SessionProvider } from "./session/session-context.tsx";
