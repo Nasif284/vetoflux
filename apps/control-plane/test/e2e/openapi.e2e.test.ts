@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import type { OpenAPIObject } from "@nestjs/swagger";
 import { ERROR_CODES } from "@vetoflux/errors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildOpenApiDocument } from "../../src/openapi-document.ts";
+import { buildOpenApiDocument, renderOpenApiJson } from "../../src/openapi-document.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
 import {
   HTTP_METHODS,
@@ -95,6 +96,12 @@ describe("OpenAPI document", () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it("is the committed openapi.json (run generate:openapi after changing a route)", () => {
+    const committed = readFileSync(new URL("../../openapi.json", import.meta.url), "utf8");
+
+    expect(renderOpenApiJson(buildOpenApiDocument(app))).toBe(committed);
   });
 
   it("documents every registered route, and only real routes", () => {

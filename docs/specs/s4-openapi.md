@@ -26,10 +26,12 @@ environment), client SDKs, and any change to route behaviour.
   taken from the existing controller and e2e tests.
 - Bearer auth is a security scheme; `@Public()` routes declare none. The refresh cookie is
   documented as a cookie security scheme on `/auth/refresh` and `/auth/logout`.
-- `scripts/generate-openapi.ts` builds the app through `createApp` with a fixed, fake config
-  (no database connection: the same overrides e2e tests use), calls
-  `SwaggerModule.createDocument`, sorts keys, and writes `openapi.json`. Script:
-  `pnpm --filter @vetoflux/control-plane generate:openapi`.
+- `src/main-openapi.ts` (a `main-*` entry point, compiled with the app: Node cannot run the
+  decorated sources directly) builds the app through `createApp` with a fixed, fake config that
+  is never read from the environment (`createApp` opens no database connection, so a placeholder
+  URL is enough), calls `SwaggerModule.createDocument`, sorts keys, and writes `openapi.json`.
+  Script: `pnpm --filter @vetoflux/control-plane generate:openapi`. Prettier ignores the file;
+  test 1 compares it byte for byte.
 - CI: after `generate`, run `generate:openapi` and `git diff --exit-code apps/control-plane/openapi.json`.
   [HRZ: `.github/`]
 
