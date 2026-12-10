@@ -6,7 +6,7 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useCompleteSignUp } from "../hooks/use-complete-sign-up.ts";
-import { mapCompleteSignUpError } from "../messages/auth.messages.ts";
+import { mapCompleteSignUpError, type DisplayError } from "../messages/auth.messages.ts";
 import {
   completeSignUpSchema,
   type CompleteSignUpFormValues,
@@ -28,36 +28,36 @@ export function CompleteSignUpForm({ token, onProblem }: CompleteSignUpFormProps
     defaultValues: { displayName: "", password: "", confirmPassword: "" },
   });
 
-  const [bannerError, setBannerError] = useState<{
-    readonly title: string;
-    readonly message?: string;
-  } | null>(null);
+  const [bannerError, setBannerError] = useState<DisplayError | null>(null);
 
-  const mutation = useCompleteSignUp(token);
+  const mutation = useCompleteSignUp(token, (error) => {
+    const mapped = mapCompleteSignUpError(error);
+    switch (mapped.kind) {
+      case "token-invalid":
+        onProblem("expired");
+        return;
+      case "conflict":
+        onProblem("conflict");
+        return;
+      case "error":
+        if (mapped.fieldErrors?.displayName !== undefined) {
+          setError("displayName", { message: mapped.fieldErrors.displayName });
+        }
+        if (mapped.fieldErrors?.password !== undefined) {
+          setError("password", { message: mapped.fieldErrors.password });
+        }
+        if (mapped.bannerError !== undefined) {
+          setBannerError(mapped.bannerError);
+        }
+    }
+  });
   const nameField = register("displayName");
   const passwordField = register("password");
   const confirmField = register("confirmPassword");
 
   function submitValues(values: CompleteSignUpFormValues): void {
     setBannerError(null);
-    mutation.mutate(values, {
-      onError: (error) => {
-        const mapped = mapCompleteSignUpError(error);
-        switch (mapped.kind) {
-          case "token-invalid":
-            onProblem("expired");
-            return;
-          case "conflict":
-            onProblem("conflict");
-            return;
-          case "field":
-            setError(mapped.field, { message: mapped.message });
-            return;
-          case "banner":
-            setBannerError(mapped.error);
-        }
-      },
-    });
+    mutation.mutate(values);
   }
 
   return (
@@ -70,7 +70,7 @@ export function CompleteSignUpForm({ token, onProblem }: CompleteSignUpFormProps
     >
       {bannerError !== null ? (
         <Banner
-          tone="blocked"
+          tone={bannerError.tone}
           title={bannerError.title}
           message={bannerError.message}
           role="alert"

@@ -4,8 +4,10 @@ import { IconCheckCircle } from "./icons/check-circle.tsx";
 import { IconClock } from "./icons/clock.tsx";
 import { IconInfo } from "./icons/info.tsx";
 
+export type BannerTone = "info" | "blocked" | "held" | "approved" | "neutral";
+
 export interface BannerProps {
-  readonly tone?: "info" | "blocked" | "held" | "approved" | "neutral";
+  readonly tone?: BannerTone;
   readonly title: string;
   readonly message?: string;
   readonly action?: ReactNode;

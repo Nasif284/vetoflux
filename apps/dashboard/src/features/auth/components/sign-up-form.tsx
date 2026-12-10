@@ -5,7 +5,7 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useSignUp } from "../hooks/use-sign-up.ts";
-import { mapSignUpError } from "../messages/auth.messages.ts";
+import { mapSignUpError, type DisplayError } from "../messages/auth.messages.ts";
 import { signUpSchema, type SignUpFormValues } from "../validators/sign-up.schema.ts";
 
 export interface SignUpFormProps {
@@ -23,10 +23,7 @@ export function SignUpForm({ onSent }: SignUpFormProps) {
     defaultValues: { email: "" },
   });
 
-  const [bannerError, setBannerError] = useState<{
-    readonly title: string;
-    readonly message?: string;
-  } | null>(null);
+  const [bannerError, setBannerError] = useState<DisplayError | null>(null);
 
   const signUpMutation = useSignUp(onSent);
   const emailField = register("email");
@@ -36,9 +33,8 @@ export function SignUpForm({ onSent }: SignUpFormProps) {
     signUpMutation.mutate(values, {
       onError: (error) => {
         const mapped = mapSignUpError(error);
-        if (mapped.emailError !== undefined) {
-          setError("email", { message: mapped.emailError });
-          return;
+        if (mapped.fieldErrors?.email !== undefined) {
+          setError("email", { message: mapped.fieldErrors.email });
         }
         if (mapped.bannerError !== undefined) {
           setBannerError(mapped.bannerError);
@@ -57,7 +53,7 @@ export function SignUpForm({ onSent }: SignUpFormProps) {
     >
       {bannerError !== null ? (
         <Banner
-          tone="blocked"
+          tone={bannerError.tone}
           title={bannerError.title}
           message={bannerError.message}
           role="alert"

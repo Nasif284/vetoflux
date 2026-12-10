@@ -142,11 +142,33 @@ describe("P01 Sign in", () => {
     await app.user.type(screen.getByLabelText(/^password$/i), "wrong-password-123");
     await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    expect(await screen.findByText(/email or password is incorrect/i)).toBeInTheDocument();
+    expect(await screen.findByText(/email or password is wrong/i)).toBeInTheDocument();
+    expect(screen.getByText(/check both and try again\./i)).toBeInTheDocument();
 
     server.lockAccount(user.email, 180);
     await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    expect(await screen.findByText(/try again in 3 minutes/i)).toBeInTheDocument();
+    expect(await screen.findByText(/too many attempts/i)).toBeInTheDocument();
+    expect(screen.getByText(/sign-in is paused\. try again in 3 minutes\./i)).toBeInTheDocument();
+  });
+
+  it("after sign-in getMutationCache() holds no password", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      password: "correct-horse-battery-staple",
+    });
+
+    const app = renderApp({ initialEntries: ["/login"] });
+    await app.user.type(screen.getByLabelText(/work email/i), user.email);
+    await app.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
+    await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+
+    const serializedCache = JSON.stringify(
+      app.queryClient.getMutationCache().getAll().map((m) => m.state),
+    );
+    expect(serializedCache).not.toContain("correct-horse-battery-staple");
   });
 });

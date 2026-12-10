@@ -38,7 +38,7 @@ export function SignInPage({ signUpPath }: SignInPageProps) {
       <SessionEndedBanner visible={sessionEnded} />
       {oauthBanner !== null ? (
         <Banner
-          tone="blocked"
+          tone={oauthBanner.tone}
           title={oauthBanner.title}
           message={oauthBanner.message}
           role="alert"

@@ -7,10 +7,22 @@ import type {
   SignInRequest,
   StartSignUpRequest,
 } from "../interfaces/auth.interfaces.ts";
-import { toSessionData } from "../session/refresh-coordinator.ts";
 import type { CompleteSignUpFormValues } from "../validators/complete-sign-up.schema.ts";
 import type { SignInFormValues } from "../validators/sign-in.schema.ts";
 import type { SignUpFormValues } from "../validators/sign-up.schema.ts";
+
+export function toSessionData(response: SessionResponse): SessionData {
+  return {
+    accessToken: response.access_token,
+    expiresIn: response.expires_in,
+    user: {
+      id: response.user.id,
+      email: response.user.email,
+      displayName: response.user.display_name,
+      emailVerifiedAt: response.user.email_verified_at,
+    },
+  };
+}
 
 export function buildGoogleStartUrl(apiBaseUrl: string, returnTo: string): string {
   const cleanTarget = cleanReturnPath(returnTo);

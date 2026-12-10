@@ -20,11 +20,9 @@ export function SystemPage({ code, title, description, requestId, actions }: Sys
 
       <main className="flex flex-1 items-center justify-center py-32">
         <div className="flex w-full max-w-[380px] flex-col gap-20">
-          <div
-            aria-label={code}
-            className="flex w-[48px] h-[48px] items-center justify-center rounded-lg bg-status-held-bg text-status-held"
-          >
+          <div className="flex w-[48px] h-[48px] items-center justify-center rounded-lg bg-status-held-bg text-status-held">
             <IconAlert size={22} />
+            <span className="sr-only">{code}</span>
           </div>
 
           <div className="flex flex-col gap-8">

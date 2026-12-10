@@ -1,4 +1,5 @@
 import { Banner } from "../../../shared/ui/banner.tsx";
+import { SESSION_ENDED_BANNER } from "../messages/auth.messages.ts";
 
 export interface SessionEndedBannerProps {
   readonly visible: boolean;
@@ -10,6 +11,11 @@ export function SessionEndedBanner({ visible }: SessionEndedBannerProps) {
   }
 
   return (
-    <Banner tone="info" title="Your session ended" message="Please sign in again." role="status" />
+    <Banner
+      tone={SESSION_ENDED_BANNER.tone}
+      title={SESSION_ENDED_BANNER.title}
+      message={SESSION_ENDED_BANNER.message}
+      role="status"
+    />
   );
 }

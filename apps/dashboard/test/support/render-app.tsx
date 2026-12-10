@@ -52,7 +52,7 @@ export function renderApp(options: RenderAppOptions = {}): RenderedApp {
   const result = render(
     <App
       initialEntries={options.initialEntries ?? ["/"]}
-      apiBaseUrl={options.apiBaseUrl ?? "http://localhost:3000"}
+      apiBaseUrl={"apiBaseUrl" in options ? options.apiBaseUrl : "http://localhost:3000"}
       queryClient={queryClient}
     />,
   );

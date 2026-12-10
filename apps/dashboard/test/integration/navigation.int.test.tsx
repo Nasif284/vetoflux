@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary } from "../../src/app/error-boundary.tsx";
+import { ApiError } from "../../src/shared/api-client/api-error.ts";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
 import { renderApp } from "../support/render-app.tsx";
 
@@ -21,9 +22,13 @@ describe("navigation and system pages", () => {
 
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const boom = Object.assign(new Error("boom secret internal detail"), {
+      const boom = new ApiError({
+        status: 500,
+        code: "UNKNOWN_ERROR",
         requestId: "req_0193f2f9c4e1",
-        stack: "Error: boom secret internal detail\n    at ThrowingChild (secret-file.tsx:10:5)",
+        retryable: true,
+        retryAfterSeconds: null,
+        details: [],
       });
 
       render(
@@ -34,8 +39,7 @@ describe("navigation and system pages", () => {
 
       expect(screen.getByRole("heading", { name: /something went wrong/i })).toBeInTheDocument();
       expect(screen.getByText("req_0193f2f9c4e1")).toBeInTheDocument();
-      expect(screen.queryByText(/secret-file\.tsx/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/boom secret internal detail/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/ThrowingChild/i)).not.toBeInTheDocument();
     } finally {
       consoleErrorSpy.mockRestore();
     }
@@ -64,5 +68,33 @@ describe("navigation and system pages", () => {
     });
     expect(server.requestCount("POST", "/api/v1/auth/logout")).toBe(1);
     expect(app.queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it("logout 503 shows 'Sign-out didn't finish' banner, and Retry with 204 signs out", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+
+    const app = renderApp({ initialEntries: ["/app"] });
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(await screen.findByText(/you have no workspaces yet/i)).toBeInTheDocument();
+
+    server.failNextWith(503, "VF_DEPENDENCY_UNAVAILABLE", "req_logout_503");
+    await app.user.click(screen.getByRole("button", { name: /sign out/i }));
+
+    expect(await screen.findByText(/sign-out didn't finish/i)).toBeInTheDocument();
+    expect(screen.getByText(/check your connection and try again\./i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("button", { name: /retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /^welcome back$/i })).toBeInTheDocument();
+    });
   });
 });

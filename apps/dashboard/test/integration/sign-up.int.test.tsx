@@ -44,18 +44,16 @@ describe("P02 Sign up", () => {
     await app.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
     await app.user.click(screen.getByRole("button", { name: /continue with email/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/try again in 2 minutes/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/too many sign-up requests/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/try again in 2 minutes\./i);
 
-    server.failNextWith(400, "VF_VALIDATION_FAILED", "req_val_1");
-    await app.user.click(screen.getByRole("button", { name: /continue with email/i }));
-    expect(await screen.findByText(/check the highlighted fields/i)).toBeInTheDocument();
-
-    await app.user.clear(screen.getByLabelText(/work email/i));
-    await app.user.type(screen.getByLabelText(/work email/i), "not-an-email");
+    server.failNextWith(400, "VF_VALIDATION_FAILED", "req_val_1", undefined, [
+      { field: "email", rule: "email" },
+    ]);
     await app.user.click(screen.getByRole("button", { name: /continue with email/i }));
 
     const emailInput = screen.getByLabelText(/work email/i);
+    expect(await screen.findByText(/enter a valid email address\./i)).toBeInTheDocument();
     expect(emailInput).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByText(/enter a valid work email/i)).toBeInTheDocument();
   });
 });

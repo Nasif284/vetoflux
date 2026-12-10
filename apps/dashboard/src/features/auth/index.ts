@@ -1,4 +1,4 @@
-export { BootFailedPage } from "./components/boot-failed-page.tsx";
+export { BootFailed } from "./components/boot-failed.tsx";
 export { SessionEndedBanner } from "./components/session-ended-banner.tsx";
 export { useHttpClient } from "./hooks/use-http-client.ts";
 export { useSession } from "./hooks/use-session.ts";

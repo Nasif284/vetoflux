@@ -3,8 +3,7 @@ import { resolve } from "node:path";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { previewSecurityHeaders } from "../../config/security-headers.ts";
-import { parseApiBaseUrl } from "../../src/app/api-base-url.ts";
-import { renderWithProviders } from "../support/render-app.tsx";
+import { renderApp } from "../support/render-app.tsx";
 
 describe("security headers and startup configuration", () => {
   it("the production headers forbid framing, inline scripts and connections to anything but the API origin", () => {
@@ -25,6 +24,7 @@ describe("security headers and startup configuration", () => {
     expect(headers["X-Content-Type-Options"]).toBe("nosniff");
     expect(headers["Referrer-Policy"]).toBe("no-referrer");
     expect(headers["Permissions-Policy"]).toBeDefined();
+    expect(headers["Cross-Origin-Opener-Policy"]).toBe("same-origin");
   });
 
   it("index.html sets the referrer policy to no-referrer and loads no third-party resource", () => {
@@ -53,16 +53,11 @@ describe("security headers and startup configuration", () => {
 
     try {
       for (const bad of badInputs) {
-        const result = parseApiBaseUrl(bad);
-        expect(result).toEqual({ ok: false, message: "The dashboard is not configured" });
+        const app = renderApp({ apiBaseUrl: bad, initialEntries: ["/app"] });
+        expect(screen.getByText(/the dashboard is not configured/i)).toBeInTheDocument();
+        app.unmount();
       }
 
-      const checked = parseApiBaseUrl(undefined);
-      renderWithProviders(
-        checked.ok ? <div>configured</div> : <main role="alert">{checked.message}</main>,
-      );
-
-      expect(screen.getByRole("alert")).toHaveTextContent("The dashboard is not configured");
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();

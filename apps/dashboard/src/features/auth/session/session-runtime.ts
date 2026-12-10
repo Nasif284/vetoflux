@@ -86,10 +86,9 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
         if (!(error instanceof ApiError && error.status === 401)) {
           throw error;
         }
-      } finally {
-        endSession("signed-out");
-        broadcast.broadcastSignOut();
       }
+      endSession("signed-out");
+      broadcast.broadcastSignOut();
     },
     connect(): () => void {
       return broadcast.connect();

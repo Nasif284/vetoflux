@@ -19,8 +19,8 @@ export function toMeSummary(response: MeResponse): MeSummary {
 
 export function createHomeService(http: HttpClient) {
   return {
-    async fetchMe(): Promise<MeSummary> {
-      const response = await http.request<MeResponse>("/api/v1/me");
+    async fetchMe(signal?: AbortSignal): Promise<MeSummary> {
+      const response = await http.request<MeResponse>("/api/v1/me", { signal });
       return toMeSummary(response);
     },
   };

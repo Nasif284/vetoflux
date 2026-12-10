@@ -1,6 +1,5 @@
 import { Button } from "../../../shared/ui/button.tsx";
-import { buildGoogleStartUrl } from "../services/auth.service.ts";
-import { useSessionRuntime } from "../session/session-context.tsx";
+import { useGoogleSignIn } from "../hooks/use-google-sign-in.ts";
 
 export interface GoogleButtonProps {
   readonly returnTo: string;
@@ -8,7 +7,7 @@ export interface GoogleButtonProps {
 }
 
 export function GoogleButton({ returnTo, disabled = false }: GoogleButtonProps) {
-  const { apiBaseUrl } = useSessionRuntime();
+  const signInWithGoogle = useGoogleSignIn();
 
   return (
     <Button
@@ -17,7 +16,7 @@ export function GoogleButton({ returnTo, disabled = false }: GoogleButtonProps) 
       className="w-full"
       disabled={disabled}
       onClick={() => {
-        window.location.assign(buildGoogleStartUrl(apiBaseUrl, returnTo));
+        signInWithGoogle(returnTo);
       }}
     >
       Continue with Google

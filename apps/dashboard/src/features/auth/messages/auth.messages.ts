@@ -1,136 +1,229 @@
 import { ApiError } from "../../../shared/api-client/api-error.ts";
-import { formatRetryAfterMinutes } from "../../../shared/lib/retry-after.ts";
+import { retryAfterMinutes } from "../../../shared/lib/retry-after.ts";
+import type { BannerTone } from "../../../shared/ui/banner.tsx";
 
-export const OAUTH_LOGIN_ERRORS = {
+export const OAUTH_LOGIN_ERROR_CODES = [
+  "VF_OAUTH_STATE_INVALID",
+  "VF_OAUTH_EMAIL_UNVERIFIED",
+  "VF_DEPENDENCY_UNAVAILABLE",
+  "VF_UNAUTHENTICATED",
+] as const;
+
+export type OAuthLoginErrorCode = (typeof OAUTH_LOGIN_ERROR_CODES)[number];
+
+export const OAUTH_LOGIN_ERRORS: Record<OAuthLoginErrorCode, string> = {
   VF_OAUTH_STATE_INVALID: "The sign-in took too long or started in another tab. Try again.",
   VF_OAUTH_EMAIL_UNVERIFIED:
     "Your Google email isn't verified yet. Verify it with Google, or sign in with email.",
   VF_DEPENDENCY_UNAVAILABLE: "Google isn't answering right now. Try again, or sign in with email.",
   VF_UNAUTHENTICATED: "Google didn't confirm the sign-in. Try again.",
-} as const;
-
-export type OAuthLoginErrorCode = keyof typeof OAUTH_LOGIN_ERRORS;
+};
 
 export interface DisplayError {
+  readonly tone: BannerTone;
   readonly title: string;
   readonly message?: string;
 }
 
+export const FIELD_ERROR_MESSAGES = {
+  emailInvalid: "Enter a valid email address.",
+  passwordRequired: "Enter your password.",
+  nameRequired: "Enter your name.",
+  nameTooLong: "Use at most 100 characters.",
+  passwordTooShort: "Use at least 12 characters.",
+  passwordTooLong: "Use at most 128 characters.",
+  confirmRequired: "Confirm your password.",
+  passwordsDontMatch: "Passwords don't match.",
+} as const;
+
+export const SESSION_ENDED_BANNER: DisplayError = {
+  tone: "info",
+  title: "Your session ended",
+  message: "Please sign in again.",
+};
+
+export const BOOT_FAILED_BANNER: DisplayError = {
+  tone: "blocked",
+  title: "Can't reach Vetoflux",
+  message: "Check your connection, then try again.",
+};
+
+function formatTryAgainSentence(seconds: number | null): string | undefined {
+  const minutes = retryAfterMinutes(seconds);
+  if (minutes === null) {
+    return undefined;
+  }
+  return minutes === 1 ? "Try again in 1 minute." : `Try again in ${String(minutes)} minutes.`;
+}
+
+function buildGenericError(requestId: string | null): DisplayError {
+  return requestId !== null
+    ? { tone: "blocked", title: "Something went wrong. Try again.", message: `Request ID: ${requestId}` }
+    : { tone: "blocked", title: "Something went wrong. Try again." };
+}
+
 export function getOAuthErrorCopy(code: OAuthLoginErrorCode): DisplayError {
   return {
+    tone: "blocked",
     title: "Google sign-in didn't work",
     message: OAUTH_LOGIN_ERRORS[code],
   };
 }
 
-export function getSignInErrorCopy(
-  code: string,
-  retryAfterSeconds: number | null,
-  requestId: string | null,
-): DisplayError {
-  switch (code) {
+export interface SignInErrorResult {
+  readonly fieldErrors?: Partial<Record<"email" | "password", string>>;
+  readonly bannerError?: DisplayError;
+}
+
+export function mapSignInError(error: unknown): SignInErrorResult {
+  if (!(error instanceof ApiError)) {
+    return { bannerError: BOOT_FAILED_BANNER };
+  }
+
+  switch (error.code) {
     case "VF_INVALID_CREDENTIALS":
-      return { title: "Email or password is incorrect." };
+      return {
+        bannerError: {
+          tone: "blocked",
+          title: "Email or password is wrong",
+          message: "Check both and try again.",
+        },
+      };
     case "VF_ACCOUNT_LOCKED":
-    case "VF_RATE_LIMITED":
+    case "VF_RATE_LIMITED": {
+      const wait = formatTryAgainSentence(error.retryAfterSeconds);
       return {
-        title: `Too many attempts. ${formatRetryAfterMinutes(retryAfterSeconds)}`,
+        bannerError: {
+          tone: "held",
+          title: "Too many attempts",
+          message: wait !== undefined ? `Sign-in is paused. ${wait}` : "Sign-in is paused.",
+        },
       };
-    default:
-      return requestId !== null
-        ? { title: "Something went wrong. Try again.", message: `Request ID: ${requestId}` }
-        : { title: "Something went wrong. Try again." };
-  }
-}
+    }
+    case "VF_VALIDATION_FAILED": {
+      const fieldErrors: Partial<Record<"email" | "password", string>> = {};
+      let hasUnknownField = error.details.length === 0;
 
-export function getSignUpErrorCopy(
-  code: string,
-  retryAfterSeconds: number | null,
-  requestId: string | null,
-): DisplayError {
-  switch (code) {
-    case "VF_RATE_LIMITED":
+      for (const detail of error.details) {
+        if (detail.field === "email") {
+          fieldErrors.email = FIELD_ERROR_MESSAGES.emailInvalid;
+        } else if (detail.field === "password") {
+          fieldErrors.password = FIELD_ERROR_MESSAGES.passwordRequired;
+        } else {
+          hasUnknownField = true;
+        }
+      }
+
       return {
-        title: `Too many attempts. ${formatRetryAfterMinutes(retryAfterSeconds)}`,
+        fieldErrors,
+        ...(hasUnknownField ? { bannerError: buildGenericError(error.requestId) } : {}),
       };
-    case "VF_VALIDATION_FAILED":
-      return { title: "Check the highlighted fields and try again." };
+    }
     default:
-      return requestId !== null
-        ? { title: "Something went wrong. Try again.", message: `Request ID: ${requestId}` }
-        : { title: "Something went wrong. Try again." };
+      return { bannerError: buildGenericError(error.requestId) };
   }
-}
-
-export function mapSignInError(error: unknown): DisplayError {
-  if (error instanceof ApiError) {
-    return getSignInErrorCopy(error.code, error.retryAfterSeconds, error.requestId);
-  }
-  return { title: "Can't reach Vetoflux", message: "Check your connection, then try again." };
 }
 
 export interface SignUpErrorResult {
-  readonly emailError?: string;
+  readonly fieldErrors?: Partial<Record<"email", string>>;
   readonly bannerError?: DisplayError;
 }
 
 export function mapSignUpError(error: unknown): SignUpErrorResult {
-  if (error instanceof ApiError) {
-    if (
-      error.code === "VF_VALIDATION_FAILED" &&
-      error.details.some((detail) => detail.field === "email")
-    ) {
-      return { emailError: "Enter a valid work email." };
-    }
-    return {
-      bannerError: getSignUpErrorCopy(error.code, error.retryAfterSeconds, error.requestId),
-    };
+  if (!(error instanceof ApiError)) {
+    return { bannerError: BOOT_FAILED_BANNER };
   }
-  return {
-    bannerError: {
-      title: "Can't reach Vetoflux",
-      message: "Check your connection, then try again.",
-    },
-  };
+
+  switch (error.code) {
+    case "VF_RATE_LIMITED": {
+      const wait = formatTryAgainSentence(error.retryAfterSeconds);
+      return {
+        bannerError: {
+          tone: "held",
+          title: "Too many sign-up requests",
+          ...(wait !== undefined ? { message: wait } : {}),
+        },
+      };
+    }
+    case "VF_VALIDATION_FAILED": {
+      const fieldErrors: Partial<Record<"email", string>> = {};
+      let hasUnknownField = error.details.length === 0;
+
+      for (const detail of error.details) {
+        if (detail.field === "email") {
+          fieldErrors.email = FIELD_ERROR_MESSAGES.emailInvalid;
+        } else {
+          hasUnknownField = true;
+        }
+      }
+
+      return {
+        fieldErrors,
+        ...(hasUnknownField ? { bannerError: buildGenericError(error.requestId) } : {}),
+      };
+    }
+    default:
+      return { bannerError: buildGenericError(error.requestId) };
+  }
 }
 
 export type CompleteSignUpErrorResult =
   | { readonly kind: "token-invalid" }
   | { readonly kind: "conflict" }
-  | { readonly kind: "field"; readonly field: "displayName" | "password"; readonly message: string }
-  | { readonly kind: "banner"; readonly error: DisplayError };
+  | {
+      readonly kind: "error";
+      readonly fieldErrors?: Partial<Record<"displayName" | "password", string>>;
+      readonly bannerError?: DisplayError;
+    };
 
 export function mapCompleteSignUpError(error: unknown): CompleteSignUpErrorResult {
-  if (error instanceof ApiError) {
-    if (error.code === "VF_TOKEN_INVALID") {
-      return { kind: "token-invalid" };
-    }
-    if (error.code === "VF_CONFLICT") {
-      return { kind: "conflict" };
-    }
-    if (error.code === "VF_VALIDATION_FAILED") {
-      const firstDetail = error.details[0];
-      if (firstDetail?.field === "display_name") {
-        return { kind: "field", field: "displayName", message: "Enter a valid name." };
-      }
-      if (firstDetail?.field === "password") {
-        return {
-          kind: "field",
-          field: "password",
-          message: "Password must be 12 to 128 characters.",
-        };
-      }
-    }
+  if (!(error instanceof ApiError)) {
+    return { kind: "error", bannerError: BOOT_FAILED_BANNER };
+  }
+
+  if (error.code === "VF_TOKEN_INVALID") {
+    return { kind: "token-invalid" };
+  }
+  if (error.code === "VF_CONFLICT") {
+    return { kind: "conflict" };
+  }
+  if (error.code === "VF_RATE_LIMITED") {
+    const wait = formatTryAgainSentence(error.retryAfterSeconds);
     return {
-      kind: "banner",
-      error: getSignUpErrorCopy(error.code, error.retryAfterSeconds, error.requestId),
+      kind: "error",
+      bannerError: {
+        tone: "held",
+        title: "Too many sign-up requests",
+        ...(wait !== undefined ? { message: wait } : {}),
+      },
     };
   }
-  return {
-    kind: "banner",
-    error: {
-      title: "Can't reach Vetoflux",
-      message: "Check your connection, then try again.",
-    },
-  };
+  if (error.code === "VF_VALIDATION_FAILED") {
+    const fieldErrors: Partial<Record<"displayName" | "password", string>> = {};
+    let hasUnknownField = error.details.length === 0;
+
+    for (const detail of error.details) {
+      if (detail.field === "display_name") {
+        fieldErrors.displayName =
+          detail.rule === "maxLength"
+            ? FIELD_ERROR_MESSAGES.nameTooLong
+            : FIELD_ERROR_MESSAGES.nameRequired;
+      } else if (detail.field === "password") {
+        fieldErrors.password =
+          detail.rule === "maxLength"
+            ? FIELD_ERROR_MESSAGES.passwordTooLong
+            : FIELD_ERROR_MESSAGES.passwordTooShort;
+      } else {
+        hasUnknownField = true;
+      }
+    }
+
+    return {
+      kind: "error",
+      fieldErrors,
+      ...(hasUnknownField ? { bannerError: buildGenericError(error.requestId) } : {}),
+    };
+  }
+
+  return { kind: "error", bannerError: buildGenericError(error.requestId) };
 }

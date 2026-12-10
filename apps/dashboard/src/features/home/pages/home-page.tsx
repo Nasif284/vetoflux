@@ -68,6 +68,26 @@ export function HomePage() {
             </ul>
           )}
 
+          {signOutMutation.isError ? (
+            <Banner
+              tone="blocked"
+              title="Sign-out didn't finish"
+              message="Check your connection and try again."
+              role="alert"
+              action={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    signOutMutation.mutate();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            />
+          ) : null}
+
           <Button
             variant="secondary"
             className="w-full"

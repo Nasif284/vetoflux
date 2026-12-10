@@ -3,52 +3,51 @@ import type { components } from "./schema.gen.ts";
 export type ApiErrorCode = components["schemas"]["ErrorResponse"]["code"];
 export type ApiErrorDetail = components["schemas"]["ErrorDetailResponse"];
 
-const API_ERROR_CODES = new Set<ApiErrorCode>([
-  "VF_VALIDATION_FAILED",
-  "VF_OAUTH_STATE_INVALID",
-  "VF_OAUTH_EMAIL_UNVERIFIED",
-  "VF_TOKEN_INVALID",
-  "VF_UNAUTHENTICATED",
-  "VF_KEY_INVALID",
-  "VF_TOKEN_EXPIRED",
-  "VF_INVALID_CREDENTIALS",
-  "VF_ACCOUNT_LOCKED",
-  "VF_REFRESH_REUSED",
-  "VF_FORBIDDEN",
-  "VF_UPSTREAM_NOT_GRANTED",
-  "VF_NOT_FOUND",
-  "VF_VERSION_CONFLICT",
-  "VF_CONFLICT",
-  "VF_IN_USE",
-  "VF_LAST_OWNER",
-  "VF_INVITE_EXPIRED",
-  "VF_PAYLOAD_TOO_LARGE",
-  "VF_RULE_INVALID",
-  "VF_DRAFT_NOT_VALIDATED",
-  "VF_RATE_LIMITED",
-  "VF_INTERNAL",
-  "VF_GATEWAY_UNAVAILABLE",
-  "VF_DEPENDENCY_UNAVAILABLE",
-  "VF_POLICY_BLOCKED",
-  "VF_APPROVAL_PENDING",
-  "VF_BUDGET_EXCEEDED",
-  "VF_LOOP_DETECTED",
-  "VF_TOOL_HELD",
-  "VF_APPROVAL_REJECTED",
-  "VF_CALL_LIMIT_REACHED",
-  "VF_TOOL_DISABLED",
-]);
+const API_ERROR_CODE_MAP = {
+  VF_VALIDATION_FAILED: true,
+  VF_OAUTH_STATE_INVALID: true,
+  VF_OAUTH_EMAIL_UNVERIFIED: true,
+  VF_TOKEN_INVALID: true,
+  VF_UNAUTHENTICATED: true,
+  VF_KEY_INVALID: true,
+  VF_TOKEN_EXPIRED: true,
+  VF_INVALID_CREDENTIALS: true,
+  VF_ACCOUNT_LOCKED: true,
+  VF_REFRESH_REUSED: true,
+  VF_FORBIDDEN: true,
+  VF_UPSTREAM_NOT_GRANTED: true,
+  VF_NOT_FOUND: true,
+  VF_VERSION_CONFLICT: true,
+  VF_CONFLICT: true,
+  VF_IN_USE: true,
+  VF_LAST_OWNER: true,
+  VF_INVITE_EXPIRED: true,
+  VF_PAYLOAD_TOO_LARGE: true,
+  VF_RULE_INVALID: true,
+  VF_DRAFT_NOT_VALIDATED: true,
+  VF_RATE_LIMITED: true,
+  VF_INTERNAL: true,
+  VF_GATEWAY_UNAVAILABLE: true,
+  VF_DEPENDENCY_UNAVAILABLE: true,
+  VF_POLICY_BLOCKED: true,
+  VF_APPROVAL_PENDING: true,
+  VF_BUDGET_EXCEEDED: true,
+  VF_LOOP_DETECTED: true,
+  VF_TOOL_HELD: true,
+  VF_APPROVAL_REJECTED: true,
+  VF_CALL_LIMIT_REACHED: true,
+  VF_TOOL_DISABLED: true,
+} as const satisfies Record<ApiErrorCode, true>;
+
+function isApiErrorCode(raw: string): raw is ApiErrorCode {
+  return Object.hasOwn(API_ERROR_CODE_MAP, raw);
+}
 
 export function parseApiErrorCode(raw: unknown): ApiErrorCode | "UNKNOWN_ERROR" {
   if (typeof raw !== "string") {
     return "UNKNOWN_ERROR";
   }
-  for (const known of API_ERROR_CODES) {
-    if (known === raw) {
-      return known;
-    }
-  }
-  return "UNKNOWN_ERROR";
+  return isApiErrorCode(raw) ? raw : "UNKNOWN_ERROR";
 }
 
 export interface ApiErrorInit {

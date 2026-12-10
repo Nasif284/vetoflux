@@ -5,23 +5,11 @@ import type {
   SessionResponse,
   UnauthenticatedReason,
 } from "../interfaces/auth.interfaces.ts";
+import { toSessionData } from "../services/auth.service.ts";
 import type { SessionStore } from "./session-store.ts";
 import type { SignOutBroadcast } from "./sign-out-broadcast.ts";
 
 const REFRESH_LOCK_NAME = "vetoflux-refresh";
-
-export function toSessionData(response: SessionResponse): SessionData {
-  return {
-    accessToken: response.access_token,
-    expiresIn: response.expires_in,
-    user: {
-      id: response.user.id,
-      email: response.user.email,
-      displayName: response.user.display_name,
-      emailVerifiedAt: response.user.email_verified_at,
-    },
-  };
-}
 
 export interface RefreshCoordinatorOptions {
   readonly httpClient: HttpClient;

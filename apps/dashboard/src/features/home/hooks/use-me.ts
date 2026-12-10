@@ -7,6 +7,6 @@ export function useMe() {
 
   return useQuery({
     queryKey: homeQueryKeys.me,
-    queryFn: () => homeService.fetchMe(),
+    queryFn: ({ signal }) => homeService.fetchMe(signal),
   });
 }

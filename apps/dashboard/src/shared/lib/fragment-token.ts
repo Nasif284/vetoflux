@@ -9,7 +9,7 @@ export function consumeFragmentToken(routerHash: string): string | null {
   if (typeof window !== "undefined" && window.location.hash.length > 0) {
     // Security: remove #token= before anything renders so it never lingers in the address bar.
     window.history.replaceState(
-      null,
+      window.history.state,
       "",
       `${window.location.pathname}${window.location.search}`,
     );

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
-import { BootFailedPage, useSession } from "../features/auth/index.ts";
+import { BootFailed, useSession } from "../features/auth/index.ts";
 import { cleanReturnPath } from "../shared/lib/return-path.ts";
 import { Spinner } from "../shared/ui/spinner.tsx";
 import { ROUTES } from "./routes.ts";
@@ -25,7 +25,7 @@ export function RequireAuth() {
 
   if (state.status === "boot-failed") {
     return (
-      <BootFailedPage
+      <BootFailed
         onRetry={() => {
           void boot();
         }}

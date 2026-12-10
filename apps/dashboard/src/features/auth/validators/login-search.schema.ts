@@ -1,13 +1,8 @@
 import { z } from "zod";
 import { cleanReturnPath } from "../../../shared/lib/return-path.ts";
-import type { OAuthLoginErrorCode } from "../messages/auth.messages.ts";
+import { OAUTH_LOGIN_ERROR_CODES, type OAuthLoginErrorCode } from "../messages/auth.messages.ts";
 
-const oauthErrorSchema = z.enum([
-  "VF_OAUTH_STATE_INVALID",
-  "VF_OAUTH_EMAIL_UNVERIFIED",
-  "VF_DEPENDENCY_UNAVAILABLE",
-  "VF_UNAUTHENTICATED",
-]);
+const oauthErrorSchema = z.enum(OAUTH_LOGIN_ERROR_CODES);
 
 export interface LoginSearch {
   readonly returnTo: string;

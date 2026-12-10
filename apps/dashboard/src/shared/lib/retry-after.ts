@@ -1,10 +1,10 @@
 /**
- * Formats a Retry-After duration in seconds as a whole-minute wait message, rounded up.
+ * Converts a Retry-After header value in seconds into whole minutes, rounded up.
+ * Returns null when no positive wait duration was provided.
  */
-export function formatRetryAfterMinutes(seconds: number | null): string {
+export function retryAfterMinutes(seconds: number | null): number | null {
   if (seconds === null || seconds <= 0) {
-    return "Try again in 1 minute.";
+    return null;
   }
-  const minutes = Math.max(1, Math.ceil(seconds / 60));
-  return minutes === 1 ? "Try again in 1 minute." : `Try again in ${String(minutes)} minutes.`;
+  return Math.max(1, Math.ceil(seconds / 60));
 }

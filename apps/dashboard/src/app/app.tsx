@@ -12,8 +12,10 @@ export interface AppProps {
   readonly queryClient?: QueryClient;
 }
 
-export function App({ initialEntries, apiBaseUrl, queryClient }: AppProps) {
-  const resolvedBaseUrl = apiBaseUrl !== undefined ? apiBaseUrl : import.meta.env.VITE_API_BASE_URL;
+export function App(props: AppProps) {
+  const { initialEntries, queryClient } = props;
+  const resolvedBaseUrl =
+    "apiBaseUrl" in props ? props.apiBaseUrl : import.meta.env.VITE_API_BASE_URL;
   const checked = parseApiBaseUrl(resolvedBaseUrl);
 
   if (!checked.ok) {

@@ -58,6 +58,7 @@ interface NextFailure {
   readonly code: ErrorCode;
   readonly requestId: string;
   readonly retryAfterSeconds?: number;
+  readonly details?: readonly ErrorDetail[];
 }
 
 function sleep(ms: number): Promise<void> {
@@ -122,10 +123,6 @@ export class FakeApiServer {
     return this.#inbox;
   }
 
-  get hasRefreshCookie(): boolean {
-    return this.#cookieRefreshToken !== null;
-  }
-
   requestCount(method: string, path: string): number {
     return this.#requests.filter((req) => req.method === method && req.path === path).length;
   }
@@ -147,11 +144,15 @@ export class FakeApiServer {
     code: ErrorCode,
     requestId = "req-fake-error",
     retryAfterSeconds?: number,
+    details?: readonly ErrorDetail[],
   ): void {
-    this.#nextFailure =
-      retryAfterSeconds !== undefined
-        ? { status, code, requestId, retryAfterSeconds }
-        : { status, code, requestId };
+    this.#nextFailure = {
+      status,
+      code,
+      requestId,
+      ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+      ...(details !== undefined ? { details } : {}),
+    };
   }
 
   seedUser(options: SeedUserOptions): FakeUserRecord {
@@ -198,6 +199,7 @@ export class FakeApiServer {
     const method = (init.method ?? "GET").toUpperCase();
     const contentType = readHeader(init.headers, "Content-Type");
     const authorization = readHeader(init.headers, "Authorization");
+    const sentCookieRefreshToken = this.#cookieRefreshToken;
 
     this.#requests.push({
       method,
@@ -220,7 +222,7 @@ export class FakeApiServer {
         failure.status,
         failure.code,
         failure.requestId,
-        [],
+        failure.details ?? [],
         failure.retryAfterSeconds,
       );
     }
@@ -241,10 +243,10 @@ export class FakeApiServer {
       return this.#handleLogin(init.body);
     }
     if (method === "POST" && url.pathname === "/api/v1/auth/refresh") {
-      return this.#handleRefresh(init);
+      return this.#handleRefresh(init, sentCookieRefreshToken);
     }
     if (method === "POST" && url.pathname === "/api/v1/auth/logout") {
-      return this.#handleLogout(init);
+      return this.#handleLogout(init, sentCookieRefreshToken);
     }
     if (method === "GET" && url.pathname === "/api/v1/me") {
       return this.#handleMe(authorization);
@@ -371,16 +373,15 @@ export class FakeApiServer {
     return this.#json(200, session);
   }
 
-  #handleRefresh(init: RequestInit): Response {
+  #handleRefresh(init: RequestInit, presentedToken: string | null): Response {
     if (init.body !== undefined && init.body !== null) {
       return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
     }
 
-    if (init.credentials !== "include" || this.#cookieRefreshToken === null) {
+    if (init.credentials !== "include" || presentedToken === null) {
       return this.#errorJson(401, "VF_UNAUTHENTICATED", `req_${this.#nextSeq()}`);
     }
 
-    const presentedToken = this.#cookieRefreshToken;
     if (this.#usedRefreshTokens.has(presentedToken)) {
       this.#activeSession = null;
       this.#cookieRefreshToken = null;
@@ -404,16 +405,16 @@ export class FakeApiServer {
     return this.#json(200, session);
   }
 
-  #handleLogout(init: RequestInit): Response {
+  #handleLogout(init: RequestInit, presentedToken: string | null): Response {
     if (init.body !== undefined && init.body !== null) {
       return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
     }
 
-    if (init.credentials !== "include" || this.#cookieRefreshToken === null) {
+    if (init.credentials !== "include" || presentedToken === null) {
       return this.#errorJson(401, "VF_UNAUTHENTICATED", `req_${this.#nextSeq()}`);
     }
 
-    this.#usedRefreshTokens.add(this.#cookieRefreshToken);
+    this.#usedRefreshTokens.add(presentedToken);
     this.#cookieRefreshToken = null;
     this.#activeSession = null;
 

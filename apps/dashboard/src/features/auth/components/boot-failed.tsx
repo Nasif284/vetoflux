@@ -1,13 +1,13 @@
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
+import { BOOT_FAILED_BANNER } from "../messages/auth.messages.ts";
 
-export interface BootFailedPageProps {
+export interface BootFailedProps {
   readonly onRetry: () => void;
-  readonly retrying?: boolean;
 }
 
-export function BootFailedPage({ onRetry, retrying = false }: BootFailedPageProps) {
+export function BootFailed({ onRetry }: BootFailedProps) {
   return (
     <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
       <header className="flex w-full items-center">
@@ -16,11 +16,11 @@ export function BootFailedPage({ onRetry, retrying = false }: BootFailedPageProp
       <main className="flex flex-1 items-center justify-center py-32">
         <div className="w-full max-w-[380px]">
           <Banner
-            tone="blocked"
-            title="Can't reach Vetoflux"
-            message="Check your connection, then try again."
+            tone={BOOT_FAILED_BANNER.tone}
+            title={BOOT_FAILED_BANNER.title}
+            message={BOOT_FAILED_BANNER.message}
             action={
-              <Button variant="ghost" size="sm" onClick={onRetry} loading={retrying}>
+              <Button variant="ghost" size="sm" onClick={onRetry}>
                 Retry
               </Button>
             }

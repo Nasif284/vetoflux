@@ -1,10 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createHttpClient } from "../../src/shared/api-client/http-client.ts";
+import { createSessionRuntime } from "../../src/features/auth/session/session-runtime.ts";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
 import { FakeBroadcastChannelHub } from "../fakes/fake-broadcast-channel.ts";
 import { FakeWebLocks } from "../fakes/fake-web-locks.ts";
-import { renderApp } from "../support/render-app.tsx";
+import { createTestQueryClient, renderApp } from "../support/render-app.tsx";
 
 describe("session lifecycle", () => {
   let server: FakeApiServer;
@@ -63,10 +63,13 @@ describe("session lifecycle", () => {
     const user = server.seedUser({
       email: "arjun@acmepay.in",
       display_name: "Arjun Menon",
+      password: "correct-horse-battery-staple",
     });
-    server.seedSession(user);
 
-    renderApp({ initialEntries: ["/app"] });
+    const app = renderApp({ initialEntries: ["/login"] });
+    await app.user.type(screen.getByLabelText(/work email/i), user.email);
+    await app.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
+    await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
     expect(storageSetSpy).not.toHaveBeenCalled();
@@ -83,12 +86,11 @@ describe("session lifecycle", () => {
     server.seedSession(user);
 
     const tab1 = renderApp({ initialEntries: ["/app"] });
-    const tab2 = renderApp({ initialEntries: ["/app"] });
+    renderApp({ initialEntries: ["/app"] });
 
     await waitFor(() => {
-      expect(tab1.getAllByRole("heading", { name: /hi, arjun menon/i }).length).toBeGreaterThanOrEqual(2);
+      expect(tab1.getAllByRole("heading", { name: /hi, arjun menon/i })).toHaveLength(2);
     });
-    expect(tab2.container).toBeInTheDocument();
     expect(locks.requestCount).toBe(2);
     expect(server.requestCount("POST", "/api/v1/auth/refresh")).toBe(2);
     expect(screen.queryByText(/your session ended/i)).not.toBeInTheDocument();
@@ -99,45 +101,28 @@ describe("session lifecycle", () => {
       email: "arjun@acmepay.in",
       display_name: "Arjun Menon",
     });
-    let currentToken = server.seedSession(user).accessToken;
+    server.seedSession(user);
+
+    const runtime = createSessionRuntime({
+      apiBaseUrl: "http://localhost:3000",
+      queryClient: createTestQueryClient(),
+    });
+    await runtime.boot();
     server.expireActiveAccessToken();
 
-    let refreshPromise: Promise<string | null> | null = null;
-    const client = createHttpClient({
-      baseUrl: "http://localhost:3000",
-      getAccessToken: () => currentToken,
-      onRefreshRequired: () => {
-        if (refreshPromise === null) {
-          refreshPromise = client
-            .request<{ access_token: string }>("/api/v1/auth/refresh", { method: "POST" })
-            .then((session) => {
-              currentToken = session.access_token;
-              return currentToken;
-            })
-            .finally(() => {
-              refreshPromise = null;
-            });
-        }
-        return refreshPromise;
-      },
-      onUnauthenticated: () => {
-        currentToken = "";
-      },
-    });
-
     const results = await Promise.all([
-      client.request<{ user: { email: string } }>("/api/v1/me"),
-      client.request<{ user: { email: string } }>("/api/v1/me"),
-      client.request<{ user: { email: string } }>("/api/v1/me"),
-      client.request<{ user: { email: string } }>("/api/v1/me"),
-      client.request<{ user: { email: string } }>("/api/v1/me"),
+      runtime.httpClient.request<{ user: { email: string } }>("/api/v1/me"),
+      runtime.httpClient.request<{ user: { email: string } }>("/api/v1/me"),
+      runtime.httpClient.request<{ user: { email: string } }>("/api/v1/me"),
+      runtime.httpClient.request<{ user: { email: string } }>("/api/v1/me"),
+      runtime.httpClient.request<{ user: { email: string } }>("/api/v1/me"),
     ]);
 
     expect(results).toHaveLength(5);
     for (const res of results) {
       expect(res.user.email).toBe("arjun@acmepay.in");
     }
-    expect(server.requestCount("POST", "/api/v1/auth/refresh")).toBe(1);
+    expect(server.requestCount("POST", "/api/v1/auth/refresh")).toBe(2);
     expect(server.requestCount("GET", "/api/v1/me")).toBe(10);
   });
 
@@ -316,5 +301,46 @@ describe("session lifecycle", () => {
       expect(screen.queryByRole("heading", { name: /hi, arjun menon/i })).not.toBeInTheDocument();
     });
     expect(app.queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it("hung boot refresh times out and shows 'Can't reach Vetoflux'", async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort(new DOMException("The operation timed out.", "TimeoutError"));
+      }, 20);
+      return controller.signal;
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const reason: unknown = init.signal?.reason;
+            reject(
+              reason instanceof Error ? reason : new DOMException("Timed out", "TimeoutError"),
+            );
+          });
+        }),
+    );
+
+    renderApp({ initialEntries: ["/app"] });
+
+    expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
+    expect(timeoutSpy).toHaveBeenCalledWith(15_000);
+    timeoutSpy.mockRestore();
+  });
+
+  it("RequireGuest boots the session: a signed-in user opening /login lands on /app", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+
+    renderApp({ initialEntries: ["/login"] });
+
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
   });
 });

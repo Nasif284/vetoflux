@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { SessionState } from "../interfaces/auth.interfaces.ts";
 import { useSessionRuntime } from "../session/session-context.tsx";
 
@@ -9,13 +9,16 @@ export interface UseSessionResult {
 
 export function useSession(): UseSessionResult {
   const runtime = useSessionRuntime();
-  const state = useSyncExternalStore(
-    (listener) => runtime.store.subscribe(listener),
-    () => runtime.store.getState(),
+  const subscribe = useCallback(
+    (listener: () => void) => runtime.store.subscribe(listener),
+    [runtime],
   );
+  const getSnapshot = useCallback(() => runtime.store.getState(), [runtime]);
+  const boot = useCallback(() => runtime.boot(), [runtime]);
+  const state = useSyncExternalStore(subscribe, getSnapshot);
 
   return {
     state,
-    boot: () => runtime.boot(),
+    boot,
   };
 }

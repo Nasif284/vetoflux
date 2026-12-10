@@ -25,6 +25,7 @@ export interface HttpClient {
 }
 
 const AUTH_PATH_PREFIX = "/api/v1/auth/";
+const REQUEST_TIMEOUT_MS = 15_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -128,9 +129,11 @@ function buildRequestInit(
   if (encodedBody !== undefined) {
     init.body = encodedBody;
   }
-  if (options.signal !== undefined) {
-    init.signal = options.signal;
-  }
+  const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  init.signal =
+    options.signal !== undefined
+      ? AbortSignal.any([options.signal, timeoutSignal])
+      : timeoutSignal;
 
   return init;
 }

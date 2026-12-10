@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useSignIn } from "../hooks/use-sign-in.ts";
-import { mapSignInError } from "../messages/auth.messages.ts";
+import { mapSignInError, type DisplayError } from "../messages/auth.messages.ts";
 import { signInSchema, type SignInFormValues } from "../validators/sign-in.schema.ts";
 
 export interface SignInFormProps {
@@ -16,29 +17,48 @@ export function SignInForm({ onSignedIn }: SignInFormProps) {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
     defaultValues: { email: "", password: "" },
   });
 
-  const signInMutation = useSignIn(onSignedIn);
+  const [formError, setFormError] = useState<DisplayError | null>(null);
+
+  const signInMutation = useSignIn(onSignedIn, (error) => {
+    const mapped = mapSignInError(error);
+    if (mapped.fieldErrors?.email !== undefined) {
+      setError("email", { message: mapped.fieldErrors.email });
+    }
+    if (mapped.fieldErrors?.password !== undefined) {
+      setError("password", { message: mapped.fieldErrors.password });
+    }
+    if (mapped.bannerError !== undefined) {
+      setFormError(mapped.bannerError);
+    }
+  });
   const emailField = register("email");
   const passwordField = register("password");
-  const formError = signInMutation.isError ? mapSignInError(signInMutation.error) : null;
 
   return (
     <form
       noValidate
       onSubmit={(event) => {
         void handleSubmit((values) => {
+          setFormError(null);
           signInMutation.mutate(values);
         })(event);
       }}
       className="flex flex-col gap-16"
     >
       {formError !== null ? (
-        <Banner tone="blocked" title={formError.title} message={formError.message} role="alert" />
+        <Banner
+          tone={formError.tone}
+          title={formError.title}
+          message={formError.message}
+          role="alert"
+        />
       ) : null}
 
       <TextField

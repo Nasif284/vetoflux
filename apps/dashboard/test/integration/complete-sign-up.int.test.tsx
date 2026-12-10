@@ -34,7 +34,7 @@ describe("P33 Create your account", () => {
     await app.user.type(screen.getByLabelText(/confirm password/i), "short-pass");
     await app.user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByText(/at least 12 characters/i)).toBeInTheDocument();
+    expect(await screen.findByText(/use at least 12 characters\./i)).toBeInTheDocument();
     expect(server.requests).toHaveLength(0);
   });
 
