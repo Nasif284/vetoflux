@@ -19,6 +19,10 @@ export interface WorkspaceRepository {
    */
   lockById(id: WorkspaceId): Promise<Workspace | null>;
 
-  /** How many workspaces this user has created (for the per-user cap, spec Q11). */
+  /**
+   * How many workspaces this user has created, including ones they have since left (for the
+   * per-user cap, spec Q11). Holds a per-user lock until the transaction ends, so two parallel
+   * creates by one user count one after the other.
+   */
   countCreatedBy(userId: UserId): Promise<number>;
 }
