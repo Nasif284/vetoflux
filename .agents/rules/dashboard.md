@@ -57,6 +57,18 @@ Never change: specs, `docs/architecture/`, `docs/plan/`, `.agents/`, `CLAUDE.md`
 - Nothing secret in a `VITE_*` variable or in the repo.
 - `fetch` only in `src/shared/api-client/http-client.ts`.
 
+## Designs (Figma)
+
+Read designs with the Figma MCP tools; never edit Figma. Build a page only from the frames in
+the task file's Design map marked "aligned", using the Library's tokens and components. If a
+frame and the spec disagree, or a needed state has no frame, stop and ask.
+
+## Clean code
+
+Follow conventions §8: features use their own `model.ts` types (API types stay in `api.ts`),
+`interface <Name>Props` for every component, discriminated unions for states, route paths only
+in `app/routes.ts`, small files, no `any` or casts.
+
 ## Tests
 
 Flow tests only, in `apps/dashboard/test/integration/*.int.test.{ts,tsx}`. No unit tests, no
