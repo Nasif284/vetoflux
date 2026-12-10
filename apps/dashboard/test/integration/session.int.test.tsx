@@ -1,0 +1,234 @@
+import { screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHttpClient } from "../../src/shared/api-client/http-client.ts";
+import { FakeApiServer } from "../fakes/fake-api-server.ts";
+import { FakeBroadcastChannelHub } from "../fakes/fake-broadcast-channel.ts";
+import { FakeWebLocks } from "../fakes/fake-web-locks.ts";
+import { renderApp } from "../support/render-app.tsx";
+
+describe("session lifecycle", () => {
+  let server: FakeApiServer;
+  let locks: FakeWebLocks;
+  let channelHub: FakeBroadcastChannelHub;
+
+  beforeEach(() => {
+    server = new FakeApiServer({ delayMs: 10 });
+    locks = new FakeWebLocks();
+    channelHub = new FakeBroadcastChannelHub();
+
+    vi.stubGlobal("fetch", server.fetch);
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: locks,
+    });
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        readonly #inner: ReturnType<FakeBroadcastChannelHub["createChannel"]>;
+        constructor(name: string) {
+          this.#inner = channelHub.createChannel(name);
+        }
+        get name() {
+          return this.#inner.name;
+        }
+        get onmessage() {
+          return this.#inner.onmessage;
+        }
+        set onmessage(handler) {
+          this.#inner.onmessage = handler;
+        }
+        postMessage(data: unknown) {
+          this.#inner.postMessage(data);
+        }
+        addEventListener(type: string, listener: (event: MessageEvent<unknown>) => void) {
+          this.#inner.addEventListener(type, listener);
+        }
+        removeEventListener(type: string, listener: (event: MessageEvent<unknown>) => void) {
+          this.#inner.removeEventListener(type, listener);
+        }
+        close() {
+          this.#inner.close();
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the access token out of localStorage, sessionStorage and document.cookie after sign-in", async () => {
+    const storageSetSpy = vi.spyOn(Storage.prototype, "setItem");
+    const cookieSetSpy = vi.spyOn(Document.prototype, "cookie", "set");
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+
+    renderApp({ initialEntries: ["/"] });
+
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(storageSetSpy).not.toHaveBeenCalled();
+    expect(cookieSetSpy).not.toHaveBeenCalled();
+    storageSetSpy.mockRestore();
+    cookieSetSpy.mockRestore();
+  });
+
+  it("two tabs that load at the same time both stay signed in (one refresh at a time across tabs)", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+
+    const tab1 = renderApp({ initialEntries: ["/"] });
+    const tab2 = renderApp({ initialEntries: ["/"] });
+
+    await waitFor(() => {
+      expect(tab1.getAllByRole("heading", { name: /hi, arjun menon/i }).length).toBeGreaterThanOrEqual(2);
+    });
+    expect(tab2.container).toBeInTheDocument();
+    expect(locks.requestCount).toBe(2);
+    expect(server.requestCount("POST", "/api/v1/auth/refresh")).toBe(2);
+    expect(screen.queryByText(/your session ended/i)).not.toBeInTheDocument();
+  });
+
+  it("many requests that get VF_TOKEN_EXPIRED at once cause exactly one refresh, then each retries once", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    let currentToken = server.seedSession(user).accessToken;
+    server.expireActiveAccessToken();
+
+    let refreshPromise: Promise<string | null> | null = null;
+    const client = createHttpClient({
+      baseUrl: "http://localhost:3000",
+      getAccessToken: () => currentToken,
+      onRefreshRequired: () => {
+        if (refreshPromise === null) {
+          refreshPromise = client
+            .request<{ access_token: string }>("/api/v1/auth/refresh", { method: "POST" })
+            .then((session) => {
+              currentToken = session.access_token;
+              return currentToken;
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
+        }
+        return refreshPromise;
+      },
+      onUnauthenticated: () => {
+        currentToken = "";
+      },
+    });
+
+    const results = await Promise.all([
+      client.request<{ user: { email: string } }>("/api/v1/me"),
+      client.request<{ user: { email: string } }>("/api/v1/me"),
+      client.request<{ user: { email: string } }>("/api/v1/me"),
+      client.request<{ user: { email: string } }>("/api/v1/me"),
+      client.request<{ user: { email: string } }>("/api/v1/me"),
+    ]);
+
+    expect(results).toHaveLength(5);
+    for (const res of results) {
+      expect(res.user.email).toBe("arjun@acmepay.in");
+    }
+    expect(server.requestCount("POST", "/api/v1/auth/refresh")).toBe(1);
+    expect(server.requestCount("GET", "/api/v1/me")).toBe(10);
+  });
+
+  it("VF_REFRESH_REUSED during a refresh signs out and shows 'Your session ended'", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+    server.failNextWith(401, "VF_REFRESH_REUSED", "req_reused_1");
+
+    renderApp({ initialEntries: ["/"] });
+
+    expect(await screen.findByText(/your session ended/i)).toBeInTheDocument();
+    expect(screen.getByText(/please sign in again/i)).toBeInTheDocument();
+  });
+
+  it("signing out in one tab signs out the other tab", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+
+    const tab1 = renderApp({ initialEntries: ["/"] });
+    renderApp({ initialEntries: ["/"] });
+
+    let signOutButtons: HTMLElement[] = [];
+    await waitFor(() => {
+      signOutButtons = screen.getAllByRole("button", { name: /sign out/i });
+      expect(signOutButtons).toHaveLength(2);
+    });
+    const firstSignOut = signOutButtons[0];
+    if (firstSignOut === undefined) {
+      throw new Error("Expected first Sign out button");
+    }
+
+    await tab1.user.click(firstSignOut);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("heading", { name: /sign in/i })).toHaveLength(2);
+    });
+  });
+
+  it("loading with no session cookie goes to /login and keeps return_to", async () => {
+    renderApp({ initialEntries: ["/?view=overview"] });
+
+    expect(await screen.findByRole("heading", { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByText("/?view=overview")).toBeInTheDocument();
+  });
+
+  it("loading with a valid cookie restores the session and shows the home page", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [
+        { id: "ws_1", slug: "acme-pay", name: "Acme Pay", role: "owner" },
+        { id: "ws_2", slug: "acme-staging", name: "Acme Pay · staging", role: "viewer" },
+      ],
+    });
+    server.seedSession(user);
+
+    renderApp({ initialEntries: ["/"] });
+
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(screen.getByText("arjun@acmepay.in")).toBeInTheDocument();
+    expect(await screen.findByText("Acme Pay")).toBeInTheDocument();
+    expect(screen.getByText("owner")).toBeInTheDocument();
+    expect(screen.getByText("Acme Pay · staging")).toBeInTheDocument();
+    expect(screen.getByText("viewer")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument();
+  });
+
+  it("an unreachable API at load shows Retry, not the sign-in page", async () => {
+    server.setUnreachable(true);
+
+    const app = renderApp({ initialEntries: ["/"] });
+
+    expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /sign in/i })).not.toBeInTheDocument();
+
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+    server.setUnreachable(false);
+
+    await app.user.click(screen.getByRole("button", { name: /retry/i }));
+
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(await screen.findByText(/you have no workspaces yet/i)).toBeInTheDocument();
+  });
+});

@@ -22,7 +22,7 @@ export function App({ initialEntries, apiBaseUrl, queryClient }: AppProps) {
 
   return (
     <ErrorBoundary>
-      <Providers queryClient={queryClient}>
+      <Providers apiBaseUrl={checked.origin} queryClient={queryClient}>
         {initialEntries !== undefined ? (
           <MemoryRouter initialEntries={initialEntries}>
             <AppRouter />
