@@ -1,4 +1,16 @@
 import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from "@nestjs/swagger";
+import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
+import {
   Controller,
   Delete,
   Get,
@@ -27,8 +39,8 @@ import { parseInviteId } from "../ids/invite-id.ts";
 import { decodeCursor } from "../pagination/cursor.ts";
 import { toCreatedInviteResponse, toInvitePageResponse } from "../presenters/invite.presenter.ts";
 import { CreateInviteRequest } from "../schemas/create-invite.request.ts";
-import type { InvitePageResponse } from "../schemas/invite-page.response.ts";
-import type { InviteResponse } from "../schemas/invite.response.ts";
+import { type InvitePageResponse, InvitePageResponseDoc } from "../schemas/invite-page.response.ts";
+import { type InviteResponse, InviteResponseDoc } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
 
 // Structural type, so the controller does not depend on Fastify directly. `ip` already honours
@@ -39,6 +51,13 @@ interface ClientRequest {
 
 // No route here is @Public(). Only owners and admins may see or send invites, so every route
 // needs `manage_members`, listing included.
+@ApiTags("invites")
+@ApiBearerAuth()
+@ApiParam({
+  name: "ws",
+  schema: { type: "string", pattern: "^ws_[0-9a-f-]{36}$" },
+  description: "Workspace id.",
+})
 @Controller("workspaces/:ws/invites")
 @RequireWorkspaceAction("manage_members")
 export class InvitesController {
@@ -57,6 +76,15 @@ export class InvitesController {
   }
 
   @Get()
+  @ApiQuery({ type: ListInvitesRequest })
+  @ApiOkResponse({ type: InvitePageResponseDoc })
+  @ApiErrors(
+    "VF_UNAUTHENTICATED",
+    "VF_TOKEN_EXPIRED",
+    "VF_NOT_FOUND",
+    "VF_FORBIDDEN",
+    "VF_VALIDATION_FAILED",
+  )
   async list(
     @ValidQuery(ListInvitesRequest) query: ListInvitesRequest,
     @CurrentWorkspace() workspaceId: string,
@@ -75,6 +103,23 @@ export class InvitesController {
   // mailbox, through the email outbox.
   @Post()
   @HttpCode(201)
+  @ApiBody({ type: CreateInviteRequest })
+  @ApiHeader({
+    name: "Idempotency-Key",
+    required: false,
+    description: "1–255 printable ASCII characters; a repeat returns the first answer.",
+  })
+  @ApiCreatedResponse({ type: InviteResponseDoc, description: "The invite email is queued." })
+  @ApiErrors(
+    "VF_UNAUTHENTICATED",
+    "VF_TOKEN_EXPIRED",
+    "VF_NOT_FOUND",
+    "VF_FORBIDDEN",
+    "VF_VALIDATION_FAILED",
+    "VF_PAYLOAD_TOO_LARGE",
+    "VF_CONFLICT",
+    "VF_RATE_LIMITED",
+  )
   async create(
     @ValidBody(CreateInviteRequest) body: CreateInviteRequest,
     @Headers("idempotency-key") rawIdempotencyKey: unknown,
@@ -97,6 +142,15 @@ export class InvitesController {
 
   @Delete(":invite_id")
   @HttpCode(204)
+  @ApiParam({ name: "invite_id", schema: { type: "string", pattern: "^inv_[0-9a-f-]{36}$" } })
+  @ApiNoContentResponse()
+  @ApiErrors(
+    "VF_UNAUTHENTICATED",
+    "VF_TOKEN_EXPIRED",
+    "VF_NOT_FOUND",
+    "VF_FORBIDDEN",
+    "VF_CONFLICT",
+  )
   async cancel(
     @Param("invite_id") rawInviteId: string,
     @CurrentWorkspace() workspaceId: string,

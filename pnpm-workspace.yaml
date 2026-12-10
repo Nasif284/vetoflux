@@ -13,6 +13,9 @@ allowBuilds:
   # first use.
   "@prisma/engines": false
   prisma: false
+  # Through @nestjs/swagger → swagger-ui-dist (spec s4-openapi §6). Its install script only sends
+  # download analytics to scarf.sh; we never serve Swagger UI, so nothing needs it.
+  "@scarf/scarf": false
 
 # Supply-chain guards (review finding #26, semgrep):
 # Wait 2 days (in minutes) before installing a newly published version; most malicious

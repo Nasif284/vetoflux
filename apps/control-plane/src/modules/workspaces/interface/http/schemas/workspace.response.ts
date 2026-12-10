@@ -1,3 +1,10 @@
+import { ApiProperty, ApiSchema } from "@nestjs/swagger";
+import {
+  AUDIT_RETENTION_CLASSES,
+  FAIL_MODES,
+  WORKSPACE_STATUSES,
+} from "../../../domain/entities/workspace.entity.ts";
+import { ROLES } from "../../../domain/value-objects/role.value-object.ts";
 // A workspace with the caller's role in it (spec §3.7, Q25).
 export interface WorkspaceResponse {
   // `ws_` + the dashed lowercase UUID.
@@ -17,4 +24,50 @@ export interface WorkspaceResponse {
   created_at: string;
   version: number;
   my_role: string;
+}
+
+// The OpenAPI description of the shape above; `implements` keeps the two in step.
+@ApiSchema({ name: "WorkspaceResponse" })
+export class WorkspaceResponseDoc implements WorkspaceResponse {
+  @ApiProperty({ type: String, pattern: "^ws_[0-9a-f-]{36}$" })
+  id!: string;
+
+  @ApiProperty({ type: String })
+  slug!: string;
+
+  @ApiProperty({ type: String })
+  name!: string;
+
+  @ApiProperty({ type: String, enum: WORKSPACE_STATUSES })
+  status!: string;
+
+  @ApiProperty({ type: String, description: "IANA time zone, for example `Asia/Kolkata`." })
+  time_zone!: string;
+
+  @ApiProperty({ type: String, enum: FAIL_MODES })
+  fail_mode_write_tools!: string;
+
+  @ApiProperty({ type: String, enum: FAIL_MODES })
+  fail_mode_read_tools!: string;
+
+  @ApiProperty({ type: String, enum: AUDIT_RETENTION_CLASSES })
+  audit_retention_class!: string;
+
+  @ApiProperty({ type: String, nullable: true, pattern: "^[0-9]+$" })
+  daily_budget_micros!: string | null;
+
+  @ApiProperty({ type: Boolean })
+  restore_llm_replies!: boolean;
+
+  @ApiProperty({ type: "integer" })
+  config_version!: number;
+
+  @ApiProperty({ type: String, format: "date-time" })
+  created_at!: string;
+
+  @ApiProperty({ type: "integer", minimum: 1 })
+  version!: number;
+
+  @ApiProperty({ type: String, enum: ROLES })
+  my_role!: string;
 }
