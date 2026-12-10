@@ -37,3 +37,22 @@ export function getSignInErrorCopy(
         : { title: "Something went wrong. Try again." };
   }
 }
+
+export function getSignUpErrorCopy(
+  code: string,
+  retryAfterSeconds: number | null,
+  requestId: string | null,
+): DisplayError {
+  switch (code) {
+    case "VF_RATE_LIMITED":
+      return {
+        title: `Too many attempts. ${formatRetryAfterMinutes(retryAfterSeconds)}`,
+      };
+    case "VF_VALIDATION_FAILED":
+      return { title: "Check the highlighted fields and try again." };
+    default:
+      return requestId !== null
+        ? { title: "Something went wrong. Try again.", message: `Request ID: ${requestId}` }
+        : { title: "Something went wrong. Try again." };
+  }
+}

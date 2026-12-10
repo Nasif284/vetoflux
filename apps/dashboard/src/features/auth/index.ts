@@ -5,4 +5,5 @@ export { useSession } from "./hooks/use-session.ts";
 export { useSignOut } from "./hooks/use-sign-out.ts";
 export type { SessionData, SessionState, SignedInUser, UnauthenticatedReason } from "./model.ts";
 export { SignInPage } from "./pages/sign-in-page.tsx";
+export { SignUpPage } from "./pages/sign-up-page.tsx";
 export { SessionProvider } from "./session/session-context.tsx";
