@@ -17,6 +17,8 @@ export async function bootSession(
   try {
     await coordinator.refresh();
   } catch {
-    store.setBootFailed();
+    if (store.getState().status === "booting") {
+      store.setBootFailed();
+    }
   }
 }

@@ -188,6 +188,10 @@ export class FakeApiServer {
     }
   }
 
+  clearRefreshCookie(): void {
+    this.#cookieRefreshToken = null;
+  }
+
   readonly fetch = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const url = new URL(rawUrl);

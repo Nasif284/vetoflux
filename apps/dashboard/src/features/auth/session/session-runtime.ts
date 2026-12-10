@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../../shared/api-client/api-error.ts";
 import { createHttpClient, type HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { UnauthenticatedReason } from "../interfaces/auth.interfaces.ts";
 import { bootSession } from "./boot-session.ts";
 import { createRefreshCoordinator, type RefreshCoordinator } from "./refresh-coordinator.ts";
 import { createSessionStore, type SessionStore } from "./session-store.ts";
@@ -12,6 +13,7 @@ export interface SessionRuntime {
   readonly httpClient: HttpClient;
   readonly coordinator: RefreshCoordinator;
   boot(): Promise<void>;
+  endSession(reason: UnauthenticatedReason): void;
   signOut(): Promise<void>;
   connect(): () => void;
 }
@@ -26,11 +28,22 @@ export interface CreateSessionRuntimeOptions {
  * and HTTP client for a single browser tab instance.
  */
 export function createSessionRuntime(options: CreateSessionRuntimeOptions): SessionRuntime {
-  const store = createSessionStore();
+  let sessionCounter = 0;
+
+  const store = createSessionStore({
+    onUserChanged: () => {
+      options.queryClient.clear();
+    },
+  });
+
+  function endSession(reason: UnauthenticatedReason): void {
+    sessionCounter += 1;
+    options.queryClient.clear();
+    store.setUnauthenticated(reason);
+  }
 
   const broadcast: SignOutBroadcast = createSignOutBroadcast(() => {
-    options.queryClient.clear();
-    store.setUnauthenticated("signed-out");
+    endSession("signed-out");
   });
 
   const httpClient = createHttpClient({
@@ -45,8 +58,7 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
       }
     },
     onUnauthenticated: () => {
-      options.queryClient.clear();
-      store.setUnauthenticated("none");
+      endSession("none");
     },
   });
 
@@ -54,9 +66,8 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
     httpClient,
     store,
     broadcast,
-    onSessionEnded: () => {
-      options.queryClient.clear();
-    },
+    getSessionCounter: () => sessionCounter,
+    endSession,
   });
 
   return {
@@ -67,6 +78,7 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
     boot(): Promise<void> {
       return bootSession(store, coordinator);
     },
+    endSession,
     async signOut(): Promise<void> {
       try {
         await httpClient.request<undefined>("/api/v1/auth/logout", { method: "POST" });
@@ -75,8 +87,7 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
           throw error;
         }
       } finally {
-        options.queryClient.clear();
-        store.setUnauthenticated("signed-out");
+        endSession("signed-out");
         broadcast.broadcastSignOut();
       }
     },

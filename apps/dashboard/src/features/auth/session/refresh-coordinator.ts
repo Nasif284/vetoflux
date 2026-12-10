@@ -1,6 +1,10 @@
 import { ApiError } from "../../../shared/api-client/api-error.ts";
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
-import type { SessionData, SessionResponse } from "../interfaces/auth.interfaces.ts";
+import type {
+  SessionData,
+  SessionResponse,
+  UnauthenticatedReason,
+} from "../interfaces/auth.interfaces.ts";
 import type { SessionStore } from "./session-store.ts";
 import type { SignOutBroadcast } from "./sign-out-broadcast.ts";
 
@@ -23,7 +27,8 @@ export interface RefreshCoordinatorOptions {
   readonly httpClient: HttpClient;
   readonly store: SessionStore;
   readonly broadcast: SignOutBroadcast;
-  readonly onSessionEnded: () => void;
+  readonly getSessionCounter: () => number;
+  readonly endSession: (reason: UnauthenticatedReason) => void;
 }
 
 export interface RefreshCoordinator {
@@ -49,23 +54,29 @@ export function createRefreshCoordinator(
   let inFlight: Promise<SessionData | null> | null = null;
 
   async function executeRefresh(): Promise<SessionData | null> {
+    const sessionCounter = options.getSessionCounter();
     try {
       const response = await options.httpClient.request<SessionResponse>(
         "/api/v1/auth/refresh",
         { method: "POST" },
       );
+      if (options.getSessionCounter() !== sessionCounter) {
+        return null;
+      }
       const session = toSessionData(response);
       options.store.setAuthenticated(session);
       return session;
     } catch (error) {
+      if (options.getSessionCounter() !== sessionCounter) {
+        return null;
+      }
       if (error instanceof ApiError && error.status === 401) {
         if (error.code === "VF_REFRESH_REUSED") {
-          options.store.setUnauthenticated("session-ended");
-          options.onSessionEnded();
+          options.endSession("session-ended");
           options.broadcast.broadcastSignOut();
           return null;
         }
-        options.store.setUnauthenticated("none");
+        options.endSession("none");
         return null;
       }
       throw error;

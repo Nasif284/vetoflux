@@ -249,4 +249,72 @@ describe("session lifecycle", () => {
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
     expect(await screen.findByText(/you have no workspaces yet/i)).toBeInTheDocument();
   });
+
+  it("expired access token + refresh 401 lands on /login with an empty cache", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+
+    const app = renderApp({ initialEntries: ["/"] });
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(app.queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+
+    server.expireActiveAccessToken();
+    server.clearRefreshCookie();
+
+    await app.queryClient.refetchQueries();
+
+    expect(await screen.findByRole("heading", { name: /^welcome back$/i })).toBeInTheDocument();
+    expect(app.queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it("sign-out while a refresh is in flight stays signed out", async () => {
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+    });
+    server.seedSession(user);
+
+    const app = renderApp({ initialEntries: ["/"] });
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+
+    let releaseRefresh: () => void = () => {};
+    let resolveRefreshStarted: () => void = () => {};
+    const refreshStarted = new Promise<void>((resolve) => {
+      resolveRefreshStarted = resolve;
+    });
+
+    const baseFetch = server.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const response = await baseFetch(input, init);
+      if (url.endsWith("/api/v1/auth/refresh")) {
+        resolveRefreshStarted();
+        await new Promise<void>((resolve) => {
+          releaseRefresh = resolve;
+        });
+      }
+      return response;
+    });
+
+    server.expireActiveAccessToken();
+    const refetchPromise = app.queryClient.refetchQueries();
+
+    await refreshStarted;
+    await app.user.click(screen.getByRole("button", { name: /sign out/i }));
+
+    expect(await screen.findByRole("heading", { name: /^welcome back$/i })).toBeInTheDocument();
+
+    releaseRefresh();
+    await refetchPromise;
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /^welcome back$/i })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /hi, arjun menon/i })).not.toBeInTheDocument();
+    });
+    expect(app.queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
 });

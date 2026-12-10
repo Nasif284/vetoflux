@@ -16,11 +16,16 @@ export interface SessionStore {
   setBootFailed(): void;
 }
 
+export interface CreateSessionStoreOptions {
+  readonly onUserChanged?: () => void;
+}
+
 /**
  * In-memory session store. Access tokens never touch browser storage.
  */
-export function createSessionStore(): SessionStore {
+export function createSessionStore(options: CreateSessionStoreOptions = {}): SessionStore {
   let state: SessionState = { status: "unknown" };
+  let previousUserId: string | null = null;
   const listeners = new Set<SessionListener>();
 
   function emit(): void {
@@ -47,6 +52,10 @@ export function createSessionStore(): SessionStore {
       emit();
     },
     setAuthenticated(session: SessionData): void {
+      if (previousUserId !== null && previousUserId !== session.user.id) {
+        options.onUserChanged?.();
+      }
+      previousUserId = session.user.id;
       state = { status: "authenticated", session };
       emit();
     },
