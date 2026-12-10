@@ -9,8 +9,13 @@ Blocks Gate A of `docs/tasks/DASHBOARD_CURRENT.md` (worktree `../vetoflux-dashbo
 
 [HRZ] = touches a human-review zone · [DEP] = needs dependency approval first (approved)
 
-- [ ] 1. Add `@nestjs/swagger`; tests 2 (every route documented) and 3 (no docs route served)
-      failing [DEP][HRZ: package.json, lockfile]
+- [x] 1. Add `@nestjs/swagger`; tests 2 (every route documented) and 3 (no docs route served)
+      failing [DEP][HRZ: package.json, lockfile, pnpm-workspace.yaml]
+      (10 Dec 2026: test 2 failed on the missing builder, then passed with it: Swagger lists
+      every controller route on its own, so steps 2–3 add a test that each operation documents
+      its body, responses and errors. Test 3 passes from the start; it guards against anyone
+      serving the document later. `@scarf/scarf`'s install script, analytics only, is refused
+      in pnpm-workspace.yaml.)
 - [ ] 2. `@ApiProperty` and response docs: identity schemas and controllers [HRZ: identity]
 - [ ] 3. The same for workspaces and health
 - [ ] 4. Generator script, `openapi.json`, tests 1 (up to date) and 4 (real responses match)
