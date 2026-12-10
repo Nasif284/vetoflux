@@ -85,12 +85,14 @@ Wiring
       (Q22 = in; also `email_outbox` and `idempotency_keys`) (decided 10 Dec 2026: a retention
       module in the email worker; age rules repeated in s4_system's RLS policies; hourly, batches
       of 1,000; the email-delivery RLS test now pins an exact allowlist of s4_system's rights)
-- [ ] 44. /review, /ship-check, one PR (Q23)
+- [x] 44. /review, /ship-check, one PR (Q23): PR #10
       /review done 10 Dec 2026: no blocker/critical/high. Fixed: rows 1 (+8 for workspaces),
       2, 4, 6, 13 (commits 92f362d..6385089; new migrations 20261210000001 and 20261210000002
       [HRZ: migrations]). Waiting on your decision: rows 3 (names in invite emails), 5
       (`created_by` ON DELETE), 7 (`fail_mode_read_tools` default), 14 (IP in the ledger),
       19 (self-leave). Open as follow-ups: rows 8 (invites), 9–12, 15–18, 20–22 and the nits.
+      /ship-check 10 Dec 2026 also fixed: semgrep bidi characters in the composer (6ce576d) and
+      a nodemailer timeout stored as provider_unavailable, which made an SMTP test flaky (b4faa94).
 
 Notes for the next session:
 - Read the morning journal in docs/specs/ before starting.
