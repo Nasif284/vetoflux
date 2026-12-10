@@ -196,11 +196,20 @@ export default tseslint.config(
     },
   },
   {
-    // Dashboard design system: lock className to Figma tokens only (dashboard-design-system §5).
+    // Dashboard design system: lock className to Figma tokens only (dashboard-design-system §5),
+    // merged with security selectors so the flat config does not overwrite them.
     files: ["apps/dashboard/src/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: "dangerouslySetInnerHTML is forbidden (dashboard-conventions §5).",
+        },
+        {
+          selector: "MemberExpression[property.name='innerHTML']",
+          message: "innerHTML is forbidden (dashboard-conventions §5).",
+        },
         {
           selector: "JSXAttribute[name.name='style']",
           message: "Inline style props are forbidden (dashboard-design-system §5).",
