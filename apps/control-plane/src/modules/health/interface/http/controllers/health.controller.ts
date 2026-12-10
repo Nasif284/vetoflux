@@ -1,8 +1,15 @@
+import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
 import { type BeforeApplicationShutdown, Controller, Get, Inject, Res } from "@nestjs/common";
 import { DomainError } from "@vetoflux/errors";
+import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { CheckReadiness } from "../../../application/use-cases/check-readiness.use-case.ts";
-import type { LivenessResponse, ReadinessResponse } from "../schemas/readiness.response.ts";
+import {
+  type LivenessResponse,
+  LivenessResponseDoc,
+  type ReadinessResponse,
+  ReadinessResponseDoc,
+} from "../schemas/readiness.response.ts";
 
 // Structural type, so the controller does not depend on Fastify directly.
 interface StatusReply {
@@ -10,6 +17,7 @@ interface StatusReply {
 }
 
 /** `/healthz` and `/readyz`, outside `/api/v1` (F9). Both report 503 once shutdown starts. */
+@ApiTags("health")
 @Public()
 @Controller()
 export class HealthController implements BeforeApplicationShutdown {
@@ -27,6 +35,9 @@ export class HealthController implements BeforeApplicationShutdown {
   }
 
   @Get("healthz")
+  @ApiOkResponse({ type: LivenessResponseDoc })
+  @ApiServiceUnavailableResponse({ type: LivenessResponseDoc, description: "Shutting down." })
+  @ApiErrors()
   liveness(@Res({ passthrough: true }) reply: StatusReply): LivenessResponse {
     if (this.#draining) {
       reply.status(503);
@@ -36,6 +47,8 @@ export class HealthController implements BeforeApplicationShutdown {
   }
 
   @Get("readyz")
+  @ApiOkResponse({ type: ReadinessResponseDoc })
+  @ApiErrors("VF_DEPENDENCY_UNAVAILABLE")
   async readiness(): Promise<ReadinessResponse> {
     if (this.#draining) {
       throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Not ready");
