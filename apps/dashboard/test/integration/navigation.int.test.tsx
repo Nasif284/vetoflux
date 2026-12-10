@@ -60,7 +60,7 @@ describe("navigation and system pages", () => {
     await app.user.click(screen.getByRole("button", { name: /sign out/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /sign in/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
     });
     expect(server.requestCount("POST", "/api/v1/auth/logout")).toBe(1);
     expect(app.queryClient.getQueryCache().getAll()).toHaveLength(0);

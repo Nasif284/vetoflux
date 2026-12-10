@@ -52,37 +52,6 @@
   --vf-font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --vf-bg-page: #0a0a0a;
-    --vf-bg-subtle: #18181b;
-    --vf-bg-muted: #27272a;
-    --vf-bg-raised: #18181b;
-    --vf-bg-inverse: #ffffff;
-
-    --vf-border-default: #27272a;
-    --vf-border-strong: #3f3f46;
-
-    --vf-text-primary: #fafafa;
-    --vf-text-secondary: #a1a1aa;
-    --vf-text-tertiary: #52525b;
-    --vf-text-inverse: #0a0a0a;
-
-    --vf-action-primary: #ffffff;
-    --vf-action-primary-hover: #e4e4e7;
-    --vf-action-on-primary: #0a0a0a;
-
-    --vf-status-blocked: #f87171;
-    --vf-status-blocked-bg: #450a0a;
-    --vf-status-held: #fbbf24;
-    --vf-status-held-bg: #451a03;
-    --vf-status-approved: #4ade80;
-    --vf-status-approved-bg: #052e16;
-    --vf-status-info: #60a5fa;
-    --vf-status-info-bg: #172554;
-  }
-}
-
 .vf-dark {
   --vf-bg-page: #0a0a0a;
   --vf-bg-subtle: #18181b;

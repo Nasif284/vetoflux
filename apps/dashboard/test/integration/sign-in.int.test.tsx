@@ -19,7 +19,7 @@ describe("P01 Sign in", () => {
   it("ignores an unknown ?error= value and never shows text from the URL", async () => {
     renderApp({ initialEntries: ["/login?error=%3Cb%3Einjected%3C%2Fb%3E"] });
 
-    expect(await screen.findByRole("heading", { name: /^sign in$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^welcome back$/i })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByText(/injected/i)).not.toBeInTheDocument();
   });

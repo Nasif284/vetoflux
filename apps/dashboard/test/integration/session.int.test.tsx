@@ -178,7 +178,7 @@ describe("session lifecycle", () => {
     await tab1.user.click(firstSignOut);
 
     await waitFor(() => {
-      expect(screen.getAllByRole("heading", { name: /sign in/i })).toHaveLength(2);
+      expect(screen.getAllByRole("heading", { name: /welcome back/i })).toHaveLength(2);
     });
   });
 
@@ -193,7 +193,7 @@ describe("session lifecycle", () => {
     try {
       const app = renderApp({ initialEntries: ["/?view=overview"] });
 
-      expect(await screen.findByRole("heading", { name: /^sign in$/i })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: /^welcome back$/i })).toBeInTheDocument();
       await app.user.click(screen.getByRole("button", { name: /continue with google/i }));
 
       expect(assignSpy).toHaveBeenCalledWith(
@@ -235,7 +235,7 @@ describe("session lifecycle", () => {
     const app = renderApp({ initialEntries: ["/"] });
 
     expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /sign in/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /welcome back/i })).not.toBeInTheDocument();
 
     const user = server.seedUser({
       email: "arjun@acmepay.in",

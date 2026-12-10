@@ -24,7 +24,7 @@ export function SignInPage({ signUpPath }: SignInPageProps) {
 
   return (
     <AuthLayout
-      title="Sign in"
+      title="Welcome back"
       subtitle="Sign in to your Vetoflux workspace."
       footer={
         <span>
@@ -45,7 +45,7 @@ export function SignInPage({ signUpPath }: SignInPageProps) {
 
         <div className="flex items-center gap-3">
           <div className="h-px flex-1 bg-border-default" />
-          <span className="text-xs leading-4 text-text-tertiary">or</span>
+          <span className="text-xs leading-4 text-text-tertiary">or with email</span>
           <div className="h-px flex-1 bg-border-default" />
         </div>
 
