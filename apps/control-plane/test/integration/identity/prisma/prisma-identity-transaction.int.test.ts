@@ -224,6 +224,7 @@ describe("PrismaIdentityTransaction", () => {
         await repositories.emailOutbox.enqueueSignupEmail({
           toEmail: EmailAddress.create(SIGNUP_EMAIL),
           signupUrl: "https://app.example.com/signup/complete#token=abc",
+          linkExpiresAt: new Date("2026-12-08T11:00:00.000Z"),
         });
       });
 
@@ -240,6 +241,7 @@ describe("PrismaIdentityTransaction", () => {
           await repositories.emailOutbox.enqueueExistingAccountEmail({
             toEmail: EmailAddress.create(SIGNUP_EMAIL),
             loginUrl: "https://app.example.com/login",
+            linkExpiresAt: new Date("2026-12-08T11:00:00.000Z"),
           });
           throw failure;
         }),

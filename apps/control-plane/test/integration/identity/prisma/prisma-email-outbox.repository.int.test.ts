@@ -13,6 +13,7 @@ const EMAIL_A = "alice@example.com";
 const EMAIL_B = "bob@example.com";
 const TOKEN = "tok-SECRET-abc123XYZ";
 const LINK = `https://app.example.com/signup/complete#token=${TOKEN}`;
+const LINK_EXPIRES_AT = new Date("2026-12-08T11:00:00.000Z");
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
 const NONCE_BYTES = 12;
 const ROW_ID = "0190a1b2-0000-7000-8000-0000000a0001";
@@ -110,6 +111,7 @@ describe("PrismaEmailOutboxRepository", () => {
       new PrismaEmailOutboxRepository(tx, { payloadKey, newId }).enqueueSignupEmail({
         toEmail: EmailAddress.create(EMAIL_A),
         signupUrl: LINK,
+        linkExpiresAt: LINK_EXPIRES_AT,
       }),
     );
   }
@@ -161,10 +163,15 @@ describe("PrismaEmailOutboxRepository", () => {
 
     await app.$transaction(async (tx) => {
       const repository = new PrismaEmailOutboxRepository(tx, { payloadKey: PAYLOAD_KEY, newId });
-      await repository.enqueueSignupEmail({ toEmail: EmailAddress.create(EMAIL_A), signupUrl: LINK });
+      await repository.enqueueSignupEmail({
+        toEmail: EmailAddress.create(EMAIL_A),
+        signupUrl: LINK,
+        linkExpiresAt: LINK_EXPIRES_AT,
+      });
       await repository.enqueueExistingAccountEmail({
         toEmail: EmailAddress.create(EMAIL_B),
         loginUrl,
+        linkExpiresAt: LINK_EXPIRES_AT,
       });
     });
 
@@ -176,8 +183,14 @@ describe("PrismaEmailOutboxRepository", () => {
         openEmailPayload(PAYLOAD_KEY, { rowId: row.id, template: row.template }, row.payloadEnc),
       ]),
     );
-    expect(opened.get("signup_continue")).toEqual({ signup_url: LINK });
-    expect(opened.get("signup_existing_account")).toEqual({ login_url: loginUrl });
+    expect(opened.get("signup_continue")).toEqual({
+      signup_url: LINK,
+      link_expires_at: LINK_EXPIRES_AT.toISOString(),
+    });
+    expect(opened.get("signup_existing_account")).toEqual({
+      login_url: loginUrl,
+      link_expires_at: LINK_EXPIRES_AT.toISOString(),
+    });
   });
 
   describe("sign-up emails (asSignup, no app.user_id)", () => {
@@ -216,6 +229,7 @@ describe("PrismaEmailOutboxRepository", () => {
         repositories.emailOutbox.enqueueSignupEmail({
           toEmail: EmailAddress.create(STRANGER),
           signupUrl: SIGNUP_URL,
+          linkExpiresAt: LINK_EXPIRES_AT,
         }),
       );
 
@@ -231,7 +245,10 @@ describe("PrismaEmailOutboxRepository", () => {
       expect(rawBytes.includes(Buffer.from(SIGNUP_TOKEN, "utf8"))).toBe(false);
 
       const plaintext = decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${SIGNUP_ID}|signup_continue`);
-      expect(JSON.parse(plaintext ?? "null")).toEqual({ signup_url: SIGNUP_URL });
+      expect(JSON.parse(plaintext ?? "null")).toEqual({
+        signup_url: SIGNUP_URL,
+        link_expires_at: LINK_EXPIRES_AT.toISOString(),
+      });
       expect(
         decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${SIGNUP_ID}|signup_existing_account`),
       ).toBeNull();
@@ -249,6 +266,7 @@ describe("PrismaEmailOutboxRepository", () => {
         repositories.emailOutbox.enqueueExistingAccountEmail({
           toEmail: EmailAddress.create(EMAIL_A),
           loginUrl: LOGIN_URL,
+          linkExpiresAt: LINK_EXPIRES_AT,
         }),
       );
 
@@ -265,7 +283,10 @@ describe("PrismaEmailOutboxRepository", () => {
         PAYLOAD_KEY,
         `${EXISTING_ID}|signup_existing_account`,
       );
-      expect(JSON.parse(plaintext ?? "null")).toEqual({ login_url: LOGIN_URL });
+      expect(JSON.parse(plaintext ?? "null")).toEqual({
+        login_url: LOGIN_URL,
+        link_expires_at: LINK_EXPIRES_AT.toISOString(),
+      });
       expect(
         decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${EXISTING_ID}|signup_continue`),
       ).toBeNull();
@@ -276,10 +297,12 @@ describe("PrismaEmailOutboxRepository", () => {
         await repositories.emailOutbox.enqueueSignupEmail({
           toEmail: EmailAddress.create(STRANGER),
           signupUrl: SIGNUP_URL,
+          linkExpiresAt: LINK_EXPIRES_AT,
         });
         await repositories.emailOutbox.enqueueExistingAccountEmail({
           toEmail: EmailAddress.create(EMAIL_A),
           loginUrl: LOGIN_URL,
+          linkExpiresAt: LINK_EXPIRES_AT,
         });
       });
 
@@ -294,6 +317,7 @@ describe("PrismaEmailOutboxRepository", () => {
           await repositories.emailOutbox.enqueueSignupEmail({
             toEmail: EmailAddress.create(STRANGER),
             signupUrl: SIGNUP_URL,
+            linkExpiresAt: LINK_EXPIRES_AT,
           });
           throw new Error("work failed");
         }),

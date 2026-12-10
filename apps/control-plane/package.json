@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
+    "start:email-worker": "node dist/main-email-worker.js",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --max-warnings=0 .",
     "test": "vitest run --project unit --coverage",

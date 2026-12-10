@@ -77,8 +77,10 @@ Wiring
       identity once; e2e fake authorizers know the real actions)
 - [x] 41. app: bind and import `WorkspacesModule`, e2e suites [HRZ: app.module.ts, app-overrides.ts]
       (binding done in step 40; e2e §8 tests 11–13 and the worker half of 10 move to step 42)
-- [ ] 42. email worker: entry point, module, config, start script, worker e2e and log scan
-      [HRZ: startup check, package.json]
+- [x] 42. email worker: entry point, module, config, start script, worker e2e and log scan
+      [HRZ: startup check, package.json, identity] (decided 10 Dec 2026: SMTP_* names, exit 1 when
+      the database is unreachable at startup; identity's sign-up payloads gain link_expires_at,
+      the missing half of Q20)
 - [ ] 43. clean-up jobs for `signup_requests` and `invites` [HRZ: migrations, identity]
       (Q22 = in; also `email_outbox` and `idempotency_keys`)
 - [ ] 44. /review, /ship-check, one PR (Q23)
