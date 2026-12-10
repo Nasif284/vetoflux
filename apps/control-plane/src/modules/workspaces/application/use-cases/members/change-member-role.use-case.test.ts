@@ -4,6 +4,11 @@ import { FixedClock } from "../../../../../../test/fakes/shared/services/fixed-c
 import { InMemoryWorkspacesStore } from "../../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
 import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
+import { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { Invite } from "../../../domain/entities/invite.entity.ts";
+import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
+import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
@@ -72,6 +77,32 @@ function setup() {
     return { userId, membershipId };
   }
 
+  /** An invite created by `createdBy`; open unless `accepted`. */
+  function addInviteBy(
+    n: number,
+    createdBy: UserId,
+    options: { workspaceId?: WorkspaceId; accepted?: boolean } = {},
+  ): InviteId {
+    const id = InviteId.create(uuidFor("0193a5e3", n));
+    const accepted = options.accepted ?? false;
+    store.invites.set(
+      id.value,
+      Invite.restore({
+        id,
+        workspaceId: options.workspaceId ?? WORKSPACE_ID,
+        email: EmailAddress.create(`invitee${String(n)}@example.com`),
+        role: InviteRole.create("admin"),
+        tokenHash: TokenHash.create(new Uint8Array(32).fill(n % 256)),
+        createdBy,
+        createdAt: T0,
+        expiresAt: new Date("2026-12-15T10:00:00Z"),
+        acceptedAt: accepted ? T0 : null,
+        acceptedBy: accepted ? CALLER_ID : null,
+      }),
+    );
+    return id;
+  }
+
   /** The caller is a member of the active workspace with this role. */
   function addCaller(role: string): MembershipId {
     addWorkspace();
@@ -115,6 +146,7 @@ function setup() {
     addWorkspace,
     addMember,
     addCaller,
+    addInviteBy,
     requestFor,
     failureOf,
     storedRole,
@@ -319,6 +351,47 @@ describe("ChangeMemberRole", () => {
     expect(result.role).toBe("approver");
     expect(storedRole(other.membershipId)).toBe("approver");
   });
+
+  // Review fix: a demoted admin's planted invite would otherwise bring them back as admin.
+  it.each(["approver", "viewer"])(
+    "cancels the member's open invites when the new role (%s) cannot manage members",
+    async (newRole) => {
+      const { store, changeMemberRole, addCaller, addMember, addInviteBy, requestFor } = setup();
+      addCaller("owner");
+      const target = addMember(1, "admin");
+      const planted = addInviteBy(1, target.userId);
+      const accepted = addInviteBy(2, target.userId, { accepted: true });
+
+      await changeMemberRole.execute(requestFor(target.membershipId, newRole));
+
+      expect(store.invites.has(planted.value)).toBe(false);
+      expect(store.invites.has(accepted.value)).toBe(true);
+      expect(store.configChanges.map((change) => change.eventType)).toEqual([
+        "membership.role_changed",
+        "membership.invite_cancelled",
+      ]);
+      expect(store.configChanges[1]?.entityId).toBe(planted.value);
+      expect(store.configChanges[1]?.actorUserId?.equals(CALLER_ID)).toBe(true);
+    },
+  );
+
+  it.each(["owner", "admin"])(
+    "keeps the member's open invites when the new role (%s) can still manage members",
+    async (newRole) => {
+      const { store, changeMemberRole, addCaller, addMember, addInviteBy, requestFor } = setup();
+      addCaller("owner");
+      const target = addMember(1, newRole === "admin" ? "owner" : "admin");
+      addMember(2, "owner");
+      const invite = addInviteBy(1, target.userId);
+
+      await changeMemberRole.execute(requestFor(target.membershipId, newRole));
+
+      expect(store.invites.has(invite.value)).toBe(true);
+      expect(store.configChanges.map((change) => change.eventType)).toEqual([
+        "membership.role_changed",
+      ]);
+    },
+  );
 
   it("rolls back the role change when recording the config change fails", async () => {
     const { transaction, changeMemberRole, addCaller, addMember, requestFor, storedRole, store } =

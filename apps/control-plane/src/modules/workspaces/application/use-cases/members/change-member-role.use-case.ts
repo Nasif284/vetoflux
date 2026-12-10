@@ -1,11 +1,15 @@
 import { DomainError } from "@vetoflux/errors";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { OwnershipRules } from "../../../domain/services/ownership-rules.ts";
+import { RolePermissions } from "../../../domain/services/role-permissions.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
+import { WorkspaceAction } from "../../../domain/value-objects/workspace-action.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+
+const MANAGE_MEMBERS = WorkspaceAction.create("manage_members");
 
 export interface ChangeMemberRoleInput {
   workspaceId: WorkspaceId;
@@ -55,6 +59,7 @@ export class ChangeMemberRole {
   readonly #transaction: WorkspacesTransaction;
   readonly #clock: Clock;
   readonly #rules = new OwnershipRules();
+  readonly #permissions = new RolePermissions();
 
   constructor(deps: { transaction: WorkspacesTransaction; clock: Clock }) {
     this.#transaction = deps.transaction;
@@ -112,6 +117,28 @@ export class ChangeMemberRole {
         summary: "Member role changed.",
         occurredAt: now,
       });
+
+      // Security: once the member may no longer manage members, an open invite they created
+      // would let them get the old role back (for example through their own second address).
+      if (!this.#permissions.allows(newRole, MANAGE_MEMBERS)) {
+        const cancelled = await repositories.invites.removeOpenCreatedBy(
+          workspaceId,
+          target.userId,
+        );
+        for (const inviteId of cancelled) {
+          await repositories.configChanges.record({
+            workspaceId,
+            eventType: "membership.invite_cancelled",
+            entityType: "invite",
+            entityId: inviteId.value,
+            actorUserId: userId,
+            actorIp: input.ip,
+            changedFields: [],
+            summary: "Invite cancelled because its creator may no longer manage members.",
+            occurredAt: now,
+          });
+        }
+      }
 
       return {
         membershipId: target.id.value,

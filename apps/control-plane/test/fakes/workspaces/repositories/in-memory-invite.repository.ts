@@ -5,6 +5,7 @@ import type {
   InvitesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/invite.repository.port.ts";
 import type { InviteId } from "../../../../src/modules/workspaces/domain/value-objects/invite-id.value-object.ts";
+import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
@@ -100,6 +101,24 @@ export class InMemoryInviteRepository implements InviteRepository {
     }
     this.#store.invites.delete(invite.id.value);
     return Promise.resolve();
+  }
+
+  removeOpenCreatedBy(workspaceId: WorkspaceId, createdBy: UserId): Promise<InviteId[]> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const removed: InviteId[] = [];
+    for (const invite of [...this.#store.invites.values()]) {
+      if (
+        invite.workspaceId.equals(workspaceId) &&
+        invite.createdBy.equals(createdBy) &&
+        !invite.isAccepted()
+      ) {
+        this.#store.invites.delete(invite.id.value);
+        removed.push(invite.id);
+      }
+    }
+    return Promise.resolve(removed);
   }
 
   #findOpen(workspaceId: WorkspaceId, email: EmailAddress): Invite | null {

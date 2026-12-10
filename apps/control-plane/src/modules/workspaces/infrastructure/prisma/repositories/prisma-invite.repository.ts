@@ -1,4 +1,5 @@
 import { DomainError } from "@vetoflux/errors";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { isUniqueViolationOf } from "../../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
@@ -8,7 +9,7 @@ import type {
   InvitesPage,
 } from "../../../application/ports/repositories/invite.repository.port.ts";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
-import type { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
+import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { InviteMapper } from "../mappers/invite.mapper.ts";
 
@@ -105,5 +106,17 @@ export class PrismaInviteRepository implements InviteRepository {
     await this.#tx.invite.deleteMany({
       where: { id: invite.id.value, workspaceId: invite.workspaceId.value },
     });
+  }
+
+  async removeOpenCreatedBy(workspaceId: WorkspaceId, createdBy: UserId): Promise<InviteId[]> {
+    // One statement, so the ids returned are exactly the rows deleted. A row an accept holds
+    // locked is waited for; once accepted, it no longer matches and is kept.
+    const rows = await this.#tx.$queryRaw<{ id: string }[]>`
+      DELETE FROM invites
+      WHERE workspace_id = ${workspaceId.value}::uuid
+        AND created_by = ${createdBy.value}::uuid
+        AND accepted_at IS NULL
+      RETURNING id::text AS "id"`;
+    return rows.map((row) => InviteId.create(row.id));
   }
 }

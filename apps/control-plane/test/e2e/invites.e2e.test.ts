@@ -262,6 +262,35 @@ describe("invites e2e", () => {
     });
   });
 
+  // Review fix: an admin who expects to be removed invites their own second address as admin,
+  // and must not get back in by accepting it after the removal (spec §6).
+  it("a removed admin's open invite can no longer be accepted", async () => {
+    const owner = await world.signUp();
+    const workspace = await world.createWorkspace(owner);
+    const admin = await world.joinAs(owner, workspace, "admin");
+    const secondAddress = await world.signUp();
+    const planted = await world.invite(admin, workspace, secondAddress.email, "admin");
+    const token = await world.inviteTokenFor(secondAddress.email);
+    const adminMember = await world.memberOf(owner, workspace, admin);
+
+    const removed = await world.request(
+      owner,
+      "DELETE",
+      `/workspaces/${workspace.id}/members/${adminMember.id}`,
+    );
+    const accepted = await world.acceptInvite(secondAddress, token);
+    const invites = await world.request(owner, "GET", `/workspaces/${workspace.id}/invites`);
+
+    expect(removed.statusCode).toBe(204);
+    expect(accepted.statusCode).toBe(400);
+    expect(accepted.json<ErrorBody>().code).toBe("VF_TOKEN_INVALID");
+    expect(invites.json<Page<InviteBody>>().items.map((invite) => invite.id)).not.toContain(
+      planted.id,
+    );
+    const me = await world.request(secondAddress, "GET", "/me");
+    expect(me.json<{ workspaces: unknown[] }>().workspaces).toEqual([]);
+  });
+
   describe("malformed ids", () => {
     it.each(["inv_not-a-uuid", "inv_", "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8a01", "mem_0193a5e0"])(
       "DELETE invite %s returns 404",
