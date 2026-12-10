@@ -38,12 +38,17 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
   }
 
   enqueueSignupEmail(email: SignupEmail): Promise<void> {
-    return this.#enqueue(SIGNUP_CONTINUE_TEMPLATE, email.toEmail, { signup_url: email.signupUrl });
+    // link_expires_at lets the worker refuse to send a dead link (spec s4-workspaces Q20).
+    return this.#enqueue(SIGNUP_CONTINUE_TEMPLATE, email.toEmail, {
+      signup_url: email.signupUrl,
+      link_expires_at: email.linkExpiresAt.toISOString(),
+    });
   }
 
   enqueueExistingAccountEmail(email: ExistingAccountEmail): Promise<void> {
     return this.#enqueue(SIGNUP_EXISTING_ACCOUNT_TEMPLATE, email.toEmail, {
       login_url: email.loginUrl,
+      link_expires_at: email.linkExpiresAt.toISOString(),
     });
   }
 

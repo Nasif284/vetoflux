@@ -171,6 +171,28 @@ describe("StartSignUp", () => {
     expect(store.users.get(USER_ID.value)).toBe(user);
   });
 
+  it.each([
+    ["a new email", false],
+    ["an email with an account", true],
+  ])(
+    "for %s: the queued email carries the sign-up request's expiry as linkExpiresAt (spec Q20)",
+    async (_name, hasAccount) => {
+      const { store, startSignUp, storedRequests, seedUser } = setup();
+      if (hasAccount) {
+        seedUser();
+      }
+
+      await startSignUp.execute({ email: hasAccount ? "ADA@example.com" : NEW_EMAIL, ip: IP });
+
+      const [stored] = storedRequests();
+      const [queued] = hasAccount ? store.existingAccountEmails : store.signupEmails;
+      expect(queued?.linkExpiresAt.toISOString()).toBe(stored?.expiresAt.toISOString());
+      expect(queued?.linkExpiresAt.toISOString()).toBe(
+        new Date(T0.getTime() + 60 * 60 * 1000).toISOString(),
+      );
+    },
+  );
+
   it("for a new email: stores only the token hash and queues the sign-up link with the token in the fragment (#token=), never the query", async () => {
     const { store, tokens, startSignUp, storedRequests } = setup();
 
