@@ -43,6 +43,15 @@ jobs:
       # generated code fails here instead of being used.
       - run: pnpm turbo run generate typecheck lint test
       - run: pnpm depcruise
+      # The dashboard builds its API types from openapi.json, so a route change without a
+      # regenerated file fails here.
+      - name: openapi.json is up to date
+        run: |
+          pnpm --filter @vetoflux/control-plane generate:openapi
+          git diff --exit-code -- apps/control-plane/openapi.json || {
+            echo "::error file=apps/control-plane/openapi.json::Stale. Run: pnpm --filter @vetoflux/control-plane generate:openapi"
+            exit 1
+          }
 
   # Integration tests against real containers (spec testkit-postgres Q6). The runner has Docker.
   # Never set DEBUG here: Docker's client logs request bodies, which hold the test passwords.

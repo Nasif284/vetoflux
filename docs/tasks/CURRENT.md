@@ -36,7 +36,11 @@ Blocks Gate A of `docs/tasks/DASHBOARD_CURRENT.md` (worktree `../vetoflux-dashbo
       A self-test proves the checker catches extra, missing and wrong-type fields. Both tests
       were seen failing when one field was removed from openapi.json. 24 files already on main
       fail `prettier --check`; not touched here.)
-- [ ] 5. CI check [HRZ: .github/]; /review, /ship-check, PR
+- [x] 5. CI check [HRZ: .github/]
+      (10 Dec 2026: a step in the node job regenerates openapi.json and fails on any diff,
+      naming the command to run. Seen failing after a description change without regenerating,
+      and passing once regenerated. Test 1 also runs in the integration job.)
+- [ ] 6. /review, /ship-check, PR
 
 Notes for the next session:
 - When this PR is merged: rebase `feat/dashboard-foundation-auth` onto main and set
