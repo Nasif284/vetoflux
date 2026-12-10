@@ -1,6 +1,7 @@
 // Lint rules for every TypeScript file in the monorepo.
 // Type-aware rules ("strict-type-checked") catch unsafe use of values typed `any`,
 // which matters here because unchecked data is how a gateway lets bad input through.
+import { createRequire } from "node:module";
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
@@ -24,6 +25,12 @@ const ERROR_LITERAL_RULES = [
     message: "Use HttpStatus.<NAME> from @nestjs/common, not a status number.",
   },
 ];
+
+const requireFromDashboard = createRequire(
+  new URL("./apps/dashboard/package.json", import.meta.url),
+);
+const reactHooks = requireFromDashboard("eslint-plugin-react-hooks");
+const jsxA11y = requireFromDashboard("eslint-plugin-jsx-a11y");
 
 export default tseslint.config(
   {
@@ -86,6 +93,102 @@ export default tseslint.config(
     languageOptions: {
       sourceType: "commonjs",
       globals: { module: "writable", require: "readonly" },
+    },
+  },
+  {
+    // Dashboard (React + browser): hooks, accessibility, and security rules (dashboard-conventions §5).
+    files: ["apps/dashboard/**/*.{ts,tsx}"],
+    ...jsxA11y.flatConfigs.recommended,
+    plugins: {
+      ...jsxA11y.flatConfigs.recommended.plugins,
+      "react-hooks": reactHooks,
+    },
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      ...reactHooks.configs.flat.recommended.rules,
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "localStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          name: "sessionStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          name: "indexedDB",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+      ],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "window",
+          property: "localStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "window",
+          property: "sessionStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "window",
+          property: "indexedDB",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "globalThis",
+          property: "localStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "globalThis",
+          property: "sessionStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "globalThis",
+          property: "indexedDB",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "document",
+          property: "cookie",
+          message:
+            "document.cookie is forbidden; refresh cookies are HttpOnly (dashboard-conventions §5).",
+        },
+        {
+          object: "vi",
+          property: "mock",
+          message:
+            "vi.mock of app code is forbidden; fake only external boundaries (dashboard-conventions §7).",
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: "dangerouslySetInnerHTML is forbidden (dashboard-conventions §5).",
+        },
+        {
+          selector: "MemberExpression[property.name='innerHTML']",
+          message: "innerHTML is forbidden (dashboard-conventions §5).",
+        },
+      ],
     },
   },
 );
