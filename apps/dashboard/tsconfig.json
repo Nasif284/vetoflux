@@ -1,6 +1,13 @@
 {
-  // Placeholder: no src/ yet, so no typecheck or lint scripts. The dashboard shell task
-  // (timeline Week 1, Days 6–7) adds React + Vite, the DOM lib and JSX settings.
   "extends": "../../tsconfig.base.json",
-  "include": ["src"]
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node"],
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "test", "config", "vite.config.ts", "vitest.config.ts"]
 }
