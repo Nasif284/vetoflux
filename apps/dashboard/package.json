@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --max-warnings=0 .",
+    "test": "vitest run --coverage",
     "generate:api": "openapi-typescript ../control-plane/openapi.json -o src/shared/api-client/schema.gen.ts"
   },
   "dependencies": {

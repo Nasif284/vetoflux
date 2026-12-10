@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
+    setupFiles: ["test/support/setup.ts"],
     include: ["test/integration/**/*.int.test.{ts,tsx}"],
     coverage: {
       provider: "v8",
