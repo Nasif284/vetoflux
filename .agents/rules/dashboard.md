@@ -65,7 +65,8 @@ frame and the spec disagree, or a needed state has no frame, stop and ask.
 
 ## Clean code
 
-Follow conventions §8: features use their own `model.ts` types (API types stay in `api.ts`),
+Follow conventions §1.1 for every API call (page → custom hook → TanStack Query → service →
+HTTP client) and §8: features use their own `interfaces/` types (API types stay in `services/`),
 `interface <Name>Props` for every component, discriminated unions for states, route paths only
 in `app/routes.ts`, small files, no `any` or casts.
 
