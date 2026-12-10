@@ -1,8 +1,11 @@
+import { DomainError } from "@vetoflux/errors";
 import { openEmailPayload } from "../../../../../shared/infrastructure/email/email-payload-codec.ts";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   ClaimedEmail,
+  InvalidEmailRow,
   OutboundEmailRepository,
+  PayloadProblem,
 } from "../../../application/ports/repositories/outbound-email.repository.port.ts";
 import type { OutboundEmail } from "../../../domain/entities/outbound-email.entity.ts";
 import { EmailPayload } from "../../../domain/value-objects/email-payload.value-object.ts";
@@ -46,7 +49,7 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
     this.#settings = settings;
   }
 
-  async claimNextDue(now: Date): Promise<ClaimedEmail | null> {
+  async claimNextDue(now: Date): Promise<ClaimedEmail | InvalidEmailRow | null> {
     // Security: SKIP LOCKED passes over a row another worker holds, so two workers never claim
     // (and send) the same email; FOR UPDATE keeps the row locked until this transaction ends.
     const rows = await this.#tx.$queryRaw<OutboundEmailRow[]>`
@@ -63,8 +66,29 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
     if (row === undefined) {
       return null;
     }
-    const email = OutboundEmailMapper.toDomain(row);
-    return { email, payload: this.#openPayload(email.id, email.template, row.payloadEnc) };
+    let email: OutboundEmail;
+    try {
+      email = OutboundEmailMapper.toDomain(row);
+    } catch {
+      // The row breaks a domain rule. Report only its id; the worker marks it failed.
+      return { kind: "invalid_row", id: row.id };
+    }
+    return {
+      kind: "email",
+      email,
+      payload: this.#openPayload(email.id, email.template, row.payloadEnc),
+    };
+  }
+
+  async markRowInvalid(id: string): Promise<void> {
+    // Only a row still queued may change, as in save(). attempts stays as it is: nothing was sent.
+    const { count } = await this.#tx.emailOutbox.updateMany({
+      where: { id, status: "queued" },
+      data: { status: "failed", lastError: "row_invalid", payloadEnc: null },
+    });
+    if (count !== 1) {
+      throw new Error("The outbound email is no longer queued.");
+    }
   }
 
   async save(email: OutboundEmail): Promise<void> {
@@ -88,15 +112,15 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
     }
   }
 
-  // Null for any unreadable payload, never a throw: the worker marks such a row failed.
+  // A PayloadProblem for any payload that cannot be sent, never a throw.
   #openPayload(
     rowId: string,
     template: EmailTemplate,
     payloadEnc: Uint8Array | null,
-  ): EmailPayload | null {
+  ): EmailPayload | PayloadProblem {
     const linkKey = LINK_KEYS[template.value];
     if (payloadEnc === null || linkKey === null) {
-      return null;
+      return "unreadable";
     }
     const fields = openEmailPayload(
       this.#settings.payloadKey,
@@ -106,7 +130,7 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
     const link = fields?.[linkKey];
     const linkExpiresAt = fields?.["link_expires_at"];
     if (fields === null || link === undefined || linkExpiresAt === undefined) {
-      return null;
+      return "unreadable";
     }
     try {
       return EmailPayload.create({
@@ -118,10 +142,23 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
           ? { workspaceName: fields["workspace_name"], inviterName: fields["inviter_name"] }
           : {}),
       });
-    } catch {
-      // EmailPayload refused the fields (link off the dashboard origin, bad date, missing
-      // names): unreadable, like a payload that does not decrypt.
-      return null;
+    } catch (error) {
+      // The payload decrypted, so the API wrote it with this key: a link on another origin most
+      // likely means this worker's DASHBOARD_ORIGIN is wrong, which the worker handles apart.
+      if (isLinkOffOrigin(error)) {
+        return "link_off_origin";
+      }
+      // Any other refusal (bad date, missing names): unreadable, like a failed decryption.
+      return "unreadable";
     }
   }
+}
+
+function isLinkOffOrigin(error: unknown): boolean {
+  return (
+    error instanceof DomainError &&
+    (error.details ?? []).some(
+      (detail) => detail.field === "link" && detail.rule === "dashboard_origin",
+    )
+  );
 }

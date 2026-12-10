@@ -259,7 +259,8 @@ Domain services (`domain/services/`, pure):
   status, nextAttemptAt }`; `markSent(providerMessageId, now)`, `recordTransientFailure(category,
   now, policy)` (back to `queued` with a later `nextAttemptAt`, or `failed` once attempts run out),
   `recordPermanentFailure(category, now)`. `lastError` is one of a fixed set of category codes
-  (`provider_rejected`, `provider_unavailable`, `timeout`, `payload_unreadable`, `link_expired`),
+  (`provider_rejected`, `provider_unavailable`, `timeout`, `payload_unreadable`, `link_expired`;
+  review 10 Dec 2026 adds `link_off_origin` and `row_invalid`),
   never provider text (it can quote the address).
 - `services/retry-policy.ts` → `RetryPolicy.nextAttemptAt(attempts, now) | null` (Q18 numbers).
 - `services/email-composer.ts` → `EmailComposer.compose(template, payload) → { subject, text }`.
@@ -314,7 +315,7 @@ Settings by constructor: `dashboardOrigin`, `invitePath` (Q7), `inviteLimitPerHo
 
 | File | Class | What it does |
 |---|---|---|
-| `use-cases/deliver-queued-emails.use-case.ts` | `DeliverQueuedEmails` | `execute({ max })`: up to `max` times, one transaction each: claim the oldest due queued row (`SKIP LOCKED`); payload unreadable → `failed` (`payload_unreadable`), not sent; link already expired (Q20) → `failed` (`link_expired`); else `EmailComposer` → `EmailSender.send` with the row id as the message ID; outcome → `markSent` (and clear the payload) / transient (`RetryPolicy`) / permanent. Returns counts `{ sent, retried, failed }`. Stops early when nothing is due |
+| `use-cases/deliver-queued-emails.use-case.ts` | `DeliverQueuedEmails` | `execute({ max })`: up to `max` times, one transaction each: claim the oldest due queued row (`SKIP LOCKED`); a row it cannot load → `failed` (`row_invalid`, review 10 Dec 2026); payload unreadable → `failed` (`payload_unreadable`), not sent; link decrypts but is off the worker's `DASHBOARD_ORIGIN` → transient (`link_off_origin`, kept with backoff; the job logs an error); link already expired (Q20) → `failed` (`link_expired`); else `EmailComposer` → `EmailSender.send` with the row id as the message ID; outcome → `markSent` (and clear the payload) / transient (`RetryPolicy`) / permanent. Returns counts `{ sent, retried, failed, linkOffOrigin }`. Stops early when nothing is due |
 
 Ports: `ports/repositories/outbound-email.repository.port.ts` → `OutboundEmailRepository`
 (`claimNextDue(now) → { email: OutboundEmail, payload: EmailPayload | null } | null`, `save`);

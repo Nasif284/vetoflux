@@ -62,7 +62,7 @@ function failedRow(): OutboundEmail {
   return restore({ status: "failed", attempts: 8, lastError: "timeout" });
 }
 
-const TRANSIENT: TransientFailureCategory[] = ["provider_unavailable", "timeout"];
+const TRANSIENT: TransientFailureCategory[] = ["provider_unavailable", "timeout", "link_off_origin"];
 const PERMANENT: PermanentFailureCategory[] = [
   "provider_rejected",
   "payload_unreadable",

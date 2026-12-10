@@ -67,6 +67,7 @@ export class DeliverQueuedEmailsJob {
 
   async #runBatch(): Promise<"full" | "nothing-due" | "failed"> {
     const totals = { sent: 0, retried: 0, failed: 0 };
+    let linkOffOrigin = 0;
     let outcome: "full" | "nothing-due" | "failed" = "full";
     for (let i = 0; i < this.#settings.batchSize && this.#running; i += 1) {
       try {
@@ -74,6 +75,7 @@ export class DeliverQueuedEmailsJob {
         totals.sent += result.sent;
         totals.retried += result.retried;
         totals.failed += result.failed;
+        linkOffOrigin += result.linkOffOrigin;
         if (result.sent + result.retried + result.failed === 0) {
           outcome = "nothing-due";
           break;
@@ -88,6 +90,14 @@ export class DeliverQueuedEmailsJob {
     }
     if (totals.sent + totals.retried + totals.failed > 0) {
       this.#logger.info(totals, "Email batch delivered");
+    }
+    if (linkOffOrigin > 0) {
+      // A config fault, not a bad row: the worker's DASHBOARD_ORIGIN differs from the API's.
+      // Logged as an error so it alerts before the emails run out of attempts.
+      this.#logger.error(
+        { error_code: "link_off_origin", count: linkOffOrigin },
+        "Email links are not on DASHBOARD_ORIGIN; check the worker's config",
+      );
     }
     return outcome;
   }

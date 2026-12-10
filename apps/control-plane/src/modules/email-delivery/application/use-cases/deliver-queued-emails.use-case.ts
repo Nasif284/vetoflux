@@ -6,6 +6,7 @@ import type {
 import type { EmailComposer } from "../../domain/services/email-composer.ts";
 import type { RetryPolicy } from "../../domain/services/retry-policy.ts";
 import type { EmailPayload } from "../../domain/value-objects/email-payload.value-object.ts";
+import type { PayloadProblem } from "../ports/repositories/outbound-email.repository.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { EmailDeliveryTransaction } from "../ports/services/email-delivery-transaction.port.ts";
 import {
@@ -24,11 +25,16 @@ export interface DeliverQueuedEmailsResult {
   sent: number;
   /** Failed for now and left queued for a later attempt. */
   retried: number;
-  /** Failed for good: rejected, unreadable, expired link, or out of attempts. */
+  /** Failed for good: rejected, unreadable, invalid row, expired link, or out of attempts. */
   failed: number;
+  /**
+   * Of the emails above, those whose link was not on DASHBOARD_ORIGIN (also counted as retried
+   * or failed). Above 0 means the worker's config differs from the API's.
+   */
+  linkOffOrigin: number;
 }
 
-type Outcome = keyof DeliverQueuedEmailsResult;
+type Outcome = "sent" | "retried" | "failed";
 
 function transientCategoryOf(error: unknown): TransientFailureCategory {
   const isTimeout =
@@ -66,7 +72,7 @@ export class DeliverQueuedEmails {
       });
     }
 
-    const result: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0 };
+    const result: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
     for (let handled = 0; handled < input.max; handled += 1) {
       // One transaction per email, so the row lock is held only while that one email is sent.
       const outcome = await this.#transaction.run(async (repositories) => {
@@ -75,23 +81,43 @@ export class DeliverQueuedEmails {
         if (claimed === null) {
           return null;
         }
+        if (claimed.kind === "invalid_row") {
+          // Marked failed, not thrown: a throw would roll back, and the same row would be
+          // claimed first again on every poll, blocking every email behind it.
+          await repositories.outboundEmails.markRowInvalid(claimed.id);
+          return { outcome: "failed" as const, linkOffOrigin: false };
+        }
         const outcome = await this.#deliver(claimed.email, claimed.payload, now);
         await repositories.outboundEmails.save(claimed.email);
-        return outcome;
+        return { outcome, linkOffOrigin: claimed.payload === "link_off_origin" };
       });
       if (outcome === null) {
         break;
       }
-      result[outcome] += 1;
+      result[outcome.outcome] += 1;
+      if (outcome.linkOffOrigin) {
+        result.linkOffOrigin += 1;
+      }
     }
     return result;
   }
 
   // Changes the email's state for one delivery attempt; the caller saves it.
-  async #deliver(email: OutboundEmail, payload: EmailPayload | null, now: Date): Promise<Outcome> {
-    if (payload === null) {
+  async #deliver(
+    email: OutboundEmail,
+    payload: EmailPayload | PayloadProblem,
+    now: Date,
+  ): Promise<Outcome> {
+    if (payload === "unreadable") {
       email.recordPermanentFailure("payload_unreadable");
       return "failed";
+    }
+    // Never sent, but kept (with backoff) for a later attempt: the likely cause is a worker
+    // DASHBOARD_ORIGIN that differs from the API's, and failing at once would clear the payload
+    // of every queued email. The retry limit still ends it, so the queue is never blocked.
+    if (payload === "link_off_origin") {
+      email.recordTransientFailure("link_off_origin", now, this.#retryPolicy);
+      return email.status === "queued" ? "retried" : "failed";
     }
     // Security: a dead link is never sent, so a late retry cannot mail a link that no longer works.
     if (payload.isLinkExpiredAt(now)) {

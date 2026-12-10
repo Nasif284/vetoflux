@@ -11,9 +11,9 @@ import { DeliverQueuedEmailsJob } from "./deliver-queued-emails.job.ts";
 const INFO = 30;
 const ERROR = 50;
 
-const NOTHING: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0 };
-const ONE_SENT: DeliverQueuedEmailsResult = { sent: 1, retried: 0, failed: 0 };
-const ONE_RETRIED: DeliverQueuedEmailsResult = { sent: 0, retried: 1, failed: 0 };
+const NOTHING: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
+const ONE_SENT: DeliverQueuedEmailsResult = { sent: 1, retried: 0, failed: 0, linkOffOrigin: 0 };
+const ONE_RETRIED: DeliverQueuedEmailsResult = { sent: 0, retried: 1, failed: 0, linkOffOrigin: 0 };
 
 type Step = () => Promise<DeliverQueuedEmailsResult>;
 
@@ -286,9 +286,9 @@ describe("DeliverQueuedEmailsJob", () => {
 
     it("counts a retried or failed email as handled", async () => {
       stub.returns(
-        { sent: 0, retried: 0, failed: 1 },
-        { sent: 0, retried: 1, failed: 0 },
-        { sent: 0, retried: 0, failed: 1 },
+        { sent: 0, retried: 0, failed: 1, linkOffOrigin: 0 },
+        { sent: 0, retried: 1, failed: 0, linkOffOrigin: 0 },
+        { sent: 0, retried: 0, failed: 1, linkOffOrigin: 0 },
       );
       job.start();
       await advance(0);
@@ -314,6 +314,26 @@ describe("DeliverQueuedEmailsJob", () => {
       expect(infos).toHaveLength(1);
       expect(infos[0]).toMatchObject({ sent: 1, retried: 1, failed: 0 });
       expect(typeof infos[0]?.["failed"]).toBe("number");
+    });
+
+    // Review fix: a link off DASHBOARD_ORIGIN means the worker's config differs from the API's.
+    it("logs an error line when links were off the dashboard origin", async () => {
+      stub.returns({ sent: 0, retried: 1, failed: 0, linkOffOrigin: 1 }, NOTHING);
+      job.start();
+      await advance(0);
+
+      const errors = destination.entries().filter((entry) => entry["level"] === ERROR);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatchObject({ error_code: "link_off_origin", count: 1 });
+    });
+
+    it("logs no error line when every link was on the dashboard origin", async () => {
+      stub.returns(ONE_SENT, ONE_RETRIED, NOTHING);
+      job.start();
+      await advance(0);
+
+      const errors = destination.entries().filter((entry) => entry["level"] === ERROR);
+      expect(errors).toHaveLength(0);
     });
 
     it("logs a separate line for each batch that handled something", async () => {

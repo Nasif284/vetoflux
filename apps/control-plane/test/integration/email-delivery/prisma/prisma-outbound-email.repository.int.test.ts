@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import type { ClaimedEmail } from "../../../../src/modules/email-delivery/application/ports/repositories/outbound-email.repository.port.ts";
 import { OutboundEmail } from "../../../../src/modules/email-delivery/domain/entities/outbound-email.entity.ts";
 import { RetryPolicy } from "../../../../src/modules/email-delivery/domain/services/retry-policy.ts";
 import {
@@ -7,6 +8,7 @@ import {
 } from "../../../../src/modules/email-delivery/infrastructure/prisma/repositories/prisma-outbound-email.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
+import { EmailPayload } from "../../../../src/modules/email-delivery/domain/value-objects/email-payload.value-object.ts";
 import { EmailTemplate } from "../../../../src/modules/email-delivery/domain/value-objects/email-template.value-object.ts";
 import { sealEmailPayload } from "../../../../src/shared/infrastructure/email/email-payload-codec.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -39,6 +41,7 @@ function minutes(base: Date, n: number): Date {
 
 interface SeedOptions {
   template?: string;
+  toEmail?: string;
   status?: string;
   nextAttemptAt?: Date;
   createdAt?: Date;
@@ -76,7 +79,7 @@ async function seedEmail(
   await admin.$executeRaw`
     INSERT INTO email_outbox (id, to_email, template, payload_enc, status, attempts,
                               next_attempt_at, created_at)
-    VALUES (${id}::uuid, 'bob@example.com'::citext, ${template}, ${payload}::bytea, ${status},
+    VALUES (${id}::uuid, ${options.toEmail ?? "bob@example.com"}::citext, ${template}, ${payload}::bytea, ${status},
             ${options.attempts ?? 0}::integer,
             ${options.nextAttemptAt ?? minutes(NOW, -10)}::timestamptz,
             ${options.createdAt ?? minutes(NOW, -20)}::timestamptz)`;
@@ -103,6 +106,22 @@ async function readRow(admin: PrismaClient, id: string): Promise<StoredRow> {
     throw new Error("expected one row");
   }
   return row;
+}
+
+// Claims the next due email, failing the test if the row could not be loaded.
+async function claimEmail(repository: PrismaOutboundEmailRepository): Promise<ClaimedEmail | null> {
+  const claimed = await repository.claimNextDue(NOW);
+  if (claimed?.kind === "invalid_row") {
+    throw new Error(`expected a loadable email, got invalid row ${claimed.id}`);
+  }
+  return claimed;
+}
+
+function payloadOf(claimed: ClaimedEmail | null): EmailPayload {
+  if (!(claimed?.payload instanceof EmailPayload)) {
+    throw new Error(`expected a readable payload, got ${String(claimed?.payload)}`);
+  }
+  return claimed.payload;
 }
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
@@ -158,7 +177,7 @@ describe("PrismaOutboundEmailRepository", () => {
         createdAt: minutes(NOW, -50),
       });
 
-      const claimed = await inTransaction((repository) => repository.claimNextDue(NOW));
+      const claimed = await inTransaction((repository) => claimEmail(repository));
 
       expect(claimed?.email.id).toBe(rowId(3));
       expect(claimed?.email.template.value).toBe("invite");
@@ -179,7 +198,7 @@ describe("PrismaOutboundEmailRepository", () => {
         createdAt: minutes(NOW, -10),
       });
 
-      const claimed = await inTransaction((repository) => repository.claimNextDue(NOW));
+      const claimed = await inTransaction((repository) => claimEmail(repository));
 
       expect(claimed?.email.id).toBe(rowId(2));
     });
@@ -189,7 +208,7 @@ describe("PrismaOutboundEmailRepository", () => {
       await seedEmail(admin, rowId(2), { status: "failed" });
       await seedEmail(admin, rowId(3), { nextAttemptAt: minutes(NOW, 1) });
 
-      const claimed = await inTransaction((repository) => repository.claimNextDue(NOW));
+      const claimed = await inTransaction((repository) => claimEmail(repository));
 
       expect(claimed).toBeNull();
     });
@@ -197,12 +216,12 @@ describe("PrismaOutboundEmailRepository", () => {
     it("opens an invite payload with its link, expiry and names", async () => {
       await seedEmail(admin, rowId(1));
 
-      const claimed = await inTransaction((repository) => repository.claimNextDue(NOW));
+      const claimed = await inTransaction((repository) => claimEmail(repository));
 
-      expect(claimed?.payload?.revealLink()).toBe(INVITE_URL);
-      expect(claimed?.payload?.linkExpiresAt).toEqual(EXPIRES_AT);
-      expect(claimed?.payload?.workspaceName).toBe("Acme Security");
-      expect(claimed?.payload?.inviterName).toBe("Alice");
+      expect(payloadOf(claimed).revealLink()).toBe(INVITE_URL);
+      expect(payloadOf(claimed).linkExpiresAt).toEqual(EXPIRES_AT);
+      expect(payloadOf(claimed).workspaceName).toBe("Acme Security");
+      expect(payloadOf(claimed).inviterName).toBe("Alice");
     });
 
     it("opens a signup_continue payload from signup_url", async () => {
@@ -211,11 +230,11 @@ describe("PrismaOutboundEmailRepository", () => {
         record: { signup_url: SIGNUP_URL, link_expires_at: EXPIRES_AT.toISOString() },
       });
 
-      const claimed = await inTransaction((repository) => repository.claimNextDue(NOW));
+      const claimed = await inTransaction((repository) => claimEmail(repository));
 
-      expect(claimed?.payload?.revealLink()).toBe(SIGNUP_URL);
-      expect(claimed?.payload?.linkExpiresAt).toEqual(EXPIRES_AT);
-      expect(claimed?.payload?.workspaceName).toBeNull();
+      expect(payloadOf(claimed).revealLink()).toBe(SIGNUP_URL);
+      expect(payloadOf(claimed).linkExpiresAt).toEqual(EXPIRES_AT);
+      expect(payloadOf(claimed).workspaceName).toBeNull();
     });
 
     it("opens a signup_existing_account payload from login_url", async () => {
@@ -224,10 +243,10 @@ describe("PrismaOutboundEmailRepository", () => {
         record: { login_url: LOGIN_URL, link_expires_at: EXPIRES_AT.toISOString() },
       });
 
-      const claimed = await inTransaction((repository) => repository.claimNextDue(NOW));
+      const claimed = await inTransaction((repository) => claimEmail(repository));
 
-      expect(claimed?.payload?.revealLink()).toBe(LOGIN_URL);
-      expect(claimed?.payload?.linkExpiresAt).toEqual(EXPIRES_AT);
+      expect(payloadOf(claimed).revealLink()).toBe(LOGIN_URL);
+      expect(payloadOf(claimed).linkExpiresAt).toEqual(EXPIRES_AT);
     });
 
     const unreadable: [string, SeedOptions][] = [
@@ -240,12 +259,6 @@ describe("PrismaOutboundEmailRepository", () => {
       [
         "a payload with an invalid link_expires_at",
         { record: { ...inviteRecord(), link_expires_at: "not-a-date" } },
-      ],
-      [
-        "a link off the dashboard origin",
-        {
-          record: { ...inviteRecord(), invite_url: "https://evil.example.com/invites/accept#t=1" },
-        },
       ],
       [
         "an invite without the inviter name",
@@ -267,26 +280,59 @@ describe("PrismaOutboundEmailRepository", () => {
     ];
 
     for (const [name, options] of unreadable) {
-      it(`still claims the row but gives a null payload for ${name}`, async () => {
+      it(`still claims the row but gives an unreadable payload for ${name}`, async () => {
         await seedEmail(admin, rowId(1), options);
 
-        const claimed = await inTransaction((repository) => repository.claimNextDue(NOW));
+        const claimed = await inTransaction((repository) => claimEmail(repository));
 
         expect(claimed?.email.id).toBe(rowId(1));
-        expect(claimed?.payload).toBeNull();
+        expect(claimed?.payload).toBe("unreadable");
       });
     }
+
+    // Review fix: the payload decrypted, so only the worker's DASHBOARD_ORIGIN can be wrong.
+    it("gives link_off_origin for a payload whose link is off the dashboard origin", async () => {
+      await seedEmail(admin, rowId(1), {
+        record: { ...inviteRecord(), invite_url: "https://evil.example.com/invites/accept#t=1" },
+      });
+
+      const claimed = await inTransaction((repository) => claimEmail(repository));
+
+      expect(claimed?.email.id).toBe(rowId(1));
+      expect(claimed?.payload).toBe("link_off_origin");
+    });
+
+    it("gives link_off_origin when the repository was built with another dashboard origin", async () => {
+      await seedEmail(admin, rowId(1));
+
+      const claimed = await inTransaction((repository) => claimEmail(repository), {
+        payloadKey: PAYLOAD_KEY,
+        dashboardOrigin: "https://other.example.com",
+      });
+
+      expect(claimed?.payload).toBe("link_off_origin");
+    });
+
+    // Review fix: a row the mapper refuses used to throw, roll back and be claimed again on every
+    // poll, which blocked every email behind it.
+    it("reports a row it cannot load as an invalid row, with only its id", async () => {
+      await seedEmail(admin, rowId(1), { toEmail: "not-an-address" });
+
+      const claimed = await inTransaction((repository) => repository.claimNextDue(NOW));
+
+      expect(claimed).toEqual({ kind: "invalid_row", id: rowId(1) });
+    });
 
     it("gives a null payload, not a throw, when the repository was built with another key", async () => {
       await seedEmail(admin, rowId(1));
 
-      const claimed = await inTransaction((repository) => repository.claimNextDue(NOW), {
+      const claimed = await inTransaction((repository) => claimEmail(repository), {
         payloadKey: OTHER_KEY,
         dashboardOrigin: ORIGIN,
       });
 
       expect(claimed?.email.id).toBe(rowId(1));
-      expect(claimed?.payload).toBeNull();
+      expect(claimed?.payload).toBe("unreadable");
     });
 
     it("never lets two workers polling together claim the same row", async () => {
@@ -297,7 +343,7 @@ describe("PrismaOutboundEmailRepository", () => {
       let arrived = 0;
       const worker = (): Promise<string | null> =>
         inTransaction(async (repository) => {
-          const claimed = await repository.claimNextDue(NOW);
+          const claimed = await claimEmail(repository);
           arrived += 1;
           if (arrived === 2) {
             bothClaimed.resolve();
@@ -318,7 +364,7 @@ describe("PrismaOutboundEmailRepository", () => {
       let arrived = 0;
       const worker = (): Promise<string | null> =>
         inTransaction(async (repository) => {
-          const claimed = await repository.claimNextDue(NOW);
+          const claimed = await claimEmail(repository);
           arrived += 1;
           if (arrived === 2) {
             bothClaimed.resolve();
@@ -341,7 +387,7 @@ describe("PrismaOutboundEmailRepository", () => {
       await seedEmail(admin, rowId(1));
 
       await inTransaction(async (repository) => {
-        const claimed = await repository.claimNextDue(NOW);
+        const claimed = await claimEmail(repository);
         claimed?.email.markSent("msg-42", NOW);
         if (claimed !== null) {
           await repository.save(claimed.email);
@@ -362,7 +408,7 @@ describe("PrismaOutboundEmailRepository", () => {
       await seedEmail(admin, rowId(1));
 
       await inTransaction(async (repository) => {
-        const claimed = await repository.claimNextDue(NOW);
+        const claimed = await claimEmail(repository);
         claimed?.email.recordTransientFailure("timeout", NOW, policy);
         if (claimed !== null) {
           await repository.save(claimed.email);
@@ -384,7 +430,7 @@ describe("PrismaOutboundEmailRepository", () => {
       await seedEmail(admin, rowId(1));
 
       await inTransaction(async (repository) => {
-        const claimed = await repository.claimNextDue(NOW);
+        const claimed = await claimEmail(repository);
         claimed?.email.recordPermanentFailure("provider_rejected");
         if (claimed !== null) {
           await repository.save(claimed.email);
@@ -421,6 +467,43 @@ describe("PrismaOutboundEmailRepository", () => {
         lastError: null,
         attempts: 0,
       });
+    });
+  });
+
+  describe("markRowInvalid", () => {
+    it("fails the row with row_invalid, clears its payload and lets the next row be claimed", async () => {
+      await seedEmail(admin, rowId(1), {
+        toEmail: "not-an-address",
+        nextAttemptAt: minutes(NOW, -30),
+      });
+      await seedEmail(admin, rowId(2), { nextAttemptAt: minutes(NOW, -20) });
+
+      await inTransaction(async (repository) => {
+        const claimed = await repository.claimNextDue(NOW);
+        if (claimed?.kind !== "invalid_row") {
+          throw new Error("test setup: expected the invalid row first");
+        }
+        await repository.markRowInvalid(claimed.id);
+      });
+
+      expect(await readRow(admin, rowId(1))).toMatchObject({
+        status: "failed",
+        lastError: "row_invalid",
+        attempts: 0,
+        hasPayload: false,
+      });
+      const next = await inTransaction((repository) => claimEmail(repository));
+      expect(next?.email.id).toBe(rowId(2));
+    });
+
+    it("throws when the row is no longer queued, and leaves it unchanged", async () => {
+      await seedEmail(admin, rowId(1), { status: "sent" });
+
+      await expect(
+        inTransaction((repository) => repository.markRowInvalid(rowId(1))),
+      ).rejects.toThrow();
+
+      expect(await readRow(admin, rowId(1))).toMatchObject({ status: "sent", lastError: null });
     });
   });
 

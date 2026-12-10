@@ -87,12 +87,61 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 0, retried: 0, failed: 1 });
+    expect(result).toEqual({ sent: 0, retried: 0, failed: 1, linkOffOrigin: 0 });
     expect(sender.sent).toEqual([]);
     const { email } = stored(repository, ID_1);
     expect(email.status).toBe("failed");
     expect(email.lastError).toBe("payload_unreadable");
     expect(email.attempts).toBe(2);
+  });
+
+  // Review fix: one row the worker cannot load used to roll back and be claimed again on every
+  // poll, so it blocked every email behind it (spec §7: an unreadable row is never retried).
+  it("marks a row it cannot load failed (row_invalid) and goes on to the next email", async () => {
+    const { repository, sender, useCase } = setup();
+    repository.addInvalidRow(ID_1, new Date(NOW.getTime() - 2000));
+    repository.add(queuedEmail({ id: ID_2 }), payload());
+
+    const result = await useCase.execute({ max: 10 });
+
+    expect(result).toEqual({ sent: 1, retried: 0, failed: 1, linkOffOrigin: 0 });
+    expect(repository.invalidRows.get(ID_1)).toEqual({
+      nextAttemptAt: new Date(NOW.getTime() - 2000),
+      status: "failed",
+    });
+    expect(sender.sent.map((email) => email.messageId)).toEqual([ID_2]);
+  });
+
+  // Review fix: a worker whose DASHBOARD_ORIGIN differs from the API's sees every link as off
+  // origin. That is a config fault the operator can fix, so the row is kept for a later attempt
+  // instead of being failed and having its payload cleared at once.
+  it("on a link off the dashboard origin keeps the row queued for a later attempt", async () => {
+    const { repository, sender, useCase } = setup();
+    repository.add(queuedEmail(), "link_off_origin");
+
+    const result = await useCase.execute({ max: 10 });
+
+    expect(result).toEqual({ sent: 0, retried: 1, failed: 0, linkOffOrigin: 1 });
+    expect(sender.sent).toEqual([]);
+    const row = stored(repository, ID_1);
+    expect(row.email.status).toBe("queued");
+    expect(row.email.lastError).toBe("link_off_origin");
+    expect(row.email.attempts).toBe(1);
+    expect(row.email.nextAttemptAt).toEqual(new Date(NOW.getTime() + MINUTE_MS));
+    expect(row.payload).toBe("link_off_origin");
+  });
+
+  it("fails a link off the dashboard origin once its attempts run out", async () => {
+    const { repository, useCase } = setup();
+    repository.add(queuedEmail({ attempts: 7 }), "link_off_origin");
+
+    const result = await useCase.execute({ max: 10 });
+
+    expect(result).toEqual({ sent: 0, retried: 0, failed: 1, linkOffOrigin: 1 });
+    const row = stored(repository, ID_1);
+    expect(row.email.status).toBe("failed");
+    expect(row.email.lastError).toBe("link_off_origin");
+    expect(row.payload).toBeNull();
   });
 
   it("marks an expired link failed (link_expired) and never calls the sender", async () => {
@@ -101,7 +150,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 0, retried: 0, failed: 1 });
+    expect(result).toEqual({ sent: 0, retried: 0, failed: 1, linkOffOrigin: 0 });
     expect(sender.sent).toEqual([]);
     const row = stored(repository, ID_1);
     expect(row.email.status).toBe("failed");
@@ -116,7 +165,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 0, retried: 0, failed: 1 });
+    expect(result).toEqual({ sent: 0, retried: 0, failed: 1, linkOffOrigin: 0 });
     expect(sender.sent).toEqual([]);
     expect(stored(repository, ID_1).email.lastError).toBe("link_expired");
   });
@@ -128,7 +177,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 0, retried: 1, failed: 0 });
+    expect(result).toEqual({ sent: 0, retried: 1, failed: 0, linkOffOrigin: 0 });
     const row = stored(repository, ID_1);
     expect(row.email.status).toBe("queued");
     expect(row.email.attempts).toBe(1);
@@ -156,7 +205,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 0, retried: 1, failed: 0 });
+    expect(result).toEqual({ sent: 0, retried: 1, failed: 0, linkOffOrigin: 0 });
     const { email } = stored(repository, ID_1);
     expect(email.status).toBe("queued");
     expect(email.attempts).toBe(1);
@@ -171,7 +220,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 0, retried: 0, failed: 1 });
+    expect(result).toEqual({ sent: 0, retried: 0, failed: 1, linkOffOrigin: 0 });
     const row = stored(repository, ID_1);
     expect(row.email.status).toBe("failed");
     expect(row.email.attempts).toBe(8);
@@ -186,7 +235,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 0, retried: 0, failed: 1 });
+    expect(result).toEqual({ sent: 0, retried: 0, failed: 1, linkOffOrigin: 0 });
     expect(sender.sent).toHaveLength(1);
     const row = stored(repository, ID_1);
     expect(row.email.status).toBe("failed");
@@ -203,7 +252,7 @@ describe("DeliverQueuedEmails", () => {
     const result = await useCase.execute({ max: 10 });
 
     // A plain Error counts as an attempt too, so a bug cannot re-claim the row forever.
-    expect(result).toEqual({ sent: 0, retried: 1, failed: 0 });
+    expect(result).toEqual({ sent: 0, retried: 1, failed: 0, linkOffOrigin: 0 });
     const { email } = stored(repository, ID_1);
     expect(email.status).toBe("queued");
     expect(email.attempts).toBe(1);
@@ -220,7 +269,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 1, retried: 0, failed: 0 });
+    expect(result).toEqual({ sent: 1, retried: 0, failed: 0, linkOffOrigin: 0 });
     const row = stored(repository, ID_1);
     expect(row.email.status).toBe("sent");
     expect(row.email.providerMessageId).toBe("provider-1");
@@ -251,7 +300,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 0, retried: 0, failed: 0 });
+    expect(result).toEqual({ sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 });
     expect(sender.sent).toEqual([]);
     expect(transaction.opened).toBe(1);
     const { email } = stored(repository, ID_1);
@@ -276,7 +325,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 2 });
 
-    expect(result).toEqual({ sent: 2, retried: 0, failed: 0 });
+    expect(result).toEqual({ sent: 2, retried: 0, failed: 0, linkOffOrigin: 0 });
     expect(sender.sent.map((email) => email.messageId)).toEqual([ID_1, ID_2]);
     expect(stored(repository, ID_1).email.status).toBe("sent");
     expect(stored(repository, ID_2).email.status).toBe("sent");
@@ -306,7 +355,7 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    expect(result).toEqual({ sent: 2, retried: 1, failed: 1 });
+    expect(result).toEqual({ sent: 2, retried: 1, failed: 1, linkOffOrigin: 0 });
     expect(stored(repository, ID_1).email.status).toBe("sent");
     expect(stored(repository, ID_2).email.status).toBe("failed");
     expect(stored(repository, ID_3).email.status).toBe("queued");
