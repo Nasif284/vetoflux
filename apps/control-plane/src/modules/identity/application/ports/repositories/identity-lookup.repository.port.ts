@@ -1,7 +1,7 @@
 import type { ExternalLoginProvider } from "../../../domain/entities/external-login.entity.ts";
-import type { EmailAddress } from "../../../domain/value-objects/email-address.value-object.ts";
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
-import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
+import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 /**
  * Lookups made before the user is known, so they run outside `IdentityTransaction.asUser`.

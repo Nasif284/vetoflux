@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
-import type { TokenHash } from "../value-objects/token-hash.value-object.ts";
-import type { UserId } from "../value-objects/user-id.value-object.ts";
+import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export const REFRESH_TOKEN_LIFETIME_DAYS = 14;
 // Security: an absolute cap per sign-in, so a stolen session cannot be kept alive forever by

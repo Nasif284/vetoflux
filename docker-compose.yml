@@ -19,6 +19,7 @@ services:
       # Used once by init/02-s4-logins.sh to create the S4 logins.
       S4_MIGRATOR_PASSWORD: ${S4_MIGRATOR_PASSWORD:?set S4_MIGRATOR_PASSWORD in .env}
       S4_APP_PASSWORD: ${S4_APP_PASSWORD:?set S4_APP_PASSWORD in .env}
+      S4_SYSTEM_PASSWORD: ${S4_SYSTEM_PASSWORD:?set S4_SYSTEM_PASSWORD in .env}
     ports:
       # Host port is configurable in case another Postgres already uses 5432.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
@@ -101,6 +102,19 @@ services:
     healthcheck:
       # clickhouse-client reads CLICKHOUSE_USER and CLICKHOUSE_PASSWORD from the environment.
       test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    # Catches every email the S4 worker sends locally; nothing leaves this machine. Read the
+    # inbox at http://127.0.0.1:8025. Messages are kept in memory only.
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # web inbox
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
       interval: 5s
       timeout: 5s
       retries: 10

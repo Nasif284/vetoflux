@@ -1,9 +1,9 @@
 import { DomainError } from "@vetoflux/errors";
 import type { User } from "../../domain/entities/user.entity.ts";
 import type { LockoutPolicy } from "../../domain/services/lockout-policy.ts";
-import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PlainPassword } from "../../domain/value-objects/plain-password.value-object.ts";
-import type { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type {

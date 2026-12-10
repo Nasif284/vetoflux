@@ -10,12 +10,12 @@ import { InMemoryIdentityStore } from "../../../../../../test/fakes/identity/rep
 import { FakeAccessTokens } from "../../../../../../test/fakes/identity/services/fake-access-tokens.ts";
 import { FakeGoogleIdentity } from "../../../../../../test/fakes/identity/services/fake-google-identity.ts";
 import { FakeOAuthStateSealer } from "../../../../../../test/fakes/identity/services/fake-oauth-state-sealer.ts";
-import { FakeOpaqueTokenFactory } from "../../../../../../test/fakes/identity/services/fake-opaque-token-factory.ts";
+import { FakeOpaqueTokenFactory } from "../../../../../../test/fakes/shared/services/fake-opaque-token-factory.ts";
 import { FakePkceGenerator } from "../../../../../../test/fakes/identity/services/fake-pkce-generator.ts";
 import { FakeSecretComparer } from "../../../../../../test/fakes/identity/services/fake-secret-comparer.ts";
-import { FixedClock } from "../../../../../../test/fakes/identity/services/fixed-clock.ts";
+import { FixedClock } from "../../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { InMemoryIdentityTransaction } from "../../../../../../test/fakes/identity/services/in-memory-identity-transaction.ts";
-import { SequentialIdGenerator } from "../../../../../../test/fakes/identity/services/sequential-id-generator.ts";
+import { SequentialIdGenerator } from "../../../../../../test/fakes/shared/services/sequential-id-generator.ts";
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
 import { CompleteGoogleSignIn } from "../../../application/use-cases/complete-google-sign-in.use-case.ts";
@@ -147,7 +147,8 @@ async function setup() {
   app = created;
 
   function start(returnTo?: string): Promise<LightMyRequestResponse> {
-    const query = returnTo === undefined ? "" : `?${new URLSearchParams({ return_to: returnTo }).toString()}`;
+    const query =
+      returnTo === undefined ? "" : `?${new URLSearchParams({ return_to: returnTo }).toString()}`;
     return created.inject({ method: "GET", url: `/auth/google/start${query}` });
   }
 

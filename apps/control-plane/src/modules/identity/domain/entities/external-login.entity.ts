@@ -1,5 +1,5 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export type ExternalLoginProvider = "google";
 

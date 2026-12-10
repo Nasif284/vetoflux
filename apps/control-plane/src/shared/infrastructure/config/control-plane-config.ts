@@ -8,6 +8,7 @@ import {
   type Env,
 } from "@vetoflux/config";
 import { LOG_LEVELS } from "@vetoflux/logger";
+import { dashboardOriginRule, decodeKey, KEY_RULE } from "./config-checks.ts";
 
 export const controlPlaneConfigSchema = {
   HOST: field.string(),
@@ -41,7 +42,6 @@ const KEY_VARIABLES: readonly KeyVariable[] = [
   "OAUTH_STATE_KEY",
   "EMAIL_PAYLOAD_KEY",
 ];
-const KEY_BYTES = 32;
 
 export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 
@@ -63,15 +63,11 @@ export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
  * value is not canonical base64 of exactly 32 bytes; loadControlPlaneConfig already checked it.
  */
 export function keyBytes(config: ControlPlaneConfig, variable: KeyVariable): Uint8Array {
-  const raw = config[variable].reveal();
-  const bytes = Buffer.from(raw, "base64");
-  // Security: Node's base64 decoder skips characters it does not know and accepts base64url, so
-  // a typo could silently give a different or shorter key. Only a value that encodes back to
-  // exactly itself is accepted.
-  if (bytes.length !== KEY_BYTES || bytes.toString("base64") !== raw) {
-    throw new ConfigError([{ variable, rule: "must be standard base64 of exactly 32 bytes" }]);
+  const bytes = decodeKey(config[variable].reveal());
+  if (bytes === null) {
+    throw new ConfigError([{ variable, rule: KEY_RULE }]);
   }
-  return new Uint8Array(bytes);
+  return bytes;
 }
 
 /** Checks all three keys at startup and reports every bad one in a single ConfigError. */
@@ -143,17 +139,8 @@ function trustedProxyProblem(entry: string): string | undefined {
 }
 
 function checkDashboardOrigin(value: string): void {
-  const url = new URL(value);
-  // Security: CORS with credentials compares origins as exact strings, so only a bare origin
-  // can ever match; plain http is allowed only for local development.
-  if (url.origin !== value) {
-    throw new ConfigError([
-      { variable: "DASHBOARD_ORIGIN", rule: "must be an origin only (no path, query or slash)" },
-    ]);
-  }
-  if (url.protocol === "http:" && url.hostname !== "localhost") {
-    throw new ConfigError([
-      { variable: "DASHBOARD_ORIGIN", rule: "must use https: unless the host is localhost" },
-    ]);
+  const rule = dashboardOriginRule(value);
+  if (rule !== undefined) {
+    throw new ConfigError([{ variable: "DASHBOARD_ORIGIN", rule }]);
   }
 }

@@ -110,6 +110,13 @@ infrastructure/
   apply: `shared/infrastructure/prisma/prisma-client.ts`, `shared/interface/http/error-filter.ts`.
   No business logic; `shared/` never imports `modules/`. Code used by several services goes to
   `packages/`.
+- One narrow exception (decided 9 Dec 2026, spec s4-workspaces Q2): value objects that several
+  modules must validate the same way live in `src/shared/domain/value-objects/` (`EmailAddress`,
+  `TokenHash`, `UserId`). Copies could drift, and a module's `index.ts` exports use cases only.
+  Only pure, rule-carrying value objects go there; entities and business rules never do. System
+  adapters used by several modules (`SystemClock`, `UuidV7IdGenerator`,
+  `RandomOpaqueTokenFactory`) live in `src/shared/infrastructure/`; each module still declares its
+  own port.
 
 ## 4. Naming
 

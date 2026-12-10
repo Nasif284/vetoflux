@@ -1,6 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { User } from "../../../../src/modules/identity/domain/entities/user.entity.ts";
-import type { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { UserRepository } from "../../../../src/modules/identity/application/ports/repositories/user.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 

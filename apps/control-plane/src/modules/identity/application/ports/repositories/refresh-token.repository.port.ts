@@ -1,5 +1,5 @@
 import type { RefreshToken } from "../../../domain/entities/refresh-token.entity.ts";
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export interface RefreshTokenRepository {
   /**

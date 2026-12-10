@@ -1,4 +1,4 @@
-import type { TokenHash } from "../../../domain/value-objects/token-hash.value-object.ts";
+import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export interface OpaqueToken {
   /** The secret given to the client once. Never stored or logged. */

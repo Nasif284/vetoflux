@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import { EmailAddress } from "../../../../src/modules/identity/domain/value-objects/email-address.value-object.ts";
-import { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
+import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
+import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import { PrismaIdentityLookupRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-identity-lookup.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";

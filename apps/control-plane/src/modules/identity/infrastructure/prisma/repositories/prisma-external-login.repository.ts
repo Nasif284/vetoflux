@@ -2,7 +2,7 @@ import { DomainError } from "@vetoflux/errors";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { ExternalLoginRepository } from "../../../application/ports/repositories/external-login.repository.port.ts";
 import type { ExternalLogin } from "../../../domain/entities/external-login.entity.ts";
-import { isUniqueViolationOf } from "../prisma-unique-violation.ts";
+import { isUniqueViolationOf } from "../../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 
 // Either one means "this login cannot be added": the provider account is linked to someone, or
 // this user already has a login with the provider.

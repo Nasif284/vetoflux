@@ -3,13 +3,13 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { open } from "@vetoflux/crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
-import { UserId } from "../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { REFRESH_TOKEN_LIFETIME_DAYS } from "../../src/modules/identity/domain/entities/refresh-token.entity.ts";
 import { keyBytes } from "../../src/shared/infrastructure/config/control-plane-config.ts";
 import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp, type TestAppBuilder } from "../builders/test-app.builder.ts";
-import { InMemoryMembershipRepository } from "../fakes/identity/repositories/in-memory-membership.repository.ts";
+import { InMemoryMembershipRepository } from "../fakes/workspaces/repositories/in-memory-membership.repository.ts";
 import { FakeGoogleIdentity } from "../fakes/identity/services/fake-google-identity.ts";
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
 import { SignInFixturesModule } from "./fixtures/sign-in.fixtures.ts";
@@ -381,8 +381,8 @@ describe("sign-in e2e", () => {
       const memberships = new InMemoryMembershipRepository();
       const app = await start(builder().withMemberships(memberships));
       const { userId, accessToken } = await verifiedUser(app, newEmail());
-      memberships.add(WORKSPACE_A, UserId.create(userId), "viewer");
-      memberships.add(WORKSPACE_B, UserId.create(userId), "admin");
+      memberships.seedRole(WORKSPACE_A, UserId.create(userId), "viewer");
+      memberships.seedRole(WORKSPACE_B, UserId.create(userId), "admin");
 
       const asViewer = await app.inject({
         method: "GET",

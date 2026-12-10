@@ -29,6 +29,19 @@ export async function setSignupTokenHash(
   await tx.$queryRaw`SELECT set_config('app.signup_token_hash', ${hex}, true)`;
 }
 
+/**
+ * Makes row-level security show the invite with this token hash, and lets the caller join its
+ * workspace only as that invite allows, for the rest of the transaction `tx`.
+ */
+export async function setInviteTokenHash(
+  tx: TransactionClient,
+  tokenHash: Uint8Array,
+): Promise<void> {
+  // Security: transaction-local like app.user_id; the hash is hex text and a bound parameter.
+  const hex = Buffer.from(tokenHash).toString("hex");
+  await tx.$queryRaw`SELECT set_config('app.invite_token_hash', ${hex}, true)`;
+}
+
 /** Runs `work` in one transaction where row-level security sees the workspace and the user. */
 export function withWorkspace<T>(
   prisma: PrismaClient,

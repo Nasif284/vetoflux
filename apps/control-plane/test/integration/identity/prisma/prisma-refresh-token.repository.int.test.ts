@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { RefreshToken } from "../../../../src/modules/identity/domain/entities/refresh-token.entity.ts";
 import { RefreshTokenRotation } from "../../../../src/modules/identity/domain/services/refresh-token-rotation.ts";
-import { TokenHash } from "../../../../src/modules/identity/domain/value-objects/token-hash.value-object.ts";
-import { UserId } from "../../../../src/modules/identity/domain/value-objects/user-id.value-object.ts";
+import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
+import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { PrismaRefreshTokenRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-refresh-token.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";

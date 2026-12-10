@@ -1,16 +1,16 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { InMemoryIdentityStore } from "../../../../../test/fakes/identity/repositories/in-memory-identity-store.ts";
-import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/identity/services/fake-opaque-token-factory.ts";
-import { FixedClock } from "../../../../../test/fakes/identity/services/fixed-clock.ts";
+import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/shared/services/fake-opaque-token-factory.ts";
+import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { InMemoryIdentityTransaction } from "../../../../../test/fakes/identity/services/in-memory-identity-transaction.ts";
-import { SequentialIdGenerator } from "../../../../../test/fakes/identity/services/sequential-id-generator.ts";
+import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
 import { recordCalls } from "../../../../../test/fakes/shared/services/call-recorder.ts";
 import { User } from "../../domain/entities/user.entity.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
-import { EmailAddress } from "../../domain/value-objects/email-address.value-object.ts";
+import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
-import { UserId } from "../../domain/value-objects/user-id.value-object.ts";
+import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type {
   IdentityTransaction,
   SignupRepositories,
@@ -170,6 +170,28 @@ describe("StartSignUp", () => {
     expect(store.users.size).toBe(1);
     expect(store.users.get(USER_ID.value)).toBe(user);
   });
+
+  it.each([
+    ["a new email", false],
+    ["an email with an account", true],
+  ])(
+    "for %s: the queued email carries the sign-up request's expiry as linkExpiresAt (spec Q20)",
+    async (_name, hasAccount) => {
+      const { store, startSignUp, storedRequests, seedUser } = setup();
+      if (hasAccount) {
+        seedUser();
+      }
+
+      await startSignUp.execute({ email: hasAccount ? "ADA@example.com" : NEW_EMAIL, ip: IP });
+
+      const [stored] = storedRequests();
+      const [queued] = hasAccount ? store.existingAccountEmails : store.signupEmails;
+      expect(queued?.linkExpiresAt.toISOString()).toBe(stored?.expiresAt.toISOString());
+      expect(queued?.linkExpiresAt.toISOString()).toBe(
+        new Date(T0.getTime() + 60 * 60 * 1000).toISOString(),
+      );
+    },
+  );
 
   it("for a new email: stores only the token hash and queues the sign-up link with the token in the fragment (#token=), never the query", async () => {
     const { store, tokens, startSignUp, storedRequests } = setup();
