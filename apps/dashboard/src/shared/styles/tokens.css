@@ -60,7 +60,7 @@
   --vf-status-info-bg: #172554;
 }
 
-@theme {
+@theme inline {
   --color-*: initial;
   --spacing-*: initial;
   --radius-*: initial;
