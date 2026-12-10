@@ -24,7 +24,11 @@ Blocks Gate A of `docs/tasks/DASHBOARD_CURRENT.md` (worktree `../vetoflux-dashbo
       Every `@ApiProperty` needs an explicit `type`: S4 has no emitDecoratorMetadata. Step 3
       adds the workspace rows to IDENTITY_CONTRACTS' list and a test that every documented
       operation has a contract row.)
-- [ ] 3. The same for workspaces and health
+- [x] 3. The same for workspaces and health
+      (10 Dec 2026: the contract table moved to test/e2e/fixtures/openapi-contracts.ts and covers
+      all 20 routes: auth scheme, path/query/header parameters, body, success and other
+      responses, exact error codes. A test now fails when a documented route has no row, or a
+      parameter has no type. Enums come from the domain's own lists (ROLES, FAIL_MODES…).)
 - [ ] 4. Generator script, `openapi.json`, tests 1 (up to date) and 4 (real responses match)
 - [ ] 5. CI check [HRZ: .github/]; /review, /ship-check, PR
 

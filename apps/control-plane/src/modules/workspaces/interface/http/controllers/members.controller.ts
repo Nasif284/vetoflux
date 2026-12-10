@@ -1,3 +1,13 @@
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from "@nestjs/swagger";
+import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Controller, Delete, Get, HttpCode, Inject, Param, Patch, Req } from "@nestjs/common";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
@@ -16,8 +26,8 @@ import { parseMemberId } from "../ids/member-id.ts";
 import { decodeCursor } from "../pagination/cursor.ts";
 import { toChangedMemberResponse, toMemberPageResponse } from "../presenters/member.presenter.ts";
 import { ChangeMemberRoleRequest } from "../schemas/change-member-role.request.ts";
-import type { MemberPageResponse } from "../schemas/member-page.response.ts";
-import type { MemberRoleResponse } from "../schemas/member-role.response.ts";
+import { type MemberPageResponse, MemberPageResponseDoc } from "../schemas/member-page.response.ts";
+import { type MemberRoleResponse, MemberRoleResponseDoc } from "../schemas/member-role.response.ts";
 import { PageRequest } from "../schemas/page.request.ts";
 
 // Structural type, so the controller does not depend on Fastify directly. `ip` already honours
@@ -28,6 +38,13 @@ interface ClientRequest {
 
 // No route here is @Public(). WorkspaceAccessGuard checks the action in `{ws}` before a handler
 // runs; the use cases still load the caller's own membership for the owner rules.
+@ApiTags("members")
+@ApiBearerAuth()
+@ApiParam({
+  name: "ws",
+  schema: { type: "string", pattern: "^ws_[0-9a-f-]{36}$" },
+  description: "Workspace id.",
+})
 @Controller("workspaces/:ws/members")
 export class MembersController {
   readonly #listMembers: ListMembers;
@@ -46,6 +63,15 @@ export class MembersController {
 
   @Get()
   @RequireWorkspaceAction("read")
+  @ApiQuery({ type: PageRequest })
+  @ApiOkResponse({ type: MemberPageResponseDoc })
+  @ApiErrors(
+    "VF_UNAUTHENTICATED",
+    "VF_TOKEN_EXPIRED",
+    "VF_NOT_FOUND",
+    "VF_FORBIDDEN",
+    "VF_VALIDATION_FAILED",
+  )
   async list(
     @ValidQuery(PageRequest) query: PageRequest,
     @CurrentWorkspace() workspaceId: string,
@@ -63,6 +89,19 @@ export class MembersController {
   @Patch(":member_id")
   @RequireWorkspaceAction("manage_members")
   @HttpCode(200)
+  @ApiParam({ name: "member_id", schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" } })
+  @ApiBody({ type: ChangeMemberRoleRequest })
+  @ApiOkResponse({ type: MemberRoleResponseDoc })
+  @ApiErrors(
+    "VF_UNAUTHENTICATED",
+    "VF_TOKEN_EXPIRED",
+    "VF_NOT_FOUND",
+    "VF_FORBIDDEN",
+    "VF_VALIDATION_FAILED",
+    "VF_PAYLOAD_TOO_LARGE",
+    "VF_VERSION_CONFLICT",
+    "VF_LAST_OWNER",
+  )
   async changeRole(
     @Param("member_id") rawMemberId: string,
     @ValidBody(ChangeMemberRoleRequest) body: ChangeMemberRoleRequest,
@@ -84,6 +123,15 @@ export class MembersController {
   @Delete(":member_id")
   @RequireWorkspaceAction("manage_members")
   @HttpCode(204)
+  @ApiParam({ name: "member_id", schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" } })
+  @ApiNoContentResponse()
+  @ApiErrors(
+    "VF_UNAUTHENTICATED",
+    "VF_TOKEN_EXPIRED",
+    "VF_NOT_FOUND",
+    "VF_FORBIDDEN",
+    "VF_LAST_OWNER",
+  )
   async remove(
     @Param("member_id") rawMemberId: string,
     @CurrentWorkspace() workspaceId: string,

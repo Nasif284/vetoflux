@@ -1,92 +1,16 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import type { OpenAPIObject } from "@nestjs/swagger";
-import { ERROR_CODES, type ErrorCode } from "@vetoflux/errors";
+import { ERROR_CODES } from "@vetoflux/errors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildOpenApiDocument } from "../../src/openapi-document.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
+import {
+  HTTP_METHODS,
+  OPERATION_CONTRACTS,
+  type OperationContract,
+} from "./fixtures/openapi-contracts.ts";
 
 const TREE_LINE = /^(?<indent>.*?)(?:├── |└── )(?<path>\S+) \((?<methods>[^)]+)\)$/;
-const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
-type HttpMethod = (typeof HTTP_METHODS)[number];
-
-/** What a client may rely on for one route; the document must say exactly this. */
-interface OperationContract {
-  method: HttpMethod;
-  path: string;
-  body?: string;
-  query?: readonly string[];
-  success: { status: number; schema?: string };
-  errors: readonly ErrorCode[];
-  refreshCookie?: true;
-}
-
-const IDENTITY_CONTRACTS: readonly OperationContract[] = [
-  {
-    method: "post",
-    path: "/api/v1/auth/signup/start",
-    body: "StartSignUpRequest",
-    success: { status: 202 },
-    errors: ["VF_VALIDATION_FAILED", "VF_PAYLOAD_TOO_LARGE", "VF_RATE_LIMITED"],
-  },
-  {
-    method: "post",
-    path: "/api/v1/auth/signup/complete",
-    body: "CompleteSignUpRequest",
-    success: { status: 201, schema: "SessionResponse" },
-    errors: ["VF_VALIDATION_FAILED", "VF_TOKEN_INVALID", "VF_PAYLOAD_TOO_LARGE", "VF_CONFLICT"],
-  },
-  {
-    method: "post",
-    path: "/api/v1/auth/login",
-    body: "SignInRequest",
-    success: { status: 200, schema: "SessionResponse" },
-    errors: [
-      "VF_VALIDATION_FAILED",
-      "VF_PAYLOAD_TOO_LARGE",
-      "VF_INVALID_CREDENTIALS",
-      "VF_ACCOUNT_LOCKED",
-    ],
-  },
-  {
-    method: "post",
-    path: "/api/v1/auth/refresh",
-    success: { status: 200, schema: "SessionResponse" },
-    errors: ["VF_UNAUTHENTICATED", "VF_REFRESH_REUSED", "VF_FORBIDDEN"],
-    refreshCookie: true,
-  },
-  {
-    method: "post",
-    path: "/api/v1/auth/logout",
-    success: { status: 204 },
-    errors: ["VF_UNAUTHENTICATED", "VF_FORBIDDEN"],
-    refreshCookie: true,
-  },
-  {
-    method: "get",
-    path: "/api/v1/auth/google/start",
-    query: ["return_to"],
-    success: { status: 302 },
-    errors: ["VF_VALIDATION_FAILED"],
-  },
-  {
-    method: "get",
-    path: "/api/v1/auth/google/callback",
-    query: [
-      "authuser",
-      "code",
-      "error",
-      "error_description",
-      "error_uri",
-      "hd",
-      "iss",
-      "prompt",
-      "scope",
-      "state",
-    ],
-    success: { status: 302 },
-    errors: [],
-  },
-];
 
 function refName(value: unknown): string | undefined {
   if (typeof value !== "object" || value === null || !("$ref" in value)) {
@@ -180,16 +104,40 @@ describe("OpenAPI document", () => {
     expect(documentedRoutes(app)).toEqual(registered);
   });
 
-  describe.each(IDENTITY_CONTRACTS)("$method $path", (contract) => {
-    it("documents its request body and query parameters", () => {
+  it("has a contract row for every documented operation", () => {
+    const contracted = OPERATION_CONTRACTS.map(
+      (contract) => `${contract.method.toUpperCase()} ${contract.path}`,
+    ).sort();
+
+    expect(documentedRoutes(app)).toEqual(contracted);
+  });
+
+  describe.each(OPERATION_CONTRACTS)("$method $path", (contract) => {
+    it("documents its request body", () => {
       const operation = operationOf(buildOpenApiDocument(app), contract);
-      const queryNames = (operation.parameters ?? [])
-        .filter((parameter) => "in" in parameter && parameter.in === "query")
-        .map((parameter) => ("name" in parameter ? parameter.name : ""))
-        .sort();
 
       expect(jsonSchemaRef(contentOf(operation.requestBody))).toBe(contract.body);
-      expect(queryNames).toEqual(contract.query ?? []);
+    });
+
+    it("documents its path, query and header parameters", () => {
+      const operation = operationOf(buildOpenApiDocument(app), contract);
+      const namesIn = (place: string): string[] =>
+        (operation.parameters ?? [])
+          .filter((parameter) => "in" in parameter && parameter.in === place)
+          .map((parameter) => ("name" in parameter ? parameter.name.toLowerCase() : ""))
+          .sort();
+      const pathNames = [...contract.path.matchAll(/:(\w+)/g)].map((match) => match[1]).sort();
+
+      expect(namesIn("path")).toEqual(pathNames);
+      expect(namesIn("query")).toEqual([...(contract.query ?? [])].sort());
+      expect(namesIn("header")).toEqual([...(contract.headers ?? [])].sort());
+      const untyped = (operation.parameters ?? []).filter(
+        (parameter) =>
+          !("schema" in parameter) ||
+          typeof parameter.schema !== "object" ||
+          !("type" in parameter.schema || "$ref" in parameter.schema),
+      );
+      expect(untyped).toEqual([]);
     });
 
     it("documents its success response", () => {
@@ -198,16 +146,22 @@ describe("OpenAPI document", () => {
 
       expect(success).toBeDefined();
       expect(jsonSchemaRef(contentOf(success))).toBe(contract.success.schema);
+      for (const other of contract.otherResponses ?? []) {
+        expect(jsonSchemaRef(contentOf(operation.responses[String(other.status)]))).toBe(
+          other.schema,
+        );
+      }
     });
 
     it("documents exactly the error codes it can return, with the error body", () => {
       const operation = operationOf(buildOpenApiDocument(app), contract);
       const expected = [...contract.errors, "VF_INTERNAL" as const];
       const statuses = [...new Set(expected.map((code) => String(ERROR_CODES[code].httpStatus)))];
+      const otherStatuses = (contract.otherResponses ?? []).map((other) => String(other.status));
 
       expect(
         Object.keys(operation.responses)
-          .filter((status) => Number(status) >= 400)
+          .filter((status) => Number(status) >= 400 && !otherStatuses.includes(status))
           .sort(),
       ).toEqual(statuses.sort());
       for (const code of expected) {
@@ -217,11 +171,11 @@ describe("OpenAPI document", () => {
       }
     });
 
-    it("documents the refresh cookie only where the route reads it", () => {
+    it("documents how the caller authenticates", () => {
       const operation = operationOf(buildOpenApiDocument(app), contract);
-      const usesCookie = (operation.security ?? []).some((requirement) => "cookie" in requirement);
+      const schemes = (operation.security ?? []).flatMap((requirement) => Object.keys(requirement));
 
-      expect(usesCookie).toBe(contract.refreshCookie === true);
+      expect(schemes).toEqual(contract.auth === "none" ? [] : [contract.auth]);
     });
   });
 

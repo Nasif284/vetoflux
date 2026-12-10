@@ -1,3 +1,14 @@
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiOkResponse,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from "@nestjs/swagger";
+import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Controller, Get, Headers, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
@@ -21,8 +32,11 @@ import {
 } from "../presenters/workspace.presenter.ts";
 import { CreateWorkspaceRequest } from "../schemas/create-workspace.request.ts";
 import { PageRequest } from "../schemas/page.request.ts";
-import type { WorkspacePageResponse } from "../schemas/workspace-page.response.ts";
-import type { WorkspaceResponse } from "../schemas/workspace.response.ts";
+import {
+  type WorkspacePageResponse,
+  WorkspacePageResponseDoc,
+} from "../schemas/workspace-page.response.ts";
+import { type WorkspaceResponse, WorkspaceResponseDoc } from "../schemas/workspace.response.ts";
 
 // Structural type, so the controller does not depend on Fastify directly. `ip` already honours
 // TRUSTED_PROXY_CIDRS (app.factory.ts).
@@ -31,6 +45,8 @@ interface ClientRequest {
 }
 
 // No route here is @Public(): every one needs a signed-in user.
+@ApiTags("workspaces")
+@ApiBearerAuth()
 @Controller("workspaces")
 export class WorkspacesController {
   readonly #createWorkspace: CreateWorkspace;
@@ -49,6 +65,21 @@ export class WorkspacesController {
 
   @Post()
   @HttpCode(201)
+  @ApiBody({ type: CreateWorkspaceRequest })
+  @ApiHeader({
+    name: "Idempotency-Key",
+    required: false,
+    description: "1–255 printable ASCII characters; a repeat returns the first answer.",
+  })
+  @ApiCreatedResponse({ type: WorkspaceResponseDoc })
+  @ApiErrors(
+    "VF_UNAUTHENTICATED",
+    "VF_TOKEN_EXPIRED",
+    "VF_VALIDATION_FAILED",
+    "VF_PAYLOAD_TOO_LARGE",
+    "VF_CONFLICT",
+    "VF_RATE_LIMITED",
+  )
   async create(
     @ValidBody(CreateWorkspaceRequest) body: CreateWorkspaceRequest,
     @Headers("idempotency-key") rawIdempotencyKey: unknown,
@@ -69,6 +100,9 @@ export class WorkspacesController {
   }
 
   @Get()
+  @ApiQuery({ type: PageRequest })
+  @ApiOkResponse({ type: WorkspacePageResponseDoc })
+  @ApiErrors("VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED", "VF_VALIDATION_FAILED")
   async list(
     @ValidQuery(PageRequest) query: PageRequest,
     @CurrentPrincipal() principal: Principal,
@@ -83,6 +117,13 @@ export class WorkspacesController {
 
   @Get(":ws")
   @RequireWorkspaceAction("read")
+  @ApiParam({
+    name: "ws",
+    schema: { type: "string", pattern: "^ws_[0-9a-f-]{36}$" },
+    description: "Workspace id.",
+  })
+  @ApiOkResponse({ type: WorkspaceResponseDoc })
+  @ApiErrors("VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED", "VF_NOT_FOUND", "VF_FORBIDDEN")
   async get(
     @CurrentWorkspace() workspaceId: string,
     @CurrentPrincipal() principal: Principal,
