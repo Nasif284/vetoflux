@@ -39,6 +39,27 @@ function isPermanentRejection(error: unknown): boolean {
   );
 }
 
+// nodemailer reports each of its own timeouts (connection, greeting, socket) with this code.
+function isNodemailerTimeout(error: unknown): boolean {
+  return (
+    typeof error === "object" && error !== null && "code" in error && error.code === "ETIMEDOUT"
+  );
+}
+
+/**
+ * Sorts a failed send. nodemailer's step timeouts and the sender's own deadline are both 10
+ * seconds and can fire in either order, so both count as a timeout.
+ */
+export function classifySendError(error: unknown): "timeout" | "rejected" | "unavailable" {
+  if (error instanceof SendTimedOut || isNodemailerTimeout(error)) {
+    return "timeout";
+  }
+  if (isPermanentRejection(error)) {
+    return "rejected";
+  }
+  return "unavailable";
+}
+
 export class SmtpEmailSender implements EmailSender {
   readonly #transporter: SmtpTransporter;
   readonly #from: { name: string; address: string };
@@ -86,10 +107,11 @@ export class SmtpEmailSender implements EmailSender {
       );
       return { outcome: "sent", providerMessageId: messageId };
     } catch (error) {
-      if (error instanceof SendTimedOut) {
+      const failure = classifySendError(error);
+      if (failure === "timeout") {
         throw unavailable(EMAIL_SEND_TIMEOUT_RULE);
       }
-      if (isPermanentRejection(error)) {
+      if (failure === "rejected") {
         return { outcome: "rejected" };
       }
       throw unavailable();
