@@ -105,6 +105,8 @@ export function schemaProblems(
   }
   if (typeof value === "string") {
     const pattern = schema["pattern"];
+    // Security: test-only; patterns come from our own generated openapi.json, never from input.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     if (typeof pattern === "string" && !new RegExp(pattern, "u").test(value)) {
       problems.push(`${at}: does not match ${pattern}`);
     }
