@@ -12,16 +12,17 @@ export function NotFoundPage({ homePath = "/" }: NotFoundPageProps) {
   return (
     <SystemPage
       code="404 · Not found"
-      title="We can’t find that page"
-      description="The link may be old, or this page does not exist."
+      title="Page not found"
+      description="This page doesn't exist or has moved."
       actions={
         <Button
           variant="primary"
+          className="w-full"
           onClick={() => {
             void navigate(homePath);
           }}
         >
-          Go home
+          Go to home
         </Button>
       }
     />

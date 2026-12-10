@@ -9,18 +9,18 @@ export interface SomethingWentWrongPageProps {
 
 export function SomethingWentWrongPage({
   requestId,
-  message = "Try again in a moment; if it keeps happening, send us the request ID.",
+  message = "Try again. If it keeps happening, quote this request ID.",
   onRetry,
 }: SomethingWentWrongPageProps) {
   return (
     <SystemPage
       code="500 · Error"
-      title="Something went wrong on our side"
+      title="Something went wrong"
       description={message}
       requestId={requestId}
       actions={
         onRetry !== undefined ? (
-          <Button variant="primary" onClick={onRetry}>
+          <Button variant="primary" className="w-full" onClick={onRetry}>
             Try again
           </Button>
         ) : undefined
