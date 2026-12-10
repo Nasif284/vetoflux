@@ -36,6 +36,10 @@ describe("P01 Sign in", () => {
       "https://evil.example",
       "/\\evil.example",
       "javascript:alert(1)",
+      "/.//evil.example",
+      "/..//evil.example",
+      "/%2e//evil.example",
+      "/a/..//evil.example/x",
     ];
 
     for (const unsafe of unsafeTargets) {

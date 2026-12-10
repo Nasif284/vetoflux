@@ -25,7 +25,12 @@ export function cleanReturnPath(raw: string | null | undefined): string {
     if (parsed.origin !== "https://vetoflux.invalid") {
       return "/";
     }
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    const result = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    // Security: dot-segment normalization (e.g. /.//evil.example) can collapse to a protocol-relative //.
+    if (result.startsWith("//") || result.includes("\\")) {
+      return "/";
+    }
+    return result;
   } catch {
     return "/";
   }
