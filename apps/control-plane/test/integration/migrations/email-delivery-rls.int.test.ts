@@ -115,23 +115,14 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
              (${WORKSPACE_B}::uuid, 'workspace-b', 'B', 'active', ${USER_A}::uuid, now())`;
   });
 
-  describe("s4_system: no access beyond email_outbox", () => {
+  describe("s4_system: email_outbox, plus only the clean-up rights elsewhere", () => {
     const reads: [string, (db: Queryable) => Promise<CountRow[]>][] = [
       ["users", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM users`],
       ["workspaces", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM workspaces`],
       ["memberships", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM memberships`],
-      ["invites", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM invites`],
-      [
-        "signup_requests",
-        (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM signup_requests`,
-      ],
       [
         "refresh_tokens",
         (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM refresh_tokens`,
-      ],
-      [
-        "idempotency_keys",
-        (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM idempotency_keys`,
       ],
       ["outbox_events", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM outbox_events`],
     ];
@@ -142,7 +133,31 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       });
     }
 
-    it("s4_system has no SELECT, INSERT, UPDATE, DELETE or TRUNCATE on any other table in public", async () => {
+    // The clean-up job may read only ids and timestamps, never an address, token or stored result.
+    const privateColumns: [string, (db: Queryable) => Promise<unknown>][] = [
+      ["invites.email", (db) => db.$queryRaw`SELECT email FROM invites`],
+      ["invites.token_hash", (db) => db.$queryRaw`SELECT token_hash FROM invites`],
+      ["signup_requests.email", (db) => db.$queryRaw`SELECT email FROM signup_requests`],
+      ["signup_requests.token_hash", (db) => db.$queryRaw`SELECT token_hash FROM signup_requests`],
+      [
+        "signup_requests.requested_ip",
+        (db) => db.$queryRaw`SELECT requested_ip FROM signup_requests`,
+      ],
+      [
+        "idempotency_keys.request_hash",
+        (db) => db.$queryRaw`SELECT request_hash FROM idempotency_keys`,
+      ],
+      ["idempotency_keys.result", (db) => db.$queryRaw`SELECT result FROM idempotency_keys`],
+      ["idempotency_keys.key", (db) => db.$queryRaw`SELECT key FROM idempotency_keys`],
+    ];
+
+    for (const [column, read] of privateColumns) {
+      it(`s4_system cannot read ${column}`, async () => {
+        await expect(read(system)).rejects.toThrow(/permission denied/i);
+      });
+    }
+
+    it("s4_system's table privileges outside email_outbox are exactly DELETE on the three clean-up tables", async () => {
       const rows = await admin.$queryRaw<{ table_name: string; privilege: string }[]>`
         SELECT c.relname::text AS table_name, p.privilege
         FROM pg_class c
@@ -161,24 +176,36 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       );
 
       expect(tables.n).toBeGreaterThan(0n);
-      expect(rows).toEqual([]);
+      expect(rows).toEqual([
+        { table_name: "idempotency_keys", privilege: "DELETE" },
+        { table_name: "invites", privilege: "DELETE" },
+        { table_name: "signup_requests", privilege: "DELETE" },
+      ]);
     });
 
-    it("s4_system has no column privileges on any other table in public", async () => {
-      const row = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
-          SELECT count(*) AS n
+    it("s4_system's column privileges outside email_outbox are exactly SELECT on the ids and timestamps the clean-up reads", async () => {
+      const rows = await admin.$queryRaw<
+        { table_name: string; column_name: string; privilege: string }[]
+      >`
+          SELECT c.relname::text AS table_name, a.attname::text AS column_name, p.privilege
           FROM pg_attribute a
           JOIN pg_class c ON c.oid = a.attrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace
+          CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE']) AS p(privilege)
           WHERE n.nspname = 'public' AND c.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
             AND c.relname NOT IN ('email_outbox', '_prisma_migrations')
-            AND (has_column_privilege('s4_system', c.oid, a.attnum, 'SELECT')
-              OR has_column_privilege('s4_system', c.oid, a.attnum, 'UPDATE')
-              OR has_column_privilege('s4_system', c.oid, a.attnum, 'INSERT'))`,
-      );
+            AND has_column_privilege('s4_system', c.oid, a.attnum, p.privilege)
+          ORDER BY 1, 2, 3`;
 
-      expect(row.n).toBe(0n);
+      expect(rows).toEqual([
+        { table_name: "idempotency_keys", column_name: "expires_at", privilege: "SELECT" },
+        { table_name: "idempotency_keys", column_name: "id", privilege: "SELECT" },
+        { table_name: "invites", column_name: "accepted_at", privilege: "SELECT" },
+        { table_name: "invites", column_name: "expires_at", privilege: "SELECT" },
+        { table_name: "invites", column_name: "id", privilege: "SELECT" },
+        { table_name: "signup_requests", column_name: "created_at", privilege: "SELECT" },
+        { table_name: "signup_requests", column_name: "id", privilege: "SELECT" },
+      ]);
     });
 
     it("s4_system cannot execute any identity_ or workspaces_ function", async () => {
@@ -218,12 +245,14 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       await expect(insertEmail(system, rowId(210))).rejects.toThrow(/permission denied/i);
     });
 
-    it("s4_system cannot DELETE from email_outbox", async () => {
+    it("s4_system cannot DELETE a new email (only the retention rule's old ones)", async () => {
       await insertEmail(admin, ROW_ACCOUNT);
 
-      await expect(system.$executeRaw`DELETE FROM email_outbox`).rejects.toThrow(
-        /permission denied/i,
+      await expect(system.$executeRaw`DELETE FROM email_outbox`).resolves.toBe(0);
+      const left = await onlyRow(
+        admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM email_outbox`,
       );
+      expect(left.n).toBe(1n);
     });
 
     it("s4_system cannot TRUNCATE email_outbox", async () => {
@@ -420,25 +449,23 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
   });
 
   describe("policies", () => {
-    it("email_outbox has policies for s4_system on SELECT and on UPDATE", async () => {
+    it("email_outbox has policies for s4_system on DELETE, SELECT and UPDATE", async () => {
       const rows = await admin.$queryRaw<{ cmd: string }[]>`
         SELECT cmd::text AS cmd FROM pg_policies
         WHERE schemaname = 'public' AND tablename = 'email_outbox'
           AND roles = ARRAY['s4_system']::name[]
         ORDER BY cmd`;
 
-      expect(rows.map((row) => row.cmd)).toEqual(["SELECT", "UPDATE"]);
+      expect(rows.map((row) => row.cmd)).toEqual(["DELETE", "SELECT", "UPDATE"]);
     });
 
-    it("no email_outbox policy for s4_system allows INSERT or DELETE", async () => {
-      const row = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
-          SELECT count(*) AS n FROM pg_policies
-          WHERE schemaname = 'public' AND tablename = 'email_outbox'
-            AND 's4_system' = ANY (roles) AND cmd IN ('INSERT', 'DELETE', 'ALL')`,
-      );
+    it("no email_outbox policy for s4_system allows INSERT, and only retention_delete allows DELETE", async () => {
+      const rows = await admin.$queryRaw<{ policyname: string; cmd: string }[]>`
+        SELECT policyname::text AS policyname, cmd::text AS cmd FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'email_outbox'
+          AND 's4_system' = ANY (roles) AND cmd IN ('INSERT', 'DELETE', 'ALL')`;
 
-      expect(row.n).toBe(0n);
+      expect(rows).toEqual([{ policyname: "retention_delete", cmd: "DELETE" }]);
     });
 
     it("outbox_events has the system_jobs policy FOR ALL TO s4_system", async () => {
