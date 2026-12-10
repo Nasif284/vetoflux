@@ -3,14 +3,20 @@ import { render, type RenderResult } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
+import { App } from "../../src/app/app.tsx";
 
 export interface RenderWithProvidersOptions {
-  initialEntries?: string[];
+  readonly initialEntries?: string[];
+}
+
+export interface RenderAppOptions {
+  readonly initialEntries?: string[];
+  readonly apiBaseUrl?: unknown;
 }
 
 export interface RenderedApp extends RenderResult {
-  user: UserEvent;
-  queryClient: QueryClient;
+  readonly user: UserEvent;
+  readonly queryClient: QueryClient;
 }
 
 export function createTestQueryClient(): QueryClient {
@@ -36,6 +42,19 @@ export function renderWithProviders(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={options.initialEntries ?? ["/"]}>{ui}</MemoryRouter>
     </QueryClientProvider>,
+  );
+  return { ...result, user, queryClient };
+}
+
+export function renderApp(options: RenderAppOptions = {}): RenderedApp {
+  const queryClient = createTestQueryClient();
+  const user = userEvent.setup();
+  const result = render(
+    <App
+      initialEntries={options.initialEntries ?? ["/"]}
+      apiBaseUrl={options.apiBaseUrl ?? "http://localhost:3000"}
+      queryClient={queryClient}
+    />,
   );
   return { ...result, user, queryClient };
 }
