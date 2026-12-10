@@ -366,6 +366,11 @@ is never edited) with models in `prisma/schema/workspaces.prisma`:
   `p_since`, only when `p_workspace_id = app.workspace_id`. In any other context it raises an
   error instead of returning 0, because a wrong context is a bug, not "no invites", and a 0 would
   let the limit pass. Same definer rules as above.
+- `workspaces_count_created_by(p_user_id uuid) → integer` SECURITY DEFINER VOLATILE (Q11; added
+  by the review, 10 Dec 2026): counts every workspace with `created_by = p_user_id`, including
+  ones the user has left, which row-level security would hide. Raises unless
+  `p_user_id = app.user_id`, and takes a per-user `pg_advisory_xact_lock` first, so parallel
+  creates by one user count one after the other. Same definer rules as above.
 - `idempotency_keys` (Q26, §3.9): `id uuid PK`; `user_id uuid NOT NULL FK → users ON DELETE
   CASCADE`; `scope text NOT NULL` (`POST /workspaces` or `POST /workspaces/<uuid>/invites`, route
   plus workspace); `key text NOT NULL, 1–255 printable ASCII`; `request_hash bytea NOT NULL, 32

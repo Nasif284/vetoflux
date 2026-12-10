@@ -253,7 +253,9 @@ describe("PrismaWorkspaceRepository", () => {
     }
   });
 
-  it("countCreatedBy counts this user's workspaces and not another user's", async () => {
+  // Review fix: the count used to run under row-level security, which hides a workspace the
+  // creator has left, so create, hand over ownership, leave and repeat passed the cap (Q11).
+  it("countCreatedBy counts every workspace this user created, even one they have left, and not another user's", async () => {
     await seedWorkspace(admin, WORKSPACE_A2, "workspace-a-two", USER_A);
     await seedMembership(admin, rowId(3), WORKSPACE_A2, USER_A, "owner");
     // Created by A, but A no longer has an owner membership in it.
@@ -267,8 +269,58 @@ describe("PrismaWorkspaceRepository", () => {
       new PrismaWorkspaceRepository(tx).countCreatedBy(UserId.create(USER_B)),
     );
 
-    expect(countA).toBe(2);
+    expect(countA).toBe(3);
     expect(countB).toBe(1);
+  });
+
+  it("countCreatedBy raises, instead of returning 0, for a user other than the one in context", async () => {
+    await expect(
+      withUser(app, USER_B, (tx) =>
+        new PrismaWorkspaceRepository(tx).countCreatedBy(UserId.create(USER_A)),
+      ),
+    ).rejects.toThrow();
+  });
+
+  // Review fix: without a lock, parallel creates by one user each counted before any committed.
+  it("countCreatedBy blocks a second count for the same user until the first transaction ends", async () => {
+    const events: string[] = [];
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let markCounted: () => void = () => undefined;
+    const counted = new Promise<void>((resolve) => {
+      markCounted = resolve;
+    });
+    const userA = UserId.create(USER_A);
+
+    const first = withUser(app, USER_A, async (tx) => {
+      await new PrismaWorkspaceRepository(tx).countCreatedBy(userA);
+      markCounted();
+      await released;
+      events.push("first-transaction-ends");
+    });
+
+    try {
+      await counted;
+      const second = withUser(app, USER_A, async (tx) => {
+        const count = await new PrismaWorkspaceRepository(tx).countCreatedBy(userA);
+        events.push("second-count-returns");
+        return count;
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(events).toEqual([]);
+
+      release();
+      await second;
+      await first;
+
+      expect(events).toEqual(["first-transaction-ends", "second-count-returns"]);
+    } finally {
+      release();
+      await first;
+    }
   });
 
   it("findById rejects with a plain Error when the stored row has no creator", async () => {

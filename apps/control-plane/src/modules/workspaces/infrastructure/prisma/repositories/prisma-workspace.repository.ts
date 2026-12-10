@@ -50,7 +50,16 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
     return this.findById(id);
   }
 
-  countCreatedBy(userId: UserId): Promise<number> {
-    return this.#tx.workspace.count({ where: { createdBy: userId.value } });
+  async countCreatedBy(userId: UserId): Promise<number> {
+    // Security: through a definer function, because row-level security hides a workspace the
+    // user created and then left, which would let the cap be bypassed. The function raises for
+    // any user but the one in context, and holds a per-user lock until the transaction ends.
+    const rows = await this.#tx.$queryRaw<{ count: number }[]>`
+      SELECT workspaces_count_created_by(${userId.value}::uuid) AS count`;
+    const count = rows[0]?.count;
+    if (typeof count !== "number") {
+      throw new Error("Workspace count is missing.");
+    }
+    return count;
   }
 }

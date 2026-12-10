@@ -721,6 +721,7 @@ Every index below serves a named access pattern from the top of this tab; nothin
 | --- | --- | --- |
 | `workspaces_member_profiles(p_workspace_id)` | Membership id, user id, role, version, joined at, email, display name; rows only when `p_workspace_id = app.workspace_id` and `app.user_id` is a member of it | `users` is `own_identity`, so a member list cannot read other members' names any other way |
 | `workspaces_invite_emails_since(p_workspace_id, p_since)` | The number of `invite` rows in `email_outbox` for that workspace since `p_since`; raises an error outside that workspace's context | The invite limit (20 per workspace per hour) counts emails, so cancelled invites still count, and `s4_app` still cannot read the outbox |
+| `workspaces_count_created_by(p_user_id)` | The number of workspaces `p_user_id` created, including ones they have left; raises unless `p_user_id` is the user in context; holds a per-user advisory lock until the transaction ends | The cap of 10 workspaces per user; row-level security would hide a workspace the creator left, and the lock stops parallel creates from all passing |
 
 **Retention and clean-up jobs** (run nightly)
 

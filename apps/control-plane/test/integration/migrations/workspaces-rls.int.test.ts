@@ -997,8 +997,39 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     });
   });
 
+  describe("workspaces_count_created_by", () => {
+    it("PUBLIC cannot execute it, and s4_app can", async () => {
+      const publicGrants = await onlyRow(
+        admin.$queryRaw<CountRow[]>`
+          SELECT count(*) AS n
+          FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS acl
+          WHERE p.proname = 'workspaces_count_created_by'
+            AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'`,
+      );
+      const appCanExecute = await onlyRow(
+        admin.$queryRaw<TextRow[]>`
+          SELECT has_function_privilege('s4_app', p.oid, 'EXECUTE')::text AS v
+          FROM pg_proc p
+          WHERE p.proname = 'workspaces_count_created_by'`,
+      );
+
+      expect(publicGrants.n).toBe(0n);
+      expect(appCanExecute.v).toBe("true");
+    });
+
+    it("raises, instead of returning 0, when there is no user context", async () => {
+      await expect(
+        app.$queryRaw`SELECT workspaces_count_created_by(${USER_A}::uuid)`,
+      ).rejects.toThrow();
+    });
+  });
+
   describe("workspace functions: definer settings", () => {
-    for (const name of ["workspaces_member_profiles", "workspaces_invite_emails_since"]) {
+    for (const name of [
+      "workspaces_member_profiles",
+      "workspaces_invite_emails_since",
+      "workspaces_count_created_by",
+    ]) {
       it(`${name} is SECURITY DEFINER, owned by s4_migrator, with a pinned search_path`, async () => {
         const row = await onlyRow(
           admin.$queryRaw<{ definer: boolean; owner: string; config: string | null }[]>`
