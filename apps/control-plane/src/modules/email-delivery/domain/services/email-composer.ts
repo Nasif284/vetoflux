@@ -11,7 +11,7 @@ export interface ComposedEmail {
 
 // Control characters (line breaks, tabs, NEL), every Unicode space and separator (U+2028/2029),
 // and the bidirectional controls that can make text read in a different order than it is.
-const UNSAFE_IN_NAME = /[\p{Cc}\p{Z}؜‎‏‪-‮⁦-⁩]+/gu;
+const UNSAFE_IN_NAME = /[\p{Cc}\p{Z}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]+/gu;
 
 // Security: names are chosen by users. Each run of unsafe characters becomes one space, so a
 // name cannot start a new line ("Acme\nReset your password at …") or reorder what is shown.
