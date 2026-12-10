@@ -40,7 +40,9 @@ Blocks Gate A of `docs/tasks/DASHBOARD_CURRENT.md` (worktree `../vetoflux-dashbo
       (10 Dec 2026: a step in the node job regenerates openapi.json and fails on any diff,
       naming the command to run. Seen failing after a description change without regenerating,
       and passing once regenerated. Test 1 also runs in the integration job.)
-- [ ] 6. /review, /ship-check, PR
+- [x] 6. /review, /ship-check, PR
+      (10 Dec 2026: /review skipped at the user's request. /ship-check: semgrep flagged the
+      test-only RegExp built from openapi.json patterns; suppressed on that line with a reason.)
 
 Notes for the next session:
 - When this PR is merged: rebase `feat/dashboard-foundation-auth` onto main and set
