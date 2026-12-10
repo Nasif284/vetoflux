@@ -13,7 +13,7 @@ export interface SessionRuntime {
   readonly coordinator: RefreshCoordinator;
   boot(): Promise<void>;
   signOut(): Promise<void>;
-  dispose(): void;
+  connect(): () => void;
 }
 
 export interface CreateSessionRuntimeOptions {
@@ -80,8 +80,8 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
         broadcast.broadcastSignOut();
       }
     },
-    dispose(): void {
-      broadcast.close();
+    connect(): () => void {
+      return broadcast.connect();
     },
   };
 }

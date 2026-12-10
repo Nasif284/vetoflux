@@ -14,9 +14,7 @@ export function SessionProvider({ apiBaseUrl, children }: SessionProviderProps) 
   const [runtime] = useState(() => createSessionRuntime({ apiBaseUrl, queryClient }));
 
   useEffect(() => {
-    return () => {
-      runtime.dispose();
-    };
+    return runtime.connect();
   }, [runtime]);
 
   return (

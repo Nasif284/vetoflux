@@ -1,8 +1,8 @@
 const CHANNEL_NAME = "vetoflux-session";
 
 export interface SignOutBroadcast {
+  connect(): () => void;
   broadcastSignOut(): void;
-  close(): void;
 }
 
 function isSignedOutMessage(data: unknown): boolean {
@@ -14,30 +14,44 @@ function isSignedOutMessage(data: unknown): boolean {
 
 /**
  * Coordinates sign-out across browser tabs without transmitting tokens.
+ * Supports reconnect on React StrictMode mount/cleanup cycles.
  */
 export function createSignOutBroadcast(onRemoteSignOut: () => void): SignOutBroadcast {
-  if (typeof BroadcastChannel === "undefined") {
-    return {
-      broadcastSignOut(): void {},
-      close(): void {},
-    };
-  }
-
-  const channel = new BroadcastChannel(CHANNEL_NAME);
-  const handleMessage = (event: MessageEvent<unknown>): void => {
-    if (isSignedOutMessage(event.data)) {
-      onRemoteSignOut();
-    }
-  };
-  channel.addEventListener("message", handleMessage);
+  let activeChannel: BroadcastChannel | null = null;
 
   return {
-    broadcastSignOut(): void {
-      // Security: broadcast only the sign-out signal, never an access or refresh token.
-      channel.postMessage({ type: "signed-out" });
+    connect(): () => void {
+      if (typeof BroadcastChannel === "undefined") {
+        return () => {};
+      }
+      const channel = new BroadcastChannel(CHANNEL_NAME);
+      const handleMessage = (event: MessageEvent<unknown>): void => {
+        if (isSignedOutMessage(event.data)) {
+          onRemoteSignOut();
+        }
+      };
+      channel.addEventListener("message", handleMessage);
+      activeChannel = channel;
+
+      return () => {
+        channel.removeEventListener("message", handleMessage);
+        channel.close();
+        if (activeChannel === channel) {
+          activeChannel = null;
+        }
+      };
     },
-    close(): void {
-      channel.removeEventListener("message", handleMessage);
+    broadcastSignOut(): void {
+      if (typeof BroadcastChannel === "undefined") {
+        return;
+      }
+      // Security: broadcast only the sign-out signal, never an access or refresh token.
+      if (activeChannel !== null) {
+        activeChannel.postMessage({ type: "signed-out" });
+        return;
+      }
+      const channel = new BroadcastChannel(CHANNEL_NAME);
+      channel.postMessage({ type: "signed-out" });
       channel.close();
     },
   };
