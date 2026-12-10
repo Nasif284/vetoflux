@@ -52,7 +52,7 @@ describe("loadEmailWorkerConfig", () => {
       EMAIL_FROM_NAME: "Vetoflux",
       SMTP_PORT: 587,
       SMTP_REQUIRE_TLS: true,
-      SMTP_USER: "",
+      SMTP_USER: null,
       SMTP_PASSWORD: null,
       EMAIL_POLL_INTERVAL_MS: 2_000,
       EMAIL_BATCH_SIZE: 10,
@@ -277,7 +277,7 @@ describe("loadEmailWorkerConfig", () => {
     it("no user means no authentication and no password needed", () => {
       const config = loadEmailWorkerConfig(envWith({ SMTP_USER: undefined }));
 
-      expect(config.SMTP_USER).toBe("");
+      expect(config.SMTP_USER).toBeNull();
       expect(config.SMTP_PASSWORD).toBeNull();
     });
 
@@ -294,14 +294,25 @@ describe("loadEmailWorkerConfig", () => {
       expect(error.message).not.toContain("mailer");
     });
 
-    it("a user with a password gives a Secret", () => {
+    it("a user with a password gives two Secrets", () => {
       const config = loadEmailWorkerConfig(
         envWith({ SMTP_USER: "mailer", SMTP_PASSWORD: "smtp-pw-not-real" }),
       );
 
-      expect(config.SMTP_USER).toBe("mailer");
+      expect(config.SMTP_USER).toBeInstanceOf(Secret);
+      expect(config.SMTP_USER?.reveal()).toBe("mailer");
       expect(config.SMTP_PASSWORD).toBeInstanceOf(Secret);
       expect(config.SMTP_PASSWORD?.reveal()).toBe("smtp-pw-not-real");
+    });
+
+    // Security: for some providers the SMTP user name is an access key id or the API token
+    // itself, and the worker logs its whole config at startup (review, 10 Dec 2026).
+    it("the user is redacted when the config is logged", () => {
+      const config = loadEmailWorkerConfig(
+        envWith({ SMTP_USER: "AKIA-user-not-real", SMTP_PASSWORD: "smtp-pw-not-real" }),
+      );
+
+      expect(JSON.stringify(config)).not.toContain("AKIA-user-not-real");
     });
   });
 
