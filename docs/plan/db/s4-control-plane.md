@@ -188,7 +188,7 @@ Completing a sign-up creates the user, marks the row used and starts a session i
 | `status` | `text` | NOT NULL, default `queued`, CHECK in (`queued`, `sent`, `failed`) |  |
 | `attempts` | `integer` | NOT NULL DEFAULT 0 | Send attempts so far; 8 at most |
 | `next_attempt_at` | `timestamptz` | NOT NULL DEFAULT `now()` | When a queued row is next due; backoff 1 minute doubling to 64 minutes (added 9 Dec 2026, s4-workspaces Q18) |
-| `last_error` | `text` | CHECK null or in (`provider_rejected`, `provider_unavailable`, `timeout`, `payload_unreadable`, `link_expired`) | A category code, never the provider's text (it can quote the address) |
+| `last_error` | `text` | CHECK null or in (`provider_rejected`, `provider_unavailable`, `timeout`, `payload_unreadable`, `link_expired`, `link_off_origin`, `row_invalid`) | A category code, never the provider's text (it can quote the address) |
 | `provider_message_id` | `text` |  | From the mail provider |
 | `created_at`, `sent_at` | `timestamptz` |  |  |
 |  |  | index `(status, next_attempt_at)` | Worker picks due queued rows with `FOR UPDATE SKIP LOCKED`; replaces `(status, created_at)` |

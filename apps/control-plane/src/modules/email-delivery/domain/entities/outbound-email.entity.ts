@@ -5,15 +5,19 @@ import type { EmailTemplate } from "../value-objects/email-template.value-object
 
 export type OutboundEmailStatus = "queued" | "sent" | "failed";
 
-/** The send may work later: the row stays queued until the attempts run out. */
-export type TransientFailureCategory = "provider_unavailable" | "timeout";
+/**
+ * The send may work later: the row stays queued until the attempts run out. `link_off_origin`
+ * is here because it means the worker's DASHBOARD_ORIGIN is wrong, which an operator can fix.
+ */
+export type TransientFailureCategory = "provider_unavailable" | "timeout" | "link_off_origin";
 
 /** The row fails for good. */
 export type PermanentFailureCategory = "provider_rejected" | "payload_unreadable" | "link_expired";
 
 // Security: the stored error is always one of these codes, never the provider's text, which can
 // quote the recipient's address.
-export type EmailFailureCategory = TransientFailureCategory | PermanentFailureCategory;
+// `row_invalid` is set only by storage, for a row that cannot be loaded as an OutboundEmail.
+export type EmailFailureCategory = TransientFailureCategory | PermanentFailureCategory | "row_invalid";
 
 interface OutboundEmailState {
   id: string;

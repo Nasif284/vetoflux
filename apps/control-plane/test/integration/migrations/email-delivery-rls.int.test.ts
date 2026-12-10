@@ -391,6 +391,8 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       "timeout",
       "payload_unreadable",
       "link_expired",
+      "link_off_origin",
+      "row_invalid",
     ]) {
       it(`accepts last_error '${lastError}'`, async () => {
         await expect(insertEmail(admin, rowId(231), { lastError })).resolves.toBe(1);

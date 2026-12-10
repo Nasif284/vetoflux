@@ -51,7 +51,7 @@ describe("PrismaEmailDeliveryTransaction", () => {
 
   async function claimAndMarkSent(repositories: EmailDeliveryRepositories): Promise<void> {
     const claimed = await repositories.outboundEmails.claimNextDue(NOW);
-    if (claimed === null) {
+    if (claimed?.kind !== "email") {
       throw new Error("test setup: expected a due email");
     }
     claimed.email.markSent("msg-1", NOW);
@@ -123,7 +123,7 @@ describe("PrismaEmailDeliveryTransaction", () => {
     const reclaimed = await transaction.run((repositories) =>
       repositories.outboundEmails.claimNextDue(NOW),
     );
-    expect(reclaimed?.email.id).toBe(ROW_ID);
+    expect(reclaimed).toMatchObject({ kind: "email", email: { id: ROW_ID } });
   });
 
   it("still commits work that outlasts the 10-second send timeout", async () => {
@@ -132,7 +132,7 @@ describe("PrismaEmailDeliveryTransaction", () => {
 
     await transaction.run(async (repositories) => {
       const claimed = await repositories.outboundEmails.claimNextDue(NOW);
-      if (claimed === null) {
+      if (claimed?.kind !== "email") {
         throw new Error("test setup: expected a due email");
       }
       await sleep(LONG_WORK_MS);

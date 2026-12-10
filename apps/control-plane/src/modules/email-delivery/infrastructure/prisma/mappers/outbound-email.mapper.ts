@@ -28,6 +28,8 @@ const FAILURE_CATEGORIES: readonly string[] = [
   "timeout",
   "payload_unreadable",
   "link_expired",
+  "link_off_origin",
+  "row_invalid",
 ] satisfies EmailFailureCategory[];
 
 function isStatus(raw: string): raw is OutboundEmailStatus {
