@@ -622,4 +622,45 @@ describe("PrismaInviteRepository", () => {
       expect(await readStored(admin, rowId(1))).not.toBeNull();
     });
   });
+
+  // Review fix: a removed or demoted member's open invites are cancelled with them.
+  describe("removeOpenCreatedBy", () => {
+    it("deletes only this creator's unaccepted invites in this workspace, expired included, and returns their ids", async () => {
+      const past = new Date(Date.now() - 10 * DAY_MS);
+      await seedInvite(admin, rowId(1), WORKSPACE_A, "one@example.com", 1, { createdBy: USER_B });
+      await seedInvite(admin, rowId(2), WORKSPACE_A, "two@example.com", 2, {
+        createdBy: USER_B,
+        createdAt: past,
+        expiresAt: new Date(past.getTime() + DAY_MS),
+      });
+      await seedInvite(admin, rowId(3), WORKSPACE_A, "three@example.com", 3, {
+        createdBy: USER_B,
+        acceptedAt: new Date(),
+      });
+      await seedInvite(admin, rowId(4), WORKSPACE_A, "four@example.com", 4, { createdBy: USER_A });
+      await seedInvite(admin, rowId(5), WORKSPACE_B, "five@example.com", 5, { createdBy: USER_B });
+
+      const removed = await inWorkspace(WORKSPACE_A, (r) =>
+        r.removeOpenCreatedBy(WorkspaceId.create(WORKSPACE_A), UserId.create(USER_B)),
+      );
+
+      expect(removed.map((id) => id.value).sort()).toEqual([rowId(1), rowId(2)]);
+      expect(await readStored(admin, rowId(1))).toBeNull();
+      expect(await readStored(admin, rowId(2))).toBeNull();
+      expect(await readStored(admin, rowId(3))).not.toBeNull();
+      expect(await readStored(admin, rowId(4))).not.toBeNull();
+      expect(await readStored(admin, rowId(5))).not.toBeNull();
+    });
+
+    it("deletes nothing of another workspace when called with its id under this workspace's context", async () => {
+      await seedInvite(admin, rowId(1), WORKSPACE_B, "one@example.com", 1, { createdBy: USER_B });
+
+      const removed = await inWorkspace(WORKSPACE_A, (r) =>
+        r.removeOpenCreatedBy(WorkspaceId.create(WORKSPACE_B), UserId.create(USER_B)),
+      );
+
+      expect(removed).toEqual([]);
+      expect(await readStored(admin, rowId(1))).not.toBeNull();
+    });
+  });
 });

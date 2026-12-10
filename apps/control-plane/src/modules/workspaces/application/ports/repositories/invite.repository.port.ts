@@ -1,4 +1,5 @@
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import type { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
@@ -49,4 +50,11 @@ export interface InviteRepository {
 
   /** Deletes the invite. Invites are short-lived data, so cancel and replace are hard deletes. */
   remove(invite: Invite): Promise<void>;
+
+  /**
+   * Deletes the workspace's invites that `createdBy` created and nobody has accepted (expired
+   * ones included) and returns their ids. Used when that member is removed or loses the right
+   * to manage members, so an invite they left behind cannot bring them back.
+   */
+  removeOpenCreatedBy(workspaceId: WorkspaceId, createdBy: UserId): Promise<InviteId[]>;
 }

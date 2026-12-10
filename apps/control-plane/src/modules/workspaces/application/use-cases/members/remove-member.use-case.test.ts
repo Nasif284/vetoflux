@@ -4,6 +4,11 @@ import { FixedClock } from "../../../../../../test/fakes/shared/services/fixed-c
 import { InMemoryWorkspacesStore } from "../../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
 import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
+import { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { Invite } from "../../../domain/entities/invite.entity.ts";
+import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
+import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
@@ -72,6 +77,32 @@ function setup() {
     return { userId, membershipId };
   }
 
+  /** An invite created by `createdBy`; open unless `accepted`. */
+  function addInviteBy(
+    n: number,
+    createdBy: UserId,
+    options: { workspaceId?: WorkspaceId; accepted?: boolean } = {},
+  ): InviteId {
+    const id = InviteId.create(uuidFor("0193a5e3", n));
+    const accepted = options.accepted ?? false;
+    store.invites.set(
+      id.value,
+      Invite.restore({
+        id,
+        workspaceId: options.workspaceId ?? WORKSPACE_ID,
+        email: EmailAddress.create(`invitee${String(n)}@example.com`),
+        role: InviteRole.create("admin"),
+        tokenHash: TokenHash.create(new Uint8Array(32).fill(n % 256)),
+        createdBy,
+        createdAt: T0,
+        expiresAt: new Date("2026-12-15T10:00:00Z"),
+        acceptedAt: accepted ? T0 : null,
+        acceptedBy: accepted ? CALLER_ID : null,
+      }),
+    );
+    return id;
+  }
+
   /** The caller is a member of the active workspace with this role. */
   function addCaller(role: string): MembershipId {
     addWorkspace();
@@ -112,6 +143,7 @@ function setup() {
     addWorkspace,
     addMember,
     addCaller,
+    addInviteBy,
     requestFor,
     failureOf,
     isStored,
@@ -263,6 +295,36 @@ describe("RemoveMember", () => {
     expect(transaction.workspacesSeen[0]?.userId.equals(CALLER_ID)).toBe(true);
   });
 
+  // Review fix: an admin about to be removed could invite their own second address, then accept
+  // with it after removal and be back in (spec §6: removal takes effect on the next request).
+  it("cancels the removed member's open invites in this workspace and records each", async () => {
+    const { store, removeMember, addCaller, addMember, addInviteBy, requestFor } = setup();
+    addCaller("owner");
+    addWorkspace2(store);
+    const target = addMember(1, "admin");
+    const planted = addInviteBy(1, target.userId);
+    const accepted = addInviteBy(2, target.userId, { accepted: true });
+    const callersOwn = addInviteBy(3, CALLER_ID);
+    const elsewhere = addInviteBy(4, target.userId, { workspaceId: OTHER_WORKSPACE_ID });
+
+    await removeMember.execute(requestFor(target.membershipId));
+
+    expect(store.invites.has(planted.value)).toBe(false);
+    expect(store.invites.has(accepted.value)).toBe(true);
+    expect(store.invites.has(callersOwn.value)).toBe(true);
+    expect(store.invites.has(elsewhere.value)).toBe(true);
+    expect(store.configChanges.map((change) => change.eventType)).toEqual([
+      "membership.removed",
+      "membership.invite_cancelled",
+    ]);
+    const cancelled = store.configChanges[1];
+    expect(cancelled?.entityType).toBe("invite");
+    expect(cancelled?.entityId).toBe(planted.value);
+    expect(cancelled?.actorUserId?.equals(CALLER_ID)).toBe(true);
+    expect(cancelled?.actorIp).toBe(IP);
+    expect(cancelled?.summary).not.toMatch(/owner|admin|approver|viewer|@/i);
+  });
+
   it("rolls back the removal when recording the config change fails", async () => {
     const { store, transaction, removeMember, addCaller, addMember, requestFor, isStored } =
       setup();
@@ -278,3 +340,16 @@ describe("RemoveMember", () => {
     expect(store.configChanges).toEqual([]);
   });
 });
+
+// A second workspace, so an invite there can show that only this workspace's invites go.
+function addWorkspace2(store: InMemoryWorkspacesStore): void {
+  const workspace = Workspace.create({
+    id: OTHER_WORKSPACE_ID,
+    slug: WorkspaceSlug.create("other-0002"),
+    name: WorkspaceName.create("Other"),
+    timeZone: TimeZone.create("UTC"),
+    createdBy: CALLER_ID,
+    now: T0,
+  });
+  store.workspaces.set(workspace.id.value, workspace);
+}

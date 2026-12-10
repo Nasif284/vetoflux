@@ -72,6 +72,7 @@ export class RemoveMember {
       });
 
       await repositories.memberships.remove(target);
+      const now = this.#clock.now();
       // Security: the event goes to the audit ledger, so it carries ids only, never the role.
       await repositories.configChanges.record({
         workspaceId,
@@ -82,8 +83,25 @@ export class RemoveMember {
         actorIp: input.ip,
         changedFields: [],
         summary: "Member removed.",
-        occurredAt: this.#clock.now(),
+        occurredAt: now,
       });
+
+      // Security: an open invite the removed member created would let them back in, for
+      // example through an invite to their own second address. Cancelled in this transaction.
+      const cancelled = await repositories.invites.removeOpenCreatedBy(workspaceId, target.userId);
+      for (const inviteId of cancelled) {
+        await repositories.configChanges.record({
+          workspaceId,
+          eventType: "membership.invite_cancelled",
+          entityType: "invite",
+          entityId: inviteId.value,
+          actorUserId: userId,
+          actorIp: input.ip,
+          changedFields: [],
+          summary: "Invite cancelled because its creator was removed.",
+          occurredAt: now,
+        });
+      }
     });
   }
 }
