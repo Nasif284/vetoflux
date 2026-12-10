@@ -1,10 +1,21 @@
+import { useEffect } from "react";
 import { Navigate, Outlet, useSearchParams } from "react-router";
 import { useSession } from "../features/auth/index.ts";
 import { cleanReturnPath } from "../shared/lib/return-path.ts";
 
-export function RequireGuest() {
-  const { state } = useSession();
+export interface RequireGuestProps {
+  readonly bootOnMount?: boolean;
+}
+
+export function RequireGuest({ bootOnMount = true }: RequireGuestProps) {
+  const { state, boot } = useSession();
   const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (bootOnMount && state.status === "unknown") {
+      void boot();
+    }
+  }, [bootOnMount, state.status, boot]);
 
   if (state.status === "authenticated") {
     const returnTo = cleanReturnPath(searchParams.get("return_to"));

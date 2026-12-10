@@ -36,7 +36,7 @@ export function RequireAuth() {
   if (state.status === "unauthenticated") {
     const returnTo = cleanReturnPath(`${location.pathname}${location.search}`);
     const loginPath =
-      returnTo === ROUTES.home
+      returnTo === ROUTES.app
         ? ROUTES.login
         : `${ROUTES.login}?return_to=${encodeURIComponent(returnTo)}`;
     return <Navigate to={loginPath} replace />;

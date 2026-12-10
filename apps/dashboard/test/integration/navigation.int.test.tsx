@@ -52,7 +52,7 @@ describe("navigation and system pages", () => {
     });
     server.seedSession(user);
 
-    const app = renderApp({ initialEntries: ["/"] });
+    const app = renderApp({ initialEntries: ["/app"] });
 
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
     expect(app.queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);

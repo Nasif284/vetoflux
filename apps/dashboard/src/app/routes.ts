@@ -1,5 +1,6 @@
 export const ROUTES = {
-  home: "/",
+  landing: "/",
+  app: "/app",
   login: "/login",
   signUp: "/signup",
   completeSignUp: "/signup/complete",

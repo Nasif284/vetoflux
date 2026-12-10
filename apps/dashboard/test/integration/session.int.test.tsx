@@ -66,7 +66,7 @@ describe("session lifecycle", () => {
     });
     server.seedSession(user);
 
-    renderApp({ initialEntries: ["/"] });
+    renderApp({ initialEntries: ["/app"] });
 
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
     expect(storageSetSpy).not.toHaveBeenCalled();
@@ -82,8 +82,8 @@ describe("session lifecycle", () => {
     });
     server.seedSession(user);
 
-    const tab1 = renderApp({ initialEntries: ["/"] });
-    const tab2 = renderApp({ initialEntries: ["/"] });
+    const tab1 = renderApp({ initialEntries: ["/app"] });
+    const tab2 = renderApp({ initialEntries: ["/app"] });
 
     await waitFor(() => {
       expect(tab1.getAllByRole("heading", { name: /hi, arjun menon/i }).length).toBeGreaterThanOrEqual(2);
@@ -149,7 +149,7 @@ describe("session lifecycle", () => {
     server.seedSession(user);
     server.failNextWith(401, "VF_REFRESH_REUSED", "req_reused_1");
 
-    renderApp({ initialEntries: ["/"] });
+    renderApp({ initialEntries: ["/app"] });
 
     expect(await screen.findByText(/your session ended/i)).toBeInTheDocument();
     expect(screen.getByText(/please sign in again/i)).toBeInTheDocument();
@@ -162,8 +162,8 @@ describe("session lifecycle", () => {
     });
     server.seedSession(user);
 
-    const tab1 = renderApp({ initialEntries: ["/"] });
-    renderApp({ initialEntries: ["/"] });
+    const tab1 = renderApp({ initialEntries: ["/app"] });
+    renderApp({ initialEntries: ["/app"] });
 
     let signOutButtons: HTMLElement[] = [];
     await waitFor(() => {
@@ -191,13 +191,13 @@ describe("session lifecycle", () => {
     });
 
     try {
-      const app = renderApp({ initialEntries: ["/?view=overview"] });
+      const app = renderApp({ initialEntries: ["/app?view=overview"] });
 
       expect(await screen.findByRole("heading", { name: /^welcome back$/i })).toBeInTheDocument();
       await app.user.click(screen.getByRole("button", { name: /continue with google/i }));
 
       expect(assignSpy).toHaveBeenCalledWith(
-        "http://localhost:3000/api/v1/auth/google/start?return_to=%2F%3Fview%3Doverview",
+        "http://localhost:3000/api/v1/auth/google/start?return_to=%2Fapp%3Fview%3Doverview",
       );
     } finally {
       Object.defineProperty(window, "location", {
@@ -218,7 +218,7 @@ describe("session lifecycle", () => {
     });
     server.seedSession(user);
 
-    renderApp({ initialEntries: ["/"] });
+    renderApp({ initialEntries: ["/app"] });
 
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
     expect(screen.getByText("arjun@acmepay.in")).toBeInTheDocument();
@@ -232,7 +232,7 @@ describe("session lifecycle", () => {
   it("an unreachable API at load shows Retry, not the sign-in page", async () => {
     server.setUnreachable(true);
 
-    const app = renderApp({ initialEntries: ["/"] });
+    const app = renderApp({ initialEntries: ["/app"] });
 
     expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /welcome back/i })).not.toBeInTheDocument();
@@ -257,7 +257,7 @@ describe("session lifecycle", () => {
     });
     server.seedSession(user);
 
-    const app = renderApp({ initialEntries: ["/"] });
+    const app = renderApp({ initialEntries: ["/app"] });
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
     expect(app.queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
 
@@ -277,7 +277,7 @@ describe("session lifecycle", () => {
     });
     server.seedSession(user);
 
-    const app = renderApp({ initialEntries: ["/"] });
+    const app = renderApp({ initialEntries: ["/app"] });
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
 
     let releaseRefresh: () => void = () => {};

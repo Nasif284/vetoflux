@@ -109,6 +109,7 @@
   --spacing-4: 4px;
   --spacing-6: 6px;
   --spacing-8: 8px;
+  --spacing-9: 9px;
   --spacing-12: 12px;
   --spacing-16: 16px;
   --spacing-20: 20px;
@@ -117,6 +118,7 @@
   --spacing-40: 40px;
   --spacing-48: 48px;
   --spacing-64: 64px;
+  --spacing-112: 112px;
 
   --spacing-control: 36px;
   --spacing-control-sm: 28px;
@@ -187,6 +189,21 @@
   --text-mono-small--line-height: 16px;
   --text-mono-small--letter-spacing: 0em;
   --text-mono-small--font-weight: 400;
+
+  --text-hero: 60px;
+  --text-hero--line-height: 64px;
+  --text-hero--letter-spacing: -0.035em;
+  --text-hero--font-weight: 600;
+
+  --text-section-title: 36px;
+  --text-section-title--line-height: 44px;
+  --text-section-title--letter-spacing: -0.025em;
+  --text-section-title--font-weight: 600;
+
+  --text-subhead: 18px;
+  --text-subhead--line-height: 28px;
+  --text-subhead--letter-spacing: -0.005em;
+  --text-subhead--font-weight: 400;
 
   --shadow-small: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-overlay: 0 12px 32px -4px rgb(0 0 0 / 0.12), 0 2px 6px 0 rgb(0 0 0 / 0.06);

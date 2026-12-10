@@ -53,6 +53,7 @@ describe("P01 Sign in", () => {
 
       expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
       app.unmount();
+      server.clearRefreshCookie();
     }
 
     const safeApp = renderApp({
@@ -83,7 +84,7 @@ describe("P01 Sign in", () => {
       await app.user.click(screen.getByRole("button", { name: /continue with google/i }));
 
       expect(assignSpy).toHaveBeenCalledWith(
-        "http://localhost:3000/api/v1/auth/google/start?return_to=%2F",
+        "http://localhost:3000/api/v1/auth/google/start?return_to=%2Fapp",
       );
     } finally {
       Object.defineProperty(window, "location", {
