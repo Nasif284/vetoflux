@@ -295,8 +295,7 @@ describe("RemoveMember", () => {
     expect(transaction.workspacesSeen[0]?.userId.equals(CALLER_ID)).toBe(true);
   });
 
-  // Review fix: an admin about to be removed could invite their own second address, then accept
-  // with it after removal and be back in (spec §6: removal takes effect on the next request).
+  // A removed admin's own invite must not let them rejoin (spec §6).
   it("cancels the removed member's open invites in this workspace and records each", async () => {
     const { store, removeMember, addCaller, addMember, addInviteBy, requestFor } = setup();
     addCaller("owner");

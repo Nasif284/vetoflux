@@ -241,8 +241,7 @@ describe("main.ts as a real process", () => {
     try {
       const { main } = await startMain({ PORT: String(port) });
 
-      // The database pool is already open from the startup role check; without closing the
-      // app it would keep the process alive until pg's idle timeout.
+      // The startup check opened the pool, so close the app or it holds the process open.
       const exit = await main.waitForExit(5_000);
 
       expect(exit.code).toBe(1);

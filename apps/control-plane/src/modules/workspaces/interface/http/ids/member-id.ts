@@ -8,10 +8,7 @@ export function toPublicMemberId(uuid: string): string {
   return `mem_${uuid}`;
 }
 
-/**
- * The membership UUID inside a `{member_id}` path segment. Throws VF_NOT_FOUND for anything else,
- * a `usr_` id included: a malformed path id is a 404 (docs/specs/s4-foundation.md §4.8).
- */
+/** The membership UUID in `{member_id}`; anything else, `usr_` ids included, is VF_NOT_FOUND. */
 export function parseMemberId(raw: string): string {
   const uuid = MEMBER_ID.exec(raw)?.[1];
   if (uuid === undefined) {

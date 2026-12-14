@@ -378,8 +378,7 @@ describe("PrismaRefreshTokenRepository", () => {
       markLocked = resolve;
     });
 
-    // Security: the first refresh keeps the row locked while the second one starts, so the
-    // second must wait and then see the token as already replaced.
+    // Security: the second refresh must wait for the first's lock, then see the token replaced.
     const first = withUser(app, USER_A, (tx) =>
       rotateLikeRefreshSession(tx, hashOf(1), tokenId(2), hashOf(2), async () => {
         markLocked();

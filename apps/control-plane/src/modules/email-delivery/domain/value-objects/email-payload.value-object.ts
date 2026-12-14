@@ -44,9 +44,7 @@ export class EmailPayload {
   }
 
   static create(input: CreateEmailPayloadInput): EmailPayload {
-    // Security: origins are compared after parsing, never by "starts with": the string
-    // "https://app.example.com.evil.test" starts with "https://app.example.com" but is
-    // another host. Parsing also refuses other schemes, ports and the "origin@host" trick.
+    // Security: compare parsed origins, never by prefix ("https://a.com.evil.test" is not a.com).
     const linkOrigin = originOf(input.link);
     if (
       linkOrigin === null ||

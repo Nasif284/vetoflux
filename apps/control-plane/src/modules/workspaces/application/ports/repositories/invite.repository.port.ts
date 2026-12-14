@@ -13,48 +13,27 @@ export interface InvitesPage {
 }
 
 export interface InviteRepository {
-  /**
-   * Inserts a new invite (its token hash only, never the token). Fails with `VF_CONFLICT` when
-   * the workspace already has an open invite for this email: a unique index guards
-   * "one open invite per email", so two concurrent invites cannot both be added.
-   */
+  /** Inserts an invite (hash only); VF_CONFLICT when an open invite for the email exists. */
   add(invite: Invite): Promise<void>;
 
-  /**
-   * The workspace's invite for this email that has not been accepted (expired or not), or null.
-   * Emails are compared ignoring case, like the citext column.
-   */
+  /** The workspace's unaccepted invite for this email (case-insensitive), or null. */
   findOpenByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<Invite | null>;
 
-  /**
-   * The invite with this id in this workspace, locked (`FOR UPDATE`) until the transaction ends,
-   * or null when there is none. The lock stops a cancel and an accept of one invite racing.
-   */
+  /** The invite by id, locked FOR UPDATE so a cancel and an accept cannot race; or null. */
   findByIdForUpdate(workspaceId: WorkspaceId, inviteId: InviteId): Promise<Invite | null>;
 
-  /**
-   * The invite with this token hash, locked (`FOR UPDATE`) until the transaction ends, or null
-   * when there is none. Accepted invites are returned too, so a second accept is refused by the
-   * entity. Runs only in `asInviteToken`, where row-level security shows that one invite.
-   */
+  /** The invite by token hash, locked FOR UPDATE, accepted ones too; only in `asInviteToken`. */
   findByHashForUpdate(tokenHash: TokenHash): Promise<Invite | null>;
 
   /** Saves `acceptedAt` and `acceptedBy`; nothing else of an invite ever changes. */
   save(invite: Invite): Promise<void>;
 
-  /**
-   * The workspace's invites that have not been accepted, expired ones included, ordered by id
-   * (UUIDv7, so oldest first), at most `page.limit` of them.
-   */
+  /** Unaccepted invites (expired too), oldest first, at most `page.limit`. */
   listOpen(workspaceId: WorkspaceId, page: InvitesPage): Promise<Invite[]>;
 
   /** Deletes the invite. Invites are short-lived data, so cancel and replace are hard deletes. */
   remove(invite: Invite): Promise<void>;
 
-  /**
-   * Deletes the workspace's invites that `createdBy` created and nobody has accepted (expired
-   * ones included) and returns their ids. Used when that member is removed or loses the right
-   * to manage members, so an invite they left behind cannot bring them back.
-   */
+  /** Deletes the unaccepted invites `createdBy` made, so a removed member cannot come back. */
   removeOpenCreatedBy(workspaceId: WorkspaceId, createdBy: UserId): Promise<InviteId[]>;
 }

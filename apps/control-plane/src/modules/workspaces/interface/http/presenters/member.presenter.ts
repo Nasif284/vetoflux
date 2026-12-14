@@ -7,10 +7,7 @@ import type { MemberPageResponse } from "../schemas/member-page.response.ts";
 import type { MemberRoleResponse } from "../schemas/member-role.response.ts";
 import type { MemberResponse } from "../schemas/member.response.ts";
 
-/**
- * `usr_` + the UUID's 32 hex digits, lowercase and without dashes: the same public id identity
- * gives a user (docs/specs/s4-sign-in.md §12 Q14).
- */
+/** `usr_` + the UUID's 32 lowercase hex digits, as identity gives it (s4-sign-in §12 Q14). */
 export function toPublicUserId(uuid: string): string {
   return `usr_${uuid.replaceAll("-", "").toLowerCase()}`;
 }

@@ -8,21 +8,13 @@ export interface GoogleProfile {
   name: string | null;
 }
 
-/**
- * `rejected`: Google refused the code, or the ID token failed a check (signature, issuer,
- * audience, expiry, nonce). A network failure or timeout is not a rejection: the adapter throws
- * `DomainError("VF_DEPENDENCY_UNAVAILABLE")`.
- */
+/** `rejected`: Google refused the code or the ID token failed a check; network errors throw. */
 export type GoogleCodeExchange =
   | { outcome: "verified"; profile: GoogleProfile }
   | { outcome: "rejected" };
 
 export interface GoogleIdentity {
-  /**
-   * Google's authorization URL for this sign-in attempt. `redirect_uri`, client ID and scopes
-   * come from the adapter's config. Async because the adapter may first fetch Google's discovery
-   * document.
-   */
+  /** Google's authorization URL for this attempt; async, as discovery may be fetched first. */
   authorizationUrl(params: {
     state: string;
     nonce: string;

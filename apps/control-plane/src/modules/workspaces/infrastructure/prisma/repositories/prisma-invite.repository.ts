@@ -15,10 +15,7 @@ import { InviteMapper } from "../mappers/invite.mapper.ts";
 
 const OPEN_INVITE_UNIQUE_INDEX = "uq_invites__workspace_id__email__open";
 
-/**
- * Works inside one RLS transaction: a workspace context sees that workspace's invites, an invite
- * token context sees only the invite with that token hash.
- */
+/** Works in one RLS transaction: a workspace context or a single invite token context. */
 export class PrismaInviteRepository implements InviteRepository {
   readonly #tx: TransactionClient;
 
@@ -67,12 +64,10 @@ export class PrismaInviteRepository implements InviteRepository {
 
   async findByHashForUpdate(tokenHash: TokenHash): Promise<Invite | null> {
     const hash = tokenHash.toBytes();
-    // Security: FOR UPDATE also applies own_invite_use, so only an open invite is locked. A
-    // second accept of one invite waits here until the first ends, then finds it accepted.
+    // Security: FOR UPDATE locks only an open invite, so a second accept waits, then sees it taken.
     await this.#tx.$queryRaw`
       SELECT id FROM invites WHERE token_hash = ${hash}::bytea FOR UPDATE`;
-    // The plain read (own_invite) also returns an accepted invite, which the entity then refuses.
-    // An accepted invite needs no lock: own_invite_use refuses any change to it.
+    // The plain read also returns an accepted invite, which the entity refuses; no lock needed.
     const row = await this.#tx.invite.findUnique({ where: { tokenHash: new Uint8Array(hash) } });
     return row === null ? null : InviteMapper.toDomain(row);
   }
@@ -109,8 +104,7 @@ export class PrismaInviteRepository implements InviteRepository {
   }
 
   async removeOpenCreatedBy(workspaceId: WorkspaceId, createdBy: UserId): Promise<InviteId[]> {
-    // One statement, so the ids returned are exactly the rows deleted. A row an accept holds
-    // locked is waited for; once accepted, it no longer matches and is kept.
+    // One statement, so the returned ids are exactly the deleted rows; accepted rows are kept.
     const rows = await this.#tx.$queryRaw<{ id: string }[]>`
       DELETE FROM invites
       WHERE workspace_id = ${workspaceId.value}::uuid

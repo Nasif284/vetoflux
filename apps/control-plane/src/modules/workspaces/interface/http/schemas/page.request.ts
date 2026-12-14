@@ -1,8 +1,7 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
-// `?limit=50&cursor=…`. Query values are strings and are never converted implicitly, so `limit`
-// is checked as digits here and its range (1–100) by the use case.
+// `?limit=50&cursor=…`; query values are strings, so `limit` is checked as digits here.
 export class PageRequest {
   @ApiPropertyOptional({
     type: String,

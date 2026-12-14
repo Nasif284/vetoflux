@@ -10,11 +10,7 @@ interface LookupRow {
   user_id: string | null;
 }
 
-/**
- * Each call goes through a SECURITY DEFINER function of the identity migration, which returns one
- * user ID or null and nothing else, whatever RLS setting the connection has. Give it the open
- * transaction when there is one, so a lookup never waits for a second pooled connection.
- */
+/** Lookups through SECURITY DEFINER functions that return only a user ID; pass the open tx. */
 export class PrismaIdentityLookupRepository implements IdentityLookupRepository {
   readonly #prisma: PrismaClient | TransactionClient;
 

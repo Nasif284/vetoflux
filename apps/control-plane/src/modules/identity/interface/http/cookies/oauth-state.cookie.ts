@@ -6,9 +6,7 @@ export const OAUTH_STATE_COOKIE_NAME = "__Secure-vf_oauth";
 // Only the Google routes receive it.
 export const OAUTH_STATE_COOKIE_PATH = "/api/v1/auth/google";
 
-// Security: SameSite=Lax, not Strict, because the callback is a top-level redirect from Google
-// (another site) and Strict would drop the cookie. The value is sealed (AES-256-GCM), so it can
-// be neither read nor changed. See docs/specs/s4-sign-in.md §12 Q9.
+// Security: SameSite=Lax for Google's cross-site redirect; the value is sealed (spec §12 Q9).
 const ATTRIBUTES = {
   path: OAUTH_STATE_COOKIE_PATH,
   httpOnly: true,

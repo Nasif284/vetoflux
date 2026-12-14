@@ -262,8 +262,7 @@ describe("invites e2e", () => {
     });
   });
 
-  // Review fix: an admin who expects to be removed invites their own second address as admin,
-  // and must not get back in by accepting it after the removal (spec §6).
+  // An admin's own invite to a second address must not let them back in after removal (spec §6).
   it("a removed admin's open invite can no longer be accepted", async () => {
     const owner = await world.signUp();
     const workspace = await world.createWorkspace(owner);

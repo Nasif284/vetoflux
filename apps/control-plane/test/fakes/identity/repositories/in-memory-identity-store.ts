@@ -28,8 +28,7 @@ export class InMemoryIdentityStore {
   signupEmails: SignupEmail[] = [];
   existingAccountEmails: ExistingAccountEmail[] = [];
 
-  // Copies the maps, not the entities: a rollback undoes inserts and deletes only. Fakes with a
-  // `save` must store a fresh entity rather than mutate the stored one.
+  // Copies maps, not entities: fakes with `save` must store a fresh entity, never mutate one.
   snapshot(): IdentityStoreSnapshot {
     return {
       users: new Map(this.users),

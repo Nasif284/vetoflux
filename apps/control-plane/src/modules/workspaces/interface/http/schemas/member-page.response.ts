@@ -1,8 +1,7 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { type MemberResponse, MemberResponseDoc } from "./member.response.ts";
 
-// One page of `GET /workspaces/{ws}/members`. Pass `next_cursor` back as `?cursor=`; null on the
-// last page.
+// One page of `GET /workspaces/{ws}/members`; pass `next_cursor` back as `?cursor=`.
 export interface MemberPageResponse {
   items: MemberResponse[];
   next_cursor: string | null;

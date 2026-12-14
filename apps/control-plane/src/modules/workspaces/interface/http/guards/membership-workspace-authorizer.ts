@@ -13,8 +13,7 @@ export class MembershipWorkspaceAuthorizer implements WorkspaceAuthorizer {
   }
 
   async authorize(request: WorkspaceAccessRequest): Promise<boolean> {
-    // Security: the use case resolves only when allowed and rejects otherwise; the guard turns
-    // every rejection into VF_FORBIDDEN, so no path here returns true by accident.
+    // Security: every rejection becomes VF_FORBIDDEN, so no path returns true by accident.
     await this.#authorize.execute(request);
     return true;
   }

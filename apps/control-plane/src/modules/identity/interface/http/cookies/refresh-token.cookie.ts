@@ -9,8 +9,7 @@ export const REFRESH_COOKIE_PATH = "/api/v1/auth";
 // From the domain constant, so the browser keeps the cookie exactly as long as a token can live.
 const MAX_AGE_SECONDS = REFRESH_TOKEN_LIFETIME_DAYS * 24 * 60 * 60;
 
-// Security (spec §12 Q6): HttpOnly keeps it from page scripts; SameSite=Strict keeps it off
-// requests started by other sites; no Domain makes it host-only, so no sibling host receives it.
+// Security (spec §12 Q6): HttpOnly, SameSite=Strict, host-only (no Domain).
 const ATTRIBUTES = {
   path: REFRESH_COOKIE_PATH,
   httpOnly: true,

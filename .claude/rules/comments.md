@@ -23,8 +23,13 @@ Names, types and small functions carry the meaning. A comment says only what the
 - A `TODO` without a reference: write `TODO(<spec or issue>): …`.
 
 ## Form
-- One line, at most two, on the line above the code it explains. Longer reasoning goes in the
-  spec, and the comment links to it: `// See docs/specs/s4-sign-in.md §3.4`.
+- Strictly one line, on the line above the code it explains, within the 100-column limit. Never
+  two `//` lines in a row and never a multi-line `/* */` or `/** */` block. Reasoning that does
+  not fit goes in the spec, and the comment links to it: `// See docs/specs/s4-sign-in.md §3.4`.
+- Lint directives are their own line, directly above the code, and may pass 100 columns. An
+  eslint directive carries its reason after `--` (`// eslint-disable-next-line rule -- reason`),
+  never in a comment line above it. `nosemgrep` has no reason syntax, so it alone may have one
+  comment line above it.
 - Start security comments with `Security:` so reviewers can find them with one search:
   `// Security: same Argon2 cost for unknown emails, so timing does not reveal which exist.`
 - TypeScript: `//` for why-comments, `/** */` only on exported API. Python: `#`, and docstrings

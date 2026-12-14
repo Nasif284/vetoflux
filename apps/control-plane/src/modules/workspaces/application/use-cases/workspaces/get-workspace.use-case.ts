@@ -32,8 +32,7 @@ export class GetWorkspace {
       if (workspace === null) {
         throw new DomainError("VF_NOT_FOUND", "Workspace not found.");
       }
-      // Security: the role is read again rather than trusted from the guard, so a member removed
-      // in the meantime fails closed instead of seeing the workspace.
+      // Security: the role is read again, so a member removed meanwhile fails closed.
       const role = await repositories.memberships.findRole(workspaceId.value, userId);
       if (role === null) {
         throw new DomainError("VF_FORBIDDEN", "Not allowed in this workspace.");

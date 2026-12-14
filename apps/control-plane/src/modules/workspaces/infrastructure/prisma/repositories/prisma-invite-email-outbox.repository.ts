@@ -16,10 +16,7 @@ export interface InviteEmailOutboxSettings {
   newId: () => string;
 }
 
-/**
- * Queues invite emails in the caller's transaction. The payload holds the invite link, so it is
- * stored only encrypted, through the shared email payload codec, bound to its row id and template.
- */
+/** Queues invite emails in the caller's transaction; payloads are stored only encrypted. */
 export class PrismaInviteEmailOutboxRepository implements InviteEmailOutboxRepository {
   readonly #tx: TransactionClient;
   readonly #payloadKey: Uint8Array;
@@ -49,8 +46,7 @@ export class PrismaInviteEmailOutboxRepository implements InviteEmailOutboxRepos
       },
     );
 
-    // createMany, not create: create reads the row back (INSERT … RETURNING), and s4_app has no
-    // SELECT on the outbox, so it can never read a queued link.
+    // createMany, not create: create reads the row back, and s4_app has no SELECT on the outbox.
     await this.#tx.emailOutbox.createMany({
       data: [
         {
@@ -66,8 +62,7 @@ export class PrismaInviteEmailOutboxRepository implements InviteEmailOutboxRepos
   }
 
   async countQueuedSince(workspaceId: WorkspaceId, since: Date): Promise<number> {
-    // Security: through a definer function, because s4_app cannot read the outbox. It raises
-    // outside this workspace's context instead of returning 0, which would let the limit pass.
+    // Security: a definer function (s4_app cannot read the outbox) that raises outside the context.
     const rows = await this.#tx.$queryRaw<{ count: number }[]>`
       SELECT workspaces_invite_emails_since(${workspaceId.value}::uuid, ${since}::timestamptz)
         AS count`;

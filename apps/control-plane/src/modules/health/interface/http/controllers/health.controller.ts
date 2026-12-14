@@ -28,8 +28,7 @@ export class HealthController implements BeforeApplicationShutdown {
     this.#checkReadiness = checkReadiness;
   }
 
-  // Readiness turns to 503 at once, so the load balancer stops sending traffic while
-  // in-flight requests finish (spec §4.12).
+  // Readiness turns 503 at once so traffic stops while requests in flight finish (spec §4.12).
   beforeApplicationShutdown(): void {
     this.#draining = true;
   }

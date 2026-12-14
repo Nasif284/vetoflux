@@ -9,8 +9,7 @@ import {
 /** What the next send does. */
 export type FakeSendBehaviour = "accept" | "reject" | "timeout" | "unavailable" | "crash";
 
-// Records every email it is given. By default it accepts; `failNext` queues other outcomes,
-// used once each, in order.
+// Records every email; accepts by default, `failNext` queues outcomes used once each in order.
 export class RecordingEmailSender implements EmailSender {
   readonly sent: EmailToSend[] = [];
   readonly #queued: FakeSendBehaviour[] = [];

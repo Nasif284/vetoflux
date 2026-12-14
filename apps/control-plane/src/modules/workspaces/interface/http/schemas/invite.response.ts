@@ -1,7 +1,6 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { INVITE_ROLES } from "../../../domain/value-objects/invite-role.value-object.ts";
-// An invite as owners and admins see it (spec §3.7). Never the token, its hash or the link: those
-// reach only the invited mailbox.
+// An invite as owners and admins see it (§3.7); never the token, its hash or the link.
 export interface InviteResponse {
   // `inv_` + the invite's dashed lowercase UUID.
   id: string;

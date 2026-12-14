@@ -22,8 +22,7 @@ export const UserMapper = {
         version: row.version,
       });
     } catch (error) {
-      // A stored row that breaks a domain rule is a server fault, not bad client input: a plain
-      // Error becomes a generic 500 instead of the value objects' 400 VF_VALIDATION_FAILED.
+      // A stored row that breaks a domain rule is a server fault: a plain Error, so a 500.
       throw new Error("A stored user row is not valid.", { cause: error });
     }
   },

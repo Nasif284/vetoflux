@@ -11,11 +11,7 @@ export interface DeliverQueuedEmailsJobSettings {
   maxBackoffMs: number;
 }
 
-/**
- * The email worker's poll loop (spec §3.7). One loop per process, so two batches never run at
- * once. Each call claims and sends at most one email, so `stop()` waits only for the email in
- * flight, which the sender's own timeout bounds.
- */
+/** The worker's poll loop (spec §3.7): one email per call, so `stop()` waits for one at most. */
 export class DeliverQueuedEmailsJob {
   readonly #deliverQueuedEmails: Pick<DeliverQueuedEmails, "execute">;
   readonly #logger: Logger;
@@ -81,8 +77,7 @@ export class DeliverQueuedEmailsJob {
           break;
         }
       } catch (error) {
-        // Security: only the code or class name is logged. A driver's message can quote SQL
-        // parameters, which may hold an address or a link.
+        // Security: log only the code or class name; a driver message can quote SQL parameters.
         this.#logger.error({ error_code: errorCodeOf(error) }, "Email batch failed");
         outcome = "failed";
         break;
@@ -92,8 +87,7 @@ export class DeliverQueuedEmailsJob {
       this.#logger.info(totals, "Email batch delivered");
     }
     if (linkOffOrigin > 0) {
-      // A config fault, not a bad row: the worker's DASHBOARD_ORIGIN differs from the API's.
-      // Logged as an error so it alerts before the emails run out of attempts.
+      // Config fault: worker and API DASHBOARD_ORIGIN differ; an error log, so it alerts early.
       this.#logger.error(
         { error_code: "link_off_origin", count: linkOffOrigin },
         "Email links are not on DASHBOARD_ORIGIN; check the worker's config",

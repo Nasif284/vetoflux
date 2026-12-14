@@ -86,8 +86,7 @@ describe("health and shutdown e2e", () => {
   });
 
   describe("shutdown", () => {
-    // Fastify's inject bypasses the server's closing state, so these tests listen on a real
-    // port and use fetch.
+    // Fastify's inject bypasses the closing state, so these tests use a real port and fetch.
     async function listen(): Promise<{ app: NestFastifyApplication; baseUrl: string }> {
       const app = await start(
         builder()
@@ -122,8 +121,7 @@ describe("health and shutdown e2e", () => {
       });
       const newRequest = await statusOrRefused(`${baseUrl}/api/v1/public/ping`);
 
-      // Either answer means the pod takes no new work: 503 on a reused connection, or a
-      // refused connection once the listener is closed.
+      // Either 503 on a reused connection or a refused connection means no new work is taken.
       expect([503, "refused"]).toContain(readyz);
       expect([503, "refused"]).toContain(newRequest);
 

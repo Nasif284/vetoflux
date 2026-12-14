@@ -13,14 +13,12 @@ import {
   AcceptInviteResponseDoc,
 } from "../schemas/accept-invite.response.ts";
 
-// Structural type, so the controller does not depend on Fastify directly. `ip` already honours
-// TRUSTED_PROXY_CIDRS (app.factory.ts).
+// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
 
-// Security: not @Public(). The caller must be signed in, so the invite is checked against the
-// account's email (spec Q5), and there is no `{ws}`: the token alone names the workspace.
+// Security: not @Public(): the invite is checked against the account's email (Q5); no `{ws}`.
 @ApiTags("invites")
 @ApiBearerAuth()
 @Controller("invites")

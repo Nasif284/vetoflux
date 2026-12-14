@@ -41,10 +41,7 @@ const CLOCK = Symbol("Clock");
 const EMAIL_SENDER = Symbol("EmailSender");
 const EMAIL_DELIVERY_TRANSACTION = Symbol("EmailDeliveryTransaction");
 
-/**
- * The email worker: checks its database login, then runs the poll loop until shutdown.
- * Built with `register`, which takes the worker's own config (no CONFIG token, no API secrets).
- */
+/** The email worker: checks its database login, then polls until shutdown; own config only. */
 @Module({})
 export class EmailDeliveryModule
   implements OnApplicationBootstrap, BeforeApplicationShutdown, OnApplicationShutdown
@@ -133,8 +130,7 @@ export class EmailDeliveryModule
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    // Security: no email is claimed before both checks pass. Any failure, an unreachable
-    // database included, rejects startup (fail closed; the orchestrator restarts the worker).
+    // Security: no email is claimed before both checks pass; any failure rejects startup.
     await checkDatabaseRole(this.#prisma);
     await checkEmailWorkerPrivileges(this.#prisma);
     this.#job.start();

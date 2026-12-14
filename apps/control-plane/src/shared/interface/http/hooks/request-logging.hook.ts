@@ -11,11 +11,7 @@ interface LoggedReply {
   elapsedTime: number;
 }
 
-/**
- * onResponse hook: one line per request, replacing Fastify's own request log.
- * Security: it logs the route pattern, never the URL, query, headers or body, which can hold
- * tokens (an OAuth `code`), cookies or passwords.
- */
+/** One log line per request. Security: the route pattern only, never URL, headers or body. */
 export function createRequestLoggingHook(
   logger: Logger,
 ): (request: LoggedRequest, reply: LoggedReply) => Promise<void> {

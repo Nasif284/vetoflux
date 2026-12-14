@@ -42,8 +42,7 @@ export class CancelInvite {
     const { workspaceId, userId } = input;
 
     await this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
-      // Security: the row lock makes a cancel wait for an accept of the same invite, so an
-      // invite is never both cancelled and turned into a membership.
+      // Security: the row lock makes a cancel wait for an accept, so never both happen.
       const invite = await repositories.invites.findByIdForUpdate(workspaceId, inviteId);
       if (invite === null) {
         throw notFound();

@@ -15,7 +15,6 @@ export interface AppOverrides {
   memberships?: MembershipRepository;
   /** A fake Google for e2e sign-in; the real one needs accounts.google.com. */
   googleIdentity?: GoogleIdentity;
-  /** Extra modules (e2e fixture controllers). Added after the feature modules; they still run
-   * behind the global guards, filter and pipe. */
+  /** Extra modules (e2e fixtures), added after the feature modules, still behind the guards. */
   extraModules?: readonly (Type | DynamicModule)[];
 }

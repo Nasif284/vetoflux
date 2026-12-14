@@ -6,8 +6,7 @@ import type {
 type AuthorizationRequest = Parameters<GoogleIdentity["authorizationUrl"]>[0];
 type ExchangeRequest = Parameters<GoogleIdentity["exchangeCode"]>[0];
 
-// Records every request. The code exchange answers what the test chose, and fails loudly when
-// the test chose nothing.
+// Records every request; the code exchange answers what the test chose, or fails loudly.
 export class FakeGoogleIdentity implements GoogleIdentity {
   readonly authorizationRequests: AuthorizationRequest[] = [];
   readonly exchangeRequests: ExchangeRequest[] = [];

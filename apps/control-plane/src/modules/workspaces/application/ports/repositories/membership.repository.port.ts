@@ -19,18 +19,10 @@ export interface MyWorkspace {
 }
 
 export interface MembershipRepository {
-  /**
-   * The user's role in the workspace (`workspaceId` is the database UUID, without `ws_`), or null
-   * when the user is not a member of it (or RLS hides the row).
-   * Security: also null unless the workspace is `active`, so a suspended or archived workspace
-   * denies every route, its own members included (spec Q14).
-   */
+  /** The user's role, or null. Security: also null unless the workspace is active (spec Q14). */
   findRole(workspaceId: string, userId: UserId): Promise<Role | null>;
 
-  /**
-   * The user's memberships in active workspaces, ordered by workspace id (UUIDv7, so oldest
-   * first), at most `page.limit` of them. Suspended and archived workspaces are left out.
-   */
+  /** The user's memberships in active workspaces, oldest first, at most `page.limit`. */
   listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]>;
 
   /** The membership with this id in this workspace, or null when there is none. */
@@ -45,11 +37,7 @@ export interface MembershipRepository {
   /** Inserts a new membership. */
   add(membership: Membership): Promise<void>;
 
-  /**
-   * Saves the role and `updatedAt` only if the stored version still equals `membership.version`,
-   * and bumps the version. Returns the new version. Fails with `VF_VERSION_CONFLICT` when the
-   * stored version differs or the row is gone.
-   */
+  /** Saves role and version if unchanged, returns the new version; else VF_VERSION_CONFLICT. */
   save(membership: Membership): Promise<number>;
 
   /** Deletes the membership. Read under the workspace row lock (`lockById`). */

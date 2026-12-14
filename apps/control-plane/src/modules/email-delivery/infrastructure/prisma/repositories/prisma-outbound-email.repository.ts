@@ -17,8 +17,7 @@ import { OutboundEmailMapper, type OutboundEmailRow } from "../mappers/outbound-
 
 const PAYLOAD_KEY_BYTES = 32;
 
-// The payload key that holds each template's link, as the API writes it (s4-sign-in §3.6,
-// s4-workspaces §3.7). password_reset has no writer yet, so its rows are never readable.
+// Link key per template, as the API writes it; password_reset has no writer yet.
 const LINK_KEYS: Readonly<Record<EmailTemplateName, string | null>> = {
   invite: "invite_url",
   signup_continue: "signup_url",
@@ -33,10 +32,7 @@ export interface OutboundEmailSettings {
   dashboardOrigin: string;
 }
 
-/**
- * Claims and updates `email_outbox` rows for the worker, in the caller's transaction, as the
- * worker's own login. Opens each payload through the shared email payload codec.
- */
+/** Claims and updates email_outbox rows in the caller's transaction, as the worker's login. */
 export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
   readonly #tx: TransactionClient;
   readonly #settings: OutboundEmailSettings;
@@ -50,8 +46,7 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
   }
 
   async claimNextDue(now: Date): Promise<ClaimedEmail | InvalidEmailRow | null> {
-    // Security: SKIP LOCKED passes over a row another worker holds, so two workers never claim
-    // (and send) the same email; FOR UPDATE keeps the row locked until this transaction ends.
+    // Security: FOR UPDATE SKIP LOCKED, so two workers never claim (and send) the same email.
     const rows = await this.#tx.$queryRaw<OutboundEmailRow[]>`
       SELECT id::text AS "id", template, to_email::text AS "toEmail", status, attempts,
              next_attempt_at AS "nextAttemptAt", last_error AS "lastError",
@@ -143,8 +138,7 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
           : {}),
       });
     } catch (error) {
-      // The payload decrypted, so the API wrote it with this key: a link on another origin most
-      // likely means this worker's DASHBOARD_ORIGIN is wrong, which the worker handles apart.
+      // It decrypted, so the API wrote it: an off-origin link means this worker's config is wrong.
       if (isLinkOffOrigin(error)) {
         return "link_off_origin";
       }

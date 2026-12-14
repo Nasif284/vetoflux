@@ -3,8 +3,7 @@ import type { ExternalLogin } from "../../../../src/modules/identity/domain/enti
 import type { ExternalLoginRepository } from "../../../../src/modules/identity/application/ports/repositories/external-login.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 
-// "google" is the only provider today, so a plain `===` is always true to the linter; comparing
-// as strings keeps the fake right when a second provider is added.
+// Compared as strings so the fake stays right when a second provider is added.
 function sameProvider(a: string, b: string): boolean {
   return a === b;
 }

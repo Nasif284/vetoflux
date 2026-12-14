@@ -8,8 +8,7 @@ import type { EmailAddress } from "../../../../src/shared/domain/value-objects/e
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
-// Joins the store's memberships to user profiles added with `addProfile`, like the definer
-// function joins `memberships` to `users`.
+// Joins memberships to `addProfile` profiles, like the definer function joins users.
 export class InMemoryMemberProfileRepository implements MemberProfileRepository {
   readonly #store: InMemoryWorkspacesStore;
   readonly #profiles = new Map<string, UserProfile>();

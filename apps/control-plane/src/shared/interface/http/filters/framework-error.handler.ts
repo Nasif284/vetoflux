@@ -11,11 +11,7 @@ interface FrameworkReply {
   send(payload?: unknown): unknown;
 }
 
-/**
- * Fastify's `frameworkErrors`: a malformed URL or an over-long path parameter fails in the
- * router, before any hook or Nest filter runs. Answers through the same mapper, with the request
- * ID and security headers the hooks would have added, and never echoes the path.
- */
+/** Fastify's router errors, answered through the same mapper and headers; never echoes the path. */
 export function createFrameworkErrorHandler(
   logger: Logger,
 ): (error: Error, request: FrameworkRequest, reply: FrameworkReply) => void {

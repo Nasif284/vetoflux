@@ -76,8 +76,7 @@ export class RefreshSession {
       throw refusal("VF_UNAUTHENTICATED");
     }
 
-    // A refusal is returned, not thrown, inside the transaction: the family revoke on reuse must
-    // be committed, and a throw would roll it back. See docs/specs/s4-sign-in.md §4.
+    // Returned, not thrown: the family revoke on reuse must commit (docs/specs/s4-sign-in.md §4).
     const outcome = await this.#transaction.asUser(userId, (repositories) =>
       this.#rotate(userId, hash, input, repositories),
     );
@@ -94,8 +93,7 @@ export class RefreshSession {
     repositories: IdentityRepositories,
   ): Promise<Outcome> {
     const now = this.#clock.now();
-    // Security: the row stays locked until commit, so a second refresh with the same token waits
-    // here and then sees it as replaced, which counts as reuse.
+    // Security: the lock makes a second refresh with this token wait, then count as reuse.
     const current = await repositories.refreshTokens.findByHashForUpdate(hash);
     if (current === null) {
       return UNAUTHENTICATED;

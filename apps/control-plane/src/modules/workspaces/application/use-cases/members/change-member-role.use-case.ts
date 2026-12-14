@@ -74,14 +74,12 @@ export class ChangeMemberRole {
     const { workspaceId, userId } = input;
 
     return this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
-      // Security: the workspace row lock is taken before owners are counted, so two changes
-      // at once cannot both pass the last-owner check.
+      // Security: lock the workspace before counting owners, so the last-owner check cannot race.
       const workspace = await repositories.workspaces.lockById(workspaceId);
       if (workspace === null) {
         throw notFound();
       }
-      // Read again under the lock: the guard's check may be stale if the caller was just
-      // removed or demoted.
+      // Read again under the lock; the guard's check may be stale.
       const actorRole = await repositories.memberships.findRole(workspaceId.value, userId);
       if (actorRole === null) {
         throw new DomainError("VF_FORBIDDEN", "You are not a member of this workspace.");
@@ -118,8 +116,7 @@ export class ChangeMemberRole {
         occurredAt: now,
       });
 
-      // Security: once the member may no longer manage members, an open invite they created
-      // would let them get the old role back (for example through their own second address).
+      // Security: a member who can no longer manage members loses their open invites too.
       if (!this.#permissions.allows(newRole, MANAGE_MEMBERS)) {
         const cancelled = await repositories.invites.removeOpenCreatedBy(
           workspaceId,

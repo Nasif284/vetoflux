@@ -15,8 +15,7 @@ export class PrismaActionTokenRepository implements ActionTokenRepository {
   }
 
   async findByHashForUpdate(hash: TokenHash): Promise<ActionToken | null> {
-    // Security: the lock makes a second use of the same link wait, then see it as used.
-    // Prisma has no FOR UPDATE, so lock first, then read in the same transaction.
+    // Security: lock first (Prisma has no FOR UPDATE), so a second use of the link sees it used.
     const locked = await this.#tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM user_action_tokens WHERE token_hash = ${hash.toBytes()}::bytea FOR UPDATE`;
     const id = locked[0]?.id;

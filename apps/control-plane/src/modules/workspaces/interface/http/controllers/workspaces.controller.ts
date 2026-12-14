@@ -38,8 +38,7 @@ import {
 } from "../schemas/workspace-page.response.ts";
 import { type WorkspaceResponse, WorkspaceResponseDoc } from "../schemas/workspace.response.ts";
 
-// Structural type, so the controller does not depend on Fastify directly. `ip` already honours
-// TRUSTED_PROXY_CIDRS (app.factory.ts).
+// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }

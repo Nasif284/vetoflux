@@ -12,10 +12,7 @@ export interface PurgeExpiredRowsJobSettings {
   batchSize: number;
 }
 
-/**
- * Runs the clean-up at start and then every interval, one run at a time. Runs are idempotent,
- * so several workers doing it at once only repeat each other's deletes.
- */
+/** Runs the clean-up at start and every interval; idempotent, so parallel workers are safe. */
 export class PurgeExpiredRowsJob {
   readonly #purgeExpiredRows: Pick<PurgeExpiredRows, "execute">;
   readonly #logger: Logger;

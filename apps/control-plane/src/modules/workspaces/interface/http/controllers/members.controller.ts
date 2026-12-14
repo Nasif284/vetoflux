@@ -30,14 +30,12 @@ import { type MemberPageResponse, MemberPageResponseDoc } from "../schemas/membe
 import { type MemberRoleResponse, MemberRoleResponseDoc } from "../schemas/member-role.response.ts";
 import { PageRequest } from "../schemas/page.request.ts";
 
-// Structural type, so the controller does not depend on Fastify directly. `ip` already honours
-// TRUSTED_PROXY_CIDRS (app.factory.ts).
+// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
 
-// No route here is @Public(). WorkspaceAccessGuard checks the action in `{ws}` before a handler
-// runs; the use cases still load the caller's own membership for the owner rules.
+// No route here is @Public(); the guard checks `{ws}`, the use cases apply the owner rules.
 @ApiTags("members")
 @ApiBearerAuth()
 @ApiParam({

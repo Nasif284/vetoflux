@@ -305,8 +305,7 @@ describe("loadEmailWorkerConfig", () => {
       expect(config.SMTP_PASSWORD?.reveal()).toBe("smtp-pw-not-real");
     });
 
-    // Security: for some providers the SMTP user name is an access key id or the API token
-    // itself, and the worker logs its whole config at startup (review, 10 Dec 2026).
+    // Security: some providers' SMTP user is a key or token, and the config is logged at startup.
     it("the user is redacted when the config is logged", () => {
       const config = loadEmailWorkerConfig(
         envWith({ SMTP_USER: "AKIA-user-not-real", SMTP_PASSWORD: "smtp-pw-not-real" }),

@@ -1,11 +1,7 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
 import type { RetentionRepository } from "../../../application/ports/repositories/retention.repository.port.ts";
 
-/**
- * Deletes as the s4_system login, outside any app.* context. Security: its policies repeat each
- * age rule, so even a wrong cutoff here cannot delete a row the database still protects.
- * Each call is one statement: a batch of ids picked by the subquery, then deleted.
- */
+/** Deletes as s4_system. Security: its policies repeat each age, so a wrong cutoff is harmless. */
 export class PrismaRetentionRepository implements RetentionRepository {
   readonly #prisma: PrismaClient;
 

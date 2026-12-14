@@ -63,8 +63,7 @@ export class CompleteSignUp {
     const displayName = DisplayName.create(input.displayName);
     const tokenHash = this.#tokens.hashOf(input.token);
 
-    // Security: a short check before hashing, so junk or stale links, and links for an email that
-    // already has an account, never cost an Argon2 run.
+    // Security: a cheap check first, so junk, stale or taken-email links never cost an Argon2 run.
     await this.#transaction.asSignupToken(tokenHash, async (repositories) => {
       const request = await repositories.signupRequests.findByHash(tokenHash);
       if (request === null || !request.isUsableAt(this.#clock.now())) {
@@ -89,8 +88,7 @@ export class CompleteSignUp {
       const now = this.#clock.now();
       request.consume(now);
 
-      // Checked again: a Google sign-in may have created the account while the password was
-      // hashed. One added after this check is still refused by the unique email index.
+      // Checked again after hashing; a later race is still refused by the unique email index.
       if ((await repositories.lookups.findUserIdByEmail(request.email)) !== null) {
         throw accountExists();
       }

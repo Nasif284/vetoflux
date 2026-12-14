@@ -59,8 +59,7 @@ export class StartSignUp {
 
       const existingUserId = await repositories.lookups.findUserIdByEmail(email);
 
-      // Security: a request and a token are made in both branches, so both make the same calls
-      // and take the same time, and the answer never reveals whether the email has an account.
+      // Security: both branches make the same calls, so the answer never reveals an account.
       const token = this.#tokens.create();
       const request = SignupRequest.issue({
         id: this.#ids.newId(),
@@ -92,8 +91,7 @@ export class StartSignUp {
     return `${dashboardOrigin}${loginPath}`;
   }
 
-  // Security: the token goes in the fragment, which browsers never send to a server, so it
-  // stays out of access logs and Referer headers (spec E-Q8).
+  // Security: the token goes in the fragment, which never reaches server logs or Referer (E-Q8).
   #signupUrl(token: string): string {
     const { dashboardOrigin, signupCompletePath } = this.#settings;
     return `${dashboardOrigin}${signupCompletePath}#token=${encodeURIComponent(token)}`;

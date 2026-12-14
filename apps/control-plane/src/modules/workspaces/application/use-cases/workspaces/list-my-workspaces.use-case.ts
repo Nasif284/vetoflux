@@ -58,8 +58,7 @@ export class ListMyWorkspaces {
     const limit = checkedLimit(input.limit);
     const after = checkedCursor(input.after);
 
-    // Row-level security already limits rows to this user; the query filters by user as well.
-    // One row more than the page is read, so the last page is known without an empty extra page.
+    // RLS already limits rows to this user; one extra row tells if this is the last page.
     const rows = await this.#transaction.asUser(input.userId, (repositories) =>
       repositories.memberships.listForUser(input.userId, { after, limit: limit + 1 }),
     );

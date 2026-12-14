@@ -34,10 +34,7 @@ const RETENTION_PRISMA = Symbol("RetentionPrismaClient");
 const CLOCK = Symbol("Clock");
 const RETENTION_REPOSITORY = Symbol("RetentionRepository");
 
-/**
- * Deletes rows past their retention, in the email worker process as the s4_system login.
- * Built with `register`, which takes the worker's own config.
- */
+/** Deletes expired rows in the email worker as s4_system, with the worker's own config. */
 @Module({})
 export class RetentionModule
   implements OnApplicationBootstrap, BeforeApplicationShutdown, OnApplicationShutdown

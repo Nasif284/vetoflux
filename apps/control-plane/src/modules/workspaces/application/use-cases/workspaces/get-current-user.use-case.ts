@@ -14,8 +14,7 @@ export interface GetCurrentUserResult {
   workspaces: MyWorkspace[];
 }
 
-// `/me` is not paged on the wire (spec §3.7), so memberships are read page by page until the end.
-// A user only gains memberships by creating a workspace (capped, Q11) or accepting an invite.
+// `/me` is not paged (§3.7), so read all pages; memberships are bounded by the cap and invites.
 const PAGE_SIZE = 100;
 
 export class GetCurrentUser {

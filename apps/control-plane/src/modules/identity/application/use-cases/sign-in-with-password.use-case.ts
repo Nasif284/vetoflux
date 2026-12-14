@@ -76,8 +76,7 @@ export class SignInWithPassword {
       throw refusal("VF_INVALID_CREDENTIALS");
     }
 
-    // A refusal is returned, not thrown, inside the transaction: a counted failure must be
-    // committed, and a throw would roll it back. See docs/specs/s4-sign-in.md §4.
+    // Returned, not thrown: a counted failure must commit (docs/specs/s4-sign-in.md §4).
     const outcome = await this.#transaction.asUser(userId, (repositories) =>
       this.#attempt(userId, password, input, repositories),
     );
@@ -100,8 +99,7 @@ export class SignInWithPassword {
       return INVALID_CREDENTIALS;
     }
     if (user.isLocked(now)) {
-      // Security: the lock is checked before the password and the real hash is never checked
-      // while locked, so guessing during a lock learns nothing (spec §12 Q11).
+      // Security: lock checked first; no real hash is checked while locked (spec §12 Q11).
       await this.#passwords.verifyDummy(password);
       return { kind: "refused", code: "VF_ACCOUNT_LOCKED" };
     }

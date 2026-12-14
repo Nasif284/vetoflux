@@ -40,10 +40,7 @@ import { WorkspacesController } from "./interface/http/controllers/workspaces.co
 import { MembershipWorkspaceAuthorizer } from "./interface/http/guards/membership-workspace-authorizer.ts";
 
 export interface WorkspacesModuleOptions {
-  /**
-   * The identity module the app itself imports (`IdentityModule` or its `withOverrides` result).
-   * The same object, so Nest builds identity once and its routes are declared once.
-   */
+  /** The identity module the app imports; the same object, so Nest builds it only once. */
   identity: Type | DynamicModule;
   /** Test only: the memberships the authorizer reads roles from. */
   memberships?: MembershipRepository;

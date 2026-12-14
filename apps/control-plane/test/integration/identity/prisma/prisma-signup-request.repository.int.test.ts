@@ -124,8 +124,7 @@ function requireRequest(request: SignupRequest | null): SignupRequest {
   return request;
 }
 
-// With `createdAtFromDatabase`, created_at is set by the database (s4_app cannot send it), so it
-// is only checked to be recent.
+// With `createdAtFromDatabase`, the database sets created_at, so it is only checked as recent.
 function expectSameRequest(
   actual: SignupRequest,
   expected: SignupRequest,
@@ -296,8 +295,7 @@ describe("PrismaSignupRequestRepository", () => {
     try {
       await Promise.race([locked, first]);
 
-      // While the first transaction holds the lock, the second must wait: with a short
-      // lock_timeout it fails instead of returning.
+      // While the first holds the lock the second must wait, so a short lock_timeout fails it.
       const waiting = withToken(hashOf(1), async (repo, tx) => {
         await tx.$executeRaw`SET LOCAL lock_timeout = '500ms'`;
         return repo.findByHashForUpdate(hashOf(1));

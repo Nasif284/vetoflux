@@ -4,8 +4,7 @@ import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
 import { WORKSPACE_ACTION_KEY } from "../decorators/require-workspace-action.decorator.ts";
 import { WORKSPACE_AUTHORIZER, type WorkspaceAuthorizer } from "./workspace-access.guard.ts";
 
-// The metadata keys Nest's @Controller and @Get/@Post/... write (PATH_METADATA, METHOD_METADATA
-// in @nestjs/common/constants, which the package does not export).
+// Nest's PATH_METADATA and METHOD_METADATA keys (@nestjs/common/constants, not exported).
 const PATH_METADATA = "path";
 const METHOD_METADATA = "method";
 
@@ -18,11 +17,7 @@ interface Route {
   action: string | undefined;
 }
 
-/**
- * Refuses to start (throws) when a route's access rules are broken, so the mistake fails the
- * deploy instead of a customer request. Call after `app.init()`.
- * See docs/specs/s4-foundation.md §4.8.
- */
+/** Throws at startup when a route's access rules are broken (s4-foundation §4.8). */
 export function checkRoutePolicy(app: INestApplication): void {
   const authorizer = app.get<WorkspaceAuthorizer>(WORKSPACE_AUTHORIZER);
   const knownActions = new Set(authorizer.knownActions());
@@ -53,8 +48,7 @@ function findProblems(route: Route, knownActions: ReadonlySet<string>): string[]
   return problems;
 }
 
-// Security: the workspace guard checks only a parameter named exactly :ws. Any other name for a
-// workspace ID would be authenticated but never tenant-checked, so it is refused here.
+// Security: the workspace guard checks only a parameter named exactly :ws, so others are refused.
 function workspaceParameterProblems(path: string): string[] {
   const segments = path.split("/");
   return segments.flatMap((segment, index) => {

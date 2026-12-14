@@ -26,8 +26,7 @@ export interface GoogleHttpOptions {
   dashboardOrigin: string;
 }
 
-// Structural type, so the controller does not depend on Fastify directly. `ip` already honours
-// TRUSTED_PROXY_CIDRS (app.factory.ts).
+// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface CallbackRequest extends CookieRequest {
   ip: string;
   headers: Record<string, string | string[] | undefined>;
@@ -37,8 +36,7 @@ interface RedirectTo {
   url: string;
 }
 
-// Refusals the dashboard's login page explains. Anything else goes to the global error filter,
-// so a bug is logged and answered with a 500 (spec §12 Q8).
+// Refusals the login page explains; anything else reaches the error filter as a 500 (§12 Q8).
 const REDIRECTED_CODES: ReadonlySet<string> = new Set([
   "VF_OAUTH_STATE_INVALID",
   "VF_OAUTH_EMAIL_UNVERIFIED",
@@ -99,8 +97,7 @@ export class GoogleAuthController {
     // Security: a state is good for one callback only, whatever happens next.
     clearOAuthStateCookie(reply);
 
-    // Google sends `error` (for example access_denied) instead of a code when sign-in did not
-    // finish; that is the same refusal as a bad code.
+    // Google sends `error` (e.g. access_denied) instead of a code; same refusal as a bad code.
     if (query.error !== undefined || query.code === undefined || query.state === undefined) {
       return this.#loginWithError("VF_OAUTH_STATE_INVALID");
     }
@@ -115,8 +112,7 @@ export class GoogleAuthController {
         userAgent: typeof userAgent === "string" && userAgent !== "" ? userAgent : null,
       });
       setRefreshCookie(reply, session.refreshToken.value);
-      // Security: no token in the URL. The dashboard calls /auth/refresh for an access token.
-      // returnTo was checked by ReturnPath, so this stays on the dashboard's origin.
+      // Security: no token in the URL; returnTo passed ReturnPath, so it stays on the dashboard.
       return { url: `${this.#options.dashboardOrigin}${returnTo}` }; // nosemgrep: typescript.nestjs.security.audit.nestjs-open-redirect.nestjs-open-redirect
     } catch (error) {
       if (error instanceof DomainError && REDIRECTED_CODES.has(error.code)) {
@@ -126,8 +122,7 @@ export class GoogleAuthController {
     }
   }
 
-  // Security: the code only, never the message or anything Google sent, so nothing from the
-  // request is reflected into the dashboard's URL.
+  // Security: only the code, never Google's text, so nothing is reflected into the URL.
   #loginWithError(code: string): RedirectTo {
     const query = new URLSearchParams({ error: code }).toString();
     return { url: `${this.#options.dashboardOrigin}/login?${query}` }; // nosemgrep: typescript.nestjs.security.audit.nestjs-open-redirect.nestjs-open-redirect

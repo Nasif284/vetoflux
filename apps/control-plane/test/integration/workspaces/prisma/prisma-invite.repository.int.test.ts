@@ -280,8 +280,7 @@ describe("PrismaInviteRepository", () => {
       const firstAdded = newGate();
       const release = newGate();
 
-      // Security: the first transaction has inserted but not committed when the second inserts,
-      // so only the unique index can stop the second.
+      // Security: the first insert is uncommitted, so only the unique index can stop the second.
       const first = rejectionOrNull(
         inWorkspace(WORKSPACE_A, async (r) => {
           await r.add(newInvite(rowId(1), WORKSPACE_A, "bob@example.com", 1));
@@ -515,8 +514,7 @@ describe("PrismaInviteRepository", () => {
       const locked = newGate();
       const release = newGate();
 
-      // Security: the first transaction holds the invite lock while the second starts, so the
-      // second must wait, then find the invite used.
+      // Security: the second must wait for the first's invite lock, then find the invite used.
       const first = rejectionOrNull(
         withToken(USER_B, 1, (tx) =>
           acceptLikeUseCase(tx, rowId(50), async () => {

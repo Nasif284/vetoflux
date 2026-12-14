@@ -400,8 +400,7 @@ describe("foundation e2e", () => {
       const app = await start(
         aTestApp()
           .withConfig(aConfig().with({ DATABASE_URL: appUrl }).build())
-          // An authorizer that knows the fixture action, so the route-policy check lets the app
-          // start; the authenticator stays the default deny-all one.
+          // Knows the fixture action so the app starts; the authenticator stays deny-all.
           .withAuthorizer(grants())
           .withModules(FixturesModule),
       );
@@ -431,8 +430,7 @@ describe("foundation e2e", () => {
     });
 
     it("a workspace route without @RequireWorkspaceAction returns 403", async () => {
-      // createApp refuses to start with such a route, so this wires the real AppModule without
-      // the startup check, to prove the guard also denies on its own.
+      // createApp would refuse such a route, so wire AppModule directly to prove the guard denies.
       const logger = createLogger({
         service: "control-plane",
         level: "error",

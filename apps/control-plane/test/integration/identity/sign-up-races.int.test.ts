@@ -13,8 +13,7 @@ import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrast
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
 
-// Real time: the database sets signup_requests.created_at itself and the CHECKs compare it
-// with times from this clock.
+// Real time: the database sets created_at itself and its CHECKs compare it with this clock.
 const NOW = new Date();
 const MS_PER_MINUTE = 60_000;
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
@@ -130,9 +129,7 @@ describe("sign-up races with Postgres", () => {
   }
 
   it("concurrent starts for distinct emails do not starve the connection pool", async () => {
-    // Two connections and five starts: every start must finish on the one connection of its
-    // own transaction. A start that asks the pool for a second connection (a lookup outside
-    // the transaction) deadlocks here until the pool times out.
+    // Two connections, five starts: a start that needs a second connection deadlocks here.
     const small = connect(requireUrl(urls, "s4_app"), 2);
     const start = buildStart(small);
     const emails = ["a1", "a2", "a3", "a4", "a5"].map((name) => `${name}@example.com`);

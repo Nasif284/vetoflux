@@ -70,8 +70,7 @@ export class OpenIdClientGoogleIdentity implements GoogleIdentity {
     iss?: string | null;
   }): Promise<GoogleCodeExchange> {
     const configuration = await this.#discover();
-    // openid-client reads the code from the callback URL and sends the URL without its query as
-    // `redirect_uri`, so we rebuild the callback URL from our own setting.
+    // openid-client sends the URL without its query as redirect_uri, so rebuild it from config.
     const callbackUrl = new URL(this.#settings.redirectUri);
     callbackUrl.searchParams.set("code", params.code);
     if (params.iss !== undefined && params.iss !== null && params.iss !== "") {
@@ -83,8 +82,7 @@ export class OpenIdClientGoogleIdentity implements GoogleIdentity {
       const tokens = await client.authorizationCodeGrant(configuration, callbackUrl, {
         pkceCodeVerifier: params.codeVerifier,
         expectedNonce: params.nonce,
-        // Security: the use case already compared `state` with the sealed cookie before this call.
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- marked only to draw attention; the check is done by the caller.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Security: the use case already compared `state` with the sealed cookie.
         expectedState: client.skipStateCheck,
         idTokenExpected: true,
       });
@@ -136,9 +134,7 @@ export class OpenIdClientGoogleIdentity implements GoogleIdentity {
       }
       throw error;
     }
-    // Security: by default openid-client trusts the TLS connection for an ID token from the
-    // token endpoint and skips its signature (OIDC Core §3.1.3.7). We check it against Google's
-    // JWKS as well, so a token that was not signed by the issuer is always rejected.
+    // Security: also verify the ID token against Google's JWKS; openid-client skips it by default.
     client.enableNonRepudiationChecks(configuration);
     return configuration;
   }
@@ -173,8 +169,7 @@ function isUnavailable(error: unknown): boolean {
   return error instanceof client.ClientError && UNAVAILABLE_CODES.has(error.code ?? "");
 }
 
-// Security: no `cause`. openid-client's errors can carry the response body, the ID token or
-// its claims, and those must never reach a log.
+// Security: no `cause`; openid-client errors can carry the ID token or its claims.
 function unavailable(): DomainError {
   return new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Google sign-in is unavailable.");
 }

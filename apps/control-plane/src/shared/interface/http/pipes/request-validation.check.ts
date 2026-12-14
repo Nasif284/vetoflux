@@ -2,18 +2,14 @@ import { RequestMethod, type INestApplication } from "@nestjs/common";
 import { DiscoveryService, MetadataScanner, ModulesContainer, Reflector } from "@nestjs/core";
 import { VALIDATED_ARGUMENTS_KEY } from "../decorators/valid-body.decorator.ts";
 
-// Keys Nest writes for routes and their arguments (@nestjs/common/constants, not exported), and
-// the RouteParamtypes values of @Body and @Query.
+// Nest's route and argument metadata keys (not exported), and @Body and @Query's param types.
 const PATH_METADATA = "path";
 const METHOD_METADATA = "method";
 const ROUTE_ARGS_METADATA = "__routeArguments__";
 const BODY = 3;
 const QUERY = 4;
 
-/**
- * Refuses to start (throws) when a route reads the body or query with plain `@Body()` or
- * `@Query()`: without emitDecoratorMetadata nothing would validate them. Call after `app.init()`.
- */
+/** Throws at startup when a route uses plain `@Body()` or `@Query()`, which nothing validates. */
 export function checkRequestValidation(app: INestApplication): void {
   const reflector = new Reflector();
   const scanner = new MetadataScanner();

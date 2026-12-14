@@ -28,10 +28,7 @@ interface WorkspaceRequest {
   workspaceId?: string;
 }
 
-/**
- * Global guard, after AuthenticationGuard: a route with a `{ws}` parameter must declare an
- * action and pass the WorkspaceAuthorizer. See docs/specs/s4-foundation.md §4.8.
- */
+/** Global guard: a `{ws}` route must declare an action and pass the authorizer (§4.8). */
 export class WorkspaceAccessGuard implements CanActivate {
   readonly #reflector: Reflector;
   readonly #authorizer: WorkspaceAuthorizer;

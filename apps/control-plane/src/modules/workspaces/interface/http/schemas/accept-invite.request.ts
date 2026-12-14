@@ -2,8 +2,7 @@ import { ApiProperty } from "@nestjs/swagger";
 import { IsString, MaxLength } from "class-validator";
 
 export class AcceptInviteRequest {
-  // A token is 43 base64url characters (256 bits); anything longer cannot be one. An empty or
-  // unknown token fails as VF_TOKEN_INVALID in the use case.
+  // A token is 43 base64url characters; empty or unknown ones fail in the use case.
   @ApiProperty({
     type: String,
     maxLength: 43,

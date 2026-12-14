@@ -40,8 +40,7 @@ export class InMemoryWorkspacesStore {
   configChanges: ConfigChange[] = [];
   idempotencyKeys = new Map<string, StoredIdempotencyKey>();
 
-  // Copies the maps, not the entries: a rollback undoes inserts and deletes only. Fakes that
-  // change an entry must store a fresh one rather than mutate the stored one.
+  // Copies maps, not entries: fakes must store a fresh entry rather than mutate one.
   snapshot(): WorkspacesStoreSnapshot {
     return {
       workspaces: new Map(this.workspaces),

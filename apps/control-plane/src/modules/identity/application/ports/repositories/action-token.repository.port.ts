@@ -4,10 +4,7 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export interface ActionTokenRepository {
-  /**
-   * The token with this hash, whatever its state (used, expired), locked until the transaction
-   * ends (`SELECT … FOR UPDATE`), so two uses of one link cannot both succeed. Null if none.
-   */
+  /** The token with this hash in any state, locked FOR UPDATE so a link works once; or null. */
   findByHashForUpdate(hash: TokenHash): Promise<ActionToken | null>;
 
   /** Writes `used_at`, the only column that ever changes on an action token. */

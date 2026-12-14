@@ -52,8 +52,7 @@ export class IssueSession {
       userAgent: input.userAgent,
       now,
     });
-    // Security: the row is written before the access token is signed, so no access token exists
-    // for a session whose refresh row failed to insert.
+    // Security: the refresh row is written before the access token is signed.
     await input.repositories.refreshTokens.add(refreshToken);
     const accessToken = await this.#accessTokens.sign({
       userId: input.userId,

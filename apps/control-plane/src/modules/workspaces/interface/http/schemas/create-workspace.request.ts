@@ -1,8 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsString, MaxLength } from "class-validator";
 
-// The length caps stop oversized input at the edge; WorkspaceSlug, WorkspaceName and TimeZone
-// still check the content. Anything not listed here (status, created_by…) is refused.
+// Length caps at the edge; value objects check content; undeclared fields are refused.
 export class CreateWorkspaceRequest {
   @ApiProperty({ type: String, pattern: "^[a-z0-9-]{3,40}$" })
   @IsString()

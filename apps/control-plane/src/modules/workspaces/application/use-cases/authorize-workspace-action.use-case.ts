@@ -38,8 +38,7 @@ export class AuthorizeWorkspaceAction {
     const role = await this.#transaction.asUser(userId, (repositories) =>
       repositories.memberships.findRole(input.workspaceId, userId),
     );
-    // Security: one answer for "not a member" and "role not allowed", so a refusal does not
-    // reveal whether the caller belongs to the workspace.
+    // Security: one answer for "not a member" and "role not allowed", so membership stays hidden.
     if (role === null || !this.#permissions.allows(role, action)) {
       throw forbidden();
     }

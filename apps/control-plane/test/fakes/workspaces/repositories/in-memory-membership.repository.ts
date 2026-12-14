@@ -13,8 +13,7 @@ import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
 export class InMemoryMembershipRepository implements MembershipRepository {
   readonly #store: InMemoryWorkspacesStore;
-  // Roles given by `seedRole`, for tests that need a role but no full membership; treated as
-  // belonging to an active workspace.
+  // Roles from `seedRole`, for tests without a full membership; treated as active workspaces.
   readonly #seededRoles = new Map<string, Role>();
   #failure: Error | null = null;
   findRoleCalls = 0;
@@ -53,8 +52,7 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve(null);
   }
 
-  // Like the real query: the user's memberships joined to active workspaces, by workspace id.
-  // Lower-case UUIDv7 strings sort in the same order as the uuid column.
+  // Like the real query: active workspaces only, by workspace id (UUIDv7 strings sort the same).
   listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -122,8 +120,7 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve();
   }
 
-  // Like `UPDATE … WHERE id = $1 AND version = $2`: stores a fresh entry (the store's rollback
-  // copies maps, not entries) with the version bumped.
+  // Like UPDATE … WHERE version = $2: stores a fresh entry with the version bumped.
   save(membership: Membership): Promise<number> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

@@ -9,7 +9,6 @@ async function main(): Promise<void> {
   const config = loadControlPlaneConfig(process.env);
   const app = await createApp(config);
   const logger = app.get<Logger>(LOGGER);
-  // Secret fields print as [redacted], so the whole config can be logged.
   logger.info({ config }, "control-plane starting");
 
   let shuttingDown = false;
@@ -23,8 +22,7 @@ async function main(): Promise<void> {
       logger.error({ grace_ms: config.SHUTDOWN_GRACE_MS }, "shutdown deadline passed; exiting");
       process.exit(1);
     });
-    // close() runs Nest's shutdown hooks: readiness turns 503, Fastify stops accepting and
-    // lets in-flight requests finish, Prisma disconnects. Exit 0 once the event loop drains.
+
     app.close().then(
       () => {
         process.exitCode = 0;
@@ -41,14 +39,12 @@ async function main(): Promise<void> {
   try {
     await app.listen({ host: config.HOST, port: config.PORT });
   } catch (error) {
-    // The database pool is already open; close it so the process can exit now.
     await app.close();
     throw error;
   }
 }
 
 main().catch((error: unknown) => {
-  // Security: the error names variables or checks, never config values; the logger redacts.
   createLogger({
     service: "control-plane",
     level: "info",

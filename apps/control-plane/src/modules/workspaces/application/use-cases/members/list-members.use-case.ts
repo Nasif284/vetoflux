@@ -61,9 +61,7 @@ export class ListMembers {
     const limit = checkedLimit(input.limit);
     const after = checkedCursor(input.after);
 
-    // Security: the read runs with this workspace and caller set, so the definer function
-    // returns rows only for a workspace the caller belongs to (spec Q12).
-    // One row more than the page is read, so the last page is known without an empty extra page.
+    // Security: scoped by workspace and caller (Q12); one extra row tells if this is the last page.
     const { workspaceId, userId } = input;
     const rows = await this.#transaction.asWorkspace({ workspaceId, userId }, (repositories) =>
       repositories.memberProfiles.list(workspaceId, { after, limit: limit + 1 }),

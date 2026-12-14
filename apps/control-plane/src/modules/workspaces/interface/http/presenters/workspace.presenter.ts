@@ -11,8 +11,7 @@ export function toPublicWorkspaceId(uuid: string): string {
   return `ws_${uuid}`;
 }
 
-// Security: fields are listed one by one, so a new field on Workspace (created_by, archived_at…)
-// never reaches a response by accident.
+// Security: fields listed one by one, so a new Workspace field never leaks into a response.
 export function toWorkspaceResponse(workspace: Workspace, role: Role): WorkspaceResponse {
   return {
     id: toPublicWorkspaceId(workspace.id.value),

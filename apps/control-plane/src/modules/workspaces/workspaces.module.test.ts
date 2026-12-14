@@ -96,8 +96,7 @@ const CONTROLLERS = [
   MeController,
 ] as const;
 
-// The module imports IdentityModule, which needs CONFIG and PRISMA_CLIENT.
-// Prisma connects lazily, so compiling the module needs no database.
+// IdentityModule needs CONFIG and PRISMA_CLIENT; Prisma connects lazily, so no database.
 const SHARED_IMPORTS = [ConfigModule.forRoot(aConfig().build()), PrismaModule];
 
 async function compile(...extra: NonNullable<ModuleMetadata["imports"]>): Promise<TestingModule> {
@@ -172,8 +171,7 @@ describe("WorkspacesModule", () => {
     expect(workspacesIndex.MembershipWorkspaceAuthorizer).toBe(MembershipWorkspaceAuthorizer);
   });
 
-  // The real authorizer reads memberships through the database; an unknown action is refused
-  // before any query, so this needs no database.
+  // An unknown action is refused before any query, so the real authorizer needs no database.
   it("the real module's authorizer denies an unknown action without a database", async () => {
     const moduleRef = await compile(ConsumerModule);
     const authorize = moduleRef.get<AuthorizeWorkspaceAction>(EXPORTED_AUTHORIZE, {

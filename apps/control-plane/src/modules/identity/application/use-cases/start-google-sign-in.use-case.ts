@@ -46,12 +46,10 @@ export class StartGoogleSignIn {
   }
 
   async execute(input: StartGoogleSignInInput): Promise<StartGoogleSignInResult> {
-    // Security: check the return path before anything else, so an open-redirect attempt never
-    // reaches Google or produces a state cookie.
+    // Security: check the return path first, so an open redirect never reaches Google.
     const returnTo = ReturnPath.create(input.returnTo);
 
-    // Security: fresh 256-bit values; `state` ties the callback to this browser (login CSRF),
-    // `nonce` ties the ID token to this attempt (replay).
+    // Security: fresh 256-bit `state` (login CSRF) and `nonce` (ID token replay).
     const state = this.#tokens.create().value;
     const nonce = this.#tokens.create().value;
     const pkce = this.#pkce.create();

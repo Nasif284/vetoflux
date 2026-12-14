@@ -1,8 +1,7 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { type InviteResponse, InviteResponseDoc } from "./invite.response.ts";
 
-// One page of `GET /workspaces/{ws}/invites`. Pass `next_cursor` back as `?cursor=`; null on the
-// last page.
+// One page of `GET /workspaces/{ws}/invites`; pass `next_cursor` back as `?cursor=`.
 export interface InvitePageResponse {
   items: InviteResponse[];
   next_cursor: string | null;

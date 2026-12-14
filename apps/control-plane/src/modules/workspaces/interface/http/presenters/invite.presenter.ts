@@ -12,8 +12,7 @@ import type { InviteResponse } from "../schemas/invite.response.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 import { toPublicWorkspaceId } from "./workspace.presenter.ts";
 
-// Security: fields are listed one by one, so the token hash on an invite never reaches a
-// response.
+// Security: fields listed one by one, so the invite's token hash never reaches a response.
 export function toInviteResponse(invite: ListedInvite): InviteResponse {
   return {
     id: toPublicInviteId(invite.id.value),
@@ -26,8 +25,7 @@ export function toInviteResponse(invite: ListedInvite): InviteResponse {
   };
 }
 
-// The first answer and an Idempotency-Key replay both come through here, so they match. A new
-// invite cannot have expired yet.
+// The first answer and an Idempotency-Key replay both pass here, so they match.
 export function toCreatedInviteResponse(result: CreateInviteResult): InviteResponse {
   return {
     id: toPublicInviteId(result.id),

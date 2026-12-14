@@ -6,10 +6,7 @@ export interface VerifiedAccessTokenClaims {
   sessionFamilyId: string;
 }
 
-/**
- * The result of checking an access token. A failure says only whether the token expired or is
- * invalid for any other reason (bad signature, wrong algorithm, issuer or audience, malformed).
- */
+/** A failure says only expired or invalid, never which check failed. */
 export type AccessTokenVerification =
   | { outcome: "valid"; claims: VerifiedAccessTokenClaims }
   | { outcome: "expired" }

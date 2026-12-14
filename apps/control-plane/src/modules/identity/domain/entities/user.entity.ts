@@ -146,8 +146,7 @@ export class User {
   }
 
   recordFailedLogin(now: Date, policy: LockoutPolicy): void {
-    // Security: a failure during the lock does not extend it, so guessing cannot keep a victim
-    // locked out longer than one lock period at a time.
+    // Security: a failure during the lock does not extend it, so a lock lasts one period only.
     if (this.isLocked(now)) {
       return;
     }

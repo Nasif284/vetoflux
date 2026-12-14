@@ -27,8 +27,7 @@ export interface AcceptInviteResult {
 // A 256-bit token is 43 base64url characters; anything longer cannot be one we issued.
 const MAX_TOKEN_LENGTH = 43;
 
-// Security: unknown, cancelled and used links, and links to an inactive workspace, all get this
-// one answer, so the response reveals nothing about which case it was (Q9).
+// Security: one answer for every bad or inactive link, so nothing about the case leaks (Q9).
 function invalidToken(): DomainError {
   return new DomainError("VF_TOKEN_INVALID", "This invite link is not valid.");
 }
@@ -68,8 +67,7 @@ export class AcceptInvite {
       throw new DomainError("VF_UNAUTHENTICATED", "Your account no longer exists.");
     }
 
-    // Security: row-level security in this transaction shows only the invite with this token
-    // hash, and the database refuses a membership that invite does not back (spec Q8).
+    // Security: RLS shows only this token's invite and refuses a membership it does not back (Q8).
     return this.#transaction.asInviteToken(userId, tokenHash, async (repositories) => {
       const now = this.#clock.now();
 
@@ -101,8 +99,7 @@ export class AcceptInvite {
         userId,
         now,
       });
-      // Order matters for row-level security (spec §3.5): the membership insert needs the invite
-      // still unaccepted in the database, and the event insert needs it already accepted.
+      // Order matters for RLS (§3.5): membership while unaccepted, then the event once accepted.
       await repositories.memberships.add(membership);
       await repositories.invites.save(invite);
       // Security: the event goes to the audit ledger, so it carries ids and field names only.

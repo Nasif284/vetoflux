@@ -4,10 +4,7 @@ const FIRST_DELAY_MS = 60 * 1000;
 
 /** Backoff for email sends: 1 minute after the first failed attempt, doubling up to 64 minutes. */
 export class RetryPolicy {
-  /**
-   * `attempts` counts the send attempts made so far, the failed one included. Returns null when
-   * no attempt is left. Throws on a count below 1 or not a whole number (a caller bug).
-   */
+  /** Next delay after `attempts` sends (failed one included), or null when none is left. */
   nextAttemptAt(attempts: number, now: Date): Date | null {
     if (!Number.isInteger(attempts) || attempts < 1) {
       throw new Error("Attempts must be a whole number of at least 1.");

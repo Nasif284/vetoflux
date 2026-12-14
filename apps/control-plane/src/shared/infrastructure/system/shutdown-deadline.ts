@@ -1,7 +1,4 @@
-/**
- * Calls `onExpired` once, `graceMs` after the call, unless cancelled. The timer is unref'd: it
- * never keeps the process alive, so it only fires if something else is still holding it open.
- */
+/** Calls `onExpired` once after `graceMs` unless cancelled; unref'd, so it never holds Node. */
 export function startShutdownDeadline(graceMs: number, onExpired: () => void): { cancel(): void } {
   const timer = setTimeout(onExpired, graceMs);
   timer.unref();

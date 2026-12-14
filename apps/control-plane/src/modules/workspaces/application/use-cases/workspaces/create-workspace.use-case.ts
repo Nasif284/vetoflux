@@ -148,8 +148,7 @@ export class CreateWorkspace {
         claimedKeyId = claim.id;
       }
 
-      // The count holds a per-user lock until this transaction ends, so two parallel requests
-      // by one user cannot both pass the cap.
+      // The count holds a per-user lock, so two parallel creates cannot both pass the cap.
       const created = await repositories.workspaces.countCreatedBy(userId);
       if (created >= this.#settings.workspacesPerUser) {
         throw new DomainError("VF_RATE_LIMITED", "You have created the most workspaces allowed.");

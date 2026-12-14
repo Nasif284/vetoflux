@@ -27,10 +27,7 @@ export interface DeliverQueuedEmailsResult {
   retried: number;
   /** Failed for good: rejected, unreadable, invalid row, expired link, or out of attempts. */
   failed: number;
-  /**
-   * Of the emails above, those whose link was not on DASHBOARD_ORIGIN (also counted as retried
-   * or failed). Above 0 means the worker's config differs from the API's.
-   */
+  /** Emails whose link was off DASHBOARD_ORIGIN; above 0 means worker and API config differ. */
   linkOffOrigin: number;
 }
 
@@ -82,8 +79,7 @@ export class DeliverQueuedEmails {
           return null;
         }
         if (claimed.kind === "invalid_row") {
-          // Marked failed, not thrown: a throw would roll back, and the same row would be
-          // claimed first again on every poll, blocking every email behind it.
+          // Marked failed, not thrown: a rollback would re-claim this row first on every poll.
           await repositories.outboundEmails.markRowInvalid(claimed.id);
           return { outcome: "failed" as const, linkOffOrigin: false };
         }
@@ -112,9 +108,7 @@ export class DeliverQueuedEmails {
       email.recordPermanentFailure("payload_unreadable");
       return "failed";
     }
-    // Never sent, but kept (with backoff) for a later attempt: the likely cause is a worker
-    // DASHBOARD_ORIGIN that differs from the API's, and failing at once would clear the payload
-    // of every queued email. The retry limit still ends it, so the queue is never blocked.
+    // Kept with backoff: likely a worker DASHBOARD_ORIGIN mismatch; the retry limit still ends it.
     if (payload === "link_off_origin") {
       email.recordTransientFailure("link_off_origin", now, this.#retryPolicy);
       return email.status === "queued" ? "retried" : "failed";
@@ -135,9 +129,7 @@ export class DeliverQueuedEmails {
         text: composed.text,
       });
     } catch (error) {
-      // Any send error counts as an attempt, so retries stay bounded even for an unexpected
-      // error. Security: only a category code is stored, never the error's text, which can
-      // quote the address.
+      // Every send error is an attempt, so retries stay bounded. Security: store a code, no text.
       email.recordTransientFailure(transientCategoryOf(error), now, this.#retryPolicy);
       return email.status === "queued" ? "retried" : "failed";
     }

@@ -7,8 +7,7 @@ export function toPublicUserId(id: UserId): string {
   return `usr_${id.value.replaceAll("-", "").toLowerCase()}`;
 }
 
-// Security: fields are listed one by one, so a new field on User never reaches a response
-// by accident (password hash, security stamp, lock counters).
+// Security: fields listed one by one, so a new User field never leaks into a response.
 export function toUserResponse(user: User): UserResponse {
   return {
     id: toPublicUserId(user.id),

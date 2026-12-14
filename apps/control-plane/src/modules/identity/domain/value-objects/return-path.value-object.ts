@@ -10,9 +10,7 @@ export class ReturnPath {
     this.value = value;
   }
 
-  // Security: open-redirect defence. Only a path on our own origin is allowed: it must start
-  // with one "/" (so no scheme), and "//" or any "\" is refused because browsers read
-  // "//host" and "/\host" as another host.
+  // Security: open redirect: one leading "/" only; "//" and "\" are refused (browsers read a host).
   static create(raw: string): ReturnPath {
     const isValid =
       raw.length <= MAX_LENGTH &&

@@ -4,8 +4,7 @@ import { createApp } from "../app.factory.ts";
 import { buildOpenApiDocument, renderOpenApiJson } from "./openapi-document.ts";
 import { loadControlPlaneConfig } from "../shared/infrastructure/config/control-plane-config.ts";
 
-// Security: fixed placeholders, never the environment, so the generator cannot pick up a real
-// secret or reach a real database. The document depends only on the controllers.
+// Security: fixed placeholders, never the environment, so no real secret or database is reached.
 const PLACEHOLDER_ENV: Readonly<Record<string, string>> = {
   HOST: "127.0.0.1",
   PORT: "3000",

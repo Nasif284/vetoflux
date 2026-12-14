@@ -28,8 +28,7 @@ function checkedMembershipId(raw: string): MembershipId {
   }
 }
 
-// Access ends on the removed member's next request: roles are looked up per request and never
-// cached or put in the access token.
+// Access ends on the next request: roles are read per request, never cached in the token.
 export class RemoveMember {
   readonly #transaction: WorkspacesTransaction;
   readonly #clock: Clock;
@@ -46,14 +45,12 @@ export class RemoveMember {
     const { workspaceId, userId } = input;
 
     await this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
-      // Security: the workspace row lock is taken before owners are counted, so two removals
-      // at once cannot both pass the last-owner check.
+      // Security: lock the workspace before counting owners, so the last-owner check cannot race.
       const workspace = await repositories.workspaces.lockById(workspaceId);
       if (workspace === null) {
         throw notFound();
       }
-      // Read again under the lock: the guard's check may be stale if the caller was just
-      // removed or demoted.
+      // Read again under the lock; the guard's check may be stale.
       const actorRole = await repositories.memberships.findRole(workspaceId.value, userId);
       if (actorRole === null) {
         throw new DomainError("VF_FORBIDDEN", "You are not a member of this workspace.");
@@ -86,8 +83,7 @@ export class RemoveMember {
         occurredAt: now,
       });
 
-      // Security: an open invite the removed member created would let them back in, for
-      // example through an invite to their own second address. Cancelled in this transaction.
+      // Security: the removed member's open invites are cancelled here, so they cannot come back.
       const cancelled = await repositories.invites.removeOpenCreatedBy(workspaceId, target.userId);
       for (const inviteId of cancelled) {
         await repositories.configChanges.record({

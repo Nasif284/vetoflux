@@ -45,8 +45,7 @@ interface RequestContext {
   now: Date;
 }
 
-// Security: one answer for a missing, forged, expired or mismatched state and for a code or ID
-// token Google rejects, so a failed callback does not reveal which check failed (spec §12 Q8).
+// Security: one answer for every failed callback check, so none is revealed (spec §12 Q8).
 function stateInvalid(): DomainError {
   return new DomainError("VF_OAUTH_STATE_INVALID", "Google sign-in failed. Please try again.");
 }
@@ -107,8 +106,7 @@ export class CompleteGoogleSignIn {
       return { userId: linkedUserId, session, returnTo: opened.returnTo };
     }
 
-    // Security: an unverified Google email proves nothing about who owns the address, so it may
-    // neither create an account nor claim an existing one.
+    // Security: an unverified Google email proves nothing, so it cannot create or claim an account.
     if (!profile.emailVerified) {
       throw new DomainError(
         "VF_OAUTH_EMAIL_UNVERIFIED",
@@ -143,8 +141,7 @@ export class CompleteGoogleSignIn {
     return opened;
   }
 
-  // Security: a Google sign-in proves the owner, so it also clears a password lockout; the lock
-  // only defends against password guessing (spec §12 Q8).
+  // Security: a Google sign-in proves the owner, so it clears a password lockout (spec §12 Q8).
   async #signInLinkedUser(userId: UserId, context: RequestContext): Promise<IssuedSession> {
     return this.#transaction.asUser(userId, async (repositories) => {
       const user = await repositories.users.findById(userId);
@@ -219,8 +216,7 @@ export class CompleteGoogleSignIn {
   }
 }
 
-// Google's `name` is optional and unchecked, so a missing or invalid one falls back to the
-// email's local part rather than refusing the sign-up (spec §12 Q8).
+// Google's `name` is optional, so a bad one falls back to the email's local part (§12 Q8).
 function displayNameFor(name: string | null, email: EmailAddress): DisplayName {
   if (name !== null) {
     try {
