@@ -24,6 +24,8 @@ export interface CompleteGoogleSignInInput {
   code: string;
   /** The `state` query parameter of Google's redirect. */
   state: string;
+  /** The `iss` query parameter of Google's redirect (RFC 9207), or null when absent. */
+  iss?: string | null;
   /** The state cookie, or null when the browser sent none. */
   sealedState: string | null;
   ip: string | null;
@@ -86,6 +88,7 @@ export class CompleteGoogleSignIn {
       code: input.code,
       codeVerifier: opened.codeVerifier,
       nonce: opened.nonce,
+      ...(input.iss !== undefined && input.iss !== null ? { iss: input.iss } : {}),
     });
     if (exchange.outcome === "rejected") {
       throw stateInvalid();

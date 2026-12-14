@@ -67,12 +67,16 @@ export class OpenIdClientGoogleIdentity implements GoogleIdentity {
     code: string;
     codeVerifier: string;
     nonce: string;
+    iss?: string | null;
   }): Promise<GoogleCodeExchange> {
     const configuration = await this.#discover();
     // openid-client reads the code from the callback URL and sends the URL without its query as
     // `redirect_uri`, so we rebuild the callback URL from our own setting.
     const callbackUrl = new URL(this.#settings.redirectUri);
     callbackUrl.searchParams.set("code", params.code);
+    if (params.iss !== undefined && params.iss !== null && params.iss !== "") {
+      callbackUrl.searchParams.set("iss", params.iss);
+    }
 
     let claims: client.IDToken | undefined;
     try {

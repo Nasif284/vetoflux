@@ -35,5 +35,6 @@ export interface GoogleIdentity {
     code: string;
     codeVerifier: string;
     nonce: string;
+    iss?: string | null;
   }): Promise<GoogleCodeExchange>;
 }

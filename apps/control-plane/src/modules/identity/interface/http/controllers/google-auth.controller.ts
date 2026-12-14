@@ -109,6 +109,7 @@ export class GoogleAuthController {
       const { session, returnTo } = await this.#complete.execute({
         code: query.code,
         state: query.state,
+        iss: query.iss ?? null,
         sealedState: readOAuthStateCookie(request),
         ip: request.ip === "" ? null : request.ip,
         userAgent: typeof userAgent === "string" && userAgent !== "" ? userAgent : null,
