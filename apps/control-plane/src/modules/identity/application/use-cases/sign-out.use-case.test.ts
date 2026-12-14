@@ -13,9 +13,10 @@ import { EmailAddress } from "../../../../shared/domain/value-objects/email-addr
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
-import { IssueSession, type IssuedSession } from "./issue-session.use-case.ts";
-import { RefreshSession } from "./refresh-session.use-case.ts";
-import { SignOut } from "./sign-out.use-case.ts";
+import { IssueSessionUseCase } from "./issue-session.use-case.ts";
+import type { IssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
+import { RefreshSessionUseCase } from "./refresh-session.use-case.ts";
+import { SignOutUseCase } from "./sign-out.use-case.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const ACCESS_TTL_SECONDS = 900;
@@ -31,8 +32,8 @@ function setup(
   const accessTokens = new FakeAccessTokens({ clock, ttlSeconds: ACCESS_TTL_SECONDS });
   const ids = new SequentialIdGenerator();
   const lookup = options.lookup?.(store) ?? new InMemoryIdentityLookupRepository(store);
-  const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
-  const refreshSession = new RefreshSession({
+  const issueSession = new IssueSessionUseCase({ tokens, accessTokens, ids, clock });
+  const refreshSession = new RefreshSessionUseCase({
     lookup,
     transaction,
     tokens,
@@ -56,7 +57,7 @@ function setup(
   }
   seedUser();
 
-  const signOut = new SignOut({ lookup, transaction, tokens, clock });
+  const signOut = new SignOutUseCase({ lookup, transaction, tokens, clock });
 
   function startSession(): Promise<IssuedSession> {
     return transaction.asUser(USER_ID, (repositories) =>

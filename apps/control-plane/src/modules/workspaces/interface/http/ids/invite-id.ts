@@ -8,10 +8,7 @@ export function toPublicInviteId(uuid: string): string {
   return `inv_${uuid}`;
 }
 
-/**
- * The invite UUID inside an `{invite_id}` path segment. Throws VF_NOT_FOUND for anything else: a
- * malformed path id is a 404 (docs/specs/s4-foundation.md §4.8).
- */
+/** The invite UUID in `{invite_id}`; anything else is VF_NOT_FOUND (s4-foundation §4.8). */
 export function parseInviteId(raw: string): string {
   const uuid = INVITE_ID.exec(raw)?.[1];
   if (uuid === undefined) {

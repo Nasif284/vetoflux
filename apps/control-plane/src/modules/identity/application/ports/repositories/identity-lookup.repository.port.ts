@@ -3,10 +3,7 @@ import type { EmailAddress } from "../../../../../shared/domain/value-objects/em
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-/**
- * Lookups made before the user is known, so they run outside `IdentityTransaction.asUser`.
- * Each returns only a `UserId`: the caller then loads the user under that user's RLS context.
- */
+/** Lookups before the user is known (outside asUser); each returns only a UserId. */
 export interface IdentityLookupRepository {
   /** Matches the email in any letter case. */
   findUserIdByEmail(email: EmailAddress): Promise<UserId | null>;

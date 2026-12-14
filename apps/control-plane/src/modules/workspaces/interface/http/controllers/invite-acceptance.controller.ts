@@ -5,7 +5,10 @@ import { UserId } from "../../../../../shared/domain/value-objects/user-id.value
 import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
-import { AcceptInvite } from "../../../application/use-cases/invites/accept-invite.use-case.ts";
+import {
+  ACCEPT_INVITE,
+  type AcceptInvite,
+} from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 import { toAcceptInviteResponse } from "../presenters/invite.presenter.ts";
 import { AcceptInviteRequest } from "../schemas/accept-invite.request.ts";
 import {
@@ -13,21 +16,19 @@ import {
   AcceptInviteResponseDoc,
 } from "../schemas/accept-invite.response.ts";
 
-// Structural type, so the controller does not depend on Fastify directly. `ip` already honours
-// TRUSTED_PROXY_CIDRS (app.factory.ts).
+// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
 
-// Security: not @Public(). The caller must be signed in, so the invite is checked against the
-// account's email (spec Q5), and there is no `{ws}`: the token alone names the workspace.
+// Security: not @Public(): the invite is checked against the account's email (Q5); no `{ws}`.
 @ApiTags("invites")
 @ApiBearerAuth()
 @Controller("invites")
 export class InviteAcceptanceController {
   readonly #acceptInvite: AcceptInvite;
 
-  constructor(@Inject(AcceptInvite) acceptInvite: AcceptInvite) {
+  constructor(@Inject(ACCEPT_INVITE) acceptInvite: AcceptInvite) {
     this.#acceptInvite = acceptInvite;
   }
 

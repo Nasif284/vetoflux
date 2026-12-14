@@ -313,8 +313,7 @@ describe("PrismaOutboundEmailRepository", () => {
       expect(claimed?.payload).toBe("link_off_origin");
     });
 
-    // Review fix: a row the mapper refuses used to throw, roll back and be claimed again on every
-    // poll, which blocked every email behind it.
+    // A row the mapper refuses must not roll back and block every email behind it.
     it("reports a row it cannot load as an invalid row, with only its id", async () => {
       await seedEmail(admin, rowId(1), { toEmail: "not-an-address" });
 

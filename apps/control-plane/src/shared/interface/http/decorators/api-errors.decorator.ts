@@ -8,10 +8,7 @@ export type HttpErrorCode = {
   [Code in ErrorCode]: (typeof ERROR_CODES)[Code]["httpStatus"] extends number ? Code : never;
 }[ErrorCode];
 
-/**
- * Documents the error codes a route can return, grouped by their HTTP status from the error
- * catalog. Every route can also fail with VF_INTERNAL, so it is always added.
- */
+/** Documents a route's error codes by HTTP status from the catalog; VF_INTERNAL is always added. */
 export function ApiErrors(...codes: readonly HttpErrorCode[]): MethodDecorator & ClassDecorator {
   const byStatus = new Map<number, HttpErrorCode[]>();
   for (const code of new Set<HttpErrorCode>([...codes, "VF_INTERNAL"])) {

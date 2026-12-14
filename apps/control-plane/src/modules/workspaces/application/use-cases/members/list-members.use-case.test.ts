@@ -8,8 +8,8 @@ import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
-import { ListMembers } from "./list-members.use-case.ts";
-import type { ListMembersInput } from "./list-members.use-case.ts";
+import { ListMembersUseCase } from "./list-members.use-case.ts";
+import type { ListMembersInput } from "../../ports/use-cases/members/list-members.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const DEFAULT_LIMIT = 50;
@@ -25,7 +25,7 @@ function uuidFor(prefix: string, n: number): string {
 function setup() {
   const store = new InMemoryWorkspacesStore();
   const transaction = new InMemoryWorkspacesTransaction(store);
-  const listMembers = new ListMembers({ transaction });
+  const listMembers = new ListMembersUseCase({ transaction });
   const profiledUsers = new Set<string>();
 
   /** Adds a member (a new user with a profile) to a workspace; membership ids sort by `n`. */

@@ -2,7 +2,7 @@ import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { FakeAccessTokenVerifier } from "../../../../../test/fakes/identity/services/fake-access-token-verifier.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { AuthenticateAccessToken } from "./authenticate-access-token.use-case.ts";
+import { AuthenticateAccessTokenUseCase } from "./authenticate-access-token.use-case.ts";
 
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 const SESSION_FAMILY_ID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8faa";
@@ -12,7 +12,7 @@ const UNKNOWN_TOKEN = "header.payload.forged-signature";
 
 function setup() {
   const verifier = new FakeAccessTokenVerifier();
-  const authenticate = new AuthenticateAccessToken({ verifier });
+  const authenticate = new AuthenticateAccessTokenUseCase({ verifier });
 
   async function failureOf(token: string): Promise<DomainError> {
     try {

@@ -23,18 +23,9 @@ export interface MemberProfile {
 }
 
 export interface MemberProfileRepository {
-  /**
-   * The workspace's members, ordered by membership id (UUIDv7, so oldest first), at most
-   * `page.limit` of them.
-   * Security: `users` rows are visible only to their owner under row-level security, so the
-   * adapter reads through a SECURITY DEFINER function that returns rows only for the workspace
-   * in the transaction's `app.workspace_id`, and only to one of its members (spec Q12).
-   */
+  /** Members oldest first. Security: read through a definer function scoped to members (Q12). */
   list(workspaceId: WorkspaceId, page: MemberProfilesPage): Promise<MemberProfile[]>;
 
-  /**
-   * True when a member of the workspace has this email (compared ignoring case). Read through
-   * the same definer function as `list`, for the same reason.
-   */
+  /** True when a member has this email (case-insensitive), through the same definer function. */
   isMemberByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<boolean>;
 }

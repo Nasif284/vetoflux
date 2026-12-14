@@ -10,8 +10,8 @@ import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
-import { ListInvites } from "./list-invites.use-case.ts";
-import type { ListInvitesInput } from "./list-invites.use-case.ts";
+import { ListInvitesUseCase } from "./list-invites.use-case.ts";
+import type { ListInvitesInput } from "../../ports/use-cases/invites/list-invites.use-case.port.ts";
 
 const NOW = new Date("2026-12-08T10:00:00Z");
 const DEFAULT_LIMIT = 50;
@@ -29,7 +29,7 @@ function setup() {
   const store = new InMemoryWorkspacesStore();
   const clock = new FixedClock(NOW);
   const transaction = new InMemoryWorkspacesTransaction(store, clock);
-  const listInvites = new ListInvites({ transaction, clock });
+  const listInvites = new ListInvitesUseCase({ transaction, clock });
 
   /** Adds an invite; ids sort by `n`. By default it is open and expires in a day. */
   function addInvite(

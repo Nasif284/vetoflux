@@ -11,21 +11,15 @@ import type {
   IdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
 import type { PasswordHasher } from "../ports/services/password-hasher.port.ts";
-import type { IssueSession, IssuedSession } from "./issue-session.use-case.ts";
-
-export interface SignInWithPasswordInput {
-  email: string;
-  password: string;
-  ip: string | null;
-  userAgent: string | null;
-}
-
-export interface SignInWithPasswordResult {
-  userId: UserId;
-  /** The user as this sign-in saved it; the controller shows it in the response. */
-  user: User;
-  session: IssuedSession;
-}
+import type {
+  IssuedSession,
+  IssueSession,
+} from "../ports/use-cases/issue-session.use-case.port.ts";
+import type {
+  SignInWithPassword,
+  SignInWithPasswordInput,
+  SignInWithPasswordResult,
+} from "../ports/use-cases/sign-in-with-password.use-case.port.ts";
 
 type Outcome =
   | { kind: "signed_in"; user: User; session: IssuedSession }
@@ -40,7 +34,7 @@ function refusal(code: "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED"): DomainEr
       new DomainError("VF_INVALID_CREDENTIALS", "The email or password is wrong.");
 }
 
-export class SignInWithPassword {
+export class SignInWithPasswordUseCase implements SignInWithPassword {
   readonly #lookup: IdentityLookupRepository;
   readonly #transaction: IdentityTransaction;
   readonly #passwords: PasswordHasher;
@@ -76,8 +70,7 @@ export class SignInWithPassword {
       throw refusal("VF_INVALID_CREDENTIALS");
     }
 
-    // A refusal is returned, not thrown, inside the transaction: a counted failure must be
-    // committed, and a throw would roll it back. See docs/specs/s4-sign-in.md §4.
+    // Returned, not thrown: a counted failure must commit (docs/specs/s4-sign-in.md §4).
     const outcome = await this.#transaction.asUser(userId, (repositories) =>
       this.#attempt(userId, password, input, repositories),
     );
@@ -100,8 +93,7 @@ export class SignInWithPassword {
       return INVALID_CREDENTIALS;
     }
     if (user.isLocked(now)) {
-      // Security: the lock is checked before the password and the real hash is never checked
-      // while locked, so guessing during a lock learns nothing (spec §12 Q11).
+      // Security: lock checked first; no real hash is checked while locked (spec §12 Q11).
       await this.#passwords.verifyDummy(password);
       return { kind: "refused", code: "VF_ACCOUNT_LOCKED" };
     }

@@ -19,8 +19,7 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
 
   async add(workspace: Workspace): Promise<void> {
     try {
-      // Raw INSERT naming only the columns s4_app may write: the database sets created_at and
-      // the settings defaults. Prisma's create would also read the row back (RETURNING).
+      // Raw INSERT of only s4_app's columns; the database sets created_at and the defaults.
       await this.#tx.$executeRaw`
         INSERT INTO workspaces (id, slug, name, status, time_zone, created_by, updated_at)
         VALUES (${workspace.id.value}::uuid, ${workspace.slug.value}, ${workspace.name.value},
@@ -51,9 +50,7 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
   }
 
   async countCreatedBy(userId: UserId): Promise<number> {
-    // Security: through a definer function, because row-level security hides a workspace the
-    // user created and then left, which would let the cap be bypassed. The function raises for
-    // any user but the one in context, and holds a per-user lock until the transaction ends.
+    // Security: a definer function, so a workspace the user left still counts toward the cap.
     const rows = await this.#tx.$queryRaw<{ count: number }[]>`
       SELECT workspaces_count_created_by(${userId.value}::uuid) AS count`;
     const count = rows[0]?.count;

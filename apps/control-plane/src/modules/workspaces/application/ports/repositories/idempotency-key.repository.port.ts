@@ -14,23 +14,14 @@ export interface IdempotencyKeyClaimInput {
 export type IdempotencyKeyClaim =
   /** First use of the key: run the use case, then `complete(id, result)`. */
   | { status: "new"; id: string }
-  /**
-   * The key was used before with the same body. `result` is what `complete` stored, read back as
-   * JSON: the use case checks its shape before trusting it.
-   */
+  /** Used before with the same body; `result` is read back as JSON and checked by the use case. */
   | { status: "replay"; result: unknown }
   /** The key was used before with a different body. */
   | { status: "mismatch" };
 
-/**
- * `Idempotency-Key` records (spec §3.9). Both methods run inside the use case's transaction, so a
- * failed request rolls its key back too and a retry runs again.
- */
+/** `Idempotency-Key` records (§3.9) in the use case's transaction, so a failure rolls back too. */
 export interface IdempotencyKeyRepository {
-  /**
-   * Inserts the key, or reads the existing one. A concurrent request with the same key waits
-   * until the first one commits or rolls back.
-   */
+  /** Inserts the key or reads it; a concurrent request with the key waits for the first to end. */
   claim(input: IdempotencyKeyClaimInput): Promise<IdempotencyKeyClaim>;
 
   /** Stores the use case output as JSON, so a replay can return it. */

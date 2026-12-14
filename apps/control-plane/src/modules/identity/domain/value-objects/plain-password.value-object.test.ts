@@ -96,8 +96,7 @@ describe("PlainPassword", () => {
     });
 
     it("does not leak through a template literal", () => {
-      // A template literal is exactly the leak path under test, so the lint rule against it is off here.
-      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
+      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- a template literal is the leak path under test.
       expect(`${password}`).not.toContain(secret);
     });
 

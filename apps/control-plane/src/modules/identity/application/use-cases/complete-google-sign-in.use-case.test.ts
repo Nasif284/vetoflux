@@ -20,11 +20,9 @@ import { PasswordHash } from "../../domain/value-objects/password-hash.value-obj
 import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { GoogleProfile } from "../ports/services/google-identity.port.ts";
-import {
-  CompleteGoogleSignIn,
-  type CompleteGoogleSignInInput,
-} from "./complete-google-sign-in.use-case.ts";
-import { IssueSession } from "./issue-session.use-case.ts";
+import { CompleteGoogleSignInUseCase } from "./complete-google-sign-in.use-case.ts";
+import type { CompleteGoogleSignInInput } from "../ports/use-cases/complete-google-sign-in.use-case.port.ts";
+import { IssueSessionUseCase } from "./issue-session.use-case.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const ACCESS_TTL_SECONDS = 900;
@@ -74,8 +72,8 @@ function setup() {
   const google = new FakeGoogleIdentity();
   const lookup = new InMemoryIdentityLookupRepository(store);
   const lockout = new LockoutPolicy();
-  const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
-  const completeSignIn = new CompleteGoogleSignIn({
+  const issueSession = new IssueSessionUseCase({ tokens, accessTokens, ids, clock });
+  const completeSignIn = new CompleteGoogleSignInUseCase({
     sealer,
     comparer,
     google,

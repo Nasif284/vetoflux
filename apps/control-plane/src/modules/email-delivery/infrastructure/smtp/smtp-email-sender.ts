@@ -22,8 +22,7 @@ type SmtpTransporter = ReturnType<typeof nodemailer.createTransport>;
 
 class SendTimedOut extends Error {}
 
-// Security: no `cause` and a fixed message, because the provider's reply can quote the
-// recipient's address, and errors reach the logs.
+// Security: fixed message and no `cause`; the provider's reply can quote the address.
 function unavailable(rule?: string): DomainError {
   return new DomainError(
     "VF_DEPENDENCY_UNAVAILABLE",
@@ -46,10 +45,7 @@ function isNodemailerTimeout(error: unknown): boolean {
   );
 }
 
-/**
- * Sorts a failed send. nodemailer's step timeouts and the sender's own deadline are both 10
- * seconds and can fire in either order, so both count as a timeout.
- */
+/** Sorts a failed send; nodemailer's timeouts and our 10 s deadline both count as a timeout. */
 export function classifySendError(error: unknown): "timeout" | "rejected" | "unavailable" {
   if (error instanceof SendTimedOut || isNodemailerTimeout(error)) {
     return "timeout";
@@ -76,8 +72,7 @@ export class SmtpEmailSender implements EmailSender {
       host: settings.host,
       port: settings.port,
       secure: false,
-      // Security: with requireTls the send fails unless the server upgrades to TLS with a valid
-      // certificate, so an email (and its one-time link) is never sent in clear.
+      // Security: requireTls with a valid certificate, so a one-time link is never sent in clear.
       requireTLS: settings.requireTls,
       ignoreTLS: !settings.requireTls,
       tls: { rejectUnauthorized: true },

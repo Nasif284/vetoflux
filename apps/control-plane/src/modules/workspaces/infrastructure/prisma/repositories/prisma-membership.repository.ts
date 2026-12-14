@@ -26,13 +26,11 @@ export class PrismaMembershipRepository implements MembershipRepository {
     try {
       id = WorkspaceId.create(workspaceId);
     } catch {
-      // Security: a malformed id cannot name any workspace, so it means "not a member" (deny),
-      // instead of a uuid cast error from the database.
+      // Security: a malformed id names no workspace, so it means "not a member" (deny).
       return null;
     }
     const row = await this.#tx.membership.findFirst({
-      // Security: only while the workspace is active, so a suspended or archived workspace
-      // denies every route, its own members included (spec Q14).
+      // Security: active workspaces only, so a suspended or archived one denies every route (Q14).
       where: { workspaceId: id.value, userId: userId.value, workspace: { status: "active" } },
       select: { role: true },
     });
@@ -82,8 +80,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
   }
 
   async add(membership: Membership): Promise<void> {
-    // Raw INSERT without RETURNING, like the workspace: the insert policies alone decide whether
-    // the row may exist (owner_at_creation or invite_acceptance).
+    // Raw INSERT without RETURNING; the insert policies alone decide whether the row may exist.
     await this.#tx.$executeRaw`
       INSERT INTO memberships
         (id, workspace_id, user_id, role, invited_by, created_at, updated_at, version)

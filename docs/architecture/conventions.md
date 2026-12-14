@@ -33,7 +33,7 @@ A **port** is an interface owned by `application/` that says what a use case nee
 without saying how. An **adapter** is the class in `infrastructure/` that does it with a real tool.
 Use cases depend on ports; `main` decides which adapter is plugged in. Tests plug in fakes.
 
-Two kinds of port, each in its own folder:
+Two kinds of outbound port, each in its own folder:
 
 | Kind | Folder | Name | Example | Adapter |
 |---|---|---|---|---|
@@ -49,8 +49,20 @@ Rules:
   carries the technology name.
 - A **domain service** (pure business rule, e.g. `BudgetPolicy`) is not a port. It lives in
   `domain/services/` and has no I/O.
-- There are **no use case interfaces** (`ILogin`). The use case class is the contract; controllers
-  depend on it directly (§9 D4).
+- Every use case also has a **use case port** in `application/ports/use-cases/`: its input and
+  result types, an interface with `execute`, and (S4) a `Symbol` token for Nest. Outer code
+  (controllers, guards, jobs, presenters, other modules) depends only on that port; only wiring
+  and the use case's own test import the class. `pnpm depcruise` enforces it (§9 D8).
+
+```ts
+// application/ports/use-cases/register-agent.use-case.port.ts
+export interface RegisterAgentInput { /* ... */ }
+export interface RegisterAgentResult { /* ... */ }
+export interface RegisterAgent {
+  execute(input: RegisterAgentInput): Promise<RegisterAgentResult>;
+}
+export const REGISTER_AGENT = Symbol("RegisterAgent");
+```
 
 ```ts
 // application/ports/repositories/agent.repository.port.ts
@@ -73,6 +85,7 @@ domain/
 application/
   use-cases/               register-agent.use-case.ts  (+ register-agent.use-case.test.ts)
   ports/
+    use-cases/             register-agent.use-case.port.ts (interface, input/result, token)
     repositories/          agent.repository.port.ts
     services/              password-hasher.port.ts, clock.port.ts
 interface/
@@ -104,15 +117,15 @@ infrastructure/
 | dashboard | `features/<feature>/`, `shared/`, `app/` (no business logic) |
 
 ### 3.3 S4 modules
-- A module's `index.ts` exports its use cases only. Another module imports **only** that
-  `index.ts`, never its domain, ports, adapters or tables.
+- A module's `index.ts` exports its use case ports only (interface and token, never the class).
+  Another module imports **only** that `index.ts`, never its domain, ports, adapters or tables.
 - `src/shared/` holds technical plumbing used by several modules, split by layer so the same rules
   apply: `shared/infrastructure/prisma/prisma-client.ts`, `shared/interface/http/error-filter.ts`.
   No business logic; `shared/` never imports `modules/`. Code used by several services goes to
   `packages/`.
 - One narrow exception (decided 9 Dec 2026, spec s4-workspaces Q2): value objects that several
   modules must validate the same way live in `src/shared/domain/value-objects/` (`EmailAddress`,
-  `TokenHash`, `UserId`). Copies could drift, and a module's `index.ts` exports use cases only.
+  `TokenHash`, `UserId`). Copies could drift, and a module's `index.ts` exports use case ports only.
   Only pure, rule-carrying value objects go there; entities and business rules never do. System
   adapters used by several modules (`SystemClock`, `UuidV7IdGenerator`,
   `RandomOpaqueTokenFactory`) live in `src/shared/infrastructure/`; each module still declares its
@@ -127,7 +140,8 @@ Files are kebab-case. The suffix says the role.
 | Entity | `domain/entities/` | `agent.entity.ts` | `Agent` |
 | Value object | `domain/value-objects/` | `agent-name.value-object.ts` | `AgentName` |
 | Domain service | `domain/services/` | `budget-policy.ts` | `BudgetPolicy` |
-| Use case | `application/use-cases/` | `register-agent.use-case.ts` | `RegisterAgent`, `RegisterAgentInput`, `RegisterAgentResult` |
+| Use case port | `application/ports/use-cases/` | `register-agent.use-case.port.ts` | `RegisterAgent`, `RegisterAgentInput`, `RegisterAgentResult`, `REGISTER_AGENT` |
+| Use case | `application/use-cases/` | `register-agent.use-case.ts` | `RegisterAgentUseCase` (and its `…Settings`) |
 | Repository port | `application/ports/repositories/` | `agent.repository.port.ts` | `AgentRepository` |
 | Service port | `application/ports/services/` | `password-hasher.port.ts` | `PasswordHasher` |
 | Controller (Nest) | `interface/http/controllers/` | `agents.controller.ts` | `AgentsController` |
@@ -143,7 +157,7 @@ Files are kebab-case. The suffix says the role.
 | Unit / integration / e2e test | see §7 | `*.test.ts`, `*.int.test.ts`, `*.e2e.test.ts` | |
 
 Use case names are verb + noun (`RegisterAgent`, `ConsumeApproval`). Input and result types live
-in the use case file; HTTP shapes live in `interface/http/schemas/`.
+in the use case port file; HTTP shapes live in `interface/http/schemas/`.
 
 Python: same roles and folders, snake_case modules without suffixes
 (`application/use_cases/evaluate_call.py`, `application/ports/repositories/bundle_repository.py`).
@@ -157,7 +171,8 @@ Ports are `typing.Protocol` classes; domain types are frozen dataclasses.
   container lookup per request.
 - **S4:** Nest's container, used **only** in `<module>.module.ts`. Use cases carry no Nest
   decorators; the module builds them with `useFactory`. Port tokens are `Symbol`s declared in the
-  module file. Controllers inject use cases by class.
+  module file. Use cases are provided under their port's `Symbol` token; controllers inject them
+  with `@Inject(REGISTER_AGENT)` and type them with the port interface.
 - Config is loaded once through `packages/config` in `main` and passed in as plain values
   (e.g. `refreshTtlSeconds`).
 
@@ -166,7 +181,7 @@ The apps compile with `erasableSyntaxOnly`, so constructor parameter properties
 
 ```ts
 // application/use-cases/register-agent.use-case.ts
-export class RegisterAgent {
+export class RegisterAgentUseCase implements RegisterAgent {
   readonly #agents: AgentRepository;
   readonly #clock: Clock;
 
@@ -179,7 +194,7 @@ export class RegisterAgent {
 }
 
 // main.ts (S1/S3/S5)
-const registerAgent = new RegisterAgent({
+const registerAgent: RegisterAgent = new RegisterAgentUseCase({
   agents: new PrismaAgentRepository(prisma),
   clock: new SystemClock(),
 });
@@ -190,8 +205,9 @@ const CLOCK = Symbol("Clock");
 // providers: [
 //   { provide: AGENT_REPOSITORY, useClass: PrismaAgentRepository },
 //   { provide: CLOCK, useClass: SystemClock },
-//   { provide: RegisterAgent,
-//     useFactory: (agents: AgentRepository, clock: Clock) => new RegisterAgent({ agents, clock }),
+//   { provide: REGISTER_AGENT,
+//     useFactory: (agents: AgentRepository, clock: Clock): RegisterAgent =>
+//       new RegisterAgentUseCase({ agents, clock }),
 //     inject: [AGENT_REPOSITORY, CLOCK] },
 // ]
 ```
@@ -259,10 +275,11 @@ and the ports that use case asked for.
 | D1 | Inbound adapters live in `interface/`, not `presentation/` | gRPC handlers, Kafka consumers and jobs "present" nothing |
 | D2 | S4 is module first; S1, S3, S5, S2, S6 are layer first | S4 has many bounded contexts and Nest modules; the others are one context each |
 | D3 | Role suffixes on file names (§4) | the role is clear in file trees, search results and imports |
-| D4 | No use case interfaces | the class is the contract; tests fake ports, not use cases; half the files |
+| D4 | No use case interfaces (replaced by D8, 14 Dec 2026) | the class was the contract |
 | D5 | No DI library; hand wiring, Nest container only in S4 module files | no framework in use cases; no new dependency; no per-request lookups |
 | D6 | Every layer split into sub-folders by kind (§3.1) | a file's folder says what it is |
 | D7 | Unit tests beside the file; fakes, builders, integration and e2e in `test/` (§7) | common Vitest/Nest practice; slow tests run separately |
+| D8 | Every use case has a port in `application/ports/use-cases/` (14 Dec 2026, §2) | outer layers depend on a contract, never on the implementation; applies to every service |
 
 ## Appendix A. Lessons from the Voymate server
 
@@ -278,7 +295,7 @@ request/response shapes, mappers in infrastructure, validation at the edge, role
 | `infrastructure/services/bcrypt-hash.service.ts` | `infrastructure/crypto/argon2-password-hasher.ts` (via `packages/crypto`) |
 | `infrastructure/database/mappers/user.mapper.ts` | `infrastructure/prisma/mappers/user.mapper.ts` |
 | `domain/services/matching-engine.service.ts` | `domain/services/` (unchanged idea) |
-| `application/interfaces/use-cases/ILogin` | none (D4) |
+| `application/interfaces/use-cases/ILogin` | `application/ports/use-cases/login.use-case.port.ts` → `Login` (D8) |
 | `presentation/validators/**`, `application/dtos/**` | `interface/http/schemas/` |
 
 What we changed, and why:
@@ -295,7 +312,8 @@ What we changed, and why:
 5. **A feature spread over eight folders** (`dtos`, `interfaces/use-cases`, `use-cases`,
    `controllers`, `routes`, `validators`, `di`, `shared/constants`). → Module first in S4; layer
    first only in single-context services (§3.2).
-6. **An interface file per use case** (`ILogin`). → Dropped (D4).
+6. **An interface file per use case** (`ILogin`). → Kept as a use case port without the `I`
+   prefix, holding the input and result types too (D8; D4 had dropped it).
 7. **Catch-all folders** (`infrastructure/services/` with ~30 unrelated adapters, `shared/helpers/`),
    `process.env` read in controllers, mixed spellings (`responce`, `reposetory`, `usercase`). →
    Technology folders, config only in `main`, fixed names (§3, §4).

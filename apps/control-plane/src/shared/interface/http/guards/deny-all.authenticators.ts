@@ -9,10 +9,7 @@ export class DenyAllRequestAuthenticator implements RequestAuthenticator {
   }
 }
 
-/**
- * The default binding until sign-in provides roles: every request is denied, and no action is
- * known, so the app refuses to start if any workspace route exists.
- */
+/** The default binding: every request denied and no action known (workspace routes refuse). */
 export class DenyAllWorkspaceAuthorizer implements WorkspaceAuthorizer {
   authorize(): Promise<boolean> {
     return Promise.resolve(false);

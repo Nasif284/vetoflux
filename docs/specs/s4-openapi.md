@@ -26,7 +26,7 @@ environment), client SDKs, and any change to route behaviour.
   taken from the existing controller and e2e tests.
 - Bearer auth is a security scheme; `@Public()` routes declare none. The refresh cookie is
   documented as a cookie security scheme on `/auth/refresh` and `/auth/logout`.
-- `src/main-openapi.ts` (a `main-*` entry point, compiled with the app: Node cannot run the
+- `src/openapi/main.ts` (an entry point, compiled with the app: Node cannot run the
   decorated sources directly) builds the app through `createApp` with a fixed, fake config that
   is never read from the environment (`createApp` opens no database connection, so a placeholder
   URL is enough), calls `SwaggerModule.createDocument`, sorts keys, and writes `openapi.json`.

@@ -22,10 +22,7 @@ export class InMemorySignupRequestRepository implements SignupRequestRepository 
   readonly #store: InMemoryIdentityStore;
   readonly #visibleHash: TokenHash | null;
 
-  /**
-   * With `visibleHash`, the repository sees only the request with that hash, like the database
-   * after `app.signup_token_hash` is set. Without it, it sees every request.
-   */
+  /** With `visibleHash`, only that request is visible, like the database with the setting. */
   constructor(store: InMemoryIdentityStore, visibleHash: TokenHash | null = null) {
     this.#store = store;
     this.#visibleHash = visibleHash;
@@ -47,8 +44,7 @@ export class InMemorySignupRequestRepository implements SignupRequestRepository 
     return Promise.resolve(this.#find(hash));
   }
 
-  // No row locks in memory; tests run one request at a time. Like the database, it sees only
-  // unused requests: the UPDATE policy hides a used row from FOR UPDATE.
+  // No locks in memory; like the database, only unused requests are visible to the lock read.
   findByHashForUpdate(hash: TokenHash): Promise<SignupRequest | null> {
     const found = this.#find(hash);
     return Promise.resolve(found === null || found.usedAt !== null ? null : found);

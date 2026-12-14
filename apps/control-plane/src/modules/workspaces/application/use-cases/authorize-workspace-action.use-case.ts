@@ -6,15 +6,12 @@ import {
   WorkspaceAction,
 } from "../../domain/value-objects/workspace-action.value-object.ts";
 import type { WorkspacesTransaction } from "../ports/services/workspaces-transaction.port.ts";
+import type {
+  AuthorizeWorkspaceAction,
+  AuthorizeWorkspaceActionInput,
+} from "../ports/use-cases/authorize-workspace-action.use-case.port.ts";
 
-export interface AuthorizeWorkspaceActionInput {
-  userId: string;
-  /** The database UUID, without the `ws_` prefix. */
-  workspaceId: string;
-  action: string;
-}
-
-export class AuthorizeWorkspaceAction {
+export class AuthorizeWorkspaceActionUseCase implements AuthorizeWorkspaceAction {
   readonly #transaction: WorkspacesTransaction;
   readonly #permissions: RolePermissions;
 
@@ -38,8 +35,7 @@ export class AuthorizeWorkspaceAction {
     const role = await this.#transaction.asUser(userId, (repositories) =>
       repositories.memberships.findRole(input.workspaceId, userId),
     );
-    // Security: one answer for "not a member" and "role not allowed", so a refusal does not
-    // reveal whether the caller belongs to the workspace.
+    // Security: one answer for "not a member" and "role not allowed", so membership stays hidden.
     if (role === null || !this.#permissions.allows(role, action)) {
       throw forbidden();
     }

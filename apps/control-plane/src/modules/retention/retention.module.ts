@@ -15,7 +15,11 @@ import { createPrismaClient } from "../../shared/infrastructure/prisma/prisma-cl
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
 import type { RetentionRepository } from "./application/ports/repositories/retention.repository.port.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
-import { PurgeExpiredRows } from "./application/use-cases/purge-expired-rows.use-case.ts";
+import { PurgeExpiredRowsUseCase } from "./application/use-cases/purge-expired-rows.use-case.ts";
+import {
+  PURGE_EXPIRED_ROWS,
+  type PurgeExpiredRows,
+} from "./application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 import { RetentionPolicy } from "./domain/services/retention-policy.ts";
 import { PrismaRetentionRepository } from "./infrastructure/prisma/repositories/prisma-retention.repository.ts";
 import { PurgeExpiredRowsJob } from "./interface/jobs/purge-expired-rows.job.ts";
@@ -34,10 +38,7 @@ const RETENTION_PRISMA = Symbol("RetentionPrismaClient");
 const CLOCK = Symbol("Clock");
 const RETENTION_REPOSITORY = Symbol("RetentionRepository");
 
-/**
- * Deletes rows past their retention, in the email worker process as the s4_system login.
- * Built with `register`, which takes the worker's own config.
- */
+/** Deletes expired rows in the email worker as s4_system, with the worker's own config. */
 @Module({})
 export class RetentionModule
   implements OnApplicationBootstrap, BeforeApplicationShutdown, OnApplicationShutdown
@@ -76,9 +77,9 @@ export class RetentionModule
           inject: [RETENTION_PRISMA],
         },
         {
-          provide: PurgeExpiredRows,
+          provide: PURGE_EXPIRED_ROWS,
           useFactory: (retention: RetentionRepository, clock: Clock): PurgeExpiredRows =>
-            new PurgeExpiredRows({ retention, policy: new RetentionPolicy(), clock }),
+            new PurgeExpiredRowsUseCase({ retention, policy: new RetentionPolicy(), clock }),
           inject: [RETENTION_REPOSITORY, CLOCK],
         },
         {
@@ -89,7 +90,7 @@ export class RetentionModule
               logger,
               settings: { intervalMs: INTERVAL_MS, batchSize: BATCH_SIZE },
             }),
-          inject: [PurgeExpiredRows, LOGGER],
+          inject: [PURGE_EXPIRED_ROWS, LOGGER],
         },
       ],
     };

@@ -1,7 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 
-// Raw offsets such as "+05:30" are refused. Postgres reads them with POSIX signs (the opposite
-// of ISO 8601), so a stored offset would shift times the wrong way. Only zone names are allowed.
+// Raw offsets like "+05:30" are refused: Postgres reads them with POSIX (inverted) signs.
 const OFFSET = /^[+-]/;
 
 function rejected(): DomainError {
@@ -10,9 +9,7 @@ function rejected(): DomainError {
   });
 }
 
-// Intl.DateTimeFormat throws a RangeError for any name the runtime's time zone data does not know.
-// It is used instead of Intl.supportedValuesOf("timeZone"), because that list gives only one name
-// per zone and still uses old ones on current Node builds (Asia/Calcutta, not Asia/Kolkata).
+// Intl.DateTimeFormat knows every zone name; supportedValuesOf lists only one (old) name each.
 function isKnownTimeZone(raw: string): boolean {
   try {
     new Intl.DateTimeFormat("en", { timeZone: raw });
@@ -29,8 +26,7 @@ export class TimeZone {
     this.value = value;
   }
 
-  // The name is stored exactly as sent. Name lookup is case-insensitive, so "asia/kolkata" is
-  // accepted too.
+  // Stored exactly as sent; lookup ignores case, so "asia/kolkata" is accepted too.
   static create(raw: string): TimeZone {
     if (raw === "" || OFFSET.test(raw) || !isKnownTimeZone(raw)) {
       throw rejected();

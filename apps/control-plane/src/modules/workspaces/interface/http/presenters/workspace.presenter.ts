@@ -1,5 +1,5 @@
-import type { CreateWorkspaceResult } from "../../../application/use-cases/workspaces/create-workspace.use-case.ts";
-import type { ListMyWorkspacesResult } from "../../../application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import type { CreateWorkspaceResult } from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { ListMyWorkspacesResult } from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { encodeCursor } from "../pagination/cursor.ts";
@@ -11,8 +11,7 @@ export function toPublicWorkspaceId(uuid: string): string {
   return `ws_${uuid}`;
 }
 
-// Security: fields are listed one by one, so a new field on Workspace (created_by, archived_at…)
-// never reaches a response by accident.
+// Security: fields listed one by one, so a new Workspace field never leaks into a response.
 export function toWorkspaceResponse(workspace: Workspace, role: Role): WorkspaceResponse {
   return {
     id: toPublicWorkspaceId(workspace.id.value),

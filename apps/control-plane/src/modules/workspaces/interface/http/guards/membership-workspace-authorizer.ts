@@ -2,7 +2,7 @@ import type {
   WorkspaceAccessRequest,
   WorkspaceAuthorizer,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
-import type { AuthorizeWorkspaceAction } from "../../../application/use-cases/authorize-workspace-action.use-case.ts";
+import type { AuthorizeWorkspaceAction } from "../../../application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
 
 /** Lets the global WorkspaceAccessGuard check workspace actions with AuthorizeWorkspaceAction. */
 export class MembershipWorkspaceAuthorizer implements WorkspaceAuthorizer {
@@ -13,8 +13,7 @@ export class MembershipWorkspaceAuthorizer implements WorkspaceAuthorizer {
   }
 
   async authorize(request: WorkspaceAccessRequest): Promise<boolean> {
-    // Security: the use case resolves only when allowed and rejects otherwise; the guard turns
-    // every rejection into VF_FORBIDDEN, so no path here returns true by accident.
+    // Security: every rejection becomes VF_FORBIDDEN, so no path returns true by accident.
     await this.#authorize.execute(request);
     return true;
   }

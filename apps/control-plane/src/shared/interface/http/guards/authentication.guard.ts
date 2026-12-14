@@ -26,10 +26,7 @@ const BEARER_HEADER = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/i;
 // The only authenticator failures a client may see; anything else becomes VF_UNAUTHENTICATED.
 const PASS_THROUGH_CODES: ReadonlySet<string> = new Set(["VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED"]);
 
-/**
- * Global guard, deny by default: every route needs a valid bearer token unless it is marked
- * @Public(). See docs/specs/s4-foundation.md §4.8.
- */
+/** Global guard, deny by default: a valid bearer token unless @Public() (s4-foundation §4.8). */
 export class AuthenticationGuard implements CanActivate {
   readonly #reflector: Reflector;
   readonly #authenticator: RequestAuthenticator;
@@ -73,8 +70,7 @@ export class AuthenticationGuard implements CanActivate {
       if (isDomainError(error) && PASS_THROUGH_CODES.has(error.code)) {
         throw error;
       }
-      // Security: any other failure (a bug, a database error) denies. It must never allow,
-      // and its message must never reach the client.
+      // Security: any other failure denies, and its message never reaches the client.
       throw unauthenticated(error);
     }
     // Security: a buggy authenticator that resolves without a user ID denies too.

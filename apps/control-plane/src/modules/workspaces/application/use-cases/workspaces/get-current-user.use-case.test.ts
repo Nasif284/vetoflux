@@ -14,8 +14,8 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { GetCurrentUser } from "./get-current-user.use-case.ts";
-import type { GetCurrentUserInput } from "./get-current-user.use-case.ts";
+import { GetCurrentUserUseCase } from "./get-current-user.use-case.ts";
+import type { GetCurrentUserInput } from "../../ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const MORE_THAN_TWO_PAGES = 250;
@@ -40,7 +40,7 @@ function setup() {
   const store = new InMemoryWorkspacesStore();
   const transaction = new InMemoryWorkspacesTransaction(store);
   const users = new InMemoryUserDirectory();
-  const getCurrentUser = new GetCurrentUser({ users, transaction });
+  const getCurrentUser = new GetCurrentUserUseCase({ users, transaction });
 
   function addWorkspace(n: number, status: WorkspaceStatus = "active"): Workspace {
     const workspace = Workspace.restore({

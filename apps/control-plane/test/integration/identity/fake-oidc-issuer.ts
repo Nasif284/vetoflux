@@ -33,10 +33,7 @@ export interface RecordedRequest {
   form: Record<string, string>;
 }
 
-/**
- * A small OpenID Connect provider on 127.0.0.1 that stands in for Google. It serves discovery,
- * the key set and a token endpoint, and signs ID tokens with a key pair made for the test run.
- */
+/** A local OpenID Connect provider standing in for Google, with a key pair made per run. */
 export class FakeOidcIssuer {
   readonly #server: Server;
   readonly #origin: string;

@@ -6,11 +6,7 @@ import type {
 } from "../../application/ports/services/workspaces-transaction.port.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-/**
- * Test override for the authorizer only (`WorkspacesModule.register({ identity, memberships })`):
- * `asUser` hands `work` the given repository. Every other mode refuses, because it would need
- * repositories this override does not have.
- */
+/** Test override for the authorizer: `asUser` only, every other mode refuses. */
 export class MembershipsOnlyTransaction implements WorkspacesTransaction {
   readonly #memberships: MembershipRepository;
 

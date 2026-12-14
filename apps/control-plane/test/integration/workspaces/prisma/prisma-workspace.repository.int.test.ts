@@ -253,8 +253,7 @@ describe("PrismaWorkspaceRepository", () => {
     }
   });
 
-  // Review fix: the count used to run under row-level security, which hides a workspace the
-  // creator has left, so create, hand over ownership, leave and repeat passed the cap (Q11).
+  // The count must not use RLS, which hides left workspaces and let users pass the cap (Q11).
   it("countCreatedBy counts every workspace this user created, even one they have left, and not another user's", async () => {
     await seedWorkspace(admin, WORKSPACE_A2, "workspace-a-two", USER_A);
     await seedMembership(admin, rowId(3), WORKSPACE_A2, USER_A, "owner");

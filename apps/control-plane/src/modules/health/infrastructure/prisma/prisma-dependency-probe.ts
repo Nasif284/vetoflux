@@ -12,8 +12,7 @@ export class PrismaDependencyProbe implements DependencyProbe {
   }
 
   async check(): Promise<void> {
-    // Security: when Postgres was down at startup (F10), the startup role check could not run.
-    // The first successful check runs it, so a login that bypasses RLS never turns ready.
+    // Security: runs the role check skipped at startup (F10), so an RLS-bypass login never readies.
     if (!this.#roleChecked) {
       await checkDatabaseRole(this.#prisma);
       this.#roleChecked = true;

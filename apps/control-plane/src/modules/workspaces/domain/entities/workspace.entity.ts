@@ -22,8 +22,7 @@ interface WorkspaceState {
   failModeWriteTools: FailMode;
   failModeReadTools: FailMode;
   auditRetentionClass: AuditRetentionClass;
-  // Money in millionths of a unit, as a bigint so large budgets never lose precision.
-  // null means no daily cap.
+  // Money in millionths of a unit as a bigint, so no precision is lost; null means no daily cap.
   dailyBudgetMicros: bigint | null;
   restoreLlmReplies: boolean;
   configVersion: number;
@@ -59,8 +58,7 @@ export class Workspace {
     this.#state = state;
   }
 
-  // A new workspace takes the database defaults. Write tools fail closed: if the gateway cannot
-  // reach a verdict, a tool that changes something is blocked. Read tools fail open.
+  // Database defaults: write tools fail closed (blocked without a verdict), read tools fail open.
   static create(input: CreateWorkspaceInput): Workspace {
     return new Workspace({
       id: input.id,
@@ -150,8 +148,7 @@ export class Workspace {
     return this.#state.version;
   }
 
-  // Security: compared against "active" itself, so any other status, including one added later,
-  // counts as inactive and is denied.
+  // Security: compared against "active" itself, so any other status is denied.
   isActive(): boolean {
     return this.#state.status === "active";
   }

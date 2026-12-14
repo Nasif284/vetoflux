@@ -23,8 +23,7 @@ interface KnownError {
   details: readonly ErrorDetail[] | undefined;
 }
 
-// Security: Fastify's own messages name headers, paths and internals, so each parser or router
-// error gets a fixed message of ours. Only these codes are mapped; any other `statusCode` is not trusted.
+// Security: allow-listed Fastify codes get our fixed messages; any other `statusCode` is ignored.
 const FASTIFY_PARSER_ERRORS: Readonly<Record<string, { code: ErrorCode; message: string }>> = {
   FST_ERR_CTP_BODY_TOO_LARGE: {
     code: "VF_PAYLOAD_TOO_LARGE",
@@ -52,8 +51,7 @@ const FASTIFY_PARSER_ERRORS: Readonly<Record<string, { code: ErrorCode; message:
 export function toErrorResponse(error: unknown, requestId: string): ErrorResponse {
   const known = toKnownError(error);
   const status = known === undefined ? null : ERROR_CODES[known.code].httpStatus;
-  // Security: a code with no HTTP status (an MCP-only code) is a bug here. It becomes a 500,
-  // never a success or a status we would have to guess.
+  // Security: a code with no HTTP status is a bug here, so it becomes a 500, never a guess.
   if (known === undefined || status === null) {
     return { status: 500, body: internalErrorBody(requestId), unexpected: true };
   }
@@ -95,15 +93,13 @@ function toKnownError(error: unknown): KnownError | undefined {
   if (error instanceof NotFoundException) {
     return fixed("VF_NOT_FOUND", "Not found");
   }
-  // Nest's Fastify adapter wraps Fastify's 4xx errors in an HttpException and keeps the
-  // original as `cause`; only an allow-listed parser code there is trusted.
+  // Nest wraps Fastify's 4xx errors with the original as `cause`; only allow-listed codes count.
   const source = error instanceof HttpException ? error.cause : error;
   const parserError = source instanceof Error ? fastifyParserError(source) : undefined;
   if (parserError !== undefined) {
     return fixed(parserError.code, parserError.message);
   }
-  // A client that drops the connection mid-request: Nest wraps it as a 400. A bare ECONNRESET
-  // (say, from the database inside a handler) is not wrapped and stays a 500.
+  // A client that drops mid-request is wrapped as a 400; a bare ECONNRESET stays a 500.
   if (error instanceof HttpException && isAbortedRequest(error.cause)) {
     return fixed("VF_VALIDATION_FAILED", "Request was aborted");
   }

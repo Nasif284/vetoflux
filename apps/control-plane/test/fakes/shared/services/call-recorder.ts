@@ -1,5 +1,4 @@
-// Wraps an object so every method call is appended to a shared log as "<label>.<method>".
-// Methods run on the original object (bound), so classes with #private fields keep working.
+// Logs every method call as "<label>.<method>", bound so #private fields keep working.
 export function recordCalls<T extends object>(target: T, label: string, log: string[]): T {
   return new Proxy(target, {
     get(original, property) {

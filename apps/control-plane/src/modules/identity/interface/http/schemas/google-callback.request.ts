@@ -1,10 +1,7 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsString } from "class-validator";
 
-// Everything is optional so that a missing code or state still reaches the controller, which
-// answers with a redirect to the login page instead of a JSON error in the browser tab. The
-// fields after `state` are what Google adds to a real callback; the pipe refuses undeclared
-// fields, so without them every real sign-in would fail. Only `code` and `state` are read.
+// All optional so a bad callback still redirects; Google adds the rest; only code and state read.
 export class GoogleCallbackRequest {
   @ApiPropertyOptional({ type: String })
   @IsOptional()

@@ -18,10 +18,6 @@ export interface InviteEmailOutboxRepository {
   /** Adds a row with the invite link to `email_outbox`, in the caller's transaction. */
   enqueueInviteEmail(email: InviteEmail): Promise<void>;
 
-  /**
-   * How many invite emails were queued for this workspace at or after `since`. Counted from the
-   * outbox, not from `invites`, so cancelled (deleted) invites still count against the limit
-   * (spec Q11).
-   */
+  /** Invite emails queued since `since`, counted from the outbox so cancels still count (Q11). */
   countQueuedSince(workspaceId: WorkspaceId, since: Date): Promise<number>;
 }

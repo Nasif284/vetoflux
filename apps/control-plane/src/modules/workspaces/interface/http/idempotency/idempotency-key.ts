@@ -4,11 +4,7 @@ import { DomainError } from "@vetoflux/errors";
 // 1–255 printable ASCII characters, space included (spec §3.9).
 const IDEMPOTENCY_KEY = /^[\x20-\x7e]{1,255}$/;
 
-/**
- * The `Idempotency-Key` header, or undefined when the request has none. Anything else is
- * VF_VALIDATION_FAILED. Security: the value is never copied into the error, because a client may
- * put anything in it and errors are logged.
- */
+/** The `Idempotency-Key` header or undefined. Security: its value never enters the error. */
 export function readIdempotencyKey(raw: unknown): string | undefined {
   if (raw === undefined) {
     return undefined;
@@ -22,10 +18,7 @@ export function readIdempotencyKey(raw: unknown): string | undefined {
   return raw;
 }
 
-/**
- * SHA-256 of the validated body as JSON with keys sorted at every level, so the same request with
- * its fields in another order is still the same request (spec §3.9).
- */
+/** SHA-256 of the body as key-sorted JSON, so field order does not matter (spec §3.9). */
 export function requestHashOf(body: object): Uint8Array {
   return sha256(JSON.stringify(sortedKeys(body)));
 }

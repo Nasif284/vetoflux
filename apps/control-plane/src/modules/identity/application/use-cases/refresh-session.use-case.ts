@@ -13,22 +13,12 @@ import type {
   IdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
 import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
-import type { IssuedSession } from "./issue-session.use-case.ts";
-
-export interface RefreshSessionInput {
-  /** The refresh cookie's value; null when the request had no cookie. */
-  refreshToken: string | null;
-  ip: string | null;
-  userAgent: string | null;
-}
-
-export interface RefreshSessionResult {
-  userId: UserId;
-  /** The user's current state, read during this rotation. */
-  user: User;
-  /** The same family as before, with a new refresh token and a new access token. */
-  session: IssuedSession;
-}
+import type { IssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
+import type {
+  RefreshSession,
+  RefreshSessionInput,
+  RefreshSessionResult,
+} from "../ports/use-cases/refresh-session.use-case.port.ts";
 
 type Outcome =
   | { kind: "rotated"; user: User; session: IssuedSession }
@@ -42,7 +32,7 @@ function refusal(code: "VF_UNAUTHENTICATED" | "VF_REFRESH_REUSED"): DomainError 
     : new DomainError("VF_UNAUTHENTICATED", "Please sign in again.");
 }
 
-export class RefreshSession {
+export class RefreshSessionUseCase implements RefreshSession {
   readonly #lookup: IdentityLookupRepository;
   readonly #transaction: IdentityTransaction;
   readonly #tokens: OpaqueTokenFactory;
@@ -76,8 +66,7 @@ export class RefreshSession {
       throw refusal("VF_UNAUTHENTICATED");
     }
 
-    // A refusal is returned, not thrown, inside the transaction: the family revoke on reuse must
-    // be committed, and a throw would roll it back. See docs/specs/s4-sign-in.md §4.
+    // Returned, not thrown: the family revoke on reuse must commit (docs/specs/s4-sign-in.md §4).
     const outcome = await this.#transaction.asUser(userId, (repositories) =>
       this.#rotate(userId, hash, input, repositories),
     );
@@ -94,8 +83,7 @@ export class RefreshSession {
     repositories: IdentityRepositories,
   ): Promise<Outcome> {
     const now = this.#clock.now();
-    // Security: the row stays locked until commit, so a second refresh with the same token waits
-    // here and then sees it as replaced, which counts as reuse.
+    // Security: the lock makes a second refresh with this token wait, then count as reuse.
     const current = await repositories.refreshTokens.findByHashForUpdate(hash);
     if (current === null) {
       return UNAUTHENTICATED;

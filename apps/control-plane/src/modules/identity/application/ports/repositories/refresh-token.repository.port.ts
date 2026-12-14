@@ -2,10 +2,7 @@ import type { RefreshToken } from "../../../domain/entities/refresh-token.entity
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export interface RefreshTokenRepository {
-  /**
-   * The token with this hash, locking its row until the transaction ends (`FOR UPDATE`), so two
-   * refreshes with one token run one after the other. Null when there is none.
-   */
+  /** The token with this hash, locked FOR UPDATE so two refreshes run in turn; or null. */
   findByHashForUpdate(hash: TokenHash): Promise<RefreshToken | null>;
 
   /** Inserts a new token row. Rejects if the id or token hash already exists. */

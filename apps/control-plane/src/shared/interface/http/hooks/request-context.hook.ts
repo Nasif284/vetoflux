@@ -9,10 +9,7 @@ interface HeaderReply {
   header(name: string, value: string): unknown;
 }
 
-/**
- * onRequest hook, registered first: binds a child logger to the request ID and returns the ID
- * in `x-request-id`, so every later log line and error can be matched to this request.
- */
+/** First onRequest hook: binds a logger to the request ID and returns it in `x-request-id`. */
 export function createRequestContextHook(
   logger: Logger,
 ): (request: ContextRequest, reply: HeaderReply) => Promise<void> {

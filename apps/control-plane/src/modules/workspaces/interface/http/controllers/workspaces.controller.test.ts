@@ -19,9 +19,12 @@ import {
   WORKSPACE_AUTHORIZER,
   WorkspaceAccessGuard,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
-import { CreateWorkspace } from "../../../application/use-cases/workspaces/create-workspace.use-case.ts";
-import { GetWorkspace } from "../../../application/use-cases/workspaces/get-workspace.use-case.ts";
-import { ListMyWorkspaces } from "../../../application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import { CreateWorkspaceUseCase } from "../../../application/use-cases/workspaces/create-workspace.use-case.ts";
+import { CREATE_WORKSPACE } from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import { GetWorkspaceUseCase } from "../../../application/use-cases/workspaces/get-workspace.use-case.ts";
+import { GET_WORKSPACE } from "../../../application/ports/use-cases/workspaces/get-workspace.use-case.port.ts";
+import { ListMyWorkspacesUseCase } from "../../../application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import { LIST_MY_WORKSPACES } from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
@@ -102,11 +105,11 @@ async function setup() {
     controllers: [WorkspacesController],
     providers: [
       {
-        provide: CreateWorkspace,
-        useValue: new CreateWorkspace({ transaction, ids, clock, settings }),
+        provide: CREATE_WORKSPACE,
+        useValue: new CreateWorkspaceUseCase({ transaction, ids, clock, settings }),
       },
-      { provide: ListMyWorkspaces, useValue: new ListMyWorkspaces({ transaction }) },
-      { provide: GetWorkspace, useValue: new GetWorkspace({ transaction }) },
+      { provide: LIST_MY_WORKSPACES, useValue: new ListMyWorkspacesUseCase({ transaction }) },
+      { provide: GET_WORKSPACE, useValue: new GetWorkspaceUseCase({ transaction }) },
       {
         provide: REQUEST_AUTHENTICATOR,
         useValue: new FakeRequestAuthenticator(

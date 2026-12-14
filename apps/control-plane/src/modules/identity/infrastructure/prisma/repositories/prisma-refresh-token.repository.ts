@@ -13,8 +13,7 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
   }
 
   async findByHashForUpdate(hash: TokenHash): Promise<RefreshToken | null> {
-    // Security: the lock makes a second refresh with the same token wait for this one to commit,
-    // and then see the token as replaced (reuse). Prisma has no FOR UPDATE, so lock, then read.
+    // Security: lock first (no FOR UPDATE in Prisma), so a second refresh waits, then sees reuse.
     const locked = await this.#tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM refresh_tokens WHERE token_hash = ${hash.toBytes()}::bytea FOR UPDATE`;
     const id = locked[0]?.id;

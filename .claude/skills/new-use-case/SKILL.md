@@ -17,9 +17,11 @@ layout in `docs/architecture/service-layouts.md`.
    - ports, only what this use case needs:
      `application/ports/repositories/<name>.repository.port.ts` (save/load data) and
      `application/ports/services/<job>.port.ts` (any other outside tool)
-   - `application/use-cases/$1.use-case.ts`: a plain class with dependencies through
-     `constructor(deps: {...})` into `#` fields, one `execute(input)`, input and result types in
-     the same file, no framework or DI imports, no config reads
+   - `application/ports/use-cases/$1.use-case.port.ts`: the input and result types, an interface
+     named for the use case with only `execute(input)`, and its `Symbol` token (S4)
+   - `application/use-cases/$1.use-case.ts`: a plain class `<Name>UseCase implements <Name>`,
+     dependencies through `constructor(deps: {...})` into `#` fields, one `execute(input)`, no
+     framework or DI imports, no config reads
    - in-memory fakes for the new ports in the app's `test/fakes/repositories/` and
      `test/fakes/services/` (S4: `test/fakes/<module>/...`)
    - `application/use-cases/$1.use-case.test.ts` beside the use case, using the fakes, with the

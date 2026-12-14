@@ -19,9 +19,18 @@ import {
   ValidQuery,
 } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
-import { CreateWorkspace } from "../../../application/use-cases/workspaces/create-workspace.use-case.ts";
-import { GetWorkspace } from "../../../application/use-cases/workspaces/get-workspace.use-case.ts";
-import { ListMyWorkspaces } from "../../../application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import {
+  CREATE_WORKSPACE,
+  type CreateWorkspace,
+} from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import {
+  GET_WORKSPACE,
+  type GetWorkspace,
+} from "../../../application/ports/use-cases/workspaces/get-workspace.use-case.port.ts";
+import {
+  LIST_MY_WORKSPACES,
+  type ListMyWorkspaces,
+} from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { readIdempotencyKey, requestHashOf } from "../idempotency/idempotency-key.ts";
 import { decodeCursor } from "../pagination/cursor.ts";
@@ -38,8 +47,7 @@ import {
 } from "../schemas/workspace-page.response.ts";
 import { type WorkspaceResponse, WorkspaceResponseDoc } from "../schemas/workspace.response.ts";
 
-// Structural type, so the controller does not depend on Fastify directly. `ip` already honours
-// TRUSTED_PROXY_CIDRS (app.factory.ts).
+// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
@@ -54,9 +62,9 @@ export class WorkspacesController {
   readonly #getWorkspace: GetWorkspace;
 
   constructor(
-    @Inject(CreateWorkspace) createWorkspace: CreateWorkspace,
-    @Inject(ListMyWorkspaces) listMyWorkspaces: ListMyWorkspaces,
-    @Inject(GetWorkspace) getWorkspace: GetWorkspace,
+    @Inject(CREATE_WORKSPACE) createWorkspace: CreateWorkspace,
+    @Inject(LIST_MY_WORKSPACES) listMyWorkspaces: ListMyWorkspaces,
+    @Inject(GET_WORKSPACE) getWorkspace: GetWorkspace,
   ) {
     this.#createWorkspace = createWorkspace;
     this.#listMyWorkspaces = listMyWorkspaces;

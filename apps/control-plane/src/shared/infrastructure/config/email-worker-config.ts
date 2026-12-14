@@ -10,8 +10,7 @@ import {
 import { LOG_LEVELS } from "@vetoflux/logger";
 import { dashboardOriginRule, decodeKey, KEY_RULE } from "./config-checks.ts";
 
-// Security: only what the worker needs. None of the API's other secrets (sign-in keys, Google,
-// the s4_app URL), so a leak from the worker exposes less (spec Q17).
+// Security: only what the worker needs, none of the API's other secrets (spec Q17).
 export const emailWorkerConfigSchema = {
   LOG_LEVEL: field.enum({ values: LOG_LEVELS, default: "info" }),
   // The s4_system login: it reads and updates email_outbox only.
@@ -29,10 +28,7 @@ export const emailWorkerConfigSchema = {
 };
 
 export type EmailWorkerConfig = Config<typeof emailWorkerConfigSchema> & {
-  /**
-   * Null means the SMTP server takes no login. A Secret, because for some providers the user
-   * name is an access key id or the API token itself, and the config is logged at startup.
-   */
+  /** Null means no SMTP login; a Secret, since the user can be a token and config is logged. */
   readonly SMTP_USER: Secret | null;
   /** Set only when SMTP_USER is. */
   readonly SMTP_PASSWORD: Secret | null;
@@ -43,10 +39,7 @@ const LOCAL_HOSTS: readonly string[] = ["localhost", "127.0.0.1", "::1"];
 // One "@", something on each side, and no whitespace (CR and LF included).
 const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+$/;
 
-/**
- * Loads and checks the email worker's config. Throws one ConfigError listing every problem
- * (variable names and rules only, never values), so the worker does not start.
- */
+/** Loads the worker's config; throws one ConfigError listing every problem, never values. */
 export function loadEmailWorkerConfig(env: Env): EmailWorkerConfig {
   const problems: ConfigProblem[] = [];
   let config: Config<typeof emailWorkerConfigSchema> | null = null;

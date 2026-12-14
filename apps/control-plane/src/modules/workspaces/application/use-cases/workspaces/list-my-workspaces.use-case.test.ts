@@ -12,8 +12,8 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { ListMyWorkspaces } from "./list-my-workspaces.use-case.ts";
-import type { ListMyWorkspacesInput } from "./list-my-workspaces.use-case.ts";
+import { ListMyWorkspacesUseCase } from "./list-my-workspaces.use-case.ts";
+import type { ListMyWorkspacesInput } from "../../ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const DEFAULT_LIMIT = 50;
@@ -32,7 +32,7 @@ function workspaceIdOf(n: number): WorkspaceId {
 function setup() {
   const store = new InMemoryWorkspacesStore();
   const transaction = new InMemoryWorkspacesTransaction(store);
-  const listMyWorkspaces = new ListMyWorkspaces({ transaction });
+  const listMyWorkspaces = new ListMyWorkspacesUseCase({ transaction });
 
   function addWorkspace(n: number, status: WorkspaceStatus = "active"): Workspace {
     const workspace = Workspace.restore({

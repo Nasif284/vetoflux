@@ -1,14 +1,11 @@
 import type { DependencyProbe } from "../ports/services/dependency-probe.port.ts";
+import type {
+  CheckReadiness,
+  CheckStatus,
+  ReadinessResult,
+} from "../ports/use-cases/check-readiness.use-case.port.ts";
 
-export type CheckStatus = "ok" | "failed";
-
-export interface ReadinessResult {
-  ready: boolean;
-  /** Probe name → status. No error text, so the response cannot leak hosts or secrets. */
-  checks: Record<string, CheckStatus>;
-}
-
-export class CheckReadiness {
+export class CheckReadinessUseCase implements CheckReadiness {
   readonly #probes: readonly DependencyProbe[];
   readonly #timeoutMs: number;
 

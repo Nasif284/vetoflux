@@ -1,11 +1,9 @@
 import { writeFileSync } from "node:fs";
 import process from "node:process";
-import { createApp } from "./app.factory.ts";
+import { createApp } from "../app.factory.ts";
 import { buildOpenApiDocument, renderOpenApiJson } from "./openapi-document.ts";
-import { loadControlPlaneConfig } from "./shared/infrastructure/config/control-plane-config.ts";
+import { loadControlPlaneConfig } from "../shared/infrastructure/config/control-plane-config.ts";
 
-// Security: fixed placeholders, never the environment, so the generator cannot pick up a real
-// secret or reach a real database. The document depends only on the controllers.
 const PLACEHOLDER_ENV: Readonly<Record<string, string>> = {
   HOST: "127.0.0.1",
   PORT: "3000",
@@ -26,7 +24,7 @@ async function main(): Promise<void> {
     logDestination: { write: () => undefined },
   });
   try {
-    const target = new URL("../openapi.json", import.meta.url);
+    const target = new URL("../../openapi.json", import.meta.url);
     writeFileSync(target, renderOpenApiJson(buildOpenApiDocument(app)));
     process.stdout.write(`Wrote ${target.pathname}\n`);
   } finally {

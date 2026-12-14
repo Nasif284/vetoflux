@@ -2,12 +2,10 @@ import { DomainError } from "@vetoflux/errors";
 
 const MAX_CODE_POINTS = 100;
 
-// Any Unicode control character (C0, DEL and C1). The name is put into invite emails, so a line
-// break in it could forge extra lines or headers there.
+// Security: control characters (C0, DEL, C1); the name goes into invite emails.
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
-// With the `u` flag, `.` matches one whole code point, so an emoji counts once, the same way
-// Postgres char_length() counts in the CHECK. `s` lets `.` match every character.
+// The `u` flag counts code points like Postgres char_length(); `s` lets `.` match everything.
 function countCodePoints(text: string): number {
   return text.match(/./gsu)?.length ?? 0;
 }

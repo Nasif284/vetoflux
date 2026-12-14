@@ -35,10 +35,6 @@ type FrameworkErrors = NonNullable<
   >["frameworkErrors"]
 >;
 
-/**
- * Builds and initializes the S4 app without listening (spec §4.1). Rejects when a route's access
- * rules are broken or the database login could bypass row-level security.
- */
 export async function createApp(
   config: ControlPlaneConfig,
   overrides: AppOverrides = {},
@@ -54,13 +50,10 @@ export async function createApp(
   const handleFrameworkError: FrameworkErrors = createFrameworkErrorHandler(logger);
   const adapter = new FastifyAdapter({
     bodyLimit: config.BODY_LIMIT_BYTES,
-    // Security: X-Forwarded-* is believed only from a peer inside TRUSTED_PROXY_CIDRS (the load
-    // balancer). A hop count would trust any peer, including a client that reaches the pod directly.
     trustProxy: proxies.length > 0 ? proxies : false,
     frameworkErrors: handleFrameworkError,
     genReqId: () => newUuidV7(),
     requestIdHeader: false,
-    // All logging goes through packages/logger; Fastify's own request log prints full URLs.
     logger: false,
     onProtoPoisoning: "error",
     onConstructorPoisoning: "error",
@@ -71,27 +64,19 @@ export async function createApp(
     forceCloseConnections: "idle",
   });
 
-  // abortOnError false: a DI error throws, so the caller exits with a logged reason instead of
-  // Nest calling process.abort().
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(config, logger, overrides),
     adapter,
-    // bodyParser false: Nest would add JSON and form-urlencoded parsers. A form is a CORS
-    // "simple" request any site can send with cookies, so only Fastify's own JSON parser stays.
-    // The redacting logger from the start: with bufferLogs, an error during DI would go to
-    // Nest's plain console logger before the swap ever happened.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest types its options as a class; a literal is how it is meant to be called.
     { logger: new PinoNestLogger(logger), abortOnError: false, bodyParser: false },
   );
   try {
     const fastify = app.getHttpAdapter().getInstance();
-    // Order matters (spec §4.5): request ID first so every failure has one; security headers
-    // before any route or error; CORS before the guards so a preflight needs no token.
+
     fastify.addHook("onRequest", createRequestContextHook(logger));
     fastify.addHook("onRequest", securityHeadersHook);
+
     await app.register(fastifyCors, {
-      // A list, not a string: with a string the plugin sends that origin to every caller; with a
-      // list it answers only a matching Origin, so other sites get no Access-Control-Allow-Origin.
       origin: [config.DASHBOARD_ORIGIN],
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -99,14 +84,14 @@ export async function createApp(
       exposedHeaders: ["x-request-id", "retry-after"],
       maxAge: 600,
     });
-    // Parsing only, no signing secret: sign-in seals its own cookies through packages/crypto.
     await app.register(fastifyCookie);
+
     fastify.addHook("onResponse", createRequestLoggingHook(logger));
     const drain = createConnectionDrainHooks();
     fastify.addHook("preClose", drain.preClose);
     fastify.addHook("onSend", drain.onSend);
-    // A JSON API: Fastify's default text/plain parser is removed, so any other body type is
-    // refused with 415 (mapped to 400) before it reaches a handler.
+
+    // Security: no text/plain parser, so any non-JSON body is refused before a handler sees it.
     fastify.removeContentTypeParser("text/plain");
 
     app.setGlobalPrefix("api/v1", { exclude: ["healthz", "readyz"] });
@@ -124,8 +109,6 @@ export async function createApp(
   }
 }
 
-// F10: an unreachable database does not stop startup (readiness reports it, and the probe checks
-// the role once connected). A reachable database with a login that bypasses RLS does.
 async function checkDatabaseRoleAtStartup(
   prisma: PrismaClient,
   logger: ReturnType<typeof createLogger>,

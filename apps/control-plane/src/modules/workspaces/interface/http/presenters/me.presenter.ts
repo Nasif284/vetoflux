@@ -1,10 +1,9 @@
-import type { GetCurrentUserResult } from "../../../application/use-cases/workspaces/get-current-user.use-case.ts";
+import type { GetCurrentUserResult } from "../../../application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import type { MeResponse } from "../schemas/me.response.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 import { toPublicWorkspaceId } from "./workspace.presenter.ts";
 
-// Security: fields are listed one by one at both levels, so nothing else about the user or a
-// workspace reaches the response.
+// Security: fields listed one by one at both levels, so nothing else leaks.
 export function toMeResponse(result: GetCurrentUserResult): MeResponse {
   return {
     user: {

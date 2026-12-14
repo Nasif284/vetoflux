@@ -18,10 +18,6 @@ export type EmailSendResult =
   | { outcome: "rejected" };
 
 export interface EmailSender {
-  /**
-   * Sends one email. A timeout or network failure throws `VF_DEPENDENCY_UNAVAILABLE` without the
-   * provider's text (it can quote the address); a timeout carries the detail rule
-   * `EMAIL_SEND_TIMEOUT_RULE`.
-   */
+  /** Sends one email; timeouts and network errors throw VF_DEPENDENCY_UNAVAILABLE without text. */
   send(email: EmailToSend): Promise<EmailSendResult>;
 }

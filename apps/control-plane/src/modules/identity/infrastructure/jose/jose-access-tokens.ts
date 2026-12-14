@@ -11,8 +11,7 @@ import type { Clock } from "../../application/ports/services/clock.port.ts";
 import type { IdGenerator } from "../../application/ports/services/id-generator.port.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-// Security: one pinned algorithm (spec §12 Q4). jose refuses every other `alg`, including
-// "none" and HS512, before it checks the signature.
+// Security: one pinned algorithm (spec §12 Q4); jose refuses "none" and every other `alg`.
 const ALGORITHM = "HS256";
 // RFC 9068 access-token type, so no other JWT made with this key passes as an access token.
 const TOKEN_TYPE = "at+jwt";

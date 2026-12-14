@@ -18,9 +18,11 @@ import { InMemoryIdentityTransaction } from "../../../../../../test/fakes/identi
 import { SequentialIdGenerator } from "../../../../../../test/fakes/shared/services/sequential-id-generator.ts";
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
-import { CompleteGoogleSignIn } from "../../../application/use-cases/complete-google-sign-in.use-case.ts";
-import { IssueSession } from "../../../application/use-cases/issue-session.use-case.ts";
-import { StartGoogleSignIn } from "../../../application/use-cases/start-google-sign-in.use-case.ts";
+import { CompleteGoogleSignInUseCase } from "../../../application/use-cases/complete-google-sign-in.use-case.ts";
+import { COMPLETE_GOOGLE_SIGN_IN } from "../../../application/ports/use-cases/complete-google-sign-in.use-case.port.ts";
+import { IssueSessionUseCase } from "../../../application/use-cases/issue-session.use-case.ts";
+import { StartGoogleSignInUseCase } from "../../../application/use-cases/start-google-sign-in.use-case.ts";
+import { START_GOOGLE_SIGN_IN } from "../../../application/ports/use-cases/start-google-sign-in.use-case.port.ts";
 import { OAUTH_STATE_COOKIE_NAME, OAUTH_STATE_COOKIE_PATH } from "../cookies/oauth-state.cookie.ts";
 import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from "../cookies/refresh-token.cookie.ts";
 import { GOOGLE_HTTP_OPTIONS, GoogleAuthController } from "./google-auth.controller.ts";
@@ -108,9 +110,9 @@ async function setup() {
   const pkce = new FakePkceGenerator();
   const sealer = new FakeOAuthStateSealer();
   const comparer = new FakeSecretComparer();
-  const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
-  const startGoogleSignIn = new StartGoogleSignIn({ google, pkce, sealer, tokens, clock });
-  const completeGoogleSignIn = new CompleteGoogleSignIn({
+  const issueSession = new IssueSessionUseCase({ tokens, accessTokens, ids, clock });
+  const startGoogleSignIn = new StartGoogleSignInUseCase({ google, pkce, sealer, tokens, clock });
+  const completeGoogleSignIn = new CompleteGoogleSignInUseCase({
     sealer,
     comparer,
     google,
@@ -133,8 +135,8 @@ async function setup() {
   const moduleRef = await Test.createTestingModule({
     controllers: [GoogleAuthController],
     providers: [
-      { provide: StartGoogleSignIn, useValue: startGoogleSignIn },
-      { provide: CompleteGoogleSignIn, useValue: completeGoogleSignIn },
+      { provide: START_GOOGLE_SIGN_IN, useValue: startGoogleSignIn },
+      { provide: COMPLETE_GOOGLE_SIGN_IN, useValue: completeGoogleSignIn },
       { provide: GOOGLE_HTTP_OPTIONS, useValue: { dashboardOrigin: DASHBOARD_ORIGIN } },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
     ],

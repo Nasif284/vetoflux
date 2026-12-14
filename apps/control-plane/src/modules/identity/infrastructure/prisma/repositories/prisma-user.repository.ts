@@ -45,8 +45,7 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async save(user: User): Promise<void> {
-    // Optimistic lock: updates only the version that was loaded. Zero rows means another request
-    // changed it first, or RLS hides the row.
+    // Optimistic lock: zero rows means another request changed it first, or RLS hides the row.
     const result = await this.#tx.user.updateMany({
       where: { id: user.id.value, version: user.version },
       data: { ...UserMapper.toUpdateData(user), version: { increment: 1 } },

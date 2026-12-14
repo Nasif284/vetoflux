@@ -5,16 +5,17 @@ import { FakeOpaqueTokenFactory } from "../../fakes/shared/services/fake-opaque-
 import { FakePasswordHasher } from "../../fakes/identity/services/fake-password-hasher.ts";
 import { FixedClock } from "../../fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../fakes/shared/services/sequential-id-generator.ts";
-import { CompleteSignUp } from "../../../src/modules/identity/application/use-cases/complete-sign-up.use-case.ts";
-import { IssueSession } from "../../../src/modules/identity/application/use-cases/issue-session.use-case.ts";
-import { StartSignUp } from "../../../src/modules/identity/application/use-cases/start-sign-up.use-case.ts";
+import { CompleteSignUpUseCase } from "../../../src/modules/identity/application/use-cases/complete-sign-up.use-case.ts";
+import type { CompleteSignUp } from "../../../src/modules/identity/application/ports/use-cases/complete-sign-up.use-case.port.ts";
+import { IssueSessionUseCase } from "../../../src/modules/identity/application/use-cases/issue-session.use-case.ts";
+import { StartSignUpUseCase } from "../../../src/modules/identity/application/use-cases/start-sign-up.use-case.ts";
+import type { StartSignUp } from "../../../src/modules/identity/application/ports/use-cases/start-sign-up.use-case.port.ts";
 import { RandomOpaqueTokenFactory } from "../../../src/shared/infrastructure/crypto/random-opaque-token-factory.ts";
 import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
 
-// Real time: the database sets signup_requests.created_at itself and the CHECKs compare it
-// with times from this clock.
+// Real time: the database sets created_at itself and its CHECKs compare it with this clock.
 const NOW = new Date();
 const MS_PER_MINUTE = 60_000;
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
@@ -92,7 +93,7 @@ describe("sign-up races with Postgres", () => {
 
   function buildStart(client: PrismaClient = app): StartSignUp {
     const ids = new SequentialIdGenerator();
-    return new StartSignUp({
+    return new StartSignUpUseCase({
       transaction: new PrismaIdentityTransaction(client, {
         emailPayloadKey: PAYLOAD_KEY,
         newId: () => ids.newId(),
@@ -111,7 +112,7 @@ describe("sign-up races with Postgres", () => {
   function buildComplete(tokens: RandomOpaqueTokenFactory): CompleteSignUp {
     const ids = new SequentialIdGenerator();
     const clock = new FixedClock(NOW);
-    return new CompleteSignUp({
+    return new CompleteSignUpUseCase({
       transaction: new PrismaIdentityTransaction(app, {
         emailPayloadKey: PAYLOAD_KEY,
         newId: () => ids.newId(),
@@ -120,7 +121,7 @@ describe("sign-up races with Postgres", () => {
       tokens,
       ids,
       clock,
-      issueSession: new IssueSession({
+      issueSession: new IssueSessionUseCase({
         tokens,
         accessTokens: new FakeAccessTokens({ clock, ttlSeconds: 900 }),
         ids,
@@ -130,9 +131,7 @@ describe("sign-up races with Postgres", () => {
   }
 
   it("concurrent starts for distinct emails do not starve the connection pool", async () => {
-    // Two connections and five starts: every start must finish on the one connection of its
-    // own transaction. A start that asks the pool for a second connection (a lookup outside
-    // the transaction) deadlocks here until the pool times out.
+    // Two connections, five starts: a start that needs a second connection deadlocks here.
     const small = connect(requireUrl(urls, "s4_app"), 2);
     const start = buildStart(small);
     const emails = ["a1", "a2", "a3", "a4", "a5"].map((name) => `${name}@example.com`);

@@ -13,7 +13,7 @@ import {
 } from "../../domain/entities/refresh-token.entity.ts";
 import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { IssueSession } from "./issue-session.use-case.ts";
+import { IssueSessionUseCase } from "./issue-session.use-case.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f10");
@@ -30,7 +30,7 @@ function setup() {
   const tokens = new FakeOpaqueTokenFactory();
   const accessTokens = new FakeAccessTokens({ clock, ttlSeconds: ACCESS_TTL_SECONDS });
   const ids = new SequentialIdGenerator();
-  const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
+  const issueSession = new IssueSessionUseCase({ tokens, accessTokens, ids, clock });
 
   function run(input: { ip?: string | null; userAgent?: string | null } = {}) {
     return transaction.asUser(USER_ID, (repositories) =>

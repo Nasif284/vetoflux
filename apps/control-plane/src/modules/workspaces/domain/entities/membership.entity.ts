@@ -59,8 +59,7 @@ export class Membership {
     });
   }
 
-  // Role, workspace and inviter all come from the invite, never from the request, so a caller
-  // cannot pick their own role.
+  // Security: role, workspace and inviter come from the invite, so a caller cannot pick a role.
   static fromInvite(input: FromInviteInput): Membership {
     const { invite } = input;
     const acceptedBy = invite.acceptedBy;
@@ -124,8 +123,7 @@ export class Membership {
     return this.#state.version;
   }
 
-  // Who may make this change (and the last-owner rule) is checked by OwnershipRules before this
-  // is called. The version is not bumped here: the repository checks it and bumps it on save.
+  // OwnershipRules checks the change first; the repository checks and bumps the version on save.
   changeRole(role: Role, now: Date): void {
     this.#state.role = role;
     this.#state.updatedAt = copyDate(now);

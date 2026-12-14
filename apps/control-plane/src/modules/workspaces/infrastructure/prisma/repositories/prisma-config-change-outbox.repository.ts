@@ -14,11 +14,7 @@ export interface ConfigChangeOutboxSettings {
   newId: () => string;
 }
 
-/**
- * Saves a `ConfigChanged` event in `outbox_events`, in the caller's transaction, so the change
- * and its event commit or roll back together. Stores the message only: the relay wraps it in the
- * envelope (produced_at, producer, trace ids) when it publishes.
- */
+/** Saves a ConfigChanged event in the caller's transaction; the relay adds the envelope. */
 export class PrismaConfigChangeOutboxRepository implements ConfigChangeOutboxRepository {
   readonly #tx: TransactionClient;
   readonly #newId: () => string;
@@ -29,8 +25,7 @@ export class PrismaConfigChangeOutboxRepository implements ConfigChangeOutboxRep
   }
 
   async record(change: ConfigChange): Promise<void> {
-    // Security: ids and field names only; entity_name_at_event stays empty because membership
-    // and invite names would be personal data in the audit ledger (spec Q15).
+    // Security: ids and field names only; no names in the audit ledger (spec Q15).
     const payload = encodeConfigChanged({
       changeType: change.eventType,
       entityType: change.entityType,
@@ -44,8 +39,7 @@ export class PrismaConfigChangeOutboxRepository implements ConfigChangeOutboxRep
       policyVersionNo: 0,
     });
 
-    // Raw INSERT naming only the columns s4_app may write, without RETURNING: s4_app cannot read
-    // the outbox. event_type is the change type, which the invite_acceptance_event policy checks.
+    // Raw INSERT of only s4_app's columns, no RETURNING; the policy checks event_type.
     await this.#tx.$executeRaw`
       INSERT INTO outbox_events (id, workspace_id, topic, event_type, schema_version, payload)
       VALUES (${this.#newId()}::uuid, ${change.workspaceId.value}::uuid, ${CONFIG_CHANGES_TOPIC},

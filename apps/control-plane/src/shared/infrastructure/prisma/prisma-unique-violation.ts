@@ -1,16 +1,10 @@
 import { Prisma } from "../../../generated/prisma/client.ts";
 
 const UNIQUE_VIOLATION = "23505";
-// P2002 comes from model queries; a raw query ($executeRaw) reports every failure as P2010, so
-// the Postgres code and message below decide for both.
+// P2002 comes from model queries, P2010 from raw ones, so Postgres's code and message decide.
 const PRISMA_CODES = ["P2002", "P2010"];
 
-/**
- * True when `error` is a Postgres unique violation on the index named `indexName`.
- * Under row-level security Postgres leaves out the key detail, so the pg adapter cannot report
- * the columns; the index name is read from Postgres's own message instead. If that message ever
- * changes form this returns false, and the caller treats the error as a server fault.
- */
+/** True on a unique violation of `indexName`, read from Postgres's message (RLS hides keys). */
 export function isUniqueViolationOf(error: unknown, indexName: string): boolean {
   if (
     !(error instanceof Prisma.PrismaClientKnownRequestError) ||

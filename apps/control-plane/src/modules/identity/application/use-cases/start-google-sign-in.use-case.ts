@@ -4,27 +4,16 @@ import type { GoogleIdentity } from "../ports/services/google-identity.port.ts";
 import type { OAuthStateSealer } from "../ports/services/oauth-state-sealer.port.ts";
 import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
 import type { PkceGenerator } from "../ports/services/pkce-generator.port.ts";
-
-/** How long the user has to finish signing in at Google before the state cookie is refused. */
-export const OAUTH_STATE_LIFETIME_MINUTES = 10;
+import {
+  OAUTH_STATE_LIFETIME_MINUTES,
+  type StartGoogleSignIn,
+  type StartGoogleSignInInput,
+  type StartGoogleSignInResult,
+} from "../ports/use-cases/start-google-sign-in.use-case.port.ts";
 
 const MS_PER_MINUTE = 60_000;
 
-export interface StartGoogleSignInInput {
-  /** Where the dashboard should land after sign-in, as sent in `return_to`. */
-  returnTo: string;
-}
-
-export interface StartGoogleSignInResult {
-  /** Where to redirect the browser. */
-  authorizationUrl: string;
-  /** The value for the state cookie. */
-  sealedState: string;
-  /** When the sealed state stops being accepted (also the cookie's expiry). */
-  expiresAt: Date;
-}
-
-export class StartGoogleSignIn {
+export class StartGoogleSignInUseCase implements StartGoogleSignIn {
   readonly #google: GoogleIdentity;
   readonly #pkce: PkceGenerator;
   readonly #sealer: OAuthStateSealer;
@@ -46,12 +35,10 @@ export class StartGoogleSignIn {
   }
 
   async execute(input: StartGoogleSignInInput): Promise<StartGoogleSignInResult> {
-    // Security: check the return path before anything else, so an open-redirect attempt never
-    // reaches Google or produces a state cookie.
+    // Security: check the return path first, so an open redirect never reaches Google.
     const returnTo = ReturnPath.create(input.returnTo);
 
-    // Security: fresh 256-bit values; `state` ties the callback to this browser (login CSRF),
-    // `nonce` ties the ID token to this attempt (replay).
+    // Security: fresh 256-bit `state` (login CSRF) and `nonce` (ID token replay).
     const state = this.#tokens.create().value;
     const nonce = this.#tokens.create().value;
     const pkce = this.#pkce.create();

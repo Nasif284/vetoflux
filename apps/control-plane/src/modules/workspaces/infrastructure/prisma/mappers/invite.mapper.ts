@@ -10,8 +10,7 @@ import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-ob
 export const InviteMapper = {
   toDomain(row: InviteRow): Invite {
     try {
-      // created_by is set to NULL only if the inviter's user row is deleted; the entity has no
-      // such state, so the row is treated as broken rather than given a made-up inviter.
+      // created_by NULL means the inviter was deleted; the entity has no such state: a broken row.
       if (row.createdBy === null) {
         throw new Error("Invite has no creator.");
       }
@@ -28,8 +27,7 @@ export const InviteMapper = {
         acceptedBy: row.acceptedBy === null ? null : UserId.create(row.acceptedBy),
       });
     } catch (error) {
-      // A stored row that breaks a domain rule is a server fault, not bad client input: a plain
-      // Error becomes a generic 500 instead of the value objects' 400 VF_VALIDATION_FAILED.
+      // A stored row that breaks a domain rule is a server fault: a plain Error, so a 500.
       throw new Error("A stored invite row is not valid.", { cause: error });
     }
   },

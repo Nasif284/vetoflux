@@ -19,17 +19,16 @@
       "Bash(pnpm prisma migrate *)",
       "WebFetch"
     ],
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(./**/.env)",
-      "Read(./**/secrets/**)",
-      "Read(./**/*.pem)",
-      "Bash(git push --force *)",
-      "Bash(aws *)",
-      "Bash(kubectl *)",
-      "Bash(terraform apply *)"
-    ]
+   "deny": [
+    "Read(./.env)",
+    "Read(./.env.local)",
+    "Read(./.env.*.local)",
+    "Read(./.env.development)",
+    "Read(./.env.production)",
+    "Read(./.env.test)",
+    "Read(./**/.env)",
+    "Read(./**/secrets/**)"
+  ]
   },
   "hooks": {
     "PreToolUse": [

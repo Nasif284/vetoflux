@@ -15,7 +15,8 @@ import type {
   IdentityTransaction,
   SignupRepositories,
 } from "../ports/services/identity-transaction.port.ts";
-import { StartSignUp } from "./start-sign-up.use-case.ts";
+import { StartSignUpUseCase } from "./start-sign-up.use-case.ts";
+import type { StartSignUp } from "../ports/use-cases/start-sign-up.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const DASHBOARD_ORIGIN = "https://app.vetoflux.test";
@@ -37,7 +38,7 @@ function setup() {
     signupCompletePath: SIGNUP_COMPLETE_PATH,
     loginPath: LOGIN_PATH,
   };
-  const startSignUp = new StartSignUp({ transaction, tokens, ids, clock, settings });
+  const startSignUp = new StartSignUpUseCase({ transaction, tokens, ids, clock, settings });
 
   /** The same use case, with every call on the collaborators written to `log`. */
   function loggedStartSignUp(log: string[]): StartSignUp {
@@ -58,7 +59,7 @@ function setup() {
         );
       },
     };
-    return new StartSignUp({
+    return new StartSignUpUseCase({
       transaction: loggedTransaction,
       tokens: recordCalls(tokens, "tokens", log),
       ids: recordCalls(ids, "ids", log),

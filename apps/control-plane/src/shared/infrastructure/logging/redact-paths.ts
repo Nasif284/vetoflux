@@ -1,5 +1,4 @@
-// OAuth and session values that S4 handles. Added to packages/logger's built-in paths through
-// createLogger's extraRedactPaths (docs/specs/s4-foundation.md §4.10).
+// S4's OAuth and session values, added to packages/logger's redact paths (s4-foundation §4.10).
 const S4_SENSITIVE_KEYS = [
   "access_token",
   "refresh_token",

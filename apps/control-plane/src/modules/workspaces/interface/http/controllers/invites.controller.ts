@@ -30,9 +30,18 @@ import {
   ValidQuery,
 } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
-import { CancelInvite } from "../../../application/use-cases/invites/cancel-invite.use-case.ts";
-import { CreateInvite } from "../../../application/use-cases/invites/create-invite.use-case.ts";
-import { ListInvites } from "../../../application/use-cases/invites/list-invites.use-case.ts";
+import {
+  CANCEL_INVITE,
+  type CancelInvite,
+} from "../../../application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
+import {
+  CREATE_INVITE,
+  type CreateInvite,
+} from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
+import {
+  LIST_INVITES,
+  type ListInvites,
+} from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { readIdempotencyKey, requestHashOf } from "../idempotency/idempotency-key.ts";
 import { parseInviteId } from "../ids/invite-id.ts";
@@ -43,14 +52,12 @@ import { type InvitePageResponse, InvitePageResponseDoc } from "../schemas/invit
 import { type InviteResponse, InviteResponseDoc } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
 
-// Structural type, so the controller does not depend on Fastify directly. `ip` already honours
-// TRUSTED_PROXY_CIDRS (app.factory.ts).
+// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
 
-// No route here is @Public(). Only owners and admins may see or send invites, so every route
-// needs `manage_members`, listing included.
+// No route here is @Public(); every route needs `manage_members`, listing included.
 @ApiTags("invites")
 @ApiBearerAuth()
 @ApiParam({
@@ -66,9 +73,9 @@ export class InvitesController {
   readonly #cancelInvite: CancelInvite;
 
   constructor(
-    @Inject(ListInvites) listInvites: ListInvites,
-    @Inject(CreateInvite) createInvite: CreateInvite,
-    @Inject(CancelInvite) cancelInvite: CancelInvite,
+    @Inject(LIST_INVITES) listInvites: ListInvites,
+    @Inject(CREATE_INVITE) createInvite: CreateInvite,
+    @Inject(CANCEL_INVITE) cancelInvite: CancelInvite,
   ) {
     this.#listInvites = listInvites;
     this.#createInvite = createInvite;
@@ -99,8 +106,7 @@ export class InvitesController {
     return toInvitePageResponse(result);
   }
 
-  // Security: the answer never carries the token or the link; they reach only the invited
-  // mailbox, through the email outbox.
+  // Security: the answer never carries the token or the link.
   @Post()
   @HttpCode(201)
   @ApiBody({ type: CreateInviteRequest })

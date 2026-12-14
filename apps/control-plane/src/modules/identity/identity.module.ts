@@ -16,16 +16,53 @@ import type { OpaqueTokenFactory } from "./application/ports/services/opaque-tok
 import type { PasswordHasher } from "./application/ports/services/password-hasher.port.ts";
 import type { PkceGenerator } from "./application/ports/services/pkce-generator.port.ts";
 import type { SecretComparer } from "./application/ports/services/secret-comparer.port.ts";
-import { AuthenticateAccessToken } from "./application/use-cases/authenticate-access-token.use-case.ts";
-import { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
-import { CompleteSignUp } from "./application/use-cases/complete-sign-up.use-case.ts";
-import { GetUserProfile } from "./application/use-cases/get-user-profile.use-case.ts";
-import { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
-import { RefreshSession } from "./application/use-cases/refresh-session.use-case.ts";
-import { SignInWithPassword } from "./application/use-cases/sign-in-with-password.use-case.ts";
-import { SignOut } from "./application/use-cases/sign-out.use-case.ts";
-import { StartGoogleSignIn } from "./application/use-cases/start-google-sign-in.use-case.ts";
-import { StartSignUp } from "./application/use-cases/start-sign-up.use-case.ts";
+import { AuthenticateAccessTokenUseCase } from "./application/use-cases/authenticate-access-token.use-case.ts";
+import {
+  AUTHENTICATE_ACCESS_TOKEN,
+  type AuthenticateAccessToken,
+} from "./application/ports/use-cases/authenticate-access-token.use-case.port.ts";
+import { CompleteGoogleSignInUseCase } from "./application/use-cases/complete-google-sign-in.use-case.ts";
+import {
+  COMPLETE_GOOGLE_SIGN_IN,
+  type CompleteGoogleSignIn,
+} from "./application/ports/use-cases/complete-google-sign-in.use-case.port.ts";
+import { CompleteSignUpUseCase } from "./application/use-cases/complete-sign-up.use-case.ts";
+import {
+  COMPLETE_SIGN_UP,
+  type CompleteSignUp,
+} from "./application/ports/use-cases/complete-sign-up.use-case.port.ts";
+import { GetUserProfileUseCase } from "./application/use-cases/get-user-profile.use-case.ts";
+import {
+  GET_USER_PROFILE,
+  type GetUserProfile,
+} from "./application/ports/use-cases/get-user-profile.use-case.port.ts";
+import { IssueSessionUseCase } from "./application/use-cases/issue-session.use-case.ts";
+import {
+  ISSUE_SESSION,
+  type IssueSession,
+} from "./application/ports/use-cases/issue-session.use-case.port.ts";
+import { RefreshSessionUseCase } from "./application/use-cases/refresh-session.use-case.ts";
+import {
+  REFRESH_SESSION,
+  type RefreshSession,
+} from "./application/ports/use-cases/refresh-session.use-case.port.ts";
+import { SignInWithPasswordUseCase } from "./application/use-cases/sign-in-with-password.use-case.ts";
+import {
+  SIGN_IN_WITH_PASSWORD,
+  type SignInWithPassword,
+} from "./application/ports/use-cases/sign-in-with-password.use-case.port.ts";
+import { SignOutUseCase } from "./application/use-cases/sign-out.use-case.ts";
+import { SIGN_OUT, type SignOut } from "./application/ports/use-cases/sign-out.use-case.port.ts";
+import { StartGoogleSignInUseCase } from "./application/use-cases/start-google-sign-in.use-case.ts";
+import {
+  START_GOOGLE_SIGN_IN,
+  type StartGoogleSignIn,
+} from "./application/ports/use-cases/start-google-sign-in.use-case.port.ts";
+import { StartSignUpUseCase } from "./application/use-cases/start-sign-up.use-case.ts";
+import {
+  START_SIGN_UP,
+  type StartSignUp,
+} from "./application/ports/use-cases/start-sign-up.use-case.port.ts";
 import { LockoutPolicy } from "./domain/services/lockout-policy.ts";
 import { AesGcmOAuthStateSealer } from "./infrastructure/crypto/aes-gcm-oauth-state-sealer.ts";
 import { Argon2PasswordHasher } from "./infrastructure/crypto/argon2-password-hasher.ts";
@@ -158,17 +195,17 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
       inject: [CONFIG],
     },
     {
-      provide: IssueSession,
+      provide: ISSUE_SESSION,
       useFactory: (
         tokens: OpaqueTokenFactory,
         accessTokens: JoseAccessTokens,
         ids: IdGenerator,
         clock: Clock,
-      ): IssueSession => new IssueSession({ tokens, accessTokens, ids, clock }),
+      ): IssueSession => new IssueSessionUseCase({ tokens, accessTokens, ids, clock }),
       inject: [OPAQUE_TOKENS, ACCESS_TOKENS, ID_GENERATOR, CLOCK],
     },
     {
-      provide: StartSignUp,
+      provide: START_SIGN_UP,
       useFactory: (
         transaction: IdentityTransaction,
         tokens: OpaqueTokenFactory,
@@ -176,7 +213,7 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         clock: Clock,
         config: ControlPlaneConfig,
       ): StartSignUp =>
-        new StartSignUp({
+        new StartSignUpUseCase({
           transaction,
           tokens,
           ids,
@@ -190,7 +227,7 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
       inject: [IDENTITY_TRANSACTION, OPAQUE_TOKENS, ID_GENERATOR, CLOCK, CONFIG],
     },
     {
-      provide: CompleteSignUp,
+      provide: COMPLETE_SIGN_UP,
       useFactory: (
         transaction: IdentityTransaction,
         passwords: PasswordHasher,
@@ -199,18 +236,18 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         clock: Clock,
         issueSession: IssueSession,
       ): CompleteSignUp =>
-        new CompleteSignUp({ transaction, passwords, tokens, ids, clock, issueSession }),
+        new CompleteSignUpUseCase({ transaction, passwords, tokens, ids, clock, issueSession }),
       inject: [
         IDENTITY_TRANSACTION,
         PASSWORD_HASHER,
         OPAQUE_TOKENS,
         ID_GENERATOR,
         CLOCK,
-        IssueSession,
+        ISSUE_SESSION,
       ],
     },
     {
-      provide: SignInWithPassword,
+      provide: SIGN_IN_WITH_PASSWORD,
       useFactory: (
         lookup: IdentityLookupRepository,
         transaction: IdentityTransaction,
@@ -218,7 +255,7 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         clock: Clock,
         issueSession: IssueSession,
       ): SignInWithPassword =>
-        new SignInWithPassword({
+        new SignInWithPasswordUseCase({
           lookup,
           transaction,
           passwords,
@@ -226,10 +263,10 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
           lockout: new LockoutPolicy(),
           issueSession,
         }),
-      inject: [IDENTITY_LOOKUP, IDENTITY_TRANSACTION, PASSWORD_HASHER, CLOCK, IssueSession],
+      inject: [IDENTITY_LOOKUP, IDENTITY_TRANSACTION, PASSWORD_HASHER, CLOCK, ISSUE_SESSION],
     },
     {
-      provide: RefreshSession,
+      provide: REFRESH_SESSION,
       useFactory: (
         lookup: IdentityLookupRepository,
         transaction: IdentityTransaction,
@@ -238,7 +275,7 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         ids: IdGenerator,
         clock: Clock,
       ): RefreshSession =>
-        new RefreshSession({ lookup, transaction, tokens, accessTokens, ids, clock }),
+        new RefreshSessionUseCase({ lookup, transaction, tokens, accessTokens, ids, clock }),
       inject: [
         IDENTITY_LOOKUP,
         IDENTITY_TRANSACTION,
@@ -249,40 +286,40 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
       ],
     },
     {
-      provide: SignOut,
+      provide: SIGN_OUT,
       useFactory: (
         lookup: IdentityLookupRepository,
         transaction: IdentityTransaction,
         tokens: OpaqueTokenFactory,
         clock: Clock,
-      ): SignOut => new SignOut({ lookup, transaction, tokens, clock }),
+      ): SignOut => new SignOutUseCase({ lookup, transaction, tokens, clock }),
       inject: [IDENTITY_LOOKUP, IDENTITY_TRANSACTION, OPAQUE_TOKENS, CLOCK],
     },
     {
-      provide: AuthenticateAccessToken,
+      provide: AUTHENTICATE_ACCESS_TOKEN,
       useFactory: (verifier: JoseAccessTokens): AuthenticateAccessToken =>
-        new AuthenticateAccessToken({ verifier }),
+        new AuthenticateAccessTokenUseCase({ verifier }),
       inject: [ACCESS_TOKENS],
     },
     {
-      provide: GetUserProfile,
+      provide: GET_USER_PROFILE,
       useFactory: (transaction: IdentityTransaction): GetUserProfile =>
-        new GetUserProfile({ transaction }),
+        new GetUserProfileUseCase({ transaction }),
       inject: [IDENTITY_TRANSACTION],
     },
     {
-      provide: StartGoogleSignIn,
+      provide: START_GOOGLE_SIGN_IN,
       useFactory: (
         google: GoogleIdentity,
         pkce: PkceGenerator,
         sealer: OAuthStateSealer,
         tokens: OpaqueTokenFactory,
         clock: Clock,
-      ): StartGoogleSignIn => new StartGoogleSignIn({ google, pkce, sealer, tokens, clock }),
+      ): StartGoogleSignIn => new StartGoogleSignInUseCase({ google, pkce, sealer, tokens, clock }),
       inject: [GOOGLE_IDENTITY, PKCE_GENERATOR, OAUTH_STATE_SEALER, OPAQUE_TOKENS, CLOCK],
     },
     {
-      provide: CompleteGoogleSignIn,
+      provide: COMPLETE_GOOGLE_SIGN_IN,
       useFactory: (
         sealer: OAuthStateSealer,
         comparer: SecretComparer,
@@ -293,7 +330,7 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         clock: Clock,
         issueSession: IssueSession,
       ): CompleteGoogleSignIn =>
-        new CompleteGoogleSignIn({
+        new CompleteGoogleSignInUseCase({
           sealer,
           comparer,
           google,
@@ -311,17 +348,17 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         IDENTITY_TRANSACTION,
         ID_GENERATOR,
         CLOCK,
-        IssueSession,
+        ISSUE_SESSION,
       ],
     },
     {
       provide: IdentityRequestAuthenticator,
       useFactory: (authenticate: AuthenticateAccessToken): IdentityRequestAuthenticator =>
         new IdentityRequestAuthenticator(authenticate),
-      inject: [AuthenticateAccessToken],
+      inject: [AUTHENTICATE_ACCESS_TOKEN],
     },
   ],
-  exports: [AuthenticateAccessToken, GetUserProfile, IdentityRequestAuthenticator],
+  exports: [AUTHENTICATE_ACCESS_TOKEN, GET_USER_PROFILE, IdentityRequestAuthenticator],
 })
 export class IdentityModule {
   /** IdentityModule with the given Google instead of the real adapter (tests). */

@@ -37,8 +37,7 @@ function insertUser(admin: PrismaClient, id: string, email: string): Promise<num
     VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now(), 1)`;
 }
 
-// The lookups run with no app.user_id, so these rows are invisible to s4_app except through
-// the SECURITY DEFINER functions.
+// No app.user_id, so these rows are visible to s4_app only through the definer functions.
 describe("PrismaIdentityLookupRepository", () => {
   const { adminUrl, urls } = inject("postgres");
   const clients: PrismaClient[] = [];

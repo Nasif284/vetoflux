@@ -4,8 +4,7 @@ import type {
   WorkspaceActionName,
 } from "../value-objects/workspace-action.value-object.ts";
 
-// The api.md "Roles" table (spec §2.2). Typed as a full Record, so adding an action without a
-// row here does not compile.
+// The api.md "Roles" table (spec §2.2); a full Record, so a missing action does not compile.
 const ALLOWED_ROLES: Readonly<Record<WorkspaceActionName, readonly RoleName[]>> = Object.freeze({
   read: ["owner", "admin", "approver", "viewer"],
   decide_approvals: ["owner", "admin", "approver"],
