@@ -51,6 +51,21 @@ module.exports = {
       to: { path: "/application/use-cases/" },
     },
     {
+      name: "use-cases-only-through-their-port",
+      comment:
+        "outer code depends on a use case's interface in ports/use-cases/; only wiring builds the class",
+      severity: "error",
+      from: {
+        path: "^apps/[^/]+/src/",
+        pathNot: [
+          "/application/use-cases/",
+          "^apps/control-plane/src/modules/[^/]+/[^/]+\\.module\\.ts$",
+          "^apps/[^/]+/src/main[^/]*\\.ts$",
+        ],
+      },
+      to: { path: "/application/use-cases/" },
+    },
+    {
       name: "interface-not-infrastructure",
       comment: "inbound adapters call use cases, not outbound adapters",
       severity: "error",
