@@ -31,9 +31,15 @@ apps/control-plane/src/generated/
 *.key
 secrets/
 
-# Claude Code: personal settings stay local, shared settings are committed
-.claude/settings.local.json
+# Coding-agent files stay local: instructions, rules, skills, hooks and settings
+.claude/
+CLAUDE.md
 CLAUDE.local.md
+AGENTS.md
+.mcp.json
+
+# Project docs (plan, specs, tasks, architecture) stay local
+docs/
 
 # Editors and OS
 .vscode/*
