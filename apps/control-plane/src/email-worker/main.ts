@@ -13,9 +13,7 @@ async function main(): Promise<void> {
     level: config.LOG_LEVEL,
     extraRedactPaths: S4_REDACT_PATHS,
   });
-  // Secret fields print as [redacted], so the whole config can be logged.
   logger.info({ config }, "email worker starting");
-  // Rejects, before any email is claimed, when the login is wrong or the database unreachable.
   const worker = await createEmailWorker(config);
 
   let shuttingDown = false;
@@ -29,7 +27,6 @@ async function main(): Promise<void> {
       logger.error({ grace_ms: config.SHUTDOWN_GRACE_MS }, "shutdown deadline passed; exiting");
       process.exit(1);
     });
-    // close() stops claiming, waits for the email in flight, then disconnects Prisma.
     worker.close().then(
       () => {
         process.exitCode = 0;
@@ -45,7 +42,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  // Security: the error names variables or checks, never config values; the logger redacts.
   createLogger({ service: SERVICE, level: "info", extraRedactPaths: S4_REDACT_PATHS }).fatal(
     { err: error },
     "email worker failed to start",

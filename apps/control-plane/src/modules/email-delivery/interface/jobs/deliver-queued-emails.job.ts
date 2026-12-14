@@ -3,15 +3,14 @@ import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type { DeliverQueuedEmails } from "../../application/use-cases/deliver-queued-emails.use-case.ts";
 
 export interface DeliverQueuedEmailsJobSettings {
-  /** The most emails handled in one batch (one log line); at least 1. */
   batchSize: number;
-  /** How long to sleep when nothing was due (`EMAIL_POLL_INTERVAL_MS`). */
+  // How long to sleep when nothing was due (`EMAIL_POLL_INTERVAL_MS`)
   pollIntervalMs: number;
-  /** The longest wait after repeated failures, such as the database being down. */
+  // The longest wait after repeated failures, such as the database being down.
   maxBackoffMs: number;
 }
 
-/** The worker's poll loop (spec §3.7): one email per call, so `stop()` waits for one at most. */
+// The worker's poll loop
 export class DeliverQueuedEmailsJob {
   readonly #deliverQueuedEmails: Pick<DeliverQueuedEmails, "execute">;
   readonly #logger: Logger;

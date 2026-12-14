@@ -2,7 +2,6 @@ import type { INestApplication } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from "@nestjs/swagger";
 import { REFRESH_COOKIE_NAME } from "../modules/identity/interface/http/cookies/refresh-token.cookie.ts";
 
-// Describes every S4 route as an OpenAPI 3.1 document, from the controllers of an initialised app.
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const description = new DocumentBuilder()
     .setTitle("Vetoflux control plane API")
@@ -14,7 +13,6 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   return SwaggerModule.createDocument(app, description);
 }
 
-// The document as committed in `openapi.json`: keys sorted at every level and a final newline.
 export function renderOpenApiJson(document: OpenAPIObject): string {
   return `${JSON.stringify(sortKeys(document), null, 2)}\n`;
 }

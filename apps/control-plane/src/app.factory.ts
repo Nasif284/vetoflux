@@ -35,7 +35,6 @@ type FrameworkErrors = NonNullable<
   >["frameworkErrors"]
 >;
 
-/** Builds the S4 app without listening; rejects on broken route rules or an RLS-bypassing login. */
 export async function createApp(
   config: ControlPlaneConfig,
   overrides: AppOverrides = {},
@@ -51,12 +50,10 @@ export async function createApp(
   const handleFrameworkError: FrameworkErrors = createFrameworkErrorHandler(logger);
   const adapter = new FastifyAdapter({
     bodyLimit: config.BODY_LIMIT_BYTES,
-    // Security: trust X-Forwarded-* only from TRUSTED_PROXY_CIDRS; a hop count trusts any peer.
     trustProxy: proxies.length > 0 ? proxies : false,
     frameworkErrors: handleFrameworkError,
     genReqId: () => newUuidV7(),
     requestIdHeader: false,
-    // All logging goes through packages/logger; Fastify's own request log prints full URLs.
     logger: false,
     onProtoPoisoning: "error",
     onConstructorPoisoning: "error",
@@ -67,7 +64,6 @@ export async function createApp(
     forceCloseConnections: "idle",
   });
 
-  // abortOnError false (DI errors throw); no bodyParser (CORS simple forms); logger before DI.
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(config, logger, overrides),
     adapter,
@@ -76,11 +72,11 @@ export async function createApp(
   );
   try {
     const fastify = app.getHttpAdapter().getInstance();
-    // Order matters (spec §4.5): request ID, then security headers, then CORS before the guards.
+
     fastify.addHook("onRequest", createRequestContextHook(logger));
     fastify.addHook("onRequest", securityHeadersHook);
+
     await app.register(fastifyCors, {
-      // A list, not a string: the plugin then echoes only a matching Origin, never every caller's.
       origin: [config.DASHBOARD_ORIGIN],
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -88,12 +84,13 @@ export async function createApp(
       exposedHeaders: ["x-request-id", "retry-after"],
       maxAge: 600,
     });
-    // Parsing only, no signing secret: sign-in seals its own cookies through packages/crypto.
     await app.register(fastifyCookie);
+
     fastify.addHook("onResponse", createRequestLoggingHook(logger));
     const drain = createConnectionDrainHooks();
     fastify.addHook("preClose", drain.preClose);
     fastify.addHook("onSend", drain.onSend);
+
     // Security: no text/plain parser, so any non-JSON body is refused before a handler sees it.
     fastify.removeContentTypeParser("text/plain");
 
@@ -112,7 +109,6 @@ export async function createApp(
   }
 }
 
-// F10: an unreachable database does not stop startup; a login that bypasses RLS does.
 async function checkDatabaseRoleAtStartup(
   prisma: PrismaClient,
   logger: ReturnType<typeof createLogger>,

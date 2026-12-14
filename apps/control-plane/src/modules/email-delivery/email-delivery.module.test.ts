@@ -12,7 +12,6 @@ describe("EmailDeliveryModule", () => {
   it("provides DeliverQueuedEmails and DeliverQueuedEmailsJob without touching the database", async () => {
     const logger = createLogger({ service: "email-worker", level: "fatal" });
 
-    // Compiling does not init, so no database is needed (Prisma connects lazily).
     const moduleRef = await Test.createTestingModule({
       imports: [
         LoggerModule.forRoot(logger),

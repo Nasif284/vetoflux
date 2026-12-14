@@ -29,11 +29,9 @@ import { DeliverQueuedEmailsJob } from "./interface/jobs/deliver-queued-emails.j
 
 export interface EmailDeliveryModuleOptions {
   config: EmailWorkerConfig;
-  /** Test only: replaces the SMTP sender. */
   sender?: EmailSender;
 }
 
-// The longest wait between batches after failures in a row (the database down, for example).
 const MAX_BACKOFF_MS = 60_000;
 
 const EMAIL_PRISMA = Symbol("EmailWorkerPrismaClient");
@@ -41,7 +39,6 @@ const CLOCK = Symbol("Clock");
 const EMAIL_SENDER = Symbol("EmailSender");
 const EMAIL_DELIVERY_TRANSACTION = Symbol("EmailDeliveryTransaction");
 
-/** The email worker: checks its database login, then polls until shutdown; own config only. */
 @Module({})
 export class EmailDeliveryModule
   implements OnApplicationBootstrap, BeforeApplicationShutdown, OnApplicationShutdown
@@ -130,14 +127,12 @@ export class EmailDeliveryModule
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    // Security: no email is claimed before both checks pass; any failure rejects startup.
     await checkDatabaseRole(this.#prisma);
     await checkEmailWorkerPrivileges(this.#prisma);
     this.#job.start();
     this.#logger.info("Email worker started");
   }
 
-  // Before Prisma disconnects: stop claiming and let the email in flight finish.
   async beforeApplicationShutdown(): Promise<void> {
     await this.#job.stop();
   }

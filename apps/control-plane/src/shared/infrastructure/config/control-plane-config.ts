@@ -16,15 +16,12 @@ export const controlPlaneConfigSchema = {
   LOG_LEVEL: field.enum({ values: LOG_LEVELS, default: "info" }),
   DATABASE_URL: field.secret(),
   DASHBOARD_ORIGIN: field.url({ protocols: ["https:", "http:"] }),
-  // Security: the load balancer's addresses, never "trust all"; "none" trusts no proxy (local).
   TRUSTED_PROXY_CIDRS: field.string(),
   BODY_LIMIT_BYTES: field.int({ min: 1_024, max: 4_194_304, default: 65_536 }),
   REQUEST_TIMEOUT_MS: field.int({ min: 1_000, max: 120_000, default: 30_000 }),
-  // Longer than the ALB idle timeout (60 s), so the ALB never reuses a socket Node has closed.
   KEEP_ALIVE_TIMEOUT_MS: field.int({ min: 1_000, max: 300_000, default: 65_000 }),
   SHUTDOWN_GRACE_MS: field.int({ min: 1_000, max: 120_000, default: 25_000 }),
   READINESS_TIMEOUT_MS: field.int({ min: 100, max: 5_000, default: 1_000 }),
-  // Sign-in (spec s4-sign-in §3.7). The three keys are base64 of exactly 32 bytes, see keyBytes.
   ACCESS_TOKEN_SIGNING_KEY: field.secret(),
   OAUTH_STATE_KEY: field.secret(),
   EMAIL_PAYLOAD_KEY: field.secret(),
