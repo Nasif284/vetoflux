@@ -38,6 +38,9 @@ CLAUDE.local.md
 AGENTS.md
 .mcp.json
 
+# Project docs (plan, specs, tasks, architecture) stay local
+docs/
+
 # Editors and OS
 .vscode/*
 !.vscode/extensions.json
