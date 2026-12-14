@@ -12,8 +12,9 @@ import { DisplayName } from "../../domain/value-objects/display-name.value-objec
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { CompleteSignUp, type CompleteSignUpInput } from "./complete-sign-up.use-case.ts";
-import { IssueSession } from "./issue-session.use-case.ts";
+import { CompleteSignUpUseCase } from "./complete-sign-up.use-case.ts";
+import type { CompleteSignUpInput } from "../ports/use-cases/complete-sign-up.use-case.port.ts";
+import { IssueSessionUseCase } from "./issue-session.use-case.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const ACCESS_TTL_SECONDS = 900;
@@ -31,8 +32,8 @@ function setup() {
   const passwords = new FakePasswordHasher();
   // The same lookups the transaction hands out, so a test can stage an answer.
   const lookup = transaction.lookups;
-  const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
-  const completeSignUp = new CompleteSignUp({
+  const issueSession = new IssueSessionUseCase({ tokens, accessTokens, ids, clock });
+  const completeSignUp = new CompleteSignUpUseCase({
     transaction,
     passwords,
     tokens,

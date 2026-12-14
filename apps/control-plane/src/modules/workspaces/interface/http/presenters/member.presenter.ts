@@ -1,6 +1,6 @@
 import type { MemberProfile } from "../../../application/ports/repositories/member-profile.repository.port.ts";
-import type { ChangeMemberRoleResult } from "../../../application/use-cases/members/change-member-role.use-case.ts";
-import type { ListMembersResult } from "../../../application/use-cases/members/list-members.use-case.ts";
+import type { ChangeMemberRoleResult } from "../../../application/ports/use-cases/members/change-member-role.use-case.port.ts";
+import type { ListMembersResult } from "../../../application/ports/use-cases/members/list-members.use-case.port.ts";
 import { toPublicMemberId } from "../ids/member-id.ts";
 import { encodeCursor } from "../pagination/cursor.ts";
 import type { MemberPageResponse } from "../schemas/member-page.response.ts";

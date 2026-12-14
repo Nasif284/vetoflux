@@ -1,4 +1,4 @@
-import type { GetCurrentUserResult } from "../../../application/use-cases/workspaces/get-current-user.use-case.ts";
+import type { GetCurrentUserResult } from "../../../application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import type { MeResponse } from "../schemas/me.response.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 import { toPublicWorkspaceId } from "./workspace.presenter.ts";

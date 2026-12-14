@@ -11,21 +11,15 @@ import type {
   IdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
 import type { PasswordHasher } from "../ports/services/password-hasher.port.ts";
-import type { IssueSession, IssuedSession } from "./issue-session.use-case.ts";
-
-export interface SignInWithPasswordInput {
-  email: string;
-  password: string;
-  ip: string | null;
-  userAgent: string | null;
-}
-
-export interface SignInWithPasswordResult {
-  userId: UserId;
-  /** The user as this sign-in saved it; the controller shows it in the response. */
-  user: User;
-  session: IssuedSession;
-}
+import type {
+  IssuedSession,
+  IssueSession,
+} from "../ports/use-cases/issue-session.use-case.port.ts";
+import type {
+  SignInWithPassword,
+  SignInWithPasswordInput,
+  SignInWithPasswordResult,
+} from "../ports/use-cases/sign-in-with-password.use-case.port.ts";
 
 type Outcome =
   | { kind: "signed_in"; user: User; session: IssuedSession }
@@ -40,7 +34,7 @@ function refusal(code: "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED"): DomainEr
       new DomainError("VF_INVALID_CREDENTIALS", "The email or password is wrong.");
 }
 
-export class SignInWithPassword {
+export class SignInWithPasswordUseCase implements SignInWithPassword {
   readonly #lookup: IdentityLookupRepository;
   readonly #transaction: IdentityTransaction;
   readonly #passwords: PasswordHasher;

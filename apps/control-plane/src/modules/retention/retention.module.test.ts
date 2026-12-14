@@ -3,7 +3,8 @@ import { createLogger } from "@vetoflux/logger";
 import { describe, expect, it } from "vitest";
 import { anEmailWorkerConfig } from "../../../test/builders/email-worker-config.builder.ts";
 import { LoggerModule } from "../../shared/infrastructure/logging/logger.module.ts";
-import { PurgeExpiredRows } from "./application/use-cases/purge-expired-rows.use-case.ts";
+import { PurgeExpiredRowsUseCase } from "./application/use-cases/purge-expired-rows.use-case.ts";
+import { PURGE_EXPIRED_ROWS } from "./application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 import { PurgeExpiredRowsJob } from "./interface/jobs/purge-expired-rows.job.ts";
 import { RetentionModule } from "./retention.module.ts";
 
@@ -19,7 +20,9 @@ describe("RetentionModule", () => {
       ],
     }).compile();
 
-    expect(moduleRef.get(PurgeExpiredRows, { strict: false })).toBeInstanceOf(PurgeExpiredRows);
+    expect(moduleRef.get(PURGE_EXPIRED_ROWS, { strict: false })).toBeInstanceOf(
+      PurgeExpiredRowsUseCase,
+    );
     expect(moduleRef.get(PurgeExpiredRowsJob, { strict: false })).toBeInstanceOf(
       PurgeExpiredRowsJob,
     );

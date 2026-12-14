@@ -17,8 +17,8 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { ChangeMemberRole } from "./change-member-role.use-case.ts";
-import type { ChangeMemberRoleInput } from "./change-member-role.use-case.ts";
+import { ChangeMemberRoleUseCase } from "./change-member-role.use-case.ts";
+import type { ChangeMemberRoleInput } from "../../ports/use-cases/members/change-member-role.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -36,7 +36,7 @@ function setup() {
   const store = new InMemoryWorkspacesStore();
   const transaction = new InMemoryWorkspacesTransaction(store);
   const clock = new FixedClock(NOW);
-  const changeMemberRole = new ChangeMemberRole({ transaction, clock });
+  const changeMemberRole = new ChangeMemberRoleUseCase({ transaction, clock });
 
   function addWorkspace(id: WorkspaceId = WORKSPACE_ID): void {
     const workspace = Workspace.restore(

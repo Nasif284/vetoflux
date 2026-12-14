@@ -5,7 +5,7 @@ import { CapturedLogDestination } from "../../../../../test/fakes/shared/service
 import type {
   DeliverQueuedEmailsInput,
   DeliverQueuedEmailsResult,
-} from "../../application/use-cases/deliver-queued-emails.use-case.ts";
+} from "../../application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
 import { DeliverQueuedEmailsJob } from "./deliver-queued-emails.job.ts";
 
 const INFO = 30;

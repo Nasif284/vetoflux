@@ -1,5 +1,5 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import type { CheckStatus } from "../../../application/use-cases/check-readiness.use-case.ts";
+import type { CheckStatus } from "../../../application/ports/use-cases/check-readiness.use-case.port.ts";
 
 export interface LivenessResponse {
   status: "ok" | "draining";

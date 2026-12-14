@@ -19,9 +19,12 @@ import {
   WORKSPACE_AUTHORIZER,
   WorkspaceAccessGuard,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
-import { ChangeMemberRole } from "../../../application/use-cases/members/change-member-role.use-case.ts";
-import { ListMembers } from "../../../application/use-cases/members/list-members.use-case.ts";
-import { RemoveMember } from "../../../application/use-cases/members/remove-member.use-case.ts";
+import { ChangeMemberRoleUseCase } from "../../../application/use-cases/members/change-member-role.use-case.ts";
+import { CHANGE_MEMBER_ROLE } from "../../../application/ports/use-cases/members/change-member-role.use-case.port.ts";
+import { ListMembersUseCase } from "../../../application/use-cases/members/list-members.use-case.ts";
+import { LIST_MEMBERS } from "../../../application/ports/use-cases/members/list-members.use-case.port.ts";
+import { RemoveMemberUseCase } from "../../../application/use-cases/members/remove-member.use-case.ts";
+import { REMOVE_MEMBER } from "../../../application/ports/use-cases/members/remove-member.use-case.port.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
@@ -106,9 +109,12 @@ async function setup() {
   const moduleRef = await Test.createTestingModule({
     controllers: [MembersController],
     providers: [
-      { provide: ListMembers, useValue: new ListMembers({ transaction }) },
-      { provide: ChangeMemberRole, useValue: new ChangeMemberRole({ transaction, clock }) },
-      { provide: RemoveMember, useValue: new RemoveMember({ transaction, clock }) },
+      { provide: LIST_MEMBERS, useValue: new ListMembersUseCase({ transaction }) },
+      {
+        provide: CHANGE_MEMBER_ROLE,
+        useValue: new ChangeMemberRoleUseCase({ transaction, clock }),
+      },
+      { provide: REMOVE_MEMBER, useValue: new RemoveMemberUseCase({ transaction, clock }) },
       {
         provide: REQUEST_AUTHENTICATOR,
         useValue: new FakeRequestAuthenticator(new Map([["good-token", USER_ID]])),

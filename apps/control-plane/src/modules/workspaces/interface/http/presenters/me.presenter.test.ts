@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { GetCurrentUserResult } from "../../../application/use-cases/workspaces/get-current-user.use-case.ts";
+import type { GetCurrentUserResult } from "../../../application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";

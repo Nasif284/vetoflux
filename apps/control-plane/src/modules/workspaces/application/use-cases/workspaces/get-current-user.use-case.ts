@@ -1,23 +1,17 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { MyWorkspace } from "../../ports/repositories/membership.repository.port.ts";
-import type { UserDirectory, UserProfile } from "../../ports/services/user-directory.port.ts";
+import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface GetCurrentUserInput {
-  userId: UserId;
-}
-
-export interface GetCurrentUserResult {
-  user: UserProfile;
-  /** Every active workspace the user belongs to, with the user's role, by workspace id. */
-  workspaces: MyWorkspace[];
-}
+import type {
+  GetCurrentUser,
+  GetCurrentUserInput,
+  GetCurrentUserResult,
+} from "../../ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 
 // `/me` is not paged (§3.7), so read all pages; memberships are bounded by the cap and invites.
 const PAGE_SIZE = 100;
 
-export class GetCurrentUser {
+export class GetCurrentUserUseCase implements GetCurrentUser {
   readonly #users: UserDirectory;
   readonly #transaction: WorkspacesTransaction;
 

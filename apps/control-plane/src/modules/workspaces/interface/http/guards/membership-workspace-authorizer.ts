@@ -2,7 +2,7 @@ import type {
   WorkspaceAccessRequest,
   WorkspaceAuthorizer,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
-import type { AuthorizeWorkspaceAction } from "../../../application/use-cases/authorize-workspace-action.use-case.ts";
+import type { AuthorizeWorkspaceAction } from "../../../application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
 
 /** Lets the global WorkspaceAccessGuard check workspace actions with AuthorizeWorkspaceAction. */
 export class MembershipWorkspaceAuthorizer implements WorkspaceAuthorizer {

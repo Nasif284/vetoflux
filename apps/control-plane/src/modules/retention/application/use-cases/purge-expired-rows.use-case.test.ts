@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { InMemoryRetentionRepository } from "../../../../../test/fakes/retention/repositories/in-memory-retention.repository.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { RetentionPolicy } from "../../domain/services/retention-policy.ts";
-import { PurgeExpiredRows } from "./purge-expired-rows.use-case.ts";
+import { PurgeExpiredRowsUseCase } from "./purge-expired-rows.use-case.ts";
 
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,7 +28,7 @@ class CountingClock {
 
 function setup() {
   const retention = new InMemoryRetentionRepository();
-  const useCase = new PurgeExpiredRows({
+  const useCase = new PurgeExpiredRowsUseCase({
     retention,
     policy: new RetentionPolicy(),
     clock: new FixedClock(NOW),
@@ -224,7 +224,11 @@ describe("PurgeExpiredRows", () => {
         });
       }
       const clock = new CountingClock();
-      const useCase = new PurgeExpiredRows({ retention, policy: new RetentionPolicy(), clock });
+      const useCase = new PurgeExpiredRowsUseCase({
+        retention,
+        policy: new RetentionPolicy(),
+        clock,
+      });
 
       await useCase.execute({ batchSize: 2 });
 

@@ -18,9 +18,18 @@ import {
   ValidQuery,
 } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
-import { ChangeMemberRole } from "../../../application/use-cases/members/change-member-role.use-case.ts";
-import { ListMembers } from "../../../application/use-cases/members/list-members.use-case.ts";
-import { RemoveMember } from "../../../application/use-cases/members/remove-member.use-case.ts";
+import {
+  CHANGE_MEMBER_ROLE,
+  type ChangeMemberRole,
+} from "../../../application/ports/use-cases/members/change-member-role.use-case.port.ts";
+import {
+  LIST_MEMBERS,
+  type ListMembers,
+} from "../../../application/ports/use-cases/members/list-members.use-case.port.ts";
+import {
+  REMOVE_MEMBER,
+  type RemoveMember,
+} from "../../../application/ports/use-cases/members/remove-member.use-case.port.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { parseMemberId } from "../ids/member-id.ts";
 import { decodeCursor } from "../pagination/cursor.ts";
@@ -50,9 +59,9 @@ export class MembersController {
   readonly #removeMember: RemoveMember;
 
   constructor(
-    @Inject(ListMembers) listMembers: ListMembers,
-    @Inject(ChangeMemberRole) changeMemberRole: ChangeMemberRole,
-    @Inject(RemoveMember) removeMember: RemoveMember,
+    @Inject(LIST_MEMBERS) listMembers: ListMembers,
+    @Inject(CHANGE_MEMBER_ROLE) changeMemberRole: ChangeMemberRole,
+    @Inject(REMOVE_MEMBER) removeMember: RemoveMember,
   ) {
     this.#listMembers = listMembers;
     this.#changeMemberRole = changeMemberRole;

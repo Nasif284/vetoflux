@@ -5,16 +5,32 @@ import { aConfig } from "../../../test/builders/config.builder.ts";
 import { FakeGoogleIdentity } from "../../../test/fakes/identity/services/fake-google-identity.ts";
 import { ConfigModule } from "../../shared/infrastructure/config/config.module.ts";
 import { PrismaModule } from "../../shared/infrastructure/prisma/prisma.module.ts";
-import { AuthenticateAccessToken } from "./application/use-cases/authenticate-access-token.use-case.ts";
-import { CompleteSignUp } from "./application/use-cases/complete-sign-up.use-case.ts";
-import { CompleteGoogleSignIn } from "./application/use-cases/complete-google-sign-in.use-case.ts";
-import { GetUserProfile } from "./application/use-cases/get-user-profile.use-case.ts";
-import { IssueSession } from "./application/use-cases/issue-session.use-case.ts";
-import { RefreshSession } from "./application/use-cases/refresh-session.use-case.ts";
-import { SignInWithPassword } from "./application/use-cases/sign-in-with-password.use-case.ts";
-import { SignOut } from "./application/use-cases/sign-out.use-case.ts";
-import { StartGoogleSignIn } from "./application/use-cases/start-google-sign-in.use-case.ts";
-import { StartSignUp } from "./application/use-cases/start-sign-up.use-case.ts";
+import {
+  AUTHENTICATE_ACCESS_TOKEN,
+  type AuthenticateAccessToken,
+} from "./application/ports/use-cases/authenticate-access-token.use-case.port.ts";
+import { AuthenticateAccessTokenUseCase } from "./application/use-cases/authenticate-access-token.use-case.ts";
+import { COMPLETE_GOOGLE_SIGN_IN } from "./application/ports/use-cases/complete-google-sign-in.use-case.port.ts";
+import { CompleteGoogleSignInUseCase } from "./application/use-cases/complete-google-sign-in.use-case.ts";
+import { COMPLETE_SIGN_UP } from "./application/ports/use-cases/complete-sign-up.use-case.port.ts";
+import { CompleteSignUpUseCase } from "./application/use-cases/complete-sign-up.use-case.ts";
+import { GET_USER_PROFILE } from "./application/ports/use-cases/get-user-profile.use-case.port.ts";
+import { GetUserProfileUseCase } from "./application/use-cases/get-user-profile.use-case.ts";
+import { ISSUE_SESSION } from "./application/ports/use-cases/issue-session.use-case.port.ts";
+import { IssueSessionUseCase } from "./application/use-cases/issue-session.use-case.ts";
+import { REFRESH_SESSION } from "./application/ports/use-cases/refresh-session.use-case.port.ts";
+import { RefreshSessionUseCase } from "./application/use-cases/refresh-session.use-case.ts";
+import { SIGN_IN_WITH_PASSWORD } from "./application/ports/use-cases/sign-in-with-password.use-case.port.ts";
+import { SignInWithPasswordUseCase } from "./application/use-cases/sign-in-with-password.use-case.ts";
+import { SIGN_OUT } from "./application/ports/use-cases/sign-out.use-case.port.ts";
+import { SignOutUseCase } from "./application/use-cases/sign-out.use-case.ts";
+import {
+  START_GOOGLE_SIGN_IN,
+  type StartGoogleSignIn,
+} from "./application/ports/use-cases/start-google-sign-in.use-case.port.ts";
+import { StartGoogleSignInUseCase } from "./application/use-cases/start-google-sign-in.use-case.ts";
+import { START_SIGN_UP } from "./application/ports/use-cases/start-sign-up.use-case.port.ts";
+import { StartSignUpUseCase } from "./application/use-cases/start-sign-up.use-case.ts";
 import { IdentityModule } from "./identity.module.ts";
 import * as identityIndex from "./index.ts";
 import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
@@ -31,7 +47,7 @@ const EXPORTED_AUTHENTICATOR_ADAPTER = Symbol("ExportedAuthenticatorAdapter");
     {
       provide: EXPORTED_AUTHENTICATE,
       useFactory: (useCase: AuthenticateAccessToken) => useCase,
-      inject: [AuthenticateAccessToken],
+      inject: [AUTHENTICATE_ACCESS_TOKEN],
     },
     {
       provide: EXPORTED_AUTHENTICATOR_ADAPTER,
@@ -43,16 +59,16 @@ const EXPORTED_AUTHENTICATOR_ADAPTER = Symbol("ExportedAuthenticatorAdapter");
 class ConsumerModule {}
 
 const USE_CASES = [
-  IssueSession,
-  StartSignUp,
-  CompleteSignUp,
-  SignInWithPassword,
-  RefreshSession,
-  SignOut,
-  AuthenticateAccessToken,
-  StartGoogleSignIn,
-  CompleteGoogleSignIn,
-  GetUserProfile,
+  ["IssueSession", ISSUE_SESSION, IssueSessionUseCase],
+  ["StartSignUp", START_SIGN_UP, StartSignUpUseCase],
+  ["CompleteSignUp", COMPLETE_SIGN_UP, CompleteSignUpUseCase],
+  ["SignInWithPassword", SIGN_IN_WITH_PASSWORD, SignInWithPasswordUseCase],
+  ["RefreshSession", REFRESH_SESSION, RefreshSessionUseCase],
+  ["SignOut", SIGN_OUT, SignOutUseCase],
+  ["AuthenticateAccessToken", AUTHENTICATE_ACCESS_TOKEN, AuthenticateAccessTokenUseCase],
+  ["StartGoogleSignIn", START_GOOGLE_SIGN_IN, StartGoogleSignInUseCase],
+  ["CompleteGoogleSignIn", COMPLETE_GOOGLE_SIGN_IN, CompleteGoogleSignInUseCase],
+  ["GetUserProfile", GET_USER_PROFILE, GetUserProfileUseCase],
 ] as const;
 
 const CONTROLLERS = [AuthController, GoogleAuthController] as const;
@@ -78,15 +94,12 @@ describe("IdentityModule", () => {
     vi.restoreAllMocks();
   });
 
-  it.each(USE_CASES.map((useCase) => [useCase.name, useCase] as const))(
-    "provides %s",
-    async (_name, useCase) => {
-      const moduleRef = await compile();
+  it.each(USE_CASES)("provides %s", async (_name, token, useCase) => {
+    const moduleRef = await compile();
 
-      expect(moduleRef.get(useCase, { strict: false })).toBeInstanceOf(useCase);
-      await moduleRef.close();
-    },
-  );
+    expect(moduleRef.get(token, { strict: false })).toBeInstanceOf(useCase);
+    await moduleRef.close();
+  });
 
   it.each(CONTROLLERS.map((controller) => [controller.name, controller] as const))(
     "provides the %s",
@@ -105,23 +118,30 @@ describe("IdentityModule", () => {
   });
 
   it("index.ts exports StartSignUp and CompleteSignUp, not the removed sign-up use cases", () => {
-    expect(identityIndex.StartSignUp).toBe(StartSignUp);
-    expect(identityIndex.CompleteSignUp).toBe(CompleteSignUp);
+    expect(identityIndex.START_SIGN_UP).toBe(START_SIGN_UP);
+    expect(identityIndex.COMPLETE_SIGN_UP).toBe(COMPLETE_SIGN_UP);
     const exported = Object.keys(identityIndex);
     expect(exported).not.toContain("SignUpWithPassword");
     expect(exported).not.toContain("VerifyEmail");
     expect(exported).not.toContain("ResendVerificationEmail");
   });
 
-  it("index.ts exports GetUserProfile", () => {
-    expect(identityIndex.GetUserProfile).toBe(GetUserProfile);
+  it("index.ts exports GetUserProfile's token", () => {
+    expect(identityIndex.GET_USER_PROFILE).toBe(GET_USER_PROFILE);
+  });
+
+  it("index.ts exports no use case class", () => {
+    const exported = Object.keys(identityIndex);
+    for (const [, , useCase] of USE_CASES) {
+      expect(exported).not.toContain(useCase.name);
+    }
   });
 
   it("exports AuthenticateAccessToken to importing modules", async () => {
     const moduleRef = await compile(ConsumerModule);
 
     expect(moduleRef.get(EXPORTED_AUTHENTICATE, { strict: false })).toBeInstanceOf(
-      AuthenticateAccessToken,
+      AuthenticateAccessTokenUseCase,
     );
     await moduleRef.close();
   });
@@ -159,7 +179,7 @@ describe("IdentityModule", () => {
   it("withOverrides({ googleIdentity }) makes StartGoogleSignIn use that Google", async () => {
     const googleIdentity = new FakeGoogleIdentity();
     const moduleRef = await compileOnly(IdentityModule.withOverrides({ googleIdentity }));
-    const start = moduleRef.get(StartGoogleSignIn, { strict: false });
+    const start = moduleRef.get<StartGoogleSignIn>(START_GOOGLE_SIGN_IN, { strict: false });
 
     const result = await start.execute({ returnTo: "/" });
 

@@ -1,19 +1,12 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { OwnershipRules } from "../../../domain/services/ownership-rules.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface RemoveMemberInput {
-  workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
-  userId: UserId;
-  /** The target membership's UUID, without `mem_`, as taken from the path. */
-  membershipId: string;
-  ip: string | null;
-}
+import type {
+  RemoveMember,
+  RemoveMemberInput,
+} from "../../ports/use-cases/members/remove-member.use-case.port.ts";
 
 function notFound(): DomainError {
   return new DomainError("VF_NOT_FOUND", "Member not found.");
@@ -29,7 +22,7 @@ function checkedMembershipId(raw: string): MembershipId {
 }
 
 // Access ends on the next request: roles are read per request, never cached in the token.
-export class RemoveMember {
+export class RemoveMemberUseCase implements RemoveMember {
   readonly #transaction: WorkspacesTransaction;
   readonly #clock: Clock;
   readonly #rules = new OwnershipRules();

@@ -13,7 +13,7 @@ import { EmailComposer } from "../../domain/services/email-composer.ts";
 import { RetryPolicy } from "../../domain/services/retry-policy.ts";
 import { EmailPayload } from "../../domain/value-objects/email-payload.value-object.ts";
 import { EmailTemplate } from "../../domain/value-objects/email-template.value-object.ts";
-import { DeliverQueuedEmails } from "./deliver-queued-emails.use-case.ts";
+import { DeliverQueuedEmailsUseCase } from "./deliver-queued-emails.use-case.ts";
 
 const NOW = new Date("2026-12-08T10:00:00Z");
 const MINUTE_MS = 60 * 1000;
@@ -62,7 +62,7 @@ function setup() {
   const transaction = new InMemoryEmailDeliveryTransaction(repository);
   const sender = new RecordingEmailSender();
   const clock = new FixedClock(NOW);
-  const useCase = new DeliverQueuedEmails({
+  const useCase = new DeliverQueuedEmailsUseCase({
     transaction,
     sender,
     composer: new EmailComposer(),

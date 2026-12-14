@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FakeDependencyProbe } from "../../../../../../test/fakes/health/services/fake-dependency-probe.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
-import { CheckReadiness } from "../../../application/use-cases/check-readiness.use-case.ts";
+import { CheckReadinessUseCase } from "../../../application/use-cases/check-readiness.use-case.ts";
+import { CHECK_READINESS } from "../../../application/ports/use-cases/check-readiness.use-case.port.ts";
 import { HealthController } from "./health.controller.ts";
 
 let app: NestFastifyApplication | undefined;
@@ -32,7 +33,7 @@ async function setup(
   const moduleRef = await Test.createTestingModule({
     controllers: [HealthController],
     providers: [
-      { provide: CheckReadiness, useValue: new CheckReadiness({ probes, timeoutMs }) },
+      { provide: CHECK_READINESS, useValue: new CheckReadinessUseCase({ probes, timeoutMs }) },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
     ],
   }).compile();

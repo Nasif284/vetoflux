@@ -13,22 +13,12 @@ import type {
   IdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
 import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
-import type { IssuedSession } from "./issue-session.use-case.ts";
-
-export interface RefreshSessionInput {
-  /** The refresh cookie's value; null when the request had no cookie. */
-  refreshToken: string | null;
-  ip: string | null;
-  userAgent: string | null;
-}
-
-export interface RefreshSessionResult {
-  userId: UserId;
-  /** The user's current state, read during this rotation. */
-  user: User;
-  /** The same family as before, with a new refresh token and a new access token. */
-  session: IssuedSession;
-}
+import type { IssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
+import type {
+  RefreshSession,
+  RefreshSessionInput,
+  RefreshSessionResult,
+} from "../ports/use-cases/refresh-session.use-case.port.ts";
 
 type Outcome =
   | { kind: "rotated"; user: User; session: IssuedSession }
@@ -42,7 +32,7 @@ function refusal(code: "VF_UNAUTHENTICATED" | "VF_REFRESH_REUSED"): DomainError 
     : new DomainError("VF_UNAUTHENTICATED", "Please sign in again.");
 }
 
-export class RefreshSession {
+export class RefreshSessionUseCase implements RefreshSession {
   readonly #lookup: IdentityLookupRepository;
   readonly #transaction: IdentityTransaction;
   readonly #tokens: OpaqueTokenFactory;

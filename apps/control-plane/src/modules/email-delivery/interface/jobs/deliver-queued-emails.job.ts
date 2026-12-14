@@ -1,6 +1,6 @@
 import type { Logger } from "@vetoflux/logger";
 import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
-import type { DeliverQueuedEmails } from "../../application/use-cases/deliver-queued-emails.use-case.ts";
+import type { DeliverQueuedEmails } from "../../application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
 
 export interface DeliverQueuedEmailsJobSettings {
   batchSize: number;

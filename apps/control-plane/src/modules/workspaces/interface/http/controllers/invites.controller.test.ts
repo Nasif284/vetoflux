@@ -22,9 +22,12 @@ import {
   WORKSPACE_AUTHORIZER,
   WorkspaceAccessGuard,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
-import { CancelInvite } from "../../../application/use-cases/invites/cancel-invite.use-case.ts";
-import { CreateInvite } from "../../../application/use-cases/invites/create-invite.use-case.ts";
-import { ListInvites } from "../../../application/use-cases/invites/list-invites.use-case.ts";
+import { CancelInviteUseCase } from "../../../application/use-cases/invites/cancel-invite.use-case.ts";
+import { CANCEL_INVITE } from "../../../application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
+import { CreateInviteUseCase } from "../../../application/use-cases/invites/create-invite.use-case.ts";
+import { CREATE_INVITE } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
+import { ListInvitesUseCase } from "../../../application/use-cases/invites/list-invites.use-case.ts";
+import { LIST_INVITES } from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
@@ -137,12 +140,19 @@ async function setup() {
   const moduleRef = await Test.createTestingModule({
     controllers: [InvitesController],
     providers: [
-      { provide: ListInvites, useValue: new ListInvites({ transaction, clock }) },
+      { provide: LIST_INVITES, useValue: new ListInvitesUseCase({ transaction, clock }) },
       {
-        provide: CreateInvite,
-        useValue: new CreateInvite({ transaction, users, tokens, ids, clock, settings: SETTINGS }),
+        provide: CREATE_INVITE,
+        useValue: new CreateInviteUseCase({
+          transaction,
+          users,
+          tokens,
+          ids,
+          clock,
+          settings: SETTINGS,
+        }),
       },
-      { provide: CancelInvite, useValue: new CancelInvite({ transaction, clock }) },
+      { provide: CANCEL_INVITE, useValue: new CancelInviteUseCase({ transaction, clock }) },
       {
         provide: REQUEST_AUTHENTICATOR,
         useValue: new FakeRequestAuthenticator(new Map([["good-token", USER_ID]])),

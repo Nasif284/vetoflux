@@ -3,7 +3,10 @@ import { type BeforeApplicationShutdown, Controller, Get, Inject, Res } from "@n
 import { DomainError } from "@vetoflux/errors";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
-import { CheckReadiness } from "../../../application/use-cases/check-readiness.use-case.ts";
+import {
+  CHECK_READINESS,
+  type CheckReadiness,
+} from "../../../application/ports/use-cases/check-readiness.use-case.port.ts";
 import {
   type LivenessResponse,
   LivenessResponseDoc,
@@ -24,7 +27,7 @@ export class HealthController implements BeforeApplicationShutdown {
   readonly #checkReadiness: CheckReadiness;
   #draining = false;
 
-  constructor(@Inject(CheckReadiness) checkReadiness: CheckReadiness) {
+  constructor(@Inject(CHECK_READINESS) checkReadiness: CheckReadiness) {
     this.#checkReadiness = checkReadiness;
   }
 

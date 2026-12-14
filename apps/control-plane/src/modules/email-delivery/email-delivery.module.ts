@@ -19,7 +19,11 @@ import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts"
 import type { Clock } from "./application/ports/services/clock.port.ts";
 import type { EmailDeliveryTransaction } from "./application/ports/services/email-delivery-transaction.port.ts";
 import type { EmailSender } from "./application/ports/services/email-sender.port.ts";
-import { DeliverQueuedEmails } from "./application/use-cases/deliver-queued-emails.use-case.ts";
+import { DeliverQueuedEmailsUseCase } from "./application/use-cases/deliver-queued-emails.use-case.ts";
+import {
+  DELIVER_QUEUED_EMAILS,
+  type DeliverQueuedEmails,
+} from "./application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
 import { EmailComposer } from "./domain/services/email-composer.ts";
 import { RetryPolicy } from "./domain/services/retry-policy.ts";
 import { checkEmailWorkerPrivileges } from "./infrastructure/prisma/email-worker-privileges.check.ts";
@@ -93,13 +97,13 @@ export class EmailDeliveryModule
           inject: [EMAIL_PRISMA],
         },
         {
-          provide: DeliverQueuedEmails,
+          provide: DELIVER_QUEUED_EMAILS,
           useFactory: (
             transaction: EmailDeliveryTransaction,
             sender: EmailSender,
             clock: Clock,
           ): DeliverQueuedEmails =>
-            new DeliverQueuedEmails({
+            new DeliverQueuedEmailsUseCase({
               transaction,
               sender,
               composer: new EmailComposer(),
@@ -120,7 +124,7 @@ export class EmailDeliveryModule
                 maxBackoffMs: MAX_BACKOFF_MS,
               },
             }),
-          inject: [DeliverQueuedEmails, LOGGER],
+          inject: [DELIVER_QUEUED_EMAILS, LOGGER],
         },
       ],
     };

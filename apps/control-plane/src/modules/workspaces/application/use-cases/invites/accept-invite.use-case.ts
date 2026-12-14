@@ -1,28 +1,16 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
-import type { RoleName } from "../../../domain/value-objects/role.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
 import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
 import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface AcceptInviteInput {
-  /** The signed-in caller; not yet a member of the workspace. */
-  userId: UserId;
-  /** The secret from the invite link. Never stored or logged. */
-  token: string;
-  ip: string | null;
-}
-
-export interface AcceptInviteResult {
-  /** The database UUID, without `ws_`. */
-  workspaceId: string;
-  /** The caller's role in the workspace now: the invite's, or the one they already had (Q9). */
-  role: RoleName;
-}
+import type {
+  AcceptInvite,
+  AcceptInviteInput,
+  AcceptInviteResult,
+} from "../../ports/use-cases/invites/accept-invite.use-case.port.ts";
 
 // A 256-bit token is 43 base64url characters; anything longer cannot be one we issued.
 const MAX_TOKEN_LENGTH = 43;
@@ -32,7 +20,7 @@ function invalidToken(): DomainError {
   return new DomainError("VF_TOKEN_INVALID", "This invite link is not valid.");
 }
 
-export class AcceptInvite {
+export class AcceptInviteUseCase implements AcceptInvite {
   readonly #transaction: WorkspacesTransaction;
   readonly #users: UserDirectory;
   readonly #tokens: OpaqueTokenFactory;

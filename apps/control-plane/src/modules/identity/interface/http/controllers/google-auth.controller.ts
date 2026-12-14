@@ -4,8 +4,14 @@ import { Controller, Get, Inject, Redirect, Req, Res } from "@nestjs/common";
 import { DomainError } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidQuery } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
-import { CompleteGoogleSignIn } from "../../../application/use-cases/complete-google-sign-in.use-case.ts";
-import { StartGoogleSignIn } from "../../../application/use-cases/start-google-sign-in.use-case.ts";
+import {
+  COMPLETE_GOOGLE_SIGN_IN,
+  type CompleteGoogleSignIn,
+} from "../../../application/ports/use-cases/complete-google-sign-in.use-case.port.ts";
+import {
+  START_GOOGLE_SIGN_IN,
+  type StartGoogleSignIn,
+} from "../../../application/ports/use-cases/start-google-sign-in.use-case.port.ts";
 import {
   clearOAuthStateCookie,
   readOAuthStateCookie,
@@ -53,8 +59,8 @@ export class GoogleAuthController {
   readonly #options: GoogleHttpOptions;
 
   constructor(
-    @Inject(StartGoogleSignIn) start: StartGoogleSignIn,
-    @Inject(CompleteGoogleSignIn) complete: CompleteGoogleSignIn,
+    @Inject(START_GOOGLE_SIGN_IN) start: StartGoogleSignIn,
+    @Inject(COMPLETE_GOOGLE_SIGN_IN) complete: CompleteGoogleSignIn,
     @Inject(GOOGLE_HTTP_OPTIONS) options: GoogleHttpOptions,
   ) {
     this.#start = start;

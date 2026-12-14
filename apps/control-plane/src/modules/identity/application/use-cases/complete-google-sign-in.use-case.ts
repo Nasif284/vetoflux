@@ -17,27 +17,15 @@ import type {
 } from "../ports/services/identity-transaction.port.ts";
 import type { OAuthState, OAuthStateSealer } from "../ports/services/oauth-state-sealer.port.ts";
 import type { SecretComparer } from "../ports/services/secret-comparer.port.ts";
-import type { IssueSession, IssuedSession } from "./issue-session.use-case.ts";
-
-export interface CompleteGoogleSignInInput {
-  /** The `code` query parameter of Google's redirect. */
-  code: string;
-  /** The `state` query parameter of Google's redirect. */
-  state: string;
-  /** The `iss` query parameter of Google's redirect (RFC 9207), or null when absent. */
-  iss?: string | null;
-  /** The state cookie, or null when the browser sent none. */
-  sealedState: string | null;
-  ip: string | null;
-  userAgent: string | null;
-}
-
-export interface CompleteGoogleSignInResult {
-  userId: UserId;
-  session: IssuedSession;
-  /** The dashboard path sealed at the start, already checked by `ReturnPath`. */
-  returnTo: string;
-}
+import type {
+  IssuedSession,
+  IssueSession,
+} from "../ports/use-cases/issue-session.use-case.port.ts";
+import type {
+  CompleteGoogleSignIn,
+  CompleteGoogleSignInInput,
+  CompleteGoogleSignInResult,
+} from "../ports/use-cases/complete-google-sign-in.use-case.port.ts";
 
 interface RequestContext {
   ip: string | null;
@@ -50,7 +38,7 @@ function stateInvalid(): DomainError {
   return new DomainError("VF_OAUTH_STATE_INVALID", "Google sign-in failed. Please try again.");
 }
 
-export class CompleteGoogleSignIn {
+export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
   readonly #sealer: OAuthStateSealer;
   readonly #comparer: SecretComparer;
   readonly #google: GoogleIdentity;

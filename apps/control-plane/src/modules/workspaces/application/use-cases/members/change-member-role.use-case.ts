@@ -1,37 +1,18 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { OwnershipRules } from "../../../domain/services/ownership-rules.ts";
 import { RolePermissions } from "../../../domain/services/role-permissions.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { WorkspaceAction } from "../../../domain/value-objects/workspace-action.value-object.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type {
+  ChangeMemberRole,
+  ChangeMemberRoleInput,
+  ChangeMemberRoleResult,
+} from "../../ports/use-cases/members/change-member-role.use-case.port.ts";
 
 const MANAGE_MEMBERS = WorkspaceAction.create("manage_members");
-
-export interface ChangeMemberRoleInput {
-  workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
-  userId: UserId;
-  /** The target membership's UUID, without `mem_`, as taken from the path. */
-  membershipId: string;
-  role: string;
-  /** The version the caller read. */
-  version: number;
-  ip: string | null;
-}
-
-export interface ChangeMemberRoleResult {
-  /** The membership's UUID, without `mem_`. */
-  membershipId: string;
-  /** The member's user UUID, without `usr_`. */
-  userId: string;
-  role: string;
-  version: number;
-  joinedAt: Date;
-}
 
 function notFound(): DomainError {
   return new DomainError("VF_NOT_FOUND", "Member not found.");
@@ -55,7 +36,7 @@ function checkedVersion(version: number): number {
   return version;
 }
 
-export class ChangeMemberRole {
+export class ChangeMemberRoleUseCase implements ChangeMemberRole {
   readonly #transaction: WorkspacesTransaction;
   readonly #clock: Clock;
   readonly #rules = new OwnershipRules();

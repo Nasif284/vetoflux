@@ -1,5 +1,5 @@
-import type { CreateWorkspaceResult } from "../../../application/use-cases/workspaces/create-workspace.use-case.ts";
-import type { ListMyWorkspacesResult } from "../../../application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import type { CreateWorkspaceResult } from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { ListMyWorkspacesResult } from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { encodeCursor } from "../pagination/cursor.ts";

@@ -4,27 +4,16 @@ import type { GoogleIdentity } from "../ports/services/google-identity.port.ts";
 import type { OAuthStateSealer } from "../ports/services/oauth-state-sealer.port.ts";
 import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
 import type { PkceGenerator } from "../ports/services/pkce-generator.port.ts";
-
-/** How long the user has to finish signing in at Google before the state cookie is refused. */
-export const OAUTH_STATE_LIFETIME_MINUTES = 10;
+import {
+  OAUTH_STATE_LIFETIME_MINUTES,
+  type StartGoogleSignIn,
+  type StartGoogleSignInInput,
+  type StartGoogleSignInResult,
+} from "../ports/use-cases/start-google-sign-in.use-case.port.ts";
 
 const MS_PER_MINUTE = 60_000;
 
-export interface StartGoogleSignInInput {
-  /** Where the dashboard should land after sign-in, as sent in `return_to`. */
-  returnTo: string;
-}
-
-export interface StartGoogleSignInResult {
-  /** Where to redirect the browser. */
-  authorizationUrl: string;
-  /** The value for the state cookie. */
-  sealedState: string;
-  /** When the sealed state stops being accepted (also the cookie's expiry). */
-  expiresAt: Date;
-}
-
-export class StartGoogleSignIn {
+export class StartGoogleSignInUseCase implements StartGoogleSignIn {
   readonly #google: GoogleIdentity;
   readonly #pkce: PkceGenerator;
   readonly #sealer: OAuthStateSealer;

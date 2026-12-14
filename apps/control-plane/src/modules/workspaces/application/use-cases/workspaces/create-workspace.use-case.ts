@@ -1,5 +1,4 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
@@ -10,38 +9,11 @@ import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.valu
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface CreateWorkspaceInput {
-  userId: UserId;
-  slug: string;
-  name: string;
-  /** An IANA zone name; `UTC` when not given. */
-  timeZone?: string;
-  ip: string | null;
-  /** Present when the request carried an `Idempotency-Key` header. */
-  idempotency?: { key: string; requestHash: Uint8Array };
-}
-
-/** Plain JSON, so it can be stored for an `Idempotency-Key` replay (spec §3.9). */
-export interface CreateWorkspaceResult {
-  /** The database UUID, without `ws_`. */
-  id: string;
-  slug: string;
-  name: string;
-  timeZone: string;
-  status: string;
-  failModeWriteTools: string;
-  failModeReadTools: string;
-  auditRetentionClass: string;
-  /** A decimal string, because JSON has no bigint; null means no cap. */
-  dailyBudgetMicros: string | null;
-  restoreLlmReplies: boolean;
-  configVersion: number;
-  /** ISO 8601. */
-  createdAt: string;
-  version: number;
-  myRole: "owner";
-}
+import type {
+  CreateWorkspace,
+  CreateWorkspaceInput,
+  CreateWorkspaceResult,
+} from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 
 // A key belongs to one user and one route (spec §3.9).
 const IDEMPOTENCY_SCOPE = "POST /workspaces";
@@ -94,7 +66,7 @@ function isCreateWorkspaceResult(value: unknown): value is CreateWorkspaceResult
   );
 }
 
-export class CreateWorkspace {
+export class CreateWorkspaceUseCase implements CreateWorkspace {
   readonly #transaction: WorkspacesTransaction;
   readonly #ids: IdGenerator;
   readonly #clock: Clock;

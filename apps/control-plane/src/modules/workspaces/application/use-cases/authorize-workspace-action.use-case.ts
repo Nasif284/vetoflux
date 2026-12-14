@@ -6,15 +6,12 @@ import {
   WorkspaceAction,
 } from "../../domain/value-objects/workspace-action.value-object.ts";
 import type { WorkspacesTransaction } from "../ports/services/workspaces-transaction.port.ts";
+import type {
+  AuthorizeWorkspaceAction,
+  AuthorizeWorkspaceActionInput,
+} from "../ports/use-cases/authorize-workspace-action.use-case.port.ts";
 
-export interface AuthorizeWorkspaceActionInput {
-  userId: string;
-  /** The database UUID, without the `ws_` prefix. */
-  workspaceId: string;
-  action: string;
-}
-
-export class AuthorizeWorkspaceAction {
+export class AuthorizeWorkspaceActionUseCase implements AuthorizeWorkspaceAction {
   readonly #transaction: WorkspacesTransaction;
   readonly #permissions: RolePermissions;
 

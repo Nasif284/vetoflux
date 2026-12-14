@@ -15,7 +15,11 @@ import { createPrismaClient } from "../../shared/infrastructure/prisma/prisma-cl
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
 import type { RetentionRepository } from "./application/ports/repositories/retention.repository.port.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
-import { PurgeExpiredRows } from "./application/use-cases/purge-expired-rows.use-case.ts";
+import { PurgeExpiredRowsUseCase } from "./application/use-cases/purge-expired-rows.use-case.ts";
+import {
+  PURGE_EXPIRED_ROWS,
+  type PurgeExpiredRows,
+} from "./application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 import { RetentionPolicy } from "./domain/services/retention-policy.ts";
 import { PrismaRetentionRepository } from "./infrastructure/prisma/repositories/prisma-retention.repository.ts";
 import { PurgeExpiredRowsJob } from "./interface/jobs/purge-expired-rows.job.ts";
@@ -73,9 +77,9 @@ export class RetentionModule
           inject: [RETENTION_PRISMA],
         },
         {
-          provide: PurgeExpiredRows,
+          provide: PURGE_EXPIRED_ROWS,
           useFactory: (retention: RetentionRepository, clock: Clock): PurgeExpiredRows =>
-            new PurgeExpiredRows({ retention, policy: new RetentionPolicy(), clock }),
+            new PurgeExpiredRowsUseCase({ retention, policy: new RetentionPolicy(), clock }),
           inject: [RETENTION_REPOSITORY, CLOCK],
         },
         {
@@ -86,7 +90,7 @@ export class RetentionModule
               logger,
               settings: { intervalMs: INTERVAL_MS, batchSize: BATCH_SIZE },
             }),
-          inject: [PurgeExpiredRows, LOGGER],
+          inject: [PURGE_EXPIRED_ROWS, LOGGER],
         },
       ],
     };

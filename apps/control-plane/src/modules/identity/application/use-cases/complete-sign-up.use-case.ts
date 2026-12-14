@@ -8,21 +8,12 @@ import type { IdGenerator } from "../ports/services/id-generator.port.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
 import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
 import type { PasswordHasher } from "../ports/services/password-hasher.port.ts";
-import type { IssueSession, IssuedSession } from "./issue-session.use-case.ts";
-
-export interface CompleteSignUpInput {
-  /** The token from the sign-up link. */
-  token: string;
-  password: string;
-  displayName: string;
-  ip: string | null;
-  userAgent: string | null;
-}
-
-export interface CompleteSignUpResult {
-  user: User;
-  session: IssuedSession;
-}
+import type { IssueSession } from "../ports/use-cases/issue-session.use-case.port.ts";
+import type {
+  CompleteSignUp,
+  CompleteSignUpInput,
+  CompleteSignUpResult,
+} from "../ports/use-cases/complete-sign-up.use-case.port.ts";
 
 function accountExists(): DomainError {
   return new DomainError("VF_CONFLICT", "An account with this email already exists.");
@@ -33,7 +24,7 @@ function invalidLink(): DomainError {
   return new DomainError("VF_TOKEN_INVALID", "The link is invalid or has expired.");
 }
 
-export class CompleteSignUp {
+export class CompleteSignUpUseCase implements CompleteSignUp {
   readonly #transaction: IdentityTransaction;
   readonly #passwords: PasswordHasher;
   readonly #tokens: OpaqueTokenFactory;

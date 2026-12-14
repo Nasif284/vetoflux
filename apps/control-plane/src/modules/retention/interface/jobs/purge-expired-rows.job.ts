@@ -3,7 +3,7 @@ import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type {
   PurgeExpiredRows,
   PurgeExpiredRowsResult,
-} from "../../application/use-cases/purge-expired-rows.use-case.ts";
+} from "../../application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 
 export interface PurgeExpiredRowsJobSettings {
   /** Time between runs; the first run is at start. */

@@ -14,11 +14,9 @@ import { DisplayName } from "../../domain/value-objects/display-name.value-objec
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
-import { IssueSession } from "./issue-session.use-case.ts";
-import {
-  SignInWithPassword,
-  type SignInWithPasswordInput,
-} from "./sign-in-with-password.use-case.ts";
+import { IssueSessionUseCase } from "./issue-session.use-case.ts";
+import { SignInWithPasswordUseCase } from "./sign-in-with-password.use-case.ts";
+import type { SignInWithPasswordInput } from "../ports/use-cases/sign-in-with-password.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const ACCESS_TTL_SECONDS = 900;
@@ -60,8 +58,8 @@ function setup(
   const passwords = new FakePasswordHasher();
   const lockout = new LockoutPolicy();
   const lookup = options.lookup?.(store) ?? new InMemoryIdentityLookupRepository(store);
-  const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
-  const signIn = new SignInWithPassword({
+  const issueSession = new IssueSessionUseCase({ tokens, accessTokens, ids, clock });
+  const signIn = new SignInWithPasswordUseCase({
     lookup,
     transaction,
     passwords,

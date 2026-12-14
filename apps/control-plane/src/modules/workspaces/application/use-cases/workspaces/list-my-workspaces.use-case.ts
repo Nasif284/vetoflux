@@ -1,22 +1,11 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
-import type { MyWorkspace } from "../../ports/repositories/membership.repository.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface ListMyWorkspacesInput {
-  userId: UserId;
-  /** 1–100; 50 when not given (spec Q24). */
-  limit?: number;
-  /** The decoded cursor: the last workspace id of the previous page (a UUID, without `ws_`). */
-  after?: string;
-}
-
-export interface ListMyWorkspacesResult {
-  items: MyWorkspace[];
-  /** The last listed workspace id when more may follow; null on the last page. */
-  nextCursor: string | null;
-}
+import type {
+  ListMyWorkspaces,
+  ListMyWorkspacesInput,
+  ListMyWorkspacesResult,
+} from "../../ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 
 // Spec Q24.
 const DEFAULT_LIMIT = 50;
@@ -46,7 +35,7 @@ function checkedCursor(raw: string | undefined): WorkspaceId | null {
   }
 }
 
-export class ListMyWorkspaces {
+export class ListMyWorkspacesUseCase implements ListMyWorkspaces {
   readonly #transaction: WorkspacesTransaction;
 
   constructor(deps: { transaction: WorkspacesTransaction }) {

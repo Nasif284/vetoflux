@@ -2,21 +2,13 @@ import { DomainError } from "@vetoflux/errors";
 import type { RetentionPolicy } from "../../domain/services/retention-policy.ts";
 import type { RetentionRepository } from "../ports/repositories/retention.repository.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
+import type {
+  PurgeExpiredRows,
+  PurgeExpiredRowsInput,
+  PurgeExpiredRowsResult,
+} from "../ports/use-cases/purge-expired-rows.use-case.port.ts";
 
-export interface PurgeExpiredRowsInput {
-  /** The most rows one delete statement removes; at least 1. */
-  batchSize: number;
-}
-
-/** How many rows were deleted from each table. */
-export interface PurgeExpiredRowsResult {
-  signupRequests: number;
-  invites: number;
-  emails: number;
-  idempotencyKeys: number;
-}
-
-export class PurgeExpiredRows {
+export class PurgeExpiredRowsUseCase implements PurgeExpiredRows {
   readonly #retention: RetentionRepository;
   readonly #policy: RetentionPolicy;
   readonly #clock: Clock;

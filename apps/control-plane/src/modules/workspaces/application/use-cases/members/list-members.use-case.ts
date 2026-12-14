@@ -1,25 +1,11 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
-import type { MemberProfile } from "../../ports/repositories/member-profile.repository.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface ListMembersInput {
-  workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `read` action. */
-  userId: UserId;
-  /** 1–100; 50 when not given (spec Q24). */
-  limit?: number;
-  /** The decoded cursor: the last membership id of the previous page (a UUID, without `mem_`). */
-  after?: string;
-}
-
-export interface ListMembersResult {
-  items: MemberProfile[];
-  /** The last listed membership id when more may follow; null on the last page. */
-  nextCursor: string | null;
-}
+import type {
+  ListMembers,
+  ListMembersInput,
+  ListMembersResult,
+} from "../../ports/use-cases/members/list-members.use-case.port.ts";
 
 // Spec Q24.
 const DEFAULT_LIMIT = 50;
@@ -49,7 +35,7 @@ function checkedCursor(raw: string | undefined): MembershipId | null {
   }
 }
 
-export class ListMembers {
+export class ListMembersUseCase implements ListMembers {
   readonly #transaction: WorkspacesTransaction;
 
   constructor(deps: { transaction: WorkspacesTransaction }) {

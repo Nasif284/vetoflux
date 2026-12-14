@@ -5,7 +5,10 @@ import { UserId } from "../../../../../shared/domain/value-objects/user-id.value
 import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
-import { AcceptInvite } from "../../../application/use-cases/invites/accept-invite.use-case.ts";
+import {
+  ACCEPT_INVITE,
+  type AcceptInvite,
+} from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 import { toAcceptInviteResponse } from "../presenters/invite.presenter.ts";
 import { AcceptInviteRequest } from "../schemas/accept-invite.request.ts";
 import {
@@ -25,7 +28,7 @@ interface ClientRequest {
 export class InviteAcceptanceController {
   readonly #acceptInvite: AcceptInvite;
 
-  constructor(@Inject(AcceptInvite) acceptInvite: AcceptInvite) {
+  constructor(@Inject(ACCEPT_INVITE) acceptInvite: AcceptInvite) {
     this.#acceptInvite = acceptInvite;
   }
 

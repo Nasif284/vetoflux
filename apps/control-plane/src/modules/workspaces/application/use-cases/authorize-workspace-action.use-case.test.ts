@@ -12,7 +12,7 @@ import { WorkspaceName } from "../../domain/value-objects/workspace-name.value-o
 import { WorkspaceSlug } from "../../domain/value-objects/workspace-slug.value-object.ts";
 import { RolePermissions } from "../../domain/services/role-permissions.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { AuthorizeWorkspaceAction } from "./authorize-workspace-action.use-case.ts";
+import { AuthorizeWorkspaceActionUseCase } from "./authorize-workspace-action.use-case.ts";
 
 const USER = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const WORKSPACE_A = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8a01";
@@ -32,7 +32,7 @@ const API_ACTIONS = [
 function setup() {
   const transaction = new InMemoryWorkspacesTransaction(new InMemoryWorkspacesStore());
   const memberships = transaction.repositories.memberships;
-  const useCase = new AuthorizeWorkspaceAction({
+  const useCase = new AuthorizeWorkspaceActionUseCase({
     transaction,
     permissions: new RolePermissions(),
   });
@@ -80,7 +80,7 @@ function setupWithStoredWorkspace(status: WorkspaceStatus) {
   });
   store.memberships.set(membership.id.value, membership);
   const transaction = new InMemoryWorkspacesTransaction(store);
-  const useCase = new AuthorizeWorkspaceAction({
+  const useCase = new AuthorizeWorkspaceActionUseCase({
     transaction,
     permissions: new RolePermissions(),
   });
@@ -226,7 +226,9 @@ describe("AuthorizeWorkspaceAction", () => {
         ),
       );
       const denied = expectForbidden(
-        await rejection(useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "read" })),
+        await rejection(
+          useCase.execute({ userId: USER, workspaceId: WORKSPACE_A, action: "read" }),
+        ),
       );
       expect(denied.message).toBe(notMember.message);
     },

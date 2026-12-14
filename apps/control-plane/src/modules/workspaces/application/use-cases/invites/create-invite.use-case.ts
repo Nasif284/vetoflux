@@ -1,40 +1,22 @@
 import { DomainError } from "@vetoflux/errors";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
-import { INVITE_ROLES, InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
+import {
+  INVITE_ROLES,
+  InviteRole,
+} from "../../../domain/value-objects/invite-role.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
 import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
 import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface CreateInviteInput {
-  workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
-  userId: UserId;
-  email: string;
-  role: string;
-  ip: string | null;
-  /** Present when the request carried an `Idempotency-Key` header. */
-  idempotency?: { key: string; requestHash: Uint8Array };
-}
-
-/** Plain JSON, so it can be stored for an `Idempotency-Key` replay (spec §3.9). Never a token. */
-export interface CreateInviteResult {
-  /** The database UUID, without `inv_`. */
-  id: string;
-  email: string;
-  role: "admin" | "approver" | "viewer";
-  /** ISO 8601. */
-  expiresAt: string;
-  /** ISO 8601. */
-  createdAt: string;
-  /** The inviter's database UUID, without `usr_`. */
-  createdBy: string;
-}
+import type {
+  CreateInvite,
+  CreateInviteInput,
+  CreateInviteResult,
+} from "../../ports/use-cases/invites/create-invite.use-case.port.ts";
 
 export interface CreateInviteSettings {
   /** For example `https://app.vetoflux.dev`, without a trailing slash. */
@@ -76,7 +58,7 @@ function isCreateInviteResult(value: unknown): value is CreateInviteResult {
   );
 }
 
-export class CreateInvite {
+export class CreateInviteUseCase implements CreateInvite {
   readonly #transaction: WorkspacesTransaction;
   readonly #users: UserDirectory;
   readonly #tokens: OpaqueTokenFactory;

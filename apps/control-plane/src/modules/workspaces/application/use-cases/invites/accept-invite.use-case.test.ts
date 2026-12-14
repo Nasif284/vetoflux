@@ -19,8 +19,8 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { AcceptInvite } from "./accept-invite.use-case.ts";
-import type { AcceptInviteInput } from "./accept-invite.use-case.ts";
+import { AcceptInviteUseCase } from "./accept-invite.use-case.ts";
+import type { AcceptInviteInput } from "../../ports/use-cases/invites/accept-invite.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -41,7 +41,7 @@ function setup() {
   const users = new InMemoryUserDirectory();
   const tokens = new FakeOpaqueTokenFactory();
   const ids = new SequentialIdGenerator();
-  const acceptInvite = new AcceptInvite({ transaction, users, tokens, ids, clock });
+  const acceptInvite = new AcceptInviteUseCase({ transaction, users, tokens, ids, clock });
 
   function addProfile(userId: UserId, email: string): void {
     users.add({ userId, email: EmailAddress.create(email), displayName: "Display Name" });

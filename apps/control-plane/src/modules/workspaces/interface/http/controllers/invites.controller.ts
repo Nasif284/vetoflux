@@ -30,9 +30,18 @@ import {
   ValidQuery,
 } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
-import { CancelInvite } from "../../../application/use-cases/invites/cancel-invite.use-case.ts";
-import { CreateInvite } from "../../../application/use-cases/invites/create-invite.use-case.ts";
-import { ListInvites } from "../../../application/use-cases/invites/list-invites.use-case.ts";
+import {
+  CANCEL_INVITE,
+  type CancelInvite,
+} from "../../../application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
+import {
+  CREATE_INVITE,
+  type CreateInvite,
+} from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
+import {
+  LIST_INVITES,
+  type ListInvites,
+} from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { readIdempotencyKey, requestHashOf } from "../idempotency/idempotency-key.ts";
 import { parseInviteId } from "../ids/invite-id.ts";
@@ -64,9 +73,9 @@ export class InvitesController {
   readonly #cancelInvite: CancelInvite;
 
   constructor(
-    @Inject(ListInvites) listInvites: ListInvites,
-    @Inject(CreateInvite) createInvite: CreateInvite,
-    @Inject(CancelInvite) cancelInvite: CancelInvite,
+    @Inject(LIST_INVITES) listInvites: ListInvites,
+    @Inject(CREATE_INVITE) createInvite: CreateInvite,
+    @Inject(CANCEL_INVITE) cancelInvite: CancelInvite,
   ) {
     this.#listInvites = listInvites;
     this.#createInvite = createInvite;

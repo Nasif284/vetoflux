@@ -1,9 +1,9 @@
-import type { AcceptInviteResult } from "../../../application/use-cases/invites/accept-invite.use-case.ts";
-import type { CreateInviteResult } from "../../../application/use-cases/invites/create-invite.use-case.ts";
+import type { AcceptInviteResult } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
+import type { CreateInviteResult } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
 import type {
   ListedInvite,
   ListInvitesResult,
-} from "../../../application/use-cases/invites/list-invites.use-case.ts";
+} from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { toPublicInviteId } from "../ids/invite-id.ts";
 import { encodeCursor } from "../pagination/cursor.ts";
 import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";

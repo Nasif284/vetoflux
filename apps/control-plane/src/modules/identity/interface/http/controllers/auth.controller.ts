@@ -13,11 +13,26 @@ import { DomainError } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Clock } from "../../../application/ports/services/clock.port.ts";
-import { CompleteSignUp } from "../../../application/use-cases/complete-sign-up.use-case.ts";
-import { RefreshSession } from "../../../application/use-cases/refresh-session.use-case.ts";
-import { SignInWithPassword } from "../../../application/use-cases/sign-in-with-password.use-case.ts";
-import { SignOut } from "../../../application/use-cases/sign-out.use-case.ts";
-import { StartSignUp } from "../../../application/use-cases/start-sign-up.use-case.ts";
+import {
+  COMPLETE_SIGN_UP,
+  type CompleteSignUp,
+} from "../../../application/ports/use-cases/complete-sign-up.use-case.port.ts";
+import {
+  REFRESH_SESSION,
+  type RefreshSession,
+} from "../../../application/ports/use-cases/refresh-session.use-case.port.ts";
+import {
+  SIGN_IN_WITH_PASSWORD,
+  type SignInWithPassword,
+} from "../../../application/ports/use-cases/sign-in-with-password.use-case.port.ts";
+import {
+  SIGN_OUT,
+  type SignOut,
+} from "../../../application/ports/use-cases/sign-out.use-case.port.ts";
+import {
+  START_SIGN_UP,
+  type StartSignUp,
+} from "../../../application/ports/use-cases/start-sign-up.use-case.port.ts";
 import {
   clearRefreshCookie,
   type CookieReply,
@@ -61,11 +76,11 @@ export class AuthController {
   readonly #options: AuthHttpOptions;
 
   constructor(
-    @Inject(StartSignUp) startSignUp: StartSignUp,
-    @Inject(CompleteSignUp) completeSignUp: CompleteSignUp,
-    @Inject(SignInWithPassword) signIn: SignInWithPassword,
-    @Inject(RefreshSession) refreshSession: RefreshSession,
-    @Inject(SignOut) signOut: SignOut,
+    @Inject(START_SIGN_UP) startSignUp: StartSignUp,
+    @Inject(COMPLETE_SIGN_UP) completeSignUp: CompleteSignUp,
+    @Inject(SIGN_IN_WITH_PASSWORD) signIn: SignInWithPassword,
+    @Inject(REFRESH_SESSION) refreshSession: RefreshSession,
+    @Inject(SIGN_OUT) signOut: SignOut,
     @Inject(AUTH_HTTP_OPTIONS) options: AuthHttpOptions,
   ) {
     this.#startSignUp = startSignUp;

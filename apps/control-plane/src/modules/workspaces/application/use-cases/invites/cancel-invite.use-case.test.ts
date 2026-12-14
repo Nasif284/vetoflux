@@ -10,8 +10,8 @@ import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
-import { CancelInvite } from "./cancel-invite.use-case.ts";
-import type { CancelInviteInput } from "./cancel-invite.use-case.ts";
+import { CancelInviteUseCase } from "./cancel-invite.use-case.ts";
+import type { CancelInviteInput } from "../../ports/use-cases/invites/cancel-invite.use-case.port.ts";
 
 const NOW = new Date("2026-12-09T08:30:00Z");
 const WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-000000000001");
@@ -28,7 +28,7 @@ function setup() {
   const store = new InMemoryWorkspacesStore();
   const clock = new FixedClock(NOW);
   const transaction = new InMemoryWorkspacesTransaction(store, clock);
-  const cancelInvite = new CancelInvite({ transaction, clock });
+  const cancelInvite = new CancelInviteUseCase({ transaction, clock });
 
   /** By default the invite is open and expires in a day. */
   function addInvite(

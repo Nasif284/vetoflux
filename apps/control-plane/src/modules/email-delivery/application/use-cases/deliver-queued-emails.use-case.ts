@@ -11,25 +11,14 @@ import type { Clock } from "../ports/services/clock.port.ts";
 import type { EmailDeliveryTransaction } from "../ports/services/email-delivery-transaction.port.ts";
 import {
   EMAIL_SEND_TIMEOUT_RULE,
-  type EmailSendResult,
   type EmailSender,
+  type EmailSendResult,
 } from "../ports/services/email-sender.port.ts";
-
-export interface DeliverQueuedEmailsInput {
-  /** The most emails to handle in this batch; at least 1. */
-  max: number;
-}
-
-/** How the emails of one batch ended. Row ids only ever go to logs, never addresses. */
-export interface DeliverQueuedEmailsResult {
-  sent: number;
-  /** Failed for now and left queued for a later attempt. */
-  retried: number;
-  /** Failed for good: rejected, unreadable, invalid row, expired link, or out of attempts. */
-  failed: number;
-  /** Emails whose link was off DASHBOARD_ORIGIN; above 0 means worker and API config differ. */
-  linkOffOrigin: number;
-}
+import type {
+  DeliverQueuedEmails,
+  DeliverQueuedEmailsInput,
+  DeliverQueuedEmailsResult,
+} from "../ports/use-cases/deliver-queued-emails.use-case.port.ts";
 
 type Outcome = "sent" | "retried" | "failed";
 
@@ -41,7 +30,7 @@ function transientCategoryOf(error: unknown): TransientFailureCategory {
   return isTimeout ? "timeout" : "provider_unavailable";
 }
 
-export class DeliverQueuedEmails {
+export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
   readonly #transaction: EmailDeliveryTransaction;
   readonly #sender: EmailSender;
   readonly #composer: EmailComposer;
@@ -64,9 +53,13 @@ export class DeliverQueuedEmails {
 
   async execute(input: DeliverQueuedEmailsInput): Promise<DeliverQueuedEmailsResult> {
     if (!Number.isInteger(input.max) || input.max < 1) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Batch size must be a whole number of at least 1.", {
-        details: [{ field: "max", rule: "range" }],
-      });
+      throw new DomainError(
+        "VF_VALIDATION_FAILED",
+        "Batch size must be a whole number of at least 1.",
+        {
+          details: [{ field: "max", rule: "range" }],
+        },
+      );
     }
 
     const result: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
