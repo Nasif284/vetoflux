@@ -22,7 +22,8 @@ import {
   WORKSPACE_AUTHORIZER,
   WorkspaceAccessGuard,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
-import { AcceptInvite } from "../../../application/use-cases/invites/accept-invite.use-case.ts";
+import { AcceptInviteUseCase } from "../../../application/use-cases/invites/accept-invite.use-case.ts";
+import { ACCEPT_INVITE } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
@@ -95,8 +96,8 @@ async function setup() {
     controllers: [InviteAcceptanceController],
     providers: [
       {
-        provide: AcceptInvite,
-        useValue: new AcceptInvite({ transaction, users, tokens, ids, clock }),
+        provide: ACCEPT_INVITE,
+        useValue: new AcceptInviteUseCase({ transaction, users, tokens, ids, clock }),
       },
       {
         provide: REQUEST_AUTHENTICATOR,

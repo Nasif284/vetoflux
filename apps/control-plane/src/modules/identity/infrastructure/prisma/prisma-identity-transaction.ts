@@ -28,11 +28,7 @@ export interface IdentityTransactionSettings {
   newId: () => string;
 }
 
-/**
- * One database transaction per call. Each mode sets only the settings it needs (`app.user_id`,
- * `app.signup_token_hash`), so row-level security limits the repositories to those rows.
- * Commits when `work` resolves, rolls back when it rejects.
- */
+/** One transaction per call; each mode sets only the RLS settings it needs. */
 export class PrismaIdentityTransaction implements IdentityTransaction {
   readonly #prisma: PrismaClient;
   readonly #settings: IdentityTransactionSettings;
@@ -46,8 +42,7 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
     return withUser(this.#prisma, userId.value, (tx) => work(this.#userRepositories(tx)));
   }
 
-  // Security: no setting at all, so the work can insert a request and queue a sign-up email but
-  // read no user and no other person's pending request.
+  // Security: no setting, so the work can queue a sign-up but read no user or other request.
   asSignup<T>(work: (repositories: SignupRepositories) => Promise<T>): Promise<T> {
     return this.#prisma.$transaction((tx) =>
       work({

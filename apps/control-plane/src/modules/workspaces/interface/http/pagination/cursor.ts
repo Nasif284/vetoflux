@@ -10,11 +10,7 @@ export function encodeCursor(id: string): string {
   return Buffer.from(id, "utf8").toString("base64url");
 }
 
-/**
- * The id inside a cursor. Not signed: a forged cursor can only move within rows that row-level
- * security already lets the caller read (spec §3.7). Anything that is not a cursor this API
- * could have handed out is VF_VALIDATION_FAILED.
- */
+/** The id inside a cursor; unsigned, since a forged one stays within RLS-visible rows (§3.7). */
 export function decodeCursor(cursor: string): string {
   // Checked first, because Node's base64url decoder skips characters it does not know.
   if (!CURSOR.test(cursor)) {

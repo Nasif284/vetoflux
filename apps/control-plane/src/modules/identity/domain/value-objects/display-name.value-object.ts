@@ -1,8 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 
 export const DISPLAY_NAME_MAX_LENGTH = 100;
-// Security: the name is put into emails, so no control characters (C0, DEL or C1) that could
-// break a header or hide text.
+// Security: the name goes into emails, so no C0, DEL or C1 control characters.
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
 export class DisplayName {

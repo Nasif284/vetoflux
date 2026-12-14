@@ -12,11 +12,7 @@ interface RoleRow {
   can_create_temp: boolean;
 }
 
-/**
- * Refuses to start unless the login is subject to row-level security: not a superuser, no
- * BYPASSRLS, no rights of any table owner (owners bypass RLS), and no TEMP right on the database.
- * See s4-foundation §4.11.
- */
+/** Security: refuses a login that could bypass RLS or create temp objects (s4-foundation §4.11). */
 export async function checkDatabaseRole(prisma: PrismaClient): Promise<void> {
   const rows = await prisma.$queryRaw<RoleRow[]>`
     SELECT r.rolsuper, r.rolbypassrls,
@@ -38,8 +34,7 @@ export async function checkDatabaseRole(prisma: PrismaClient): Promise<void> {
   if (role.rolsuper) problems.push("the login is a superuser");
   if (role.rolbypassrls) problems.push("the login has BYPASSRLS");
   if (role.owned_tables > 0n) problems.push("the login owns tables or has a table owner's rights");
-  // Security: temporary objects can shadow types inside SECURITY DEFINER functions, a route to the
-  // owner's rights; the infrastructure revokes TEMP from PUBLIC on every service database.
+  // Security: temp objects can shadow types in SECURITY DEFINER functions; TEMP must be revoked.
   if (role.can_create_temp) problems.push("the login can create temporary objects");
   if (problems.length > 0) {
     // Security: names the reason only; never the URL or password.

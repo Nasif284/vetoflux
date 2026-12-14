@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { AcceptInviteResult } from "../../../application/use-cases/invites/accept-invite.use-case.ts";
-import type { CreateInviteResult } from "../../../application/use-cases/invites/create-invite.use-case.ts";
+import type { AcceptInviteResult } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
+import type { CreateInviteResult } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
 import type {
   ListedInvite,
   ListInvitesResult,
-} from "../../../application/use-cases/invites/list-invites.use-case.ts";
+} from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { encodeCursor } from "../pagination/cursor.ts";

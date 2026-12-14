@@ -6,8 +6,7 @@ import {
 
 type EnvOverrides = Partial<Record<string, string>>;
 
-// The same payload key and dashboard origin as test/builders/config.builder.ts, so the worker
-// can open what the API sealed.
+// The API's payload key and dashboard origin (config.builder.ts), so the worker can open them.
 const VALID_ENV: Readonly<Record<string, string>> = {
   EMAIL_WORKER_DATABASE_URL: "postgresql://s4_system:placeholder@127.0.0.1:5432/vf_control",
   EMAIL_PAYLOAD_KEY: "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",

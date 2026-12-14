@@ -1,5 +1,4 @@
-// The ages from the retention table in docs/plan/db/s4-control-plane.md. The database repeats
-// them in s4_system's policies (migration 20261210000000_retention).
+// Ages from docs/plan/db/s4-control-plane.md; s4_system's policies repeat them in the database.
 const SIGNUP_REQUEST_RETENTION_DAYS = 90;
 const INVITE_RETENTION_DAYS = 30;
 const EMAIL_RETENTION_DAYS = 30;

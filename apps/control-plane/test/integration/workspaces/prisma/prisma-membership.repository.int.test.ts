@@ -506,8 +506,7 @@ describe("PrismaMembershipRepository", () => {
         markLocked = resolve;
       });
 
-      // Security: the first transaction has counted two owners and holds the workspace lock while
-      // the second one starts, so the second must wait and then count the owners again.
+      // Security: the second must wait for the workspace lock, then count the owners again.
       const first = rejectionOrNull(
         withWorkspace(app, { workspaceId: WORKSPACE_A, userId: OWNER_1 }, (tx) =>
           demoteSelfLikeChangeMemberRole(tx, OWNER_1, async () => {

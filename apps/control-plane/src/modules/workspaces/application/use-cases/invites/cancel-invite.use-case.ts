@@ -1,18 +1,11 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface CancelInviteInput {
-  workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
-  userId: UserId;
-  /** The invite's UUID, without `inv_`, as taken from the path. */
-  inviteId: string;
-  ip: string | null;
-}
+import type {
+  CancelInvite,
+  CancelInviteInput,
+} from "../../ports/use-cases/invites/cancel-invite.use-case.port.ts";
 
 function notFound(): DomainError {
   return new DomainError("VF_NOT_FOUND", "Invite not found.");
@@ -27,7 +20,7 @@ function checkedInviteId(raw: string): InviteId {
   }
 }
 
-export class CancelInvite {
+export class CancelInviteUseCase implements CancelInvite {
   readonly #transaction: WorkspacesTransaction;
   readonly #clock: Clock;
 
@@ -42,8 +35,7 @@ export class CancelInvite {
     const { workspaceId, userId } = input;
 
     await this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
-      // Security: the row lock makes a cancel wait for an accept of the same invite, so an
-      // invite is never both cancelled and turned into a membership.
+      // Security: the row lock makes a cancel wait for an accept, so never both happen.
       const invite = await repositories.invites.findByIdForUpdate(workspaceId, inviteId);
       if (invite === null) {
         throw notFound();

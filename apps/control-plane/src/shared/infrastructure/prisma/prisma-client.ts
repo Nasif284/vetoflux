@@ -11,8 +11,7 @@ export function createPrismaClient(
   const adapter = new PrismaPg({
     connectionString: databaseUrl,
     max: options.maxConnections,
-    // A host that drops packets would otherwise hold each connect for the OS TCP timeout
-    // (minutes): startup would not reach listen() and readiness probes would pile up.
+    // A connect timeout: a host that drops packets would stall startup for the OS TCP timeout.
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
   });
   return new PrismaClient({ adapter });

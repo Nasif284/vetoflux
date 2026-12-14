@@ -9,25 +9,73 @@ import {
 import { PRISMA_CLIENT } from "../../shared/infrastructure/prisma/prisma.module.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
-import { GetUserProfile } from "../identity/index.ts";
+import { GET_USER_PROFILE, type GetUserProfile } from "../identity/index.ts";
 import type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
 import type { IdGenerator } from "./application/ports/services/id-generator.port.ts";
 import type { OpaqueTokenFactory } from "./application/ports/services/opaque-token-factory.port.ts";
 import type { UserDirectory } from "./application/ports/services/user-directory.port.ts";
 import type { WorkspacesTransaction } from "./application/ports/services/workspaces-transaction.port.ts";
-import { AuthorizeWorkspaceAction } from "./application/use-cases/authorize-workspace-action.use-case.ts";
-import { AcceptInvite } from "./application/use-cases/invites/accept-invite.use-case.ts";
-import { CancelInvite } from "./application/use-cases/invites/cancel-invite.use-case.ts";
-import { CreateInvite } from "./application/use-cases/invites/create-invite.use-case.ts";
-import { ListInvites } from "./application/use-cases/invites/list-invites.use-case.ts";
-import { ChangeMemberRole } from "./application/use-cases/members/change-member-role.use-case.ts";
-import { ListMembers } from "./application/use-cases/members/list-members.use-case.ts";
-import { RemoveMember } from "./application/use-cases/members/remove-member.use-case.ts";
-import { CreateWorkspace } from "./application/use-cases/workspaces/create-workspace.use-case.ts";
-import { GetCurrentUser } from "./application/use-cases/workspaces/get-current-user.use-case.ts";
-import { GetWorkspace } from "./application/use-cases/workspaces/get-workspace.use-case.ts";
-import { ListMyWorkspaces } from "./application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import { AuthorizeWorkspaceActionUseCase } from "./application/use-cases/authorize-workspace-action.use-case.ts";
+import {
+  AUTHORIZE_WORKSPACE_ACTION,
+  type AuthorizeWorkspaceAction,
+} from "./application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
+import { AcceptInviteUseCase } from "./application/use-cases/invites/accept-invite.use-case.ts";
+import {
+  ACCEPT_INVITE,
+  type AcceptInvite,
+} from "./application/ports/use-cases/invites/accept-invite.use-case.port.ts";
+import { CancelInviteUseCase } from "./application/use-cases/invites/cancel-invite.use-case.ts";
+import {
+  CANCEL_INVITE,
+  type CancelInvite,
+} from "./application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
+import { CreateInviteUseCase } from "./application/use-cases/invites/create-invite.use-case.ts";
+import {
+  CREATE_INVITE,
+  type CreateInvite,
+} from "./application/ports/use-cases/invites/create-invite.use-case.port.ts";
+import { ListInvitesUseCase } from "./application/use-cases/invites/list-invites.use-case.ts";
+import {
+  LIST_INVITES,
+  type ListInvites,
+} from "./application/ports/use-cases/invites/list-invites.use-case.port.ts";
+import { ChangeMemberRoleUseCase } from "./application/use-cases/members/change-member-role.use-case.ts";
+import {
+  CHANGE_MEMBER_ROLE,
+  type ChangeMemberRole,
+} from "./application/ports/use-cases/members/change-member-role.use-case.port.ts";
+import { ListMembersUseCase } from "./application/use-cases/members/list-members.use-case.ts";
+import {
+  LIST_MEMBERS,
+  type ListMembers,
+} from "./application/ports/use-cases/members/list-members.use-case.port.ts";
+import { RemoveMemberUseCase } from "./application/use-cases/members/remove-member.use-case.ts";
+import {
+  REMOVE_MEMBER,
+  type RemoveMember,
+} from "./application/ports/use-cases/members/remove-member.use-case.port.ts";
+import { CreateWorkspaceUseCase } from "./application/use-cases/workspaces/create-workspace.use-case.ts";
+import {
+  CREATE_WORKSPACE,
+  type CreateWorkspace,
+} from "./application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import { GetCurrentUserUseCase } from "./application/use-cases/workspaces/get-current-user.use-case.ts";
+import {
+  GET_CURRENT_USER,
+  type GetCurrentUser,
+} from "./application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
+import { GetWorkspaceUseCase } from "./application/use-cases/workspaces/get-workspace.use-case.ts";
+import {
+  GET_WORKSPACE,
+  type GetWorkspace,
+} from "./application/ports/use-cases/workspaces/get-workspace.use-case.port.ts";
+import { ListMyWorkspacesUseCase } from "./application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import {
+  LIST_MY_WORKSPACES,
+  type ListMyWorkspaces,
+} from "./application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import { RolePermissions } from "./domain/services/role-permissions.ts";
 import { IdentityUserDirectory } from "./infrastructure/identity/identity-user-directory.ts";
 import { MembershipsOnlyTransaction } from "./infrastructure/overrides/memberships-only-transaction.ts";
@@ -40,10 +88,7 @@ import { WorkspacesController } from "./interface/http/controllers/workspaces.co
 import { MembershipWorkspaceAuthorizer } from "./interface/http/guards/membership-workspace-authorizer.ts";
 
 export interface WorkspacesModuleOptions {
-  /**
-   * The identity module the app itself imports (`IdentityModule` or its `withOverrides` result).
-   * The same object, so Nest builds identity once and its routes are declared once.
-   */
+  /** The identity module the app imports; the same object, so Nest builds it only once. */
   identity: Type | DynamicModule;
   /** Test only: the memberships the authorizer reads roles from. */
   memberships?: MembershipRepository;
@@ -83,7 +128,7 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       provide: USER_DIRECTORY,
       useFactory: (getUserProfile: GetUserProfile): UserDirectory =>
         new IdentityUserDirectory({ getUserProfile }),
-      inject: [GetUserProfile],
+      inject: [GET_USER_PROFILE],
     },
     {
       provide: WORKSPACES_TRANSACTION,
@@ -104,25 +149,25 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       inject: [WORKSPACES_TRANSACTION],
     },
     {
-      provide: AuthorizeWorkspaceAction,
+      provide: AUTHORIZE_WORKSPACE_ACTION,
       useFactory: (transaction: WorkspacesTransaction): AuthorizeWorkspaceAction =>
-        new AuthorizeWorkspaceAction({ transaction, permissions: new RolePermissions() }),
+        new AuthorizeWorkspaceActionUseCase({ transaction, permissions: new RolePermissions() }),
       inject: [AUTHORIZER_TRANSACTION],
     },
     {
       provide: MembershipWorkspaceAuthorizer,
       useFactory: (authorize: AuthorizeWorkspaceAction): MembershipWorkspaceAuthorizer =>
         new MembershipWorkspaceAuthorizer(authorize),
-      inject: [AuthorizeWorkspaceAction],
+      inject: [AUTHORIZE_WORKSPACE_ACTION],
     },
     {
-      provide: CreateWorkspace,
+      provide: CREATE_WORKSPACE,
       useFactory: (
         transaction: WorkspacesTransaction,
         ids: IdGenerator,
         clock: Clock,
       ): CreateWorkspace =>
-        new CreateWorkspace({
+        new CreateWorkspaceUseCase({
           transaction,
           ids,
           clock,
@@ -131,43 +176,43 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       inject: [WORKSPACES_TRANSACTION, ID_GENERATOR, CLOCK],
     },
     {
-      provide: ListMyWorkspaces,
+      provide: LIST_MY_WORKSPACES,
       useFactory: (transaction: WorkspacesTransaction): ListMyWorkspaces =>
-        new ListMyWorkspaces({ transaction }),
+        new ListMyWorkspacesUseCase({ transaction }),
       inject: [WORKSPACES_TRANSACTION],
     },
     {
-      provide: GetWorkspace,
+      provide: GET_WORKSPACE,
       useFactory: (transaction: WorkspacesTransaction): GetWorkspace =>
-        new GetWorkspace({ transaction }),
+        new GetWorkspaceUseCase({ transaction }),
       inject: [WORKSPACES_TRANSACTION],
     },
     {
-      provide: GetCurrentUser,
+      provide: GET_CURRENT_USER,
       useFactory: (users: UserDirectory, transaction: WorkspacesTransaction): GetCurrentUser =>
-        new GetCurrentUser({ users, transaction }),
+        new GetCurrentUserUseCase({ users, transaction }),
       inject: [USER_DIRECTORY, WORKSPACES_TRANSACTION],
     },
     {
-      provide: ListMembers,
+      provide: LIST_MEMBERS,
       useFactory: (transaction: WorkspacesTransaction): ListMembers =>
-        new ListMembers({ transaction }),
+        new ListMembersUseCase({ transaction }),
       inject: [WORKSPACES_TRANSACTION],
     },
     {
-      provide: ChangeMemberRole,
+      provide: CHANGE_MEMBER_ROLE,
       useFactory: (transaction: WorkspacesTransaction, clock: Clock): ChangeMemberRole =>
-        new ChangeMemberRole({ transaction, clock }),
+        new ChangeMemberRoleUseCase({ transaction, clock }),
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
-      provide: RemoveMember,
+      provide: REMOVE_MEMBER,
       useFactory: (transaction: WorkspacesTransaction, clock: Clock): RemoveMember =>
-        new RemoveMember({ transaction, clock }),
+        new RemoveMemberUseCase({ transaction, clock }),
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
-      provide: CreateInvite,
+      provide: CREATE_INVITE,
       useFactory: (
         transaction: WorkspacesTransaction,
         users: UserDirectory,
@@ -176,7 +221,7 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
         clock: Clock,
         config: ControlPlaneConfig,
       ): CreateInvite =>
-        new CreateInvite({
+        new CreateInviteUseCase({
           transaction,
           users,
           tokens,
@@ -191,30 +236,30 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, OPAQUE_TOKENS, ID_GENERATOR, CLOCK, CONFIG],
     },
     {
-      provide: ListInvites,
+      provide: LIST_INVITES,
       useFactory: (transaction: WorkspacesTransaction, clock: Clock): ListInvites =>
-        new ListInvites({ transaction, clock }),
+        new ListInvitesUseCase({ transaction, clock }),
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
-      provide: CancelInvite,
+      provide: CANCEL_INVITE,
       useFactory: (transaction: WorkspacesTransaction, clock: Clock): CancelInvite =>
-        new CancelInvite({ transaction, clock }),
+        new CancelInviteUseCase({ transaction, clock }),
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
-      provide: AcceptInvite,
+      provide: ACCEPT_INVITE,
       useFactory: (
         transaction: WorkspacesTransaction,
         users: UserDirectory,
         tokens: OpaqueTokenFactory,
         ids: IdGenerator,
         clock: Clock,
-      ): AcceptInvite => new AcceptInvite({ transaction, users, tokens, ids, clock }),
+      ): AcceptInvite => new AcceptInviteUseCase({ transaction, users, tokens, ids, clock }),
       inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, OPAQUE_TOKENS, ID_GENERATOR, CLOCK],
     },
   ],
-  exports: [AuthorizeWorkspaceAction, MembershipWorkspaceAuthorizer],
+  exports: [AUTHORIZE_WORKSPACE_ACTION, MembershipWorkspaceAuthorizer],
 })
 export class WorkspacesModule {
   static register(options: WorkspacesModuleOptions): DynamicModule {

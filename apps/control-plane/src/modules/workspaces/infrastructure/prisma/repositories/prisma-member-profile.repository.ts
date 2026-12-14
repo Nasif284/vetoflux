@@ -37,11 +37,7 @@ function toMemberProfile(row: MemberProfileRow): MemberProfile {
   }
 }
 
-/**
- * Reads members with their email and display name through the SECURITY DEFINER function
- * workspaces_member_profiles, because users rows are visible only to their owner (spec Q12).
- * The function returns rows only in that workspace's context and only to one of its members.
- */
+/** Reads member profiles through the definer function workspaces_member_profiles (Q12). */
 export class PrismaMemberProfileRepository implements MemberProfileRepository {
   readonly #tx: TransactionClient;
 

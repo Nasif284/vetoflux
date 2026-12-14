@@ -1,18 +1,12 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { AccessTokenVerifier } from "../ports/services/access-token-verifier.port.ts";
+import type {
+  AuthenticateAccessToken,
+  AuthenticateAccessTokenInput,
+  AuthenticatedUser,
+} from "../ports/use-cases/authenticate-access-token.use-case.port.ts";
 
-export interface AuthenticateAccessTokenInput {
-  /** The bearer token from the Authorization header. */
-  token: string;
-}
-
-export interface AuthenticatedUser {
-  userId: UserId;
-  sessionFamilyId: string;
-}
-
-export class AuthenticateAccessToken {
+export class AuthenticateAccessTokenUseCase implements AuthenticateAccessToken {
   readonly #verifier: AccessTokenVerifier;
 
   constructor(deps: { verifier: AccessTokenVerifier }) {

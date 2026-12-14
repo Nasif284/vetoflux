@@ -6,9 +6,6 @@ export interface EmailDeliveryRepositories {
 }
 
 export interface EmailDeliveryTransaction {
-  /**
-   * Runs `work` in one database transaction as the worker's own login. Commits when `work`
-   * resolves; rolls back and rethrows when it rejects, which leaves a claimed email queued.
-   */
+  /** Runs `work` in one transaction as the worker login; a rejection leaves the row queued. */
   run<T>(work: (repositories: EmailDeliveryRepositories) => Promise<T>): Promise<T>;
 }

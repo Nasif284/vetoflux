@@ -13,7 +13,7 @@ import { EmailComposer } from "../../domain/services/email-composer.ts";
 import { RetryPolicy } from "../../domain/services/retry-policy.ts";
 import { EmailPayload } from "../../domain/value-objects/email-payload.value-object.ts";
 import { EmailTemplate } from "../../domain/value-objects/email-template.value-object.ts";
-import { DeliverQueuedEmails } from "./deliver-queued-emails.use-case.ts";
+import { DeliverQueuedEmailsUseCase } from "./deliver-queued-emails.use-case.ts";
 
 const NOW = new Date("2026-12-08T10:00:00Z");
 const MINUTE_MS = 60 * 1000;
@@ -62,7 +62,7 @@ function setup() {
   const transaction = new InMemoryEmailDeliveryTransaction(repository);
   const sender = new RecordingEmailSender();
   const clock = new FixedClock(NOW);
-  const useCase = new DeliverQueuedEmails({
+  const useCase = new DeliverQueuedEmailsUseCase({
     transaction,
     sender,
     composer: new EmailComposer(),
@@ -95,8 +95,7 @@ describe("DeliverQueuedEmails", () => {
     expect(email.attempts).toBe(2);
   });
 
-  // Review fix: one row the worker cannot load used to roll back and be claimed again on every
-  // poll, so it blocked every email behind it (spec §7: an unreadable row is never retried).
+  // An unloadable row must be failed, not rolled back, or it blocks every email behind it (§7).
   it("marks a row it cannot load failed (row_invalid) and goes on to the next email", async () => {
     const { repository, sender, useCase } = setup();
     repository.addInvalidRow(ID_1, new Date(NOW.getTime() - 2000));
@@ -112,9 +111,7 @@ describe("DeliverQueuedEmails", () => {
     expect(sender.sent.map((email) => email.messageId)).toEqual([ID_2]);
   });
 
-  // Review fix: a worker whose DASHBOARD_ORIGIN differs from the API's sees every link as off
-  // origin. That is a config fault the operator can fix, so the row is kept for a later attempt
-  // instead of being failed and having its payload cleared at once.
+  // A DASHBOARD_ORIGIN mismatch is a fixable config fault, so the row is kept, not failed.
   it("on a link off the dashboard origin keeps the row queued for a later attempt", async () => {
     const { repository, sender, useCase } = setup();
     repository.add(queuedEmail(), "link_off_origin");

@@ -15,12 +15,17 @@ import { SequentialIdGenerator } from "../../../../../../test/fakes/shared/servi
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
 import { SignupRequest } from "../../../domain/entities/signup-request.entity.ts";
-import { RefreshSession } from "../../../application/use-cases/refresh-session.use-case.ts";
-import { IssueSession } from "../../../application/use-cases/issue-session.use-case.ts";
-import { SignInWithPassword } from "../../../application/use-cases/sign-in-with-password.use-case.ts";
-import { SignOut } from "../../../application/use-cases/sign-out.use-case.ts";
-import { CompleteSignUp } from "../../../application/use-cases/complete-sign-up.use-case.ts";
-import { StartSignUp } from "../../../application/use-cases/start-sign-up.use-case.ts";
+import { RefreshSessionUseCase } from "../../../application/use-cases/refresh-session.use-case.ts";
+import { REFRESH_SESSION } from "../../../application/ports/use-cases/refresh-session.use-case.port.ts";
+import { IssueSessionUseCase } from "../../../application/use-cases/issue-session.use-case.ts";
+import { SignInWithPasswordUseCase } from "../../../application/use-cases/sign-in-with-password.use-case.ts";
+import { SIGN_IN_WITH_PASSWORD } from "../../../application/ports/use-cases/sign-in-with-password.use-case.port.ts";
+import { SignOutUseCase } from "../../../application/use-cases/sign-out.use-case.ts";
+import { SIGN_OUT } from "../../../application/ports/use-cases/sign-out.use-case.port.ts";
+import { CompleteSignUpUseCase } from "../../../application/use-cases/complete-sign-up.use-case.ts";
+import { COMPLETE_SIGN_UP } from "../../../application/ports/use-cases/complete-sign-up.use-case.port.ts";
+import { StartSignUpUseCase } from "../../../application/use-cases/start-sign-up.use-case.ts";
+import { START_SIGN_UP } from "../../../application/ports/use-cases/start-sign-up.use-case.port.ts";
 import { User } from "../../../domain/entities/user.entity.ts";
 import { LockoutPolicy } from "../../../domain/services/lockout-policy.ts";
 import { DisplayName } from "../../../domain/value-objects/display-name.value-object.ts";
@@ -116,8 +121,8 @@ async function setup() {
   const ids = new SequentialIdGenerator();
   const passwords = new FakePasswordHasher();
   const lookup = new InMemoryIdentityLookupRepository(store);
-  const issueSession = new IssueSession({ tokens, accessTokens, ids, clock });
-  const startSignUp = new StartSignUp({
+  const issueSession = new IssueSessionUseCase({ tokens, accessTokens, ids, clock });
+  const startSignUp = new StartSignUpUseCase({
     transaction,
     tokens,
     ids,
@@ -128,7 +133,7 @@ async function setup() {
       loginPath: "/login",
     },
   });
-  const completeSignUp = new CompleteSignUp({
+  const completeSignUp = new CompleteSignUpUseCase({
     transaction,
     passwords,
     tokens,
@@ -136,7 +141,7 @@ async function setup() {
     clock,
     issueSession,
   });
-  const signIn = new SignInWithPassword({
+  const signIn = new SignInWithPasswordUseCase({
     lookup,
     transaction,
     passwords,
@@ -144,7 +149,7 @@ async function setup() {
     lockout: new LockoutPolicy(),
     issueSession,
   });
-  const refreshSession = new RefreshSession({
+  const refreshSession = new RefreshSessionUseCase({
     lookup,
     transaction,
     tokens,
@@ -152,7 +157,7 @@ async function setup() {
     ids,
     clock,
   });
-  const signOut = new SignOut({ lookup, transaction, tokens, clock });
+  const signOut = new SignOutUseCase({ lookup, transaction, tokens, clock });
 
   const logger = createLogger({
     service: "control-plane",
@@ -166,11 +171,11 @@ async function setup() {
   const moduleRef = await Test.createTestingModule({
     controllers: [AuthController],
     providers: [
-      { provide: StartSignUp, useValue: startSignUp },
-      { provide: CompleteSignUp, useValue: completeSignUp },
-      { provide: SignInWithPassword, useValue: signIn },
-      { provide: RefreshSession, useValue: refreshSession },
-      { provide: SignOut, useValue: signOut },
+      { provide: START_SIGN_UP, useValue: startSignUp },
+      { provide: COMPLETE_SIGN_UP, useValue: completeSignUp },
+      { provide: SIGN_IN_WITH_PASSWORD, useValue: signIn },
+      { provide: REFRESH_SESSION, useValue: refreshSession },
+      { provide: SIGN_OUT, useValue: signOut },
       { provide: AUTH_HTTP_OPTIONS, useValue: { dashboardOrigin: DASHBOARD_ORIGIN, clock } },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
     ],

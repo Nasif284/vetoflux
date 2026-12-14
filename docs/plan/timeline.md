@@ -81,6 +81,10 @@ Goal: every decision is recorded and provable, every v1 screen works, and the co
 Goal: Vetoflux runs on AWS in Mumbai, deployed from Git, with monitoring and backups switched on.
 
 - [ ] Day 1: Terraform for network, EKS and data (Aurora, ElastiCache, MSK, S3 with Object Lock, KMS keys); ClickHouse Cloud over PrivateLink
+  - Each service database must match `docker/postgres/init/`: `REVOKE ALL ON DATABASE … FROM
+    PUBLIC` (this takes away TEMP; control-plane refuses to start when its login can create
+    temporary objects), `citext` created by the admin role, and the `s4_migrator` / `s4_app`
+    logins with CONNECT only (s4-foundation F11, s4-sign-in §4).
 
 - [ ] Day 2: edge: Route 53, certificates, CloudFront and WAF for app. and api., ALB and WAF for gateway.
 

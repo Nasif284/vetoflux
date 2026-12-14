@@ -22,8 +22,7 @@ function oneOf<T extends string>(allowed: readonly T[], raw: string, column: str
 export const WorkspaceMapper = {
   toDomain(row: WorkspaceRow): Workspace {
     try {
-      // created_by is set to NULL only if the creator's user row is deleted; the entity has no
-      // such state, so the row is treated as broken rather than given a made-up creator.
+      // created_by NULL means the creator was deleted; the entity has no such state: a broken row.
       if (row.createdBy === null) {
         throw new Error("Workspace has no creator.");
       }
@@ -54,8 +53,7 @@ export const WorkspaceMapper = {
         version: row.version,
       });
     } catch (error) {
-      // A stored row that breaks a domain rule is a server fault, not bad client input: a plain
-      // Error becomes a generic 500 instead of the value objects' 400 VF_VALIDATION_FAILED.
+      // A stored row that breaks a domain rule is a server fault: a plain Error, so a 500.
       throw new Error("A stored workspace row is not valid.", { cause: error });
     }
   },

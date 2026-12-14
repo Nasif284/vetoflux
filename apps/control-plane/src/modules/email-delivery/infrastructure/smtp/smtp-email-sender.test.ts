@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { classifySendError } from "./smtp-email-sender.ts";
 
-// The integration tests drive a real socket; these pin the error sorting itself, which a race
-// between two timers made flaky there (ship-check, 10 Dec 2026).
+// Pins the error sorting that a timer race made flaky in the integration tests.
 describe("classifySendError", () => {
-  // nodemailer reports every one of its own timeouts (connection, greeting, socket) with the
-  // ETIMEDOUT code. Its timers and the sender's 10-second deadline can fire in either order.
+  // nodemailer reports all its timeouts as ETIMEDOUT; they and our deadline fire in any order.
   it("treats nodemailer's own timeout (code ETIMEDOUT) as a timeout", () => {
     const error = Object.assign(new Error("Greeting never received"), { code: "ETIMEDOUT" });
 

@@ -7,11 +7,7 @@ export interface ConnectionDrainHooks {
   onSend: <T>(request: unknown, reply: HeaderReply, payload: T) => Promise<T>;
 }
 
-/**
- * Once shutdown starts, every response carries `Connection: close`. Without it a request that
- * was in flight at shutdown leaves a keep-alive socket open, and the server waits out the whole
- * keep-alive timeout (longer than the shutdown grace) before it can close.
- */
+/** After shutdown starts, send `Connection: close`, so keep-alive sockets do not stall closing. */
 export function createConnectionDrainHooks(): ConnectionDrainHooks {
   let closing = false;
   return {

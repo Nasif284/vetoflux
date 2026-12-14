@@ -1,40 +1,22 @@
 import { DomainError } from "@vetoflux/errors";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
-import { INVITE_ROLES, InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
+import {
+  INVITE_ROLES,
+  InviteRole,
+} from "../../../domain/value-objects/invite-role.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
 import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
 import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface CreateInviteInput {
-  workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
-  userId: UserId;
-  email: string;
-  role: string;
-  ip: string | null;
-  /** Present when the request carried an `Idempotency-Key` header. */
-  idempotency?: { key: string; requestHash: Uint8Array };
-}
-
-/** Plain JSON, so it can be stored for an `Idempotency-Key` replay (spec §3.9). Never a token. */
-export interface CreateInviteResult {
-  /** The database UUID, without `inv_`. */
-  id: string;
-  email: string;
-  role: "admin" | "approver" | "viewer";
-  /** ISO 8601. */
-  expiresAt: string;
-  /** ISO 8601. */
-  createdAt: string;
-  /** The inviter's database UUID, without `usr_`. */
-  createdBy: string;
-}
+import type {
+  CreateInvite,
+  CreateInviteInput,
+  CreateInviteResult,
+} from "../../ports/use-cases/invites/create-invite.use-case.port.ts";
 
 export interface CreateInviteSettings {
   /** For example `https://app.vetoflux.dev`, without a trailing slash. */
@@ -76,7 +58,7 @@ function isCreateInviteResult(value: unknown): value is CreateInviteResult {
   );
 }
 
-export class CreateInvite {
+export class CreateInviteUseCase implements CreateInvite {
   readonly #transaction: WorkspacesTransaction;
   readonly #users: UserDirectory;
   readonly #tokens: OpaqueTokenFactory;
@@ -146,9 +128,7 @@ export class CreateInvite {
         throw new DomainError("VF_NOT_FOUND", "Workspace not found.");
       }
 
-      // Security: limits invite spam sent through Vetoflux. Counted from the outbox, so
-      // cancelling invites does not reset it (spec Q11). Two concurrent requests can each pass
-      // this count; one extra email in that race is accepted for an abuse limit.
+      // Security: invite spam cap counted from the outbox (Q11); a race may let one more through.
       const since = new Date(now.getTime() - RATE_LIMIT_WINDOW_MILLISECONDS);
       const queued = await repositories.inviteEmails.countQueuedSince(workspaceId, since);
       if (queued >= this.#settings.inviteLimitPerHour) {
@@ -171,8 +151,7 @@ export class CreateInvite {
         await repositories.invites.remove(open);
       }
 
-      // Security: only the token's hash is stored; the token itself goes only into the
-      // encrypted email payload and is never returned, logged or put in the event.
+      // Security: only the hash is stored; the token goes only into the encrypted email payload.
       const token = this.#tokens.create();
       const invite = Invite.issue({
         id: InviteId.create(this.#ids.newId()),
@@ -193,8 +172,7 @@ export class CreateInvite {
         role: role.value,
         expiresAt: invite.expiresAt,
       });
-      // Security: the event goes to the audit ledger, so it carries ids and field names only,
-      // never the invited address or the token.
+      // Security: the audit event carries ids and field names only, never the address or token.
       await repositories.configChanges.record({
         workspaceId,
         eventType: "membership.invited",
@@ -215,8 +193,7 @@ export class CreateInvite {
     });
   }
 
-  // Security: the token goes in the fragment, which browsers never send to a server, so it
-  // stays out of access logs and Referer headers (spec Q7).
+  // Security: the token goes in the fragment, which never reaches server logs or Referer (Q7).
   #inviteUrl(token: string): string {
     const { dashboardOrigin, invitePath } = this.#settings;
     return `${dashboardOrigin}${invitePath}#token=${encodeURIComponent(token)}`;

@@ -16,16 +16,12 @@ export const controlPlaneConfigSchema = {
   LOG_LEVEL: field.enum({ values: LOG_LEVELS, default: "info" }),
   DATABASE_URL: field.secret(),
   DASHBOARD_ORIGIN: field.url({ protocols: ["https:", "http:"] }),
-  // Security: the load balancer's addresses, never "trust all", so a client that reaches the
-  // pod directly cannot fake X-Forwarded-For. "none" trusts no proxy (local).
   TRUSTED_PROXY_CIDRS: field.string(),
   BODY_LIMIT_BYTES: field.int({ min: 1_024, max: 4_194_304, default: 65_536 }),
   REQUEST_TIMEOUT_MS: field.int({ min: 1_000, max: 120_000, default: 30_000 }),
-  // Longer than the ALB idle timeout (60 s), so the ALB never reuses a socket Node has closed.
   KEEP_ALIVE_TIMEOUT_MS: field.int({ min: 1_000, max: 300_000, default: 65_000 }),
   SHUTDOWN_GRACE_MS: field.int({ min: 1_000, max: 120_000, default: 25_000 }),
   READINESS_TIMEOUT_MS: field.int({ min: 100, max: 5_000, default: 1_000 }),
-  // Sign-in (spec s4-sign-in §3.7). The three keys are base64 of exactly 32 bytes, see keyBytes.
   ACCESS_TOKEN_SIGNING_KEY: field.secret(),
   OAUTH_STATE_KEY: field.secret(),
   EMAIL_PAYLOAD_KEY: field.secret(),
@@ -45,10 +41,7 @@ const KEY_VARIABLES: readonly KeyVariable[] = [
 
 export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 
-/**
- * Loads and checks the S4 config. Throws a ConfigError (variable names and rules only, never
- * values) when anything is missing or invalid, so the service does not start.
- */
+/** Loads and checks the S4 config; throws a ConfigError (names only, no values) when invalid. */
 export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
   const config = loadConfig(controlPlaneConfigSchema, env);
   checkDashboardOrigin(config.DASHBOARD_ORIGIN);
@@ -58,10 +51,7 @@ export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
   return config;
 }
 
-/**
- * The 32 bytes of one of the sign-in keys. Throws a ConfigError (variable name only) when the
- * value is not canonical base64 of exactly 32 bytes; loadControlPlaneConfig already checked it.
- */
+/** The 32 bytes of a sign-in key; throws a ConfigError (name only) when not canonical base64. */
 export function keyBytes(config: ControlPlaneConfig, variable: KeyVariable): Uint8Array {
   const bytes = decodeKey(config[variable].reveal());
   if (bytes === null) {
@@ -90,8 +80,7 @@ function checkKeys(config: ControlPlaneConfig): void {
 
 function checkGoogleRedirectUri(value: string): void {
   const url = new URL(value);
-  // Security: Google sends the authorization code to this address; plain http would expose it on
-  // the network, so it is allowed only for local development.
+  // Security: Google sends the code here, so plain http only for local development.
   if (url.protocol === "http:" && url.hostname !== "localhost") {
     throw new ConfigError([
       { variable: "GOOGLE_REDIRECT_URI", rule: "must use https: unless the host is localhost" },

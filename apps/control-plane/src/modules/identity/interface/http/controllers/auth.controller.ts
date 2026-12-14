@@ -13,11 +13,26 @@ import { DomainError } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Clock } from "../../../application/ports/services/clock.port.ts";
-import { CompleteSignUp } from "../../../application/use-cases/complete-sign-up.use-case.ts";
-import { RefreshSession } from "../../../application/use-cases/refresh-session.use-case.ts";
-import { SignInWithPassword } from "../../../application/use-cases/sign-in-with-password.use-case.ts";
-import { SignOut } from "../../../application/use-cases/sign-out.use-case.ts";
-import { StartSignUp } from "../../../application/use-cases/start-sign-up.use-case.ts";
+import {
+  COMPLETE_SIGN_UP,
+  type CompleteSignUp,
+} from "../../../application/ports/use-cases/complete-sign-up.use-case.port.ts";
+import {
+  REFRESH_SESSION,
+  type RefreshSession,
+} from "../../../application/ports/use-cases/refresh-session.use-case.port.ts";
+import {
+  SIGN_IN_WITH_PASSWORD,
+  type SignInWithPassword,
+} from "../../../application/ports/use-cases/sign-in-with-password.use-case.port.ts";
+import {
+  SIGN_OUT,
+  type SignOut,
+} from "../../../application/ports/use-cases/sign-out.use-case.port.ts";
+import {
+  START_SIGN_UP,
+  type StartSignUp,
+} from "../../../application/ports/use-cases/start-sign-up.use-case.port.ts";
 import {
   clearRefreshCookie,
   type CookieReply,
@@ -40,19 +55,16 @@ export interface AuthHttpOptions {
   clock: Clock;
 }
 
-// Structural type, so the controller does not depend on Fastify directly. `ip` already honours
-// TRUSTED_PROXY_CIDRS (app.factory.ts).
+// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface AuthRequest extends CookieRequest {
   ip: string;
   headers: Record<string, string | string[] | undefined>;
 }
 
-// Refusals that mean the cookie can never work again, so the browser should drop it. A server
-// error is not one of them: the token may still be good, and clearing it would sign the user out.
+// Refusals that mean the cookie can never work, so it is cleared; a 500 keeps it.
 const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set(["VF_UNAUTHENTICATED", "VF_REFRESH_REUSED"]);
 
-// Every route runs before the caller has an access token, but @Public() is set route by route,
-// so a route added here later is authenticated unless it opts out.
+// Every route is pre-token, but @Public() is set per route so a new one stays authenticated.
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
@@ -64,11 +76,11 @@ export class AuthController {
   readonly #options: AuthHttpOptions;
 
   constructor(
-    @Inject(StartSignUp) startSignUp: StartSignUp,
-    @Inject(CompleteSignUp) completeSignUp: CompleteSignUp,
-    @Inject(SignInWithPassword) signIn: SignInWithPassword,
-    @Inject(RefreshSession) refreshSession: RefreshSession,
-    @Inject(SignOut) signOut: SignOut,
+    @Inject(START_SIGN_UP) startSignUp: StartSignUp,
+    @Inject(COMPLETE_SIGN_UP) completeSignUp: CompleteSignUp,
+    @Inject(SIGN_IN_WITH_PASSWORD) signIn: SignInWithPassword,
+    @Inject(REFRESH_SESSION) refreshSession: RefreshSession,
+    @Inject(SIGN_OUT) signOut: SignOut,
     @Inject(AUTH_HTTP_OPTIONS) options: AuthHttpOptions,
   ) {
     this.#startSignUp = startSignUp;
@@ -79,8 +91,7 @@ export class AuthController {
     this.#options = options;
   }
 
-  // Security: 202 with no body in every case, so the answer never shows whether the email has
-  // an account.
+  // Security: 202 with no body every time, so the answer never shows whether an account exists.
   @Public()
   @Post("signup/start")
   @HttpCode(202)
@@ -188,8 +199,7 @@ export class AuthController {
     clearRefreshCookie(reply);
   }
 
-  // Security: CSRF defence for routes that act on the cookie alone; a missing Origin is refused
-  // too, and nothing is rotated or cleared. See docs/specs/s4-sign-in.md §12 Q6.
+  // Security: CSRF check for cookie-only routes; a missing Origin is refused (spec §12 Q6).
   #requireDashboardOrigin(request: AuthRequest): void {
     if (request.headers["origin"] !== this.#options.dashboardOrigin) {
       throw new DomainError("VF_FORBIDDEN", "This request must come from the dashboard.");

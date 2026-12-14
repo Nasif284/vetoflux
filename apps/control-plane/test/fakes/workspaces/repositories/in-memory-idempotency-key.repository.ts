@@ -9,8 +9,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-// Results are kept as JSON text, like the jsonb column, so a test proves the result survives
-// JSON (no Date, bigint or entity slips through).
+// Results kept as JSON text like jsonb, so a test proves the result survives JSON.
 export class InMemoryIdempotencyKeyRepository implements IdempotencyKeyRepository {
   readonly #store: InMemoryWorkspacesStore;
   #nextId = 1;

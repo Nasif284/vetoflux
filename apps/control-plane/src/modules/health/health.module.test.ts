@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { ConfigModule } from "../../shared/infrastructure/config/config.module.ts";
 import { loadControlPlaneConfig } from "../../shared/infrastructure/config/control-plane-config.ts";
 import { PrismaModule } from "../../shared/infrastructure/prisma/prisma.module.ts";
-import { CheckReadiness } from "./application/use-cases/check-readiness.use-case.ts";
+import { CheckReadinessUseCase } from "./application/use-cases/check-readiness.use-case.ts";
+import {
+  CHECK_READINESS,
+  type CheckReadiness,
+} from "./application/ports/use-cases/check-readiness.use-case.port.ts";
 import { HealthModule } from "./health.module.ts";
 import { HealthController } from "./interface/http/controllers/health.controller.ts";
 
@@ -17,7 +21,7 @@ const CONSUMER = Symbol("Consumer");
     {
       provide: CONSUMER,
       useFactory: (checkReadiness: CheckReadiness) => checkReadiness,
-      inject: [CheckReadiness],
+      inject: [CHECK_READINESS],
     },
   ],
 })
@@ -45,7 +49,7 @@ describe("HealthModule", () => {
       imports: [ConfigModule.forRoot(config), PrismaModule, HealthModule],
     }).compile();
 
-    expect(moduleRef.get(CheckReadiness, { strict: false })).toBeInstanceOf(CheckReadiness);
+    expect(moduleRef.get(CHECK_READINESS, { strict: false })).toBeInstanceOf(CheckReadinessUseCase);
     expect(moduleRef.get(HealthController, { strict: false })).toBeInstanceOf(HealthController);
     await moduleRef.close();
   });
@@ -68,7 +72,7 @@ describe("HealthModule", () => {
       imports: [ConfigModule.forRoot(config), PrismaModule, ConsumerModule],
     }).compile();
 
-    expect(moduleRef.get(CONSUMER, { strict: false })).toBeInstanceOf(CheckReadiness);
+    expect(moduleRef.get(CONSUMER, { strict: false })).toBeInstanceOf(CheckReadinessUseCase);
     await moduleRef.close();
   });
 });

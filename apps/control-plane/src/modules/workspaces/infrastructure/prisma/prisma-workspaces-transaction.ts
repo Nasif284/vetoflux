@@ -30,11 +30,7 @@ export interface WorkspacesTransactionSettings {
   newId: () => string;
 }
 
-/**
- * One database transaction per call. Each mode sets only the settings it needs (`app.user_id`,
- * `app.workspace_id`, `app.invite_token_hash`), so row-level security limits the repositories to
- * those rows. Commits when `work` resolves, rolls back and rethrows when it rejects.
- */
+/** One transaction per call; each mode sets only the RLS settings it needs. */
 export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
   readonly #prisma: PrismaClient;
   readonly #settings: WorkspacesTransactionSettings;
@@ -71,8 +67,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
     );
   }
 
-  // Security: app.workspace_id is the id of the workspace being created, so the insert policies
-  // (workspace_creation, owner_at_creation) allow only that workspace and its creator as owner.
+  // Security: app.workspace_id is the new workspace, so the insert policies allow only it.
   asNewWorkspace<T>(
     workspaceId: WorkspaceId,
     userId: UserId,
@@ -89,8 +84,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
     );
   }
 
-  // Security: no app.workspace_id, because the caller is not a member yet; row-level security
-  // shows only the invite with this token hash and its workspace (spec Q8).
+  // Security: no app.workspace_id; RLS shows only this token's invite and workspace (spec Q8).
   asInviteToken<T>(
     userId: UserId,
     tokenHash: TokenHash,

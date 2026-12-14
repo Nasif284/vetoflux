@@ -2,7 +2,7 @@ import type {
   Principal,
   RequestAuthenticator,
 } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
-import type { AuthenticateAccessToken } from "../../../application/use-cases/authenticate-access-token.use-case.ts";
+import type { AuthenticateAccessToken } from "../../../application/ports/use-cases/authenticate-access-token.use-case.port.ts";
 
 /** Lets the global AuthenticationGuard check bearer tokens with AuthenticateAccessToken. */
 export class IdentityRequestAuthenticator implements RequestAuthenticator {

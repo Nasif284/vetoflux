@@ -4,8 +4,7 @@ import type { ExternalLoginRepository } from "../../../application/ports/reposit
 import type { ExternalLogin } from "../../../domain/entities/external-login.entity.ts";
 import { isUniqueViolationOf } from "../../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 
-// Either one means "this login cannot be added": the provider account is linked to someone, or
-// this user already has a login with the provider.
+// Either means "this login cannot be added": the account is linked, or the provider is taken.
 const CONFLICT_INDEXES = [
   "uq_user_external_logins__provider__provider_user_id",
   "uq_user_external_logins__user_id__provider",

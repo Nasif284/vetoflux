@@ -2,7 +2,7 @@ import type { INestApplicationContext } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createLogin } from "@vetoflux/testkit/postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import { createEmailWorker } from "../../src/email-worker.factory.ts";
+import { createEmailWorker } from "../../src/email-worker/email-worker.factory.ts";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
 import type { EmailToSend } from "../../src/modules/email-delivery/application/ports/services/email-sender.port.ts";
 import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";

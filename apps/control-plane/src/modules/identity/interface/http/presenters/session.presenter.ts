@@ -1,4 +1,4 @@
-import type { IssuedSession } from "../../../application/use-cases/issue-session.use-case.ts";
+import type { IssuedSession } from "../../../application/ports/use-cases/issue-session.use-case.port.ts";
 import type { User } from "../../../domain/entities/user.entity.ts";
 import type { SessionResponse } from "../schemas/session.response.ts";
 import { toUserResponse } from "./user.presenter.ts";

@@ -9,8 +9,7 @@ import { slowRouteGate } from "./in-flight-gate.ts";
 
 /** The one action the fixture workspace route declares; the fake authorizer must know it. */
 export const FIXTURE_ACTION = "things.read";
-// What a fake authorizer must know: the app's own workspace routes declare these, and startup
-// refuses a route whose action the authorizer does not know.
+// Actions a fake authorizer must know, or startup refuses the app's workspace routes.
 export const FAKE_AUTHORIZER_ACTIONS: readonly string[] = [FIXTURE_ACTION, ...WORKSPACE_ACTIONS];
 
 export class CreateAccountRequest {

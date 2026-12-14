@@ -10,8 +10,9 @@ import type {
   NewWorkspaceRepositories,
   WorkspacesTransaction,
 } from "../../ports/services/workspaces-transaction.port.ts";
-import { CreateWorkspace } from "./create-workspace.use-case.ts";
-import type { CreateWorkspaceInput } from "./create-workspace.use-case.ts";
+import { CreateWorkspaceUseCase } from "./create-workspace.use-case.ts";
+import type { CreateWorkspace } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { CreateWorkspaceInput } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const IP = "198.51.100.9";
@@ -33,7 +34,7 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
   const clock = new FixedClock(T0);
   const ids = new SequentialIdGenerator();
   const settings = { workspacesPerUser };
-  const createWorkspace = new CreateWorkspace({ transaction, ids, clock, settings });
+  const createWorkspace = new CreateWorkspaceUseCase({ transaction, ids, clock, settings });
 
   function input(overrides: Partial<CreateWorkspaceInput> = {}): CreateWorkspaceInput {
     return { userId: USER_ID, slug: SLUG, name: NAME, ip: IP, ...overrides };
@@ -69,7 +70,7 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
         );
       },
     };
-    return new CreateWorkspace({
+    return new CreateWorkspaceUseCase({
       transaction: loggedTransaction,
       ids: recordCalls(ids, "ids", log),
       clock,
@@ -101,7 +102,7 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
           }),
         ),
     };
-    return new CreateWorkspace({ transaction: flakyTransaction, ids, clock, settings });
+    return new CreateWorkspaceUseCase({ transaction: flakyTransaction, ids, clock, settings });
   }
 
   async function failureOf(request: CreateWorkspaceInput): Promise<DomainError> {

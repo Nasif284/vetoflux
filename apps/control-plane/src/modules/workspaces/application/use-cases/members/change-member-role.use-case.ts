@@ -1,37 +1,18 @@
 import { DomainError } from "@vetoflux/errors";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { OwnershipRules } from "../../../domain/services/ownership-rules.ts";
 import { RolePermissions } from "../../../domain/services/role-permissions.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { WorkspaceAction } from "../../../domain/value-objects/workspace-action.value-object.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type {
+  ChangeMemberRole,
+  ChangeMemberRoleInput,
+  ChangeMemberRoleResult,
+} from "../../ports/use-cases/members/change-member-role.use-case.port.ts";
 
 const MANAGE_MEMBERS = WorkspaceAction.create("manage_members");
-
-export interface ChangeMemberRoleInput {
-  workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
-  userId: UserId;
-  /** The target membership's UUID, without `mem_`, as taken from the path. */
-  membershipId: string;
-  role: string;
-  /** The version the caller read. */
-  version: number;
-  ip: string | null;
-}
-
-export interface ChangeMemberRoleResult {
-  /** The membership's UUID, without `mem_`. */
-  membershipId: string;
-  /** The member's user UUID, without `usr_`. */
-  userId: string;
-  role: string;
-  version: number;
-  joinedAt: Date;
-}
 
 function notFound(): DomainError {
   return new DomainError("VF_NOT_FOUND", "Member not found.");
@@ -55,7 +36,7 @@ function checkedVersion(version: number): number {
   return version;
 }
 
-export class ChangeMemberRole {
+export class ChangeMemberRoleUseCase implements ChangeMemberRole {
   readonly #transaction: WorkspacesTransaction;
   readonly #clock: Clock;
   readonly #rules = new OwnershipRules();
@@ -74,14 +55,12 @@ export class ChangeMemberRole {
     const { workspaceId, userId } = input;
 
     return this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
-      // Security: the workspace row lock is taken before owners are counted, so two changes
-      // at once cannot both pass the last-owner check.
+      // Security: lock the workspace before counting owners, so the last-owner check cannot race.
       const workspace = await repositories.workspaces.lockById(workspaceId);
       if (workspace === null) {
         throw notFound();
       }
-      // Read again under the lock: the guard's check may be stale if the caller was just
-      // removed or demoted.
+      // Read again under the lock; the guard's check may be stale.
       const actorRole = await repositories.memberships.findRole(workspaceId.value, userId);
       if (actorRole === null) {
         throw new DomainError("VF_FORBIDDEN", "You are not a member of this workspace.");
@@ -118,8 +97,7 @@ export class ChangeMemberRole {
         occurredAt: now,
       });
 
-      // Security: once the member may no longer manage members, an open invite they created
-      // would let them get the old role back (for example through their own second address).
+      // Security: a member who can no longer manage members loses their open invites too.
       if (!this.#permissions.allows(newRole, MANAGE_MEMBERS)) {
         const cancelled = await repositories.invites.removeOpenCreatedBy(
           workspaceId,

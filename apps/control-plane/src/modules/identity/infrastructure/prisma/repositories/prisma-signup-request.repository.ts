@@ -9,10 +9,7 @@ interface CountRow {
   n: number;
 }
 
-/**
- * Works inside one transaction. Row-level security shows it only the request whose hash is in
- * `app.signup_token_hash`; inserts need no setting.
- */
+/** Works in one transaction; RLS shows only the request whose hash is in the setting. */
 export class PrismaSignupRequestRepository implements SignupRequestRepository {
   readonly #tx: TransactionClient;
 
@@ -21,9 +18,7 @@ export class PrismaSignupRequestRepository implements SignupRequestRepository {
   }
 
   async add(request: SignupRequest): Promise<void> {
-    // Raw INSERT naming only the five columns s4_app may write: the database sets created_at and a
-    // new row is unused. Prisma's create would also read the row back (RETURNING), which RLS hides
-    // at start, and its createMany names columns outside the grant.
+    // Raw INSERT of only s4_app's five columns; create would read back (RLS hides it at start).
     await this.#tx.$executeRaw`
       INSERT INTO signup_requests (id, email, token_hash, expires_at, requested_ip)
       VALUES (${request.id}::uuid, ${request.email.value}::citext, ${request.tokenHash.toBytes()}::bytea,
@@ -38,8 +33,7 @@ export class PrismaSignupRequestRepository implements SignupRequestRepository {
   }
 
   async findByHashForUpdate(hash: TokenHash): Promise<SignupRequest | null> {
-    // Security: the lock makes a second use of the same link wait, then see it as used.
-    // Prisma has no FOR UPDATE, so lock first, then read in the same transaction.
+    // Security: lock first (Prisma has no FOR UPDATE), so a second use of the link sees it used.
     const locked = await this.#tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM signup_requests WHERE token_hash = ${hash.toBytes()}::bytea FOR UPDATE`;
     const id = locked[0]?.id;

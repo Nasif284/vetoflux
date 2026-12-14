@@ -145,8 +145,7 @@ describe("createValidationPipe", () => {
     expect(error.code).toBe("VF_VALIDATION_FAILED");
   });
 
-  // Fastify's JSON parser rejects this body with 400 before the pipe runs (e2e suite). This test
-  // covers the pipe on its own: the key is dropped and grants nothing.
+  // Fastify rejects this body before the pipe (see e2e); here the pipe alone drops the key.
   it("drops an own __proto__ key so it grants nothing", async () => {
     const pipe = createValidationPipe();
     const body: unknown = JSON.parse('{"name":"a","__proto__":{"isAdmin":true}}');

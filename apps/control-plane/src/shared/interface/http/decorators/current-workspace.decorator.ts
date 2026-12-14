@@ -1,11 +1,7 @@
 import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
 import { DomainError } from "@vetoflux/errors";
 
-/**
- * The workspace UUID (without the `ws_` prefix) that WorkspaceAccessGuard set after it allowed
- * the request. Throws VF_INTERNAL (a 500) if there is none: the decorator is on a route without
- * `{ws}`, a bug, and must never reach a handler as undefined or a default.
- */
+/** The workspace UUID WorkspaceAccessGuard set; throws VF_INTERNAL if none (a route bug). */
 export const CurrentWorkspace = createParamDecorator(
   (_data: unknown, context: ExecutionContext): string => {
     const request = context.switchToHttp().getRequest<{ workspaceId?: string }>();

@@ -9,19 +9,12 @@ export interface SignupRequestRepository {
   /** The request with this hash, whatever its state (used, expired). Null if none. */
   findByHash(hash: TokenHash): Promise<SignupRequest | null>;
 
-  /**
-   * Like `findByHash`, but locks the row until the transaction ends (`SELECT … FOR UPDATE`),
-   * so two uses of one link cannot both succeed.
-   */
+  /** Like `findByHash`, but locked FOR UPDATE so two uses of one link cannot both succeed. */
   findByHashForUpdate(hash: TokenHash): Promise<SignupRequest | null>;
 
   /** Writes `used_at`, the only column that ever changes on a sign-up request. */
   save(request: SignupRequest): Promise<void>;
 
-  /**
-   * How many requests for this email (any letter case) were created at or after `since`, used
-   * or not. Also locks the email for the rest of the transaction, so two concurrent starts for
-   * one email cannot both pass a limit check on the count.
-   */
+  /** Requests for this email since `since`; also locks the email so concurrent starts serialize. */
   countCreatedSince(email: EmailAddress, since: Date): Promise<number>;
 }

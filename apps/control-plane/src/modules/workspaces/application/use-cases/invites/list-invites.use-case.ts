@@ -1,40 +1,14 @@
 import { DomainError } from "@vetoflux/errors";
-import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
-import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
-import type { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
-
-export interface ListInvitesInput {
-  workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
-  userId: UserId;
-  /** 1–100; 50 when not given (spec Q24). */
-  limit?: number;
-  /** The decoded cursor: the last invite id of the previous page (a UUID, without `inv_`). */
-  after?: string;
-}
-
-/** One open invite as listed. Never the token hash. */
-export interface ListedInvite {
-  id: InviteId;
-  email: EmailAddress;
-  role: InviteRole;
-  expiresAt: Date;
-  /** True at or after `expiresAt`, so an admin can see which invites to send again. */
-  expired: boolean;
-  createdAt: Date;
-  createdBy: UserId;
-}
-
-export interface ListInvitesResult {
-  items: ListedInvite[];
-  /** The last listed invite id when more may follow; null on the last page. */
-  nextCursor: string | null;
-}
+import type {
+  ListedInvite,
+  ListInvites,
+  ListInvitesInput,
+  ListInvitesResult,
+} from "../../ports/use-cases/invites/list-invites.use-case.port.ts";
 
 // Spec Q24.
 const DEFAULT_LIMIT = 50;
@@ -77,7 +51,7 @@ function toListedInvite(invite: Invite, now: Date): ListedInvite {
   };
 }
 
-export class ListInvites {
+export class ListInvitesUseCase implements ListInvites {
   readonly #transaction: WorkspacesTransaction;
   readonly #clock: Clock;
 

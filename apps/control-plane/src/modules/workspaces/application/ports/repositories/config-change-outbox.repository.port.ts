@@ -10,11 +10,7 @@ export type ConfigChangeEventType =
   | "membership.invited"
   | "membership.invite_cancelled";
 
-/**
- * One configuration change, saved in the same transaction as the change itself.
- * Security: events go to the audit ledger, so they carry ids only, never an email address, a
- * display name, a token or any other value a user typed (spec Q15).
- */
+/** One config change in the same transaction. Security: ids only, no user-typed values (Q15). */
 export interface ConfigChange {
   workspaceId: WorkspaceId;
   eventType: ConfigChangeEventType;

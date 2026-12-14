@@ -4,8 +4,7 @@ import type { UserId } from "../../../../src/shared/domain/value-objects/user-id
 import type { UserRepository } from "../../../../src/modules/identity/application/ports/repositories/user.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 
-// Hands out and stores copies, like a database: changing a loaded user changes nothing until
-// `save`, and a rolled-back transaction leaves the stored user as it was.
+// Hands out and stores copies, so changes count only after `save`, and rollbacks hold.
 function copyOf(user: User, version = user.version): User {
   return User.restore({
     id: user.id,
@@ -35,8 +34,7 @@ export class InMemoryUserRepository implements UserRepository {
     return Promise.resolve(stored === undefined ? null : copyOf(stored));
   }
 
-  // The fake runs one request at a time, so there is nothing to lock; it records the call so a
-  // test can check that the use case asked for the lock.
+  // Nothing to lock in memory; the call is recorded so a test can check the lock was asked for.
   findByIdForUpdate(id: UserId): Promise<User | null> {
     this.lockedIds.push(id.value);
     return this.findById(id);

@@ -6,7 +6,7 @@ import { UserId } from "../../../../shared/domain/value-objects/user-id.value-ob
 import { User } from "../../../identity/domain/entities/user.entity.ts";
 import { DisplayName } from "../../../identity/domain/value-objects/display-name.value-object.ts";
 import { PasswordHash } from "../../../identity/domain/value-objects/password-hash.value-object.ts";
-import { GetUserProfile } from "../../../identity/index.ts";
+import { GetUserProfileUseCase } from "../../../identity/application/use-cases/get-user-profile.use-case.ts";
 import { IdentityUserDirectory } from "./identity-user-directory.ts";
 
 const USER_ID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
@@ -44,7 +44,7 @@ function setup() {
   const store = new InMemoryIdentityStore();
   const transaction = new InMemoryIdentityTransaction(store);
   const directory = new IdentityUserDirectory({
-    getUserProfile: new GetUserProfile({ transaction }),
+    getUserProfile: new GetUserProfileUseCase({ transaction }),
   });
   return { store, transaction, directory };
 }
@@ -84,7 +84,7 @@ describe("IdentityUserDirectory", () => {
     seedUser(store, USER_ID);
     const failure = new Error("identity store unavailable");
     const directory = new IdentityUserDirectory({
-      getUserProfile: new GetUserProfile({
+      getUserProfile: new GetUserProfileUseCase({
         transaction: new FailingIdentityTransaction(store, failure),
       }),
     });

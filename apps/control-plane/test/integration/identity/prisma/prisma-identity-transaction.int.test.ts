@@ -18,8 +18,7 @@ const USER_B = "0190a1b2-0000-7000-8000-00000000000b";
 const EMAIL_A = "alice@example.com";
 const EMAIL_B = "bob@example.com";
 const HASH = "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHQ$aGFzaC1hLWhhc2gtYQ";
-// Real time: the database sets signup_requests.created_at itself and the CHECKs compare it
-// with times from this clock.
+// Real time: the database sets created_at itself and its CHECKs compare it with this clock.
 const NOW = new Date();
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
 const TOKEN_ID = "0190a1b2-0000-7000-8000-000000004001";

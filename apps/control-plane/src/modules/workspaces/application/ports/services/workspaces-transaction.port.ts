@@ -42,38 +42,23 @@ export interface WorkspaceRepositories {
 }
 
 export interface WorkspacesTransaction {
-  /**
-   * Runs `work` in one database transaction with only `app.user_id` set, so row-level security
-   * shows the user's own memberships and the workspaces they belong to (lists and `/me`).
-   */
+  /** Runs `work` with only `app.user_id` set: the user's memberships and workspaces. */
   asUser<T>(userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T>;
 
-  /**
-   * Runs `work` in one database transaction with `app.user_id` and `app.workspace_id` set. Used
-   * by every `{ws}` route, after the guard has checked the caller's role.
-   */
+  /** Runs `work` with `app.user_id` and `app.workspace_id` set, for every `{ws}` route. */
   asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
     work: (repositories: WorkspaceRepositories) => Promise<T>,
   ): Promise<T>;
 
-  /**
-   * Runs `work` in one database transaction with `app.user_id` set to `userId` and
-   * `app.workspace_id` set to the workspace being created. Commits when `work` resolves; rolls
-   * back and rethrows when it rejects.
-   */
+  /** Runs `work` as `userId` with `app.workspace_id` set to the workspace being created. */
   asNewWorkspace<T>(
     workspaceId: WorkspaceId,
     userId: UserId,
     work: (repositories: NewWorkspaceRepositories) => Promise<T>,
   ): Promise<T>;
 
-  /**
-   * Runs `work` in one database transaction with `app.user_id` and `app.invite_token_hash` set,
-   * so row-level security shows only the invite with that token hash, and lets the caller join
-   * its workspace only as that invite allows (spec Q8). Used to accept an invite: the caller is
-   * not yet a member, so `asWorkspace` would show nothing.
-   */
+  /** Runs `work` with `app.invite_token_hash` set, so RLS shows only that invite (spec Q8). */
   asInviteToken<T>(
     userId: UserId,
     tokenHash: TokenHash,

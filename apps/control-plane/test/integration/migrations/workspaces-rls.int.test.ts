@@ -14,8 +14,7 @@ const EMAIL_B = "bob@example.com";
 const EMAIL_C = "carol@example.com";
 const EMAIL_D = "dave@example.com";
 
-// WORKSPACE_A and WORKSPACE_B are seeded with an owner. WORKSPACE_FRESH (created by user A) and
-// WORKSPACE_OF_B_FRESH (created by user B) have no membership yet.
+// A and B are seeded with an owner; the FRESH workspaces (by user A and B) have no members.
 const WORKSPACE_A = "0190a1b2-0000-7000-8000-0000000000aa";
 const WORKSPACE_B = "0190a1b2-0000-7000-8000-0000000000bb";
 const WORKSPACE_FRESH = "0190a1b2-0000-7000-8000-0000000000cc";

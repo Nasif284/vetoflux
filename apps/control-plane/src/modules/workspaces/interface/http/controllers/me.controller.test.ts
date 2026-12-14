@@ -19,7 +19,8 @@ import {
   WORKSPACE_AUTHORIZER,
   WorkspaceAccessGuard,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
-import { GetCurrentUser } from "../../../application/use-cases/workspaces/get-current-user.use-case.ts";
+import { GetCurrentUserUseCase } from "../../../application/use-cases/workspaces/get-current-user.use-case.ts";
+import { GET_CURRENT_USER } from "../../../application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
@@ -102,7 +103,7 @@ async function setup() {
   const moduleRef = await Test.createTestingModule({
     controllers: [MeController],
     providers: [
-      { provide: GetCurrentUser, useValue: new GetCurrentUser({ users, transaction }) },
+      { provide: GET_CURRENT_USER, useValue: new GetCurrentUserUseCase({ users, transaction }) },
       {
         provide: REQUEST_AUTHENTICATOR,
         useValue: new FakeRequestAuthenticator(

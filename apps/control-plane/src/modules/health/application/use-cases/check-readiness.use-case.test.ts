@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeDependencyProbe } from "../../../../../test/fakes/health/services/fake-dependency-probe.ts";
-import type { ReadinessResult } from "./check-readiness.use-case.ts";
-import { CheckReadiness } from "./check-readiness.use-case.ts";
+import type { ReadinessResult } from "../ports/use-cases/check-readiness.use-case.port.ts";
+import { CheckReadinessUseCase } from "./check-readiness.use-case.ts";
 
 const TIMEOUT_MS = 1000;
 
@@ -27,7 +27,7 @@ describe("CheckReadiness", () => {
   });
 
   it("reports not ready when one probe fails and the other is ok", async () => {
-    const useCase = new CheckReadiness({
+    const useCase = new CheckReadinessUseCase({
       probes: [
         new FakeDependencyProbe("postgres", "failing"),
         new FakeDependencyProbe("redis", "ok"),
@@ -42,7 +42,7 @@ describe("CheckReadiness", () => {
   });
 
   it("counts a probe that throws synchronously as failed and still resolves", async () => {
-    const useCase = new CheckReadiness({
+    const useCase = new CheckReadinessUseCase({
       probes: [
         new FakeDependencyProbe("postgres", "throwing"),
         new FakeDependencyProbe("redis", "ok"),
@@ -57,7 +57,7 @@ describe("CheckReadiness", () => {
   });
 
   it("counts a hanging probe as failed only after the timeout", async () => {
-    const useCase = new CheckReadiness({
+    const useCase = new CheckReadinessUseCase({
       probes: [new FakeDependencyProbe("postgres", "hanging")],
       timeoutMs: TIMEOUT_MS,
     });
@@ -72,7 +72,7 @@ describe("CheckReadiness", () => {
   });
 
   it("never puts the failing probe's error text in the result", async () => {
-    const useCase = new CheckReadiness({
+    const useCase = new CheckReadinessUseCase({
       probes: [
         new FakeDependencyProbe("postgres", "failing"),
         new FakeDependencyProbe("redis", "throwing"),
@@ -87,7 +87,7 @@ describe("CheckReadiness", () => {
   });
 
   it("runs probes in parallel so two hanging probes fail after one timeout, not two", async () => {
-    const useCase = new CheckReadiness({
+    const useCase = new CheckReadinessUseCase({
       probes: [
         new FakeDependencyProbe("postgres", "hanging"),
         new FakeDependencyProbe("redis", "hanging"),
@@ -111,7 +111,7 @@ describe("CheckReadiness", () => {
       new FakeDependencyProbe("redis", "failing"),
       new FakeDependencyProbe("kafka", "throwing"),
     ];
-    const useCase = new CheckReadiness({ probes, timeoutMs: TIMEOUT_MS });
+    const useCase = new CheckReadinessUseCase({ probes, timeoutMs: TIMEOUT_MS });
 
     await useCase.execute();
 
@@ -119,7 +119,7 @@ describe("CheckReadiness", () => {
   });
 
   it("is ready and lists every probe as ok when all probes are ok", async () => {
-    const useCase = new CheckReadiness({
+    const useCase = new CheckReadinessUseCase({
       probes: [new FakeDependencyProbe("postgres", "ok"), new FakeDependencyProbe("redis", "ok")],
       timeoutMs: TIMEOUT_MS,
     });
@@ -131,14 +131,14 @@ describe("CheckReadiness", () => {
   });
 
   it("is ready with no checks when there are no probes", async () => {
-    const useCase = new CheckReadiness({ probes: [], timeoutMs: TIMEOUT_MS });
+    const useCase = new CheckReadinessUseCase({ probes: [], timeoutMs: TIMEOUT_MS });
 
     expect(await useCase.execute()).toEqual({ ready: true, checks: {} });
   });
 
   it("keeps a late-released hanging probe failed for that run and reports ok on the next run", async () => {
     const probe = new FakeDependencyProbe("postgres", "hanging");
-    const useCase = new CheckReadiness({ probes: [probe], timeoutMs: TIMEOUT_MS });
+    const useCase = new CheckReadinessUseCase({ probes: [probe], timeoutMs: TIMEOUT_MS });
 
     const first = useCase.execute();
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
@@ -153,7 +153,7 @@ describe("CheckReadiness", () => {
   it("refuses two probes with the same name", () => {
     expect(
       () =>
-        new CheckReadiness({
+        new CheckReadinessUseCase({
           probes: [
             new FakeDependencyProbe("postgres", "ok"),
             new FakeDependencyProbe("postgres", "ok"),
@@ -166,14 +166,17 @@ describe("CheckReadiness", () => {
   it("refuses a probe with an empty name", () => {
     expect(
       () =>
-        new CheckReadiness({ probes: [new FakeDependencyProbe("", "ok")], timeoutMs: TIMEOUT_MS }),
+        new CheckReadinessUseCase({
+          probes: [new FakeDependencyProbe("", "ok")],
+          timeoutMs: TIMEOUT_MS,
+        }),
     ).toThrow();
   });
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
     "refuses timeoutMs %s",
     (timeoutMs) => {
-      expect(() => new CheckReadiness({ probes: [], timeoutMs })).toThrow();
+      expect(() => new CheckReadinessUseCase({ probes: [], timeoutMs })).toThrow();
     },
   );
 });

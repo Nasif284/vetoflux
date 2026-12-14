@@ -61,8 +61,7 @@ export const OutboundEmailMapper = {
         sentAt: row.sentAt,
       });
     } catch (error) {
-      // A stored row that breaks a domain rule is a server fault: a plain Error, so the worker
-      // logs it as an internal error instead of treating it as bad input.
+      // A stored row that breaks a domain rule is a server fault, so a plain Error, not bad input.
       throw new Error("A stored outbound email row is not valid.", { cause: error });
     }
   },

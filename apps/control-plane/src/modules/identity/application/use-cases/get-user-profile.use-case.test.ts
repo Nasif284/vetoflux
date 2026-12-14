@@ -6,7 +6,7 @@ import { DisplayName } from "../../domain/value-objects/display-name.value-objec
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { GetUserProfile } from "./get-user-profile.use-case.ts";
+import { GetUserProfileUseCase } from "./get-user-profile.use-case.ts";
 
 const USER_ID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const OTHER_USER_ID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f88";
@@ -14,7 +14,7 @@ const OTHER_USER_ID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f88";
 function setup() {
   const store = new InMemoryIdentityStore();
   const transaction = new InMemoryIdentityTransaction(store);
-  const getUserProfile = new GetUserProfile({ transaction });
+  const getUserProfile = new GetUserProfileUseCase({ transaction });
 
   function seedUser(id: string): void {
     const userId = UserId.create(id);

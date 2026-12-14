@@ -5,7 +5,7 @@ import { CapturedLogDestination } from "../../../../../test/fakes/shared/service
 import type {
   PurgeExpiredRowsInput,
   PurgeExpiredRowsResult,
-} from "../../application/use-cases/purge-expired-rows.use-case.ts";
+} from "../../application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 import { PurgeExpiredRowsJob } from "./purge-expired-rows.job.ts";
 
 const INFO = 30;

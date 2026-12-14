@@ -27,7 +27,6 @@ export class AppModule {
     logger: Logger,
     overrides: AppOverrides = {},
   ): DynamicModule {
-    // One object for both imports, so Nest builds identity once and declares its routes once.
     const identity =
       overrides.googleIdentity === undefined
         ? IdentityModule
@@ -66,8 +65,7 @@ export class AppModule {
           useFactory: (real: MembershipWorkspaceAuthorizer) => overrides.authorizer ?? real,
           inject: [MembershipWorkspaceAuthorizer],
         },
-        // Security: guards run in this order, so authentication always happens before the
-        // workspace check. Overrides can swap the authenticator, never remove a guard.
+        // Security: authentication runs before the workspace check; overrides never remove a guard.
         { provide: APP_GUARD, useClass: AuthenticationGuard },
         { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
       ],

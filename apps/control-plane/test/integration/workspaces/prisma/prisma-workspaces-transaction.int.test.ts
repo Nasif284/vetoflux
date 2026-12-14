@@ -1,9 +1,10 @@
 import { decodeConfigChanged } from "@vetoflux/events";
 import { DomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import { AcceptInvite } from "../../../../src/modules/workspaces/application/use-cases/invites/accept-invite.use-case.ts";
-import { CreateWorkspace } from "../../../../src/modules/workspaces/application/use-cases/workspaces/create-workspace.use-case.ts";
-import { ListMyWorkspaces } from "../../../../src/modules/workspaces/application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import { AcceptInviteUseCase } from "../../../../src/modules/workspaces/application/use-cases/invites/accept-invite.use-case.ts";
+import { CreateWorkspaceUseCase } from "../../../../src/modules/workspaces/application/use-cases/workspaces/create-workspace.use-case.ts";
+import type { CreateWorkspace } from "../../../../src/modules/workspaces/application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import { ListMyWorkspacesUseCase } from "../../../../src/modules/workspaces/application/use-cases/workspaces/list-my-workspaces.use-case.ts";
 import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Workspace } from "../../../../src/modules/workspaces/domain/entities/workspace.entity.ts";
 import { TimeZone } from "../../../../src/modules/workspaces/domain/value-objects/time-zone.value-object.ts";
@@ -135,7 +136,7 @@ describe("PrismaWorkspacesTransaction", () => {
   }
 
   function createWorkspace(): CreateWorkspace {
-    return new CreateWorkspace({
+    return new CreateWorkspaceUseCase({
       transaction,
       ids,
       clock,
@@ -154,7 +155,7 @@ describe("PrismaWorkspacesTransaction", () => {
       displayName: "Carol",
     });
     const hex = Buffer.from(token.hash.toBytes()).toString("hex");
-    const acceptInvite = new AcceptInvite({ transaction, users, tokens, ids, clock });
+    const acceptInvite = new AcceptInviteUseCase({ transaction, users, tokens, ids, clock });
     const seeded = (async () => {
       await seedWorkspace(WORKSPACE_A, "workspace-a", USER_A, workspaceStatus);
       await seedMembership(ids.newId(), WORKSPACE_A, USER_A, "owner");
@@ -348,7 +349,7 @@ describe("PrismaWorkspacesTransaction", () => {
       await seedMembership(ids.newId(), WORKSPACE_A, USER_A, "owner");
       await seedMembership(ids.newId(), WORKSPACE_B, USER_B, "owner");
 
-      const result = await new ListMyWorkspaces({ transaction }).execute({
+      const result = await new ListMyWorkspacesUseCase({ transaction }).execute({
         userId: UserId.create(USER_A),
       });
 

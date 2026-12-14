@@ -1,18 +1,12 @@
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
+import type {
+  GetUserProfile,
+  GetUserProfileInput,
+  GetUserProfileResult,
+} from "../ports/use-cases/get-user-profile.use-case.port.ts";
 
-export interface GetUserProfileInput {
-  userId: string;
-}
-
-// Plain strings: other modules read this through identity's index.ts, never identity's domain.
-export interface GetUserProfileResult {
-  userId: string;
-  email: string;
-  displayName: string;
-}
-
-export class GetUserProfile {
+export class GetUserProfileUseCase implements GetUserProfile {
   readonly #transaction: IdentityTransaction;
 
   constructor(deps: { transaction: IdentityTransaction }) {

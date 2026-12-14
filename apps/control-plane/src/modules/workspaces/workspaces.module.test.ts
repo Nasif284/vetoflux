@@ -9,18 +9,33 @@ import { ConfigModule } from "../../shared/infrastructure/config/config.module.t
 import { PrismaModule } from "../../shared/infrastructure/prisma/prisma.module.ts";
 import { UserId } from "../../shared/domain/value-objects/user-id.value-object.ts";
 import { IdentityModule } from "../identity/index.ts";
-import { AuthorizeWorkspaceAction } from "./application/use-cases/authorize-workspace-action.use-case.ts";
-import { AcceptInvite } from "./application/use-cases/invites/accept-invite.use-case.ts";
-import { CancelInvite } from "./application/use-cases/invites/cancel-invite.use-case.ts";
-import { CreateInvite } from "./application/use-cases/invites/create-invite.use-case.ts";
-import { ListInvites } from "./application/use-cases/invites/list-invites.use-case.ts";
-import { ChangeMemberRole } from "./application/use-cases/members/change-member-role.use-case.ts";
-import { ListMembers } from "./application/use-cases/members/list-members.use-case.ts";
-import { RemoveMember } from "./application/use-cases/members/remove-member.use-case.ts";
-import { CreateWorkspace } from "./application/use-cases/workspaces/create-workspace.use-case.ts";
-import { GetCurrentUser } from "./application/use-cases/workspaces/get-current-user.use-case.ts";
-import { GetWorkspace } from "./application/use-cases/workspaces/get-workspace.use-case.ts";
-import { ListMyWorkspaces } from "./application/use-cases/workspaces/list-my-workspaces.use-case.ts";
+import {
+  AUTHORIZE_WORKSPACE_ACTION,
+  type AuthorizeWorkspaceAction,
+} from "./application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
+import { AuthorizeWorkspaceActionUseCase } from "./application/use-cases/authorize-workspace-action.use-case.ts";
+import { ACCEPT_INVITE } from "./application/ports/use-cases/invites/accept-invite.use-case.port.ts";
+import { AcceptInviteUseCase } from "./application/use-cases/invites/accept-invite.use-case.ts";
+import { CANCEL_INVITE } from "./application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
+import { CancelInviteUseCase } from "./application/use-cases/invites/cancel-invite.use-case.ts";
+import { CREATE_INVITE } from "./application/ports/use-cases/invites/create-invite.use-case.port.ts";
+import { CreateInviteUseCase } from "./application/use-cases/invites/create-invite.use-case.ts";
+import { LIST_INVITES } from "./application/ports/use-cases/invites/list-invites.use-case.port.ts";
+import { ListInvitesUseCase } from "./application/use-cases/invites/list-invites.use-case.ts";
+import { CHANGE_MEMBER_ROLE } from "./application/ports/use-cases/members/change-member-role.use-case.port.ts";
+import { ChangeMemberRoleUseCase } from "./application/use-cases/members/change-member-role.use-case.ts";
+import { LIST_MEMBERS } from "./application/ports/use-cases/members/list-members.use-case.port.ts";
+import { ListMembersUseCase } from "./application/use-cases/members/list-members.use-case.ts";
+import { REMOVE_MEMBER } from "./application/ports/use-cases/members/remove-member.use-case.port.ts";
+import { RemoveMemberUseCase } from "./application/use-cases/members/remove-member.use-case.ts";
+import { CREATE_WORKSPACE } from "./application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import { CreateWorkspaceUseCase } from "./application/use-cases/workspaces/create-workspace.use-case.ts";
+import { GET_CURRENT_USER } from "./application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
+import { GetCurrentUserUseCase } from "./application/use-cases/workspaces/get-current-user.use-case.ts";
+import { GET_WORKSPACE } from "./application/ports/use-cases/workspaces/get-workspace.use-case.port.ts";
+import { GetWorkspaceUseCase } from "./application/use-cases/workspaces/get-workspace.use-case.ts";
+import { LIST_MY_WORKSPACES } from "./application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
+import { ListMyWorkspacesUseCase } from "./application/use-cases/workspaces/list-my-workspaces.use-case.ts";
 import { InviteAcceptanceController } from "./interface/http/controllers/invite-acceptance.controller.ts";
 import { InvitesController } from "./interface/http/controllers/invites.controller.ts";
 import { MeController } from "./interface/http/controllers/me.controller.ts";
@@ -62,7 +77,7 @@ function consumerOf(workspaces: DynamicModule): DynamicModule {
     {
       provide: EXPORTED_AUTHORIZE,
       useFactory: (useCase: AuthorizeWorkspaceAction) => useCase,
-      inject: [AuthorizeWorkspaceAction],
+      inject: [AUTHORIZE_WORKSPACE_ACTION],
     },
     {
       provide: EXPORTED_AUTHORIZER_ADAPTER,
@@ -74,18 +89,18 @@ function consumerOf(workspaces: DynamicModule): DynamicModule {
 class ConsumerModule {}
 
 const USE_CASES = [
-  CreateWorkspace,
-  ListMyWorkspaces,
-  GetWorkspace,
-  GetCurrentUser,
-  ListMembers,
-  ChangeMemberRole,
-  RemoveMember,
-  CreateInvite,
-  ListInvites,
-  CancelInvite,
-  AcceptInvite,
-  AuthorizeWorkspaceAction,
+  ["CreateWorkspace", CREATE_WORKSPACE, CreateWorkspaceUseCase],
+  ["ListMyWorkspaces", LIST_MY_WORKSPACES, ListMyWorkspacesUseCase],
+  ["GetWorkspace", GET_WORKSPACE, GetWorkspaceUseCase],
+  ["GetCurrentUser", GET_CURRENT_USER, GetCurrentUserUseCase],
+  ["ListMembers", LIST_MEMBERS, ListMembersUseCase],
+  ["ChangeMemberRole", CHANGE_MEMBER_ROLE, ChangeMemberRoleUseCase],
+  ["RemoveMember", REMOVE_MEMBER, RemoveMemberUseCase],
+  ["CreateInvite", CREATE_INVITE, CreateInviteUseCase],
+  ["ListInvites", LIST_INVITES, ListInvitesUseCase],
+  ["CancelInvite", CANCEL_INVITE, CancelInviteUseCase],
+  ["AcceptInvite", ACCEPT_INVITE, AcceptInviteUseCase],
+  ["AuthorizeWorkspaceAction", AUTHORIZE_WORKSPACE_ACTION, AuthorizeWorkspaceActionUseCase],
 ] as const;
 
 const CONTROLLERS = [
@@ -96,8 +111,7 @@ const CONTROLLERS = [
   MeController,
 ] as const;
 
-// The module imports IdentityModule, which needs CONFIG and PRISMA_CLIENT.
-// Prisma connects lazily, so compiling the module needs no database.
+// IdentityModule needs CONFIG and PRISMA_CLIENT; Prisma connects lazily, so no database.
 const SHARED_IMPORTS = [ConfigModule.forRoot(aConfig().build()), PrismaModule];
 
 async function compile(...extra: NonNullable<ModuleMetadata["imports"]>): Promise<TestingModule> {
@@ -117,15 +131,15 @@ describe("WorkspacesModule", () => {
   it("provides AuthorizeWorkspaceAction", async () => {
     const moduleRef = await compile();
 
-    expect(moduleRef.get(AuthorizeWorkspaceAction, { strict: false })).toBeInstanceOf(
-      AuthorizeWorkspaceAction,
+    expect(moduleRef.get(AUTHORIZE_WORKSPACE_ACTION, { strict: false })).toBeInstanceOf(
+      AuthorizeWorkspaceActionUseCase,
     );
     await moduleRef.close();
   });
 
   it("index.ts exports the module, AuthorizeWorkspaceAction and the authorizer adapter", () => {
     expect(workspacesIndex.WorkspacesModule).toBe(WorkspacesModule);
-    expect(workspacesIndex.AuthorizeWorkspaceAction).toBe(AuthorizeWorkspaceAction);
+    expect(workspacesIndex.AUTHORIZE_WORKSPACE_ACTION).toBe(AUTHORIZE_WORKSPACE_ACTION);
     expect(workspacesIndex.MembershipWorkspaceAuthorizer).toBe(MembershipWorkspaceAuthorizer);
   });
 
@@ -133,20 +147,17 @@ describe("WorkspacesModule", () => {
     const moduleRef = await compile(ConsumerModule);
 
     expect(moduleRef.get(EXPORTED_AUTHORIZE, { strict: false })).toBeInstanceOf(
-      AuthorizeWorkspaceAction,
+      AuthorizeWorkspaceActionUseCase,
     );
     await moduleRef.close();
   });
 
-  it.each(USE_CASES.map((useCase) => [useCase.name, useCase] as const))(
-    "provides %s",
-    async (_name, useCase) => {
-      const moduleRef = await compile();
+  it.each(USE_CASES)("provides %s", async (_name, token, useCase) => {
+    const moduleRef = await compile();
 
-      expect(moduleRef.get(useCase, { strict: false })).toBeInstanceOf(useCase);
-      await moduleRef.close();
-    },
-  );
+    expect(moduleRef.get(token, { strict: false })).toBeInstanceOf(useCase);
+    await moduleRef.close();
+  });
 
   it.each(CONTROLLERS.map((controller) => [controller.name, controller] as const))(
     "provides the %s",
@@ -164,16 +175,16 @@ describe("WorkspacesModule", () => {
     expect(controllers).toEqual([...CONTROLLERS]);
   });
 
-  it("index.ts exports every use case and the authorizer adapter", () => {
+  it("index.ts exports every use case token, no use case class, and the authorizer adapter", () => {
     const exported: Record<string, unknown> = { ...workspacesIndex };
-    for (const useCase of USE_CASES) {
-      expect(exported[useCase.name]).toBe(useCase);
+    for (const [, token, useCase] of USE_CASES) {
+      expect(Object.values(exported)).toContain(token);
+      expect(exported).not.toHaveProperty(useCase.name);
     }
     expect(workspacesIndex.MembershipWorkspaceAuthorizer).toBe(MembershipWorkspaceAuthorizer);
   });
 
-  // The real authorizer reads memberships through the database; an unknown action is refused
-  // before any query, so this needs no database.
+  // An unknown action is refused before any query, so the real authorizer needs no database.
   it("the real module's authorizer denies an unknown action without a database", async () => {
     const moduleRef = await compile(ConsumerModule);
     const authorize = moduleRef.get<AuthorizeWorkspaceAction>(EXPORTED_AUTHORIZE, {

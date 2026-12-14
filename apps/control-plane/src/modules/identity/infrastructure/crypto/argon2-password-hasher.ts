@@ -8,15 +8,12 @@ import type { PlainPassword } from "../../domain/value-objects/plain-password.va
 
 /** Argon2id through `packages/crypto`, which owns the cost parameters (spec §12 Q10). */
 export class Argon2PasswordHasher implements PasswordHasher {
-  // Security: a real Argon2id hash with the current cost, made once at startup, so verifyDummy
-  // does the same work as a real verify and a missing user takes as long as a real one. Made
-  // eagerly (not on first use), so the first dummy verify is not slower than the rest.
+  // Security: a real hash made eagerly at startup, so a missing user takes as long as a real one.
   readonly #dummyHash: Promise<string>;
 
   constructor() {
     this.#dummyHash = hashPassword(randomToken());
-    // Keeps a failure from crashing the process as an unhandled rejection before first use;
-    // verifyDummy still awaits the original promise, so the failure reaches it (500).
+    // Avoids an unhandled rejection; verifyDummy still awaits the promise, so a failure is a 500.
     this.#dummyHash.catch(() => undefined);
   }
 

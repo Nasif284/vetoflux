@@ -16,6 +16,7 @@ apps/edge-gateway/
                          hold-call.use-case.ts, resume-with-approval.use-case.ts,
                          check-wrapped-call.use-case.ts
       ports/
+        use-cases/       one <name>.use-case.port.ts per use case (interface, input/result)
         repositories/    config.repository.port.ts
         services/        verdict-client.port.ts, approval-client.port.ts, upstream-mcp.port.ts,
                          llm-provider.port.ts, rate-limiter.port.ts, event-publisher.port.ts,
@@ -46,6 +47,7 @@ apps/policy-engine/
     application/
       use_cases/         evaluate_call.py, compile_bundle.py
       ports/
+        use-cases/       one <name>.use-case.port.ts per use case (interface, input/result)
         repositories/    bundle_repository.py      (typing.Protocol)
         services/        classifier.py
     adapters/
@@ -66,6 +68,7 @@ apps/approvals/
       use-cases/         request-approval.use-case.ts, record-decision.use-case.ts,
                          consume-approval.use-case.ts, expire-approvals.use-case.ts
       ports/
+        use-cases/       one <name>.use-case.port.ts per use case (interface, input/result)
         repositories/    approval.repository.port.ts
         services/        approver-directory.port.ts, notifier.port.ts,
                          event-publisher.port.ts, clock.port.ts
@@ -90,22 +93,26 @@ apps/control-plane/
       identity/  workspaces/  agents/  upstreams/  policies/  api-keys/  budgets/  config-publish/
       <module>/
         domain/          entities/, value-objects/, services/
-        application/     use-cases/, ports/repositories/, ports/services/
+        application/     use-cases/, ports/use-cases/, ports/repositories/, ports/services/
         interface/http/  controllers/, schemas/ (class-validator), presenters/
         infrastructure/  prisma/repositories/, prisma/mappers/, <tech>/
-        <module>.module.ts   binds port tokens → adapters, builds use cases with useFactory
-        index.ts             exports the module's use cases; the only file other modules import
+        <module>.module.ts   binds port tokens → adapters and use case tokens → use cases
+        index.ts             exports the module's use case ports; the only file other modules import
     shared/
       infrastructure/    prisma/prisma-client.ts, withWorkspace (RLS) helper
       interface/http/    error-filter.ts (error code → HTTP)
-    app.module.ts
-    main.ts
+    app.module.ts        the API's root module
+    app.factory.ts       createApp: builds the API (adapter, hooks, startup checks)
+    app-overrides.ts     what tests may swap in createApp
+    main.ts              API entry point
+    email-worker/        second process: main.ts, email-worker.module.ts, email-worker.factory.ts
+    openapi/             build-time generator: main.ts writes openapi.json, openapi-document.ts
   test/
     fakes/<module>/{repositories,services}/  builders/  integration/  e2e/
 ```
 - Nest decorators appear only in `interface/`, `infrastructure/` and `*.module.ts`. Use cases are
   plain classes.
-- Modules call each other only through another module's `index.ts` (its use cases), never its
+- Modules call each other only through another module's `index.ts` (its use case ports), never its
   repositories or tables. `shared/` never imports `modules/`.
 
 ## S5 Audit Ledger (TS, writer + Fastify read API) · layer first
@@ -120,6 +127,7 @@ apps/audit-ledger/
                          verify-chain.use-case.ts, export-range.use-case.ts,
                          query-events.use-case.ts
       ports/
+        use-cases/       one <name>.use-case.port.ts per use case (interface, input/result)
         repositories/    event-log.repository.port.ts, checkpoint.repository.port.ts
         services/        signer.port.ts, export-sink.port.ts, dedupe-store.port.ts
     interface/
@@ -143,6 +151,7 @@ apps/insights/
     application/
       use_cases/         ingest_events.py, evaluate_alerts.py, query_usage.py, run_replay.py
       ports/
+        use-cases/       one <name>.use-case.port.ts per use case (interface, input/result)
         repositories/    event_repository.py, alert_rule_repository.py
         services/        notifier.py
     adapters/

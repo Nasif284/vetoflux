@@ -17,8 +17,8 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { RemoveMember } from "./remove-member.use-case.ts";
-import type { RemoveMemberInput } from "./remove-member.use-case.ts";
+import { RemoveMemberUseCase } from "./remove-member.use-case.ts";
+import type { RemoveMemberInput } from "../../ports/use-cases/members/remove-member.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -36,7 +36,7 @@ function setup() {
   const store = new InMemoryWorkspacesStore();
   const transaction = new InMemoryWorkspacesTransaction(store);
   const clock = new FixedClock(NOW);
-  const removeMember = new RemoveMember({ transaction, clock });
+  const removeMember = new RemoveMemberUseCase({ transaction, clock });
 
   function addWorkspace(id: WorkspaceId = WORKSPACE_ID): void {
     const workspace = Workspace.restore(
@@ -295,8 +295,7 @@ describe("RemoveMember", () => {
     expect(transaction.workspacesSeen[0]?.userId.equals(CALLER_ID)).toBe(true);
   });
 
-  // Review fix: an admin about to be removed could invite their own second address, then accept
-  // with it after removal and be back in (spec §6: removal takes effect on the next request).
+  // A removed admin's own invite must not let them rejoin (spec §6).
   it("cancels the removed member's open invites in this workspace and records each", async () => {
     const { store, removeMember, addCaller, addMember, addInviteBy, requestFor } = setup();
     addCaller("owner");
@@ -332,9 +331,7 @@ describe("RemoveMember", () => {
     const target = addMember(1, "viewer");
     transaction.repositories.configChanges.failWith(new Error("db down"));
 
-    await expect(removeMember.execute(requestFor(target.membershipId))).rejects.toThrow(
-      "db down",
-    );
+    await expect(removeMember.execute(requestFor(target.membershipId))).rejects.toThrow("db down");
 
     expect(isStored(target.membershipId)).toBe(true);
     expect(store.configChanges).toEqual([]);

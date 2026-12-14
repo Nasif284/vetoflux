@@ -9,17 +9,13 @@ export function withUser<T>(
   work: (tx: TransactionClient) => Promise<T>,
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
-    // Security: `true` makes the setting transaction-local, so it never leaks to the next
-    // transaction on the same pooled connection. The value is a bound parameter.
+    // Security: `true` makes it transaction-local, so it never leaks across pooled connections.
     await tx.$queryRaw`SELECT set_config('app.user_id', ${userId}, true)`;
     return work(tx);
   });
 }
 
-/**
- * Makes row-level security show the sign-up request with this token hash, for the rest of the
- * transaction `tx`. Call it first inside a transaction.
- */
+/** Shows the sign-up request with this token hash for the rest of `tx`; call it first. */
 export async function setSignupTokenHash(
   tx: TransactionClient,
   tokenHash: Uint8Array,
@@ -29,10 +25,7 @@ export async function setSignupTokenHash(
   await tx.$queryRaw`SELECT set_config('app.signup_token_hash', ${hex}, true)`;
 }
 
-/**
- * Makes row-level security show the invite with this token hash, and lets the caller join its
- * workspace only as that invite allows, for the rest of the transaction `tx`.
- */
+/** Shows the invite with this token hash and allows joining as it allows, for the rest of `tx`. */
 export async function setInviteTokenHash(
   tx: TransactionClient,
   tokenHash: Uint8Array,

@@ -57,8 +57,7 @@ export class Invite {
     this.#state = state;
   }
 
-  // The expiry is always computed here, never taken from input, so no caller can issue a
-  // longer-lived invite.
+  // Security: the expiry is computed here, never taken from input.
   static issue(input: IssueInviteInput): Invite {
     return new Invite({
       id: input.id,
@@ -143,8 +142,7 @@ export class Invite {
       throw new DomainError("VF_INVITE_EXPIRED", "This invite has expired.");
     }
     if (!this.#state.email.equals(input.userEmail)) {
-      // Security: the message never names the invited address, so a forwarded link does not
-      // tell the wrong person who was invited. The invite stays open for the right person (Q5).
+      // Security: the message never names the invited address; the invite stays open (Q5).
       throw new DomainError(
         "VF_FORBIDDEN",
         "This invite was sent to a different email address than the one you are signed in with.",

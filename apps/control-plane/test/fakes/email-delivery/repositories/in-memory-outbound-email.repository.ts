@@ -7,10 +7,7 @@ import type {
 import { OutboundEmail } from "../../../../src/modules/email-delivery/domain/entities/outbound-email.entity.ts";
 import type { EmailPayload } from "../../../../src/modules/email-delivery/domain/value-objects/email-payload.value-object.ts";
 
-/**
- * One `email_outbox` row: the email and its payload. The payload is null once cleared; a
- * PayloadProblem stands in for a stored payload the worker cannot use.
- */
+/** One `email_outbox` row; payload null once cleared, a PayloadProblem when unusable. */
 export interface StoredOutboundEmail {
   email: OutboundEmail;
   payload: EmailPayload | PayloadProblem | null;
@@ -22,8 +19,7 @@ export interface StoredInvalidRow {
   status: "queued" | "failed";
 }
 
-// Rows are kept in insertion order, which stands in for `created_at`. Entries are replaced,
-// never changed in place, so `snapshot`/`restore` can roll a transaction back.
+// Insertion order stands in for `created_at`; entries are replaced, so `restore` rolls back.
 export class InMemoryOutboundEmailRepository implements OutboundEmailRepository {
   rows = new Map<string, StoredOutboundEmail>();
   invalidRows = new Map<string, StoredInvalidRow>();

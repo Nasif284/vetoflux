@@ -9,12 +9,10 @@ export interface ComposedEmail {
   text: string;
 }
 
-// Control characters (line breaks, tabs, NEL), every Unicode space and separator (U+2028/2029),
-// and the bidirectional controls that can make text read in a different order than it is.
+// Control characters, Unicode spaces and separators, and bidirectional controls.
 const UNSAFE_IN_NAME = /[\p{Cc}\p{Z}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]+/gu;
 
-// Security: names are chosen by users. Each run of unsafe characters becomes one space, so a
-// name cannot start a new line ("Acme\nReset your password at …") or reorder what is shown.
+// Security: each run of unsafe characters in a user's name becomes one space (no new lines).
 function cleanName(raw: string): string {
   const oneLine = raw.replace(UNSAFE_IN_NAME, " ").trim();
   return Array.from(oneLine).slice(0, EMAIL_NAME_MAX_LENGTH).join("").trimEnd();
@@ -24,10 +22,7 @@ function lines(...parts: string[]): string {
   return parts.join("\n");
 }
 
-/**
- * Builds the plain-text emails of uiux X03. Subjects are fixed text, so nothing a user chose
- * ever reaches a mail header.
- */
+/** Builds the plain-text emails of uiux X03; subjects are fixed, so no user text in headers. */
 export class EmailComposer {
   compose(payload: EmailPayload): ComposedEmail {
     const link = payload.revealLink();

@@ -6,8 +6,7 @@ import type {
   UserProfile,
 } from "../../application/ports/services/user-directory.port.ts";
 
-// Security: identity's errors are not caught, so a failed lookup rejects and never reads as
-// "no such user".
+// Security: identity's errors are not caught, so a failed lookup never reads as "no user".
 export class IdentityUserDirectory implements UserDirectory {
   readonly #getUserProfile: GetUserProfile;
 

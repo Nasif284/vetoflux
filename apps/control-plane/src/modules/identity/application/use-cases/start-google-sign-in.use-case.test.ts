@@ -5,10 +5,8 @@ import { FakeOAuthStateSealer } from "../../../../../test/fakes/identity/service
 import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/shared/services/fake-opaque-token-factory.ts";
 import { FakePkceGenerator } from "../../../../../test/fakes/identity/services/fake-pkce-generator.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
-import {
-  OAUTH_STATE_LIFETIME_MINUTES,
-  StartGoogleSignIn,
-} from "./start-google-sign-in.use-case.ts";
+import { StartGoogleSignInUseCase } from "./start-google-sign-in.use-case.ts";
+import { OAUTH_STATE_LIFETIME_MINUTES } from "../ports/use-cases/start-google-sign-in.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const MS_PER_MINUTE = 60_000;
@@ -19,7 +17,7 @@ function setup() {
   const sealer = new FakeOAuthStateSealer();
   const tokens = new FakeOpaqueTokenFactory();
   const clock = new FixedClock(T0);
-  const startGoogleSignIn = new StartGoogleSignIn({ google, pkce, sealer, tokens, clock });
+  const startGoogleSignIn = new StartGoogleSignInUseCase({ google, pkce, sealer, tokens, clock });
   return { startGoogleSignIn, google, pkce, sealer, tokens };
 }
 

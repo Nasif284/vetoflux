@@ -1,9 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 
-/**
- * What a background job logs about a failure: the DomainError code or the error's class name.
- * Security: never the message, which a driver may fill with SQL parameters (an address, a link).
- */
+/** What a job logs about a failure: the code or class name, never the message (it may hold SQL). */
 export function errorCodeOf(error: unknown): string {
   if (error instanceof DomainError) {
     return error.code;

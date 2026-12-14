@@ -11,8 +11,8 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { GetWorkspace } from "./get-workspace.use-case.ts";
-import type { GetWorkspaceInput } from "./get-workspace.use-case.ts";
+import { GetWorkspaceUseCase } from "./get-workspace.use-case.ts";
+import type { GetWorkspaceInput } from "../../ports/use-cases/workspaces/get-workspace.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
@@ -22,7 +22,7 @@ const MEMBERSHIP_ID = MembershipId.create("0193a5e1-7b1c-7d2e-8f3a-4b5c6d7e8f01"
 function setup() {
   const store = new InMemoryWorkspacesStore();
   const transaction = new InMemoryWorkspacesTransaction(store);
-  const getWorkspace = new GetWorkspace({ transaction });
+  const getWorkspace = new GetWorkspaceUseCase({ transaction });
 
   function input(): GetWorkspaceInput {
     return { workspaceId: WORKSPACE_ID, userId: USER_ID };

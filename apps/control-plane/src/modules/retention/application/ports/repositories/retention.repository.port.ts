@@ -1,7 +1,4 @@
-/**
- * Deletes rows past their retention. Each method deletes at most `limit` rows strictly older
- * than `cutoff` (by its table's rule) and returns how many it deleted.
- */
+/** Each method deletes at most `limit` rows older than `cutoff` and returns the count. */
 export interface RetentionRepository {
   /** Sign-up requests created before `cutoff`. */
   deleteSignupRequestsCreatedBefore(cutoff: Date, limit: number): Promise<number>;

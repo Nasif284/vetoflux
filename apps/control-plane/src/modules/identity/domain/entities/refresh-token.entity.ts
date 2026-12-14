@@ -3,8 +3,7 @@ import type { TokenHash } from "../../../../shared/domain/value-objects/token-ha
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export const REFRESH_TOKEN_LIFETIME_DAYS = 14;
-// Security: an absolute cap per sign-in, so a stolen session cannot be kept alive forever by
-// refreshing it. See docs/specs/s4-sign-in.md §12 Q7.
+// Security: absolute cap per sign-in so refreshing cannot keep a session forever (§12 Q7).
 export const REFRESH_FAMILY_LIFETIME_DAYS = 30;
 export const USER_AGENT_MAX_LENGTH = 500;
 
@@ -146,8 +145,7 @@ export class RefreshToken {
     return copyDate(this.#state.createdAt);
   }
 
-  // Security: a token is rotated at most once. A second rotation, or rotating a revoked token,
-  // means reuse detection was skipped, so it is refused as a bug.
+  // Security: a token rotates at most once; a second rotation means reuse detection was skipped.
   markReplacedBy(id: string): void {
     if (this.#state.replacedById !== null || this.#state.revokedAt !== null) {
       throw new DomainError("VF_INTERNAL", "Refresh token was already replaced or revoked.");

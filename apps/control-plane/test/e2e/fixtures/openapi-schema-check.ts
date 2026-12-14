@@ -73,11 +73,7 @@ function formatProblem(format: unknown, value: string): string | undefined {
   return undefined;
 }
 
-/**
- * Checks a value against an OpenAPI schema from the document. Objects are closed: a property the
- * schema does not list is a problem, so a response can never carry an undocumented field.
- * A keyword this checker does not know is reported too, so nothing passes unchecked.
- */
+/** Checks a value against an OpenAPI schema; objects are closed and unknown keywords fail. */
 export function schemaProblems(
   document: OpenAPIObject,
   rawSchema: Schema,

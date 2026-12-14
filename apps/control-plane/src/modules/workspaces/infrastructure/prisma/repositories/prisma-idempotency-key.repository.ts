@@ -30,8 +30,7 @@ export class PrismaIdempotencyKeyRepository implements IdempotencyKeyRepository 
   async claim(input: IdempotencyKeyClaimInput): Promise<IdempotencyKeyClaim> {
     const id = this.#settings.newId();
     const expiresAt = new Date(input.now.getTime() + KEY_LIFETIME_MS);
-    // A concurrent request with the same key waits here, on the unique index, until the first
-    // one commits (then DO NOTHING) or rolls back (then this insert goes ahead).
+    // A concurrent request with the same key waits here until the first commits or rolls back.
     const inserted = await this.#tx.$queryRaw<{ id: string }[]>`
       INSERT INTO idempotency_keys (id, user_id, scope, key, request_hash, expires_at)
       VALUES (${id}::uuid, ${input.userId.value}::uuid, ${input.scope}, ${input.key},

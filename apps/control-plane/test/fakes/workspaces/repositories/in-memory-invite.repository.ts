@@ -52,8 +52,7 @@ export class InMemoryInviteRepository implements InviteRepository {
     return Promise.resolve(invite !== undefined && invite.workspaceId.equals(workspaceId) ? invite : null);
   }
 
-  // Returns a copy, like a row read from the database: accepting it does not change the store
-  // until `save`, so a rollback undoes the accept.
+  // Returns a copy like a database row, so a rollback undoes the accept.
   findByHashForUpdate(tokenHash: TokenHash): Promise<Invite | null> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

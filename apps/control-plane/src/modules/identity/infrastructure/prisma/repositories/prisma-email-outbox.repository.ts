@@ -18,11 +18,7 @@ export interface EmailOutboxSettings {
   newId: () => string;
 }
 
-/**
- * Queues account emails in the caller's transaction. The payload, which may hold a one-time
- * link, is stored only encrypted, through the shared email payload codec, bound to its row id
- * and template.
- */
+/** Queues account emails in the caller's transaction; payloads are stored only encrypted. */
 export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
   readonly #tx: TransactionClient;
   readonly #payloadKey: Uint8Array;
@@ -60,8 +56,7 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
     const id = this.#newId();
     const payloadEnc = sealEmailPayload(this.#payloadKey, { rowId: id, template }, payload);
 
-    // createMany, not create: create reads the row back (INSERT … RETURNING), and s4_app has no
-    // SELECT on the outbox, so it can never read a queued link.
+    // createMany, not create: create reads the row back, and s4_app has no SELECT on the outbox.
     await this.#tx.emailOutbox.createMany({
       data: [
         {
