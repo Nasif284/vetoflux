@@ -98,8 +98,12 @@ apps/control-plane/
     shared/
       infrastructure/    prisma/prisma-client.ts, withWorkspace (RLS) helper
       interface/http/    error-filter.ts (error code → HTTP)
-    app.module.ts
-    main.ts
+    app.module.ts        the API's root module
+    app.factory.ts       createApp: builds the API (adapter, hooks, startup checks)
+    app-overrides.ts     what tests may swap in createApp
+    main.ts              API entry point
+    email-worker/        second process: main.ts, email-worker.module.ts, email-worker.factory.ts
+    openapi/             build-time generator: main.ts writes openapi.json, openapi-document.ts
   test/
     fakes/<module>/{repositories,services}/  builders/  integration/  e2e/
 ```

@@ -2,9 +2,9 @@ import type { INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { createLogger } from "@vetoflux/logger";
 import { EmailWorkerModule, type EmailWorkerOverrides } from "./email-worker.module.ts";
-import type { EmailWorkerConfig } from "./shared/infrastructure/config/email-worker-config.ts";
-import { PinoNestLogger } from "./shared/infrastructure/logging/pino-nest-logger.ts";
-import { S4_REDACT_PATHS } from "./shared/infrastructure/logging/redact-paths.ts";
+import type { EmailWorkerConfig } from "../shared/infrastructure/config/email-worker-config.ts";
+import { PinoNestLogger } from "../shared/infrastructure/logging/pino-nest-logger.ts";
+import { S4_REDACT_PATHS } from "../shared/infrastructure/logging/redact-paths.ts";
 
 export type { EmailWorkerOverrides } from "./email-worker.module.ts";
 

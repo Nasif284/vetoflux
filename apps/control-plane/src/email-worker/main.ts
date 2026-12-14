@@ -1,8 +1,8 @@
 import { createLogger } from "@vetoflux/logger";
 import { createEmailWorker } from "./email-worker.factory.ts";
-import { loadEmailWorkerConfig } from "./shared/infrastructure/config/email-worker-config.ts";
-import { S4_REDACT_PATHS } from "./shared/infrastructure/logging/redact-paths.ts";
-import { startShutdownDeadline } from "./shared/infrastructure/system/shutdown-deadline.ts";
+import { loadEmailWorkerConfig } from "../shared/infrastructure/config/email-worker-config.ts";
+import { S4_REDACT_PATHS } from "../shared/infrastructure/logging/redact-paths.ts";
+import { startShutdownDeadline } from "../shared/infrastructure/system/shutdown-deadline.ts";
 
 const SERVICE = "email-worker";
 

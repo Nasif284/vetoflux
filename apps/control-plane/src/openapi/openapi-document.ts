@@ -1,6 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from "@nestjs/swagger";
-import { REFRESH_COOKIE_NAME } from "./modules/identity/interface/http/cookies/refresh-token.cookie.ts";
+import { REFRESH_COOKIE_NAME } from "../modules/identity/interface/http/cookies/refresh-token.cookie.ts";
 
 /**
  * Describes every S4 route as an OpenAPI 3.1 document, from the controllers of an initialised app.

@@ -1,10 +1,10 @@
 import { Module, type DynamicModule } from "@nestjs/common";
 import type { Logger } from "@vetoflux/logger";
-import { EmailDeliveryModule } from "./modules/email-delivery/email-delivery.module.ts";
-import { RetentionModule } from "./modules/retention/retention.module.ts";
-import type { EmailSender } from "./modules/email-delivery/application/ports/services/email-sender.port.ts";
-import type { EmailWorkerConfig } from "./shared/infrastructure/config/email-worker-config.ts";
-import { LoggerModule } from "./shared/infrastructure/logging/logger.module.ts";
+import { EmailDeliveryModule } from "../modules/email-delivery/email-delivery.module.ts";
+import { RetentionModule } from "../modules/retention/retention.module.ts";
+import type { EmailSender } from "../modules/email-delivery/application/ports/services/email-sender.port.ts";
+import type { EmailWorkerConfig } from "../shared/infrastructure/config/email-worker-config.ts";
+import { LoggerModule } from "../shared/infrastructure/logging/logger.module.ts";
 
 /** What worker tests may swap. */
 export interface EmailWorkerOverrides {
