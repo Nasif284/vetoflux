@@ -1,9 +1,9 @@
-# Paths that need the owner's review before merge (the human-review zones).
+# Paths that need the owner's review before merge (CLAUDE.md "Human-review zones").
 # GitHub enforces this only when branch protection on main has
 # "Require review from Code Owners" turned on.
 # Later lines win over earlier ones for the same path.
 
-# Security-critical code
+# Security-critical code (CLAUDE.md)
 /packages/crypto/                  @Nasif284
 /packages/auth/                    @Nasif284
 /apps/control-plane/src/modules/identity/              @Nasif284
@@ -20,6 +20,7 @@
 
 # What checks a PR: a change here could weaken the checks that review the same PR.
 /.github/                          @Nasif284
+/.claude/                          @Nasif284
 /.dependency-cruiser.cjs           @Nasif284
 /eslint.config.js                  @Nasif284
 /turbo.json                        @Nasif284
@@ -27,6 +28,7 @@
 /buf.gen.yaml                      @Nasif284
 /.gitleaks.toml                    @Nasif284
 /.gitleaksignore                   @Nasif284
+/CLAUDE.md                         @Nasif284
 
 # Dependencies and supply chain
 **/package.json                    @Nasif284
