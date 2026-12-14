@@ -24,7 +24,8 @@ Imports point inward only: `main` → `interface` + `infrastructure` → `applic
 | What | Folder | File |
 |---|---|---|
 | Entity / value object / domain service | `domain/entities/`, `domain/value-objects/`, `domain/services/` | `agent.entity.ts`, `agent-name.value-object.ts`, `budget-policy.ts` |
-| Use case | `application/use-cases/` | `register-agent.use-case.ts` → class `RegisterAgent` |
+| Use case port | `application/ports/use-cases/` | `register-agent.use-case.port.ts` → interface `RegisterAgent`, input/result types, token `REGISTER_AGENT` |
+| Use case | `application/use-cases/` | `register-agent.use-case.ts` → class `RegisterAgentUseCase implements RegisterAgent` |
 | Repository port (save/load data) | `application/ports/repositories/` | `agent.repository.port.ts` → `AgentRepository` |
 | Service port (any other outside tool) | `application/ports/services/` | `password-hasher.port.ts` → `PasswordHasher` |
 | Controller / routes | `interface/http/controllers/` (Nest), `interface/http/routes/` (Fastify) | `agents.controller.ts`, `mcp.routes.ts` |
@@ -35,8 +36,9 @@ Imports point inward only: `main` → `interface` + `infrastructure` → `applic
 | Fake / builder | `test/fakes/repositories/`, `test/fakes/services/`, `test/builders/` (app root) | `in-memory-agent.repository.ts`, `fixed-clock.ts` |
 
 - S4 is **module first**: `src/modules/<module>/` holds the layers, plus `<module>.module.ts` and
-  `index.ts` (exports use cases only). Other modules import only that `index.ts`. `src/shared/`
-  holds cross-module plumbing split by layer and never imports `modules/`.
+  `index.ts` (exports use case ports only: interface and token, never the class). Other modules
+  import only that `index.ts`. `src/shared/` holds cross-module plumbing split by layer and never
+  imports `modules/`.
 - S1, S3, S5 and the Python services are **layer first**: the layers sit directly under `src/`.
 - Create a sub-folder when its first file arrives. No catch-all `services/`, `helpers/`, `utils/`
   or `common/` folders: group adapters by technology; put a helper beside its only user.
@@ -50,10 +52,12 @@ Imports point inward only: `main` → `interface` + `infrastructure` → `applic
   one-repository-per-table with every method.
 - Take and return domain types or plain types declared in the port file. Never HTTP DTOs, Prisma
   or driver types.
-- No use case interfaces (`ILogin`): the use case class is the contract.
+- Every use case has a use case port (`ports/use-cases/<name>.use-case.port.ts`) with its input and
+  result types, an `execute` interface and a `Symbol` token. Outer code (controllers, guards, jobs,
+  presenters, other modules) imports only the port; only wiring and its own test use the class.
 
 ## Use cases and domain
-- One use case per file, one public `execute(input)`. Input and result types live in that file.
+- One use case per file, one public `execute(input)`. Input and result types live in its port.
 - Plain classes: dependencies through the constructor (`constructor(deps: {...})`, private `#`
   fields; parameter properties are not allowed under `erasableSyntaxOnly`). No decorators, no
   config or env reads.
@@ -65,7 +69,8 @@ Imports point inward only: `main` → `interface` + `infrastructure` → `applic
 ## Wiring
 - S1, S3, S5: by hand in `main.ts`; no DI library, no per-request container lookups.
 - S4: Nest container only in `<module>.module.ts`; use cases built with `useFactory`; port tokens
-  are `Symbol`s in the module file; controllers inject use cases by class.
+  are `Symbol`s in the module file; use case tokens live in the use case port, and controllers
+  inject the port (`@Inject(REGISTER_AGENT) registerAgent: RegisterAgent`).
 - Hot path (S1, S2): allocation-light use cases; fail closed in the use case, not the adapter.
 
 ## Tests
