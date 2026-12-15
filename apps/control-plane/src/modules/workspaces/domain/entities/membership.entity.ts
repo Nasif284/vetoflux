@@ -4,6 +4,7 @@ import { Role } from "../value-objects/role.value-object.ts";
 import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
 import type { Invite } from "./invite.entity.ts";
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
+import { Roles } from "../enums/role.enum.ts";
 
 interface MembershipState {
   id: MembershipId;
@@ -51,7 +52,7 @@ export class Membership {
       id: input.id,
       workspaceId: input.workspaceId,
       userId: input.userId,
-      role: Role.create("owner"),
+      role: Role.create(Roles.OWNER),
       invitedBy: null,
       createdAt: copyDate(input.now),
       updatedAt: copyDate(input.now),

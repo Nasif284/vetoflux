@@ -1,12 +1,9 @@
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
-
-export const ROLES = ["owner", "admin", "approver", "viewer"] as const;
-
-export type RoleName = (typeof ROLES)[number];
+import { ROLE_VALUES, type RoleName } from "../enums/role.enum.ts";
 
 // An array lookup, not `raw in someObject`, so names like "__proto__" are never accepted.
 function isRoleName(raw: string): raw is RoleName {
-  return (ROLES as readonly string[]).includes(raw);
+  return (ROLE_VALUES as readonly string[]).includes(raw);
 }
 
 export class Role {

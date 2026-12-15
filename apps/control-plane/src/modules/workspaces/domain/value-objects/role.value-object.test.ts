@@ -1,6 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { ROLES, Role } from "./role.value-object.ts";
+import { Role } from "./role.value-object.ts";
+import { ROLE_VALUES } from "../enums/role.enum.ts";
 
 function thrown(fn: () => unknown): unknown {
   try {
@@ -21,7 +22,7 @@ function expectRejected(fn: () => unknown, field: string): void {
 
 describe("Role", () => {
   it("lists exactly the four roles", () => {
-    expect([...ROLES]).toEqual(["owner", "admin", "approver", "viewer"]);
+    expect([...ROLE_VALUES]).toEqual(["owner", "admin", "approver", "viewer"]);
   });
 
   it.each(["owner", "admin", "approver", "viewer"])("accepts %s", (name) => {

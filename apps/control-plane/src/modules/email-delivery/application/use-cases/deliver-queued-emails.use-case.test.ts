@@ -5,15 +5,13 @@ import { InMemoryEmailDeliveryTransaction } from "../../../../../test/fakes/emai
 import { RecordingEmailSender } from "../../../../../test/fakes/email-delivery/services/recording-email-sender.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
-import {
-  OutboundEmail,
-  type EmailFailureCategory,
-} from "../../domain/entities/outbound-email.entity.ts";
+import { OutboundEmail } from "../../domain/entities/outbound-email.entity.ts";
 import { EmailComposer } from "../../domain/services/email-composer.ts";
 import { RetryPolicy } from "../../domain/services/retry-policy.ts";
 import { EmailPayload } from "../../domain/value-objects/email-payload.value-object.ts";
 import { EmailTemplate } from "../../domain/value-objects/email-template.value-object.ts";
 import { DeliverQueuedEmailsUseCase } from "./deliver-queued-emails.use-case.ts";
+import { type EmailFailureCategory } from "../../domain/enums/email-failure-category.enum.ts";
 
 const NOW = new Date("2026-12-08T10:00:00Z");
 const MINUTE_MS = 60 * 1000;

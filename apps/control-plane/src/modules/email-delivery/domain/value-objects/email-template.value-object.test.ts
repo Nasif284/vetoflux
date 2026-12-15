@@ -1,6 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { EMAIL_TEMPLATES, EmailTemplate } from "./email-template.value-object.ts";
+import { EmailTemplate } from "./email-template.value-object.ts";
+import { EMAIL_TEMPLATE_VALUES } from "../../../../shared/domain/enums/email-template.enum.ts";
 
 function thrown(fn: () => unknown): unknown {
   try {
@@ -26,7 +27,7 @@ describe("EmailTemplate", () => {
   );
 
   it("lists exactly the four templates", () => {
-    expect([...EMAIL_TEMPLATES]).toEqual([
+    expect([...EMAIL_TEMPLATE_VALUES]).toEqual([
       "invite",
       "password_reset",
       "signup_continue",

@@ -1,21 +1,12 @@
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
-
-export const WORKSPACE_ACTIONS = [
-  "read",
-  "decide_approvals",
-  "manage_agents",
-  "manage_policies",
-  "manage_workspace",
-  "manage_members",
-  "start_audit_jobs",
-  "archive_workspace",
-] as const;
-
-export type WorkspaceActionName = (typeof WORKSPACE_ACTIONS)[number];
+import {
+  WORKSPACE_ACTION_VALUES,
+  type WorkspaceActionName,
+} from "../enums/workspace-action.enum.ts";
 
 // An array lookup, not `raw in someObject`, so names like "__proto__" are never accepted.
 function isWorkspaceActionName(raw: string): raw is WorkspaceActionName {
-  return (WORKSPACE_ACTIONS as readonly string[]).includes(raw);
+  return (WORKSPACE_ACTION_VALUES as readonly string[]).includes(raw);
 }
 
 export class WorkspaceAction {

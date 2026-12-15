@@ -7,7 +7,7 @@ import type {
   EmailFailureCategory,
   PermanentFailureCategory,
   TransientFailureCategory,
-} from "./outbound-email.entity.ts";
+} from "../enums/email-failure-category.enum.ts";
 import { OutboundEmail } from "./outbound-email.entity.ts";
 
 function thrown(fn: () => unknown): unknown {

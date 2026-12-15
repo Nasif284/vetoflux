@@ -1,7 +1,6 @@
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { IdentityErrors } from "../errors/identity.errors.ts";
-
-export type ExternalLoginProvider = "google";
+import { type ExternalLoginProvider } from "../enums/external-login-provider.enum.ts";
 
 // OpenID Connect: `sub` is at most 255 ASCII characters. Printable only, no spaces.
 const PROVIDER_USER_ID_PATTERN = /^[\x21-\x7E]{1,255}$/;

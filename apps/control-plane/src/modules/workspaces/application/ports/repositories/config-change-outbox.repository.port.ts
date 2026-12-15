@@ -1,20 +1,13 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
-
-/** The workspace and membership event types of this module (spec Q15). */
-export type ConfigChangeEventType =
-  | "workspace.created"
-  | "membership.added"
-  | "membership.role_changed"
-  | "membership.removed"
-  | "membership.invited"
-  | "membership.invite_cancelled";
+import { type ConfigChangeEventType } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { type ConfigChangeEntityType } from "../../../domain/enums/config-change-entity-type.enum.ts";
 
 /** One config change in the same transaction. Security: ids only, no user-typed values (Q15). */
 export interface ConfigChange {
   workspaceId: WorkspaceId;
   eventType: ConfigChangeEventType;
-  entityType: "workspace" | "membership" | "invite";
+  entityType: ConfigChangeEntityType;
   /** The changed row's UUID. */
   entityId: string;
   /** Null for system jobs. */

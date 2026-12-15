@@ -1,5 +1,5 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { INVITE_ROLES } from "../../../domain/value-objects/invite-role.value-object.ts";
+import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
 // An invite as owners and admins see it (§3.7); never the token, its hash or the link.
 export interface InviteResponse {
   // `inv_` + the invite's dashed lowercase UUID.
@@ -25,7 +25,7 @@ export class InviteResponseDoc implements InviteResponse {
   @ApiProperty({ type: String, format: "email" })
   email!: string;
 
-  @ApiProperty({ type: String, enum: INVITE_ROLES })
+  @ApiProperty({ type: String, enum: INVITE_ROLE_VALUES })
   role!: string;
 
   @ApiProperty({ type: String, format: "date-time" })

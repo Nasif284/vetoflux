@@ -1,4 +1,5 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { type Roles } from "../../../../domain/enums/role.enum.ts";
 
 export interface CreateWorkspaceInput {
   userId: UserId;
@@ -29,7 +30,7 @@ export interface CreateWorkspaceResult {
   /** ISO 8601. */
   createdAt: string;
   version: number;
-  myRole: "owner";
+  myRole: typeof Roles.OWNER;
 }
 
 export interface CreateWorkspace {

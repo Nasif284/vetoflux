@@ -1,7 +1,7 @@
-import type { ExternalLoginProvider } from "../../../domain/entities/external-login.entity.ts";
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { type ExternalLoginProvider } from "../../../domain/enums/external-login-provider.enum.ts";
 
 /** Lookups before the user is known (outside asUser); each returns only a UserId. */
 export interface IdentityLookupRepository {

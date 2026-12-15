@@ -39,6 +39,7 @@ import { ChangeMemberRoleRequest } from "../schemas/change-member-role.request.t
 import { type MemberPageResponse, MemberPageResponseDoc } from "../schemas/member-page.response.ts";
 import { type MemberRoleResponse, MemberRoleResponseDoc } from "../schemas/member-role.response.ts";
 import { PageRequest } from "../schemas/page.request.ts";
+import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
 
 // Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
@@ -70,7 +71,7 @@ export class MembersController {
   }
 
   @Get()
-  @RequireWorkspaceAction("read")
+  @RequireWorkspaceAction(WorkspaceActions.READ)
   @ApiQuery({ type: PageRequest })
   @ApiOkResponse({ type: MemberPageResponseDoc })
   @ApiErrors(
@@ -95,7 +96,7 @@ export class MembersController {
   }
 
   @Patch(":member_id")
-  @RequireWorkspaceAction("manage_members")
+  @RequireWorkspaceAction(WorkspaceActions.MANAGE_MEMBERS)
   @HttpCode(200)
   @ApiParam({ name: "member_id", schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" } })
   @ApiBody({ type: ChangeMemberRoleRequest })
@@ -129,7 +130,7 @@ export class MembersController {
   }
 
   @Delete(":member_id")
-  @RequireWorkspaceAction("manage_members")
+  @RequireWorkspaceAction(WorkspaceActions.MANAGE_MEMBERS)
   @HttpCode(204)
   @ApiParam({ name: "member_id", schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" } })
   @ApiNoContentResponse()

@@ -1,9 +1,9 @@
 import type { DependencyProbe } from "../ports/services/dependency-probe.port.ts";
 import type {
   CheckReadiness,
-  CheckStatus,
   ReadinessResult,
 } from "../ports/use-cases/check-readiness.use-case.port.ts";
+import { CheckStatuses, type CheckStatus } from "../../domain/enums/check-status.enum.ts";
 
 export class CheckReadinessUseCase implements CheckReadiness {
   readonly #probes: readonly DependencyProbe[];
@@ -29,9 +29,9 @@ export class CheckReadinessUseCase implements CheckReadiness {
     const statuses = await Promise.all(this.#probes.map((probe) => this.#run(probe)));
     const checks: Record<string, CheckStatus> = {};
     this.#probes.forEach((probe, index) => {
-      checks[probe.name] = statuses[index] ?? "failed";
+      checks[probe.name] = statuses[index] ?? CheckStatuses.FAILED;
     });
-    return { ready: statuses.every((status) => status === "ok"), checks };
+    return { ready: statuses.every((status) => status === CheckStatuses.OK), checks };
   }
 
   // Never rejects: a failure, a synchronous throw or a timeout all count as "failed".
@@ -39,15 +39,15 @@ export class CheckReadinessUseCase implements CheckReadiness {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<CheckStatus>((resolve) => {
       timer = setTimeout(() => {
-        resolve("failed");
+        resolve(CheckStatuses.FAILED);
       }, this.#timeoutMs);
     });
     try {
       // Inside the try, so a probe that throws synchronously is caught like one that rejects.
-      const checked = probe.check().then((): CheckStatus => "ok");
+      const checked = probe.check().then((): CheckStatus => CheckStatuses.OK);
       return await Promise.race([checked, timedOut]);
     } catch {
-      return "failed";
+      return CheckStatuses.FAILED;
     } finally {
       clearTimeout(timer);
     }

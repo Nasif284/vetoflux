@@ -1,10 +1,14 @@
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
-import {
-  type EmailFailureCategory,
-  OutboundEmail,
-  type OutboundEmailStatus,
-} from "../../../domain/entities/outbound-email.entity.ts";
+import { OutboundEmail } from "../../../domain/entities/outbound-email.entity.ts";
 import { EmailTemplate } from "../../../domain/value-objects/email-template.value-object.ts";
+import {
+  OUTBOUND_EMAIL_STATUS_VALUES,
+  type OutboundEmailStatus,
+} from "../../../../../shared/domain/enums/outbound-email-status.enum.ts";
+import {
+  EMAIL_FAILURE_CATEGORY_VALUES,
+  type EmailFailureCategory,
+} from "../../../domain/enums/email-failure-category.enum.ts";
 
 /** One `email_outbox` row as the claim query selects it. */
 export interface OutboundEmailRow {
@@ -20,24 +24,12 @@ export interface OutboundEmailRow {
   payloadEnc: Uint8Array | null;
 }
 
-const STATUSES: readonly string[] = ["queued", "sent", "failed"] satisfies OutboundEmailStatus[];
-
-const FAILURE_CATEGORIES: readonly string[] = [
-  "provider_rejected",
-  "provider_unavailable",
-  "timeout",
-  "payload_unreadable",
-  "link_expired",
-  "link_off_origin",
-  "row_invalid",
-] satisfies EmailFailureCategory[];
-
 function isStatus(raw: string): raw is OutboundEmailStatus {
-  return STATUSES.includes(raw);
+  return (OUTBOUND_EMAIL_STATUS_VALUES as readonly string[]).includes(raw);
 }
 
 function isFailureCategory(raw: string): raw is EmailFailureCategory {
-  return FAILURE_CATEGORIES.includes(raw);
+  return (EMAIL_FAILURE_CATEGORY_VALUES as readonly string[]).includes(raw);
 }
 
 export const OutboundEmailMapper = {

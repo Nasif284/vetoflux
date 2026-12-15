@@ -47,6 +47,7 @@ import {
   WorkspacePageResponseDoc,
 } from "../schemas/workspace-page.response.ts";
 import { type WorkspaceResponse, WorkspaceResponseDoc } from "../schemas/workspace.response.ts";
+import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
 
 // Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
@@ -125,7 +126,7 @@ export class WorkspacesController {
   }
 
   @Get(":ws")
-  @RequireWorkspaceAction("read")
+  @RequireWorkspaceAction(WorkspaceActions.READ)
   @ApiParam({
     name: "ws",
     schema: { type: "string", pattern: "^ws_[0-9a-f-]{36}$" },

@@ -7,6 +7,8 @@ import type {
   CancelInviteInput,
 } from "../../ports/use-cases/invites/cancel-invite.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 
 function notFound(): DomainError {
   return WorkspacesErrors.inviteNotFound();
@@ -47,8 +49,8 @@ export class CancelInviteUseCase implements CancelInvite {
       // Security: the event goes to the audit ledger, so it carries ids only, never the email.
       await repositories.configChanges.record({
         workspaceId,
-        eventType: "membership.invite_cancelled",
-        entityType: "invite",
+        eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITE_CANCELLED,
+        entityType: ConfigChangeEntityTypes.INVITE,
         entityId: invite.id.value,
         actorUserId: userId,
         actorIp: input.ip,

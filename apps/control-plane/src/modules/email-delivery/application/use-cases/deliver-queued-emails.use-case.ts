@@ -1,8 +1,5 @@
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
-import type {
-  OutboundEmail,
-  TransientFailureCategory,
-} from "../../domain/entities/outbound-email.entity.ts";
+import type { OutboundEmail } from "../../domain/entities/outbound-email.entity.ts";
 import type { EmailComposer } from "../../domain/services/email-composer.ts";
 import type { RetryPolicy } from "../../domain/services/retry-policy.ts";
 import type { EmailPayload } from "../../domain/value-objects/email-payload.value-object.ts";
@@ -20,6 +17,12 @@ import type {
   DeliverQueuedEmailsResult,
 } from "../ports/use-cases/deliver-queued-emails.use-case.port.ts";
 import { EmailDeliveryErrors } from "../../domain/errors/email-delivery.errors.ts";
+import {
+  PermanentFailureCategories,
+  TransientFailureCategories,
+  type TransientFailureCategory,
+} from "../../domain/enums/email-failure-category.enum.ts";
+import { OutboundEmailStatuses } from "../../../../shared/domain/enums/outbound-email-status.enum.ts";
 
 type Outcome = "sent" | "retried" | "failed";
 
@@ -28,7 +31,9 @@ function transientCategoryOf(error: unknown): TransientFailureCategory {
     error instanceof DomainError &&
     error.code === ErrorCodes.DEPENDENCY_UNAVAILABLE &&
     (error.details ?? []).some((detail) => detail.rule === EMAIL_SEND_TIMEOUT_RULE);
-  return isTimeout ? "timeout" : "provider_unavailable";
+  return isTimeout
+    ? TransientFailureCategories.TIMEOUT
+    : TransientFailureCategories.PROVIDER_UNAVAILABLE;
 }
 
 export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
@@ -93,17 +98,21 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
     now: Date,
   ): Promise<Outcome> {
     if (payload === "unreadable") {
-      email.recordPermanentFailure("payload_unreadable");
+      email.recordPermanentFailure(PermanentFailureCategories.PAYLOAD_UNREADABLE);
       return "failed";
     }
     // Kept with backoff: likely a worker DASHBOARD_ORIGIN mismatch; the retry limit still ends it.
     if (payload === "link_off_origin") {
-      email.recordTransientFailure("link_off_origin", now, this.#retryPolicy);
-      return email.status === "queued" ? "retried" : "failed";
+      email.recordTransientFailure(
+        TransientFailureCategories.LINK_OFF_ORIGIN,
+        now,
+        this.#retryPolicy,
+      );
+      return email.status === OutboundEmailStatuses.QUEUED ? "retried" : "failed";
     }
     // Security: a dead link is never sent, so a late retry cannot mail a link that no longer works.
     if (payload.isLinkExpiredAt(now)) {
-      email.recordPermanentFailure("link_expired");
+      email.recordPermanentFailure(PermanentFailureCategories.LINK_EXPIRED);
       return "failed";
     }
 
@@ -119,11 +128,11 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
     } catch (error) {
       // Every send error is an attempt, so retries stay bounded. Security: store a code, no text.
       email.recordTransientFailure(transientCategoryOf(error), now, this.#retryPolicy);
-      return email.status === "queued" ? "retried" : "failed";
+      return email.status === OutboundEmailStatuses.QUEUED ? "retried" : "failed";
     }
 
     if (sendResult.outcome === "rejected") {
-      email.recordPermanentFailure("provider_rejected");
+      email.recordPermanentFailure(PermanentFailureCategories.PROVIDER_REJECTED);
       return "failed";
     }
     email.markSent(sendResult.providerMessageId, now);

@@ -3,15 +3,12 @@ import type { TimeZone } from "../value-objects/time-zone.value-object.ts";
 import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
 import type { WorkspaceName } from "../value-objects/workspace-name.value-object.ts";
 import type { WorkspaceSlug } from "../value-objects/workspace-slug.value-object.ts";
-
-// The same lists as the CHECK constraints on the workspaces table.
-export const WORKSPACE_STATUSES = ["active", "suspended", "archived"] as const;
-export const FAIL_MODES = ["closed", "open"] as const;
-export const AUDIT_RETENTION_CLASSES = ["30d", "1y", "3y", "7y"] as const;
-
-export type WorkspaceStatus = (typeof WORKSPACE_STATUSES)[number];
-export type FailMode = (typeof FAIL_MODES)[number];
-export type AuditRetentionClass = (typeof AUDIT_RETENTION_CLASSES)[number];
+import { WorkspaceStatuses, type WorkspaceStatus } from "../enums/workspace-status.enum.ts";
+import { FailModes, type FailMode } from "../enums/fail-mode.enum.ts";
+import {
+  AuditRetentionClasses,
+  type AuditRetentionClass,
+} from "../enums/audit-retention-class.enum.ts";
 
 interface WorkspaceState {
   id: WorkspaceId;
@@ -65,10 +62,10 @@ export class Workspace {
       slug: input.slug,
       name: input.name,
       timeZone: input.timeZone,
-      status: "active",
-      failModeWriteTools: "closed",
-      failModeReadTools: "open",
-      auditRetentionClass: "1y",
+      status: WorkspaceStatuses.ACTIVE,
+      failModeWriteTools: FailModes.CLOSED,
+      failModeReadTools: FailModes.OPEN,
+      auditRetentionClass: AuditRetentionClasses.YEARS_1,
       dailyBudgetMicros: null,
       restoreLlmReplies: true,
       configVersion: 0,
@@ -150,6 +147,6 @@ export class Workspace {
 
   // Security: compared against "active" itself, so any other status is denied.
   isActive(): boolean {
-    return this.#state.status === "active";
+    return this.#state.status === WorkspaceStatuses.ACTIVE;
   }
 }

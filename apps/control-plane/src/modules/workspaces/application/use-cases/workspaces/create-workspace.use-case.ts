@@ -14,6 +14,9 @@ import type {
   CreateWorkspaceResult,
 } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
+import { Roles } from "../../../domain/enums/role.enum.ts";
 
 // A key belongs to one user and one route (spec §3.9).
 const IDEMPOTENCY_SCOPE = "POST /workspaces";
@@ -47,7 +50,7 @@ function toResult(workspace: Workspace): CreateWorkspaceResult {
     configVersion: workspace.configVersion,
     createdAt: workspace.createdAt.toISOString(),
     version: workspace.version,
-    myRole: "owner",
+    myRole: Roles.OWNER,
   };
 }
 
@@ -62,7 +65,7 @@ function isCreateWorkspaceResult(value: unknown): value is CreateWorkspaceResult
     typeof fields.restoreLlmReplies === "boolean" &&
     typeof fields.configVersion === "number" &&
     typeof fields.version === "number" &&
-    fields.myRole === "owner"
+    fields.myRole === Roles.OWNER
   );
 }
 
@@ -143,8 +146,8 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
       // Security: the event goes to the audit ledger, so it names fields, never their values.
       await repositories.configChanges.record({
         workspaceId,
-        eventType: "workspace.created",
-        entityType: "workspace",
+        eventType: ConfigChangeEventTypes.WORKSPACE_CREATED,
+        entityType: ConfigChangeEntityTypes.WORKSPACE,
         entityId: workspaceId.value,
         actorUserId: userId,
         actorIp: input.ip,

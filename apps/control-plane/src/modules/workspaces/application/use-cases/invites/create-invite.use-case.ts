@@ -1,10 +1,7 @@
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
-import {
-  INVITE_ROLES,
-  InviteRole,
-} from "../../../domain/value-objects/invite-role.value-object.ts";
+import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
@@ -17,6 +14,9 @@ import type {
   CreateInviteResult,
 } from "../../ports/use-cases/invites/create-invite.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
+import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
 
 export interface CreateInviteSettings {
   /** For example `https://app.vetoflux.dev`, without a trailing slash. */
@@ -54,7 +54,7 @@ function isCreateInviteResult(value: unknown): value is CreateInviteResult {
   const fields = value as Record<string, unknown>;
   return (
     STRING_FIELDS.every((field) => typeof fields[field] === "string") &&
-    (INVITE_ROLES as readonly unknown[]).includes(fields.role)
+    (INVITE_ROLE_VALUES as readonly unknown[]).includes(fields.role)
   );
 }
 
@@ -169,8 +169,8 @@ export class CreateInviteUseCase implements CreateInvite {
       // Security: the audit event carries ids and field names only, never the address or token.
       await repositories.configChanges.record({
         workspaceId,
-        eventType: "membership.invited",
-        entityType: "invite",
+        eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITED,
+        entityType: ConfigChangeEntityTypes.INVITE,
         entityId: invite.id.value,
         actorUserId: userId,
         actorIp: input.ip,

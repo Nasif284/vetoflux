@@ -52,6 +52,7 @@ import { CreateInviteRequest } from "../schemas/create-invite.request.ts";
 import { type InvitePageResponse, InvitePageResponseDoc } from "../schemas/invite-page.response.ts";
 import { type InviteResponse, InviteResponseDoc } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
+import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
 
 // Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
@@ -67,7 +68,7 @@ interface ClientRequest {
   description: "Workspace id.",
 })
 @Controller("workspaces/:ws/invites")
-@RequireWorkspaceAction("manage_members")
+@RequireWorkspaceAction(WorkspaceActions.MANAGE_MEMBERS)
 export class InvitesController {
   readonly #listInvites: ListInvites;
   readonly #createInvite: CreateInvite;

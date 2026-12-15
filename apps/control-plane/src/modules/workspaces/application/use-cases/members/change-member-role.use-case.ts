@@ -12,8 +12,11 @@ import type {
   ChangeMemberRoleResult,
 } from "../../ports/use-cases/members/change-member-role.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
+import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
 
-const MANAGE_MEMBERS = WorkspaceAction.create("manage_members");
+const MANAGE_MEMBERS = WorkspaceAction.create(WorkspaceActions.MANAGE_MEMBERS);
 
 function notFound(): DomainError {
   return WorkspacesErrors.memberNotFound();
@@ -86,8 +89,8 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
       // Security: the event goes to the audit ledger, so it names the field, never the roles.
       await repositories.configChanges.record({
         workspaceId,
-        eventType: "membership.role_changed",
-        entityType: "membership",
+        eventType: ConfigChangeEventTypes.MEMBERSHIP_ROLE_CHANGED,
+        entityType: ConfigChangeEntityTypes.MEMBERSHIP,
         entityId: target.id.value,
         actorUserId: userId,
         actorIp: input.ip,
@@ -105,8 +108,8 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
         for (const inviteId of cancelled) {
           await repositories.configChanges.record({
             workspaceId,
-            eventType: "membership.invite_cancelled",
-            entityType: "invite",
+            eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITE_CANCELLED,
+            entityType: ConfigChangeEntityTypes.INVITE,
             entityId: inviteId.value,
             actorUserId: userId,
             actorIp: input.ip,

@@ -1,4 +1,5 @@
 import type { EmailPayload } from "../value-objects/email-payload.value-object.ts";
+import { EmailTemplates } from "../../../../shared/domain/enums/email-template.enum.ts";
 
 /** The longest workspace or inviter name put into an email, in code points. */
 export const EMAIL_NAME_MAX_LENGTH = 100;
@@ -27,7 +28,7 @@ export class EmailComposer {
   compose(payload: EmailPayload): ComposedEmail {
     const link = payload.revealLink();
     switch (payload.template.value) {
-      case "invite":
+      case EmailTemplates.INVITE:
         return {
           subject: "You have been invited to a Vetoflux workspace",
           text: lines(
@@ -44,7 +45,7 @@ export class EmailComposer {
             "If you did not expect this invite, you can ignore this email.",
           ),
         };
-      case "password_reset":
+      case EmailTemplates.PASSWORD_RESET:
         return {
           subject: "Reset your Vetoflux password",
           text: lines(
@@ -59,7 +60,7 @@ export class EmailComposer {
             "If you did not ask for this, you can ignore this email; your password stays the same.",
           ),
         };
-      case "signup_continue":
+      case EmailTemplates.SIGNUP_CONTINUE:
         return {
           subject: "Finish creating your Vetoflux account",
           text: lines(
@@ -74,7 +75,7 @@ export class EmailComposer {
             "If you did not ask for this, you can ignore this email.",
           ),
         };
-      case "signup_existing_account":
+      case EmailTemplates.SIGNUP_EXISTING_ACCOUNT:
         return {
           subject: "You already have a Vetoflux account",
           text: lines(

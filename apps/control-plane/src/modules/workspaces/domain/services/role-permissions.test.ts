@@ -1,11 +1,10 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { ROLES, Role } from "../value-objects/role.value-object.ts";
-import {
-  WORKSPACE_ACTIONS,
-  WorkspaceAction,
-} from "../value-objects/workspace-action.value-object.ts";
+import { Role } from "../value-objects/role.value-object.ts";
+import { WorkspaceAction } from "../value-objects/workspace-action.value-object.ts";
 import { RolePermissions } from "./role-permissions.ts";
+import { ROLE_VALUES } from "../enums/role.enum.ts";
+import { WORKSPACE_ACTION_VALUES } from "../enums/workspace-action.enum.ts";
 
 type Row = { owner: boolean; admin: boolean; approver: boolean; viewer: boolean };
 
@@ -53,9 +52,9 @@ describe("RolePermissions", () => {
   });
 
   it("has a table row for every action and a cell for every role", () => {
-    expect(Object.keys(EXPECTED).sort()).toEqual([...WORKSPACE_ACTIONS].sort());
-    for (const action of WORKSPACE_ACTIONS) {
-      expect(Object.keys(EXPECTED[action] ?? {}).sort(), action).toEqual([...ROLES].sort());
+    expect(Object.keys(EXPECTED).sort()).toEqual([...WORKSPACE_ACTION_VALUES].sort());
+    for (const action of WORKSPACE_ACTION_VALUES) {
+      expect(Object.keys(EXPECTED[action] ?? {}).sort(), action).toEqual([...ROLE_VALUES].sort());
     }
   });
 
@@ -84,7 +83,7 @@ describe("RolePermissions", () => {
   });
 
   it("every role may read", () => {
-    for (const role of ROLES) {
+    for (const role of ROLE_VALUES) {
       expect(allows(role, "read"), role).toBe(true);
     }
   });

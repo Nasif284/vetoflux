@@ -2,18 +2,16 @@ import type { EmailAddress } from "../../../../shared/domain/value-objects/email
 import type { RetryPolicy } from "../services/retry-policy.ts";
 import type { EmailTemplate } from "../value-objects/email-template.value-object.ts";
 import { EmailDeliveryErrors } from "../errors/email-delivery.errors.ts";
-
-export type OutboundEmailStatus = "queued" | "sent" | "failed";
-
-/** Retryable reasons; `link_off_origin` means the worker's DASHBOARD_ORIGIN needs fixing. */
-export type TransientFailureCategory = "provider_unavailable" | "timeout" | "link_off_origin";
-
-/** The row fails for good. */
-export type PermanentFailureCategory = "provider_rejected" | "payload_unreadable" | "link_expired";
-
-// Security: only these codes are stored, never provider text; `row_invalid` is set by storage.
-export type EmailFailureCategory =
-  TransientFailureCategory | PermanentFailureCategory | "row_invalid";
+import {
+  OutboundEmailStatuses,
+  type OutboundEmailStatus,
+} from "../../../../shared/domain/enums/outbound-email-status.enum.ts";
+import {
+  PermanentFailureCategories,
+  type EmailFailureCategory,
+  type PermanentFailureCategory,
+  type TransientFailureCategory,
+} from "../enums/email-failure-category.enum.ts";
 
 interface OutboundEmailState {
   id: string;
@@ -91,7 +89,7 @@ export class OutboundEmail {
   markSent(providerMessageId: string, now: Date): void {
     this.#assertQueued();
     this.#state.attempts += 1;
-    this.#state.status = "sent";
+    this.#state.status = OutboundEmailStatuses.SENT;
     this.#state.providerMessageId = providerMessageId;
     this.#state.sentAt = copyDate(now);
   }
@@ -103,7 +101,7 @@ export class OutboundEmail {
     this.#state.attempts = attempts;
     this.#state.lastError = category;
     if (nextAttemptAt === null) {
-      this.#state.status = "failed";
+      this.#state.status = OutboundEmailStatuses.FAILED;
     } else {
       this.#state.nextAttemptAt = nextAttemptAt;
     }
@@ -112,16 +110,16 @@ export class OutboundEmail {
   recordPermanentFailure(category: PermanentFailureCategory): void {
     this.#assertQueued();
     // Only a provider rejection followed a real send, so only it counts as an attempt.
-    if (category === "provider_rejected") {
+    if (category === PermanentFailureCategories.PROVIDER_REJECTED) {
       this.#state.attempts += 1;
     }
-    this.#state.status = "failed";
+    this.#state.status = OutboundEmailStatuses.FAILED;
     this.#state.lastError = category;
   }
 
   // Security: only a queued row may change, so an email is never sent twice or reopened.
   #assertQueued(): void {
-    if (this.#state.status !== "queued") {
+    if (this.#state.status !== OutboundEmailStatuses.QUEUED) {
       throw EmailDeliveryErrors.notQueued();
     }
   }

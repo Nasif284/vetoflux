@@ -4,7 +4,6 @@ import { InMemoryWorkspacesStore } from "../../../../../test/fakes/workspaces/re
 import { InMemoryWorkspacesTransaction } from "../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
 import { Membership } from "../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../domain/entities/workspace.entity.ts";
-import type { WorkspaceStatus } from "../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../domain/value-objects/membership-id.value-object.ts";
 import { TimeZone } from "../../domain/value-objects/time-zone.value-object.ts";
 import { WorkspaceId } from "../../domain/value-objects/workspace-id.value-object.ts";
@@ -13,6 +12,7 @@ import { WorkspaceSlug } from "../../domain/value-objects/workspace-slug.value-o
 import { RolePermissions } from "../../domain/services/role-permissions.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { AuthorizeWorkspaceActionUseCase } from "./authorize-workspace-action.use-case.ts";
+import { type WorkspaceStatus } from "../../domain/enums/workspace-status.enum.ts";
 
 const USER = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const WORKSPACE_A = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8a01";

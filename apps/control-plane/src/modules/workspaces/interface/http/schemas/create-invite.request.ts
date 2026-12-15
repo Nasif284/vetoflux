@@ -1,6 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { INVITE_ROLES } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { IsString, MaxLength } from "class-validator";
+import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
 
 // Length caps at the edge; value objects check content and InviteRole refuses "owner".
 export class CreateInviteRequest {
@@ -9,7 +9,7 @@ export class CreateInviteRequest {
   @MaxLength(254)
   email!: string;
 
-  @ApiProperty({ type: String, enum: INVITE_ROLES })
+  @ApiProperty({ type: String, enum: INVITE_ROLE_VALUES })
   @IsString()
   @MaxLength(16)
   role!: string;

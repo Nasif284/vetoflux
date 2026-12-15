@@ -4,12 +4,10 @@ import { TimeZone } from "../value-objects/time-zone.value-object.ts";
 import { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../value-objects/workspace-slug.value-object.ts";
-import {
-  AUDIT_RETENTION_CLASSES,
-  FAIL_MODES,
-  WORKSPACE_STATUSES,
-  Workspace,
-} from "./workspace.entity.ts";
+import { Workspace } from "./workspace.entity.ts";
+import { WORKSPACE_STATUS_VALUES } from "../enums/workspace-status.enum.ts";
+import { FAIL_MODE_VALUES } from "../enums/fail-mode.enum.ts";
+import { AUDIT_RETENTION_CLASS_VALUES } from "../enums/audit-retention-class.enum.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 
@@ -47,15 +45,15 @@ function restoreInput() {
 
 describe("Workspace constants", () => {
   it("lists exactly the allowed statuses", () => {
-    expect([...WORKSPACE_STATUSES]).toEqual(["active", "suspended", "archived"]);
+    expect([...WORKSPACE_STATUS_VALUES]).toEqual(["active", "suspended", "archived"]);
   });
 
   it("lists exactly the allowed fail modes", () => {
-    expect([...FAIL_MODES]).toEqual(["closed", "open"]);
+    expect([...FAIL_MODE_VALUES]).toEqual(["closed", "open"]);
   });
 
   it("lists exactly the allowed audit retention classes", () => {
-    expect([...AUDIT_RETENTION_CLASSES]).toEqual(["30d", "1y", "3y", "7y"]);
+    expect([...AUDIT_RETENTION_CLASS_VALUES]).toEqual(["30d", "1y", "3y", "7y"]);
   });
 });
 

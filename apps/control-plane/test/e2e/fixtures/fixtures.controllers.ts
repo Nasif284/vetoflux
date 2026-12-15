@@ -3,14 +3,17 @@ import { DomainError } from "@vetoflux/errors";
 import { IsString, MinLength } from "class-validator";
 import { Public } from "../../../src/shared/interface/http/decorators/public.decorator.ts";
 import { ValidBody } from "../../../src/shared/interface/http/decorators/valid-body.decorator.ts";
-import { WORKSPACE_ACTIONS } from "../../../src/modules/workspaces/domain/value-objects/workspace-action.value-object.ts";
 import { RequireWorkspaceAction } from "../../../src/shared/interface/http/decorators/require-workspace-action.decorator.ts";
 import { slowRouteGate } from "./in-flight-gate.ts";
+import { WORKSPACE_ACTION_VALUES } from "../../../src/modules/workspaces/domain/enums/workspace-action.enum.ts";
 
 /** The one action the fixture workspace route declares; the fake authorizer must know it. */
 export const FIXTURE_ACTION = "things.read";
 // Actions a fake authorizer must know, or startup refuses the app's workspace routes.
-export const FAKE_AUTHORIZER_ACTIONS: readonly string[] = [FIXTURE_ACTION, ...WORKSPACE_ACTIONS];
+export const FAKE_AUTHORIZER_ACTIONS: readonly string[] = [
+  FIXTURE_ACTION,
+  ...WORKSPACE_ACTION_VALUES,
+];
 
 export class CreateAccountRequest {
   @IsString()

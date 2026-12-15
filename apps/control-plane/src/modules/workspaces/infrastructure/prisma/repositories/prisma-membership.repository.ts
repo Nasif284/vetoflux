@@ -12,6 +12,8 @@ import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-ob
 import { MembershipMapper } from "../mappers/membership.mapper.ts";
 import { WorkspaceMapper } from "../mappers/workspace.mapper.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { WorkspaceStatuses } from "../../../domain/enums/workspace-status.enum.ts";
+import { Roles } from "../../../domain/enums/role.enum.ts";
 
 /** Works inside one RLS transaction: it sees only the memberships its settings allow. */
 export class PrismaMembershipRepository implements MembershipRepository {
@@ -31,7 +33,11 @@ export class PrismaMembershipRepository implements MembershipRepository {
     }
     const row = await this.#tx.membership.findFirst({
       // Security: active workspaces only, so a suspended or archived one denies every route (Q14).
-      where: { workspaceId: id.value, userId: userId.value, workspace: { status: "active" } },
+      where: {
+        workspaceId: id.value,
+        userId: userId.value,
+        workspace: { status: WorkspaceStatuses.ACTIVE },
+      },
       select: { role: true },
     });
     if (row === null) {
@@ -48,7 +54,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
     const rows = await this.#tx.membership.findMany({
       where: {
         userId: userId.value,
-        workspace: { status: "active" },
+        workspace: { status: WorkspaceStatuses.ACTIVE },
         ...(page.after === null ? {} : { workspaceId: { gt: page.after.value } }),
       },
       include: { workspace: true },
@@ -76,7 +82,9 @@ export class PrismaMembershipRepository implements MembershipRepository {
   }
 
   countOwners(workspaceId: WorkspaceId): Promise<number> {
-    return this.#tx.membership.count({ where: { workspaceId: workspaceId.value, role: "owner" } });
+    return this.#tx.membership.count({
+      where: { workspaceId: workspaceId.value, role: Roles.OWNER },
+    });
   }
 
   async add(membership: Membership): Promise<void> {

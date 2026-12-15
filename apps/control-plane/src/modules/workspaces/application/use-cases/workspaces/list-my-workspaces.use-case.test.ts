@@ -5,7 +5,6 @@ import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/work
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
-import type { WorkspaceStatus } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
@@ -14,6 +13,7 @@ import { WorkspaceName } from "../../../domain/value-objects/workspace-name.valu
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { ListMyWorkspacesUseCase } from "./list-my-workspaces.use-case.ts";
 import type { ListMyWorkspacesInput } from "../../ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
+import { type WorkspaceStatus } from "../../../domain/enums/workspace-status.enum.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const DEFAULT_LIMIT = 50;

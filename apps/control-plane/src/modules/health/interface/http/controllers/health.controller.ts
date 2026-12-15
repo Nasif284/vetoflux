@@ -14,6 +14,9 @@ import {
   type ReadinessResponse,
   ReadinessResponseDoc,
 } from "../schemas/readiness.response.ts";
+import { LivenessStatuses } from "../../../domain/enums/liveness-status.enum.ts";
+import { ReadinessStatuses } from "../../../domain/enums/readiness-status.enum.ts";
+import { CheckStatuses } from "../../../domain/enums/check-status.enum.ts";
 
 // Structural type, so the controller does not depend on Fastify directly.
 interface StatusReply {
@@ -44,9 +47,9 @@ export class HealthController implements BeforeApplicationShutdown {
   liveness(@Res({ passthrough: true }) reply: StatusReply): LivenessResponse {
     if (this.#draining) {
       reply.status(503);
-      return { status: "draining" };
+      return { status: LivenessStatuses.DRAINING };
     }
-    return { status: "ok" };
+    return { status: LivenessStatuses.OK };
   }
 
   @Get("readyz")
@@ -59,10 +62,10 @@ export class HealthController implements BeforeApplicationShutdown {
     const result = await this.#checkReadiness.execute();
     if (!result.ready) {
       const failed = Object.entries(result.checks)
-        .filter(([, status]) => status !== "ok")
+        .filter(([, status]) => status !== CheckStatuses.OK)
         .map(([name]) => name);
       throw HealthErrors.checksFailed(failed);
     }
-    return { status: "ready", checks: result.checks };
+    return { status: ReadinessStatuses.READY, checks: result.checks };
   }
 }

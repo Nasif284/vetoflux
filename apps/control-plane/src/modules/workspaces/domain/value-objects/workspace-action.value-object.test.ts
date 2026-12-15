@@ -1,6 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { WORKSPACE_ACTIONS, WorkspaceAction } from "./workspace-action.value-object.ts";
+import { WorkspaceAction } from "./workspace-action.value-object.ts";
+import { WORKSPACE_ACTION_VALUES } from "../enums/workspace-action.enum.ts";
 
 function thrown(fn: () => unknown): unknown {
   try {
@@ -21,7 +22,7 @@ function expectRejected(fn: () => unknown, field: string): void {
 
 describe("WorkspaceAction", () => {
   it("lists exactly the eight actions", () => {
-    expect([...WORKSPACE_ACTIONS]).toEqual([
+    expect([...WORKSPACE_ACTION_VALUES]).toEqual([
       "read",
       "decide_approvals",
       "manage_agents",

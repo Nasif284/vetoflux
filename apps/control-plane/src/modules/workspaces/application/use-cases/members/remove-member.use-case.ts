@@ -8,6 +8,8 @@ import type {
   RemoveMemberInput,
 } from "../../ports/use-cases/members/remove-member.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 
 function notFound(): DomainError {
   return WorkspacesErrors.memberNotFound();
@@ -67,8 +69,8 @@ export class RemoveMemberUseCase implements RemoveMember {
       // Security: the event goes to the audit ledger, so it carries ids only, never the role.
       await repositories.configChanges.record({
         workspaceId,
-        eventType: "membership.removed",
-        entityType: "membership",
+        eventType: ConfigChangeEventTypes.MEMBERSHIP_REMOVED,
+        entityType: ConfigChangeEntityTypes.MEMBERSHIP,
         entityId: target.id.value,
         actorUserId: userId,
         actorIp: input.ip,
@@ -82,8 +84,8 @@ export class RemoveMemberUseCase implements RemoveMember {
       for (const inviteId of cancelled) {
         await repositories.configChanges.record({
           workspaceId,
-          eventType: "membership.invite_cancelled",
-          entityType: "invite",
+          eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITE_CANCELLED,
+          entityType: ConfigChangeEntityTypes.INVITE,
           entityId: inviteId.value,
           actorUserId: userId,
           actorIp: input.ip,

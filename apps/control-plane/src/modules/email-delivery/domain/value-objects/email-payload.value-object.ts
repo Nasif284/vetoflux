@@ -1,5 +1,6 @@
 import { EmailDeliveryErrors } from "../errors/email-delivery.errors.ts";
 import type { EmailTemplate } from "./email-template.value-object.ts";
+import { EmailTemplates } from "../../../../shared/domain/enums/email-template.enum.ts";
 
 const REDACTED = "[redacted]";
 
@@ -53,7 +54,7 @@ export class EmailPayload {
       throw EmailDeliveryErrors.linkExpiryInvalid();
     }
 
-    const isInvite = input.template.value === "invite";
+    const isInvite = input.template.value === EmailTemplates.INVITE;
     if (isInvite && (!input.workspaceName || !input.inviterName)) {
       throw EmailDeliveryErrors.inviteNamesRequired();
     }

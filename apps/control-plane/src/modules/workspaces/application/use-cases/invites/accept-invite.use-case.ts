@@ -12,6 +12,8 @@ import type {
   AcceptInviteResult,
 } from "../../ports/use-cases/invites/accept-invite.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 
 // A 256-bit token is 43 base64url characters; anything longer cannot be one we issued.
 const MAX_TOKEN_LENGTH = 43;
@@ -94,8 +96,8 @@ export class AcceptInviteUseCase implements AcceptInvite {
       // Security: the event goes to the audit ledger, so it carries ids and field names only.
       await repositories.configChanges.record({
         workspaceId,
-        eventType: "membership.added",
-        entityType: "membership",
+        eventType: ConfigChangeEventTypes.MEMBERSHIP_ADDED,
+        entityType: ConfigChangeEntityTypes.MEMBERSHIP,
         entityId: membership.id.value,
         actorUserId: userId,
         actorIp: input.ip,

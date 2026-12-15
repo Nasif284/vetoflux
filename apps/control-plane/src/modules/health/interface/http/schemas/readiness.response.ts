@@ -1,12 +1,20 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import type { CheckStatus } from "../../../application/ports/use-cases/check-readiness.use-case.port.ts";
+import { CHECK_STATUS_VALUES, type CheckStatus } from "../../../domain/enums/check-status.enum.ts";
+import {
+  LIVENESS_STATUS_VALUES,
+  type LivenessStatus,
+} from "../../../domain/enums/liveness-status.enum.ts";
+import {
+  READINESS_STATUS_VALUES,
+  type ReadinessStatus,
+} from "../../../domain/enums/readiness-status.enum.ts";
 
 export interface LivenessResponse {
-  status: "ok" | "draining";
+  status: LivenessStatus;
 }
 
 export interface ReadinessResponse {
-  status: "ready";
+  status: ReadinessStatus;
   /** Check name → status; names only, never error text, hosts or versions. */
   checks: Record<string, CheckStatus>;
 }
@@ -14,18 +22,19 @@ export interface ReadinessResponse {
 // The OpenAPI descriptions of the shapes above; `implements` keeps each in step with its shape.
 @ApiSchema({ name: "LivenessResponse" })
 export class LivenessResponseDoc implements LivenessResponse {
-  @ApiProperty({ type: String, enum: ["ok", "draining"] })
-  status!: "ok" | "draining";
+  @ApiProperty({ type: String, enum: LIVENESS_STATUS_VALUES })
+  status!: LivenessStatus;
 }
 
 @ApiSchema({ name: "ReadinessResponse" })
 export class ReadinessResponseDoc implements ReadinessResponse {
-  @ApiProperty({ type: String, enum: ["ready"] })
-  status!: "ready";
+  @ApiProperty({ type: String, enum: READINESS_STATUS_VALUES })
+  status!: ReadinessStatus;
 
   @ApiProperty({
     type: "object",
-    additionalProperties: { type: "string", enum: ["ok", "failed"] },
+    // A copy: the OpenAPI schema type wants a mutable array.
+    additionalProperties: { type: "string", enum: [...CHECK_STATUS_VALUES] },
     description: "Check name → status.",
   })
   checks!: Record<string, CheckStatus>;

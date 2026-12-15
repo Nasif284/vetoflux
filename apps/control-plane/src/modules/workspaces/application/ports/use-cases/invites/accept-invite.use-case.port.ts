@@ -1,5 +1,5 @@
-import type { RoleName } from "../../../../domain/value-objects/role.value-object.ts";
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { type RoleName } from "../../../../domain/enums/role.enum.ts";
 
 export interface AcceptInviteInput {
   /** The signed-in caller; not yet a member of the workspace. */

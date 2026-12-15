@@ -27,6 +27,7 @@ import type {
   CompleteGoogleSignInResult,
 } from "../ports/use-cases/complete-google-sign-in.use-case.port.ts";
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
+import { ExternalLoginProviders } from "../../domain/enums/external-login-provider.enum.ts";
 
 interface RequestContext {
   ip: string | null;
@@ -89,7 +90,10 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     };
 
     // The Google subject is matched first: it never changes, while the email can.
-    const linkedUserId = await this.#lookup.findUserIdByExternalLogin("google", profile.subject);
+    const linkedUserId = await this.#lookup.findUserIdByExternalLogin(
+      ExternalLoginProviders.GOOGLE,
+      profile.subject,
+    );
     if (linkedUserId !== null) {
       const session = await this.#signInLinkedUser(linkedUserId, context);
       return { userId: linkedUserId, session, returnTo: opened.returnTo };
@@ -182,7 +186,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     return ExternalLogin.create({
       id: this.#ids.newId(),
       userId,
-      provider: "google",
+      provider: ExternalLoginProviders.GOOGLE,
       providerUserId: profile.subject,
       now,
     });

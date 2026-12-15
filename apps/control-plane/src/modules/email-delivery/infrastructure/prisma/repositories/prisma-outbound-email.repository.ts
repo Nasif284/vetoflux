@@ -9,11 +9,14 @@ import type {
 } from "../../../application/ports/repositories/outbound-email.repository.port.ts";
 import type { OutboundEmail } from "../../../domain/entities/outbound-email.entity.ts";
 import { EmailPayload } from "../../../domain/value-objects/email-payload.value-object.ts";
-import type {
-  EmailTemplate,
-  EmailTemplateName,
-} from "../../../domain/value-objects/email-template.value-object.ts";
+import type { EmailTemplate } from "../../../domain/value-objects/email-template.value-object.ts";
 import { OutboundEmailMapper, type OutboundEmailRow } from "../mappers/outbound-email.mapper.ts";
+import {
+  EmailTemplates,
+  type EmailTemplateName,
+} from "../../../../../shared/domain/enums/email-template.enum.ts";
+import { OutboundEmailStatuses } from "../../../../../shared/domain/enums/outbound-email-status.enum.ts";
+import { EmailFailureCategories } from "../../../domain/enums/email-failure-category.enum.ts";
 
 const PAYLOAD_KEY_BYTES = 32;
 
@@ -78,8 +81,12 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
   async markRowInvalid(id: string): Promise<void> {
     // Only a row still queued may change, as in save(). attempts stays as it is: nothing was sent.
     const { count } = await this.#tx.emailOutbox.updateMany({
-      where: { id, status: "queued" },
-      data: { status: "failed", lastError: "row_invalid", payloadEnc: null },
+      where: { id, status: OutboundEmailStatuses.QUEUED },
+      data: {
+        status: OutboundEmailStatuses.FAILED,
+        lastError: EmailFailureCategories.ROW_INVALID,
+        payloadEnc: null,
+      },
     });
     if (count !== 1) {
       throw new Error("The outbound email is no longer queued.");
@@ -87,10 +94,10 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
   }
 
   async save(email: OutboundEmail): Promise<void> {
-    const isQueued = email.status === "queued";
+    const isQueued = email.status === OutboundEmailStatuses.QUEUED;
     // Only a row still queued may change (the entity's rule, checked again in the database).
     const { count } = await this.#tx.emailOutbox.updateMany({
-      where: { id: email.id, status: "queued" },
+      where: { id: email.id, status: OutboundEmailStatuses.QUEUED },
       data: {
         status: email.status,
         attempts: email.attempts,
@@ -133,7 +140,7 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
         link,
         linkExpiresAt: new Date(linkExpiresAt),
         dashboardOrigin: this.#settings.dashboardOrigin,
-        ...(template.value === "invite"
+        ...(template.value === EmailTemplates.INVITE
           ? { workspaceName: fields["workspace_name"], inviterName: fields["inviter_name"] }
           : {}),
       });

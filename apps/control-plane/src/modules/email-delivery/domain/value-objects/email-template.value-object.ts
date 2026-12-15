@@ -1,17 +1,12 @@
 import { EmailDeliveryErrors } from "../errors/email-delivery.errors.ts";
-
-export const EMAIL_TEMPLATES = [
-  "invite",
-  "password_reset",
-  "signup_continue",
-  "signup_existing_account",
-] as const;
-
-export type EmailTemplateName = (typeof EMAIL_TEMPLATES)[number];
+import {
+  EMAIL_TEMPLATE_VALUES,
+  type EmailTemplateName,
+} from "../../../../shared/domain/enums/email-template.enum.ts";
 
 // An array lookup, not `raw in someObject`, so names like "__proto__" are never accepted.
 function isEmailTemplateName(raw: string): raw is EmailTemplateName {
-  return (EMAIL_TEMPLATES as readonly string[]).includes(raw);
+  return (EMAIL_TEMPLATE_VALUES as readonly string[]).includes(raw);
 }
 
 export class EmailTemplate {

@@ -1,14 +1,10 @@
 import { Role } from "./role.value-object.ts";
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
-
-// "owner" is left out on purpose: a stray invite link must never hand over a workspace.
-export const INVITE_ROLES = ["admin", "approver", "viewer"] as const;
-
-export type InviteRoleName = (typeof INVITE_ROLES)[number];
+import { INVITE_ROLE_VALUES, type InviteRoleName } from "../enums/invite-role.enum.ts";
 
 // An array lookup, not `raw in someObject`, so names like "__proto__" are never accepted.
 function isInviteRoleName(raw: string): raw is InviteRoleName {
-  return (INVITE_ROLES as readonly string[]).includes(raw);
+  return (INVITE_ROLE_VALUES as readonly string[]).includes(raw);
 }
 
 export class InviteRole {

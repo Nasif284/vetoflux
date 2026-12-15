@@ -1,19 +1,18 @@
-import type { Role, RoleName } from "../value-objects/role.value-object.ts";
-import type {
-  WorkspaceAction,
-  WorkspaceActionName,
-} from "../value-objects/workspace-action.value-object.ts";
+import type { Role } from "../value-objects/role.value-object.ts";
+import type { WorkspaceAction } from "../value-objects/workspace-action.value-object.ts";
+import { Roles, type RoleName } from "../enums/role.enum.ts";
+import { WorkspaceActions, type WorkspaceActionName } from "../enums/workspace-action.enum.ts";
 
 // The api.md "Roles" table (spec §2.2); a full Record, so a missing action does not compile.
 const ALLOWED_ROLES: Readonly<Record<WorkspaceActionName, readonly RoleName[]>> = Object.freeze({
-  read: ["owner", "admin", "approver", "viewer"],
-  decide_approvals: ["owner", "admin", "approver"],
-  manage_agents: ["owner", "admin"],
-  manage_policies: ["owner", "admin"],
-  manage_workspace: ["owner", "admin"],
-  manage_members: ["owner", "admin"],
-  start_audit_jobs: ["owner", "admin", "viewer"],
-  archive_workspace: ["owner"],
+  [WorkspaceActions.READ]: [Roles.OWNER, Roles.ADMIN, Roles.APPROVER, Roles.VIEWER],
+  [WorkspaceActions.DECIDE_APPROVALS]: [Roles.OWNER, Roles.ADMIN, Roles.APPROVER],
+  [WorkspaceActions.MANAGE_AGENTS]: [Roles.OWNER, Roles.ADMIN],
+  [WorkspaceActions.MANAGE_POLICIES]: [Roles.OWNER, Roles.ADMIN],
+  [WorkspaceActions.MANAGE_WORKSPACE]: [Roles.OWNER, Roles.ADMIN],
+  [WorkspaceActions.MANAGE_MEMBERS]: [Roles.OWNER, Roles.ADMIN],
+  [WorkspaceActions.START_AUDIT_JOBS]: [Roles.OWNER, Roles.ADMIN, Roles.VIEWER],
+  [WorkspaceActions.ARCHIVE_WORKSPACE]: [Roles.OWNER],
 });
 
 export class RolePermissions {

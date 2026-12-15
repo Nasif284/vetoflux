@@ -1,5 +1,5 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { ROLES } from "../../../domain/value-objects/role.value-object.ts";
+import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
 // One member of a workspace (spec §3.7, Q13).
 export interface MemberResponse {
   // `mem_` + the membership's dashed lowercase UUID; the `{member_id}` of PATCH and DELETE.
@@ -30,7 +30,7 @@ export class MemberResponseDoc implements MemberResponse {
   @ApiProperty({ type: String })
   display_name!: string;
 
-  @ApiProperty({ type: String, enum: ROLES })
+  @ApiProperty({ type: String, enum: ROLE_VALUES })
   role!: string;
 
   @ApiProperty({ type: "integer", minimum: 1 })

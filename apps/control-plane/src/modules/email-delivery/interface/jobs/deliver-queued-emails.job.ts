@@ -1,6 +1,7 @@
 import type { Logger } from "@vetoflux/logger";
 import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type { DeliverQueuedEmails } from "../../application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
+import { EmailFailureCategories } from "../../domain/enums/email-failure-category.enum.ts";
 
 export interface DeliverQueuedEmailsJobSettings {
   batchSize: number;
@@ -88,7 +89,7 @@ export class DeliverQueuedEmailsJob {
     if (linkOffOrigin > 0) {
       // Config fault: worker and API DASHBOARD_ORIGIN differ; an error log, so it alerts early.
       this.#logger.error(
-        { error_code: "link_off_origin", count: linkOffOrigin },
+        { error_code: EmailFailureCategories.LINK_OFF_ORIGIN, count: linkOffOrigin },
         "Email links are not on DASHBOARD_ORIGIN; check the worker's config",
       );
     }
