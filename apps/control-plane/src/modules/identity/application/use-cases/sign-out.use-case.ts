@@ -4,9 +4,10 @@ import type { Clock } from "../ports/services/clock.port.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
 import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
 import type { SignOut, SignOutInput } from "../ports/use-cases/sign-out.use-case.port.ts";
+import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
 function unauthenticated(): DomainError {
-  return new DomainError("VF_UNAUTHENTICATED", "Please sign in again.");
+  return IdentityErrors.signInAgain();
 }
 
 export class SignOutUseCase implements SignOut {

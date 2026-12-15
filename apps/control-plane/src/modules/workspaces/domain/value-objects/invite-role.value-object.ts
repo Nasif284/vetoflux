@@ -1,5 +1,5 @@
-import { DomainError } from "@vetoflux/errors";
 import { Role } from "./role.value-object.ts";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 // "owner" is left out on purpose: a stray invite link must never hand over a workspace.
 export const INVITE_ROLES = ["admin", "approver", "viewer"] as const;
@@ -20,9 +20,7 @@ export class InviteRole {
 
   static create(raw: string): InviteRole {
     if (!isInviteRoleName(raw)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "An invite can grant admin, approver or viewer.", {
-        details: [{ field: "role", rule: "one_of" }],
-      });
+      throw WorkspacesErrors.inviteRoleInvalid();
     }
     return new InviteRole(raw);
   }

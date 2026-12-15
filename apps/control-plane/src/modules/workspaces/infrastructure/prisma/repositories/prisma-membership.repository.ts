@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type {
@@ -12,6 +11,7 @@ import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { MembershipMapper } from "../mappers/membership.mapper.ts";
 import { WorkspaceMapper } from "../mappers/workspace.mapper.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 /** Works inside one RLS transaction: it sees only the memberships its settings allow. */
 export class PrismaMembershipRepository implements MembershipRepository {
@@ -103,7 +103,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
       data: { role: membership.role.value, updatedAt: membership.updatedAt, version: newVersion },
     });
     if (result.count === 0) {
-      throw new DomainError("VF_VERSION_CONFLICT", "The membership was changed by someone else.");
+      throw WorkspacesErrors.membershipChanged();
     }
     return newVersion;
   }

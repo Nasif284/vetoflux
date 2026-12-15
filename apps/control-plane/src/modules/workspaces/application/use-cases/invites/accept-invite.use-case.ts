@@ -11,13 +11,14 @@ import type {
   AcceptInviteInput,
   AcceptInviteResult,
 } from "../../ports/use-cases/invites/accept-invite.use-case.port.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 // A 256-bit token is 43 base64url characters; anything longer cannot be one we issued.
 const MAX_TOKEN_LENGTH = 43;
 
 // Security: one answer for every bad or inactive link, so nothing about the case leaks (Q9).
 function invalidToken(): DomainError {
-  return new DomainError("VF_TOKEN_INVALID", "This invite link is not valid.");
+  return WorkspacesErrors.inviteLinkInvalid();
 }
 
 export class AcceptInviteUseCase implements AcceptInvite {
@@ -52,7 +53,7 @@ export class AcceptInviteUseCase implements AcceptInvite {
     // Read before the transaction: identity opens its own transaction for the profile.
     const profile = await this.#users.profileOf(userId);
     if (profile === null) {
-      throw new DomainError("VF_UNAUTHENTICATED", "Your account no longer exists.");
+      throw WorkspacesErrors.accountGone();
     }
 
     // Security: RLS shows only this token's invite and refuses a membership it does not back (Q8).

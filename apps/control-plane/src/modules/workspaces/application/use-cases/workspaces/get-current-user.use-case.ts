@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import type { MyWorkspace } from "../../ports/repositories/membership.repository.port.ts";
 import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
@@ -7,6 +6,7 @@ import type {
   GetCurrentUserInput,
   GetCurrentUserResult,
 } from "../../ports/use-cases/workspaces/get-current-user.use-case.port.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 // `/me` is not paged (§3.7), so read all pages; memberships are bounded by the cap and invites.
 const PAGE_SIZE = 100;
@@ -25,7 +25,7 @@ export class GetCurrentUserUseCase implements GetCurrentUser {
     // Security: a valid token whose user row is gone (deleted account) is not signed in any more.
     const user = await this.#users.profileOf(userId);
     if (user === null) {
-      throw new DomainError("VF_UNAUTHENTICATED", "Sign in again.");
+      throw WorkspacesErrors.signInAgain();
     }
 
     // One transaction, so every page sees the same memberships.

@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../../../../src/modules/identity/domain/errors/identity.errors.ts";
 import type {
   Principal,
   RequestAuthenticator,
@@ -16,7 +16,7 @@ export class FakeRequestAuthenticator implements RequestAuthenticator {
     this.received.push(token);
     const userId = this.#userIdByToken.get(token);
     if (userId === undefined) {
-      return Promise.reject(new DomainError("VF_UNAUTHENTICATED", "Invalid token"));
+      return Promise.reject(IdentityErrors.signInAgain());
     }
     return Promise.resolve({ userId });
   }

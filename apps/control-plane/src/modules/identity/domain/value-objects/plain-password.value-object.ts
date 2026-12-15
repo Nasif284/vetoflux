@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 export const PLAIN_PASSWORD_MIN_LENGTH = 12;
 // Security: an upper bound so a huge password cannot burn CPU in Argon2.
@@ -18,11 +18,7 @@ export class PlainPassword {
   static create(raw: string): PlainPassword {
     const length = Array.from(raw).length;
     if (length < PLAIN_PASSWORD_MIN_LENGTH || length > PLAIN_PASSWORD_MAX_LENGTH) {
-      throw new DomainError(
-        "VF_VALIDATION_FAILED",
-        `Password must be ${String(PLAIN_PASSWORD_MIN_LENGTH)} to ${String(PLAIN_PASSWORD_MAX_LENGTH)} characters.`,
-        { details: [{ field: "password", rule: "length" }] },
-      );
+      throw IdentityErrors.passwordLength(PLAIN_PASSWORD_MIN_LENGTH, PLAIN_PASSWORD_MAX_LENGTH);
     }
     return new PlainPassword(raw);
   }

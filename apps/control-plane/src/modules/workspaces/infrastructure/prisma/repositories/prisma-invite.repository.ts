@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
@@ -12,6 +11,7 @@ import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { InviteMapper } from "../mappers/invite.mapper.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 const OPEN_INVITE_UNIQUE_INDEX = "uq_invites__workspace_id__email__open";
 
@@ -35,7 +35,7 @@ export class PrismaInviteRepository implements InviteRepository {
     } catch (error) {
       if (isUniqueViolationOf(error, OPEN_INVITE_UNIQUE_INDEX)) {
         // Security: no `cause`, so the database's message (with the email) is never logged.
-        throw new DomainError("VF_CONFLICT", "This email already has an open invite.");
+        throw WorkspacesErrors.openInviteConflict();
       }
       throw error;
     }

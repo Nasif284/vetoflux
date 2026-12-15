@@ -1,3 +1,4 @@
+import { ErrorCodes } from "@vetoflux/errors";
 import {
   ApiBearerAuth,
   ApiBody,
@@ -73,11 +74,11 @@ export class MembersController {
   @ApiQuery({ type: PageRequest })
   @ApiOkResponse({ type: MemberPageResponseDoc })
   @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_NOT_FOUND",
-    "VF_FORBIDDEN",
-    "VF_VALIDATION_FAILED",
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.NOT_FOUND,
+    ErrorCodes.FORBIDDEN,
+    ErrorCodes.VALIDATION_FAILED,
   )
   async list(
     @ValidQuery(PageRequest) query: PageRequest,
@@ -100,14 +101,14 @@ export class MembersController {
   @ApiBody({ type: ChangeMemberRoleRequest })
   @ApiOkResponse({ type: MemberRoleResponseDoc })
   @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_NOT_FOUND",
-    "VF_FORBIDDEN",
-    "VF_VALIDATION_FAILED",
-    "VF_PAYLOAD_TOO_LARGE",
-    "VF_VERSION_CONFLICT",
-    "VF_LAST_OWNER",
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.NOT_FOUND,
+    ErrorCodes.FORBIDDEN,
+    ErrorCodes.VALIDATION_FAILED,
+    ErrorCodes.PAYLOAD_TOO_LARGE,
+    ErrorCodes.VERSION_CONFLICT,
+    ErrorCodes.LAST_OWNER,
   )
   async changeRole(
     @Param("member_id") rawMemberId: string,
@@ -133,11 +134,11 @@ export class MembersController {
   @ApiParam({ name: "member_id", schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" } })
   @ApiNoContentResponse()
   @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_NOT_FOUND",
-    "VF_FORBIDDEN",
-    "VF_LAST_OWNER",
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.NOT_FOUND,
+    ErrorCodes.FORBIDDEN,
+    ErrorCodes.LAST_OWNER,
   )
   async remove(
     @Param("member_id") rawMemberId: string,

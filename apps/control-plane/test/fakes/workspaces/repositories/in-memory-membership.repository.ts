@@ -3,13 +3,13 @@ import type {
   MyWorkspace,
   MyWorkspacesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
-import { DomainError } from "@vetoflux/errors";
 import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
 import type { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
+import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 
 export class InMemoryMembershipRepository implements MembershipRepository {
   readonly #store: InMemoryWorkspacesStore;
@@ -127,9 +127,7 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     }
     const stored = this.#store.memberships.get(membership.id.value);
     if (stored === undefined || stored.version !== membership.version) {
-      return Promise.reject(
-        new DomainError("VF_VERSION_CONFLICT", "The membership was changed by someone else."),
-      );
+      return Promise.reject(WorkspacesErrors.membershipChanged());
     }
     const newVersion = membership.version + 1;
     this.#store.memberships.set(membership.id.value, copyOf(membership, newVersion));
@@ -144,7 +142,7 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve();
   }
 
-    #key(workspaceId: string, userId: UserId): string {
+  #key(workspaceId: string, userId: UserId): string {
     return `${workspaceId}:${userId.value}`;
   }
 }

@@ -9,7 +9,7 @@ import {
 } from "@nestjs/swagger";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Controller, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
-import { DomainError } from "@vetoflux/errors";
+import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Clock } from "../../../application/ports/services/clock.port.ts";
@@ -45,6 +45,7 @@ import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
 import { type SessionResponse, SessionResponseDoc } from "../schemas/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
 import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
+import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 
 export const AUTH_HTTP_OPTIONS = Symbol("AuthHttpOptions");
 
@@ -62,7 +63,10 @@ interface AuthRequest extends CookieRequest {
 }
 
 // Refusals that mean the cookie can never work, so it is cleared; a 500 keeps it.
-const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set(["VF_UNAUTHENTICATED", "VF_REFRESH_REUSED"]);
+const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set([
+  ErrorCodes.UNAUTHENTICATED,
+  ErrorCodes.REFRESH_REUSED,
+]);
 
 // Every route is pre-token, but @Public() is set per route so a new one stays authenticated.
 @ApiTags("auth")
@@ -97,7 +101,7 @@ export class AuthController {
   @HttpCode(202)
   @ApiBody({ type: StartSignUpRequest })
   @ApiAcceptedResponse({ description: "Same answer whether or not the email has an account." })
-  @ApiErrors("VF_VALIDATION_FAILED", "VF_PAYLOAD_TOO_LARGE", "VF_RATE_LIMITED")
+  @ApiErrors(ErrorCodes.VALIDATION_FAILED, ErrorCodes.PAYLOAD_TOO_LARGE, ErrorCodes.RATE_LIMITED)
   async startSignUp(
     @ValidBody(StartSignUpRequest) body: StartSignUpRequest,
     @Req() request: AuthRequest,
@@ -110,7 +114,12 @@ export class AuthController {
   @HttpCode(201)
   @ApiBody({ type: CompleteSignUpRequest })
   @ApiCreatedResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
-  @ApiErrors("VF_VALIDATION_FAILED", "VF_TOKEN_INVALID", "VF_PAYLOAD_TOO_LARGE", "VF_CONFLICT")
+  @ApiErrors(
+    ErrorCodes.VALIDATION_FAILED,
+    ErrorCodes.TOKEN_INVALID,
+    ErrorCodes.PAYLOAD_TOO_LARGE,
+    ErrorCodes.CONFLICT,
+  )
   async completeSignUp(
     @ValidBody(CompleteSignUpRequest) body: CompleteSignUpRequest,
     @Req() request: AuthRequest,
@@ -132,10 +141,10 @@ export class AuthController {
   @ApiBody({ type: SignInRequest })
   @ApiOkResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
   @ApiErrors(
-    "VF_VALIDATION_FAILED",
-    "VF_PAYLOAD_TOO_LARGE",
-    "VF_INVALID_CREDENTIALS",
-    "VF_ACCOUNT_LOCKED",
+    ErrorCodes.VALIDATION_FAILED,
+    ErrorCodes.PAYLOAD_TOO_LARGE,
+    ErrorCodes.INVALID_CREDENTIALS,
+    ErrorCodes.ACCOUNT_LOCKED,
   )
   async login(
     @ValidBody(SignInRequest) body: SignInRequest,
@@ -156,7 +165,7 @@ export class AuthController {
   @HttpCode(200)
   @ApiCookieAuth()
   @ApiOkResponse({ type: SessionResponseDoc, description: "Also rotates the refresh cookie." })
-  @ApiErrors("VF_UNAUTHENTICATED", "VF_REFRESH_REUSED", "VF_FORBIDDEN")
+  @ApiErrors(ErrorCodes.UNAUTHENTICATED, ErrorCodes.REFRESH_REUSED, ErrorCodes.FORBIDDEN)
   async refresh(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -182,7 +191,7 @@ export class AuthController {
   @HttpCode(204)
   @ApiCookieAuth()
   @ApiNoContentResponse({ description: "Also clears the refresh cookie." })
-  @ApiErrors("VF_UNAUTHENTICATED", "VF_FORBIDDEN")
+  @ApiErrors(ErrorCodes.UNAUTHENTICATED, ErrorCodes.FORBIDDEN)
   async logout(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -202,7 +211,7 @@ export class AuthController {
   // Security: CSRF check for cookie-only routes; a missing Origin is refused (spec §12 Q6).
   #requireDashboardOrigin(request: AuthRequest): void {
     if (request.headers["origin"] !== this.#options.dashboardOrigin) {
-      throw new DomainError("VF_FORBIDDEN", "This request must come from the dashboard.");
+      throw IdentityErrors.requestNotFromDashboard();
     }
   }
 }

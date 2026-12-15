@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import { SignupRequest } from "../../domain/entities/signup-request.entity.ts";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
@@ -9,6 +8,7 @@ import type {
   StartSignUp,
   StartSignUpInput,
 } from "../ports/use-cases/start-sign-up.use-case.port.ts";
+import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
 export interface StartSignUpSettings {
   /** For example `https://app.vetoflux.dev`, without a trailing slash. */
@@ -53,7 +53,7 @@ export class StartSignUpUseCase implements StartSignUp {
       // Security: the count also locks the email, so concurrent starts cannot all pass the limit.
       const recent = await repositories.signupRequests.countCreatedSince(email, windowStart);
       if (recent >= MAX_STARTS_PER_WINDOW) {
-        throw new DomainError("VF_RATE_LIMITED", "Too many sign-up emails. Try again later.");
+        throw IdentityErrors.signUpRateLimited();
       }
 
       const existingUserId = await repositories.lookups.findUserIdByEmail(email);

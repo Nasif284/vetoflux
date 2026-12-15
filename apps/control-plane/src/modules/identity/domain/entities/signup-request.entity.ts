@@ -1,6 +1,6 @@
-import { DomainError } from "@vetoflux/errors";
 import type { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 export const SIGNUP_REQUEST_LIFETIME_MINUTES = 60;
 
@@ -100,7 +100,7 @@ export class SignupRequest {
   consume(now: Date): void {
     if (!this.isUsableAt(now)) {
       // Security: one message for every reason, so a caller cannot learn which rule failed.
-      throw new DomainError("VF_TOKEN_INVALID", "The link is invalid or has expired.");
+      throw IdentityErrors.linkInvalid();
     }
     this.#state.usedAt = copyDate(now);
   }

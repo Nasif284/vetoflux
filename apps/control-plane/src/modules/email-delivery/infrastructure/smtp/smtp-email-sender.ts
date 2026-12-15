@@ -1,11 +1,10 @@
-import { DomainError } from "@vetoflux/errors";
 import nodemailer from "nodemailer";
-import {
-  EMAIL_SEND_TIMEOUT_RULE,
-  type EmailSendResult,
-  type EmailSender,
-  type EmailToSend,
+import type {
+  EmailSendResult,
+  EmailSender,
+  EmailToSend,
 } from "../../application/ports/services/email-sender.port.ts";
+import { EmailDeliveryErrors } from "../../domain/errors/email-delivery.errors.ts";
 
 export const SMTP_SEND_TIMEOUT_MS = 10_000;
 
@@ -23,14 +22,6 @@ type SmtpTransporter = ReturnType<typeof nodemailer.createTransport>;
 class SendTimedOut extends Error {}
 
 // Security: fixed message and no `cause`; the provider's reply can quote the address.
-function unavailable(rule?: string): DomainError {
-  return new DomainError(
-    "VF_DEPENDENCY_UNAVAILABLE",
-    "The email provider could not be reached.",
-    rule === undefined ? {} : { details: [{ field: "email", rule }] },
-  );
-}
-
 // nodemailer sets `permanent` only on an SMTP reply: true for 5xx (except 503).
 function isPermanentRejection(error: unknown): boolean {
   return (
@@ -104,12 +95,12 @@ export class SmtpEmailSender implements EmailSender {
     } catch (error) {
       const failure = classifySendError(error);
       if (failure === "timeout") {
-        throw unavailable(EMAIL_SEND_TIMEOUT_RULE);
+        throw EmailDeliveryErrors.providerTimedOut();
       }
       if (failure === "rejected") {
         return { outcome: "rejected" };
       }
-      throw unavailable();
+      throw EmailDeliveryErrors.providerUnreachable();
     }
   }
 

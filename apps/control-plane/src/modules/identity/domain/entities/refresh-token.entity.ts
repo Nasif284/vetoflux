@@ -1,6 +1,6 @@
-import { DomainError } from "@vetoflux/errors";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 export const REFRESH_TOKEN_LIFETIME_DAYS = 14;
 // Security: absolute cap per sign-in so refreshing cannot keep a session forever (§12 Q7).
@@ -68,7 +68,7 @@ export class RefreshToken {
 
   static issue(input: IssueRefreshTokenInput): RefreshToken {
     if (input.familyExpiresAt.getTime() <= input.now.getTime()) {
-      throw new DomainError("VF_INTERNAL", "Cannot issue a refresh token into an expired family.");
+      throw IdentityErrors.refreshFamilyExpired();
     }
     const ownExpiry = addDays(input.now, REFRESH_TOKEN_LIFETIME_DAYS);
     const expiresAt =
@@ -148,10 +148,10 @@ export class RefreshToken {
   // Security: a token rotates at most once; a second rotation means reuse detection was skipped.
   markReplacedBy(id: string): void {
     if (this.#state.replacedById !== null || this.#state.revokedAt !== null) {
-      throw new DomainError("VF_INTERNAL", "Refresh token was already replaced or revoked.");
+      throw IdentityErrors.refreshTokenAlreadyReplaced();
     }
     if (id === this.#state.id) {
-      throw new DomainError("VF_INTERNAL", "A refresh token cannot replace itself.");
+      throw IdentityErrors.refreshTokenReplacesItself();
     }
     this.#state.replacedById = id;
   }

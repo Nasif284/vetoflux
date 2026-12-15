@@ -1,6 +1,7 @@
 import { HttpException, NotFoundException } from "@nestjs/common";
 import {
   ERROR_CODES,
+  ErrorCodes,
   isDomainError,
   isVetofluxError,
   type ErrorCode,
@@ -26,25 +27,25 @@ interface KnownError {
 // Security: allow-listed Fastify codes get our fixed messages; any other `statusCode` is ignored.
 const FASTIFY_PARSER_ERRORS: Readonly<Record<string, { code: ErrorCode; message: string }>> = {
   FST_ERR_CTP_BODY_TOO_LARGE: {
-    code: "VF_PAYLOAD_TOO_LARGE",
+    code: ErrorCodes.PAYLOAD_TOO_LARGE,
     message: "Request body is too large",
   },
   FST_ERR_CTP_INVALID_JSON_BODY: {
-    code: "VF_VALIDATION_FAILED",
+    code: ErrorCodes.VALIDATION_FAILED,
     message: "Body is not valid JSON",
   },
-  FST_ERR_CTP_EMPTY_JSON_BODY: { code: "VF_VALIDATION_FAILED", message: "Body is empty" },
+  FST_ERR_CTP_EMPTY_JSON_BODY: { code: ErrorCodes.VALIDATION_FAILED, message: "Body is empty" },
   FST_ERR_CTP_INVALID_CONTENT_LENGTH: {
-    code: "VF_VALIDATION_FAILED",
+    code: ErrorCodes.VALIDATION_FAILED,
     message: "Body length does not match Content-Length",
   },
   FST_ERR_CTP_INVALID_MEDIA_TYPE: {
-    code: "VF_VALIDATION_FAILED",
+    code: ErrorCodes.VALIDATION_FAILED,
     message: "Only application/json bodies are accepted",
   },
-  FST_ERR_BAD_URL: { code: "VF_VALIDATION_FAILED", message: "Malformed URL" },
+  FST_ERR_BAD_URL: { code: ErrorCodes.VALIDATION_FAILED, message: "Malformed URL" },
   // Path parameters are IDs; one this long names nothing that exists.
-  FST_ERR_MAX_PARAM_LENGTH: { code: "VF_NOT_FOUND", message: "Not found" },
+  FST_ERR_MAX_PARAM_LENGTH: { code: ErrorCodes.NOT_FOUND, message: "Not found" },
 };
 
 /** The single mapping from any thrown value to an HTTP status and the api.md error body. */
@@ -91,7 +92,7 @@ function toKnownError(error: unknown): KnownError | undefined {
   }
   // Nest raises this for an unknown route. Its message echoes the URL, so it is not used.
   if (error instanceof NotFoundException) {
-    return fixed("VF_NOT_FOUND", "Not found");
+    return fixed(ErrorCodes.NOT_FOUND, "Not found");
   }
   // Nest wraps Fastify's 4xx errors with the original as `cause`; only allow-listed codes count.
   const source = error instanceof HttpException ? error.cause : error;
@@ -101,7 +102,7 @@ function toKnownError(error: unknown): KnownError | undefined {
   }
   // A client that drops mid-request is wrapped as a 400; a bare ECONNRESET stays a 500.
   if (error instanceof HttpException && isAbortedRequest(error.cause)) {
-    return fixed("VF_VALIDATION_FAILED", "Request was aborted");
+    return fixed(ErrorCodes.VALIDATION_FAILED, "Request was aborted");
   }
   return undefined;
 }
@@ -128,7 +129,7 @@ function fixed(code: ErrorCode, message: string): KnownError {
 
 function internalErrorBody(requestId: string): VetofluxErrorJSON {
   return {
-    code: "VF_INTERNAL",
+    code: ErrorCodes.INTERNAL,
     message: "Internal error",
     rule_id: null,
     request_id: requestId,

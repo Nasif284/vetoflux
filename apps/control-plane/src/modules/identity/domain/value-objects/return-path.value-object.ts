@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 const MAX_LENGTH = 2048;
 const CONTROL_CHARACTER = /\p{Cc}/u;
@@ -19,9 +19,7 @@ export class ReturnPath {
       !raw.includes("\\") &&
       !CONTROL_CHARACTER.test(raw);
     if (!isValid) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Return path is not a dashboard path.", {
-        details: [{ field: "return_to", rule: "return_path" }],
-      });
+      throw IdentityErrors.returnPathInvalid();
     }
     return new ReturnPath(raw);
   }

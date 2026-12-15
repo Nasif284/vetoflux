@@ -6,9 +6,10 @@ import type {
   CancelInvite,
   CancelInviteInput,
 } from "../../ports/use-cases/invites/cancel-invite.use-case.port.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 function notFound(): DomainError {
-  return new DomainError("VF_NOT_FOUND", "Invite not found.");
+  return WorkspacesErrors.inviteNotFound();
 }
 
 // A malformed path id is reported as not found, like any other unknown id (spec §8).

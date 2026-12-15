@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 const PURPOSES = ["password_reset"] as const;
 
@@ -17,9 +17,7 @@ export class ActionTokenPurpose {
 
   static create(raw: string): ActionTokenPurpose {
     if (!isPurpose(raw)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Unknown action token purpose.", {
-        details: [{ field: "purpose", rule: "one_of" }],
-      });
+      throw IdentityErrors.actionTokenPurposeUnknown();
     }
     return new ActionTokenPurpose(raw);
   }

@@ -1,3 +1,4 @@
+import { ErrorCodes } from "@vetoflux/errors";
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
@@ -38,13 +39,13 @@ export class InviteAcceptanceController {
   @ApiBody({ type: AcceptInviteRequest })
   @ApiOkResponse({ type: AcceptInviteResponseDoc })
   @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_VALIDATION_FAILED",
-    "VF_PAYLOAD_TOO_LARGE",
-    "VF_TOKEN_INVALID",
-    "VF_INVITE_EXPIRED",
-    "VF_FORBIDDEN",
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.VALIDATION_FAILED,
+    ErrorCodes.PAYLOAD_TOO_LARGE,
+    ErrorCodes.TOKEN_INVALID,
+    ErrorCodes.INVITE_EXPIRED,
+    ErrorCodes.FORBIDDEN,
   )
   async accept(
     @ValidBody(AcceptInviteRequest) body: AcceptInviteRequest,

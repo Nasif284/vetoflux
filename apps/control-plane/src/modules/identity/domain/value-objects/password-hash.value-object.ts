@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 const ARGON2ID_PREFIX = "$argon2id$";
 
@@ -11,9 +11,7 @@ export class PasswordHash {
 
   static create(encoded: string): PasswordHash {
     if (!encoded.startsWith(ARGON2ID_PREFIX)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Password hash is not an Argon2id hash.", {
-        details: [{ field: "password_hash", rule: "argon2id" }],
-      });
+      throw IdentityErrors.passwordHashNotArgon2id();
     }
     return new PasswordHash(encoded);
   }

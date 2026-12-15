@@ -1,3 +1,4 @@
+import { ErrorCodes } from "@vetoflux/errors";
 import {
   ApiBearerAuth,
   ApiBody,
@@ -81,12 +82,12 @@ export class WorkspacesController {
   })
   @ApiCreatedResponse({ type: WorkspaceResponseDoc })
   @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_VALIDATION_FAILED",
-    "VF_PAYLOAD_TOO_LARGE",
-    "VF_CONFLICT",
-    "VF_RATE_LIMITED",
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.VALIDATION_FAILED,
+    ErrorCodes.PAYLOAD_TOO_LARGE,
+    ErrorCodes.CONFLICT,
+    ErrorCodes.RATE_LIMITED,
   )
   async create(
     @ValidBody(CreateWorkspaceRequest) body: CreateWorkspaceRequest,
@@ -110,7 +111,7 @@ export class WorkspacesController {
   @Get()
   @ApiQuery({ type: PageRequest })
   @ApiOkResponse({ type: WorkspacePageResponseDoc })
-  @ApiErrors("VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED", "VF_VALIDATION_FAILED")
+  @ApiErrors(ErrorCodes.UNAUTHENTICATED, ErrorCodes.TOKEN_EXPIRED, ErrorCodes.VALIDATION_FAILED)
   async list(
     @ValidQuery(PageRequest) query: PageRequest,
     @CurrentPrincipal() principal: Principal,
@@ -131,7 +132,12 @@ export class WorkspacesController {
     description: "Workspace id.",
   })
   @ApiOkResponse({ type: WorkspaceResponseDoc })
-  @ApiErrors("VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED", "VF_NOT_FOUND", "VF_FORBIDDEN")
+  @ApiErrors(
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.NOT_FOUND,
+    ErrorCodes.FORBIDDEN,
+  )
   async get(
     @CurrentWorkspace() workspaceId: string,
     @CurrentPrincipal() principal: Principal,

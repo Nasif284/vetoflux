@@ -1,3 +1,4 @@
+import { ErrorCodes } from "@vetoflux/errors";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Controller, Get, Inject } from "@nestjs/common";
@@ -24,7 +25,7 @@ export class MeController {
 
   @Get()
   @ApiOkResponse({ type: MeResponseDoc })
-  @ApiErrors("VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED")
+  @ApiErrors(ErrorCodes.UNAUTHENTICATED, ErrorCodes.TOKEN_EXPIRED)
   async get(@CurrentPrincipal() principal: Principal): Promise<MeResponse> {
     const result = await this.#getCurrentUser.execute({ userId: UserId.create(principal.userId) });
     return toMeResponse(result);

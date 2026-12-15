@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 // RFC 9562: version digit 1–8 and variant bits 10xx. The version rule also rules out the nil UUID.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -12,9 +12,7 @@ export class MembershipId {
 
   static create(raw: string): MembershipId {
     if (!UUID_PATTERN.test(raw)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Membership ID is not a valid UUID.", {
-        details: [{ field: "membership_id", rule: "uuid" }],
-      });
+      throw WorkspacesErrors.membershipIdInvalid();
     }
     return new MembershipId(raw.toLowerCase());
   }

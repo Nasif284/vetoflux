@@ -1,4 +1,5 @@
 import { DomainError } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 // base64url without padding; 64 characters is far more than a UUID needs (48).
 const CURSOR = /^[A-Za-z0-9_-]{1,64}$/;
@@ -24,7 +25,5 @@ export function decodeCursor(cursor: string): string {
 }
 
 function invalidCursor(): DomainError {
-  return new DomainError("VF_VALIDATION_FAILED", "Cursor is not valid.", {
-    details: [{ field: "cursor", rule: "cursor" }],
-  });
+  return WorkspacesErrors.cursorInvalid();
 }

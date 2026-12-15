@@ -1,7 +1,7 @@
-import { DomainError } from "@vetoflux/errors";
 import type { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { RetryPolicy } from "../services/retry-policy.ts";
 import type { EmailTemplate } from "../value-objects/email-template.value-object.ts";
+import { EmailDeliveryErrors } from "../errors/email-delivery.errors.ts";
 
 export type OutboundEmailStatus = "queued" | "sent" | "failed";
 
@@ -12,7 +12,8 @@ export type TransientFailureCategory = "provider_unavailable" | "timeout" | "lin
 export type PermanentFailureCategory = "provider_rejected" | "payload_unreadable" | "link_expired";
 
 // Security: only these codes are stored, never provider text; `row_invalid` is set by storage.
-export type EmailFailureCategory = TransientFailureCategory | PermanentFailureCategory | "row_invalid";
+export type EmailFailureCategory =
+  TransientFailureCategory | PermanentFailureCategory | "row_invalid";
 
 interface OutboundEmailState {
   id: string;
@@ -121,7 +122,7 @@ export class OutboundEmail {
   // Security: only a queued row may change, so an email is never sent twice or reopened.
   #assertQueued(): void {
     if (this.#state.status !== "queued") {
-      throw new DomainError("VF_CONFLICT", "This email is no longer queued.");
+      throw EmailDeliveryErrors.notQueued();
     }
   }
 }

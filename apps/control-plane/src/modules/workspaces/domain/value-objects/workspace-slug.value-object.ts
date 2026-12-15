@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 // Same rule as the database CHECK; `$` without `m` refuses "acme\n"; stored exactly as sent.
 const SLUG_PATTERN = /^[a-z0-9-]{3,40}$/;
@@ -12,11 +12,7 @@ export class WorkspaceSlug {
 
   static create(raw: string): WorkspaceSlug {
     if (!SLUG_PATTERN.test(raw)) {
-      throw new DomainError(
-        "VF_VALIDATION_FAILED",
-        "Slug must be 3 to 40 lowercase letters, digits or hyphens.",
-        { details: [{ field: "slug", rule: "pattern" }] },
-      );
+      throw WorkspacesErrors.slugInvalid();
     }
     return new WorkspaceSlug(raw);
   }

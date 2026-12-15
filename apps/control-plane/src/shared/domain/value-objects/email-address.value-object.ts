@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { SharedErrors } from "../errors/shared.errors.ts";
 
 const MIN_LENGTH = 3;
 const MAX_LENGTH = 254;
@@ -25,9 +25,7 @@ export class EmailAddress {
       !ADDRESS_SYNTAX.test(value);
     if (!isValid) {
       // Security: the message never includes the submitted address.
-      throw new DomainError("VF_VALIDATION_FAILED", "Email address is not valid.", {
-        details: [{ field: "email", rule: "email" }],
-      });
+      throw SharedErrors.emailInvalid();
     }
     return new EmailAddress(value);
   }

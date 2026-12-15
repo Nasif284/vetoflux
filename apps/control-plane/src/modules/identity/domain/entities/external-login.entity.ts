@@ -1,5 +1,5 @@
-import { DomainError } from "@vetoflux/errors";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 export type ExternalLoginProvider = "google";
 
@@ -31,9 +31,7 @@ export class ExternalLogin {
 
   static create(input: CreateExternalLoginInput): ExternalLogin {
     if (!PROVIDER_USER_ID_PATTERN.test(input.providerUserId)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Provider user ID is not valid.", {
-        details: [{ field: "provider_user_id", rule: "printable_ascii_1_255" }],
-      });
+      throw IdentityErrors.providerUserIdInvalid();
     }
     return new ExternalLogin({
       id: input.id,

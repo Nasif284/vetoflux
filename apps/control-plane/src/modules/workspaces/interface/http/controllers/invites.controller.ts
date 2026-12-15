@@ -1,3 +1,4 @@
+import { ErrorCodes } from "@vetoflux/errors";
 import {
   ApiBearerAuth,
   ApiBody,
@@ -86,11 +87,11 @@ export class InvitesController {
   @ApiQuery({ type: ListInvitesRequest })
   @ApiOkResponse({ type: InvitePageResponseDoc })
   @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_NOT_FOUND",
-    "VF_FORBIDDEN",
-    "VF_VALIDATION_FAILED",
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.NOT_FOUND,
+    ErrorCodes.FORBIDDEN,
+    ErrorCodes.VALIDATION_FAILED,
   )
   async list(
     @ValidQuery(ListInvitesRequest) query: ListInvitesRequest,
@@ -117,14 +118,14 @@ export class InvitesController {
   })
   @ApiCreatedResponse({ type: InviteResponseDoc, description: "The invite email is queued." })
   @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_NOT_FOUND",
-    "VF_FORBIDDEN",
-    "VF_VALIDATION_FAILED",
-    "VF_PAYLOAD_TOO_LARGE",
-    "VF_CONFLICT",
-    "VF_RATE_LIMITED",
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.NOT_FOUND,
+    ErrorCodes.FORBIDDEN,
+    ErrorCodes.VALIDATION_FAILED,
+    ErrorCodes.PAYLOAD_TOO_LARGE,
+    ErrorCodes.CONFLICT,
+    ErrorCodes.RATE_LIMITED,
   )
   async create(
     @ValidBody(CreateInviteRequest) body: CreateInviteRequest,
@@ -151,11 +152,11 @@ export class InvitesController {
   @ApiParam({ name: "invite_id", schema: { type: "string", pattern: "^inv_[0-9a-f-]{36}$" } })
   @ApiNoContentResponse()
   @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_NOT_FOUND",
-    "VF_FORBIDDEN",
-    "VF_CONFLICT",
+    ErrorCodes.UNAUTHENTICATED,
+    ErrorCodes.TOKEN_EXPIRED,
+    ErrorCodes.NOT_FOUND,
+    ErrorCodes.FORBIDDEN,
+    ErrorCodes.CONFLICT,
   )
   async cancel(
     @Param("invite_id") rawInviteId: string,

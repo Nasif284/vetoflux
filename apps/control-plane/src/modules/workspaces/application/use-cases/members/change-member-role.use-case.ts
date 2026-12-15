@@ -11,11 +11,12 @@ import type {
   ChangeMemberRoleInput,
   ChangeMemberRoleResult,
 } from "../../ports/use-cases/members/change-member-role.use-case.port.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 const MANAGE_MEMBERS = WorkspaceAction.create("manage_members");
 
 function notFound(): DomainError {
-  return new DomainError("VF_NOT_FOUND", "Member not found.");
+  return WorkspacesErrors.memberNotFound();
 }
 
 // A malformed path id is reported as not found, like any other unknown id (spec §8).
@@ -29,9 +30,7 @@ function checkedMembershipId(raw: string): MembershipId {
 
 function checkedVersion(version: number): number {
   if (!Number.isInteger(version) || version < 1) {
-    throw new DomainError("VF_VALIDATION_FAILED", "Version must be a whole number from 1.", {
-      details: [{ field: "version", rule: "range" }],
-    });
+    throw WorkspacesErrors.versionOutOfRange();
   }
   return version;
 }
@@ -63,7 +62,7 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
       // Read again under the lock; the guard's check may be stale.
       const actorRole = await repositories.memberships.findRole(workspaceId.value, userId);
       if (actorRole === null) {
-        throw new DomainError("VF_FORBIDDEN", "You are not a member of this workspace.");
+        throw WorkspacesErrors.notAMember();
       }
       const target = await repositories.memberships.findById(workspaceId, membershipId);
       if (target === null) {
@@ -78,7 +77,7 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
         ownerCount,
       });
       if (target.version !== version) {
-        throw new DomainError("VF_VERSION_CONFLICT", "The member was changed by someone else.");
+        throw WorkspacesErrors.memberChanged();
       }
 
       const now = this.#clock.now();

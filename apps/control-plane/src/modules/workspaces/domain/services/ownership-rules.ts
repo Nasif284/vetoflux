@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 import type { Role } from "../value-objects/role.value-object.ts";
 
 export interface RoleChangeCheck {
@@ -15,14 +15,6 @@ export interface RemovalCheck {
   actorIsTarget: boolean;
 }
 
-function forbidden(): DomainError {
-  return new DomainError("VF_FORBIDDEN", "Your role does not allow this change.");
-}
-
-function lastOwner(): DomainError {
-  return new DomainError("VF_LAST_OWNER", "A workspace must keep at least one owner.");
-}
-
 function canManageMembers(role: Role): boolean {
   return role.value === "owner" || role.value === "admin";
 }
@@ -37,32 +29,32 @@ export class OwnershipRules {
   checkRoleChange(check: RoleChangeCheck): void {
     // The route guard already requires manage_members; checked again so this rule holds alone.
     if (!canManageMembers(check.actorRole)) {
-      throw forbidden();
+      throw WorkspacesErrors.roleChangeNotAllowed();
     }
     const touchesOwnerRole =
       check.targetCurrentRole.value === "owner" || check.newRole.value === "owner";
     if (touchesOwnerRole && check.actorRole.value !== "owner") {
-      throw forbidden();
+      throw WorkspacesErrors.roleChangeNotAllowed();
     }
     const demotesAnOwner =
       check.targetCurrentRole.value === "owner" && check.newRole.value !== "owner";
     if (demotesAnOwner && isLastOwner(check.ownerCount)) {
-      throw lastOwner();
+      throw WorkspacesErrors.lastOwner();
     }
   }
 
   checkRemoval(check: RemovalCheck): void {
     if (!check.actorIsTarget) {
       if (!canManageMembers(check.actorRole)) {
-        throw forbidden();
+        throw WorkspacesErrors.roleChangeNotAllowed();
       }
       if (check.targetRole.value === "owner" && check.actorRole.value !== "owner") {
-        throw forbidden();
+        throw WorkspacesErrors.roleChangeNotAllowed();
       }
     }
     // Applies to leaving as well: the last owner cannot walk away from the workspace.
     if (check.targetRole.value === "owner" && isLastOwner(check.ownerCount)) {
-      throw lastOwner();
+      throw WorkspacesErrors.lastOwner();
     }
   }
 }

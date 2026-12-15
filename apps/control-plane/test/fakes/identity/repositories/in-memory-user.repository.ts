@@ -1,8 +1,8 @@
-import { DomainError } from "@vetoflux/errors";
 import { User } from "../../../../src/modules/identity/domain/entities/user.entity.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { UserRepository } from "../../../../src/modules/identity/application/ports/repositories/user.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
+import { IdentityErrors } from "../../../../src/modules/identity/domain/errors/identity.errors.ts";
 
 // Hands out and stores copies, so changes count only after `save`, and rollbacks hold.
 function copyOf(user: User, version = user.version): User {
@@ -47,7 +47,7 @@ export class InMemoryUserRepository implements UserRepository {
     }
     // Like the citext unique index: the email is taken in any letter case.
     if (stored.some((existing) => existing.email.equals(user.email))) {
-      return Promise.reject(new DomainError("VF_CONFLICT", "An account with this email exists."));
+      return Promise.reject(IdentityErrors.userEmailTaken());
     }
     this.#store.users.set(user.id.value, user);
     return Promise.resolve();
@@ -59,7 +59,7 @@ export class InMemoryUserRepository implements UserRepository {
       return Promise.reject(new Error("save of a user that was never added"));
     }
     if (stored.version !== user.version) {
-      return Promise.reject(new DomainError("VF_VERSION_CONFLICT", "The user changed meanwhile."));
+      return Promise.reject(IdentityErrors.userChanged());
     }
     this.#store.users.set(user.id.value, copyOf(user, user.version + 1));
     return Promise.resolve();

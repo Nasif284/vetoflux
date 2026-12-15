@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { EmailDeliveryErrors } from "../errors/email-delivery.errors.ts";
 
 export const EMAIL_TEMPLATES = [
   "invite",
@@ -23,9 +23,7 @@ export class EmailTemplate {
 
   static create(raw: string): EmailTemplate {
     if (!isEmailTemplateName(raw)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Unknown email template.", {
-        details: [{ field: "template", rule: "one_of" }],
-      });
+      throw EmailDeliveryErrors.templateUnknown();
     }
     return new EmailTemplate(raw);
   }

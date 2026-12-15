@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { SharedErrors } from "../errors/shared.errors.ts";
 
 const SHA256_LENGTH = 32;
 
@@ -11,9 +11,7 @@ export class TokenHash {
 
   static create(bytes: Uint8Array): TokenHash {
     if (bytes.length !== SHA256_LENGTH) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Token hash must be 32 bytes.", {
-        details: [{ field: "token_hash", rule: "length" }],
-      });
+      throw SharedErrors.tokenHashWrongLength();
     }
     // Copied in and out, so no caller can change the stored hash.
     return new TokenHash(bytes.slice());

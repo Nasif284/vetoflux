@@ -1,6 +1,7 @@
 import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
 import { type BeforeApplicationShutdown, Controller, Get, Inject, Res } from "@nestjs/common";
-import { DomainError } from "@vetoflux/errors";
+import { ErrorCodes } from "@vetoflux/errors";
+import { HealthErrors } from "../../../domain/errors/health.errors.ts";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import {
@@ -50,18 +51,17 @@ export class HealthController implements BeforeApplicationShutdown {
 
   @Get("readyz")
   @ApiOkResponse({ type: ReadinessResponseDoc })
-  @ApiErrors("VF_DEPENDENCY_UNAVAILABLE")
+  @ApiErrors(ErrorCodes.DEPENDENCY_UNAVAILABLE)
   async readiness(): Promise<ReadinessResponse> {
     if (this.#draining) {
-      throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Not ready");
+      throw HealthErrors.draining();
     }
     const result = await this.#checkReadiness.execute();
     if (!result.ready) {
-      // Security: check names only; the probe's error text may hold hosts or login names.
-      const details = Object.entries(result.checks)
+      const failed = Object.entries(result.checks)
         .filter(([, status]) => status !== "ok")
-        .map(([name]) => ({ field: name, rule: "unavailable" }));
-      throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Not ready", { details });
+        .map(([name]) => name);
+      throw HealthErrors.checksFailed(failed);
     }
     return { status: "ready", checks: result.checks };
   }

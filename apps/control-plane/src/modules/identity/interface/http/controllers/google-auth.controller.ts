@@ -1,7 +1,7 @@
 import { ApiFoundResponse, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
 import { Controller, Get, Inject, Redirect, Req, Res } from "@nestjs/common";
-import { DomainError } from "@vetoflux/errors";
+import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidQuery } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import {
@@ -44,10 +44,10 @@ interface RedirectTo {
 
 // Refusals the login page explains; anything else reaches the error filter as a 500 (§12 Q8).
 const REDIRECTED_CODES: ReadonlySet<string> = new Set([
-  "VF_OAUTH_STATE_INVALID",
-  "VF_OAUTH_EMAIL_UNVERIFIED",
-  "VF_DEPENDENCY_UNAVAILABLE",
-  "VF_UNAUTHENTICATED",
+  ErrorCodes.OAUTH_STATE_INVALID,
+  ErrorCodes.OAUTH_EMAIL_UNVERIFIED,
+  ErrorCodes.DEPENDENCY_UNAVAILABLE,
+  ErrorCodes.UNAUTHENTICATED,
 ]);
 
 @ApiTags("auth")
@@ -72,7 +72,7 @@ export class GoogleAuthController {
   @Redirect()
   @ApiQuery({ type: StartGoogleSignInRequest })
   @ApiFoundResponse({ description: "To Google's sign-in page; sets the OAuth state cookie." })
-  @ApiErrors("VF_VALIDATION_FAILED")
+  @ApiErrors(ErrorCodes.VALIDATION_FAILED)
   async start(
     @ValidQuery(StartGoogleSignInRequest) query: StartGoogleSignInRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -105,7 +105,7 @@ export class GoogleAuthController {
 
     // Google sends `error` (e.g. access_denied) instead of a code; same refusal as a bad code.
     if (query.error !== undefined || query.code === undefined || query.state === undefined) {
-      return this.#loginWithError("VF_OAUTH_STATE_INVALID");
+      return this.#loginWithError(ErrorCodes.OAUTH_STATE_INVALID);
     }
     try {
       const userAgent = request.headers["user-agent"];

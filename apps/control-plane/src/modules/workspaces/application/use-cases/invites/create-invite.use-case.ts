@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
@@ -17,6 +16,7 @@ import type {
   CreateInviteInput,
   CreateInviteResult,
 } from "../../ports/use-cases/invites/create-invite.use-case.port.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 export interface CreateInviteSettings {
   /** For example `https://app.vetoflux.dev`, without a trailing slash. */
@@ -91,7 +91,7 @@ export class CreateInviteUseCase implements CreateInvite {
     // Read before the transaction: identity opens its own transaction for the profile.
     const inviter = await this.#users.profileOf(userId);
     if (inviter === null) {
-      throw new DomainError("VF_UNAUTHENTICATED", "Your account no longer exists.");
+      throw WorkspacesErrors.accountGone();
     }
 
     return this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
@@ -108,15 +108,12 @@ export class CreateInviteUseCase implements CreateInvite {
           now,
         });
         if (claim.status === "mismatch") {
-          throw new DomainError(
-            "VF_CONFLICT",
-            "Idempotency-Key was used with a different request.",
-          );
+          throw WorkspacesErrors.idempotencyKeyReused();
         }
         if (claim.status === "replay") {
           // Security: stored data is checked before it is returned, so a bad row fails closed.
           if (!isCreateInviteResult(claim.result)) {
-            throw new DomainError("VF_INTERNAL", "A stored Idempotency-Key result is unreadable.");
+            throw WorkspacesErrors.idempotencyResultUnreadable();
           }
           return claim.result;
         }
@@ -125,28 +122,25 @@ export class CreateInviteUseCase implements CreateInvite {
 
       const workspace = await repositories.workspaces.findById(workspaceId);
       if (workspace === null) {
-        throw new DomainError("VF_NOT_FOUND", "Workspace not found.");
+        throw WorkspacesErrors.workspaceNotFound();
       }
 
       // Security: invite spam cap counted from the outbox (Q11); a race may let one more through.
       const since = new Date(now.getTime() - RATE_LIMIT_WINDOW_MILLISECONDS);
       const queued = await repositories.inviteEmails.countQueuedSince(workspaceId, since);
       if (queued >= this.#settings.inviteLimitPerHour) {
-        throw new DomainError(
-          "VF_RATE_LIMITED",
-          "This workspace has sent too many invites. Try again later.",
-        );
+        throw WorkspacesErrors.inviteRateLimited();
       }
 
       if (await repositories.memberProfiles.isMemberByEmail(workspaceId, email)) {
-        throw new DomainError("VF_CONFLICT", "This person is already a member of the workspace.");
+        throw WorkspacesErrors.alreadyMember();
       }
 
       // One open invite per email (Q10): an expired one is replaced, a live one is a conflict.
       const open = await repositories.invites.findOpenByEmail(workspaceId, email);
       if (open !== null) {
         if (!open.isExpiredAt(now)) {
-          throw new DomainError("VF_CONFLICT", "An open invite for this email already exists.");
+          throw WorkspacesErrors.openInviteExists();
         }
         await repositories.invites.remove(open);
       }

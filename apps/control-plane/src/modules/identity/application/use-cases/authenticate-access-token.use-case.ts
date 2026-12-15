@@ -5,6 +5,7 @@ import type {
   AuthenticateAccessTokenInput,
   AuthenticatedUser,
 } from "../ports/use-cases/authenticate-access-token.use-case.port.ts";
+import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
 export class AuthenticateAccessTokenUseCase implements AuthenticateAccessToken {
   readonly #verifier: AccessTokenVerifier;
@@ -27,7 +28,7 @@ export class AuthenticateAccessTokenUseCase implements AuthenticateAccessToken {
           sessionFamilyId: verification.claims.sessionFamilyId,
         };
       case "expired":
-        throw new DomainError("VF_TOKEN_EXPIRED", "Your session has expired.");
+        throw IdentityErrors.sessionExpired();
       case "invalid":
         throw unauthenticated();
     }
@@ -35,5 +36,5 @@ export class AuthenticateAccessTokenUseCase implements AuthenticateAccessToken {
 }
 
 function unauthenticated(): DomainError {
-  return new DomainError("VF_UNAUTHENTICATED", "Please sign in again.");
+  return IdentityErrors.signInAgain();
 }

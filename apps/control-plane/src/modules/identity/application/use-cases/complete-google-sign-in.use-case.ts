@@ -26,6 +26,7 @@ import type {
   CompleteGoogleSignInInput,
   CompleteGoogleSignInResult,
 } from "../ports/use-cases/complete-google-sign-in.use-case.port.ts";
+import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
 interface RequestContext {
   ip: string | null;
@@ -35,7 +36,7 @@ interface RequestContext {
 
 // Security: one answer for every failed callback check, so none is revealed (spec §12 Q8).
 function stateInvalid(): DomainError {
-  return new DomainError("VF_OAUTH_STATE_INVALID", "Google sign-in failed. Please try again.");
+  return IdentityErrors.googleStateInvalid();
 }
 
 export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
@@ -96,10 +97,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
 
     // Security: an unverified Google email proves nothing, so it cannot create or claim an account.
     if (!profile.emailVerified) {
-      throw new DomainError(
-        "VF_OAUTH_EMAIL_UNVERIFIED",
-        "Google has not verified this email address.",
-      );
+      throw IdentityErrors.googleEmailUnverified();
     }
     const email = EmailAddress.create(profile.email);
     const existingUserId = await this.#lookup.findUserIdByEmail(email);
@@ -134,7 +132,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     return this.#transaction.asUser(userId, async (repositories) => {
       const user = await repositories.users.findById(userId);
       if (user === null) {
-        throw new DomainError("VF_UNAUTHENTICATED", "Google sign-in failed.");
+        throw IdentityErrors.googleSignInFailed();
       }
       user.recordSuccessfulLogin(context.now);
       await repositories.users.save(user);
@@ -150,7 +148,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     return this.#transaction.asUser(userId, async (repositories) => {
       const user = await repositories.users.findByIdForUpdate(userId);
       if (user === null) {
-        throw new DomainError("VF_UNAUTHENTICATED", "Google sign-in failed.");
+        throw IdentityErrors.googleSignInFailed();
       }
       user.recordSuccessfulLogin(context.now);
       await repositories.users.save(user);

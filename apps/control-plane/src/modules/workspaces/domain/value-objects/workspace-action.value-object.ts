@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 export const WORKSPACE_ACTIONS = [
   "read",
@@ -27,9 +27,7 @@ export class WorkspaceAction {
 
   static create(raw: string): WorkspaceAction {
     if (!isWorkspaceActionName(raw)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Unknown workspace action.", {
-        details: [{ field: "action", rule: "one_of" }],
-      });
+      throw WorkspacesErrors.workspaceActionUnknown();
     }
     return new WorkspaceAction(raw);
   }

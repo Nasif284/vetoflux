@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { DomainError, ErrorRules } from "@vetoflux/errors";
 import { openEmailPayload } from "../../../../../shared/infrastructure/email/email-payload-codec.ts";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
@@ -152,7 +152,7 @@ function isLinkOffOrigin(error: unknown): boolean {
   return (
     error instanceof DomainError &&
     (error.details ?? []).some(
-      (detail) => detail.field === "link" && detail.rule === "dashboard_origin",
+      (detail) => detail.field === "link" && detail.rule === ErrorRules.DASHBOARD_ORIGIN,
     )
   );
 }

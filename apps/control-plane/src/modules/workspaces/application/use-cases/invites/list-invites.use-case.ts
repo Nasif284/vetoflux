@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
@@ -9,6 +8,7 @@ import type {
   ListInvitesInput,
   ListInvitesResult,
 } from "../../ports/use-cases/invites/list-invites.use-case.port.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 // Spec Q24.
 const DEFAULT_LIMIT = 50;
@@ -17,9 +17,7 @@ const MAX_LIMIT = 100;
 function checkedLimit(raw: number | undefined): number {
   const limit = raw ?? DEFAULT_LIMIT;
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-    throw new DomainError("VF_VALIDATION_FAILED", "Limit must be a whole number from 1 to 100.", {
-      details: [{ field: "limit", rule: "range" }],
-    });
+    throw WorkspacesErrors.limitOutOfRange();
   }
   return limit;
 }
@@ -32,9 +30,7 @@ function checkedCursor(raw: string | undefined): InviteId | null {
     return InviteId.create(raw);
   } catch {
     // Reported against the cursor, not an invite id, because that is what the caller sent.
-    throw new DomainError("VF_VALIDATION_FAILED", "Cursor is not valid.", {
-      details: [{ field: "cursor", rule: "cursor" }],
-    });
+    throw WorkspacesErrors.cursorInvalid();
   }
 }
 

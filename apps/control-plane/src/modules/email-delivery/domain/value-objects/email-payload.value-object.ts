@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { EmailDeliveryErrors } from "../errors/email-delivery.errors.ts";
 import type { EmailTemplate } from "./email-template.value-object.ts";
 
 const REDACTED = "[redacted]";
@@ -21,10 +21,6 @@ interface EmailPayloadState {
   linkExpiresAt: Date;
   workspaceName: string | null;
   inviterName: string | null;
-}
-
-function invalid(field: string, rule: string, message: string): DomainError {
-  return new DomainError("VF_VALIDATION_FAILED", message, { details: [{ field, rule }] });
 }
 
 function originOf(raw: string): string | null {
@@ -51,18 +47,18 @@ export class EmailPayload {
       linkOrigin === "null" ||
       linkOrigin !== originOf(input.dashboardOrigin)
     ) {
-      throw invalid("link", "dashboard_origin", "Email link is not on the dashboard origin.");
+      throw EmailDeliveryErrors.linkNotOnDashboardOrigin();
     }
     if (Number.isNaN(input.linkExpiresAt.getTime())) {
-      throw invalid("link_expires_at", "date", "Email link expiry is not a valid date.");
+      throw EmailDeliveryErrors.linkExpiryInvalid();
     }
 
     const isInvite = input.template.value === "invite";
     if (isInvite && (!input.workspaceName || !input.inviterName)) {
-      throw invalid("names", "required", "An invite email needs the workspace and inviter names.");
+      throw EmailDeliveryErrors.inviteNamesRequired();
     }
     if (!isInvite && (input.workspaceName !== undefined || input.inviterName !== undefined)) {
-      throw invalid("names", "not_allowed", "Only an invite email carries names.");
+      throw EmailDeliveryErrors.namesNotAllowed();
     }
 
     return new EmailPayload({

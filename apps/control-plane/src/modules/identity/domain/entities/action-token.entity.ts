@@ -1,7 +1,7 @@
-import { DomainError } from "@vetoflux/errors";
 import type { ActionTokenPurpose } from "../value-objects/action-token-purpose.value-object.ts";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 export const ACTION_TOKEN_LIFETIME_MINUTES = {
   password_reset: 30,
@@ -109,7 +109,7 @@ export class ActionToken {
       purpose.equals(this.#state.purpose);
     if (!isUsable) {
       // Security: one message for every reason, so a caller cannot learn which rule failed.
-      throw new DomainError("VF_TOKEN_INVALID", "The link is invalid or has expired.");
+      throw IdentityErrors.linkInvalid();
     }
     this.#state.usedAt = copyDate(now);
   }

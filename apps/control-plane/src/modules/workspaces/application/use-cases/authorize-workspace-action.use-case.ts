@@ -10,6 +10,7 @@ import type {
   AuthorizeWorkspaceAction,
   AuthorizeWorkspaceActionInput,
 } from "../ports/use-cases/authorize-workspace-action.use-case.port.ts";
+import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
 
 export class AuthorizeWorkspaceActionUseCase implements AuthorizeWorkspaceAction {
   readonly #transaction: WorkspacesTransaction;
@@ -48,5 +49,5 @@ export class AuthorizeWorkspaceActionUseCase implements AuthorizeWorkspaceAction
 }
 
 function forbidden(): DomainError {
-  return new DomainError("VF_FORBIDDEN", "Not allowed in this workspace.");
+  return WorkspacesErrors.notAllowed();
 }

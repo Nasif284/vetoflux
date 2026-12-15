@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 export const ROLES = ["owner", "admin", "approver", "viewer"] as const;
 
@@ -18,9 +18,7 @@ export class Role {
 
   static create(raw: string): Role {
     if (!isRoleName(raw)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Unknown role.", {
-        details: [{ field: "role", rule: "one_of" }],
-      });
+      throw WorkspacesErrors.roleUnknown();
     }
     return new Role(raw);
   }

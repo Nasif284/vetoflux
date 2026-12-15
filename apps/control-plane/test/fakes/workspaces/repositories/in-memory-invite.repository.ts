@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type {
   InviteRepository,
@@ -10,6 +9,7 @@ import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/valu
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
+import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 
 export class InMemoryInviteRepository implements InviteRepository {
   readonly #store: InMemoryWorkspacesStore;
@@ -29,9 +29,7 @@ export class InMemoryInviteRepository implements InviteRepository {
       return Promise.reject(this.#failure);
     }
     if (this.#findOpen(invite.workspaceId, invite.email) !== null) {
-      return Promise.reject(
-        new DomainError("VF_CONFLICT", "An open invite for this email already exists."),
-      );
+      return Promise.reject(WorkspacesErrors.openInviteConflict());
     }
     this.#store.invites.set(invite.id.value, invite);
     return Promise.resolve();
@@ -49,7 +47,9 @@ export class InMemoryInviteRepository implements InviteRepository {
       return Promise.reject(this.#failure);
     }
     const invite = this.#store.invites.get(inviteId.value);
-    return Promise.resolve(invite !== undefined && invite.workspaceId.equals(workspaceId) ? invite : null);
+    return Promise.resolve(
+      invite !== undefined && invite.workspaceId.equals(workspaceId) ? invite : null,
+    );
   }
 
   // Returns a copy like a database row, so a rollback undoes the accept.
@@ -60,7 +60,10 @@ export class InMemoryInviteRepository implements InviteRepository {
     const wanted = tokenHash.toBytes();
     for (const invite of this.#store.invites.values()) {
       const stored = invite.tokenHash.toBytes();
-      if (stored.length === wanted.length && stored.every((byte, index) => byte === wanted[index])) {
+      if (
+        stored.length === wanted.length &&
+        stored.every((byte, index) => byte === wanted[index])
+      ) {
         return Promise.resolve(copyOf(invite));
       }
     }
@@ -122,7 +125,11 @@ export class InMemoryInviteRepository implements InviteRepository {
 
   #findOpen(workspaceId: WorkspaceId, email: EmailAddress): Invite | null {
     for (const invite of this.#store.invites.values()) {
-      if (invite.workspaceId.equals(workspaceId) && invite.email.equals(email) && !invite.isAccepted()) {
+      if (
+        invite.workspaceId.equals(workspaceId) &&
+        invite.email.equals(email) &&
+        !invite.isAccepted()
+      ) {
         return invite;
       }
     }

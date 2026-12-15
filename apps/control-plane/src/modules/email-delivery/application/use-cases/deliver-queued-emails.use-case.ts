@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import type {
   OutboundEmail,
   TransientFailureCategory,
@@ -19,13 +19,14 @@ import type {
   DeliverQueuedEmailsInput,
   DeliverQueuedEmailsResult,
 } from "../ports/use-cases/deliver-queued-emails.use-case.port.ts";
+import { EmailDeliveryErrors } from "../../domain/errors/email-delivery.errors.ts";
 
 type Outcome = "sent" | "retried" | "failed";
 
 function transientCategoryOf(error: unknown): TransientFailureCategory {
   const isTimeout =
     error instanceof DomainError &&
-    error.code === "VF_DEPENDENCY_UNAVAILABLE" &&
+    error.code === ErrorCodes.DEPENDENCY_UNAVAILABLE &&
     (error.details ?? []).some((detail) => detail.rule === EMAIL_SEND_TIMEOUT_RULE);
   return isTimeout ? "timeout" : "provider_unavailable";
 }
@@ -53,13 +54,7 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
 
   async execute(input: DeliverQueuedEmailsInput): Promise<DeliverQueuedEmailsResult> {
     if (!Number.isInteger(input.max) || input.max < 1) {
-      throw new DomainError(
-        "VF_VALIDATION_FAILED",
-        "Batch size must be a whole number of at least 1.",
-        {
-          details: [{ field: "max", rule: "range" }],
-        },
-      );
+      throw EmailDeliveryErrors.batchSizeInvalid();
     }
 
     const result: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
