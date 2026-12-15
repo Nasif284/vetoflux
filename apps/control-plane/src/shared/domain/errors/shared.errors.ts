@@ -8,7 +8,6 @@ import {
 
 type CauseOption = Pick<DomainErrorOptions, "cause">;
 
-/** Errors thrown by `src/shared`: shared value objects, guards, pipes and decorators. */
 export const SharedErrors = {
   userIdInvalid: () =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "User ID is not a valid UUID.", {

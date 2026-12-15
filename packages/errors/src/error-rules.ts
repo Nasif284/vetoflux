@@ -1,7 +1,4 @@
-/**
- * Rule names our own code puts in `ErrorDetail.rule`; clients read them, so spelling is fixed.
- * Request validation also passes class-validator's own names (`isEmail`), which are not here.
- */
+/** Rule names our code puts in ErrorDetail.rule; request validation adds class-validator names. */
 export const ErrorRules = Object.freeze({
   ARGON2ID: "argon2id",
   CURSOR: "cursor",

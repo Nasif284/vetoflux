@@ -1,6 +1,5 @@
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
 
-/** Every error the retention module throws. */
 export const RetentionErrors = {
   batchSizeInvalid: () =>
     new DomainError(

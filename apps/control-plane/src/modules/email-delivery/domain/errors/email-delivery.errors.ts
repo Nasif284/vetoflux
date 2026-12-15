@@ -4,7 +4,6 @@ function invalid(message: string, field: string, rule: ErrorRule): DomainError {
   return new DomainError(ErrorCodes.VALIDATION_FAILED, message, { details: [{ field, rule }] });
 }
 
-/** Every error the email-delivery module throws. */
 export const EmailDeliveryErrors = {
   batchSizeInvalid: () =>
     invalid("Batch size must be a whole number of at least 1.", "max", ErrorRules.RANGE),

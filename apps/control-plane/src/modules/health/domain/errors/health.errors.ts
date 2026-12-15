@@ -1,6 +1,5 @@
 import { DomainError, ErrorCodes, ErrorRules } from "@vetoflux/errors";
 
-/** Every error the health module throws. */
 export const HealthErrors = {
   draining: () => new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "Not ready"),
 

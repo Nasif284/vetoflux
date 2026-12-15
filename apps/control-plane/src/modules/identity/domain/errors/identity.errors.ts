@@ -1,6 +1,5 @@
 import { DomainError, ErrorCodes, ErrorRules } from "@vetoflux/errors";
 
-/** Every error the identity module throws. */
 export const IdentityErrors = {
   signInAgain: () => new DomainError(ErrorCodes.UNAUTHENTICATED, "Please sign in again."),
 

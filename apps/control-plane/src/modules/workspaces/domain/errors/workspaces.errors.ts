@@ -4,7 +4,6 @@ function invalid(message: string, field: string, rule: ErrorRule): DomainError {
   return new DomainError(ErrorCodes.VALIDATION_FAILED, message, { details: [{ field, rule }] });
 }
 
-/** Every error the workspaces module throws. */
 export const WorkspacesErrors = {
   limitOutOfRange: () =>
     invalid("Limit must be a whole number from 1 to 100.", "limit", ErrorRules.RANGE),
