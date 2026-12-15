@@ -87,6 +87,11 @@ function documentedRoutes(app: NestFastifyApplication): string[] {
     .sort();
 }
 
+// Header names ignore case in HTTP; path and query names do not.
+function nameAsCompared(name: string, place: string): string {
+  return place === "header" ? name.toLowerCase() : name;
+}
+
 describe("OpenAPI document", () => {
   let app: NestFastifyApplication;
 
@@ -131,7 +136,7 @@ describe("OpenAPI document", () => {
       const namesIn = (place: string): string[] =>
         (operation.parameters ?? [])
           .filter((parameter) => "in" in parameter && parameter.in === place)
-          .map((parameter) => ("name" in parameter ? parameter.name.toLowerCase() : ""))
+          .map((parameter) => ("name" in parameter ? nameAsCompared(parameter.name, place) : ""))
           .sort();
       const pathNames = [...contract.path.matchAll(/:(\w+)/g)].map((match) => match[1]).sort();
 
