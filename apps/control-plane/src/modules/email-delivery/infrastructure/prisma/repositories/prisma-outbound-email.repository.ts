@@ -20,7 +20,6 @@ import { EmailFailureCategories } from "../../../domain/enums/email-failure-cate
 
 const PAYLOAD_KEY_BYTES = 32;
 
-// Link key per template, as the API writes it; password_reset has no writer yet.
 const LINK_KEYS: Readonly<Record<EmailTemplateName, string | null>> = {
   invite: "invite_url",
   signup_continue: "signup_url",
@@ -29,13 +28,10 @@ const LINK_KEYS: Readonly<Record<EmailTemplateName, string | null>> = {
 };
 
 export interface OutboundEmailSettings {
-  /** AES-256-GCM key for `payload_enc`, the same key the API seals with (32 bytes). */
   payloadKey: Uint8Array;
-  /** The dashboard's origin; a payload link on any other origin is unreadable. */
   dashboardOrigin: string;
 }
 
-/** Claims and updates email_outbox rows in the caller's transaction, as the worker's login. */
 export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
   readonly #tx: TransactionClient;
   readonly #settings: OutboundEmailSettings;
@@ -49,7 +45,6 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
   }
 
   async claimNextDue(now: Date): Promise<ClaimedEmail | InvalidEmailRow | null> {
-    // Security: FOR UPDATE SKIP LOCKED, so two workers never claim (and send) the same email.
     const rows = await this.#tx.$queryRaw<OutboundEmailRow[]>`
       SELECT id::text AS "id", template, to_email::text AS "toEmail", status, attempts,
              next_attempt_at AS "nextAttemptAt", last_error AS "lastError",
@@ -68,7 +63,6 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
     try {
       email = OutboundEmailMapper.toDomain(row);
     } catch {
-      // The row breaks a domain rule. Report only its id; the worker marks it failed.
       return { kind: "invalid_row", id: row.id };
     }
     return {
@@ -79,7 +73,6 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
   }
 
   async markRowInvalid(id: string): Promise<void> {
-    // Only a row still queued may change, as in save(). attempts stays as it is: nothing was sent.
     const { count } = await this.#tx.emailOutbox.updateMany({
       where: { id, status: OutboundEmailStatuses.QUEUED },
       data: {
@@ -95,7 +88,6 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
 
   async save(email: OutboundEmail): Promise<void> {
     const isQueued = email.status === OutboundEmailStatuses.QUEUED;
-    // Only a row still queued may change (the entity's rule, checked again in the database).
     const { count } = await this.#tx.emailOutbox.updateMany({
       where: { id: email.id, status: OutboundEmailStatuses.QUEUED },
       data: {
@@ -105,7 +97,6 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
         providerMessageId: email.providerMessageId,
         sentAt: email.sentAt,
         nextAttemptAt: email.nextAttemptAt,
-        // Security: a sent or failed row no longer holds the link (spec Q19).
         ...(isQueued ? {} : { payloadEnc: null }),
       },
     });

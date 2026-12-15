@@ -4,7 +4,6 @@ import {
   type EmailTemplateName,
 } from "../../../../shared/domain/enums/email-template.enum.ts";
 
-// An array lookup, not `raw in someObject`, so names like "__proto__" are never accepted.
 function isEmailTemplateName(raw: string): raw is EmailTemplateName {
   return (EMAIL_TEMPLATE_VALUES as readonly string[]).includes(raw);
 }

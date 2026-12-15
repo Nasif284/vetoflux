@@ -64,7 +64,6 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
 
     const result: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
     for (let handled = 0; handled < input.max; handled += 1) {
-      // One transaction per email, so the row lock is held only while that one email is sent.
       const outcome = await this.#transaction.run(async (repositories) => {
         const now = this.#clock.now();
         const claimed = await repositories.outboundEmails.claimNextDue(now);
@@ -72,7 +71,6 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
           return null;
         }
         if (claimed.kind === "invalid_row") {
-          // Marked failed, not thrown: a rollback would re-claim this row first on every poll.
           await repositories.outboundEmails.markRowInvalid(claimed.id);
           return { outcome: "failed" as const, linkOffOrigin: false };
         }
@@ -101,7 +99,6 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
       email.recordPermanentFailure(PermanentFailureCategories.PAYLOAD_UNREADABLE);
       return "failed";
     }
-    // Kept with backoff: likely a worker DASHBOARD_ORIGIN mismatch; the retry limit still ends it.
     if (payload === "link_off_origin") {
       email.recordTransientFailure(
         TransientFailureCategories.LINK_OFF_ORIGIN,
@@ -110,7 +107,6 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
       );
       return email.status === OutboundEmailStatuses.QUEUED ? "retried" : "failed";
     }
-    // Security: a dead link is never sent, so a late retry cannot mail a link that no longer works.
     if (payload.isLinkExpiredAt(now)) {
       email.recordPermanentFailure(PermanentFailureCategories.LINK_EXPIRED);
       return "failed";
@@ -126,7 +122,6 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
         text: composed.text,
       });
     } catch (error) {
-      // Every send error is an attempt, so retries stay bounded. Security: store a code, no text.
       email.recordTransientFailure(transientCategoryOf(error), now, this.#retryPolicy);
       return email.status === OutboundEmailStatuses.QUEUED ? "retried" : "failed";
     }

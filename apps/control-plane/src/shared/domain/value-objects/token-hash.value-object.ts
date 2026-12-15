@@ -13,7 +13,6 @@ export class TokenHash {
     if (bytes.length !== SHA256_LENGTH) {
       throw SharedErrors.tokenHashWrongLength();
     }
-    // Copied in and out, so no caller can change the stored hash.
     return new TokenHash(bytes.slice());
   }
 

@@ -10,7 +10,6 @@ import {
   type EmailFailureCategory,
 } from "../../../domain/enums/email-failure-category.enum.ts";
 
-/** One `email_outbox` row as the claim query selects it. */
 export interface OutboundEmailRow {
   id: string;
   template: string;
@@ -53,7 +52,6 @@ export const OutboundEmailMapper = {
         sentAt: row.sentAt,
       });
     } catch (error) {
-      // A stored row that breaks a domain rule is a server fault, so a plain Error, not bad input.
       throw new Error("A stored outbound email row is not valid.", { cause: error });
     }
   },

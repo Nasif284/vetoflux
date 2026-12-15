@@ -8,11 +8,8 @@ export interface CreateEmailPayloadInput {
   template: EmailTemplate;
   link: string;
   linkExpiresAt: Date;
-  /** The dashboard's origin, such as `https://app.vetoflux.com`; the link must be on it. */
   dashboardOrigin: string;
-  /** Required for `invite`, refused for every other template. */
   workspaceName?: string;
-  /** Required for `invite`, refused for every other template. */
   inviterName?: string;
 }
 
@@ -33,7 +30,6 @@ function originOf(raw: string): string | null {
 }
 
 export class EmailPayload {
-  // A private # field, so util.inspect and object spreading cannot see the link or the names.
   readonly #state: EmailPayloadState;
 
   private constructor(state: EmailPayloadState) {
@@ -41,7 +37,6 @@ export class EmailPayload {
   }
 
   static create(input: CreateEmailPayloadInput): EmailPayload {
-    // Security: compare parsed origins, never by prefix ("https://a.com.evil.test" is not a.com).
     const linkOrigin = originOf(input.link);
     if (
       linkOrigin === null ||
@@ -87,17 +82,14 @@ export class EmailPayload {
     return this.#state.inviterName;
   }
 
-  // A method, not a getter, so reading the link (it may hold a one-time token) is deliberate.
   revealLink(): string {
     return this.#state.link;
   }
 
-  // At the exact expiry moment the link is already dead, so it is not sent.
   isLinkExpiredAt(now: Date): boolean {
     return now.getTime() >= this.#state.linkExpiresAt.getTime();
   }
 
-  // Security: a log line, template string or JSON.stringify shows only "[redacted]".
   toString(): string {
     return REDACTED;
   }

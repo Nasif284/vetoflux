@@ -11,7 +11,6 @@ export const SMTP_SEND_TIMEOUT_MS = 10_000;
 export interface SmtpSettings {
   host: string;
   port: number;
-  /** true: STARTTLS is required and the certificate verified; false only for local Mailpit. */
   requireTls: boolean;
   auth: { user: string; pass: string } | null;
   from: { name: string; address: string };
@@ -21,22 +20,19 @@ type SmtpTransporter = ReturnType<typeof nodemailer.createTransport>;
 
 class SendTimedOut extends Error {}
 
-// Security: fixed message and no `cause`; the provider's reply can quote the address.
-// nodemailer sets `permanent` only on an SMTP reply: true for 5xx (except 503).
+
 function isPermanentRejection(error: unknown): boolean {
   return (
     typeof error === "object" && error !== null && "permanent" in error && error.permanent === true
   );
 }
 
-// nodemailer reports each of its own timeouts (connection, greeting, socket) with this code.
 function isNodemailerTimeout(error: unknown): boolean {
   return (
     typeof error === "object" && error !== null && "code" in error && error.code === "ETIMEDOUT"
   );
 }
 
-/** Sorts a failed send; nodemailer's timeouts and our 10 s deadline both count as a timeout. */
 export function classifySendError(error: unknown): "timeout" | "rejected" | "unavailable" {
   if (error instanceof SendTimedOut || isNodemailerTimeout(error)) {
     return "timeout";
@@ -63,7 +59,6 @@ export class SmtpEmailSender implements EmailSender {
       host: settings.host,
       port: settings.port,
       secure: false,
-      // Security: requireTls with a valid certificate, so a one-time link is never sent in clear.
       requireTLS: settings.requireTls,
       ignoreTLS: !settings.requireTls,
       tls: { rejectUnauthorized: true },
@@ -71,9 +66,7 @@ export class SmtpEmailSender implements EmailSender {
       connectionTimeout: SMTP_SEND_TIMEOUT_MS,
       greetingTimeout: SMTP_SEND_TIMEOUT_MS,
       socketTimeout: SMTP_SEND_TIMEOUT_MS,
-      // Security: nodemailer's own logger would print addresses and replies.
       logger: false,
-      // Security: a message field can never make nodemailer read a local file or fetch a URL.
       disableFileAccess: true,
       disableUrlAccess: true,
     });
@@ -108,7 +101,6 @@ export class SmtpEmailSender implements EmailSender {
     this.#transporter.close();
   }
 
-  // One deadline for the whole send; nodemailer's own timeouts cover each step only.
   async #withDeadline<T>(work: Promise<T>): Promise<T> {
     let timer: NodeJS.Timeout | undefined;
     const deadline = new Promise<never>((_resolve, reject) => {

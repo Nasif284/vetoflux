@@ -41,7 +41,6 @@ export class OutboundEmail {
     this.#state = state;
   }
 
-  // No factory that creates a row: the API queues emails, the worker only loads and updates them.
   static restore(input: RestoreOutboundEmailInput): OutboundEmail {
     return new OutboundEmail({
       ...input,
@@ -117,7 +116,6 @@ export class OutboundEmail {
     this.#state.lastError = category;
   }
 
-  // Security: only a queued row may change, so an email is never sent twice or reopened.
   #assertQueued(): void {
     if (this.#state.status !== OutboundEmailStatuses.QUEUED) {
       throw EmailDeliveryErrors.notQueued();
