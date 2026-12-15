@@ -22,5 +22,5 @@ export class CreateWorkspaceRequest {
   @IsOptional()
   @IsString()
   @MaxLength(64)
-  time_zone?: string;
+  timeZone?: string;
 }

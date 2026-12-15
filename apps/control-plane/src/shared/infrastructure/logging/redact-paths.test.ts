@@ -53,6 +53,19 @@ describe("S4_REDACT_PATHS", () => {
     }
   });
 
+  it("redacts the camelCase names the API uses for the same values", () => {
+    const keys = ["accessToken", "refreshToken", "idToken", "codeVerifier", "passwordHash"];
+    const values = Object.fromEntries(keys.map((key) => [key, `secret-${key}`]));
+
+    const line = logOnce({ ...values, data: { ...values } });
+
+    const data = asRecord(line["data"]);
+    for (const key of keys) {
+      expect(line[key]).toBe("[redacted]");
+      expect(data[key]).toBe("[redacted]");
+    }
+  });
+
   it("Set-Cookie headers are redacted on req and res", () => {
     const line = logOnce({
       req: { headers: { "set-cookie": "sid=abc" } },

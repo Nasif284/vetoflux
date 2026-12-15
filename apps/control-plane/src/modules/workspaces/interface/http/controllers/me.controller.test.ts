@@ -232,7 +232,7 @@ describe("GET /me", () => {
       user: {
         id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
         email: "ada@example.com",
-        display_name: "Ada Lovelace",
+        displayName: "Ada Lovelace",
       },
       workspaces: [],
     });
@@ -291,7 +291,7 @@ describe("GET /me", () => {
 
     expect(Object.keys(dataOf(response)).sort()).toEqual(["user", "workspaces"]);
     expect(Object.keys(asRecord(dataOf(response)["user"])).sort()).toEqual([
-      "display_name",
+      "displayName",
       "email",
       "id",
     ]);

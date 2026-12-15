@@ -172,7 +172,7 @@ describe("email worker e2e", () => {
     const completed = await world.app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/complete",
-      payload: { token: tokenOf(link), password: PASSWORD, display_name: "Test User" },
+      payload: { token: tokenOf(link), password: PASSWORD, displayName: "Test User" },
     });
     expect(completed.statusCode).toBe(201);
   });
@@ -187,14 +187,14 @@ describe("email worker e2e", () => {
     const completed = await world.app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/complete",
-      payload: { token: signUpToken, password: PASSWORD, display_name: "Test User" },
+      payload: { token: signUpToken, password: PASSWORD, displayName: "Test User" },
     });
     expect(completed.statusCode).toBe(201);
-    const session = dataOf<{ user: { id: string }; access_token: string }>(completed);
+    const session = dataOf<{ user: { id: string }; accessToken: string }>(completed);
     const invitee = {
       email: inviteeEmail,
       publicId: session.user.id,
-      accessToken: session.access_token,
+      accessToken: session.accessToken,
     };
     const workspace = await world.createWorkspace(owner);
     await world.invite(owner, workspace, inviteeEmail, "viewer");
@@ -220,7 +220,7 @@ describe("email worker e2e", () => {
       "#token=",
       inviteeEmail,
       owner.email,
-      session.access_token,
+      session.accessToken,
       PASSWORD,
       ...completed.cookies.map((cookie) => cookie.value),
     ];

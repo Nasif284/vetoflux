@@ -44,7 +44,7 @@ export const AUTH_HTTP_OPTIONS = Symbol("AuthHttpOptions");
 export interface AuthHttpOptions {
   // `DASHBOARD_ORIGIN`; refresh and logout accept only requests from exactly this origin.
   dashboardOrigin: string;
-  // For `expires_in`, measured against the same clock that set the token's expiry.
+  // For `expiresIn`, measured against the same clock that set the token's expiry.
   clock: Clock;
 }
 
@@ -106,7 +106,7 @@ export class AuthController {
     const { user, session } = await this.#completeSignUp.execute({
       token: body.token,
       password: body.password,
-      displayName: body.display_name,
+      displayName: body.displayName,
       ...clientOf(request),
     });
     setRefreshCookie(reply, session.refreshToken.value);

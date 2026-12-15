@@ -87,10 +87,10 @@ export class InvitesController {
     return toCreatedInviteResponse(result);
   }
 
-  @Delete(":invite_id")
+  @Delete(":inviteId")
   @Endpoint(InvitesEndpoints.cancel)
   async cancel(
-    @Param("invite_id") rawInviteId: string,
+    @Param("inviteId") rawInviteId: string,
     @CurrentWorkspaceContext() context: WorkspaceContext,
     @Req() request: ClientRequest,
   ): Promise<void> {

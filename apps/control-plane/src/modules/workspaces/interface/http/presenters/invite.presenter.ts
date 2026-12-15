@@ -17,10 +17,10 @@ export function toInviteResponse(invite: ListedInvite): InviteResponse {
     id: toPublicInviteId(invite.id.value),
     email: invite.email.value,
     role: invite.role.value,
-    expires_at: invite.expiresAt.toISOString(),
+    expiresAt: invite.expiresAt.toISOString(),
     expired: invite.expired,
-    created_at: invite.createdAt.toISOString(),
-    created_by: toPublicUserId(invite.createdBy.value),
+    createdAt: invite.createdAt.toISOString(),
+    createdBy: toPublicUserId(invite.createdBy.value),
   };
 }
 
@@ -30,10 +30,10 @@ export function toCreatedInviteResponse(result: CreateInviteResult): InviteRespo
     id: toPublicInviteId(result.id),
     email: result.email,
     role: result.role,
-    expires_at: result.expiresAt,
+    expiresAt: result.expiresAt,
     expired: false,
-    created_at: result.createdAt,
-    created_by: toPublicUserId(result.createdBy),
+    createdAt: result.createdAt,
+    createdBy: toPublicUserId(result.createdBy),
   };
 }
 
@@ -51,7 +51,7 @@ export function toInvitePage(result: ListInvitesResult): Page<InviteResponse> {
 
 export function toAcceptInviteResponse(result: AcceptInviteResult): AcceptInviteResponse {
   return {
-    workspace_id: toPublicWorkspaceId(result.workspaceId),
+    workspaceId: toPublicWorkspaceId(result.workspaceId),
     role: result.role,
   };
 }

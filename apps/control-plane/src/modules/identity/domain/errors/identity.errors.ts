@@ -71,17 +71,17 @@ export const IdentityErrors = {
 
   passwordHashNotArgon2id: () =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Password hash is not an Argon2id hash.", {
-      details: [{ field: "password_hash", rule: ErrorRules.ARGON2ID }],
+      details: [{ field: "passwordHash", rule: ErrorRules.ARGON2ID }],
     }),
 
   displayNameInvalid: () =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Display name is not valid.", {
-      details: [{ field: "display_name", rule: ErrorRules.DISPLAY_NAME }],
+      details: [{ field: "displayName", rule: ErrorRules.DISPLAY_NAME }],
     }),
 
   returnPathInvalid: () =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Return path is not a dashboard path.", {
-      details: [{ field: "return_to", rule: ErrorRules.RETURN_PATH }],
+      details: [{ field: "returnTo", rule: ErrorRules.RETURN_PATH }],
     }),
 
   actionTokenPurposeUnknown: () =>
@@ -91,6 +91,6 @@ export const IdentityErrors = {
 
   providerUserIdInvalid: () =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Provider user ID is not valid.", {
-      details: [{ field: "provider_user_id", rule: ErrorRules.PRINTABLE_ASCII_1_255 }],
+      details: [{ field: "providerUserId", rule: ErrorRules.PRINTABLE_ASCII_1_255 }],
     }),
 };

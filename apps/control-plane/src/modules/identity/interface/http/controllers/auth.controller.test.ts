@@ -41,7 +41,7 @@ const PASSWORD = "correct horse battery";
 const START_BODY = { email: "ada@example.com" };
 const COMPLETE_BODY = {
   password: PASSWORD,
-  display_name: "Ada Lovelace",
+  displayName: "Ada Lovelace",
 };
 const VERIFIED_AT_ISO = "2026-12-08T10:00:00.000Z";
 const FOURTEEN_DAYS_IN_SECONDS = 1_209_600;
@@ -296,15 +296,15 @@ function expectSessionBody(
   body: Record<string, unknown>,
   user: { id: string; emailVerifiedAt: string },
 ): void {
-  expect(Object.keys(body).sort()).toEqual(["access_token", "expires_in", "token_type", "user"]);
-  expect(body["token_type"]).toBe("Bearer");
-  expect(body["expires_in"]).toBe(900);
-  expect(typeof body["access_token"]).toBe("string");
+  expect(Object.keys(body).sort()).toEqual(["accessToken", "expiresIn", "tokenType", "user"]);
+  expect(body["tokenType"]).toBe("Bearer");
+  expect(body["expiresIn"]).toBe(900);
+  expect(typeof body["accessToken"]).toBe("string");
   expect(asRecord(body["user"])).toEqual({
     id: user.id,
     email: "ada@example.com",
-    display_name: "Ada Lovelace",
-    email_verified_at: user.emailVerifiedAt,
+    displayName: "Ada Lovelace",
+    emailVerifiedAt: user.emailVerifiedAt,
   });
 }
 
@@ -560,7 +560,7 @@ describe("AuthController signup/complete", () => {
 
     const noToken = await post("/auth/signup/complete", { payload: COMPLETE_BODY });
     const noPassword = await post("/auth/signup/complete", {
-      payload: { token, display_name: "Ada Lovelace" },
+      payload: { token, displayName: "Ada Lovelace" },
     });
     const noName = await post("/auth/signup/complete", { payload: { token, password: PASSWORD } });
 
@@ -574,7 +574,7 @@ describe("AuthController signup/complete", () => {
   it.each([
     ["token", 44],
     ["password", 129],
-    ["display_name", 101],
+    ["displayName", 101],
   ])(
     "refuses a %s of %i characters with 400 VF_VALIDATION_FAILED, without echoing it or calling the use case",
     async (field, length) => {
@@ -645,7 +645,7 @@ describe("AuthController login", () => {
     expect(refreshCookieOf(response)?.attributes.get("path")).toBe(REFRESH_COOKIE_PATH);
   });
 
-  it("gives email_verified_at as an ISO string for a verified user", async () => {
+  it("gives emailVerifiedAt as an ISO string for a verified user", async () => {
     const { post, addPasswordUser } = await setup();
     addPasswordUser();
 
@@ -653,9 +653,7 @@ describe("AuthController login", () => {
       payload: { email: "ada@example.com", password: PASSWORD },
     });
 
-    expect(asRecord(dataOf(response)["user"])["email_verified_at"]).toBe(
-      "2026-12-08T10:00:00.000Z",
-    );
+    expect(asRecord(dataOf(response)["user"])["emailVerifiedAt"]).toBe("2026-12-08T10:00:00.000Z");
   });
 
   it("stores the client's ip and user-agent on the new refresh token row", async () => {
@@ -724,16 +722,14 @@ describe("AuthController refresh", () => {
     expect(response.body).not.toContain(newCookie?.value ?? "");
   });
 
-  it("gives email_verified_at as an ISO string for the signed-up user", async () => {
+  it("gives emailVerifiedAt as an ISO string for the signed-up user", async () => {
     const { post, signUpThroughRoute } = await setup();
     const oldToken = await signUpThroughRoute();
 
     const response = await post("/auth/refresh", { cookie: oldToken });
 
     expect(response.statusCode).toBe(200);
-    expect(asRecord(dataOf(response)["user"])["email_verified_at"]).toBe(
-      "2026-12-08T10:00:00.000Z",
-    );
+    expect(asRecord(dataOf(response)["user"])["emailVerifiedAt"]).toBe("2026-12-08T10:00:00.000Z");
   });
 
   it("stores the client's ip and user-agent on the rotated token", async () => {

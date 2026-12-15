@@ -6,6 +6,12 @@ const S4_SENSITIVE_KEYS = [
   "code",
   "code_verifier",
   "password_hash",
+  // Security: the API's own bodies name the same values in camelCase.
+  "accessToken",
+  "refreshToken",
+  "idToken",
+  "codeVerifier",
+  "passwordHash",
 ] as const;
 
 export const S4_REDACT_PATHS: readonly string[] = Object.freeze([

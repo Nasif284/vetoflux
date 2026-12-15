@@ -21,8 +21,8 @@ const EXPIRES = new Date("2026-12-15T10:00:00Z");
 const INVITE_UUID = "0193a5e3-7b1c-7d2e-8f3a-4b5c6d7e8f01";
 const USER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const WORKSPACE_UUID = "0193a5e0-7b1c-7d2e-8f3a-000000000001";
-const RESPONSE_KEYS = ["created_at", "created_by", "email", "expired", "expires_at", "id", "role"];
-const SECRET_KEYS = ["token", "token_hash", "link", "url"];
+const RESPONSE_KEYS = ["createdAt", "createdBy", "email", "expired", "expiresAt", "id", "role"];
+const SECRET_KEYS = ["token", "tokenHash", "link", "url"];
 
 function aListedInvite(overrides: Partial<ListedInvite> = {}): ListedInvite {
   return {
@@ -63,10 +63,10 @@ describe("toInviteResponse", () => {
       id: `inv_${INVITE_UUID}`,
       email: "new.person@example.com",
       role: "approver",
-      expires_at: "2026-12-15T10:00:00.000Z",
+      expiresAt: "2026-12-15T10:00:00.000Z",
       expired: false,
-      created_at: "2026-12-08T10:00:00.000Z",
-      created_by: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
+      createdAt: "2026-12-08T10:00:00.000Z",
+      createdBy: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
     });
   });
 
@@ -124,12 +124,12 @@ describe("toInvitePage", () => {
 });
 
 describe("toAcceptInviteResponse", () => {
-  it("gives exactly workspace_id and role", () => {
+  it("gives exactly workspaceId and role", () => {
     const result: AcceptInviteResult = { workspaceId: WORKSPACE_UUID, role: "viewer" };
 
     const response = toAcceptInviteResponse(result);
 
-    expect(Object.keys(response).sort()).toEqual(["role", "workspace_id"]);
-    expect(response).toEqual({ workspace_id: `ws_${WORKSPACE_UUID}`, role: "viewer" });
+    expect(Object.keys(response).sort()).toEqual(["role", "workspaceId"]);
+    expect(response).toEqual({ workspaceId: `ws_${WORKSPACE_UUID}`, role: "viewer" });
   });
 });

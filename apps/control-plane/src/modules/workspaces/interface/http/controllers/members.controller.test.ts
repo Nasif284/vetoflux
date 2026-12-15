@@ -308,18 +308,18 @@ describe("GET /workspaces/:ws/members", () => {
       `mem_${membershipUuid(2)}`,
     ]);
     expect(Object.keys(items[1] ?? {}).sort()).toEqual([
-      "display_name",
+      "displayName",
       "email",
       "id",
-      "joined_at",
+      "joinedAt",
       "role",
-      "user_id",
+      "userId",
       "version",
     ]);
     expect(items[1]).toMatchObject({
-      user_id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f88",
+      userId: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f88",
       email: "user-2@example.com",
-      display_name: "User 2",
+      displayName: "User 2",
       role: "viewer",
       version: 1,
     });
@@ -345,7 +345,7 @@ describe("GET /workspaces/:ws/members", () => {
   });
 });
 
-describe("PATCH /workspaces/:ws/members/:member_id", () => {
+describe("PATCH /workspaces/:ws/members/:memberId", () => {
   it("returns 401 without a bearer token", async () => {
     const { patch, roleOf, seedWorkspace } = await setup();
     seedWorkspace("owner", "viewer");
@@ -457,7 +457,7 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
 
   it.each([
     ["an unknown role", { role: "superuser", version: 1 }],
-    ["an unknown field (user_id)", { role: "admin", version: 1, user_id: MEMBER_USER_ID }],
+    ["an unknown field (userId)", { role: "admin", version: 1, userId: MEMBER_USER_ID }],
     ["a version given as a string", { role: "admin", version: "1" }],
     ["a version of 0", { role: "admin", version: 0 }],
     ["a fractional version", { role: "admin", version: 1.5 }],
@@ -488,19 +488,19 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
       Object.keys(body)
         .filter((key) => key !== "request_id")
         .sort(),
-    ).toEqual(["id", "joined_at", "role", "user_id", "version"]);
+    ).toEqual(["id", "joinedAt", "role", "userId", "version"]);
     expect(body).toMatchObject({
       id: `mem_${membershipUuid(2)}`,
-      user_id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f88",
+      userId: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f88",
       role: "admin",
       version: 2,
-      joined_at: "2026-12-08T10:00:00.000Z",
+      joinedAt: "2026-12-08T10:00:00.000Z",
     });
     expect(roleOf(2)).toBe("admin");
   });
 });
 
-describe("DELETE /workspaces/:ws/members/:member_id", () => {
+describe("DELETE /workspaces/:ws/members/:memberId", () => {
   it("returns 401 without a bearer token", async () => {
     const { del, store, seedWorkspace } = await setup();
     seedWorkspace("owner", "viewer");

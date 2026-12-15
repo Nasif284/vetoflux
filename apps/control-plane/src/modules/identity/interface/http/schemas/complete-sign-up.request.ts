@@ -30,5 +30,5 @@ export class CompleteSignUpRequest {
   @ApiProperty({ type: String, minLength: 1, maxLength: DISPLAY_NAME_MAX_LENGTH })
   @IsString()
   @MaxLength(100)
-  display_name!: string;
+  displayName!: string;
 }

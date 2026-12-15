@@ -37,12 +37,12 @@ export interface WorkspaceBody {
   id: string;
   slug: string;
   name: string;
-  my_role: string;
+  myRole: string;
 }
 
 export interface MemberBody {
   id: string;
-  user_id: string;
+  userId: string;
   email: string;
   role: string;
   version: number;
@@ -141,11 +141,11 @@ export class WorkspaceWorld {
     const completed = await this.#app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/complete",
-      payload: { token, password: PASSWORD, display_name: "Test User" },
+      payload: { token, password: PASSWORD, displayName: "Test User" },
     });
     expect(completed.statusCode).toBe(201);
-    const session = dataOf<{ user: { id: string }; access_token: string }>(completed);
-    return { email, publicId: session.user.id, accessToken: session.access_token };
+    const session = dataOf<{ user: { id: string }; accessToken: string }>(completed);
+    return { email, publicId: session.user.id, accessToken: session.accessToken };
   }
 
   request(
@@ -199,7 +199,7 @@ export class WorkspaceWorld {
   async memberOf(reader: TestUser, workspace: WorkspaceBody, user: TestUser): Promise<MemberBody> {
     const response = await this.request(reader, "GET", `/workspaces/${workspace.id}/members`);
     expect(response.statusCode).toBe(200);
-    const member = pageOf<MemberBody>(response).data.find((m) => m.user_id === user.publicId);
+    const member = pageOf<MemberBody>(response).data.find((m) => m.userId === user.publicId);
     if (member === undefined) {
       throw new Error("test setup: the user is not listed as a member");
     }

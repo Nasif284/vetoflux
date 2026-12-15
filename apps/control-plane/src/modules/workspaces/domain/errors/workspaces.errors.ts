@@ -104,7 +104,7 @@ export const WorkspacesErrors = {
       ErrorRules.PATTERN,
     ),
 
-  timeZoneUnknown: () => invalid("Unknown time zone.", "time_zone", ErrorRules.IANA_NAME),
+  timeZoneUnknown: () => invalid("Unknown time zone.", "timeZone", ErrorRules.IANA_NAME),
 
   roleUnknown: () => invalid("Unknown role.", "role", ErrorRules.ONE_OF),
 
@@ -114,10 +114,10 @@ export const WorkspacesErrors = {
   workspaceActionUnknown: () => invalid("Unknown workspace action.", "action", ErrorRules.ONE_OF),
 
   workspaceIdInvalid: () =>
-    invalid("Workspace ID is not a valid UUID.", "workspace_id", ErrorRules.UUID),
+    invalid("Workspace ID is not a valid UUID.", "workspaceId", ErrorRules.UUID),
 
   membershipIdInvalid: () =>
     invalid("Membership ID is not a valid UUID.", "membership_id", ErrorRules.UUID),
 
-  inviteIdInvalid: () => invalid("Invite ID is not a valid UUID.", "invite_id", ErrorRules.UUID),
+  inviteIdInvalid: () => invalid("Invite ID is not a valid UUID.", "inviteId", ErrorRules.UUID),
 };

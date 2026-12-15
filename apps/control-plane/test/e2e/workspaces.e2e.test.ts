@@ -167,7 +167,7 @@ describe("workspaces e2e", () => {
       const members = await world.request(viewer, "GET", `/workspaces/${workspace.id}/members`);
 
       expect(read.statusCode).toBe(200);
-      expect(dataOf<WorkspaceBody>(read).my_role).toBe("viewer");
+      expect(dataOf<WorkspaceBody>(read).myRole).toBe("viewer");
       expect(members.statusCode).toBe(200);
     });
   });
@@ -470,6 +470,6 @@ describe("workspaces e2e", () => {
     const [member] = pageOf<MemberBody>(response).data;
     expect(workspace.id).toMatch(/^ws_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
     expect(member?.id).toMatch(/^mem_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
-    expect(member?.user_id).toMatch(/^usr_[0-9a-f]{32}$/);
+    expect(member?.userId).toMatch(/^usr_[0-9a-f]{32}$/);
   });
 });

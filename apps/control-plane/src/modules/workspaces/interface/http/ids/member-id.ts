@@ -8,7 +8,7 @@ export function toPublicMemberId(uuid: string): string {
   return `mem_${uuid}`;
 }
 
-/** The membership UUID in `{member_id}`; anything else, `usr_` ids included, is VF_NOT_FOUND. */
+/** The membership UUID in `{memberId}`; anything else, `usr_` ids included, is VF_NOT_FOUND. */
 export function parseMemberId(raw: string): string {
   const uuid = MEMBER_ID.exec(raw)?.[1];
   if (uuid === undefined) {

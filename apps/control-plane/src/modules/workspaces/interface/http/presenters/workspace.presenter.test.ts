@@ -20,19 +20,19 @@ const WORKSPACE_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01";
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 
 const RESPONSE_KEYS = [
-  "audit_retention_class",
-  "config_version",
-  "created_at",
-  "daily_budget_micros",
-  "fail_mode_read_tools",
-  "fail_mode_write_tools",
+  "auditRetentionClass",
+  "configVersion",
+  "createdAt",
+  "dailyBudgetMicros",
+  "failModeReadTools",
+  "failModeWriteTools",
   "id",
-  "my_role",
+  "myRole",
   "name",
-  "restore_llm_replies",
+  "restoreLlmReplies",
   "slug",
   "status",
-  "time_zone",
+  "timeZone",
   "version",
 ];
 
@@ -90,7 +90,7 @@ describe("toPublicWorkspaceId", () => {
 });
 
 describe("toWorkspaceResponse", () => {
-  it("lists exactly the public fields, never created_by or archived_at", () => {
+  it("lists exactly the public fields, never createdBy or archived_at", () => {
     const response = toWorkspaceResponse(aWorkspace(), Role.create("viewer"));
 
     expect(Object.keys(response).sort()).toEqual(RESPONSE_KEYS);
@@ -104,16 +104,16 @@ describe("toWorkspaceResponse", () => {
       slug: "acme-prod",
       name: "Acme Production",
       status: "active",
-      time_zone: "Europe/Berlin",
-      fail_mode_write_tools: "closed",
-      fail_mode_read_tools: "open",
-      audit_retention_class: "1y",
-      daily_budget_micros: null,
-      restore_llm_replies: true,
-      config_version: 0,
-      created_at: "2026-12-08T10:00:00.000Z",
+      timeZone: "Europe/Berlin",
+      failModeWriteTools: "closed",
+      failModeReadTools: "open",
+      auditRetentionClass: "1y",
+      dailyBudgetMicros: null,
+      restoreLlmReplies: true,
+      configVersion: 0,
+      createdAt: "2026-12-08T10:00:00.000Z",
       version: 1,
-      my_role: "viewer",
+      myRole: "viewer",
     });
   });
 
@@ -123,7 +123,7 @@ describe("toWorkspaceResponse", () => {
       Role.create("admin"),
     );
 
-    expect(response.daily_budget_micros).toBe("9007199254740993");
+    expect(response.dailyBudgetMicros).toBe("9007199254740993");
   });
 });
 

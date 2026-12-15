@@ -15,12 +15,12 @@ export function toPublicUserId(uuid: string): string {
 export function toMemberResponse(profile: MemberProfile): MemberResponse {
   return {
     id: toPublicMemberId(profile.membershipId.value),
-    user_id: toPublicUserId(profile.userId.value),
+    userId: toPublicUserId(profile.userId.value),
     email: profile.email.value,
-    display_name: profile.displayName,
+    displayName: profile.displayName,
     role: profile.role.value,
     version: profile.version,
-    joined_at: profile.joinedAt.toISOString(),
+    joinedAt: profile.joinedAt.toISOString(),
   };
 }
 
@@ -39,9 +39,9 @@ export function toMemberPage(result: ListMembersResult): Page<MemberResponse> {
 export function toChangedMemberResponse(result: ChangeMemberRoleResult): MemberRoleResponse {
   return {
     id: toPublicMemberId(result.membershipId),
-    user_id: toPublicUserId(result.userId),
+    userId: toPublicUserId(result.userId),
     role: result.role,
     version: result.version,
-    joined_at: result.joinedAt.toISOString(),
+    joinedAt: result.joinedAt.toISOString(),
   };
 }

@@ -24,23 +24,23 @@ const V7 = "01890a5d-ac96-774b-bcce-b302099a8057";
 
 describe("InviteId", () => {
   it("rejects an empty string", () => {
-    expectRejected(() => InviteId.create(""), "invite_id");
+    expectRejected(() => InviteId.create(""), "inviteId");
   });
 
   it("rejects a string that is not a UUID", () => {
-    expectRejected(() => InviteId.create("not-a-uuid"), "invite_id");
+    expectRejected(() => InviteId.create("not-a-uuid"), "inviteId");
   });
 
   it("rejects a UUID with surrounding spaces", () => {
-    expectRejected(() => InviteId.create(` ${V4} `), "invite_id");
+    expectRejected(() => InviteId.create(` ${V4} `), "inviteId");
   });
 
   it("rejects the nil UUID", () => {
-    expectRejected(() => InviteId.create("00000000-0000-0000-0000-000000000000"), "invite_id");
+    expectRejected(() => InviteId.create("00000000-0000-0000-0000-000000000000"), "inviteId");
   });
 
   it("rejects a UUID with a non RFC 9562 variant", () => {
-    expectRejected(() => InviteId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"), "invite_id");
+    expectRejected(() => InviteId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"), "inviteId");
   });
 
   it("accepts a version 4 UUID", () => {

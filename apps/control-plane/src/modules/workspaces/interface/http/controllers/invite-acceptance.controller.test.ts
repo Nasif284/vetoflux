@@ -231,7 +231,7 @@ describe("POST /invites/accept", () => {
 
   it.each([
     ["role", { role: "admin" }],
-    ["workspace_id", { workspace_id: `ws_${WORKSPACE_UUID}` }],
+    ["workspaceId", { workspaceId: `ws_${WORKSPACE_UUID}` }],
   ])(
     "returns 400 VF_VALIDATION_FAILED for an unknown field (%s) and does not use the invite",
     async (_n, extra) => {
@@ -286,7 +286,7 @@ describe("POST /invites/accept", () => {
     expect(store.memberships.size).toBe(1);
   });
 
-  it("adds the membership with the invite's role and answers 200 with workspace_id and role", async () => {
+  it("adds the membership with the invite's role and answers 200 with workspaceId and role", async () => {
     const { accept, addInvite, isMember, store } = await setup();
     const token = addInvite({ role: "approver" });
 
@@ -298,8 +298,8 @@ describe("POST /invites/accept", () => {
       Object.keys(body)
         .filter((key) => key !== "request_id")
         .sort(),
-    ).toEqual(["role", "workspace_id"]);
-    expect(body).toMatchObject({ workspace_id: `ws_${WORKSPACE_UUID}`, role: "approver" });
+    ).toEqual(["role", "workspaceId"]);
+    expect(body).toMatchObject({ workspaceId: `ws_${WORKSPACE_UUID}`, role: "approver" });
     expect(isMember(ACCEPTER_ID)).toBe(true);
     expect([...store.memberships.values()][0]?.role.value).toBe("approver");
     expect(response.body).not.toContain(token);

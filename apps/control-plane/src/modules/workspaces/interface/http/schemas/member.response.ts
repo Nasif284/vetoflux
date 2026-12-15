@@ -2,17 +2,17 @@ import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
 // One member of a workspace (spec §3.7, Q13).
 export interface MemberResponse {
-  // `mem_` + the membership's dashed lowercase UUID; the `{member_id}` of PATCH and DELETE.
+  // `mem_` + the membership's dashed lowercase UUID; the `{memberId}` of PATCH and DELETE.
   id: string;
   // `usr_` + 32 lowercase hex digits.
-  user_id: string;
+  userId: string;
   email: string;
-  display_name: string;
+  displayName: string;
   role: string;
   // Send it back on PATCH; a stale one is 409 VF_VERSION_CONFLICT.
   version: number;
   // ISO 8601 UTC.
-  joined_at: string;
+  joinedAt: string;
 }
 
 // The OpenAPI description of the shape above; `implements` keeps the two in step.
@@ -22,13 +22,13 @@ export class MemberResponseDoc implements MemberResponse {
   id!: string;
 
   @ApiProperty({ type: String, pattern: "^usr_[0-9a-f]{32}$" })
-  user_id!: string;
+  userId!: string;
 
   @ApiProperty({ type: String, format: "email" })
   email!: string;
 
   @ApiProperty({ type: String })
-  display_name!: string;
+  displayName!: string;
 
   @ApiProperty({ type: String, enum: ROLE_VALUES })
   role!: string;
@@ -37,5 +37,5 @@ export class MemberResponseDoc implements MemberResponse {
   version!: number;
 
   @ApiProperty({ type: String, format: "date-time" })
-  joined_at!: string;
+  joinedAt!: string;
 }

@@ -17,7 +17,7 @@ function expectInvalidProviderUserId(value: string): DomainError {
   expect(error).toBeInstanceOf(DomainError);
   const domainError = error as DomainError;
   expect(domainError.code).toBe("VF_VALIDATION_FAILED");
-  expect(domainError.details?.map((d) => d.field)).toEqual(["provider_user_id"]);
+  expect(domainError.details?.map((d) => d.field)).toEqual(["providerUserId"]);
   return domainError;
 }
 

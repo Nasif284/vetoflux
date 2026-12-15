@@ -39,10 +39,10 @@ interface ErrorBody {
 }
 
 interface SessionBody {
-  user: { id: string; email: string; display_name: string; email_verified_at: string };
-  access_token: string;
-  token_type: string;
-  expires_in: number;
+  user: { id: string; email: string; displayName: string; emailVerifiedAt: string };
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
 }
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
@@ -191,7 +191,7 @@ describe("sign-in e2e", () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/complete",
-      payload: { token: link.token, password: PASSWORD, display_name: "Test User" },
+      payload: { token: link.token, password: PASSWORD, displayName: "Test User" },
     });
     expect(response.statusCode).toBe(201);
     return {
@@ -211,7 +211,7 @@ describe("sign-in e2e", () => {
     expect(response.statusCode).toBe(200);
     return {
       userId: uuidOfPublicId(session.user.id),
-      accessToken: dataOf<SessionBody>(response).access_token,
+      accessToken: dataOf<SessionBody>(response).accessToken,
     };
   }
 
@@ -235,7 +235,7 @@ describe("sign-in e2e", () => {
     });
     const start = await app.inject({
       method: "GET",
-      url: `/api/v1/auth/google/start?return_to=${encodeURIComponent(options.returnTo)}`,
+      url: `/api/v1/auth/google/start?returnTo=${encodeURIComponent(options.returnTo)}`,
     });
     expect(start.statusCode).toBe(302);
     const state = new URL(locationOf(start)).searchParams.get("state");
@@ -330,12 +330,12 @@ describe("sign-in e2e", () => {
     expect(isCleared(reused, REFRESH_COOKIE)).toBe(true);
   });
 
-  it("google start with return_to=//evil.com returns 400 VF_VALIDATION_FAILED", async () => {
+  it("google start with returnTo=//evil.com returns 400 VF_VALIDATION_FAILED", async () => {
     const app = await start(builder().withGoogleIdentity(new FakeGoogleIdentity()));
 
     const response = await app.inject({
       method: "GET",
-      url: "/api/v1/auth/google/start?return_to=//evil.com",
+      url: "/api/v1/auth/google/start?returnTo=//evil.com",
     });
 
     expect(response.statusCode).toBe(400);
@@ -379,7 +379,7 @@ describe("sign-in e2e", () => {
     // The session works: the dashboard gets its access token from /auth/refresh.
     const session = await refresh(withGoogle, cookieValue(callback, REFRESH_COOKIE));
     expect(session.statusCode).toBe(200);
-    expect(dataOf<SessionBody>(session).user.email_verified_at).toEqual(expect.any(String));
+    expect(dataOf<SessionBody>(session).user.emailVerifiedAt).toEqual(expect.any(String));
   });
 
   describe("workspace routes through the real authenticator and authorizer", () => {
@@ -437,13 +437,13 @@ describe("sign-in e2e", () => {
     const secrets: string[] = [PASSWORD, oauthCode];
 
     const signedUp = await signUp(app, email);
-    secrets.push(signedUp.session.access_token, signedUp.refreshToken);
+    secrets.push(signedUp.session.accessToken, signedUp.refreshToken);
     secrets.push(signedUp.signupToken, signedUp.signupUrl);
     const loggedIn = await login(app, email);
-    secrets.push(dataOf<SessionBody>(loggedIn).access_token, cookieValue(loggedIn, REFRESH_COOKIE));
+    secrets.push(dataOf<SessionBody>(loggedIn).accessToken, cookieValue(loggedIn, REFRESH_COOKIE));
     const refreshed = await refresh(app, cookieValue(loggedIn, REFRESH_COOKIE));
     secrets.push(
-      dataOf<SessionBody>(refreshed).access_token,
+      dataOf<SessionBody>(refreshed).accessToken,
       cookieValue(refreshed, REFRESH_COOKIE),
     );
     const viaGoogle = await googleSignIn(app, google, {
@@ -467,9 +467,9 @@ describe("sign-in e2e", () => {
 
       const { session, refreshToken, signupUrl } = await signUp(app, email);
       expect(signupUrl.startsWith(`${DASHBOARD_ORIGIN}/signup/complete#token=`)).toBe(true);
-      expect(session.token_type).toBe("Bearer");
+      expect(session.tokenType).toBe("Bearer");
       expect(session.user.email).toBe(email);
-      expect(session.user.email_verified_at).toEqual(expect.any(String));
+      expect(session.user.emailVerifiedAt).toEqual(expect.any(String));
 
       const loggedIn = await login(app, email);
       expect(loggedIn.statusCode).toBe(200);
@@ -499,7 +499,7 @@ describe("sign-in e2e", () => {
       const again = await app.inject({
         method: "POST",
         url: "/api/v1/auth/signup/complete",
-        payload: { token: signupToken, password: PASSWORD, display_name: "Test User" },
+        payload: { token: signupToken, password: PASSWORD, displayName: "Test User" },
       });
 
       expect(again.statusCode).toBe(400);
@@ -556,7 +556,7 @@ describe("sign-in e2e", () => {
       const completed = await app.inject({
         method: "POST",
         url: "/api/v1/auth/signup/complete",
-        payload: { token: link.token, password: victimPassword, display_name: "Victim" },
+        payload: { token: link.token, password: victimPassword, displayName: "Victim" },
       });
       expect(completed.statusCode).toBe(201);
 
@@ -609,7 +609,7 @@ describe("sign-in e2e", () => {
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/auth/signup/complete",
-        payload: { token: link.token, password: PASSWORD, display_name: "Test User" },
+        payload: { token: link.token, password: PASSWORD, displayName: "Test User" },
       });
 
       expect(response.statusCode).toBe(409);

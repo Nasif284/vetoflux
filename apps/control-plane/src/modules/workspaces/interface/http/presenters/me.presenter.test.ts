@@ -50,7 +50,7 @@ describe("toMeResponse", () => {
 
   it("lists exactly the public user fields", () => {
     expect(Object.keys(toMeResponse(aResult([])).user).sort()).toEqual([
-      "display_name",
+      "displayName",
       "email",
       "id",
     ]);
@@ -62,7 +62,7 @@ describe("toMeResponse", () => {
     expect(user).toEqual({
       id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
       email: "ada@example.com",
-      display_name: "Ada Lovelace",
+      displayName: "Ada Lovelace",
     });
     expect(user.id).toMatch(/^usr_[0-9a-f]{32}$/);
   });

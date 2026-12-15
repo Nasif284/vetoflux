@@ -7,13 +7,13 @@ export interface InviteResponse {
   email: string;
   role: string;
   // ISO 8601 UTC.
-  expires_at: string;
-  // True once `expires_at` has passed, so the dashboard can offer to invite again.
+  expiresAt: string;
+  // True once `expiresAt` has passed, so the dashboard can offer to invite again.
   expired: boolean;
   // ISO 8601 UTC.
-  created_at: string;
+  createdAt: string;
   // `usr_` + 32 lowercase hex digits: who sent the invite.
-  created_by: string;
+  createdBy: string;
 }
 
 // The OpenAPI description of the shape above; `implements` keeps the two in step.
@@ -29,14 +29,14 @@ export class InviteResponseDoc implements InviteResponse {
   role!: string;
 
   @ApiProperty({ type: String, format: "date-time" })
-  expires_at!: string;
+  expiresAt!: string;
 
   @ApiProperty({ type: Boolean })
   expired!: boolean;
 
   @ApiProperty({ type: String, format: "date-time" })
-  created_at!: string;
+  createdAt!: string;
 
   @ApiProperty({ type: String, pattern: "^usr_[0-9a-f]{32}$" })
-  created_by!: string;
+  createdBy!: string;
 }

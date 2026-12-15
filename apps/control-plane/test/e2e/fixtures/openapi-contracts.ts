@@ -71,7 +71,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     method: "get",
     path: "/api/v1/auth/google/start",
     auth: "none",
-    query: ["return_to"],
+    query: ["returnTo"],
     success: { status: 302 },
     errors: ["VF_VALIDATION_FAILED"],
   },
@@ -141,7 +141,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
   },
   {
     method: "patch",
-    path: "/api/v1/workspaces/:ws/members/:member_id",
+    path: "/api/v1/workspaces/:ws/members/:memberId",
     auth: "bearer",
     body: "ChangeMemberRoleRequest",
     success: { status: 200, schema: "MemberRoleResponseEnvelope" },
@@ -155,7 +155,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
   },
   {
     method: "delete",
-    path: "/api/v1/workspaces/:ws/members/:member_id",
+    path: "/api/v1/workspaces/:ws/members/:memberId",
     auth: "bearer",
     success: { status: 200, schema: "MessageResponse" },
     errors: [...IN_WORKSPACE, "VF_LAST_OWNER"],
@@ -185,7 +185,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
   },
   {
     method: "delete",
-    path: "/api/v1/workspaces/:ws/invites/:invite_id",
+    path: "/api/v1/workspaces/:ws/invites/:inviteId",
     auth: "bearer",
     success: { status: 200, schema: "MessageResponse" },
     errors: [...IN_WORKSPACE, "VF_CONFLICT"],

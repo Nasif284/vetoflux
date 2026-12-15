@@ -55,7 +55,7 @@ const SETTINGS = {
   invitePath: "/invite",
   inviteLimitPerHour: 20,
 };
-const RESPONSE_KEYS = ["created_at", "created_by", "email", "expired", "expires_at", "id", "role"];
+const RESPONSE_KEYS = ["createdAt", "createdBy", "email", "expired", "expiresAt", "id", "role"];
 
 type LightMyRequestResponse = Awaited<ReturnType<NestFastifyApplication["inject"]>>;
 
@@ -393,7 +393,7 @@ describe("GET /workspaces/:ws/invites", () => {
         email: "invitee-1@example.com",
         role: "viewer",
         expired: false,
-        created_by: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
+        createdBy: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
       });
       expect(metaOf(response)["totalPages"]).toBe(1);
       expect(response.body).not.toMatch(/token|hash/i);
@@ -487,7 +487,7 @@ describe("POST /workspaces/:ws/invites", () => {
 
   it.each([
     ["token", { token: "opaque-token-1" }],
-    ["workspace_id", { workspace_id: `ws_${workspaceUuid(OTHER_WS)}` }],
+    ["workspaceId", { workspaceId: `ws_${workspaceUuid(OTHER_WS)}` }],
   ])(
     "returns 400 VF_VALIDATION_FAILED for an unknown field (%s) and writes nothing",
     async (_n, extra) => {
@@ -585,7 +585,7 @@ describe("POST /workspaces/:ws/invites", () => {
       email: NEW_EMAIL,
       role: "approver",
       expired: false,
-      created_by: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
+      createdBy: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
     });
     expect(store.invites.size).toBe(1);
     expect(store.inviteEmails).toHaveLength(1);
@@ -614,7 +614,7 @@ describe("POST /workspaces/:ws/invites", () => {
   });
 });
 
-describe("DELETE /workspaces/:ws/invites/:invite_id", () => {
+describe("DELETE /workspaces/:ws/invites/:inviteId", () => {
   it("returns 401 without a bearer token", async () => {
     const { del, seedManager, addInvite, store } = await setup();
     seedManager();

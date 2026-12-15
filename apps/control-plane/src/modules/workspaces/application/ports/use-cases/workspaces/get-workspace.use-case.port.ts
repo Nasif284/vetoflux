@@ -11,7 +11,7 @@ export interface GetWorkspaceInput {
 
 export interface GetWorkspaceResult {
   workspace: Workspace;
-  /** The caller's role, shown as `my_role`. */
+  /** The caller's role, shown as `myRole`. */
   role: Role;
 }
 

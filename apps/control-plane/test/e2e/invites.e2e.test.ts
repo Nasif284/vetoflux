@@ -165,11 +165,11 @@ describe("invites e2e", () => {
       expect(response.body).not.toContain("invite#");
       expect(response.body).not.toContain(DASHBOARD_ORIGIN);
       expect(Object.keys(dataOf<object>(response)).sort()).toEqual([
-        "created_at",
-        "created_by",
+        "createdAt",
+        "createdBy",
         "email",
         "expired",
-        "expires_at",
+        "expiresAt",
         "id",
         "role",
       ]);
@@ -215,8 +215,8 @@ describe("invites e2e", () => {
       expect(byStranger.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
       expect(strangerView.statusCode).toBe(403);
       expect(byInvitee.statusCode).toBe(200);
-      expect(dataOf<{ workspace_id: string; role: string }>(byInvitee)).toEqual({
-        workspace_id: workspace.id,
+      expect(dataOf<{ workspaceId: string; role: string }>(byInvitee)).toEqual({
+        workspaceId: workspace.id,
         role: "approver",
       });
     });
@@ -408,8 +408,8 @@ describe("invites e2e", () => {
 
     expect(invite.role).toBe("approver");
     expect(accepted.statusCode).toBe(200);
-    expect(dataOf<{ workspace_id: string; role: string }>(accepted)).toEqual({
-      workspace_id: workspace.id,
+    expect(dataOf<{ workspaceId: string; role: string }>(accepted)).toEqual({
+      workspaceId: workspace.id,
       role: "approver",
     });
     const me = await world.request(invitee, "GET", "/me");
@@ -418,7 +418,7 @@ describe("invites e2e", () => {
     ]);
     const list = await world.request(invitee, "GET", "/workspaces");
     const items = pageOf<WorkspaceBody>(list).data;
-    expect(items.map((w) => [w.id, w.my_role])).toEqual([[workspace.id, "approver"]]);
+    expect(items.map((w) => [w.id, w.myRole])).toEqual([[workspace.id, "approver"]]);
     const open = await world.request(
       owner,
       "GET",

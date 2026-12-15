@@ -2,7 +2,7 @@
 export const OAUTH_STATE_LIFETIME_MINUTES = 10;
 
 export interface StartGoogleSignInInput {
-  /** Where the dashboard should land after sign-in, as sent in `return_to`. */
+  /** Where the dashboard should land after sign-in, as sent in `returnTo`. */
   returnTo: string;
 }
 

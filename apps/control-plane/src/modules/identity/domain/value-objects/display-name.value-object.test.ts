@@ -41,19 +41,19 @@ describe("DisplayName", () => {
   });
 
   it("rejects 101 code points", () => {
-    expectRejected(() => DisplayName.create("a".repeat(101)), "display_name");
+    expectRejected(() => DisplayName.create("a".repeat(101)), "displayName");
   });
 
   it("rejects 101 emoji", () => {
-    expectRejected(() => DisplayName.create("😀".repeat(101)), "display_name");
+    expectRejected(() => DisplayName.create("😀".repeat(101)), "displayName");
   });
 
   it("rejects an empty string", () => {
-    expectRejected(() => DisplayName.create(""), "display_name");
+    expectRejected(() => DisplayName.create(""), "displayName");
   });
 
   it("rejects a whitespace-only string", () => {
-    expectRejected(() => DisplayName.create("   "), "display_name");
+    expectRejected(() => DisplayName.create("   "), "displayName");
   });
 
   it.each([
@@ -65,6 +65,6 @@ describe("DisplayName", () => {
     ["C1 start", "\u0080"],
     ["C1 end", "\u009f"],
   ])("rejects a name containing a %s control character", (_name, char) => {
-    expectRejected(() => DisplayName.create(`Ada${char}Lovelace`), "display_name");
+    expectRejected(() => DisplayName.create(`Ada${char}Lovelace`), "displayName");
   });
 });

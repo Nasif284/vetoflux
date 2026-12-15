@@ -8,7 +8,7 @@ export function toPublicInviteId(uuid: string): string {
   return `inv_${uuid}`;
 }
 
-/** The invite UUID in `{invite_id}`; anything else is VF_NOT_FOUND (s4-foundation §4.8). */
+/** The invite UUID in `{inviteId}`; anything else is VF_NOT_FOUND (s4-foundation §4.8). */
 export function parseInviteId(raw: string): string {
   const uuid = INVITE_ID.exec(raw)?.[1];
   if (uuid === undefined) {

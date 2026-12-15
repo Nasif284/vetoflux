@@ -23,7 +23,7 @@ function setup() {
 
 describe("StartGoogleSignIn", () => {
   it.each(["https://evil.com/x", "//evil.com", "/\\evil.com", "evil", ""])(
-    "rejects a return_to that is not a same-site path: %j",
+    "rejects a returnTo that is not a same-site path: %j",
     async (returnTo) => {
       const { startGoogleSignIn, google, pkce, sealer, tokens } = setup();
 
@@ -32,7 +32,7 @@ describe("StartGoogleSignIn", () => {
       expect(error).toBeInstanceOf(DomainError);
       expect(error).toMatchObject({
         code: "VF_VALIDATION_FAILED",
-        details: [{ field: "return_to", rule: "return_path" }],
+        details: [{ field: "returnTo", rule: "return_path" }],
       });
       expect(sealer.sealedStates).toEqual([]);
       expect(google.authorizationRequests).toEqual([]);
@@ -41,7 +41,7 @@ describe("StartGoogleSignIn", () => {
     },
   );
 
-  it("seals state, nonce, verifier and return_to with a 10-minute expiry", async () => {
+  it("seals state, nonce, verifier and returnTo with a 10-minute expiry", async () => {
     const { startGoogleSignIn, sealer } = setup();
     const expiresAt = new Date(T0.getTime() + OAUTH_STATE_LIFETIME_MINUTES * MS_PER_MINUTE);
 

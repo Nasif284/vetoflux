@@ -65,10 +65,10 @@ export class MembersController {
     return toMemberPage(result);
   }
 
-  @Patch(":member_id")
+  @Patch(":memberId")
   @Endpoint(MembersEndpoints.changeRole)
   async changeRole(
-    @Param("member_id") rawMemberId: string,
+    @Param("memberId") rawMemberId: string,
     @ValidBody(ChangeMemberRoleRequest) body: ChangeMemberRoleRequest,
     @CurrentWorkspaceContext() context: WorkspaceContext,
     @Req() request: ClientRequest,
@@ -83,10 +83,10 @@ export class MembersController {
     return toChangedMemberResponse(result);
   }
 
-  @Delete(":member_id")
+  @Delete(":memberId")
   @Endpoint(MembersEndpoints.remove)
   async remove(
-    @Param("member_id") rawMemberId: string,
+    @Param("memberId") rawMemberId: string,
     @CurrentWorkspaceContext() context: WorkspaceContext,
     @Req() request: ClientRequest,
   ): Promise<void> {

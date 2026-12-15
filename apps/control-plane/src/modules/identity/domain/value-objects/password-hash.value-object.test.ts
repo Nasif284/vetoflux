@@ -27,13 +27,13 @@ describe("PasswordHash", () => {
   });
 
   it("rejects an empty string", () => {
-    expectRejected(() => PasswordHash.create(""), "password_hash");
+    expectRejected(() => PasswordHash.create(""), "passwordHash");
   });
 
   it("rejects an Argon2i hash", () => {
     expectRejected(
       () => PasswordHash.create("$argon2i$v=19$m=4096,t=3,p=1$c2FsdA$aGFzaA"),
-      "password_hash",
+      "passwordHash",
     );
   });
 
@@ -42,11 +42,11 @@ describe("PasswordHash", () => {
       // A made-up bcrypt-shaped string, not a real hash.
       // nosemgrep: generic.secrets.security.detected-bcrypt-hash.detected-bcrypt-hash
       () => PasswordHash.create("$2b$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234"),
-      "password_hash",
+      "passwordHash",
     );
   });
 
   it("rejects a plain string that only mentions argon2id", () => {
-    expectRejected(() => PasswordHash.create("argon2id"), "password_hash");
+    expectRejected(() => PasswordHash.create("argon2id"), "passwordHash");
   });
 });

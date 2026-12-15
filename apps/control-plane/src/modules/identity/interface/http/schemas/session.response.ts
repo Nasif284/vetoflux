@@ -4,18 +4,18 @@ export interface UserResponse {
   // `usr_` + 32 lowercase hex digits (spec §12 Q14).
   id: string;
   email: string;
-  display_name: string;
+  displayName: string;
   // ISO 8601 UTC.
-  email_verified_at: string;
+  emailVerifiedAt: string;
 }
 
 // Sign-up complete, login and refresh. The refresh token travels only in the cookie, never here.
 export interface SessionResponse {
   user: UserResponse;
-  access_token: string;
-  token_type: "Bearer";
+  accessToken: string;
+  tokenType: "Bearer";
   // Whole seconds until the access token expires.
-  expires_in: number;
+  expiresIn: number;
 }
 
 // The OpenAPI descriptions of the shapes above; `implements` keeps each in step with its shape.
@@ -28,10 +28,10 @@ export class UserResponseDoc implements UserResponse {
   email!: string;
 
   @ApiProperty({ type: String })
-  display_name!: string;
+  displayName!: string;
 
   @ApiProperty({ type: String, format: "date-time" })
-  email_verified_at!: string;
+  emailVerifiedAt!: string;
 }
 
 @ApiSchema({ name: "SessionResponse" })
@@ -40,11 +40,11 @@ export class SessionResponseDoc implements SessionResponse {
   user!: UserResponseDoc;
 
   @ApiProperty({ type: String })
-  access_token!: string;
+  accessToken!: string;
 
   @ApiProperty({ type: String, enum: ["Bearer"] })
-  token_type!: "Bearer";
+  tokenType!: "Bearer";
 
   @ApiProperty({ type: "integer", minimum: 1 })
-  expires_in!: number;
+  expiresIn!: number;
 }

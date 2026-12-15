@@ -50,12 +50,12 @@ describe("toPublicUserId", () => {
 describe("toMemberResponse", () => {
   it("lists exactly the public fields", () => {
     expect(Object.keys(toMemberResponse(aProfile())).sort()).toEqual([
-      "display_name",
+      "displayName",
       "email",
       "id",
-      "joined_at",
+      "joinedAt",
       "role",
-      "user_id",
+      "userId",
       "version",
     ]);
   });
@@ -63,12 +63,12 @@ describe("toMemberResponse", () => {
   it("maps every field to its wire name", () => {
     expect(toMemberResponse(aProfile())).toEqual({
       id: `mem_${MEMBERSHIP_UUID}`,
-      user_id: PUBLIC_USER_ID,
+      userId: PUBLIC_USER_ID,
       email: "ada@example.com",
-      display_name: "Ada Lovelace",
+      displayName: "Ada Lovelace",
       role: "admin",
       version: 3,
-      joined_at: "2026-12-08T10:00:00.000Z",
+      joinedAt: "2026-12-08T10:00:00.000Z",
     });
   });
 });
@@ -109,9 +109,9 @@ describe("toChangedMemberResponse", () => {
   it("lists exactly the public fields, with no email or display name", () => {
     expect(Object.keys(toChangedMemberResponse(aChangeResult())).sort()).toEqual([
       "id",
-      "joined_at",
+      "joinedAt",
       "role",
-      "user_id",
+      "userId",
       "version",
     ]);
   });
@@ -119,10 +119,10 @@ describe("toChangedMemberResponse", () => {
   it("maps every field to its wire name", () => {
     expect(toChangedMemberResponse(aChangeResult())).toEqual({
       id: `mem_${MEMBERSHIP_UUID}`,
-      user_id: PUBLIC_USER_ID,
+      userId: PUBLIC_USER_ID,
       role: "viewer",
       version: 4,
-      joined_at: "2026-12-08T10:00:00.000Z",
+      joinedAt: "2026-12-08T10:00:00.000Z",
     });
   });
 });

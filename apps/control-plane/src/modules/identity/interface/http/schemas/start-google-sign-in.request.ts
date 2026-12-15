@@ -9,5 +9,5 @@ export class StartGoogleSignInRequest {
   })
   @IsOptional()
   @IsString()
-  return_to?: string;
+  returnTo?: string;
 }

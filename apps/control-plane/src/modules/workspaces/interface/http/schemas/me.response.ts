@@ -6,7 +6,7 @@ export interface MeResponse {
     // `usr_` + 32 lowercase hex digits.
     id: string;
     email: string;
-    display_name: string;
+    displayName: string;
   };
   workspaces: {
     // `ws_` + the dashed lowercase UUID.
@@ -27,7 +27,7 @@ export class MeUserDoc {
   email!: string;
 
   @ApiProperty({ type: String })
-  display_name!: string;
+  displayName!: string;
 }
 
 @ApiSchema({ name: "MeWorkspace" })

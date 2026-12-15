@@ -141,7 +141,7 @@ async function setup() {
 
   function start(returnTo?: string): Promise<LightMyRequestResponse> {
     const query =
-      returnTo === undefined ? "" : `?${new URLSearchParams({ return_to: returnTo }).toString()}`;
+      returnTo === undefined ? "" : `?${new URLSearchParams({ returnTo: returnTo }).toString()}`;
     return created.inject({ method: "GET", url: `/auth/google/start${query}` });
   }
 
@@ -266,7 +266,7 @@ describe("GoogleAuthController start", () => {
     expect(cookie?.attributes.has("domain")).toBe(false);
   });
 
-  it("seals the requested return_to", async () => {
+  it("seals the requested returnTo", async () => {
     const { start, sealer } = await setup();
 
     await start("/w/abc?tab=agents");
@@ -274,7 +274,7 @@ describe("GoogleAuthController start", () => {
     expect(sealer.sealedStates[0]?.returnTo).toBe("/w/abc?tab=agents");
   });
 
-  it("works without return_to and seals '/'", async () => {
+  it("works without returnTo and seals '/'", async () => {
     const { start, sealer } = await setup();
 
     const response = await start();
@@ -285,7 +285,7 @@ describe("GoogleAuthController start", () => {
   });
 
   it.each(["//evil.com", "https://evil.com", "/\\evil.com"])(
-    "refuses return_to=%s with 400 VF_VALIDATION_FAILED and sets no cookie",
+    "refuses returnTo=%s with 400 VF_VALIDATION_FAILED and sets no cookie",
     async (returnTo) => {
       const { start, google, sealer } = await setup();
 
@@ -303,7 +303,7 @@ describe("GoogleAuthController start", () => {
   it("refuses an unknown query parameter with 400 VF_VALIDATION_FAILED", async () => {
     const { get } = await setup();
 
-    const response = await get("/auth/google/start?return_to=%2F&evil=1");
+    const response = await get("/auth/google/start?returnTo=%2F&evil=1");
 
     expect(response.statusCode).toBe(400);
     expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");

@@ -34,35 +34,35 @@ describe("ReturnPath", () => {
   });
 
   it("rejects a path of 2049 characters", () => {
-    expectRejected(() => ReturnPath.create("/" + "a".repeat(2048)), "return_to");
+    expectRejected(() => ReturnPath.create("/" + "a".repeat(2048)), "returnTo");
   });
 
   it("rejects an absolute https URL", () => {
-    expectRejected(() => ReturnPath.create("https://evil.com"), "return_to");
+    expectRejected(() => ReturnPath.create("https://evil.com"), "returnTo");
   });
 
   it("rejects a protocol-relative URL", () => {
-    expectRejected(() => ReturnPath.create("//evil.com"), "return_to");
+    expectRejected(() => ReturnPath.create("//evil.com"), "returnTo");
   });
 
   it("rejects a slash-backslash prefix", () => {
-    expectRejected(() => ReturnPath.create("/\\evil.com"), "return_to");
+    expectRejected(() => ReturnPath.create("/\\evil.com"), "returnTo");
   });
 
   it("rejects a backslash anywhere in the path", () => {
-    expectRejected(() => ReturnPath.create("/a\\b"), "return_to");
+    expectRejected(() => ReturnPath.create("/a\\b"), "returnTo");
   });
 
   it("rejects a javascript: URL", () => {
-    expectRejected(() => ReturnPath.create("javascript:alert(1)"), "return_to");
+    expectRejected(() => ReturnPath.create("javascript:alert(1)"), "returnTo");
   });
 
   it("rejects a host without a leading slash", () => {
-    expectRejected(() => ReturnPath.create("evil.com"), "return_to");
+    expectRejected(() => ReturnPath.create("evil.com"), "returnTo");
   });
 
   it("rejects an empty string", () => {
-    expectRejected(() => ReturnPath.create(""), "return_to");
+    expectRejected(() => ReturnPath.create(""), "returnTo");
   });
 
   it.each([
@@ -72,6 +72,6 @@ describe("ReturnPath", () => {
     ["carriage return", "\r"],
     ["DEL", "\u007f"],
   ])("rejects a path containing a %s control character", (_name, char) => {
-    expectRejected(() => ReturnPath.create(`/a${char}b`), "return_to");
+    expectRejected(() => ReturnPath.create(`/a${char}b`), "returnTo");
   });
 });

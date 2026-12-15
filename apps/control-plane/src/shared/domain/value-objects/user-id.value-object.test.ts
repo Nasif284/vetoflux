@@ -44,22 +44,22 @@ describe("UserId", () => {
   });
 
   it("rejects an empty string", () => {
-    expectRejected(() => UserId.create(""), "user_id");
+    expectRejected(() => UserId.create(""), "userId");
   });
 
   it("rejects a string that is not a UUID", () => {
-    expectRejected(() => UserId.create("not-a-uuid"), "user_id");
+    expectRejected(() => UserId.create("not-a-uuid"), "userId");
   });
 
   it("rejects a UUID with surrounding spaces", () => {
-    expectRejected(() => UserId.create(` ${V4} `), "user_id");
+    expectRejected(() => UserId.create(` ${V4} `), "userId");
   });
 
   it("rejects the nil UUID", () => {
-    expectRejected(() => UserId.create("00000000-0000-0000-0000-000000000000"), "user_id");
+    expectRejected(() => UserId.create("00000000-0000-0000-0000-000000000000"), "userId");
   });
 
   it("rejects a UUID with a non RFC 9562 variant", () => {
-    expectRejected(() => UserId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"), "user_id");
+    expectRejected(() => UserId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"), "userId");
   });
 });

@@ -11,7 +11,7 @@ type CauseOption = Pick<DomainErrorOptions, "cause">;
 export const SharedErrors = {
   userIdInvalid: () =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "User ID is not a valid UUID.", {
-      details: [{ field: "user_id", rule: ErrorRules.UUID }],
+      details: [{ field: "userId", rule: ErrorRules.UUID }],
     }),
 
   emailInvalid: () =>
@@ -21,7 +21,7 @@ export const SharedErrors = {
 
   tokenHashWrongLength: () =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Token hash must be 32 bytes.", {
-      details: [{ field: "token_hash", rule: ErrorRules.LENGTH }],
+      details: [{ field: "tokenHash", rule: ErrorRules.LENGTH }],
     }),
 
   requestValidationFailed: (details: readonly ErrorDetail[]) =>

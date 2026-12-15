@@ -29,15 +29,15 @@ describe("TokenHash", () => {
   });
 
   it("rejects 0 bytes", () => {
-    expectRejected(() => TokenHash.create(bytes(0)), "token_hash");
+    expectRejected(() => TokenHash.create(bytes(0)), "tokenHash");
   });
 
   it("rejects 31 bytes", () => {
-    expectRejected(() => TokenHash.create(bytes(31)), "token_hash");
+    expectRejected(() => TokenHash.create(bytes(31)), "tokenHash");
   });
 
   it("rejects 33 bytes", () => {
-    expectRejected(() => TokenHash.create(bytes(33)), "token_hash");
+    expectRejected(() => TokenHash.create(bytes(33)), "tokenHash");
   });
 
   it("does not change when the input array is mutated after create", () => {

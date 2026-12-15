@@ -11,18 +11,18 @@ export interface WorkspaceResponse {
   slug: string;
   name: string;
   status: string;
-  time_zone: string;
-  fail_mode_write_tools: string;
-  fail_mode_read_tools: string;
-  audit_retention_class: string;
+  timeZone: string;
+  failModeWriteTools: string;
+  failModeReadTools: string;
+  auditRetentionClass: string;
   // A decimal string, because JSON numbers lose precision past 2^53; null means no daily cap.
-  daily_budget_micros: string | null;
-  restore_llm_replies: boolean;
-  config_version: number;
+  dailyBudgetMicros: string | null;
+  restoreLlmReplies: boolean;
+  configVersion: number;
   // ISO 8601 UTC.
-  created_at: string;
+  createdAt: string;
   version: number;
-  my_role: string;
+  myRole: string;
 }
 
 // The OpenAPI description of the shape above; `implements` keeps the two in step.
@@ -41,32 +41,32 @@ export class WorkspaceResponseDoc implements WorkspaceResponse {
   status!: string;
 
   @ApiProperty({ type: String, description: "IANA time zone, for example `Asia/Kolkata`." })
-  time_zone!: string;
+  timeZone!: string;
 
   @ApiProperty({ type: String, enum: FAIL_MODE_VALUES })
-  fail_mode_write_tools!: string;
+  failModeWriteTools!: string;
 
   @ApiProperty({ type: String, enum: FAIL_MODE_VALUES })
-  fail_mode_read_tools!: string;
+  failModeReadTools!: string;
 
   @ApiProperty({ type: String, enum: AUDIT_RETENTION_CLASS_VALUES })
-  audit_retention_class!: string;
+  auditRetentionClass!: string;
 
   @ApiProperty({ type: String, nullable: true, pattern: "^[0-9]+$" })
-  daily_budget_micros!: string | null;
+  dailyBudgetMicros!: string | null;
 
   @ApiProperty({ type: Boolean })
-  restore_llm_replies!: boolean;
+  restoreLlmReplies!: boolean;
 
   @ApiProperty({ type: "integer" })
-  config_version!: number;
+  configVersion!: number;
 
   @ApiProperty({ type: String, format: "date-time" })
-  created_at!: string;
+  createdAt!: string;
 
   @ApiProperty({ type: "integer", minimum: 1 })
   version!: number;
 
   @ApiProperty({ type: String, enum: ROLE_VALUES })
-  my_role!: string;
+  myRole!: string;
 }

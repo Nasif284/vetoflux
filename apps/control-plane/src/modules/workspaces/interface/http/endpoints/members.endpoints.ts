@@ -13,7 +13,7 @@ import { PageRequest } from "../schemas/page.request.ts";
 import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 
 const MEMBER_ID_PARAM: ApiParamOptions = {
-  name: "member_id",
+  name: "memberId",
   schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" },
 };
 

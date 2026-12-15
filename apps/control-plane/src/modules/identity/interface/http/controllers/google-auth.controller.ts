@@ -76,7 +76,7 @@ export class GoogleAuthController {
     @Res({ passthrough: true }) reply: CookieReply,
   ): Promise<RedirectTo> {
     const { authorizationUrl, sealedState } = await this.#start.execute({
-      returnTo: query.return_to ?? "/",
+      returnTo: query.returnTo ?? "/",
     });
     setOAuthStateCookie(reply, sealedState);
     // Security: Google's authorization endpoint, built from config, never from the request.

@@ -29,7 +29,7 @@ describe("TimeZone", () => {
     ["a positive UTC offset", "+05:30"],
     ["a negative UTC offset", "-08:00"],
   ])("rejects %s", (_label, raw) => {
-    expectRejected(() => TimeZone.create(raw), "time_zone");
+    expectRejected(() => TimeZone.create(raw), "timeZone");
   });
 
   it("accepts UTC", () => {

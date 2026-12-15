@@ -235,8 +235,8 @@ describe("POST /workspaces", () => {
 
   it.each([
     ["status", { status: "suspended" }],
-    ["created_by", { created_by: OTHER_USER_ID }],
-    ["my_role", { my_role: "viewer" }],
+    ["createdBy", { createdBy: OTHER_USER_ID }],
+    ["myRole", { myRole: "viewer" }],
   ])(
     "returns 400 VF_VALIDATION_FAILED for an unknown field (%s) and writes nothing",
     async (_n, extra) => {
@@ -313,16 +313,16 @@ describe("POST /workspaces", () => {
   it("creates the workspace and answers 201 with the caller as owner", async () => {
     const { post, store } = await setup();
 
-    const response = await post({ ...VALID_BODY, time_zone: "Europe/Berlin" });
+    const response = await post({ ...VALID_BODY, timeZone: "Europe/Berlin" });
 
     expect(response.statusCode).toBe(201);
     const body = dataOf(response);
     expect(body["id"]).toMatch(/^ws_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(body["slug"]).toBe("acme-prod");
     expect(body["name"]).toBe("Acme Production");
-    expect(body["time_zone"]).toBe("Europe/Berlin");
-    expect(body["my_role"]).toBe("owner");
-    expect(body).not.toHaveProperty("created_by");
+    expect(body["timeZone"]).toBe("Europe/Berlin");
+    expect(body["myRole"]).toBe("owner");
+    expect(body).not.toHaveProperty("createdBy");
     expect(body).not.toHaveProperty("archived_at");
     expect(store.workspaces.size).toBe(1);
   });
@@ -330,12 +330,12 @@ describe("POST /workspaces", () => {
   it("replays the first answer for the same Idempotency-Key and body, even with keys in another order", async () => {
     const { post, store } = await setup();
     const first = await post(
-      { slug: "acme-prod", name: "Acme Production", time_zone: "UTC" },
+      { slug: "acme-prod", name: "Acme Production", timeZone: "UTC" },
       { "idempotency-key": "key-1" },
     );
 
     const second = await post(
-      { time_zone: "UTC", name: "Acme Production", slug: "acme-prod" },
+      { timeZone: "UTC", name: "Acme Production", slug: "acme-prod" },
       { "idempotency-key": "key-1" },
     );
 
@@ -416,7 +416,7 @@ describe("GET /workspaces", () => {
 
     expect(second.statusCode).toBe(200);
     expect(itemsOf(second).map((item) => item["id"])).toEqual([`ws_${workspaceUuid(2)}`]);
-    expect(itemsOf(second)[0]?.["my_role"]).toBe("admin");
+    expect(itemsOf(second)[0]?.["myRole"]).toBe("admin");
     expect(metaOf(second)).toEqual({ page: 2, limit: 1, totalItems: 2, totalPages: 2 });
   });
 });
@@ -465,7 +465,7 @@ describe("GET /workspaces/:ws", () => {
     const body = dataOf(response);
     expect(body["id"]).toBe(`ws_${workspaceUuid(2)}`);
     expect(body["slug"]).toBe("acme-2");
-    expect(body["my_role"]).toBe("viewer");
-    expect(body).not.toHaveProperty("created_by");
+    expect(body["myRole"]).toBe("viewer");
+    expect(body).not.toHaveProperty("createdBy");
   });
 });

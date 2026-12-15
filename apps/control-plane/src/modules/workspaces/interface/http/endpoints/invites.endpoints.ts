@@ -43,7 +43,7 @@ export const InvitesEndpoints = {
     access: MANAGE_MEMBERS,
     status: HttpStatus.OK,
     message: WorkspacesMessages.INVITE_CANCELLED,
-    params: [{ name: "invite_id", schema: { type: "string", pattern: "^inv_[0-9a-f-]{36}$" } }],
+    params: [{ name: "inviteId", schema: { type: "string", pattern: "^inv_[0-9a-f-]{36}$" } }],
     errors: [ErrorCodes.CONFLICT],
   },
 } as const satisfies Record<string, EndpointOptions>;

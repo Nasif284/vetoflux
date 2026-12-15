@@ -70,7 +70,7 @@ export class WorkspacesController {
       userId,
       slug: body.slug,
       name: body.name,
-      timeZone: body.time_zone,
+      timeZone: body.timeZone,
       ip: request.ip === "" ? null : request.ip,
       // The hash is of the validated body, so a replay is matched on what the API accepted.
       idempotency: key === undefined ? undefined : { key, requestHash: requestHashOf(body) },
