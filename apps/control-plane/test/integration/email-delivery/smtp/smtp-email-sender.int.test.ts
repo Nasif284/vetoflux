@@ -74,8 +74,14 @@ describe("SmtpEmailSender", () => {
 
     await sender.send(emailToSend());
 
-    expect(server.commands.some((c) => /^MAIL FROM:\s*<no-reply@vetoflux\.test>/i.test(c))).toBe(true);
-    expect(server.commands.some((c) => c.toUpperCase().startsWith(`RCPT TO:<${RECIPIENT.toUpperCase()}>`))).toBe(true);
+    expect(server.commands.some((c) => /^MAIL FROM:\s*<no-reply@vetoflux\.test>/i.test(c))).toBe(
+      true,
+    );
+    expect(
+      server.commands.some((c) =>
+        c.toUpperCase().startsWith(`RCPT TO:<${RECIPIENT.toUpperCase()}>`),
+      ),
+    ).toBe(true);
     expect(server.data).toContain("Subject: You are invited");
     expect(server.data).toContain("Join the workspace: https://example.test/invite/abc");
     expect(server.data).toContain("no-reply@vetoflux.test");
@@ -115,7 +121,11 @@ describe("SmtpEmailSender", () => {
     const probe = createServer();
     await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
     const closedPort = (probe.address() as { port: number }).port;
-    await new Promise<void>((resolve) => probe.close(() => { resolve(); }));
+    await new Promise<void>((resolve) =>
+      probe.close(() => {
+        resolve();
+      }),
+    );
     const sender = makeSender(closedPort);
 
     const error = await captureError(sender.send(emailToSend()));
@@ -147,7 +157,9 @@ describe("SmtpEmailSender", () => {
     expect(elapsed).toBeGreaterThanOrEqual(9_000);
     expect(elapsed).toBeLessThanOrEqual(15_000);
     expectUnavailableWithoutLeaks(error, "fake.smtp");
-    expect((error as DomainError).details).toContainEqual(expect.objectContaining({ rule: "timeout" }));
+    expect((error as DomainError).details).toContainEqual(
+      expect.objectContaining({ rule: "timeout" }),
+    );
   }, 30_000);
 
   it("never sends in clear when TLS is required and the server offers no STARTTLS", async () => {

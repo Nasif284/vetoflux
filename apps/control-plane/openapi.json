@@ -25,14 +25,34 @@
             ],
             "type": "string"
           },
-          "workspace_id": {
+          "workspaceId": {
             "pattern": "^ws_[0-9a-f-]{36}$",
             "type": "string"
           }
         },
         "required": [
-          "workspace_id",
+          "workspaceId",
           "role"
+        ],
+        "type": "object"
+      },
+      "AcceptInviteResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AcceptInviteResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -61,7 +81,7 @@
       },
       "CompleteSignUpRequest": {
         "properties": {
-          "display_name": {
+          "displayName": {
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
@@ -81,7 +101,7 @@
         "required": [
           "token",
           "password",
-          "display_name"
+          "displayName"
         ],
         "type": "object"
       },
@@ -119,7 +139,7 @@
             "pattern": "^[a-z0-9-]{3,40}$",
             "type": "string"
           },
-          "time_zone": {
+          "timeZone": {
             "description": "IANA zone name; default `UTC`.",
             "maxLength": 64,
             "type": "string"
@@ -131,24 +151,7 @@
         ],
         "type": "object"
       },
-      "ErrorDetailResponse": {
-        "properties": {
-          "field": {
-            "description": "Path of the input that failed, for example `email`.",
-            "type": "string"
-          },
-          "rule": {
-            "description": "Name of the rule it failed, for example `maxLength`.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "field",
-          "rule"
-        ],
-        "type": "object"
-      },
-      "ErrorResponse": {
+      "ErrorBody": {
         "properties": {
           "code": {
             "enum": [
@@ -194,18 +197,14 @@
             },
             "type": "array"
           },
-          "message": {
-            "description": "Plain-language summary for logs; clients show their own copy.",
-            "type": "string"
-          },
-          "request_id": {
+          "requestId": {
             "description": "Also in the `x-request-id` response header.",
             "type": "string"
           },
           "retryable": {
             "type": "boolean"
           },
-          "rule_id": {
+          "ruleId": {
             "type": [
               "string",
               "null"
@@ -214,41 +213,57 @@
         },
         "required": [
           "code",
-          "message",
-          "rule_id",
-          "request_id",
+          "ruleId",
+          "requestId",
           "retryable"
         ],
         "type": "object"
       },
-      "InvitePageResponse": {
+      "ErrorDetailResponse": {
         "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/InviteResponse"
-            },
-            "type": "array"
+          "field": {
+            "description": "Path of the input that failed, for example `email`.",
+            "type": "string"
           },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "rule": {
+            "description": "Name of the rule it failed, for example `maxLength`.",
+            "type": "string"
           }
         },
         "required": [
-          "items",
-          "next_cursor"
+          "field",
+          "rule"
+        ],
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          },
+          "message": {
+            "description": "Plain-language summary for logs; clients show their own copy.",
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "error"
         ],
         "type": "object"
       },
       "InviteResponse": {
         "properties": {
-          "created_at": {
+          "createdAt": {
             "format": "date-time",
             "type": "string"
           },
-          "created_by": {
+          "createdBy": {
             "pattern": "^usr_[0-9a-f]{32}$",
             "type": "string"
           },
@@ -259,7 +274,7 @@
           "expired": {
             "type": "boolean"
           },
-          "expires_at": {
+          "expiresAt": {
             "format": "date-time",
             "type": "string"
           },
@@ -280,10 +295,57 @@
           "id",
           "email",
           "role",
-          "expires_at",
+          "expiresAt",
           "expired",
-          "created_at",
-          "created_by"
+          "createdAt",
+          "createdBy"
+        ],
+        "type": "object"
+      },
+      "InviteResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InviteResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "InviteResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/InviteResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -320,9 +382,29 @@
         ],
         "type": "object"
       },
+      "MeResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MeResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "MeUser": {
         "properties": {
-          "display_name": {
+          "displayName": {
             "type": "string"
           },
           "email": {
@@ -337,7 +419,7 @@
         "required": [
           "id",
           "email",
-          "display_name"
+          "displayName"
         ],
         "type": "object"
       },
@@ -371,30 +453,9 @@
         ],
         "type": "object"
       },
-      "MemberPageResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/MemberResponse"
-            },
-            "type": "array"
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "type": "object"
-      },
       "MemberResponse": {
         "properties": {
-          "display_name": {
+          "displayName": {
             "type": "string"
           },
           "email": {
@@ -405,7 +466,7 @@
             "pattern": "^mem_[0-9a-f-]{36}$",
             "type": "string"
           },
-          "joined_at": {
+          "joinedAt": {
             "format": "date-time",
             "type": "string"
           },
@@ -418,7 +479,7 @@
             ],
             "type": "string"
           },
-          "user_id": {
+          "userId": {
             "pattern": "^usr_[0-9a-f]{32}$",
             "type": "string"
           },
@@ -429,12 +490,39 @@
         },
         "required": [
           "id",
-          "user_id",
+          "userId",
           "email",
-          "display_name",
+          "displayName",
           "role",
           "version",
-          "joined_at"
+          "joinedAt"
+        ],
+        "type": "object"
+      },
+      "MemberResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MemberResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -444,7 +532,7 @@
             "pattern": "^mem_[0-9a-f-]{36}$",
             "type": "string"
           },
-          "joined_at": {
+          "joinedAt": {
             "format": "date-time",
             "type": "string"
           },
@@ -457,7 +545,7 @@
             ],
             "type": "string"
           },
-          "user_id": {
+          "userId": {
             "pattern": "^usr_[0-9a-f]{32}$",
             "type": "string"
           },
@@ -468,10 +556,73 @@
         },
         "required": [
           "id",
-          "user_id",
+          "userId",
           "role",
           "version",
-          "joined_at"
+          "joinedAt"
+        ],
+        "type": "object"
+      },
+      "MemberRoleResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MemberRoleResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "MessageResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
+        ],
+        "type": "object"
+      },
+      "PageMeta": {
+        "properties": {
+          "limit": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "totalItems": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "totalPages": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "limit",
+          "totalItems",
+          "totalPages"
         ],
         "type": "object"
       },
@@ -503,14 +654,14 @@
       },
       "SessionResponse": {
         "properties": {
-          "access_token": {
+          "accessToken": {
             "type": "string"
           },
-          "expires_in": {
+          "expiresIn": {
             "minimum": 1,
             "type": "integer"
           },
-          "token_type": {
+          "tokenType": {
             "enum": [
               "Bearer"
             ],
@@ -522,9 +673,29 @@
         },
         "required": [
           "user",
-          "access_token",
-          "token_type",
-          "expires_in"
+          "accessToken",
+          "tokenType",
+          "expiresIn"
+        ],
+        "type": "object"
+      },
+      "SessionResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SessionResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -560,14 +731,14 @@
       },
       "UserResponse": {
         "properties": {
-          "display_name": {
+          "displayName": {
             "type": "string"
           },
           "email": {
             "format": "email",
             "type": "string"
           },
-          "email_verified_at": {
+          "emailVerifiedAt": {
             "format": "date-time",
             "type": "string"
           },
@@ -579,35 +750,14 @@
         "required": [
           "id",
           "email",
-          "display_name",
-          "email_verified_at"
-        ],
-        "type": "object"
-      },
-      "WorkspacePageResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/WorkspaceResponse"
-            },
-            "type": "array"
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
+          "displayName",
+          "emailVerifiedAt"
         ],
         "type": "object"
       },
       "WorkspaceResponse": {
         "properties": {
-          "audit_retention_class": {
+          "auditRetentionClass": {
             "enum": [
               "30d",
               "1y",
@@ -616,28 +766,28 @@
             ],
             "type": "string"
           },
-          "config_version": {
+          "configVersion": {
             "type": "integer"
           },
-          "created_at": {
+          "createdAt": {
             "format": "date-time",
             "type": "string"
           },
-          "daily_budget_micros": {
+          "dailyBudgetMicros": {
             "pattern": "^[0-9]+$",
             "type": [
               "string",
               "null"
             ]
           },
-          "fail_mode_read_tools": {
+          "failModeReadTools": {
             "enum": [
               "closed",
               "open"
             ],
             "type": "string"
           },
-          "fail_mode_write_tools": {
+          "failModeWriteTools": {
             "enum": [
               "closed",
               "open"
@@ -648,7 +798,7 @@
             "pattern": "^ws_[0-9a-f-]{36}$",
             "type": "string"
           },
-          "my_role": {
+          "myRole": {
             "enum": [
               "owner",
               "admin",
@@ -660,7 +810,7 @@
           "name": {
             "type": "string"
           },
-          "restore_llm_replies": {
+          "restoreLlmReplies": {
             "type": "boolean"
           },
           "slug": {
@@ -674,7 +824,7 @@
             ],
             "type": "string"
           },
-          "time_zone": {
+          "timeZone": {
             "description": "IANA time zone, for example `Asia/Kolkata`.",
             "type": "string"
           },
@@ -688,16 +838,63 @@
           "slug",
           "name",
           "status",
-          "time_zone",
-          "fail_mode_write_tools",
-          "fail_mode_read_tools",
-          "audit_retention_class",
-          "daily_budget_micros",
-          "restore_llm_replies",
-          "config_version",
-          "created_at",
+          "timeZone",
+          "failModeWriteTools",
+          "failModeReadTools",
+          "auditRetentionClass",
+          "dailyBudgetMicros",
+          "restoreLlmReplies",
+          "configVersion",
+          "createdAt",
           "version",
-          "my_role"
+          "myRole"
+        ],
+        "type": "object"
+      },
+      "WorkspaceResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkspaceResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkspaceResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
         ],
         "type": "object"
       }
@@ -835,7 +1032,7 @@
           {
             "description": "Dashboard path to land on after sign-in; default `/`.",
             "in": "query",
-            "name": "return_to",
+            "name": "returnTo",
             "required": false,
             "schema": {
               "type": "string"
@@ -891,7 +1088,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionResponse"
+                  "$ref": "#/components/schemas/SessionResponseEnvelope"
                 }
               }
             },
@@ -958,7 +1155,14 @@
         "operationId": "AuthController_logout",
         "parameters": [],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
             "description": "Also clears the refresh cookie."
           },
           "401": {
@@ -1011,7 +1215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionResponse"
+                  "$ref": "#/components/schemas/SessionResponseEnvelope"
                 }
               }
             },
@@ -1077,7 +1281,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionResponse"
+                  "$ref": "#/components/schemas/SessionResponseEnvelope"
                 }
               }
             },
@@ -1145,6 +1349,13 @@
         },
         "responses": {
           "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
             "description": "Same answer whether or not the email has an account."
           },
           "400": {
@@ -1212,7 +1423,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AcceptInviteResponse"
+                  "$ref": "#/components/schemas/AcceptInviteResponseEnvelope"
                 }
               }
             },
@@ -1298,7 +1509,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeResponse"
+                  "$ref": "#/components/schemas/MeResponseEnvelope"
                 }
               }
             },
@@ -1340,22 +1551,22 @@
         "operationId": "WorkspacesController_list",
         "parameters": [
           {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Page size, 1–100; default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "pattern": "^[0-9]{1,3}$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "`next_cursor` of the previous page.",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           }
@@ -1365,7 +1576,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspacePageResponse"
+                  "$ref": "#/components/schemas/WorkspaceResponsePage"
                 }
               }
             },
@@ -1439,7 +1650,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspaceResponse"
+                  "$ref": "#/components/schemas/WorkspaceResponseEnvelope"
                 }
               }
             },
@@ -1536,7 +1747,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspaceResponse"
+                  "$ref": "#/components/schemas/WorkspaceResponseEnvelope"
                 }
               }
             },
@@ -1598,22 +1809,22 @@
         "operationId": "InvitesController_list",
         "parameters": [
           {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Page size, 1–100; default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "pattern": "^[0-9]{1,3}$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "`next_cursor` of the previous page.",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           },
@@ -1644,7 +1855,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvitePageResponse"
+                  "$ref": "#/components/schemas/InviteResponsePage"
                 }
               }
             },
@@ -1748,7 +1959,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InviteResponse"
+                  "$ref": "#/components/schemas/InviteResponseEnvelope"
                 }
               }
             },
@@ -1845,13 +2056,13 @@
         ]
       }
     },
-    "/api/v1/workspaces/{ws}/invites/{invite_id}": {
+    "/api/v1/workspaces/{ws}/invites/{inviteId}": {
       "delete": {
         "operationId": "InvitesController_cancel",
         "parameters": [
           {
             "in": "path",
-            "name": "invite_id",
+            "name": "inviteId",
             "required": true,
             "schema": {
               "pattern": "^inv_[0-9a-f-]{36}$",
@@ -1870,7 +2081,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
             "description": ""
           },
           "401": {
@@ -1939,22 +2157,22 @@
         "operationId": "MembersController_list",
         "parameters": [
           {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Page size, 1–100; default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "pattern": "^[0-9]{1,3}$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "`next_cursor` of the previous page.",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           },
@@ -1974,7 +2192,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberPageResponse"
+                  "$ref": "#/components/schemas/MemberResponsePage"
                 }
               }
             },
@@ -2041,13 +2259,13 @@
         ]
       }
     },
-    "/api/v1/workspaces/{ws}/members/{member_id}": {
+    "/api/v1/workspaces/{ws}/members/{memberId}": {
       "delete": {
         "operationId": "MembersController_remove",
         "parameters": [
           {
             "in": "path",
-            "name": "member_id",
+            "name": "memberId",
             "required": true,
             "schema": {
               "pattern": "^mem_[0-9a-f-]{36}$",
@@ -2066,7 +2284,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
             "description": ""
           },
           "401": {
@@ -2134,7 +2359,7 @@
         "parameters": [
           {
             "in": "path",
-            "name": "member_id",
+            "name": "memberId",
             "required": true,
             "schema": {
               "pattern": "^mem_[0-9a-f-]{36}$",
@@ -2167,7 +2392,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberRoleResponse"
+                  "$ref": "#/components/schemas/MemberRoleResponseEnvelope"
                 }
               }
             },

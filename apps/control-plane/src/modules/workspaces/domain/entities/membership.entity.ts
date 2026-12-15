@@ -1,9 +1,10 @@
-import { DomainError } from "@vetoflux/errors";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { MembershipId } from "../value-objects/membership-id.value-object.ts";
 import { Role } from "../value-objects/role.value-object.ts";
 import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
 import type { Invite } from "./invite.entity.ts";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
+import { Roles } from "../enums/role.enum.ts";
 
 interface MembershipState {
   id: MembershipId;
@@ -51,7 +52,7 @@ export class Membership {
       id: input.id,
       workspaceId: input.workspaceId,
       userId: input.userId,
-      role: Role.create("owner"),
+      role: Role.create(Roles.OWNER),
       invitedBy: null,
       createdAt: copyDate(input.now),
       updatedAt: copyDate(input.now),
@@ -65,10 +66,7 @@ export class Membership {
     const acceptedBy = invite.acceptedBy;
     // Security: only an invite this same user has just accepted can become a membership.
     if (acceptedBy === null || !acceptedBy.equals(input.userId)) {
-      throw new DomainError(
-        "VF_INTERNAL",
-        "A membership can only come from an invite accepted by the same user.",
-      );
+      throw WorkspacesErrors.membershipWithoutAcceptedInvite();
     }
     return new Membership({
       id: input.id,

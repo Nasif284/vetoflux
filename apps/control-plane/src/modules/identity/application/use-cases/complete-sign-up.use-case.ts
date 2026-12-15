@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 import { User } from "../../domain/entities/user.entity.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
 import { PlainPassword } from "../../domain/value-objects/plain-password.value-object.ts";
@@ -14,15 +14,6 @@ import type {
   CompleteSignUpInput,
   CompleteSignUpResult,
 } from "../ports/use-cases/complete-sign-up.use-case.port.ts";
-
-function accountExists(): DomainError {
-  return new DomainError("VF_CONFLICT", "An account with this email already exists.");
-}
-
-function invalidLink(): DomainError {
-  // Security: one message for unknown, used and expired links, so a caller learns nothing more.
-  return new DomainError("VF_TOKEN_INVALID", "The link is invalid or has expired.");
-}
 
 export class CompleteSignUpUseCase implements CompleteSignUp {
   readonly #transaction: IdentityTransaction;
@@ -58,10 +49,10 @@ export class CompleteSignUpUseCase implements CompleteSignUp {
     await this.#transaction.asSignupToken(tokenHash, async (repositories) => {
       const request = await repositories.signupRequests.findByHash(tokenHash);
       if (request === null || !request.isUsableAt(this.#clock.now())) {
-        throw invalidLink();
+        throw IdentityErrors.linkInvalid();
       }
       if ((await repositories.lookups.findUserIdByEmail(request.email)) !== null) {
-        throw accountExists();
+        throw IdentityErrors.accountExists();
       }
     });
 
@@ -74,14 +65,14 @@ export class CompleteSignUpUseCase implements CompleteSignUp {
       // Security: the row lock makes a second concurrent use of the link wait here, then fail.
       const request = await repositories.signupRequests.findByHashForUpdate(tokenHash);
       if (request === null) {
-        throw invalidLink();
+        throw IdentityErrors.linkInvalid();
       }
       const now = this.#clock.now();
       request.consume(now);
 
       // Checked again after hashing; a later race is still refused by the unique email index.
       if ((await repositories.lookups.findUserIdByEmail(request.email)) !== null) {
-        throw accountExists();
+        throw IdentityErrors.accountExists();
       }
 
       const user = User.registerWithPassword({

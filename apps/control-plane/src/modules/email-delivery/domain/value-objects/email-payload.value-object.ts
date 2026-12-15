@@ -1,5 +1,6 @@
-import { DomainError } from "@vetoflux/errors";
+import { EmailDeliveryErrors } from "../errors/email-delivery.errors.ts";
 import type { EmailTemplate } from "./email-template.value-object.ts";
+import { EmailTemplates } from "../../../../shared/domain/enums/email-template.enum.ts";
 
 const REDACTED = "[redacted]";
 
@@ -7,11 +8,8 @@ export interface CreateEmailPayloadInput {
   template: EmailTemplate;
   link: string;
   linkExpiresAt: Date;
-  /** The dashboard's origin, such as `https://app.vetoflux.com`; the link must be on it. */
   dashboardOrigin: string;
-  /** Required for `invite`, refused for every other template. */
   workspaceName?: string;
-  /** Required for `invite`, refused for every other template. */
   inviterName?: string;
 }
 
@@ -23,10 +21,6 @@ interface EmailPayloadState {
   inviterName: string | null;
 }
 
-function invalid(field: string, rule: string, message: string): DomainError {
-  return new DomainError("VF_VALIDATION_FAILED", message, { details: [{ field, rule }] });
-}
-
 function originOf(raw: string): string | null {
   try {
     return new URL(raw).origin;
@@ -36,7 +30,6 @@ function originOf(raw: string): string | null {
 }
 
 export class EmailPayload {
-  // A private # field, so util.inspect and object spreading cannot see the link or the names.
   readonly #state: EmailPayloadState;
 
   private constructor(state: EmailPayloadState) {
@@ -44,25 +37,24 @@ export class EmailPayload {
   }
 
   static create(input: CreateEmailPayloadInput): EmailPayload {
-    // Security: compare parsed origins, never by prefix ("https://a.com.evil.test" is not a.com).
     const linkOrigin = originOf(input.link);
     if (
       linkOrigin === null ||
       linkOrigin === "null" ||
       linkOrigin !== originOf(input.dashboardOrigin)
     ) {
-      throw invalid("link", "dashboard_origin", "Email link is not on the dashboard origin.");
+      throw EmailDeliveryErrors.linkNotOnDashboardOrigin();
     }
     if (Number.isNaN(input.linkExpiresAt.getTime())) {
-      throw invalid("link_expires_at", "date", "Email link expiry is not a valid date.");
+      throw EmailDeliveryErrors.linkExpiryInvalid();
     }
 
-    const isInvite = input.template.value === "invite";
+    const isInvite = input.template.value === EmailTemplates.INVITE;
     if (isInvite && (!input.workspaceName || !input.inviterName)) {
-      throw invalid("names", "required", "An invite email needs the workspace and inviter names.");
+      throw EmailDeliveryErrors.inviteNamesRequired();
     }
     if (!isInvite && (input.workspaceName !== undefined || input.inviterName !== undefined)) {
-      throw invalid("names", "not_allowed", "Only an invite email carries names.");
+      throw EmailDeliveryErrors.namesNotAllowed();
     }
 
     return new EmailPayload({
@@ -90,17 +82,14 @@ export class EmailPayload {
     return this.#state.inviterName;
   }
 
-  // A method, not a getter, so reading the link (it may hold a one-time token) is deliberate.
   revealLink(): string {
     return this.#state.link;
   }
 
-  // At the exact expiry moment the link is already dead, so it is not sent.
   isLinkExpiredAt(now: Date): boolean {
     return now.getTime() >= this.#state.linkExpiresAt.getTime();
   }
 
-  // Security: a log line, template string or JSON.stringify shows only "[redacted]".
   toString(): string {
     return REDACTED;
   }

@@ -3,13 +3,13 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import type { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
+import type { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 
-/** One keyset page of a workspace's open invites (spec Q24). */
+/** One page of a workspace's open invites and how many there are in all. */
 export interface InvitesPage {
-  /** Only invites whose id sorts after this one; null for the first page. */
-  after: InviteId | null;
-  limit: number;
+  items: Invite[];
+  totalItems: number;
 }
 
 export interface InviteRepository {
@@ -28,8 +28,8 @@ export interface InviteRepository {
   /** Saves `acceptedAt` and `acceptedBy`; nothing else of an invite ever changes. */
   save(invite: Invite): Promise<void>;
 
-  /** Unaccepted invites (expired too), oldest first, at most `page.limit`. */
-  listOpen(workspaceId: WorkspaceId, page: InvitesPage): Promise<Invite[]>;
+  /** One page of unaccepted invites (expired too), oldest first. */
+  listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<InvitesPage>;
 
   /** Deletes the invite. Invites are short-lived data, so cancel and replace are hard deletes. */
   remove(invite: Invite): Promise<void>;

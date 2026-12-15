@@ -1,5 +1,5 @@
 import fastifyCookie from "@fastify/cookie";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { DomainError } from "@vetoflux/errors";
@@ -18,6 +18,7 @@ import { InMemoryIdentityTransaction } from "../../../../../../test/fakes/identi
 import { SequentialIdGenerator } from "../../../../../../test/fakes/shared/services/sequential-id-generator.ts";
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import { CompleteGoogleSignInUseCase } from "../../../application/use-cases/complete-google-sign-in.use-case.ts";
 import { COMPLETE_GOOGLE_SIGN_IN } from "../../../application/ports/use-cases/complete-google-sign-in.use-case.port.ts";
 import { IssueSessionUseCase } from "../../../application/use-cases/issue-session.use-case.ts";
@@ -83,17 +84,6 @@ function expectStateCookieCleared(response: LightMyRequestResponse): void {
   expect(expiredByMaxAge || expiredByDate).toBe(true);
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null) {
-    throw new Error("expected an object");
-  }
-  return Object.fromEntries(Object.entries(value));
-}
-
-function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
-  return asRecord(response.json());
-}
-
 function loginRedirect(code: string): string {
   return `${DASHBOARD_ORIGIN}/login?error=${code}`;
 }
@@ -139,6 +129,7 @@ async function setup() {
       { provide: COMPLETE_GOOGLE_SIGN_IN, useValue: completeGoogleSignIn },
       { provide: GOOGLE_HTTP_OPTIONS, useValue: { dashboardOrigin: DASHBOARD_ORIGIN } },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
+      { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     ],
   }).compile();
   const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -150,7 +141,7 @@ async function setup() {
 
   function start(returnTo?: string): Promise<LightMyRequestResponse> {
     const query =
-      returnTo === undefined ? "" : `?${new URLSearchParams({ return_to: returnTo }).toString()}`;
+      returnTo === undefined ? "" : `?${new URLSearchParams({ returnTo: returnTo }).toString()}`;
     return created.inject({ method: "GET", url: `/auth/google/start${query}` });
   }
 
@@ -228,6 +219,18 @@ async function setup() {
   };
 }
 
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
+
 describe("GoogleAuthController start", () => {
   it("answers 302 to the authorization URL from the use case", async () => {
     const { start, google } = await setup();
@@ -263,7 +266,7 @@ describe("GoogleAuthController start", () => {
     expect(cookie?.attributes.has("domain")).toBe(false);
   });
 
-  it("seals the requested return_to", async () => {
+  it("seals the requested returnTo", async () => {
     const { start, sealer } = await setup();
 
     await start("/w/abc?tab=agents");
@@ -271,7 +274,7 @@ describe("GoogleAuthController start", () => {
     expect(sealer.sealedStates[0]?.returnTo).toBe("/w/abc?tab=agents");
   });
 
-  it("works without return_to and seals '/'", async () => {
+  it("works without returnTo and seals '/'", async () => {
     const { start, sealer } = await setup();
 
     const response = await start();
@@ -282,14 +285,14 @@ describe("GoogleAuthController start", () => {
   });
 
   it.each(["//evil.com", "https://evil.com", "/\\evil.com"])(
-    "refuses return_to=%s with 400 VF_VALIDATION_FAILED and sets no cookie",
+    "refuses returnTo=%s with 400 VF_VALIDATION_FAILED and sets no cookie",
     async (returnTo) => {
       const { start, google, sealer } = await setup();
 
       const response = await start(returnTo);
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
       expect(response.headers["set-cookie"]).toBeUndefined();
       expect(response.headers["location"]).toBeUndefined();
       expect(sealer.sealedStates).toEqual([]);
@@ -300,10 +303,10 @@ describe("GoogleAuthController start", () => {
   it("refuses an unknown query parameter with 400 VF_VALIDATION_FAILED", async () => {
     const { get } = await setup();
 
-    const response = await get("/auth/google/start?return_to=%2F&evil=1");
+    const response = await get("/auth/google/start?returnTo=%2F&evil=1");
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(response.headers["set-cookie"]).toBeUndefined();
   });
 });

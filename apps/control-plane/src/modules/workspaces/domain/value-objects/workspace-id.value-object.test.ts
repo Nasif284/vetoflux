@@ -24,23 +24,23 @@ const V7 = "01890a5d-ac96-774b-bcce-b302099a8057";
 
 describe("WorkspaceId", () => {
   it("rejects an empty string", () => {
-    expectRejected(() => WorkspaceId.create(""), "workspace_id");
+    expectRejected(() => WorkspaceId.create(""), "workspaceId");
   });
 
   it("rejects a string that is not a UUID", () => {
-    expectRejected(() => WorkspaceId.create("not-a-uuid"), "workspace_id");
+    expectRejected(() => WorkspaceId.create("not-a-uuid"), "workspaceId");
   });
 
   it("rejects a UUID with surrounding spaces", () => {
-    expectRejected(() => WorkspaceId.create(` ${V4} `), "workspace_id");
+    expectRejected(() => WorkspaceId.create(` ${V4} `), "workspaceId");
   });
 
   it("rejects the nil UUID", () => {
-    expectRejected(() => WorkspaceId.create("00000000-0000-0000-0000-000000000000"), "workspace_id");
+    expectRejected(() => WorkspaceId.create("00000000-0000-0000-0000-000000000000"), "workspaceId");
   });
 
   it("rejects a UUID with a non RFC 9562 variant", () => {
-    expectRejected(() => WorkspaceId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"), "workspace_id");
+    expectRejected(() => WorkspaceId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"), "workspaceId");
   });
 
   it("accepts a version 4 UUID", () => {

@@ -1,16 +1,7 @@
-import {
-  ApiAcceptedResponse,
-  ApiBody,
-  ApiCookieAuth,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
-import { Controller, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
-import { DomainError } from "@vetoflux/errors";
-import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
+import { Controller, Inject, Post, Req, Res } from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import { DomainError, ErrorCodes } from "@vetoflux/errors";
+import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Clock } from "../../../application/ports/services/clock.port.ts";
 import {
@@ -40,18 +31,20 @@ import {
   readRefreshCookie,
   setRefreshCookie,
 } from "../cookies/refresh-token.cookie.ts";
+import { AuthEndpoints } from "../endpoints/auth.endpoints.ts";
 import { toSessionResponse } from "../presenters/session.presenter.ts";
 import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
-import { type SessionResponse, SessionResponseDoc } from "../schemas/session.response.ts";
+import type { SessionResponse } from "../schemas/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
 import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
+import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 
 export const AUTH_HTTP_OPTIONS = Symbol("AuthHttpOptions");
 
 export interface AuthHttpOptions {
   // `DASHBOARD_ORIGIN`; refresh and logout accept only requests from exactly this origin.
   dashboardOrigin: string;
-  // For `expires_in`, measured against the same clock that set the token's expiry.
+  // For `expiresIn`, measured against the same clock that set the token's expiry.
   clock: Clock;
 }
 
@@ -62,9 +55,12 @@ interface AuthRequest extends CookieRequest {
 }
 
 // Refusals that mean the cookie can never work, so it is cleared; a 500 keeps it.
-const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set(["VF_UNAUTHENTICATED", "VF_REFRESH_REUSED"]);
+const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set([
+  ErrorCodes.UNAUTHENTICATED,
+  ErrorCodes.REFRESH_REUSED,
+]);
 
-// Every route is pre-token, but @Public() is set per route so a new one stays authenticated.
+// Every route is pre-token, but access is set per route so a new one stays authenticated.
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
@@ -91,13 +87,8 @@ export class AuthController {
     this.#options = options;
   }
 
-  // Security: 202 with no body every time, so the answer never shows whether an account exists.
-  @Public()
   @Post("signup/start")
-  @HttpCode(202)
-  @ApiBody({ type: StartSignUpRequest })
-  @ApiAcceptedResponse({ description: "Same answer whether or not the email has an account." })
-  @ApiErrors("VF_VALIDATION_FAILED", "VF_PAYLOAD_TOO_LARGE", "VF_RATE_LIMITED")
+  @Endpoint(AuthEndpoints.startSignUp)
   async startSignUp(
     @ValidBody(StartSignUpRequest) body: StartSignUpRequest,
     @Req() request: AuthRequest,
@@ -105,12 +96,8 @@ export class AuthController {
     await this.#startSignUp.execute({ email: body.email, ip: clientOf(request).ip });
   }
 
-  @Public()
   @Post("signup/complete")
-  @HttpCode(201)
-  @ApiBody({ type: CompleteSignUpRequest })
-  @ApiCreatedResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
-  @ApiErrors("VF_VALIDATION_FAILED", "VF_TOKEN_INVALID", "VF_PAYLOAD_TOO_LARGE", "VF_CONFLICT")
+  @Endpoint(AuthEndpoints.completeSignUp)
   async completeSignUp(
     @ValidBody(CompleteSignUpRequest) body: CompleteSignUpRequest,
     @Req() request: AuthRequest,
@@ -119,24 +106,15 @@ export class AuthController {
     const { user, session } = await this.#completeSignUp.execute({
       token: body.token,
       password: body.password,
-      displayName: body.display_name,
+      displayName: body.displayName,
       ...clientOf(request),
     });
     setRefreshCookie(reply, session.refreshToken.value);
     return toSessionResponse(user, session, this.#options.clock.now());
   }
 
-  @Public()
   @Post("login")
-  @HttpCode(200)
-  @ApiBody({ type: SignInRequest })
-  @ApiOkResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
-  @ApiErrors(
-    "VF_VALIDATION_FAILED",
-    "VF_PAYLOAD_TOO_LARGE",
-    "VF_INVALID_CREDENTIALS",
-    "VF_ACCOUNT_LOCKED",
-  )
+  @Endpoint(AuthEndpoints.login)
   async login(
     @ValidBody(SignInRequest) body: SignInRequest,
     @Req() request: AuthRequest,
@@ -151,12 +129,8 @@ export class AuthController {
     return toSessionResponse(user, session, this.#options.clock.now());
   }
 
-  @Public()
   @Post("refresh")
-  @HttpCode(200)
-  @ApiCookieAuth()
-  @ApiOkResponse({ type: SessionResponseDoc, description: "Also rotates the refresh cookie." })
-  @ApiErrors("VF_UNAUTHENTICATED", "VF_REFRESH_REUSED", "VF_FORBIDDEN")
+  @Endpoint(AuthEndpoints.refresh)
   async refresh(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -177,12 +151,8 @@ export class AuthController {
     }
   }
 
-  @Public()
   @Post("logout")
-  @HttpCode(204)
-  @ApiCookieAuth()
-  @ApiNoContentResponse({ description: "Also clears the refresh cookie." })
-  @ApiErrors("VF_UNAUTHENTICATED", "VF_FORBIDDEN")
+  @Endpoint(AuthEndpoints.logout)
   async logout(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -202,7 +172,7 @@ export class AuthController {
   // Security: CSRF check for cookie-only routes; a missing Origin is refused (spec §12 Q6).
   #requireDashboardOrigin(request: AuthRequest): void {
     if (request.headers["origin"] !== this.#options.dashboardOrigin) {
-      throw new DomainError("VF_FORBIDDEN", "This request must come from the dashboard.");
+      throw IdentityErrors.requestNotFromDashboard();
     }
   }
 }

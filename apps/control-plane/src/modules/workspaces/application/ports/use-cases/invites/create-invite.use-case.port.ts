@@ -1,5 +1,6 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../domain/value-objects/workspace-id.value-object.ts";
+import { type InviteRoleName } from "../../../../domain/enums/invite-role.enum.ts";
 
 export interface CreateInviteInput {
   workspaceId: WorkspaceId;
@@ -17,7 +18,7 @@ export interface CreateInviteResult {
   /** The database UUID, without `inv_`. */
   id: string;
   email: string;
-  role: "admin" | "approver" | "viewer";
+  role: InviteRoleName;
   /** ISO 8601. */
   expiresAt: string;
   /** ISO 8601. */

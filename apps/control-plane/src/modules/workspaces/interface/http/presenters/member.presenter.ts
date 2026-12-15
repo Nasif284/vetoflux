@@ -1,9 +1,8 @@
+import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
 import type { MemberProfile } from "../../../application/ports/repositories/member-profile.repository.port.ts";
 import type { ChangeMemberRoleResult } from "../../../application/ports/use-cases/members/change-member-role.use-case.port.ts";
 import type { ListMembersResult } from "../../../application/ports/use-cases/members/list-members.use-case.port.ts";
 import { toPublicMemberId } from "../ids/member-id.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
-import type { MemberPageResponse } from "../schemas/member-page.response.ts";
 import type { MemberRoleResponse } from "../schemas/member-role.response.ts";
 import type { MemberResponse } from "../schemas/member.response.ts";
 
@@ -16,28 +15,33 @@ export function toPublicUserId(uuid: string): string {
 export function toMemberResponse(profile: MemberProfile): MemberResponse {
   return {
     id: toPublicMemberId(profile.membershipId.value),
-    user_id: toPublicUserId(profile.userId.value),
+    userId: toPublicUserId(profile.userId.value),
     email: profile.email.value,
-    display_name: profile.displayName,
+    displayName: profile.displayName,
     role: profile.role.value,
     version: profile.version,
-    joined_at: profile.joinedAt.toISOString(),
+    joinedAt: profile.joinedAt.toISOString(),
   };
 }
 
-export function toMemberPageResponse(result: ListMembersResult): MemberPageResponse {
+export function toMemberPage(result: ListMembersResult): Page<MemberResponse> {
   return {
-    items: result.items.map(toMemberResponse),
-    next_cursor: result.nextCursor === null ? null : encodeCursor(result.nextCursor),
+    data: result.items.map(toMemberResponse),
+    meta: {
+      page: result.page,
+      limit: result.limit,
+      totalItems: result.totalItems,
+      totalPages: result.totalPages,
+    },
   };
 }
 
 export function toChangedMemberResponse(result: ChangeMemberRoleResult): MemberRoleResponse {
   return {
     id: toPublicMemberId(result.membershipId),
-    user_id: toPublicUserId(result.userId),
+    userId: toPublicUserId(result.userId),
     role: result.role,
     version: result.version,
-    joined_at: result.joinedAt.toISOString(),
+    joinedAt: result.joinedAt.toISOString(),
   };
 }

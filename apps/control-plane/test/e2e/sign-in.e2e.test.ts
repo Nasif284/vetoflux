@@ -13,6 +13,7 @@ import { InMemoryMembershipRepository } from "../fakes/workspaces/repositories/i
 import { FakeGoogleIdentity } from "../fakes/identity/services/fake-google-identity.ts";
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
 import { SignInFixturesModule } from "./fixtures/sign-in.fixtures.ts";
+import { dataOf } from "./fixtures/workspace-e2e.fixtures.ts";
 
 type InjectResponse = Awaited<ReturnType<NestFastifyApplication["inject"]>>;
 
@@ -26,15 +27,22 @@ const WORKSPACE_B = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8b02";
 const WORKSPACE_C = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8c03";
 
 interface ErrorBody {
-  code: string;
-  request_id: string;
+  statusCode: number;
+  message: string;
+  error: {
+    code: string;
+    ruleId: string | null;
+    requestId: string;
+    retryable: boolean;
+    details?: { field: string; rule: string }[];
+  };
 }
 
 interface SessionBody {
-  user: { id: string; email: string; display_name: string; email_verified_at: string };
-  access_token: string;
-  token_type: string;
-  expires_in: number;
+  user: { id: string; email: string; displayName: string; emailVerifiedAt: string };
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
 }
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
@@ -183,11 +191,11 @@ describe("sign-in e2e", () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/complete",
-      payload: { token: link.token, password: PASSWORD, display_name: "Test User" },
+      payload: { token: link.token, password: PASSWORD, displayName: "Test User" },
     });
     expect(response.statusCode).toBe(201);
     return {
-      session: response.json<SessionBody>(),
+      session: dataOf<SessionBody>(response),
       refreshToken: cookieValue(response, REFRESH_COOKIE),
       signupToken: link.token,
       signupUrl: link.signupUrl,
@@ -203,7 +211,7 @@ describe("sign-in e2e", () => {
     expect(response.statusCode).toBe(200);
     return {
       userId: uuidOfPublicId(session.user.id),
-      accessToken: response.json<SessionBody>().access_token,
+      accessToken: dataOf<SessionBody>(response).accessToken,
     };
   }
 
@@ -227,7 +235,7 @@ describe("sign-in e2e", () => {
     });
     const start = await app.inject({
       method: "GET",
-      url: `/api/v1/auth/google/start?return_to=${encodeURIComponent(options.returnTo)}`,
+      url: `/api/v1/auth/google/start?returnTo=${encodeURIComponent(options.returnTo)}`,
     });
     expect(start.statusCode).toBe(302);
     const state = new URL(locationOf(start)).searchParams.get("state");
@@ -267,14 +275,12 @@ describe("sign-in e2e", () => {
 
     expect(wrongPassword.statusCode).toBe(401);
     expect(unknownEmail.statusCode).toBe(401);
-    const strip = (response: InjectResponse): Record<string, unknown> =>
-      Object.fromEntries(
-        Object.entries(response.json<Record<string, unknown>>()).filter(
-          ([key]) => key !== "request_id",
-        ),
-      );
+    const strip = (response: InjectResponse): ErrorBody => {
+      const body = response.json<ErrorBody>();
+      return { ...body, error: { ...body.error, requestId: "" } };
+    };
     expect(strip(wrongPassword)).toEqual(strip(unknownEmail));
-    expect(strip(wrongPassword)["code"]).toBe("VF_INVALID_CREDENTIALS");
+    expect(strip(wrongPassword).error.code).toBe("VF_INVALID_CREDENTIALS");
     expect(setCookieLines(wrongPassword)).toEqual([]);
     expect(setCookieLines(unknownEmail)).toEqual([]);
   });
@@ -304,7 +310,7 @@ describe("sign-in e2e", () => {
     const foreign = await refresh(app, refreshToken, "https://evil.example");
 
     expect(foreign.statusCode).toBe(403);
-    expect(foreign.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+    expect(foreign.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
     expect(setCookieLine(foreign, REFRESH_COOKIE)).toBeUndefined();
     // Nothing was rotated, so the same cookie still works from the dashboard.
     const genuine = await refresh(app, refreshToken);
@@ -320,20 +326,20 @@ describe("sign-in e2e", () => {
     const reused = await refresh(app, refreshToken);
 
     expect(reused.statusCode).toBe(401);
-    expect(reused.json<ErrorBody>().code).toBe("VF_REFRESH_REUSED");
+    expect(reused.json<ErrorBody>().error.code).toBe("VF_REFRESH_REUSED");
     expect(isCleared(reused, REFRESH_COOKIE)).toBe(true);
   });
 
-  it("google start with return_to=//evil.com returns 400 VF_VALIDATION_FAILED", async () => {
+  it("google start with returnTo=//evil.com returns 400 VF_VALIDATION_FAILED", async () => {
     const app = await start(builder().withGoogleIdentity(new FakeGoogleIdentity()));
 
     const response = await app.inject({
       method: "GET",
-      url: "/api/v1/auth/google/start?return_to=//evil.com",
+      url: "/api/v1/auth/google/start?returnTo=//evil.com",
     });
 
     expect(response.statusCode).toBe(400);
-    expect(response.json<ErrorBody>().code).toBe("VF_VALIDATION_FAILED");
+    expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
     expect(setCookieLine(response, STATE_COOKIE)).toBeUndefined();
   });
 
@@ -373,7 +379,7 @@ describe("sign-in e2e", () => {
     // The session works: the dashboard gets its access token from /auth/refresh.
     const session = await refresh(withGoogle, cookieValue(callback, REFRESH_COOKIE));
     expect(session.statusCode).toBe(200);
-    expect(session.json<SessionBody>().user.email_verified_at).toEqual(expect.any(String));
+    expect(dataOf<SessionBody>(session).user.emailVerifiedAt).toEqual(expect.any(String));
   });
 
   describe("workspace routes through the real authenticator and authorizer", () => {
@@ -401,10 +407,10 @@ describe("sign-in e2e", () => {
       });
 
       expect(asViewer.statusCode).toBe(403);
-      expect(asViewer.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+      expect(asViewer.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
       expect(asAdmin.statusCode).toBe(200);
       expect(asStranger.statusCode).toBe(403);
-      expect(asStranger.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+      expect(asStranger.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
     });
 
     it("without a membership override every workspace route is denied", async () => {
@@ -418,7 +424,7 @@ describe("sign-in e2e", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      expect(response.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
     });
   });
 
@@ -431,13 +437,13 @@ describe("sign-in e2e", () => {
     const secrets: string[] = [PASSWORD, oauthCode];
 
     const signedUp = await signUp(app, email);
-    secrets.push(signedUp.session.access_token, signedUp.refreshToken);
+    secrets.push(signedUp.session.accessToken, signedUp.refreshToken);
     secrets.push(signedUp.signupToken, signedUp.signupUrl);
     const loggedIn = await login(app, email);
-    secrets.push(loggedIn.json<SessionBody>().access_token, cookieValue(loggedIn, REFRESH_COOKIE));
+    secrets.push(dataOf<SessionBody>(loggedIn).accessToken, cookieValue(loggedIn, REFRESH_COOKIE));
     const refreshed = await refresh(app, cookieValue(loggedIn, REFRESH_COOKIE));
     secrets.push(
-      refreshed.json<SessionBody>().access_token,
+      dataOf<SessionBody>(refreshed).accessToken,
       cookieValue(refreshed, REFRESH_COOKIE),
     );
     const viaGoogle = await googleSignIn(app, google, {
@@ -461,9 +467,9 @@ describe("sign-in e2e", () => {
 
       const { session, refreshToken, signupUrl } = await signUp(app, email);
       expect(signupUrl.startsWith(`${DASHBOARD_ORIGIN}/signup/complete#token=`)).toBe(true);
-      expect(session.token_type).toBe("Bearer");
+      expect(session.tokenType).toBe("Bearer");
       expect(session.user.email).toBe(email);
-      expect(session.user.email_verified_at).toEqual(expect.any(String));
+      expect(session.user.emailVerifiedAt).toEqual(expect.any(String));
 
       const loggedIn = await login(app, email);
       expect(loggedIn.statusCode).toBe(200);
@@ -480,7 +486,7 @@ describe("sign-in e2e", () => {
         url: "/api/v1/auth/logout",
         headers: { origin: DASHBOARD_ORIGIN, cookie: `${REFRESH_COOKIE}=${refreshedCookie}` },
       });
-      expect(loggedOut.statusCode).toBe(204);
+      expect(loggedOut.statusCode).toBe(200);
       expect(isCleared(loggedOut, REFRESH_COOKIE)).toBe(true);
       const afterLogout = await refresh(app, refreshedCookie);
       expect(afterLogout.statusCode).toBe(401);
@@ -493,11 +499,11 @@ describe("sign-in e2e", () => {
       const again = await app.inject({
         method: "POST",
         url: "/api/v1/auth/signup/complete",
-        payload: { token: signupToken, password: PASSWORD, display_name: "Test User" },
+        payload: { token: signupToken, password: PASSWORD, displayName: "Test User" },
       });
 
       expect(again.statusCode).toBe(400);
-      expect(again.json<ErrorBody>().code).toBe("VF_TOKEN_INVALID");
+      expect(again.json<ErrorBody>().error.code).toBe("VF_TOKEN_INVALID");
       expect(setCookieLines(again)).toEqual([]);
     });
 
@@ -550,7 +556,7 @@ describe("sign-in e2e", () => {
       const completed = await app.inject({
         method: "POST",
         url: "/api/v1/auth/signup/complete",
-        payload: { token: link.token, password: victimPassword, display_name: "Victim" },
+        payload: { token: link.token, password: victimPassword, displayName: "Victim" },
       });
       expect(completed.statusCode).toBe(201);
 
@@ -558,7 +564,7 @@ describe("sign-in e2e", () => {
       expect(victimLogin.statusCode).toBe(200);
       const attackerLogin = await login(app, victim, attackerPassword);
       expect(attackerLogin.statusCode).toBe(401);
-      expect(attackerLogin.json<ErrorBody>().code).toBe("VF_INVALID_CREDENTIALS");
+      expect(attackerLogin.json<ErrorBody>().error.code).toBe("VF_INVALID_CREDENTIALS");
 
       const secondStart = await app.inject({
         method: "POST",
@@ -603,11 +609,11 @@ describe("sign-in e2e", () => {
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/auth/signup/complete",
-        payload: { token: link.token, password: PASSWORD, display_name: "Test User" },
+        payload: { token: link.token, password: PASSWORD, displayName: "Test User" },
       });
 
       expect(response.statusCode).toBe(409);
-      expect(response.json<ErrorBody>().code).toBe("VF_CONFLICT");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
       expect(setCookieLine(response, REFRESH_COOKIE)).toBeUndefined();
       const users = await admin.$queryRaw<{ count: number }[]>`
         SELECT count(*)::int AS "count" FROM users WHERE email::text = ${email}`;

@@ -1,9 +1,9 @@
-import { DomainError } from "@vetoflux/errors";
 import type { LockoutPolicy } from "../services/lockout-policy.ts";
 import type { DisplayName } from "../value-objects/display-name.value-object.ts";
 import type { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { PasswordHash } from "../value-objects/password-hash.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { IdentityErrors } from "../errors/identity.errors.ts";
 
 interface UserState {
   id: UserId;
@@ -170,7 +170,7 @@ export class User {
   upgradePasswordHash(newHash: PasswordHash): void {
     if (this.#state.passwordHash === null) {
       // Security: a rehash replaces a password; it must never add one to a Google-only account.
-      throw new DomainError("VF_INTERNAL", "Only a user with a password can have it rehashed.");
+      throw IdentityErrors.rehashWithoutPassword();
     }
     this.#state.passwordHash = newHash;
   }

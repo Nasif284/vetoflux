@@ -1,12 +1,9 @@
-import { DomainError } from "@vetoflux/errors";
-
-export const ROLES = ["owner", "admin", "approver", "viewer"] as const;
-
-export type RoleName = (typeof ROLES)[number];
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
+import { ROLE_VALUES, type RoleName } from "../enums/role.enum.ts";
 
 // An array lookup, not `raw in someObject`, so names like "__proto__" are never accepted.
 function isRoleName(raw: string): raw is RoleName {
-  return (ROLES as readonly string[]).includes(raw);
+  return (ROLE_VALUES as readonly string[]).includes(raw);
 }
 
 export class Role {
@@ -18,9 +15,7 @@ export class Role {
 
   static create(raw: string): Role {
     if (!isRoleName(raw)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Unknown role.", {
-        details: [{ field: "role", rule: "one_of" }],
-      });
+      throw WorkspacesErrors.roleUnknown();
     }
     return new Role(raw);
   }

@@ -8,10 +8,11 @@ import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
 import { responseSchema, schemaProblems } from "./fixtures/openapi-schema-check.ts";
 import {
+  dataOf,
+  pageOf,
   PASSWORD,
   WorkspaceWorld,
   type InjectResponse,
-  type Page,
   type MemberBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
@@ -78,16 +79,26 @@ describe("real responses match the committed OpenAPI document", () => {
 
   it("would catch an undocumented field, a missing field and a wrong type", () => {
     const schema = responseSchema(document, "get", "/api/v1/me", 200) ?? {};
-    const user = { id: `usr_${"a".repeat(32)}`, email: "a@example.com", display_name: "A" };
+    const user = { id: `usr_${"a".repeat(32)}`, email: "a@example.com", displayName: "A" };
+    const envelope = (data: object): object => ({ statusCode: 200, message: "OK.", data });
 
-    expect(schemaProblems(document, schema, { user, workspaces: [] })).toEqual([]);
-    expect(schemaProblems(document, schema, { user, workspaces: [], token: "x" })).toEqual([
-      "body.token: is not documented",
+    expect(schemaProblems(document, schema, envelope({ user, workspaces: [] }))).toEqual([]);
+    expect(
+      schemaProblems(document, schema, envelope({ user, workspaces: [], token: "x" })),
+    ).toEqual(["body.data.token: is not documented"]);
+    expect(
+      schemaProblems(document, schema, envelope({ user: { ...user, id: 7 }, workspaces: [] })),
+    ).toEqual(["body.data.user.id: is integer, expected string"]);
+    expect(schemaProblems(document, schema, envelope({ user }))).toEqual([
+      "body.data.workspaces: is missing",
     ]);
-    expect(schemaProblems(document, schema, { user: { ...user, id: 7 }, workspaces: [] })).toEqual([
-      "body.user.id: is integer, expected string",
+    expect(schemaProblems(document, schema, { user, workspaces: [] })).toEqual([
+      "body.statusCode: is missing",
+      "body.message: is missing",
+      "body.data: is missing",
+      "body.user: is not documented",
+      "body.workspaces: is not documented",
     ]);
-    expect(schemaProblems(document, schema, { user })).toEqual(["body.workspaces: is missing"]);
   });
 
   it("matches for sign-in and refresh", async () => {
@@ -113,9 +124,9 @@ describe("real responses match the committed OpenAPI document", () => {
   it("matches for /me and the workspace reads", async () => {
     const owner = await world.signUp();
     const created = await world.request(owner, "POST", "/workspaces", {
-      payload: { slug: "acme-docs", name: "Acme", time_zone: "Asia/Kolkata" },
+      payload: { slug: "acme-docs", name: "Acme", timeZone: "Asia/Kolkata" },
     });
-    const id = created.json<{ id: string }>().id;
+    const id = dataOf<{ id: string }>(created).id;
 
     expect(created.statusCode).toBe(201);
     expectDocumented("post", "/api/v1/workspaces", created);
@@ -138,9 +149,9 @@ describe("real responses match the committed OpenAPI document", () => {
     const invites = await world.request(owner, "GET", `/workspaces/${workspace.id}/invites`);
     const accepted = await world.acceptInvite(teammate, await world.inviteTokenFor(teammate.email));
     const members = await world.request(owner, "GET", `/workspaces/${workspace.id}/members`);
-    const member = members
-      .json<Page<MemberBody>>()
-      .items.find((item) => item.user_id === teammate.publicId);
+    const member = pageOf<MemberBody>(members).data.find(
+      (item) => item.userId === teammate.publicId,
+    );
     const changed = await world.request(
       owner,
       "PATCH",
@@ -155,7 +166,7 @@ describe("real responses match the committed OpenAPI document", () => {
     expectDocumented("get", "/api/v1/workspaces/{ws}/invites", invites);
     expectDocumented("post", "/api/v1/invites/accept", accepted);
     expectDocumented("get", "/api/v1/workspaces/{ws}/members", members);
-    expectDocumented("patch", "/api/v1/workspaces/{ws}/members/{member_id}", changed);
+    expectDocumented("patch", "/api/v1/workspaces/{ws}/members/{memberId}", changed);
   });
 
   it("matches for error answers, including field details", async () => {

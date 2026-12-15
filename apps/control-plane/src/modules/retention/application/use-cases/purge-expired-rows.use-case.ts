@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import type { RetentionPolicy } from "../../domain/services/retention-policy.ts";
 import type { RetentionRepository } from "../ports/repositories/retention.repository.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
@@ -7,6 +6,7 @@ import type {
   PurgeExpiredRowsInput,
   PurgeExpiredRowsResult,
 } from "../ports/use-cases/purge-expired-rows.use-case.port.ts";
+import { RetentionErrors } from "../../domain/errors/retention.errors.ts";
 
 export class PurgeExpiredRowsUseCase implements PurgeExpiredRows {
   readonly #retention: RetentionRepository;
@@ -22,10 +22,7 @@ export class PurgeExpiredRowsUseCase implements PurgeExpiredRows {
   async execute(input: PurgeExpiredRowsInput): Promise<PurgeExpiredRowsResult> {
     const { batchSize } = input;
     if (!Number.isInteger(batchSize) || batchSize < 1) {
-      throw new DomainError(
-        "VF_VALIDATION_FAILED",
-        "Batch size must be a whole number of at least 1.",
-      );
+      throw RetentionErrors.batchSizeInvalid();
     }
     // One "now" for the whole run, so every table is cut at the same moment.
     const cutoffs = this.#policy.cutoffs(this.#clock.now());

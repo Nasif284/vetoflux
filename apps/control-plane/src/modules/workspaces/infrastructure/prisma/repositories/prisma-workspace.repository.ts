@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import { isUniqueViolationOf } from "../../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
@@ -6,6 +5,7 @@ import type { WorkspaceRepository } from "../../../application/ports/repositorie
 import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceMapper } from "../mappers/workspace.mapper.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 const SLUG_UNIQUE_INDEX = "uq_workspaces__slug";
 
@@ -28,7 +28,7 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
     } catch (error) {
       if (isUniqueViolationOf(error, SLUG_UNIQUE_INDEX)) {
         // Security: no `cause`, so the database's message never reaches a log or a response.
-        throw new DomainError("VF_CONFLICT", "This slug is already taken.");
+        throw WorkspacesErrors.slugTaken();
       }
       throw error;
     }

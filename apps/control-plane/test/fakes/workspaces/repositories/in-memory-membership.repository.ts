@@ -1,15 +1,16 @@
+import type { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
 import type {
   MembershipRepository,
   MyWorkspace,
   MyWorkspacesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
-import { DomainError } from "@vetoflux/errors";
 import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
 import type { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
+import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 
 export class InMemoryMembershipRepository implements MembershipRepository {
   readonly #store: InMemoryWorkspacesStore;
@@ -53,23 +54,23 @@ export class InMemoryMembershipRepository implements MembershipRepository {
   }
 
   // Like the real query: active workspaces only, by workspace id (UUIDv7 strings sort the same).
-  listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]> {
+  listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
     const found: MyWorkspace[] = [];
     for (const membership of this.#store.memberships.values()) {
       const workspace = this.#store.workspaces.get(membership.workspaceId.value);
-      if (
-        membership.userId.equals(userId) &&
-        workspace?.isActive() === true &&
-        (page.after === null || workspace.id.value > page.after.value)
-      ) {
+      if (membership.userId.equals(userId) && workspace?.isActive() === true) {
         found.push({ workspace, role: membership.role });
       }
     }
     found.sort((a, b) => (a.workspace.id.value < b.workspace.id.value ? -1 : 1));
-    return Promise.resolve(found.slice(0, page.limit));
+    const end = pagination.offset + pagination.limit;
+    return Promise.resolve({
+      items: found.slice(pagination.offset, end),
+      totalItems: found.length,
+    });
   }
 
   // Returns a copy, like a row read from the database: changing it does not change the store.
@@ -127,9 +128,7 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     }
     const stored = this.#store.memberships.get(membership.id.value);
     if (stored === undefined || stored.version !== membership.version) {
-      return Promise.reject(
-        new DomainError("VF_VERSION_CONFLICT", "The membership was changed by someone else."),
-      );
+      return Promise.reject(WorkspacesErrors.membershipChanged());
     }
     const newVersion = membership.version + 1;
     this.#store.memberships.set(membership.id.value, copyOf(membership, newVersion));
@@ -144,7 +143,7 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve();
   }
 
-    #key(workspaceId: string, userId: UserId): string {
+  #key(workspaceId: string, userId: UserId): string {
     return `${workspaceId}:${userId.value}`;
   }
 }

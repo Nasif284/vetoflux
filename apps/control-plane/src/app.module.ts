@@ -1,5 +1,5 @@
 import { Module, type DynamicModule } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import type { Logger } from "@vetoflux/logger";
 import { HealthModule } from "./modules/health/index.ts";
 import { IdentityModule, IdentityRequestAuthenticator } from "./modules/identity/index.ts";
@@ -8,6 +8,7 @@ import { ConfigModule } from "./shared/infrastructure/config/config.module.ts";
 import type { ControlPlaneConfig } from "./shared/infrastructure/config/control-plane-config.ts";
 import { LOGGER, LoggerModule } from "./shared/infrastructure/logging/logger.module.ts";
 import { PrismaModule } from "./shared/infrastructure/prisma/prisma.module.ts";
+import { ResponseEnvelopeInterceptor } from "./shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import { GlobalErrorFilter } from "./shared/interface/http/filters/error.filter.ts";
 import {
   AuthenticationGuard,
@@ -55,6 +56,7 @@ export class AppModule {
           useFactory: (log: Logger) => new GlobalErrorFilter(log),
           inject: [LOGGER],
         },
+        { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
         {
           provide: REQUEST_AUTHENTICATOR,
           useFactory: (real: IdentityRequestAuthenticator) => overrides.authenticator ?? real,

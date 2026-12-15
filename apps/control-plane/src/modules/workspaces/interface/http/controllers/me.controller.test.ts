@@ -1,4 +1,4 @@
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
@@ -11,6 +11,7 @@ import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/work
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import {
   AuthenticationGuard,
   REQUEST_AUTHENTICATOR,
@@ -57,8 +58,17 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
+// The envelope's `data`: what the route answered, without `statusCode` and `message`.
+function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
+  const data: unknown = bodyOf(response)["data"];
+  if (typeof data !== "object" || data === null) {
+    throw new Error("expected data to be an object");
+  }
+  return Object.fromEntries(Object.entries(data));
+}
+
 function workspacesOf(response: LightMyRequestResponse): Record<string, unknown>[] {
-  const workspaces = bodyOf(response)["workspaces"];
+  const workspaces = dataOf(response)["workspaces"];
   if (!Array.isArray(workspaces)) {
     throw new Error("expected workspaces to be an array");
   }
@@ -118,6 +128,7 @@ async function setup() {
       { provide: APP_GUARD, useClass: AuthenticationGuard },
       { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
+      { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     ],
   }).compile();
   const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -179,6 +190,18 @@ async function setup() {
   };
 }
 
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
+
 describe("GET /me", () => {
   it("returns 401 without a bearer token", async () => {
     const { getWithoutAuth } = await setup();
@@ -195,7 +218,7 @@ describe("GET /me", () => {
     const response = await get({ authorization: "Bearer deleted-token" });
 
     expect(response.statusCode).toBe(401);
-    expect(bodyOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
     expect(response.body).not.toContain("acme-1");
   });
 
@@ -205,11 +228,11 @@ describe("GET /me", () => {
     const response = await get();
 
     expect(response.statusCode).toBe(200);
-    expect(bodyOf(response)).toEqual({
+    expect(dataOf(response)).toEqual({
       user: {
         id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
         email: "ada@example.com",
-        display_name: "Ada Lovelace",
+        displayName: "Ada Lovelace",
       },
       workspaces: [],
     });
@@ -256,7 +279,7 @@ describe("GET /me", () => {
 
     const response = await get({ authorization: "Bearer other-token" });
 
-    expect(asRecord(bodyOf(response)["user"])["email"]).toBe("grace@example.com");
+    expect(asRecord(dataOf(response)["user"])["email"]).toBe("grace@example.com");
     expect(slugsOf(response)).toEqual(["acme-2"]);
   });
 
@@ -266,9 +289,9 @@ describe("GET /me", () => {
 
     const response = await get();
 
-    expect(Object.keys(bodyOf(response)).sort()).toEqual(["user", "workspaces"]);
-    expect(Object.keys(asRecord(bodyOf(response)["user"])).sort()).toEqual([
-      "display_name",
+    expect(Object.keys(dataOf(response)).sort()).toEqual(["user", "workspaces"]);
+    expect(Object.keys(asRecord(dataOf(response)["user"])).sort()).toEqual([
+      "displayName",
       "email",
       "id",
     ]);

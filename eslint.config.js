@@ -4,6 +4,27 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
+const ERROR_LITERAL_RULES = [
+  {
+    selector: "Literal[value=/^VF_[A-Z0-9_]+$/]",
+    message: "Use ErrorCodes.<NAME> from @vetoflux/errors, not a code string.",
+  },
+  {
+    // Only error details ({ field, rule }); config problems use { variable, rule } on purpose.
+    selector:
+      "ObjectExpression:has(> Property[key.name='field']) > Property[key.name='rule'] > Literal",
+    message: "Use ErrorRules.<NAME> from @vetoflux/errors, not a rule string.",
+  },
+  {
+    selector: "CallExpression[callee.name='HttpCode'] > Literal",
+    message: "Use HttpStatus.<NAME> from @nestjs/common, not a status number.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='status'] > Literal[raw=/^[0-9]+$/]",
+    message: "Use HttpStatus.<NAME> from @nestjs/common, not a status number.",
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -34,6 +55,26 @@ export default tseslint.config(
       // NestJS modules are empty classes that carry a @Module decorator.
       "@typescript-eslint/no-extraneous-class": ["error", { allowWithDecorator: true }],
     },
+  },
+  {
+    // Errors are built only in *.errors.ts factories, so each code, message and rule has one home.
+    files: ["apps/*/src/**/*.ts", "apps/*/test/fakes/**/*.ts"],
+    ignores: ["**/*.test.ts", "**/*.errors.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "NewExpression[callee.name='DomainError']",
+          message:
+            "Add a factory to the module's domain/errors/<module>.errors.ts and throw that instead.",
+        },
+        ...ERROR_LITERAL_RULES,
+      ],
+    },
+  },
+  {
+    files: ["apps/*/src/**/*.errors.ts"],
+    rules: { "no-restricted-syntax": ["error", ...ERROR_LITERAL_RULES] },
   },
   {
     // Plain JS config files are not part of any tsconfig, so skip type-aware rules there.

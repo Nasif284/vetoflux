@@ -42,7 +42,8 @@ export class InMemoryInviteEmailOutboxRepository implements InviteEmailOutboxRep
       return Promise.reject(this.#failure);
     }
     const count = this.#store.inviteEmails.filter(
-      (row) => row.email.workspaceId.equals(workspaceId) && row.queuedAt.getTime() >= since.getTime(),
+      (row) =>
+        row.email.workspaceId.equals(workspaceId) && row.queuedAt.getTime() >= since.getTime(),
     ).length;
     return Promise.resolve(count);
   }

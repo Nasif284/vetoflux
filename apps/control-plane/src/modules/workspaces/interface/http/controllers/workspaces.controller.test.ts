@@ -1,4 +1,4 @@
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
@@ -11,6 +11,7 @@ import { InMemoryWorkspacesStore } from "../../../../../../test/fakes/workspaces
 import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import {
   AuthenticationGuard,
   REQUEST_AUTHENTICATOR,
@@ -33,7 +34,6 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import { WorkspacesController } from "./workspaces.controller.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -63,18 +63,37 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
+// The envelope's `data`: what the route answered, without `statusCode` and `message`.
+function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
+  const data: unknown = bodyOf(response)["data"];
+  if (typeof data !== "object" || data === null) {
+    throw new Error("expected data to be an object");
+  }
+  return Object.fromEntries(Object.entries(data));
+}
+
 function bodyWithoutRequestId(response: LightMyRequestResponse): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(bodyOf(response)).filter(([key]) => key !== "request_id"),
-  );
+  const body = bodyOf(response);
+  const error: unknown = body["error"];
+  if (typeof error !== "object" || error === null) {
+    return body;
+  }
+  return {
+    ...body,
+    error: Object.fromEntries(Object.entries(error).filter(([key]) => key !== "requestId")),
+  };
 }
 
 function itemsOf(response: LightMyRequestResponse): Record<string, unknown>[] {
-  const items = bodyOf(response)["items"];
+  const items = bodyOf(response)["data"];
   if (!Array.isArray(items)) {
     throw new Error("expected items to be an array");
   }
   return items.map(asRecord);
+}
+
+function metaOf(response: LightMyRequestResponse): Record<string, unknown> {
+  return asRecord(bodyOf(response)["meta"]);
 }
 
 // A UUIDv7-looking id; a bigger `n` sorts later.
@@ -123,6 +142,7 @@ async function setup() {
       { provide: APP_GUARD, useClass: AuthenticationGuard },
       { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
+      { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     ],
   }).compile();
   const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -179,7 +199,31 @@ async function setup() {
   };
 }
 
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
+
 describe("POST /workspaces", () => {
+  it("answers { statusCode: 201, message, data } with the created workspace in data", async () => {
+    const { post } = await setup();
+
+    const response = await post(VALID_BODY);
+
+    expect(response.statusCode).toBe(201);
+    expect(Object.keys(bodyOf(response)).sort()).toEqual(["data", "message", "statusCode"]);
+    expect(bodyOf(response)["statusCode"]).toBe(201);
+    expect(bodyOf(response)["message"]).toBe("Workspace created.");
+    expect(dataOf(response)["slug"]).toBe("acme-prod");
+  });
+
   it("returns 401 without a bearer token", async () => {
     const { nest, store } = await setup();
 
@@ -191,8 +235,8 @@ describe("POST /workspaces", () => {
 
   it.each([
     ["status", { status: "suspended" }],
-    ["created_by", { created_by: OTHER_USER_ID }],
-    ["my_role", { my_role: "viewer" }],
+    ["createdBy", { createdBy: OTHER_USER_ID }],
+    ["myRole", { myRole: "viewer" }],
   ])(
     "returns 400 VF_VALIDATION_FAILED for an unknown field (%s) and writes nothing",
     async (_n, extra) => {
@@ -201,7 +245,7 @@ describe("POST /workspaces", () => {
       const response = await post({ ...VALID_BODY, ...extra });
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
       expect(store.isEmpty()).toBe(true);
     },
   );
@@ -212,7 +256,7 @@ describe("POST /workspaces", () => {
     const response = await post({ ...VALID_BODY, slug: "Not A Slug!" });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(store.isEmpty()).toBe(true);
   });
 
@@ -222,7 +266,7 @@ describe("POST /workspaces", () => {
     const response = await post({ slug: "acme-prod" });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
   });
 
   it("returns 409 VF_CONFLICT when the slug is taken", async () => {
@@ -232,7 +276,7 @@ describe("POST /workspaces", () => {
     const response = await post({ ...VALID_BODY, slug: "acme-1" });
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_CONFLICT");
+    expect(errorOf(response)["code"]).toBe("VF_CONFLICT");
   });
 
   it.each([
@@ -247,7 +291,7 @@ describe("POST /workspaces", () => {
       const response = await post(VALID_BODY, { "idempotency-key": key });
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
       expect(store.isEmpty()).toBe(true);
     },
   );
@@ -262,23 +306,23 @@ describe("POST /workspaces", () => {
     );
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_CONFLICT");
+    expect(errorOf(response)["code"]).toBe("VF_CONFLICT");
     expect(store.workspaces.size).toBe(1);
   });
 
   it("creates the workspace and answers 201 with the caller as owner", async () => {
     const { post, store } = await setup();
 
-    const response = await post({ ...VALID_BODY, time_zone: "Europe/Berlin" });
+    const response = await post({ ...VALID_BODY, timeZone: "Europe/Berlin" });
 
     expect(response.statusCode).toBe(201);
-    const body = bodyOf(response);
+    const body = dataOf(response);
     expect(body["id"]).toMatch(/^ws_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(body["slug"]).toBe("acme-prod");
     expect(body["name"]).toBe("Acme Production");
-    expect(body["time_zone"]).toBe("Europe/Berlin");
-    expect(body["my_role"]).toBe("owner");
-    expect(body).not.toHaveProperty("created_by");
+    expect(body["timeZone"]).toBe("Europe/Berlin");
+    expect(body["myRole"]).toBe("owner");
+    expect(body).not.toHaveProperty("createdBy");
     expect(body).not.toHaveProperty("archived_at");
     expect(store.workspaces.size).toBe(1);
   });
@@ -286,12 +330,12 @@ describe("POST /workspaces", () => {
   it("replays the first answer for the same Idempotency-Key and body, even with keys in another order", async () => {
     const { post, store } = await setup();
     const first = await post(
-      { slug: "acme-prod", name: "Acme Production", time_zone: "UTC" },
+      { slug: "acme-prod", name: "Acme Production", timeZone: "UTC" },
       { "idempotency-key": "key-1" },
     );
 
     const second = await post(
-      { time_zone: "UTC", name: "Acme Production", slug: "acme-prod" },
+      { timeZone: "UTC", name: "Acme Production", slug: "acme-prod" },
       { "idempotency-key": "key-1" },
     );
 
@@ -319,7 +363,7 @@ describe("GET /workspaces", () => {
       const response = await get(`/workspaces?limit=${limit}`);
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     },
   );
 
@@ -329,19 +373,20 @@ describe("GET /workspaces", () => {
     const response = await get("/workspaces?sort=name");
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
   });
 
   it.each([
-    ["not base64url", "not-a-cursor!"],
-    ["base64url of text that is not a UUID", Buffer.from("hello").toString("base64url")],
-  ])("returns 400 VF_VALIDATION_FAILED for a cursor that is %s", async (_n, cursor) => {
+    ["zero", "0"],
+    ["not digits", "abc"],
+    ["above 10000", "10001"],
+  ])("returns 400 VF_VALIDATION_FAILED for a page that is %s", async (_n, page) => {
     const { get } = await setup();
 
-    const response = await get(`/workspaces?cursor=${cursor}`);
+    const response = await get(`/workspaces?page=${page}`);
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
   });
 
   it("lists only the caller's workspaces", async () => {
@@ -353,27 +398,26 @@ describe("GET /workspaces", () => {
 
     expect(response.statusCode).toBe(200);
     expect(itemsOf(response).map((item) => item["id"])).toEqual([`ws_${workspaceUuid(1)}`]);
-    expect(bodyOf(response)["next_cursor"]).toBeNull();
+    expect(metaOf(response)["totalPages"]).toBe(1);
   });
 
-  it("pages with next_cursor: the first page has a cursor and the next page ends with null", async () => {
+  it("pages with page numbers: meta gives the page, the limit and the totals", async () => {
     const { get, addWorkspaceFor } = await setup();
     addWorkspaceFor(1, USER_ID, "owner");
     addWorkspaceFor(2, USER_ID, "admin");
 
-    const first = await get("/workspaces?limit=1");
-    const cursor = bodyOf(first)["next_cursor"];
+    const first = await get(`/workspaces?limit=1`);
 
     expect(first.statusCode).toBe(200);
     expect(itemsOf(first).map((item) => item["id"])).toEqual([`ws_${workspaceUuid(1)}`]);
-    expect(cursor).toBe(encodeCursor(workspaceUuid(1)));
+    expect(metaOf(first)).toEqual({ page: 1, limit: 1, totalItems: 2, totalPages: 2 });
 
-    const second = await get(`/workspaces?limit=1&cursor=${String(cursor)}`);
+    const second = await get(`/workspaces?limit=1&page=2`);
 
     expect(second.statusCode).toBe(200);
     expect(itemsOf(second).map((item) => item["id"])).toEqual([`ws_${workspaceUuid(2)}`]);
-    expect(itemsOf(second)[0]?.["my_role"]).toBe("admin");
-    expect(bodyOf(second)["next_cursor"]).toBeNull();
+    expect(itemsOf(second)[0]?.["myRole"]).toBe("admin");
+    expect(metaOf(second)).toEqual({ page: 2, limit: 1, totalItems: 2, totalPages: 2 });
   });
 });
 
@@ -406,7 +450,7 @@ describe("GET /workspaces/:ws", () => {
     const response = await get(`/workspaces/ws_${workspaceUuid(1)}`);
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
   });
 
   it("returns the workspace with the caller's role", async () => {
@@ -418,10 +462,10 @@ describe("GET /workspaces/:ws", () => {
     const response = await get(`/workspaces/ws_${workspaceUuid(2)}`);
 
     expect(response.statusCode).toBe(200);
-    const body = bodyOf(response);
+    const body = dataOf(response);
     expect(body["id"]).toBe(`ws_${workspaceUuid(2)}`);
     expect(body["slug"]).toBe("acme-2");
-    expect(body["my_role"]).toBe("viewer");
-    expect(body).not.toHaveProperty("created_by");
+    expect(body["myRole"]).toBe("viewer");
+    expect(body).not.toHaveProperty("createdBy");
   });
 });

@@ -1,15 +1,13 @@
 import type { Workspace as WorkspaceRow } from "../../../../../generated/prisma/client.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import {
-  AUDIT_RETENTION_CLASSES,
-  FAIL_MODES,
-  Workspace,
-  WORKSPACE_STATUSES,
-} from "../../../domain/entities/workspace.entity.ts";
+import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
+import { WORKSPACE_STATUS_VALUES } from "../../../domain/enums/workspace-status.enum.ts";
+import { FAIL_MODE_VALUES } from "../../../domain/enums/fail-mode.enum.ts";
+import { AUDIT_RETENTION_CLASS_VALUES } from "../../../domain/enums/audit-retention-class.enum.ts";
 
 function oneOf<T extends string>(allowed: readonly T[], raw: string, column: string): T {
   const found = allowed.find((value) => value === raw);
@@ -36,11 +34,15 @@ export const WorkspaceMapper = {
         slug: WorkspaceSlug.create(row.slug),
         name: WorkspaceName.create(row.name),
         timeZone: TimeZone.create(row.timeZone),
-        status: oneOf(WORKSPACE_STATUSES, row.status, "status"),
-        failModeWriteTools: oneOf(FAIL_MODES, row.failModeWriteTools, "fail_mode_write_tools"),
-        failModeReadTools: oneOf(FAIL_MODES, row.failModeReadTools, "fail_mode_read_tools"),
+        status: oneOf(WORKSPACE_STATUS_VALUES, row.status, "status"),
+        failModeWriteTools: oneOf(
+          FAIL_MODE_VALUES,
+          row.failModeWriteTools,
+          "fail_mode_write_tools",
+        ),
+        failModeReadTools: oneOf(FAIL_MODE_VALUES, row.failModeReadTools, "fail_mode_read_tools"),
         auditRetentionClass: oneOf(
-          AUDIT_RETENTION_CLASSES,
+          AUDIT_RETENTION_CLASS_VALUES,
           row.auditRetentionClass,
           "audit_retention_class",
         ),

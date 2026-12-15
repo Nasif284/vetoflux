@@ -1,9 +1,10 @@
 import { Inject, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { DomainError, isDomainError } from "@vetoflux/errors";
+import { DomainError, ErrorCodes, isDomainError } from "@vetoflux/errors";
 import { WORKSPACE_ACTION_KEY } from "../decorators/require-workspace-action.decorator.ts";
 import type { Principal } from "./authentication.guard.ts";
 import { parseWorkspaceId } from "./workspace-id.ts";
+import { SharedErrors } from "../../../domain/errors/shared.errors.ts";
 
 export interface WorkspaceAccessRequest {
   userId: string;
@@ -59,10 +60,10 @@ export class WorkspaceAccessGuard implements CanActivate {
     const workspaceId = parseWorkspaceId(rawWorkspaceId);
     // Security: 404, not 400, so a malformed ID looks the same as another tenant's (api.md).
     if (workspaceId === undefined) {
-      throw new DomainError("VF_NOT_FOUND", "Not found");
+      throw SharedErrors.notFound();
     }
     if (request.principal === undefined) {
-      throw new DomainError("VF_UNAUTHENTICATED", "Authentication required");
+      throw SharedErrors.authenticationRequired();
     }
 
     const allowed = await this.#authorize({
@@ -82,7 +83,7 @@ export class WorkspaceAccessGuard implements CanActivate {
     try {
       return await this.#authorizer.authorize(accessRequest);
     } catch (error) {
-      if (isDomainError(error) && error.code === "VF_FORBIDDEN") {
+      if (isDomainError(error) && error.code === ErrorCodes.FORBIDDEN) {
         throw error;
       }
       // Security: any other failure denies, and its message never reaches the client.
@@ -92,5 +93,5 @@ export class WorkspaceAccessGuard implements CanActivate {
 }
 
 function forbidden(cause?: unknown): DomainError {
-  return new DomainError("VF_FORBIDDEN", "Not allowed in this workspace", { cause });
+  return SharedErrors.notAllowedInWorkspace({ cause });
 }

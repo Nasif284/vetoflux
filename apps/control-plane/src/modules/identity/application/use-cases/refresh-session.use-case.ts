@@ -1,4 +1,5 @@
-import { DomainError } from "@vetoflux/errors";
+import { ErrorCodes, type DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 import { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
 import type { User } from "../../domain/entities/user.entity.ts";
 import { RefreshTokenRotation } from "../../domain/services/refresh-token-rotation.ts";
@@ -20,16 +21,17 @@ import type {
   RefreshSessionResult,
 } from "../ports/use-cases/refresh-session.use-case.port.ts";
 
+type RefusalCode = typeof ErrorCodes.UNAUTHENTICATED | typeof ErrorCodes.REFRESH_REUSED;
+
 type Outcome =
-  | { kind: "rotated"; user: User; session: IssuedSession }
-  | { kind: "refused"; code: "VF_UNAUTHENTICATED" | "VF_REFRESH_REUSED" };
+  { kind: "rotated"; user: User; session: IssuedSession } | { kind: "refused"; code: RefusalCode };
 
-const UNAUTHENTICATED = { kind: "refused", code: "VF_UNAUTHENTICATED" } as const;
+const UNAUTHENTICATED = { kind: "refused", code: ErrorCodes.UNAUTHENTICATED } as const;
 
-function refusal(code: "VF_UNAUTHENTICATED" | "VF_REFRESH_REUSED"): DomainError {
-  return code === "VF_REFRESH_REUSED"
-    ? new DomainError("VF_REFRESH_REUSED", "This session was ended. Please sign in again.")
-    : new DomainError("VF_UNAUTHENTICATED", "Please sign in again.");
+function refusal(code: RefusalCode): DomainError {
+  return code === ErrorCodes.REFRESH_REUSED
+    ? IdentityErrors.refreshReused()
+    : IdentityErrors.signInAgain();
 }
 
 export class RefreshSessionUseCase implements RefreshSession {
@@ -58,12 +60,12 @@ export class RefreshSessionUseCase implements RefreshSession {
 
   async execute(input: RefreshSessionInput): Promise<RefreshSessionResult> {
     if (input.refreshToken === null || input.refreshToken === "") {
-      throw refusal("VF_UNAUTHENTICATED");
+      throw refusal(ErrorCodes.UNAUTHENTICATED);
     }
     const hash = this.#tokens.hashOf(input.refreshToken);
     const userId = await this.#lookup.findUserIdByRefreshTokenHash(hash);
     if (userId === null) {
-      throw refusal("VF_UNAUTHENTICATED");
+      throw refusal(ErrorCodes.UNAUTHENTICATED);
     }
 
     // Returned, not thrown: the family revoke on reuse must commit (docs/specs/s4-sign-in.md §4).
@@ -93,7 +95,7 @@ export class RefreshSessionUseCase implements RefreshSession {
     if (decision === "reused") {
       // Security: a replayed token means it may be stolen, so every session of this sign-in ends.
       await repositories.refreshTokens.revokeFamily(current.familyId, now);
-      return { kind: "refused", code: "VF_REFRESH_REUSED" };
+      return { kind: "refused", code: ErrorCodes.REFRESH_REUSED };
     }
     if (decision === "expired") {
       return UNAUTHENTICATED;

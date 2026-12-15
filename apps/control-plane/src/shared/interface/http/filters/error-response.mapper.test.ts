@@ -11,11 +11,9 @@ import { toErrorResponse } from "./error-response.mapper.ts";
 const REQUEST_ID = "req_current";
 
 const INTERNAL_BODY = {
-  code: "VF_INTERNAL",
+  statusCode: 500,
   message: "Internal error",
-  rule_id: null,
-  request_id: REQUEST_ID,
-  retryable: false,
+  error: { code: "VF_INTERNAL", ruleId: null, requestId: REQUEST_ID, retryable: false },
 };
 
 function fastifyError(code: string, statusCode: number): Error {
@@ -26,7 +24,7 @@ function sortedKeys(value: object): string[] {
   return Object.keys(value).sort();
 }
 
-const BASE_KEYS = ["code", "message", "request_id", "retryable", "rule_id"];
+const BASE_KEYS = ["code", "requestId", "retryable", "ruleId"];
 
 describe("toErrorResponse: unexpected errors", () => {
   it("an unknown Error becomes a generic 500 and leaks neither message nor stack", () => {
@@ -110,13 +108,12 @@ describe("toErrorResponse: known errors", () => {
     expect(result.status).toBe(404);
     expect(result.unexpected).toBe(false);
     expect(result.body).toEqual({
-      code: "VF_NOT_FOUND",
+      statusCode: 404,
       message: "Agent not found",
-      rule_id: null,
-      request_id: REQUEST_ID,
-      retryable: false,
+      error: { code: "VF_NOT_FOUND", ruleId: null, requestId: REQUEST_ID, retryable: false },
     });
-    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+    expect(sortedKeys(result.body)).toEqual(["error", "message", "statusCode"]);
+    expect(sortedKeys(result.body.error)).toEqual(BASE_KEYS);
   });
 
   it("a retryable catalog code sets retryable true", () => {
@@ -126,7 +123,7 @@ describe("toErrorResponse: known errors", () => {
     );
 
     expect(result.status).toBe(503);
-    expect(result.body.retryable).toBe(true);
+    expect(result.body.error.retryable).toBe(true);
     expect(result.unexpected).toBe(false);
   });
 
@@ -149,8 +146,8 @@ describe("toErrorResponse: known errors", () => {
     );
 
     expect(result.status).toBe(400);
-    expect(result.body.details).toEqual(details);
-    expect(sortedKeys(result.body)).toEqual([...BASE_KEYS, "details"].sort());
+    expect(result.body.error.details).toEqual(details);
+    expect(sortedKeys(result.body.error)).toEqual([...BASE_KEYS, "details"].sort());
   });
 
   it("an error without details has no details key", () => {
@@ -159,7 +156,7 @@ describe("toErrorResponse: known errors", () => {
       REQUEST_ID,
     );
 
-    expect("details" in result.body).toBe(false);
+    expect("details" in result.body.error).toBe(false);
   });
 
   it("a VetofluxError keeps its rule id but uses the current request id", () => {
@@ -172,10 +169,10 @@ describe("toErrorResponse: known errors", () => {
 
     expect(result.status).toBe(429);
     expect(result.unexpected).toBe(false);
-    expect(result.body.retryable).toBe(true);
-    expect(result.body.rule_id).toBe("r1");
-    expect(result.body.request_id).toBe(REQUEST_ID);
-    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+    expect(result.body.error.retryable).toBe(true);
+    expect(result.body.error.ruleId).toBe("r1");
+    expect(result.body.error.requestId).toBe(REQUEST_ID);
+    expect(sortedKeys(result.body.error)).toEqual(BASE_KEYS);
   });
 });
 
@@ -185,9 +182,9 @@ describe("toErrorResponse: Fastify content-parser errors", () => {
 
     expect(result.status).toBe(413);
     expect(result.unexpected).toBe(false);
-    expect(result.body.code).toBe("VF_PAYLOAD_TOO_LARGE");
-    expect(result.body.request_id).toBe(REQUEST_ID);
-    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+    expect(result.body.error.code).toBe("VF_PAYLOAD_TOO_LARGE");
+    expect(result.body.error.requestId).toBe(REQUEST_ID);
+    expect(sortedKeys(result.body.error)).toEqual(BASE_KEYS);
   });
 
   it.each([
@@ -200,12 +197,12 @@ describe("toErrorResponse: Fastify content-parser errors", () => {
 
     expect(result.status).toBe(400);
     expect(result.unexpected).toBe(false);
-    expect(result.body.code).toBe("VF_VALIDATION_FAILED");
+    expect(result.body.error.code).toBe("VF_VALIDATION_FAILED");
     expect(result.body.message.length).toBeGreaterThan(0);
     expect(result.body.message).not.toContain("content-type");
     expect(result.body.message).not.toContain("Unsupported Media Type");
     expect(result.body.message).not.toContain("fastify");
-    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+    expect(sortedKeys(result.body.error)).toEqual(BASE_KEYS);
   });
 
   it("a parser error that Nest's Fastify adapter wrapped in an HttpException is mapped by its cause", () => {
@@ -217,7 +214,7 @@ describe("toErrorResponse: Fastify content-parser errors", () => {
 
     expect(result.status).toBe(413);
     expect(result.unexpected).toBe(false);
-    expect(result.body.code).toBe("VF_PAYLOAD_TOO_LARGE");
+    expect(result.body.error.code).toBe("VF_PAYLOAD_TOO_LARGE");
     expect(result.body.message).not.toContain("fastify");
   });
 
@@ -229,7 +226,7 @@ describe("toErrorResponse: Fastify content-parser errors", () => {
 
     expect(result.status).toBe(400);
     expect(result.unexpected).toBe(false);
-    expect(result.body.code).toBe("VF_VALIDATION_FAILED");
+    expect(result.body.error.code).toBe("VF_VALIDATION_FAILED");
   });
 
   it("an HttpException whose cause is not an allow-listed parser error stays a 500", () => {
@@ -251,7 +248,7 @@ describe("toErrorResponse: Fastify router errors", () => {
 
     expect(result.status).toBe(400);
     expect(result.unexpected).toBe(false);
-    expect(result.body.code).toBe("VF_VALIDATION_FAILED");
+    expect(result.body.error.code).toBe("VF_VALIDATION_FAILED");
     expect(result.body.message).not.toContain("fastify");
   });
 
@@ -260,7 +257,7 @@ describe("toErrorResponse: Fastify router errors", () => {
 
     expect(result.status).toBe(404);
     expect(result.unexpected).toBe(false);
-    expect(result.body.code).toBe("VF_NOT_FOUND");
+    expect(result.body.error.code).toBe("VF_NOT_FOUND");
     expect(result.body.message).not.toContain("fastify");
   });
 });
@@ -274,9 +271,9 @@ describe("toErrorResponse: Nest not found", () => {
 
     expect(result.status).toBe(404);
     expect(result.unexpected).toBe(false);
-    expect(result.body.code).toBe("VF_NOT_FOUND");
+    expect(result.body.error.code).toBe("VF_NOT_FOUND");
     expect(JSON.stringify(result.body)).not.toContain("token");
     expect(JSON.stringify(result.body)).not.toContain("private");
-    expect(sortedKeys(result.body)).toEqual(BASE_KEYS);
+    expect(sortedKeys(result.body.error)).toEqual(BASE_KEYS);
   });
 });

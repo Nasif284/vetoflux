@@ -1,3 +1,4 @@
+import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
 import type { AcceptInviteResult } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 import type { CreateInviteResult } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
 import type {
@@ -5,9 +6,7 @@ import type {
   ListInvitesResult,
 } from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { toPublicInviteId } from "../ids/invite-id.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";
-import type { InvitePageResponse } from "../schemas/invite-page.response.ts";
 import type { InviteResponse } from "../schemas/invite.response.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 import { toPublicWorkspaceId } from "./workspace.presenter.ts";
@@ -18,10 +17,10 @@ export function toInviteResponse(invite: ListedInvite): InviteResponse {
     id: toPublicInviteId(invite.id.value),
     email: invite.email.value,
     role: invite.role.value,
-    expires_at: invite.expiresAt.toISOString(),
+    expiresAt: invite.expiresAt.toISOString(),
     expired: invite.expired,
-    created_at: invite.createdAt.toISOString(),
-    created_by: toPublicUserId(invite.createdBy.value),
+    createdAt: invite.createdAt.toISOString(),
+    createdBy: toPublicUserId(invite.createdBy.value),
   };
 }
 
@@ -31,23 +30,28 @@ export function toCreatedInviteResponse(result: CreateInviteResult): InviteRespo
     id: toPublicInviteId(result.id),
     email: result.email,
     role: result.role,
-    expires_at: result.expiresAt,
+    expiresAt: result.expiresAt,
     expired: false,
-    created_at: result.createdAt,
-    created_by: toPublicUserId(result.createdBy),
+    createdAt: result.createdAt,
+    createdBy: toPublicUserId(result.createdBy),
   };
 }
 
-export function toInvitePageResponse(result: ListInvitesResult): InvitePageResponse {
+export function toInvitePage(result: ListInvitesResult): Page<InviteResponse> {
   return {
-    items: result.items.map(toInviteResponse),
-    next_cursor: result.nextCursor === null ? null : encodeCursor(result.nextCursor),
+    data: result.items.map(toInviteResponse),
+    meta: {
+      page: result.page,
+      limit: result.limit,
+      totalItems: result.totalItems,
+      totalPages: result.totalPages,
+    },
   };
 }
 
 export function toAcceptInviteResponse(result: AcceptInviteResult): AcceptInviteResponse {
   return {
-    workspace_id: toPublicWorkspaceId(result.workspaceId),
+    workspaceId: toPublicWorkspaceId(result.workspaceId),
     role: result.role,
   };
 }

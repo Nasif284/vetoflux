@@ -1,10 +1,9 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import {
-  AUDIT_RETENTION_CLASSES,
-  FAIL_MODES,
-  WORKSPACE_STATUSES,
-} from "../../../domain/entities/workspace.entity.ts";
-import { ROLES } from "../../../domain/value-objects/role.value-object.ts";
+import {} from "../../../domain/entities/workspace.entity.ts";
+import { WORKSPACE_STATUS_VALUES } from "../../../domain/enums/workspace-status.enum.ts";
+import { FAIL_MODE_VALUES } from "../../../domain/enums/fail-mode.enum.ts";
+import { AUDIT_RETENTION_CLASS_VALUES } from "../../../domain/enums/audit-retention-class.enum.ts";
+import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
 // A workspace with the caller's role in it (spec §3.7, Q25).
 export interface WorkspaceResponse {
   // `ws_` + the dashed lowercase UUID.
@@ -12,18 +11,18 @@ export interface WorkspaceResponse {
   slug: string;
   name: string;
   status: string;
-  time_zone: string;
-  fail_mode_write_tools: string;
-  fail_mode_read_tools: string;
-  audit_retention_class: string;
+  timeZone: string;
+  failModeWriteTools: string;
+  failModeReadTools: string;
+  auditRetentionClass: string;
   // A decimal string, because JSON numbers lose precision past 2^53; null means no daily cap.
-  daily_budget_micros: string | null;
-  restore_llm_replies: boolean;
-  config_version: number;
+  dailyBudgetMicros: string | null;
+  restoreLlmReplies: boolean;
+  configVersion: number;
   // ISO 8601 UTC.
-  created_at: string;
+  createdAt: string;
   version: number;
-  my_role: string;
+  myRole: string;
 }
 
 // The OpenAPI description of the shape above; `implements` keeps the two in step.
@@ -38,36 +37,36 @@ export class WorkspaceResponseDoc implements WorkspaceResponse {
   @ApiProperty({ type: String })
   name!: string;
 
-  @ApiProperty({ type: String, enum: WORKSPACE_STATUSES })
+  @ApiProperty({ type: String, enum: WORKSPACE_STATUS_VALUES })
   status!: string;
 
   @ApiProperty({ type: String, description: "IANA time zone, for example `Asia/Kolkata`." })
-  time_zone!: string;
+  timeZone!: string;
 
-  @ApiProperty({ type: String, enum: FAIL_MODES })
-  fail_mode_write_tools!: string;
+  @ApiProperty({ type: String, enum: FAIL_MODE_VALUES })
+  failModeWriteTools!: string;
 
-  @ApiProperty({ type: String, enum: FAIL_MODES })
-  fail_mode_read_tools!: string;
+  @ApiProperty({ type: String, enum: FAIL_MODE_VALUES })
+  failModeReadTools!: string;
 
-  @ApiProperty({ type: String, enum: AUDIT_RETENTION_CLASSES })
-  audit_retention_class!: string;
+  @ApiProperty({ type: String, enum: AUDIT_RETENTION_CLASS_VALUES })
+  auditRetentionClass!: string;
 
   @ApiProperty({ type: String, nullable: true, pattern: "^[0-9]+$" })
-  daily_budget_micros!: string | null;
+  dailyBudgetMicros!: string | null;
 
   @ApiProperty({ type: Boolean })
-  restore_llm_replies!: boolean;
+  restoreLlmReplies!: boolean;
 
   @ApiProperty({ type: "integer" })
-  config_version!: number;
+  configVersion!: number;
 
   @ApiProperty({ type: String, format: "date-time" })
-  created_at!: string;
+  createdAt!: string;
 
   @ApiProperty({ type: "integer", minimum: 1 })
   version!: number;
 
-  @ApiProperty({ type: String, enum: ROLES })
-  my_role!: string;
+  @ApiProperty({ type: String, enum: ROLE_VALUES })
+  myRole!: string;
 }

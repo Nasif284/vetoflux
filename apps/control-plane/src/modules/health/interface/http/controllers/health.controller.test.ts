@@ -1,10 +1,11 @@
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
 import { afterEach, describe, expect, it } from "vitest";
 import { FakeDependencyProbe } from "../../../../../../test/fakes/health/services/fake-dependency-probe.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { CheckReadinessUseCase } from "../../../application/use-cases/check-readiness.use-case.ts";
 import { CHECK_READINESS } from "../../../application/ports/use-cases/check-readiness.use-case.port.ts";
@@ -35,6 +36,7 @@ async function setup(
     providers: [
       { provide: CHECK_READINESS, useValue: new CheckReadinessUseCase({ probes, timeoutMs }) },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
+      { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     ],
   }).compile();
   const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -45,11 +47,16 @@ async function setup(
   return created;
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null) {
-    throw new Error("expected an object");
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
   }
-  return Object.fromEntries(Object.entries(value));
+  return Object.fromEntries(Object.entries(error));
 }
 
 describe("HealthController", () => {
@@ -59,7 +66,7 @@ describe("HealthController", () => {
     const response = await nest.inject({ method: "GET", url: "/readyz" });
 
     expect(response.statusCode).toBe(503);
-    const body = asRecord(response.json());
+    const body = errorOf(response);
     expect(body["code"]).toBe("VF_DEPENDENCY_UNAVAILABLE");
     expect(body["details"]).toEqual([{ field: "postgres", rule: "unavailable" }]);
   });
@@ -70,7 +77,7 @@ describe("HealthController", () => {
     const response = await nest.inject({ method: "GET", url: "/readyz" });
 
     expect(response.statusCode).toBe(503);
-    const body = asRecord(response.json());
+    const body = errorOf(response);
     expect(body["code"]).toBe("VF_DEPENDENCY_UNAVAILABLE");
     expect(body["details"]).toEqual([{ field: "postgres", rule: "unavailable" }]);
   });
@@ -104,7 +111,7 @@ describe("HealthController", () => {
 
     const ready = await nest.inject({ method: "GET", url: "/readyz" });
     expect(ready.statusCode).toBe(503);
-    expect(asRecord(ready.json())["code"]).toBe("VF_DEPENDENCY_UNAVAILABLE");
+    expect(errorOf(ready)["code"]).toBe("VF_DEPENDENCY_UNAVAILABLE");
     expect(probe.calls).toBe(0);
   });
 

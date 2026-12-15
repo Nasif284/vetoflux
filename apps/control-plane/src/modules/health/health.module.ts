@@ -32,7 +32,6 @@ const DEPENDENCY_PROBES = Symbol("DependencyProbes");
   exports: [CHECK_READINESS],
 })
 export class HealthModule {
-  /** HealthModule with the given probes instead of the Prisma probe (tests). */
   static withProbes(probes: readonly DependencyProbe[]): DynamicModule {
     return {
       module: HealthModule,

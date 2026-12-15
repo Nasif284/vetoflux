@@ -1,7 +1,8 @@
 import { Inject, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { DomainError, isDomainError } from "@vetoflux/errors";
+import { DomainError, ErrorCodes, isDomainError } from "@vetoflux/errors";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
+import { SharedErrors } from "../../../domain/errors/shared.errors.ts";
 
 /** Who made the request, once the bearer token is accepted. */
 export interface Principal {
@@ -24,7 +25,10 @@ interface AuthenticatedRequest {
 const BEARER_HEADER = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/i;
 
 // The only authenticator failures a client may see; anything else becomes VF_UNAUTHENTICATED.
-const PASS_THROUGH_CODES: ReadonlySet<string> = new Set(["VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED"]);
+const PASS_THROUGH_CODES: ReadonlySet<string> = new Set([
+  ErrorCodes.UNAUTHENTICATED,
+  ErrorCodes.TOKEN_EXPIRED,
+]);
 
 /** Global guard, deny by default: a valid bearer token unless @Public() (s4-foundation §4.8). */
 export class AuthenticationGuard implements CanActivate {
@@ -101,5 +105,5 @@ function hasUserId(value: unknown): value is { userId: string } {
 }
 
 function unauthenticated(cause?: unknown): DomainError {
-  return new DomainError("VF_UNAUTHENTICATED", "Authentication required", { cause });
+  return SharedErrors.authenticationRequired({ cause });
 }

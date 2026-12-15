@@ -1,25 +1,23 @@
-import { DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../errors/identity.errors.ts";
+import {
+  ACTION_TOKEN_PURPOSE_VALUES,
+  type ActionTokenPurposeName,
+} from "../enums/action-token-purpose.enum.ts";
 
-const PURPOSES = ["password_reset"] as const;
-
-export type ActionTokenPurposeValue = (typeof PURPOSES)[number];
-
-function isPurpose(raw: string): raw is ActionTokenPurposeValue {
-  return (PURPOSES as readonly string[]).includes(raw);
+function isPurpose(raw: string): raw is ActionTokenPurposeName {
+  return (ACTION_TOKEN_PURPOSE_VALUES as readonly string[]).includes(raw);
 }
 
 export class ActionTokenPurpose {
-  readonly value: ActionTokenPurposeValue;
+  readonly value: ActionTokenPurposeName;
 
-  private constructor(value: ActionTokenPurposeValue) {
+  private constructor(value: ActionTokenPurposeName) {
     this.value = value;
   }
 
   static create(raw: string): ActionTokenPurpose {
     if (!isPurpose(raw)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Unknown action token purpose.", {
-        details: [{ field: "purpose", rule: "one_of" }],
-      });
+      throw IdentityErrors.actionTokenPurposeUnknown();
     }
     return new ActionTokenPurpose(raw);
   }

@@ -1,10 +1,10 @@
-import type { ExternalLoginProvider } from "../../../../src/modules/identity/domain/entities/external-login.entity.ts";
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { IdentityLookupRepository } from "../../../../src/modules/identity/application/ports/repositories/identity-lookup.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { sameBytes } from "./in-memory-refresh-token.repository.ts";
+import { type ExternalLoginProvider } from "../../../../src/modules/identity/domain/enums/external-login-provider.enum.ts";
 
 export class InMemoryIdentityLookupRepository implements IdentityLookupRepository {
   readonly #store: InMemoryIdentityStore;

@@ -1,4 +1,5 @@
-import { DomainError } from "@vetoflux/errors";
+import { ErrorRules } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 const MAX_CODE_POINTS = 100;
 
@@ -8,12 +9,6 @@ const CONTROL_CHARACTER = /\p{Cc}/u;
 // The `u` flag counts code points like Postgres char_length(); `s` lets `.` match everything.
 function countCodePoints(text: string): number {
   return text.match(/./gsu)?.length ?? 0;
-}
-
-function rejected(rule: string): DomainError {
-  return new DomainError("VF_VALIDATION_FAILED", "Workspace name is not valid.", {
-    details: [{ field: "name", rule }],
-  });
 }
 
 export class WorkspaceName {
@@ -26,12 +21,12 @@ export class WorkspaceName {
   static create(raw: string): WorkspaceName {
     // Checked before trimming, because trim() would silently drop a leading or trailing newline.
     if (CONTROL_CHARACTER.test(raw)) {
-      throw rejected("no_control_characters");
+      throw WorkspacesErrors.workspaceNameInvalid(ErrorRules.NO_CONTROL_CHARACTERS);
     }
     const trimmed = raw.trim();
     const length = countCodePoints(trimmed);
     if (length < 1 || length > MAX_CODE_POINTS) {
-      throw rejected("length");
+      throw WorkspacesErrors.workspaceNameInvalid(ErrorRules.LENGTH);
     }
     return new WorkspaceName(trimmed);
   }

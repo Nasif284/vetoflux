@@ -3,13 +3,13 @@ import type { Membership } from "../../../domain/entities/membership.entity.ts";
 import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import type { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 
-/** One keyset page of the caller's workspaces (spec Q24). */
+/** One page of the caller's workspaces and how many there are in all. */
 export interface MyWorkspacesPage {
-  /** Only workspaces whose id sorts after this one; null for the first page. */
-  after: WorkspaceId | null;
-  limit: number;
+  items: MyWorkspace[];
+  totalItems: number;
 }
 
 /** One workspace the user belongs to, with the user's role in it. */
@@ -22,8 +22,8 @@ export interface MembershipRepository {
   /** The user's role, or null. Security: also null unless the workspace is active (spec Q14). */
   findRole(workspaceId: string, userId: UserId): Promise<Role | null>;
 
-  /** The user's memberships in active workspaces, oldest first, at most `page.limit`. */
-  listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]>;
+  /** One page of the user's memberships in active workspaces, in workspace id order. */
+  listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage>;
 
   /** The membership with this id in this workspace, or null when there is none. */
   findById(workspaceId: WorkspaceId, membershipId: MembershipId): Promise<Membership | null>;

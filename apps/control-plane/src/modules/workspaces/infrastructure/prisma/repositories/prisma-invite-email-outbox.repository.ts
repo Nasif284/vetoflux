@@ -5,9 +5,10 @@ import type {
   InviteEmailOutboxRepository,
 } from "../../../application/ports/repositories/invite-email-outbox.repository.port.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import { EmailTemplates } from "../../../../../shared/domain/enums/email-template.enum.ts";
+import { OutboundEmailStatuses } from "../../../../../shared/domain/enums/outbound-email-status.enum.ts";
 
 const PAYLOAD_KEY_BYTES = 32;
-const INVITE_TEMPLATE = "invite";
 
 export interface InviteEmailOutboxSettings {
   /** AES-256-GCM key for `payload_enc`, the same key as identity's account emails. */
@@ -36,7 +37,7 @@ export class PrismaInviteEmailOutboxRepository implements InviteEmailOutboxRepos
     // The keys of spec §3.7; link_expires_at lets the worker refuse to send a dead link (Q20).
     const payloadEnc = sealEmailPayload(
       this.#payloadKey,
-      { rowId: id, template: INVITE_TEMPLATE },
+      { rowId: id, template: EmailTemplates.INVITE },
       {
         invite_url: email.inviteUrl,
         workspace_name: email.workspaceName,
@@ -53,9 +54,9 @@ export class PrismaInviteEmailOutboxRepository implements InviteEmailOutboxRepos
           id,
           workspaceId: email.workspaceId.value,
           toEmail: email.toEmail.value,
-          template: INVITE_TEMPLATE,
+          template: EmailTemplates.INVITE,
           payloadEnc,
-          status: "queued",
+          status: OutboundEmailStatuses.QUEUED,
         },
       ],
     });

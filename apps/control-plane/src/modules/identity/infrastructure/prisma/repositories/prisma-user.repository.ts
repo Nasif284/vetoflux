@@ -1,10 +1,10 @@
-import { DomainError } from "@vetoflux/errors";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { UserRepository } from "../../../application/ports/repositories/user.repository.port.ts";
 import type { User } from "../../../domain/entities/user.entity.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { UserMapper } from "../mappers/user.mapper.ts";
 import { isUniqueViolationOf } from "../../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
+import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 
 const EMAIL_UNIQUE_INDEX = "uq_users__email";
 
@@ -38,7 +38,7 @@ export class PrismaUserRepository implements UserRepository {
       // Only the email index means "already registered"; any other failure is a server fault.
       if (isUniqueViolationOf(error, EMAIL_UNIQUE_INDEX)) {
         // Security: no `cause`, because the driver's error text holds the email.
-        throw new DomainError("VF_CONFLICT", "An account with this email exists.");
+        throw IdentityErrors.userEmailTaken();
       }
       throw error;
     }
@@ -51,7 +51,7 @@ export class PrismaUserRepository implements UserRepository {
       data: { ...UserMapper.toUpdateData(user), version: { increment: 1 } },
     });
     if (result.count === 0) {
-      throw new DomainError("VF_VERSION_CONFLICT", "The user changed meanwhile.");
+      throw IdentityErrors.userChanged();
     }
   }
 }

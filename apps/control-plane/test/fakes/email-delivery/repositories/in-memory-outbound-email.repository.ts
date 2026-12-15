@@ -38,7 +38,10 @@ export class InMemoryOutboundEmailRepository implements OutboundEmailRepository 
     this.invalidRows.set(id, { nextAttemptAt, status: "queued" });
   }
 
-  snapshot(): { rows: Map<string, StoredOutboundEmail>; invalidRows: Map<string, StoredInvalidRow> } {
+  snapshot(): {
+    rows: Map<string, StoredOutboundEmail>;
+    invalidRows: Map<string, StoredInvalidRow>;
+  } {
     return { rows: new Map(this.rows), invalidRows: new Map(this.invalidRows) };
   }
 

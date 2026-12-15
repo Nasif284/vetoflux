@@ -1,5 +1,4 @@
-export type CheckStatus = "ok" | "failed";
-
+import { type CheckStatus } from "../../../domain/enums/check-status.enum.ts";
 export interface ReadinessResult {
   ready: boolean;
   /** Probe name → status. No error text, so the response cannot leak hosts or secrets. */

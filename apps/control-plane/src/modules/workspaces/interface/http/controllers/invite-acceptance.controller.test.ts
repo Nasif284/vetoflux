@@ -1,4 +1,4 @@
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
@@ -14,6 +14,7 @@ import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/work
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import {
   AuthenticationGuard,
   REQUEST_AUTHENTICATOR,
@@ -61,6 +62,15 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
     throw new Error("expected an object");
   }
   return Object.fromEntries(Object.entries(value));
+}
+
+// The envelope's `data`: what the route answered, without `statusCode` and `message`.
+function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
+  const data: unknown = bodyOf(response)["data"];
+  if (typeof data !== "object" || data === null) {
+    throw new Error("expected data to be an object");
+  }
+  return Object.fromEntries(Object.entries(data));
 }
 
 async function setup() {
@@ -112,6 +122,7 @@ async function setup() {
       { provide: APP_GUARD, useClass: AuthenticationGuard },
       { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
+      { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     ],
   }).compile();
   const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -165,6 +176,18 @@ async function setup() {
   };
 }
 
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
+
 describe("POST /invites/accept", () => {
   it("returns 401 without a bearer token and does not use the invite", async () => {
     const { accept, addInvite, store } = await setup();
@@ -183,7 +206,7 @@ describe("POST /invites/accept", () => {
     const response = await accept({ token: "never-issued" });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_TOKEN_INVALID");
+    expect(errorOf(response)["code"]).toBe("VF_TOKEN_INVALID");
     expect(store.memberships.size).toBe(0);
   });
 
@@ -193,7 +216,7 @@ describe("POST /invites/accept", () => {
     const response = await accept({ token: "t".repeat(44) });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(store.memberships.size).toBe(0);
   });
 
@@ -203,12 +226,12 @@ describe("POST /invites/accept", () => {
     const response = await accept({});
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
   });
 
   it.each([
     ["role", { role: "admin" }],
-    ["workspace_id", { workspace_id: `ws_${WORKSPACE_UUID}` }],
+    ["workspaceId", { workspaceId: `ws_${WORKSPACE_UUID}` }],
   ])(
     "returns 400 VF_VALIDATION_FAILED for an unknown field (%s) and does not use the invite",
     async (_n, extra) => {
@@ -218,7 +241,7 @@ describe("POST /invites/accept", () => {
       const response = await accept({ token, ...extra });
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
       expect(store.memberships.size).toBe(0);
     },
   );
@@ -230,7 +253,7 @@ describe("POST /invites/accept", () => {
     const response = await accept({ token });
 
     expect(response.statusCode).toBe(410);
-    expect(bodyOf(response)["code"]).toBe("VF_INVITE_EXPIRED");
+    expect(errorOf(response)["code"]).toBe("VF_INVITE_EXPIRED");
     expect(store.memberships.size).toBe(0);
   });
 
@@ -241,7 +264,7 @@ describe("POST /invites/accept", () => {
     const wrong = await accept({ token }, OTHER_AUTH);
 
     expect(wrong.statusCode).toBe(403);
-    expect(bodyOf(wrong)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(wrong)["code"]).toBe("VF_FORBIDDEN");
     expect(isMember(OTHER_USER_ID)).toBe(false);
     expect(store.memberships.size).toBe(0);
 
@@ -259,24 +282,24 @@ describe("POST /invites/accept", () => {
     const response = await accept({ token });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_TOKEN_INVALID");
+    expect(errorOf(response)["code"]).toBe("VF_TOKEN_INVALID");
     expect(store.memberships.size).toBe(1);
   });
 
-  it("adds the membership with the invite's role and answers 200 with workspace_id and role", async () => {
+  it("adds the membership with the invite's role and answers 200 with workspaceId and role", async () => {
     const { accept, addInvite, isMember, store } = await setup();
     const token = addInvite({ role: "approver" });
 
     const response = await accept({ token });
 
     expect(response.statusCode).toBe(200);
-    const body = bodyOf(response);
+    const body = dataOf(response);
     expect(
       Object.keys(body)
         .filter((key) => key !== "request_id")
         .sort(),
-    ).toEqual(["role", "workspace_id"]);
-    expect(body).toMatchObject({ workspace_id: `ws_${WORKSPACE_UUID}`, role: "approver" });
+    ).toEqual(["role", "workspaceId"]);
+    expect(body).toMatchObject({ workspaceId: `ws_${WORKSPACE_UUID}`, role: "approver" });
     expect(isMember(ACCEPTER_ID)).toBe(true);
     expect([...store.memberships.values()][0]?.role.value).toBe("approver");
     expect(response.body).not.toContain(token);

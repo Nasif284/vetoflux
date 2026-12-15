@@ -7,9 +7,12 @@ import type {
   RemoveMember,
   RemoveMemberInput,
 } from "../../ports/use-cases/members/remove-member.use-case.port.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 
 function notFound(): DomainError {
-  return new DomainError("VF_NOT_FOUND", "Member not found.");
+  return WorkspacesErrors.memberNotFound();
 }
 
 // A malformed path id is reported as not found, like any other unknown id (spec §8).
@@ -46,7 +49,7 @@ export class RemoveMemberUseCase implements RemoveMember {
       // Read again under the lock; the guard's check may be stale.
       const actorRole = await repositories.memberships.findRole(workspaceId.value, userId);
       if (actorRole === null) {
-        throw new DomainError("VF_FORBIDDEN", "You are not a member of this workspace.");
+        throw WorkspacesErrors.notAMember();
       }
       const target = await repositories.memberships.findById(workspaceId, membershipId);
       if (target === null) {
@@ -66,8 +69,8 @@ export class RemoveMemberUseCase implements RemoveMember {
       // Security: the event goes to the audit ledger, so it carries ids only, never the role.
       await repositories.configChanges.record({
         workspaceId,
-        eventType: "membership.removed",
-        entityType: "membership",
+        eventType: ConfigChangeEventTypes.MEMBERSHIP_REMOVED,
+        entityType: ConfigChangeEntityTypes.MEMBERSHIP,
         entityId: target.id.value,
         actorUserId: userId,
         actorIp: input.ip,
@@ -81,8 +84,8 @@ export class RemoveMemberUseCase implements RemoveMember {
       for (const inviteId of cancelled) {
         await repositories.configChanges.record({
           workspaceId,
-          eventType: "membership.invite_cancelled",
-          entityType: "invite",
+          eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITE_CANCELLED,
+          entityType: ConfigChangeEntityTypes.INVITE,
           entityId: inviteId.value,
           actorUserId: userId,
           actorIp: input.ip,

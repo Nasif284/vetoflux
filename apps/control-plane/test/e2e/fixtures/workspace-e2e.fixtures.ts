@@ -13,20 +13,36 @@ export type InjectResponse = Awaited<ReturnType<NestFastifyApplication["inject"]
 export const PASSWORD = "correct-horse-battery-staple";
 
 export interface ErrorBody {
-  code: string;
-  request_id: string;
+  statusCode: number;
+  message: string;
+  error: {
+    code: string;
+    ruleId: string | null;
+    requestId: string;
+    retryable: boolean;
+    details?: { field: string; rule: string }[];
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- the caller names the body type, as with response.json<T>()
+export function dataOf<T>(response: InjectResponse): T {
+  return response.json<{ data: T }>().data;
+}
+
+export function pageOf<T>(response: InjectResponse): Page<T> {
+  return response.json<Page<T>>();
 }
 
 export interface WorkspaceBody {
   id: string;
   slug: string;
   name: string;
-  my_role: string;
+  myRole: string;
 }
 
 export interface MemberBody {
   id: string;
-  user_id: string;
+  userId: string;
   email: string;
   role: string;
   version: number;
@@ -39,8 +55,8 @@ export interface InviteBody {
 }
 
 export interface Page<T> {
-  items: T[];
-  next_cursor: string | null;
+  data: T[];
+  meta: { page: number; limit: number; totalItems: number; totalPages: number };
 }
 
 export interface TestUser {
@@ -125,11 +141,11 @@ export class WorkspaceWorld {
     const completed = await this.#app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/complete",
-      payload: { token, password: PASSWORD, display_name: "Test User" },
+      payload: { token, password: PASSWORD, displayName: "Test User" },
     });
     expect(completed.statusCode).toBe(201);
-    const session = completed.json<{ user: { id: string }; access_token: string }>();
-    return { email, publicId: session.user.id, accessToken: session.access_token };
+    const session = dataOf<{ user: { id: string }; accessToken: string }>(completed);
+    return { email, publicId: session.user.id, accessToken: session.accessToken };
   }
 
   request(
@@ -151,7 +167,7 @@ export class WorkspaceWorld {
       payload: { slug, name: `Workspace ${slug}` },
     });
     expect(response.statusCode).toBe(201);
-    return response.json<WorkspaceBody>();
+    return dataOf<WorkspaceBody>(response);
   }
 
   async invite(
@@ -164,7 +180,7 @@ export class WorkspaceWorld {
       payload: { email, role },
     });
     expect(response.statusCode).toBe(201);
-    return response.json<InviteBody>();
+    return dataOf<InviteBody>(response);
   }
 
   acceptInvite(user: TestUser, token: string): Promise<InjectResponse> {
@@ -180,14 +196,10 @@ export class WorkspaceWorld {
     return user;
   }
 
-  async memberOf(
-    reader: TestUser,
-    workspace: WorkspaceBody,
-    user: TestUser,
-  ): Promise<MemberBody> {
+  async memberOf(reader: TestUser, workspace: WorkspaceBody, user: TestUser): Promise<MemberBody> {
     const response = await this.request(reader, "GET", `/workspaces/${workspace.id}/members`);
     expect(response.statusCode).toBe(200);
-    const member = response.json<Page<MemberBody>>().items.find((m) => m.user_id === user.publicId);
+    const member = pageOf<MemberBody>(response).data.find((m) => m.userId === user.publicId);
     if (member === undefined) {
       throw new Error("test setup: the user is not listed as a member");
     }

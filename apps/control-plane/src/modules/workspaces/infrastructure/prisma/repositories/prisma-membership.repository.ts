@@ -1,17 +1,19 @@
-import { DomainError } from "@vetoflux/errors";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type {
   MembershipRepository,
-  MyWorkspace,
   MyWorkspacesPage,
 } from "../../../application/ports/repositories/membership.repository.port.ts";
 import type { Membership } from "../../../domain/entities/membership.entity.ts";
 import type { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
+import type { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { MembershipMapper } from "../mappers/membership.mapper.ts";
 import { WorkspaceMapper } from "../mappers/workspace.mapper.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { WorkspaceStatuses } from "../../../domain/enums/workspace-status.enum.ts";
+import { Roles } from "../../../domain/enums/role.enum.ts";
 
 /** Works inside one RLS transaction: it sees only the memberships its settings allow. */
 export class PrismaMembershipRepository implements MembershipRepository {
@@ -31,7 +33,11 @@ export class PrismaMembershipRepository implements MembershipRepository {
     }
     const row = await this.#tx.membership.findFirst({
       // Security: active workspaces only, so a suspended or archived one denies every route (Q14).
-      where: { workspaceId: id.value, userId: userId.value, workspace: { status: "active" } },
+      where: {
+        workspaceId: id.value,
+        userId: userId.value,
+        workspace: { status: WorkspaceStatuses.ACTIVE },
+      },
       select: { role: true },
     });
     if (row === null) {
@@ -44,21 +50,24 @@ export class PrismaMembershipRepository implements MembershipRepository {
     }
   }
 
-  async listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]> {
+  async listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage> {
+    const where = { userId: userId.value, workspace: { status: WorkspaceStatuses.ACTIVE } };
+    // One after the other: a Prisma interactive transaction runs on a single connection.
     const rows = await this.#tx.membership.findMany({
-      where: {
-        userId: userId.value,
-        workspace: { status: "active" },
-        ...(page.after === null ? {} : { workspaceId: { gt: page.after.value } }),
-      },
+      where,
       include: { workspace: true },
       orderBy: { workspaceId: "asc" },
-      take: page.limit,
+      skip: pagination.offset,
+      take: pagination.limit,
     });
-    return rows.map((row) => ({
-      workspace: WorkspaceMapper.toDomain(row.workspace),
-      role: MembershipMapper.toDomain(row).role,
-    }));
+    const totalItems = await this.#tx.membership.count({ where });
+    return {
+      items: rows.map((row) => ({
+        workspace: WorkspaceMapper.toDomain(row.workspace),
+        role: MembershipMapper.toDomain(row).role,
+      })),
+      totalItems,
+    };
   }
 
   async findById(workspaceId: WorkspaceId, membershipId: MembershipId): Promise<Membership | null> {
@@ -76,7 +85,9 @@ export class PrismaMembershipRepository implements MembershipRepository {
   }
 
   countOwners(workspaceId: WorkspaceId): Promise<number> {
-    return this.#tx.membership.count({ where: { workspaceId: workspaceId.value, role: "owner" } });
+    return this.#tx.membership.count({
+      where: { workspaceId: workspaceId.value, role: Roles.OWNER },
+    });
   }
 
   async add(membership: Membership): Promise<void> {
@@ -103,7 +114,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
       data: { role: membership.role.value, updatedAt: membership.updatedAt, version: newVersion },
     });
     if (result.count === 0) {
-      throw new DomainError("VF_VERSION_CONFLICT", "The membership was changed by someone else.");
+      throw WorkspacesErrors.membershipChanged();
     }
     return newVersion;
   }

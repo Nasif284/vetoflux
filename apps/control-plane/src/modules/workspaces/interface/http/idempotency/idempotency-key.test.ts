@@ -87,7 +87,7 @@ describe("requestHashOf", () => {
   });
 
   it("treats a key set to undefined like an absent key", () => {
-    expect(hex(requestHashOf({ slug: "acme", time_zone: undefined }))).toBe(
+    expect(hex(requestHashOf({ slug: "acme", timeZone: undefined }))).toBe(
       hex(requestHashOf({ slug: "acme" })),
     );
   });

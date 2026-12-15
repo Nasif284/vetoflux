@@ -11,7 +11,7 @@ import { anEmailWorkerConfig } from "../builders/email-worker-config.builder.ts"
 import { aTestApp } from "../builders/test-app.builder.ts";
 import { RecordingEmailSender } from "../fakes/email-delivery/services/recording-email-sender.ts";
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
-import { newEmail, PASSWORD, WorkspaceWorld } from "./fixtures/workspace-e2e.fixtures.ts";
+import { dataOf, newEmail, PASSWORD, WorkspaceWorld } from "./fixtures/workspace-e2e.fixtures.ts";
 
 const DASHBOARD_ORIGIN = "http://localhost:5173";
 const WAIT_TIMEOUT_MS = 15_000;
@@ -172,7 +172,7 @@ describe("email worker e2e", () => {
     const completed = await world.app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/complete",
-      payload: { token: tokenOf(link), password: PASSWORD, display_name: "Test User" },
+      payload: { token: tokenOf(link), password: PASSWORD, displayName: "Test User" },
     });
     expect(completed.statusCode).toBe(201);
   });
@@ -187,14 +187,14 @@ describe("email worker e2e", () => {
     const completed = await world.app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/complete",
-      payload: { token: signUpToken, password: PASSWORD, display_name: "Test User" },
+      payload: { token: signUpToken, password: PASSWORD, displayName: "Test User" },
     });
     expect(completed.statusCode).toBe(201);
-    const session = completed.json<{ user: { id: string }; access_token: string }>();
+    const session = dataOf<{ user: { id: string }; accessToken: string }>(completed);
     const invitee = {
       email: inviteeEmail,
       publicId: session.user.id,
-      accessToken: session.access_token,
+      accessToken: session.accessToken,
     };
     const workspace = await world.createWorkspace(owner);
     await world.invite(owner, workspace, inviteeEmail, "viewer");
@@ -220,7 +220,7 @@ describe("email worker e2e", () => {
       "#token=",
       inviteeEmail,
       owner.email,
-      session.access_token,
+      session.accessToken,
       PASSWORD,
       ...completed.cookies.map((cookie) => cookie.value),
     ];

@@ -29,30 +29,25 @@ describe("toPublicUserId", () => {
 });
 
 describe("toUserResponse", () => {
-  it("maps a user to its public fields with email_verified_at as an ISO string", () => {
+  it("maps a user to its public fields with emailVerifiedAt as an ISO string", () => {
     expect(toUserResponse(aVerifiedUser())).toEqual({
       id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f99",
       email: "ada@example.com",
-      display_name: "Ada Lovelace",
-      email_verified_at: "2026-12-08T10:00:00.000Z",
+      displayName: "Ada Lovelace",
+      emailVerifiedAt: "2026-12-08T10:00:00.000Z",
     });
   });
 
-  it("gives email_verified_at as an ISO 8601 string for a verified user", () => {
+  it("gives emailVerifiedAt as an ISO 8601 string for a verified user", () => {
     const user = aVerifiedUser();
 
-    expect(toUserResponse(user).email_verified_at).toBe("2026-12-08T10:00:00.000Z");
+    expect(toUserResponse(user).emailVerifiedAt).toBe("2026-12-08T10:00:00.000Z");
   });
 
-  it("exposes only id, email, display_name and email_verified_at", () => {
+  it("exposes only id, email, displayName and emailVerifiedAt", () => {
     const response = toUserResponse(aVerifiedUser());
 
-    expect(Object.keys(response).sort()).toEqual([
-      "display_name",
-      "email",
-      "email_verified_at",
-      "id",
-    ]);
+    expect(Object.keys(response).sort()).toEqual(["displayName", "email", "emailVerifiedAt", "id"]);
     const text = JSON.stringify(response);
     expect(text).not.toContain("argon2");
     expect(text).not.toContain("stamp-1");

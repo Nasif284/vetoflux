@@ -1,18 +1,24 @@
-import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
-import { type BeforeApplicationShutdown, Controller, Get, Inject, Res } from "@nestjs/common";
-import { DomainError } from "@vetoflux/errors";
-import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
+import { ApiTags } from "@nestjs/swagger";
+import {
+  type BeforeApplicationShutdown,
+  Controller,
+  Get,
+  HttpStatus,
+  Inject,
+  Res,
+} from "@nestjs/common";
+import { HealthErrors } from "../../../domain/errors/health.errors.ts";
+import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import {
   CHECK_READINESS,
   type CheckReadiness,
 } from "../../../application/ports/use-cases/check-readiness.use-case.port.ts";
-import {
-  type LivenessResponse,
-  LivenessResponseDoc,
-  type ReadinessResponse,
-  ReadinessResponseDoc,
-} from "../schemas/readiness.response.ts";
+import { HealthEndpoints } from "../endpoints/health.endpoints.ts";
+import type { LivenessResponse, ReadinessResponse } from "../schemas/readiness.response.ts";
+import { LivenessStatuses } from "../../../domain/enums/liveness-status.enum.ts";
+import { ReadinessStatuses } from "../../../domain/enums/readiness-status.enum.ts";
+import { CheckStatuses } from "../../../domain/enums/check-status.enum.ts";
 
 // Structural type, so the controller does not depend on Fastify directly.
 interface StatusReply {
@@ -37,32 +43,28 @@ export class HealthController implements BeforeApplicationShutdown {
   }
 
   @Get("healthz")
-  @ApiOkResponse({ type: LivenessResponseDoc })
-  @ApiServiceUnavailableResponse({ type: LivenessResponseDoc, description: "Shutting down." })
-  @ApiErrors()
+  @Endpoint(HealthEndpoints.liveness)
   liveness(@Res({ passthrough: true }) reply: StatusReply): LivenessResponse {
     if (this.#draining) {
-      reply.status(503);
-      return { status: "draining" };
+      reply.status(HttpStatus.SERVICE_UNAVAILABLE);
+      return { status: LivenessStatuses.DRAINING };
     }
-    return { status: "ok" };
+    return { status: LivenessStatuses.OK };
   }
 
   @Get("readyz")
-  @ApiOkResponse({ type: ReadinessResponseDoc })
-  @ApiErrors("VF_DEPENDENCY_UNAVAILABLE")
+  @Endpoint(HealthEndpoints.readiness)
   async readiness(): Promise<ReadinessResponse> {
     if (this.#draining) {
-      throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Not ready");
+      throw HealthErrors.draining();
     }
     const result = await this.#checkReadiness.execute();
     if (!result.ready) {
-      // Security: check names only; the probe's error text may hold hosts or login names.
-      const details = Object.entries(result.checks)
-        .filter(([, status]) => status !== "ok")
-        .map(([name]) => ({ field: name, rule: "unavailable" }));
-      throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Not ready", { details });
+      const failed = Object.entries(result.checks)
+        .filter(([, status]) => status !== CheckStatuses.OK)
+        .map(([name]) => name);
+      throw HealthErrors.checksFailed(failed);
     }
-    return { status: "ready", checks: result.checks };
+    return { status: ReadinessStatuses.READY, checks: result.checks };
   }
 }

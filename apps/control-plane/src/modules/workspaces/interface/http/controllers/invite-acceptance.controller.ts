@@ -1,29 +1,24 @@
-import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiTags } from "@nestjs/swagger";
-import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
-import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
-import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
+import { Controller, Inject, Post, Req } from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { CurrentUserId } from "../../../../../shared/interface/http/decorators/current-user-id.decorator.ts";
+import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
-import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
 import {
   ACCEPT_INVITE,
   type AcceptInvite,
 } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
+import { InviteAcceptanceEndpoints } from "../endpoints/invite-acceptance.endpoints.ts";
 import { toAcceptInviteResponse } from "../presenters/invite.presenter.ts";
 import { AcceptInviteRequest } from "../schemas/accept-invite.request.ts";
-import {
-  type AcceptInviteResponse,
-  AcceptInviteResponseDoc,
-} from "../schemas/accept-invite.response.ts";
+import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";
 
 // Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
 
-// Security: not @Public(): the invite is checked against the account's email (Q5); no `{ws}`.
 @ApiTags("invites")
-@ApiBearerAuth()
 @Controller("invites")
 export class InviteAcceptanceController {
   readonly #acceptInvite: AcceptInvite;
@@ -34,25 +29,14 @@ export class InviteAcceptanceController {
 
   // The token travels only in this body, never in a URL, so it stays out of request logs.
   @Post("accept")
-  @HttpCode(200)
-  @ApiBody({ type: AcceptInviteRequest })
-  @ApiOkResponse({ type: AcceptInviteResponseDoc })
-  @ApiErrors(
-    "VF_UNAUTHENTICATED",
-    "VF_TOKEN_EXPIRED",
-    "VF_VALIDATION_FAILED",
-    "VF_PAYLOAD_TOO_LARGE",
-    "VF_TOKEN_INVALID",
-    "VF_INVITE_EXPIRED",
-    "VF_FORBIDDEN",
-  )
+  @Endpoint(InviteAcceptanceEndpoints.accept)
   async accept(
     @ValidBody(AcceptInviteRequest) body: AcceptInviteRequest,
-    @CurrentPrincipal() principal: Principal,
+    @CurrentUserId() userId: UserId,
     @Req() request: ClientRequest,
   ): Promise<AcceptInviteResponse> {
     const result = await this.#acceptInvite.execute({
-      userId: UserId.create(principal.userId),
+      userId,
       token: body.token,
       ip: request.ip === "" ? null : request.ip,
     });

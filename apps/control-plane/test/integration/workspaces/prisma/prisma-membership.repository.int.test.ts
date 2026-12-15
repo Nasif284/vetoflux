@@ -1,3 +1,4 @@
+import { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
 import { DomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
@@ -225,9 +226,11 @@ describe("PrismaMembershipRepository", () => {
     });
 
     it("returns only active workspaces, ordered by workspace id, each with the role", async () => {
-      const items = await asUser(USER_A, (r) =>
-        r.listForUser(UserId.create(USER_A), { after: null, limit: 50 }),
+      const { items, totalItems } = await asUser(USER_A, (r) =>
+        r.listForUser(UserId.create(USER_A), Pagination.create(1, 50)),
       );
+
+      expect(totalItems).toBe(4);
 
       expect(items.map((item) => item.workspace.id.value)).toEqual([WORKSPACE_A, W1, W2, W5]);
       expect(items.map((item) => item.role.value)).toEqual([
@@ -239,22 +242,32 @@ describe("PrismaMembershipRepository", () => {
       expect(items[1]?.workspace.slug.value).toBe("list-one");
     });
 
-    it("respects after and limit", async () => {
+    it("respects page and limit, and counts every active workspace on each page", async () => {
       const firstPage = await asUser(USER_A, (r) =>
-        r.listForUser(UserId.create(USER_A), { after: null, limit: 2 }),
+        r.listForUser(UserId.create(USER_A), Pagination.create(1, 2)),
       );
       const secondPage = await asUser(USER_A, (r) =>
-        r.listForUser(UserId.create(USER_A), { after: WorkspaceId.create(W1), limit: 1 }),
+        r.listForUser(UserId.create(USER_A), Pagination.create(2, 2)),
+      );
+      const pastTheEnd = await asUser(USER_A, (r) =>
+        r.listForUser(UserId.create(USER_A), Pagination.create(3, 2)),
       );
 
-      expect(firstPage.map((item) => item.workspace.id.value)).toEqual([WORKSPACE_A, W1]);
-      expect(secondPage.map((item) => item.workspace.id.value)).toEqual([W2]);
+      expect(firstPage.items.map((item) => item.workspace.id.value)).toEqual([WORKSPACE_A, W1]);
+      expect(secondPage.items.map((item) => item.workspace.id.value)).toEqual([W2, W5]);
+      expect(pastTheEnd.items).toEqual([]);
+      expect([firstPage.totalItems, secondPage.totalItems, pastTheEnd.totalItems]).toEqual([
+        4, 4, 4,
+      ]);
     });
 
     it("does not list another user's memberships", async () => {
-      const items = await asUser(USER_B, (r) =>
-        r.listForUser(UserId.create(USER_B), { after: null, limit: 50 }),
+      const { items, totalItems } = await asUser(USER_B, (r) =>
+        r.listForUser(UserId.create(USER_B), Pagination.create(1, 50)),
       );
+
+      // Security: the count is scoped like the rows, so it never reveals another user's total.
+      expect(totalItems).toBe(2);
 
       expect(items.map((item) => item.workspace.id.value)).toEqual([WORKSPACE_B, W1]);
       expect(items.map((item) => item.role.value)).toEqual(["owner", "viewer"]);

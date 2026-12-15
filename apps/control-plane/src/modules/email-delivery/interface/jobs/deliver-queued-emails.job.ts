@@ -1,16 +1,14 @@
 import type { Logger } from "@vetoflux/logger";
 import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type { DeliverQueuedEmails } from "../../application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
+import { EmailFailureCategories } from "../../domain/enums/email-failure-category.enum.ts";
 
 export interface DeliverQueuedEmailsJobSettings {
   batchSize: number;
-  // How long to sleep when nothing was due (`EMAIL_POLL_INTERVAL_MS`)
   pollIntervalMs: number;
-  // The longest wait after repeated failures, such as the database being down.
   maxBackoffMs: number;
 }
 
-// The worker's poll loop
 export class DeliverQueuedEmailsJob {
   readonly #deliverQueuedEmails: Pick<DeliverQueuedEmails, "execute">;
   readonly #logger: Logger;
@@ -37,7 +35,6 @@ export class DeliverQueuedEmailsJob {
     this.#loop = this.#run();
   }
 
-  /** Stops claiming emails; resolves once the email in flight, if any, has finished. */
   async stop(): Promise<void> {
     this.#running = false;
     this.#wake?.();
@@ -76,7 +73,6 @@ export class DeliverQueuedEmailsJob {
           break;
         }
       } catch (error) {
-        // Security: log only the code or class name; a driver message can quote SQL parameters.
         this.#logger.error({ error_code: errorCodeOf(error) }, "Email batch failed");
         outcome = "failed";
         break;
@@ -86,22 +82,19 @@ export class DeliverQueuedEmailsJob {
       this.#logger.info(totals, "Email batch delivered");
     }
     if (linkOffOrigin > 0) {
-      // Config fault: worker and API DASHBOARD_ORIGIN differ; an error log, so it alerts early.
       this.#logger.error(
-        { error_code: "link_off_origin", count: linkOffOrigin },
+        { error_code: EmailFailureCategories.LINK_OFF_ORIGIN, count: linkOffOrigin },
         "Email links are not on DASHBOARD_ORIGIN; check the worker's config",
       );
     }
     return outcome;
   }
 
-  // The first wait is the poll interval, then it doubles with each failure in a row.
   #backoffMs(failuresInARow: number): number {
     const doubled = this.#settings.pollIntervalMs * 2 ** (failuresInARow - 1);
     return Math.min(doubled, this.#settings.maxBackoffMs);
   }
 
-  // A sleep that stop() can cut short, so shutdown never waits for a whole interval.
   #sleep(ms: number): Promise<void> {
     if (!this.#running) {
       return Promise.resolve();

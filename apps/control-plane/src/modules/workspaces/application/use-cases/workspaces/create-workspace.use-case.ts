@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
@@ -14,6 +13,10 @@ import type {
   CreateWorkspaceInput,
   CreateWorkspaceResult,
 } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
+import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
+import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
+import { Roles } from "../../../domain/enums/role.enum.ts";
 
 // A key belongs to one user and one route (spec §3.9).
 const IDEMPOTENCY_SCOPE = "POST /workspaces";
@@ -47,7 +50,7 @@ function toResult(workspace: Workspace): CreateWorkspaceResult {
     configVersion: workspace.configVersion,
     createdAt: workspace.createdAt.toISOString(),
     version: workspace.version,
-    myRole: "owner",
+    myRole: Roles.OWNER,
   };
 }
 
@@ -62,7 +65,7 @@ function isCreateWorkspaceResult(value: unknown): value is CreateWorkspaceResult
     typeof fields.restoreLlmReplies === "boolean" &&
     typeof fields.configVersion === "number" &&
     typeof fields.version === "number" &&
-    fields.myRole === "owner"
+    fields.myRole === Roles.OWNER
   );
 }
 
@@ -105,15 +108,12 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
           now,
         });
         if (claim.status === "mismatch") {
-          throw new DomainError(
-            "VF_CONFLICT",
-            "Idempotency-Key was used with a different request.",
-          );
+          throw WorkspacesErrors.idempotencyKeyReused();
         }
         if (claim.status === "replay") {
           // Security: stored data is checked before it is returned, so a bad row fails closed.
           if (!isCreateWorkspaceResult(claim.result)) {
-            throw new DomainError("VF_INTERNAL", "A stored Idempotency-Key result is unreadable.");
+            throw WorkspacesErrors.idempotencyResultUnreadable();
           }
           return claim.result;
         }
@@ -123,7 +123,7 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
       // The count holds a per-user lock, so two parallel creates cannot both pass the cap.
       const created = await repositories.workspaces.countCreatedBy(userId);
       if (created >= this.#settings.workspacesPerUser) {
-        throw new DomainError("VF_RATE_LIMITED", "You have created the most workspaces allowed.");
+        throw WorkspacesErrors.workspaceLimitReached();
       }
 
       const workspace = Workspace.create({
@@ -146,8 +146,8 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
       // Security: the event goes to the audit ledger, so it names fields, never their values.
       await repositories.configChanges.record({
         workspaceId,
-        eventType: "workspace.created",
-        entityType: "workspace",
+        eventType: ConfigChangeEventTypes.WORKSPACE_CREATED,
+        entityType: ConfigChangeEntityTypes.WORKSPACE,
         entityId: workspaceId.value,
         actorUserId: userId,
         actorIp: input.ip,

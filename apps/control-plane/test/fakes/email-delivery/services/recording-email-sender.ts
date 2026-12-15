@@ -1,9 +1,8 @@
-import { DomainError } from "@vetoflux/errors";
-import {
-  EMAIL_SEND_TIMEOUT_RULE,
-  type EmailSendResult,
-  type EmailSender,
-  type EmailToSend,
+import { EmailDeliveryErrors } from "../../../../src/modules/email-delivery/domain/errors/email-delivery.errors.ts";
+import type {
+  EmailSendResult,
+  EmailSender,
+  EmailToSend,
 } from "../../../../src/modules/email-delivery/application/ports/services/email-sender.port.ts";
 
 /** What the next send does. */
@@ -30,19 +29,9 @@ export class RecordingEmailSender implements EmailSender {
       case "reject":
         return Promise.resolve({ outcome: "rejected" });
       case "timeout":
-        return Promise.reject(
-          new DomainError(
-            "VF_DEPENDENCY_UNAVAILABLE",
-            "The email provider did not answer in time.",
-            {
-              details: [{ field: "email_sender", rule: EMAIL_SEND_TIMEOUT_RULE }],
-            },
-          ),
-        );
+        return Promise.reject(EmailDeliveryErrors.providerTimedOut());
       case "unavailable":
-        return Promise.reject(
-          new DomainError("VF_DEPENDENCY_UNAVAILABLE", "The email provider is unavailable."),
-        );
+        return Promise.reject(EmailDeliveryErrors.providerUnreachable());
       case "crash":
         // Provider text that quotes the address, as a real library error might.
         return Promise.reject(new Error(`550 mailbox ${email.to.value} rejected by upstream`));

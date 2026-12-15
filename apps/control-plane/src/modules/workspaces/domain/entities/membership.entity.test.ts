@@ -202,7 +202,12 @@ describe("Membership.fromInvite", () => {
 
   it("refuses an invite that was accepted by a different user with VF_INTERNAL", () => {
     const error = thrown(() =>
-      Membership.fromInvite({ id: MEMBERSHIP_ID, invite: acceptedInvite(), userId: OTHER_USER, now: T0 }),
+      Membership.fromInvite({
+        id: MEMBERSHIP_ID,
+        invite: acceptedInvite(),
+        userId: OTHER_USER,
+        now: T0,
+      }),
     );
     expect(error).toBeInstanceOf(DomainError);
     expect((error as DomainError).code).toBe("VF_INTERNAL");

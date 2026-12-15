@@ -1,10 +1,10 @@
-import { DomainError } from "@vetoflux/errors";
 import type { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { InviteId } from "../value-objects/invite-id.value-object.ts";
 import type { InviteRole } from "../value-objects/invite-role.value-object.ts";
 import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 export const INVITE_LIFETIME_DAYS = 7;
 
@@ -136,17 +136,14 @@ export class Invite {
   accept(input: AcceptInviteInput): void {
     if (this.isAccepted()) {
       // Security: a used link answers like an unknown one (Q9), so it reveals nothing more.
-      throw new DomainError("VF_TOKEN_INVALID", "This invite link is not valid.");
+      throw WorkspacesErrors.inviteLinkInvalid();
     }
     if (this.isExpiredAt(input.now)) {
-      throw new DomainError("VF_INVITE_EXPIRED", "This invite has expired.");
+      throw WorkspacesErrors.inviteExpired();
     }
     if (!this.#state.email.equals(input.userEmail)) {
       // Security: the message never names the invited address; the invite stays open (Q5).
-      throw new DomainError(
-        "VF_FORBIDDEN",
-        "This invite was sent to a different email address than the one you are signed in with.",
-      );
+      throw WorkspacesErrors.inviteForDifferentEmail();
     }
     this.#state.acceptedAt = copyDate(input.now);
     this.#state.acceptedBy = input.userId;
@@ -155,7 +152,7 @@ export class Invite {
   // An accepted invite has become a membership; that is removed through the members routes.
   assertCancellable(): void {
     if (this.isAccepted()) {
-      throw new DomainError("VF_CONFLICT", "This invite has already been accepted.");
+      throw WorkspacesErrors.inviteAlreadyAccepted();
     }
   }
 }

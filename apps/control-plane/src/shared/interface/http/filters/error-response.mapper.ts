@@ -1,16 +1,17 @@
-import { HttpException, NotFoundException } from "@nestjs/common";
+import { HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
 import {
   ERROR_CODES,
+  ErrorCodes,
   isDomainError,
   isVetofluxError,
   type ErrorCode,
   type ErrorDetail,
-  type VetofluxErrorJSON,
 } from "@vetoflux/errors";
+import type { ApiErrorResponse } from "../responses/api-response.ts";
 
 export interface ErrorResponse {
   status: number;
-  body: VetofluxErrorJSON;
+  body: ApiErrorResponse;
   /** True when the error is a bug or an unknown failure: log it with its stack. */
   unexpected: boolean;
 }
@@ -26,25 +27,25 @@ interface KnownError {
 // Security: allow-listed Fastify codes get our fixed messages; any other `statusCode` is ignored.
 const FASTIFY_PARSER_ERRORS: Readonly<Record<string, { code: ErrorCode; message: string }>> = {
   FST_ERR_CTP_BODY_TOO_LARGE: {
-    code: "VF_PAYLOAD_TOO_LARGE",
+    code: ErrorCodes.PAYLOAD_TOO_LARGE,
     message: "Request body is too large",
   },
   FST_ERR_CTP_INVALID_JSON_BODY: {
-    code: "VF_VALIDATION_FAILED",
+    code: ErrorCodes.VALIDATION_FAILED,
     message: "Body is not valid JSON",
   },
-  FST_ERR_CTP_EMPTY_JSON_BODY: { code: "VF_VALIDATION_FAILED", message: "Body is empty" },
+  FST_ERR_CTP_EMPTY_JSON_BODY: { code: ErrorCodes.VALIDATION_FAILED, message: "Body is empty" },
   FST_ERR_CTP_INVALID_CONTENT_LENGTH: {
-    code: "VF_VALIDATION_FAILED",
+    code: ErrorCodes.VALIDATION_FAILED,
     message: "Body length does not match Content-Length",
   },
   FST_ERR_CTP_INVALID_MEDIA_TYPE: {
-    code: "VF_VALIDATION_FAILED",
+    code: ErrorCodes.VALIDATION_FAILED,
     message: "Only application/json bodies are accepted",
   },
-  FST_ERR_BAD_URL: { code: "VF_VALIDATION_FAILED", message: "Malformed URL" },
+  FST_ERR_BAD_URL: { code: ErrorCodes.VALIDATION_FAILED, message: "Malformed URL" },
   // Path parameters are IDs; one this long names nothing that exists.
-  FST_ERR_MAX_PARAM_LENGTH: { code: "VF_NOT_FOUND", message: "Not found" },
+  FST_ERR_MAX_PARAM_LENGTH: { code: ErrorCodes.NOT_FOUND, message: "Not found" },
 };
 
 /** The single mapping from any thrown value to an HTTP status and the api.md error body. */
@@ -53,19 +54,26 @@ export function toErrorResponse(error: unknown, requestId: string): ErrorRespons
   const status = known === undefined ? null : ERROR_CODES[known.code].httpStatus;
   // Security: a code with no HTTP status is a bug here, so it becomes a 500, never a guess.
   if (known === undefined || status === null) {
-    return { status: 500, body: internalErrorBody(requestId), unexpected: true };
+    return {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: internalErrorBody(requestId),
+      unexpected: true,
+    };
   }
 
-  const body: VetofluxErrorJSON = {
-    code: known.code,
+  const body: ApiErrorResponse = {
+    statusCode: status,
     message: known.message,
-    rule_id: known.ruleId,
-    // The current request's ID, so it always matches the x-request-id header.
-    request_id: requestId,
-    retryable: known.retryable ?? ERROR_CODES[known.code].retryable ?? false,
+    error: {
+      code: known.code,
+      ruleId: known.ruleId,
+      // The current request's ID, so it always matches the x-request-id header.
+      requestId,
+      retryable: known.retryable ?? ERROR_CODES[known.code].retryable ?? false,
+    },
   };
   if (known.details !== undefined) {
-    body.details = known.details.map(({ field, rule }) => ({ field, rule }));
+    body.error.details = known.details.map(({ field, rule }) => ({ field, rule }));
   }
   return { status, body, unexpected: false };
 }
@@ -91,7 +99,7 @@ function toKnownError(error: unknown): KnownError | undefined {
   }
   // Nest raises this for an unknown route. Its message echoes the URL, so it is not used.
   if (error instanceof NotFoundException) {
-    return fixed("VF_NOT_FOUND", "Not found");
+    return fixed(ErrorCodes.NOT_FOUND, "Not found");
   }
   // Nest wraps Fastify's 4xx errors with the original as `cause`; only allow-listed codes count.
   const source = error instanceof HttpException ? error.cause : error;
@@ -101,7 +109,7 @@ function toKnownError(error: unknown): KnownError | undefined {
   }
   // A client that drops mid-request is wrapped as a 400; a bare ECONNRESET stays a 500.
   if (error instanceof HttpException && isAbortedRequest(error.cause)) {
-    return fixed("VF_VALIDATION_FAILED", "Request was aborted");
+    return fixed(ErrorCodes.VALIDATION_FAILED, "Request was aborted");
   }
   return undefined;
 }
@@ -126,12 +134,10 @@ function fixed(code: ErrorCode, message: string): KnownError {
   return { code, message, ruleId: null, retryable: undefined, details: undefined };
 }
 
-function internalErrorBody(requestId: string): VetofluxErrorJSON {
+function internalErrorBody(requestId: string): ApiErrorResponse {
   return {
-    code: "VF_INTERNAL",
+    statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
     message: "Internal error",
-    rule_id: null,
-    request_id: requestId,
-    retryable: false,
+    error: { code: ErrorCodes.INTERNAL, ruleId: null, requestId, retryable: false },
   };
 }

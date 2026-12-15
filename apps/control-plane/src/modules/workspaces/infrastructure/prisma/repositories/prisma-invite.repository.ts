@@ -1,4 +1,3 @@
-import { DomainError } from "@vetoflux/errors";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
@@ -10,8 +9,10 @@ import type {
 } from "../../../application/ports/repositories/invite.repository.port.ts";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
+import type { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { InviteMapper } from "../mappers/invite.mapper.ts";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 const OPEN_INVITE_UNIQUE_INDEX = "uq_invites__workspace_id__email__open";
 
@@ -35,7 +36,7 @@ export class PrismaInviteRepository implements InviteRepository {
     } catch (error) {
       if (isUniqueViolationOf(error, OPEN_INVITE_UNIQUE_INDEX)) {
         // Security: no `cause`, so the database's message (with the email) is never logged.
-        throw new DomainError("VF_CONFLICT", "This email already has an open invite.");
+        throw WorkspacesErrors.openInviteConflict();
       }
       throw error;
     }
@@ -84,17 +85,17 @@ export class PrismaInviteRepository implements InviteRepository {
     }
   }
 
-  async listOpen(workspaceId: WorkspaceId, page: InvitesPage): Promise<Invite[]> {
+  async listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<InvitesPage> {
+    const where = { workspaceId: workspaceId.value, acceptedAt: null };
+    // One after the other: a Prisma interactive transaction runs on a single connection.
     const rows = await this.#tx.invite.findMany({
-      where: {
-        workspaceId: workspaceId.value,
-        acceptedAt: null,
-        ...(page.after === null ? {} : { id: { gt: page.after.value } }),
-      },
+      where,
       orderBy: { id: "asc" },
-      take: page.limit,
+      skip: pagination.offset,
+      take: pagination.limit,
     });
-    return rows.map((row) => InviteMapper.toDomain(row));
+    const totalItems = await this.#tx.invite.count({ where });
+    return { items: rows.map((row) => InviteMapper.toDomain(row)), totalItems };
   }
 
   async remove(invite: Invite): Promise<void> {

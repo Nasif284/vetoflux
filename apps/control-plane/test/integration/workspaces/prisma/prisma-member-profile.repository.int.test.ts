@@ -1,6 +1,6 @@
+import { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { MemberProfile } from "../../../../src/modules/workspaces/application/ports/repositories/member-profile.repository.port.ts";
-import { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
+import type { MemberProfilesPage } from "../../../../src/modules/workspaces/application/ports/repositories/member-profile.repository.port.ts";
 import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import { PrismaMemberProfileRepository } from "../../../../src/modules/workspaces/infrastructure/prisma/repositories/prisma-member-profile.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
@@ -116,20 +116,19 @@ describe("PrismaMemberProfileRepository", () => {
   function listOf(
     context: { workspaceId: string; userId: string },
     workspaceId: string,
-    after: string | null,
+    page: number,
     limit: number,
-  ): Promise<MemberProfile[]> {
+  ): Promise<MemberProfilesPage> {
     return as(context, (r) =>
-      r.list(WorkspaceId.create(workspaceId), {
-        after: after === null ? null : MembershipId.create(after),
-        limit,
-      }),
+      r.list(WorkspaceId.create(workspaceId), Pagination.create(page, limit)),
     );
   }
 
   describe("list", () => {
     it("returns the members with their profile, ordered by membership id", async () => {
-      const members = await listOf(memberOfA, WORKSPACE_A, null, 50);
+      const { items: members, totalItems } = await listOf(memberOfA, WORKSPACE_A, 1, 50);
+
+      expect(totalItems).toBe(3);
 
       expect(members.map((m) => m.membershipId.value)).toEqual([
         MEMBERSHIP_A_OWNER,
@@ -145,25 +144,27 @@ describe("PrismaMemberProfileRepository", () => {
       expect(viewer?.joinedAt.getTime()).toBe(JOINED_AT.getTime());
     });
 
-    it("respects after and limit", async () => {
-      const firstPage = await listOf(memberOfA, WORKSPACE_A, null, 2);
-      const secondPage = await listOf(memberOfA, WORKSPACE_A, MEMBERSHIP_A_OWNER, 1);
+    it("respects page and limit, and counts every member on each page", async () => {
+      const firstPage = await listOf(memberOfA, WORKSPACE_A, 1, 2);
+      const secondPage = await listOf(memberOfA, WORKSPACE_A, 2, 2);
 
-      expect(firstPage.map((m) => m.membershipId.value)).toEqual([
+      expect(firstPage.items.map((m) => m.membershipId.value)).toEqual([
         MEMBERSHIP_A_OWNER,
         MEMBERSHIP_A_VIEWER,
       ]);
-      expect(secondPage.map((m) => m.membershipId.value)).toEqual([MEMBERSHIP_A_VIEWER]);
+      expect(secondPage.items.map((m) => m.membershipId.value)).toEqual([MEMBERSHIP_A_ADMIN]);
+      expect([firstPage.totalItems, secondPage.totalItems]).toEqual([3, 3]);
     });
 
     it("returns nothing for workspace B under workspace A's context", async () => {
-      expect(await listOf(memberOfA, WORKSPACE_B, null, 50)).toEqual([]);
+      // Security: the count is scoped like the rows, so it never reveals workspace B's size.
+      expect(await listOf(memberOfA, WORKSPACE_B, 1, 50)).toEqual({ items: [], totalItems: 0 });
     });
 
     it("returns nothing to a caller who is not a member of the workspace", async () => {
       const outsider = { workspaceId: WORKSPACE_A, userId: USER_D };
 
-      expect(await listOf(outsider, WORKSPACE_A, null, 50)).toEqual([]);
+      expect(await listOf(outsider, WORKSPACE_A, 1, 50)).toEqual({ items: [], totalItems: 0 });
     });
   });
 

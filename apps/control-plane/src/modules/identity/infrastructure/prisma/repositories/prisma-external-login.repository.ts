@@ -1,8 +1,8 @@
-import { DomainError } from "@vetoflux/errors";
 import type { TransactionClient } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { ExternalLoginRepository } from "../../../application/ports/repositories/external-login.repository.port.ts";
 import type { ExternalLogin } from "../../../domain/entities/external-login.entity.ts";
 import { isUniqueViolationOf } from "../../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
+import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 
 // Either means "this login cannot be added": the account is linked, or the provider is taken.
 const CONFLICT_INDEXES = [
@@ -32,7 +32,7 @@ export class PrismaExternalLoginRepository implements ExternalLoginRepository {
     } catch (error) {
       if (CONFLICT_INDEXES.some((index) => isUniqueViolationOf(error, index))) {
         // Security: no `cause`, because the driver's error text can hold the Google subject.
-        throw new DomainError("VF_CONFLICT", "This sign-in method is already linked.");
+        throw IdentityErrors.externalLoginLinked();
       }
       throw error;
     }

@@ -1,8 +1,15 @@
+import type { ApiHeaderOptions } from "@nestjs/swagger";
 import { sha256 } from "@vetoflux/crypto";
-import { DomainError } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 // 1–255 printable ASCII characters, space included (spec §3.9).
 const IDEMPOTENCY_KEY = /^[\x20-\x7e]{1,255}$/;
+
+export const IDEMPOTENCY_KEY_HEADER: ApiHeaderOptions = {
+  name: "Idempotency-Key",
+  required: false,
+  description: "1–255 printable ASCII characters; a repeat returns the first answer.",
+};
 
 /** The `Idempotency-Key` header or undefined. Security: its value never enters the error. */
 export function readIdempotencyKey(raw: unknown): string | undefined {
@@ -11,9 +18,7 @@ export function readIdempotencyKey(raw: unknown): string | undefined {
   }
   // Security: a repeated header may reach here as an array; only one plain string is accepted.
   if (typeof raw !== "string" || !IDEMPOTENCY_KEY.test(raw)) {
-    throw new DomainError("VF_VALIDATION_FAILED", "Idempotency-Key is not valid.", {
-      details: [{ field: "Idempotency-Key", rule: "format" }],
-    });
+    throw WorkspacesErrors.idempotencyKeyInvalid();
   }
   return raw;
 }

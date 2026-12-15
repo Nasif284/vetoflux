@@ -5,6 +5,7 @@ import type {
   WorkspacesTransaction,
 } from "../../application/ports/services/workspaces-transaction.port.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
+import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
 
 /** Test override for the authorizer: `asUser` only, every other mode refuses. */
 export class MembershipsOnlyTransaction implements WorkspacesTransaction {
@@ -27,5 +28,5 @@ export class MembershipsOnlyTransaction implements WorkspacesTransaction {
 }
 
 function unsupported(): DomainError {
-  return new DomainError("VF_INTERNAL", "This test override only reads memberships.");
+  return WorkspacesErrors.overrideReadsMembershipsOnly();
 }

@@ -6,10 +6,10 @@ import type {
   SignupEmail,
 } from "../../../application/ports/repositories/email-outbox.repository.port.ts";
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
+import { EmailTemplates } from "../../../../../shared/domain/enums/email-template.enum.ts";
+import { OutboundEmailStatuses } from "../../../../../shared/domain/enums/outbound-email-status.enum.ts";
 
 const PAYLOAD_KEY_BYTES = 32;
-const SIGNUP_CONTINUE_TEMPLATE = "signup_continue";
-const SIGNUP_EXISTING_ACCOUNT_TEMPLATE = "signup_existing_account";
 
 export interface EmailOutboxSettings {
   /** AES-256-GCM key for `payload_enc` (spec §12 Q15). */
@@ -35,14 +35,14 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
 
   enqueueSignupEmail(email: SignupEmail): Promise<void> {
     // link_expires_at lets the worker refuse to send a dead link (spec s4-workspaces Q20).
-    return this.#enqueue(SIGNUP_CONTINUE_TEMPLATE, email.toEmail, {
+    return this.#enqueue(EmailTemplates.SIGNUP_CONTINUE, email.toEmail, {
       signup_url: email.signupUrl,
       link_expires_at: email.linkExpiresAt.toISOString(),
     });
   }
 
   enqueueExistingAccountEmail(email: ExistingAccountEmail): Promise<void> {
-    return this.#enqueue(SIGNUP_EXISTING_ACCOUNT_TEMPLATE, email.toEmail, {
+    return this.#enqueue(EmailTemplates.SIGNUP_EXISTING_ACCOUNT, email.toEmail, {
       login_url: email.loginUrl,
       link_expires_at: email.linkExpiresAt.toISOString(),
     });
@@ -65,7 +65,7 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
           toEmail: toEmail.value,
           template,
           payloadEnc,
-          status: "queued",
+          status: OutboundEmailStatuses.QUEUED,
         },
       ],
     });

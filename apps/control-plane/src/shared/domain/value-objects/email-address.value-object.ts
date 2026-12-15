@@ -1,9 +1,8 @@
-import { DomainError } from "@vetoflux/errors";
+import { SharedErrors } from "../errors/shared.errors.ts";
 
 const MIN_LENGTH = 3;
 const MAX_LENGTH = 254;
 const WHITESPACE_OR_CONTROL = /[\s\p{Cc}]/u;
-// Security: one bare mailbox only, so a mail library never reads it as several recipients.
 const ADDRESS_SYNTAX = /[<>()[\],;:"\\]/;
 
 export class EmailAddress {
@@ -24,15 +23,11 @@ export class EmailAddress {
       !WHITESPACE_OR_CONTROL.test(value) &&
       !ADDRESS_SYNTAX.test(value);
     if (!isValid) {
-      // Security: the message never includes the submitted address.
-      throw new DomainError("VF_VALIDATION_FAILED", "Email address is not valid.", {
-        details: [{ field: "email", rule: "email" }],
-      });
+      throw SharedErrors.emailInvalid();
     }
     return new EmailAddress(value);
   }
 
-  // Case-insensitive, like the citext column, so A@x.io and a@x.io are one account.
   equals(other: EmailAddress): boolean {
     return this.value.toLowerCase() === other.value.toLowerCase();
   }

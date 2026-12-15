@@ -1,5 +1,5 @@
 import fastifyCookie from "@fastify/cookie";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
@@ -14,6 +14,7 @@ import { InMemoryIdentityTransaction } from "../../../../../../test/fakes/identi
 import { SequentialIdGenerator } from "../../../../../../test/fakes/shared/services/sequential-id-generator.ts";
 import { IS_PUBLIC_KEY } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import { SignupRequest } from "../../../domain/entities/signup-request.entity.ts";
 import { RefreshSessionUseCase } from "../../../application/use-cases/refresh-session.use-case.ts";
 import { REFRESH_SESSION } from "../../../application/ports/use-cases/refresh-session.use-case.port.ts";
@@ -40,7 +41,7 @@ const PASSWORD = "correct horse battery";
 const START_BODY = { email: "ada@example.com" };
 const COMPLETE_BODY = {
   password: PASSWORD,
-  display_name: "Ada Lovelace",
+  displayName: "Ada Lovelace",
 };
 const VERIFIED_AT_ISO = "2026-12-08T10:00:00.000Z";
 const FOURTEEN_DAYS_IN_SECONDS = 1_209_600;
@@ -106,10 +107,25 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
+// The envelope's `data`: what the route answered, without `statusCode` and `message`.
+function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
+  const data: unknown = bodyOf(response)["data"];
+  if (typeof data !== "object" || data === null) {
+    throw new Error("expected data to be an object");
+  }
+  return Object.fromEntries(Object.entries(data));
+}
+
 function bodyWithoutRequestId(response: LightMyRequestResponse): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(bodyOf(response)).filter(([key]) => key !== "request_id"),
-  );
+  const body = bodyOf(response);
+  const error: unknown = body["error"];
+  if (typeof error !== "object" || error === null) {
+    return body;
+  }
+  return {
+    ...body,
+    error: Object.fromEntries(Object.entries(error).filter(([key]) => key !== "requestId")),
+  };
 }
 
 async function setup() {
@@ -178,6 +194,7 @@ async function setup() {
       { provide: SIGN_OUT, useValue: signOut },
       { provide: AUTH_HTTP_OPTIONS, useValue: { dashboardOrigin: DASHBOARD_ORIGIN, clock } },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
+      { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     ],
   }).compile();
   const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -279,19 +296,31 @@ function expectSessionBody(
   body: Record<string, unknown>,
   user: { id: string; emailVerifiedAt: string },
 ): void {
-  expect(Object.keys(body).sort()).toEqual(["access_token", "expires_in", "token_type", "user"]);
-  expect(body["token_type"]).toBe("Bearer");
-  expect(body["expires_in"]).toBe(900);
-  expect(typeof body["access_token"]).toBe("string");
+  expect(Object.keys(body).sort()).toEqual(["accessToken", "expiresIn", "tokenType", "user"]);
+  expect(body["tokenType"]).toBe("Bearer");
+  expect(body["expiresIn"]).toBe(900);
+  expect(typeof body["accessToken"]).toBe("string");
   expect(asRecord(body["user"])).toEqual({
     id: user.id,
     email: "ada@example.com",
-    display_name: "Ada Lovelace",
-    email_verified_at: user.emailVerifiedAt,
+    displayName: "Ada Lovelace",
+    emailVerifiedAt: user.emailVerifiedAt,
   });
 }
 
 const MAX_STARTS_PER_HOUR = 3;
+
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
 
 describe("AuthController signup/start", () => {
   it("answers a rate-limited email with 429 VF_RATE_LIMITED and queues nothing more", async () => {
@@ -304,7 +333,7 @@ describe("AuthController signup/start", () => {
     const response = await post("/auth/signup/start", { payload: START_BODY });
 
     expect(response.statusCode).toBe(429);
-    expect(bodyOf(response)["code"]).toBe("VF_RATE_LIMITED");
+    expect(errorOf(response)["code"]).toBe("VF_RATE_LIMITED");
     expect(store.signupRequests.size).toBe(MAX_STARTS_PER_HOUR);
     expect(store.signupEmails).toHaveLength(MAX_STARTS_PER_HOUR);
     expect(response.headers["set-cookie"]).toBeUndefined();
@@ -318,7 +347,7 @@ describe("AuthController signup/start", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(store.signupRequests.size).toBe(0);
   });
 
@@ -330,7 +359,7 @@ describe("AuthController signup/start", () => {
 
     for (const response of [missing, notText]) {
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     }
     expect(store.signupRequests.size).toBe(0);
   });
@@ -342,7 +371,7 @@ describe("AuthController signup/start", () => {
     const response = await post("/auth/signup/start", { payload: { email: tooLong } });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(response.body).not.toContain(tooLong);
     expect(store.signupRequests.size).toBe(0);
   });
@@ -357,13 +386,16 @@ describe("AuthController signup/start", () => {
     expect(response.statusCode).toBe(202);
   });
 
-  it("answers 202 with an empty body and no Set-Cookie for a new email", async () => {
+  it("answers 202 with only a status and message, and no Set-Cookie, for a new email", async () => {
     const { post, store } = await setup();
 
     const response = await post("/auth/signup/start", { payload: START_BODY });
 
     expect(response.statusCode).toBe(202);
-    expect(response.body).toBe("");
+    expect(response.json()).toStrictEqual({
+      statusCode: 202,
+      message: "If this email can be used, a sign-up link is on its way.",
+    });
     expect(response.headers["set-cookie"]).toBeUndefined();
     expect(store.signupEmails).toHaveLength(1);
   });
@@ -406,7 +438,7 @@ describe("AuthController signup/complete", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_TOKEN_INVALID");
+    expect(errorOf(response)["code"]).toBe("VF_TOKEN_INVALID");
     expect(refreshCookieOf(response)).toBeUndefined();
     expect(response.headers["set-cookie"]).toBeUndefined();
     expect(store.users.size).toBe(0);
@@ -422,7 +454,7 @@ describe("AuthController signup/complete", () => {
     const second = await post("/auth/signup/complete", { payload: { token, ...COMPLETE_BODY } });
 
     expect(second.statusCode).toBe(400);
-    expect(bodyOf(second)["code"]).toBe("VF_TOKEN_INVALID");
+    expect(errorOf(second)["code"]).toBe("VF_TOKEN_INVALID");
     expect(refreshCookieOf(second)).toBeUndefined();
     expect(store.users.size).toBe(1);
   });
@@ -436,7 +468,7 @@ describe("AuthController signup/complete", () => {
     const response = await post("/auth/signup/complete", { payload: { token, ...COMPLETE_BODY } });
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_CONFLICT");
+    expect(errorOf(response)["code"]).toBe("VF_CONFLICT");
     expect(refreshCookieOf(response)).toBeUndefined();
     expect(response.headers["set-cookie"]).toBeUndefined();
     expect(store.users.size).toBe(1);
@@ -453,7 +485,7 @@ describe("AuthController signup/complete", () => {
 
     expect(response.statusCode).toBe(201);
     const id = onlyUser().id.value.replaceAll("-", "");
-    expectSessionBody(bodyOf(response), { id: `usr_${id}`, emailVerifiedAt: VERIFIED_AT_ISO });
+    expectSessionBody(dataOf(response), { id: `usr_${id}`, emailVerifiedAt: VERIFIED_AT_ISO });
   });
 
   it("sets the refresh cookie with the Q6 attributes", async () => {
@@ -513,7 +545,7 @@ describe("AuthController signup/complete", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(store.users.size).toBe(0);
     expect(
       [...store.signupRequests.values()].every((request: SignupRequest) => request.usedAt === null),
@@ -528,13 +560,13 @@ describe("AuthController signup/complete", () => {
 
     const noToken = await post("/auth/signup/complete", { payload: COMPLETE_BODY });
     const noPassword = await post("/auth/signup/complete", {
-      payload: { token, display_name: "Ada Lovelace" },
+      payload: { token, displayName: "Ada Lovelace" },
     });
     const noName = await post("/auth/signup/complete", { payload: { token, password: PASSWORD } });
 
     for (const response of [noToken, noPassword, noName]) {
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     }
     expect(store.users.size).toBe(0);
   });
@@ -542,7 +574,7 @@ describe("AuthController signup/complete", () => {
   it.each([
     ["token", 44],
     ["password", 129],
-    ["display_name", 101],
+    ["displayName", 101],
   ])(
     "refuses a %s of %i characters with 400 VF_VALIDATION_FAILED, without echoing it or calling the use case",
     async (field, length) => {
@@ -555,7 +587,7 @@ describe("AuthController signup/complete", () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
       expect(response.body).not.toContain(tooLong);
       expect(store.users.size).toBe(0);
       expect(passwords.hashed).toHaveLength(0);
@@ -605,7 +637,7 @@ describe("AuthController login", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expectSessionBody(bodyOf(response), {
+    expectSessionBody(dataOf(response), {
       id: `usr_${user.id.value.replaceAll("-", "")}`,
       emailVerifiedAt: VERIFIED_AT_ISO,
     });
@@ -613,7 +645,7 @@ describe("AuthController login", () => {
     expect(refreshCookieOf(response)?.attributes.get("path")).toBe(REFRESH_COOKIE_PATH);
   });
 
-  it("gives email_verified_at as an ISO string for a verified user", async () => {
+  it("gives emailVerifiedAt as an ISO string for a verified user", async () => {
     const { post, addPasswordUser } = await setup();
     addPasswordUser();
 
@@ -621,9 +653,7 @@ describe("AuthController login", () => {
       payload: { email: "ada@example.com", password: PASSWORD },
     });
 
-    expect(asRecord(bodyOf(response)["user"])["email_verified_at"]).toBe(
-      "2026-12-08T10:00:00.000Z",
-    );
+    expect(asRecord(dataOf(response)["user"])["emailVerifiedAt"]).toBe("2026-12-08T10:00:00.000Z");
   });
 
   it("stores the client's ip and user-agent on the new refresh token row", async () => {
@@ -654,7 +684,7 @@ describe("AuthController login", () => {
 
     expect(wrongPassword.statusCode).toBe(401);
     expect(unknownEmail.statusCode).toBe(401);
-    expect(bodyOf(wrongPassword)["code"]).toBe("VF_INVALID_CREDENTIALS");
+    expect(errorOf(wrongPassword)["code"]).toBe("VF_INVALID_CREDENTIALS");
     expect(bodyWithoutRequestId(wrongPassword)).toEqual(bodyWithoutRequestId(unknownEmail));
     expect(refreshCookieOf(wrongPassword)).toBeUndefined();
     expect(refreshCookieOf(unknownEmail)).toBeUndefined();
@@ -668,7 +698,7 @@ describe("AuthController login", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
   });
 });
 
@@ -685,23 +715,21 @@ describe("AuthController refresh", () => {
     expect(newCookie?.value).not.toBe(oldToken);
     expect(newCookie?.attributes.get("path")).toBe(REFRESH_COOKIE_PATH);
     expect(newCookie?.attributes.get("max-age")).toBe(String(FOURTEEN_DAYS_IN_SECONDS));
-    expectSessionBody(bodyOf(response), {
+    expectSessionBody(dataOf(response), {
       id: `usr_${onlyUser().id.value.replaceAll("-", "")}`,
       emailVerifiedAt: VERIFIED_AT_ISO,
     });
     expect(response.body).not.toContain(newCookie?.value ?? "");
   });
 
-  it("gives email_verified_at as an ISO string for the signed-up user", async () => {
+  it("gives emailVerifiedAt as an ISO string for the signed-up user", async () => {
     const { post, signUpThroughRoute } = await setup();
     const oldToken = await signUpThroughRoute();
 
     const response = await post("/auth/refresh", { cookie: oldToken });
 
     expect(response.statusCode).toBe(200);
-    expect(asRecord(bodyOf(response)["user"])["email_verified_at"]).toBe(
-      "2026-12-08T10:00:00.000Z",
-    );
+    expect(asRecord(dataOf(response)["user"])["emailVerifiedAt"]).toBe("2026-12-08T10:00:00.000Z");
   });
 
   it("stores the client's ip and user-agent on the rotated token", async () => {
@@ -728,7 +756,7 @@ describe("AuthController refresh", () => {
     const response = await post("/auth/refresh", { cookie: token, origin: "https://evil.test" });
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(response.headers["set-cookie"]).toBeUndefined();
     const retry = await post("/auth/refresh", { cookie: token });
     expect(retry.statusCode).toBe(200);
@@ -741,7 +769,7 @@ describe("AuthController refresh", () => {
     const response = await post("/auth/refresh", { cookie: token, origin: null });
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(response.headers["set-cookie"]).toBeUndefined();
     expect(store.refreshTokens.size).toBe(1);
   });
@@ -753,7 +781,7 @@ describe("AuthController refresh", () => {
     for (const origin of [`${DASHBOARD_ORIGIN}/`, "http://app.vetoflux.test"]) {
       const response = await post("/auth/refresh", { cookie: token, origin });
       expect(response.statusCode).toBe(403);
-      expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+      expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
       expect(response.headers["set-cookie"]).toBeUndefined();
     }
     expect(store.refreshTokens.size).toBe(1);
@@ -768,7 +796,7 @@ describe("AuthController refresh", () => {
     const replay = await post("/auth/refresh", { cookie: oldToken });
 
     expect(replay.statusCode).toBe(401);
-    expect(bodyOf(replay)["code"]).toBe("VF_REFRESH_REUSED");
+    expect(errorOf(replay)["code"]).toBe("VF_REFRESH_REUSED");
     expectRefreshCookieCleared(replay);
   });
 
@@ -778,7 +806,7 @@ describe("AuthController refresh", () => {
     const response = await post("/auth/refresh");
 
     expect(response.statusCode).toBe(401);
-    expect(bodyOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
     expectRefreshCookieCleared(response);
   });
 
@@ -796,14 +824,14 @@ describe("AuthController refresh", () => {
 });
 
 describe("AuthController logout", () => {
-  it("answers 204 with an empty body, clears the cookie and ends the session", async () => {
+  it("answers 200 with only a status and message, clears the cookie and ends the session", async () => {
     const { post, signUpThroughRoute } = await setup();
     const token = await signUpThroughRoute();
 
     const response = await post("/auth/logout", { cookie: token });
 
-    expect(response.statusCode).toBe(204);
-    expect(response.body).toBe("");
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ statusCode: 200, message: "Signed out." });
     expectRefreshCookieCleared(response);
     const refresh = await post("/auth/refresh", { cookie: token });
     expect(refresh.statusCode).toBe(401);
@@ -815,7 +843,7 @@ describe("AuthController logout", () => {
     const response = await post("/auth/logout");
 
     expect(response.statusCode).toBe(401);
-    expect(bodyOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
     expectRefreshCookieCleared(response);
   });
 
@@ -826,7 +854,7 @@ describe("AuthController logout", () => {
     const response = await post("/auth/logout", { cookie: token, origin: "https://evil.test" });
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(response.headers["set-cookie"]).toBeUndefined();
     const refresh = await post("/auth/refresh", { cookie: token });
     expect(refresh.statusCode).toBe(200);

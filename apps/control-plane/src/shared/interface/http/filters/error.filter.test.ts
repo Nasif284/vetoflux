@@ -101,15 +101,17 @@ describe("GlobalErrorFilter", () => {
 
     expect(response.statusCode).toBe(500);
     const body = asRecord(response.json());
-    expect(body["code"]).toBe("VF_INTERNAL");
+    const error = asRecord(body["error"]);
+    expect(body["statusCode"]).toBe(500);
+    expect(error["code"]).toBe("VF_INTERNAL");
     expect(body["message"]).toBe("Internal error");
-    expect(typeof body["request_id"]).toBe("string");
-    expect(body["request_id"]).not.toBe("");
+    expect(typeof error["requestId"]).toBe("string");
+    expect(error["requestId"]).not.toBe("");
     expect(response.body).not.toContain("postgres");
     expect(response.body).not.toContain("stack");
     const line = onlyLine(lines);
     expect(line["level"]).toBe(50);
-    expect(line["request_id"]).toBe(body["request_id"]);
+    expect(line["request_id"]).toBe(error["requestId"]);
     expect(asRecord(line["err"])["stack"]).toBeDefined();
   });
 
@@ -120,16 +122,16 @@ describe("GlobalErrorFilter", () => {
 
     expect(response.statusCode).toBe(404);
     const body = asRecord(response.json());
+    const error = asRecord(body["error"]);
     expect(body).toMatchObject({
-      code: "VF_NOT_FOUND",
+      statusCode: 404,
       message: "Agent not found",
-      rule_id: null,
-      retryable: false,
+      error: { code: "VF_NOT_FOUND", ruleId: null, retryable: false },
     });
     const line = onlyLine(lines);
     expect(line["level"]).toBe(30);
     expect(line["error_code"]).toBe("VF_NOT_FOUND");
-    expect(line["request_id"]).toBe(body["request_id"]);
+    expect(line["request_id"]).toBe(error["requestId"]);
     expect("err" in line).toBe(false);
   });
 
@@ -163,11 +165,11 @@ describe("GlobalErrorFilter", () => {
     const response = await nest.inject({ method: "GET", url: "/nope" });
 
     expect(response.statusCode).toBe(404);
-    const body = asRecord(response.json());
-    expect(body["code"]).toBe("VF_NOT_FOUND");
-    expect(body["rule_id"]).toBeNull();
-    expect(body["retryable"]).toBe(false);
-    expect(typeof body["request_id"]).toBe("string");
+    const error = asRecord(asRecord(response.json())["error"]);
+    expect(error["code"]).toBe("VF_NOT_FOUND");
+    expect(error["ruleId"]).toBeNull();
+    expect(error["retryable"]).toBe(false);
+    expect(typeof error["requestId"]).toBe("string");
     expect(response.body).not.toContain("nope");
   });
 

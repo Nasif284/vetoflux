@@ -1,15 +1,14 @@
 import { DomainError } from "@vetoflux/errors";
 import type { RolePermissions } from "../../domain/services/role-permissions.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import {
-  WORKSPACE_ACTIONS,
-  WorkspaceAction,
-} from "../../domain/value-objects/workspace-action.value-object.ts";
+import { WorkspaceAction } from "../../domain/value-objects/workspace-action.value-object.ts";
 import type { WorkspacesTransaction } from "../ports/services/workspaces-transaction.port.ts";
 import type {
   AuthorizeWorkspaceAction,
   AuthorizeWorkspaceActionInput,
 } from "../ports/use-cases/authorize-workspace-action.use-case.port.ts";
+import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
+import { WORKSPACE_ACTION_VALUES } from "../../domain/enums/workspace-action.enum.ts";
 
 export class AuthorizeWorkspaceActionUseCase implements AuthorizeWorkspaceAction {
   readonly #transaction: WorkspacesTransaction;
@@ -43,10 +42,10 @@ export class AuthorizeWorkspaceActionUseCase implements AuthorizeWorkspaceAction
 
   /** Every action a route may declare with @RequireWorkspaceAction. */
   knownActions(): readonly string[] {
-    return WORKSPACE_ACTIONS;
+    return WORKSPACE_ACTION_VALUES;
   }
 }
 
 function forbidden(): DomainError {
-  return new DomainError("VF_FORBIDDEN", "Not allowed in this workspace.");
+  return WorkspacesErrors.notAllowed();
 }

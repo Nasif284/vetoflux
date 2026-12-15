@@ -1,3 +1,4 @@
+import type { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
 import type {
   MemberProfile,
   MemberProfileRepository,
@@ -27,16 +28,13 @@ export class InMemoryMemberProfileRepository implements MemberProfileRepository 
   }
 
   // Lower-case UUIDv7 strings sort in the same order as the uuid column.
-  list(workspaceId: WorkspaceId, page: MemberProfilesPage): Promise<MemberProfile[]> {
+  list(workspaceId: WorkspaceId, pagination: Pagination): Promise<MemberProfilesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
     const found: MemberProfile[] = [];
     for (const membership of this.#store.memberships.values()) {
-      if (
-        !membership.workspaceId.equals(workspaceId) ||
-        (page.after !== null && membership.id.value <= page.after.value)
-      ) {
+      if (!membership.workspaceId.equals(workspaceId)) {
         continue;
       }
       const profile = this.#profiles.get(membership.userId.value);
@@ -55,7 +53,11 @@ export class InMemoryMemberProfileRepository implements MemberProfileRepository 
       });
     }
     found.sort((a, b) => (a.membershipId.value < b.membershipId.value ? -1 : 1));
-    return Promise.resolve(found.slice(0, page.limit));
+    const end = pagination.offset + pagination.limit;
+    return Promise.resolve({
+      items: found.slice(pagination.offset, end),
+      totalItems: found.length,
+    });
   }
 
   isMemberByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<boolean> {

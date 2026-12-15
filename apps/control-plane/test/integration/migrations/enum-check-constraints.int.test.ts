@@ -1,0 +1,80 @@
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
+import { EMAIL_FAILURE_CATEGORY_VALUES } from "../../../src/modules/email-delivery/domain/enums/email-failure-category.enum.ts";
+import { ACTION_TOKEN_PURPOSE_VALUES } from "../../../src/modules/identity/domain/enums/action-token-purpose.enum.ts";
+import { EXTERNAL_LOGIN_PROVIDER_VALUES } from "../../../src/modules/identity/domain/enums/external-login-provider.enum.ts";
+import { AUDIT_RETENTION_CLASS_VALUES } from "../../../src/modules/workspaces/domain/enums/audit-retention-class.enum.ts";
+import { FAIL_MODE_VALUES } from "../../../src/modules/workspaces/domain/enums/fail-mode.enum.ts";
+import { INVITE_ROLE_VALUES } from "../../../src/modules/workspaces/domain/enums/invite-role.enum.ts";
+import { ROLE_VALUES } from "../../../src/modules/workspaces/domain/enums/role.enum.ts";
+import { WORKSPACE_STATUS_VALUES } from "../../../src/modules/workspaces/domain/enums/workspace-status.enum.ts";
+import { EMAIL_TEMPLATE_VALUES } from "../../../src/shared/domain/enums/email-template.enum.ts";
+import { OUTBOUND_EMAIL_STATUS_VALUES } from "../../../src/shared/domain/enums/outbound-email-status.enum.ts";
+import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
+
+// Each `CHECK (column IN (...))` constraint and the domain enum it must equal.
+const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
+  { name: "ck_memberships__role", values: ROLE_VALUES },
+  { name: "ck_invites__role", values: INVITE_ROLE_VALUES },
+  { name: "ck_workspaces__status", values: WORKSPACE_STATUS_VALUES },
+  { name: "ck_workspaces__fail_mode_write_tools", values: FAIL_MODE_VALUES },
+  { name: "ck_workspaces__fail_mode_read_tools", values: FAIL_MODE_VALUES },
+  { name: "ck_workspaces__audit_retention_class", values: AUDIT_RETENTION_CLASS_VALUES },
+  { name: "ck_user_external_logins__provider", values: EXTERNAL_LOGIN_PROVIDER_VALUES },
+  { name: "ck_user_action_tokens__purpose", values: ACTION_TOKEN_PURPOSE_VALUES },
+  { name: "ck_email_outbox__template", values: EMAIL_TEMPLATE_VALUES },
+  { name: "ck_email_outbox__status", values: OUTBOUND_EMAIL_STATUS_VALUES },
+  { name: "ck_email_outbox__last_error", values: EMAIL_FAILURE_CATEGORY_VALUES },
+];
+
+interface DefinitionRow {
+  definition: string;
+}
+
+// Postgres prints `IN (...)` as `= ANY (ARRAY['a'::text, 'b'::text])`; this reads the quoted values.
+function listedValues(definition: string): string[] {
+  return [...definition.matchAll(/'((?:[^']|'')*)'::text/g)].map((match) =>
+    (match[1] ?? "").replaceAll("''", "'"),
+  );
+}
+
+function sorted(values: readonly string[]): string[] {
+  return [...values].sort();
+}
+
+describe("CHECK constraints list exactly the values of their domain enums", () => {
+  const { adminUrl } = inject("postgres");
+  let admin: PrismaClient;
+
+  beforeAll(() => {
+    admin = createPrismaClient(adminUrl);
+  });
+
+  afterAll(async () => {
+    await admin.$disconnect();
+  });
+
+  async function valuesOf(constraint: string): Promise<string[]> {
+    const rows = await admin.$queryRaw<DefinitionRow[]>`
+      SELECT pg_get_constraintdef(oid) AS definition
+      FROM pg_constraint
+      WHERE conname = ${constraint} AND contype = 'c'`;
+    const row = rows[0];
+    if (rows.length !== 1 || row === undefined) {
+      throw new Error(
+        `expected one CHECK constraint named ${constraint}, found ${String(rows.length)}`,
+      );
+    }
+    return listedValues(row.definition);
+  }
+
+  it.each(CONSTRAINTS)("$name matches its enum", async ({ name, values }) => {
+    expect(sorted(await valuesOf(name))).toStrictEqual(sorted(values));
+  });
+
+  it("reads quoted values from a printed constraint, so an empty list cannot pass by accident", () => {
+    const printed = "CHECK ((role = ANY (ARRAY['owner'::text, 'it''s'::text])))";
+
+    expect(listedValues(printed)).toStrictEqual(["owner", "it's"]);
+  });
+});

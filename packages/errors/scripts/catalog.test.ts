@@ -313,6 +313,13 @@ describe("renderCodes", () => {
     expect(renderCodes(entries)).toMatch(/export type ErrorCode\b/);
   });
 
+  it("exports ErrorCodes, naming each code without its VF_ prefix", () => {
+    const output = renderCodes(entries);
+    expect(output).toMatch(/export const ErrorCodes\b/);
+    expect(output).toContain('FIRST: "VF_FIRST"');
+    expect(output).toContain('SECOND: "VF_SECOND"');
+  });
+
   it("is deterministic for the same input", () => {
     expect(renderCodes(entries)).toBe(renderCodes(entries));
   });

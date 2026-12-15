@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 import * as client from "openid-client";
 import type {
   GoogleCodeExchange,
@@ -89,7 +89,7 @@ export class OpenIdClientGoogleIdentity implements GoogleIdentity {
       claims = tokens.claims();
     } catch (error) {
       if (isUnavailable(error)) {
-        throw unavailable();
+        throw IdentityErrors.googleUnavailable();
       }
       if (isOpenIdClientError(error)) {
         return { outcome: "rejected" };
@@ -130,7 +130,7 @@ export class OpenIdClientGoogleIdentity implements GoogleIdentity {
     } catch (error) {
       // Any discovery failure (unreachable, bad metadata) means Google cannot be used right now.
       if (isOpenIdClientError(error) || error instanceof TypeError) {
-        throw unavailable();
+        throw IdentityErrors.googleUnavailable();
       }
       throw error;
     }
@@ -167,11 +167,6 @@ function isUnavailable(error: unknown): boolean {
     return error.status >= FIRST_SERVER_ERROR_STATUS;
   }
   return error instanceof client.ClientError && UNAVAILABLE_CODES.has(error.code ?? "");
-}
-
-// Security: no `cause`; openid-client errors can carry the ID token or its claims.
-function unavailable(): DomainError {
-  return new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Google sign-in is unavailable.");
 }
 
 /** Null when the ID token lacks an email: Google always sends one for the `email` scope. */

@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
 // One spelling only: "mem_" and the canonical lowercase UUID, like `ws_` (spec Q13).
 const MEMBER_ID = /^mem_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -8,11 +8,11 @@ export function toPublicMemberId(uuid: string): string {
   return `mem_${uuid}`;
 }
 
-/** The membership UUID in `{member_id}`; anything else, `usr_` ids included, is VF_NOT_FOUND. */
+/** The membership UUID in `{memberId}`; anything else, `usr_` ids included, is VF_NOT_FOUND. */
 export function parseMemberId(raw: string): string {
   const uuid = MEMBER_ID.exec(raw)?.[1];
   if (uuid === undefined) {
-    throw new DomainError("VF_NOT_FOUND", "Member not found.");
+    throw WorkspacesErrors.memberNotFound();
   }
   return uuid;
 }

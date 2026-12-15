@@ -1,12 +1,12 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { ROLES } from "../../../domain/value-objects/role.value-object.ts";
+import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
 // `GET /me`: the signed-in user and every active workspace they belong to (spec §3.7).
 export interface MeResponse {
   user: {
     // `usr_` + 32 lowercase hex digits.
     id: string;
     email: string;
-    display_name: string;
+    displayName: string;
   };
   workspaces: {
     // `ws_` + the dashed lowercase UUID.
@@ -27,7 +27,7 @@ export class MeUserDoc {
   email!: string;
 
   @ApiProperty({ type: String })
-  display_name!: string;
+  displayName!: string;
 }
 
 @ApiSchema({ name: "MeWorkspace" })
@@ -41,7 +41,7 @@ export class MeWorkspaceDoc {
   @ApiProperty({ type: String })
   name!: string;
 
-  @ApiProperty({ type: String, enum: ROLES })
+  @ApiProperty({ type: String, enum: ROLE_VALUES })
   role!: string;
 }
 

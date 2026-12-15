@@ -8,10 +8,8 @@ import {
   PrismaOutboundEmailRepository,
 } from "./repositories/prisma-outbound-email.repository.ts";
 
-// The send (10 s timeout) runs inside the transaction; Prisma's 5 s default would roll it back.
 const TRANSACTION_TIMEOUT_MS = 20_000;
 
-/** One transaction per email on s4_system, so the claimed row stays locked while it is sent. */
 export class PrismaEmailDeliveryTransaction implements EmailDeliveryTransaction {
   readonly #prisma: PrismaClient;
   readonly #settings: OutboundEmailSettings;

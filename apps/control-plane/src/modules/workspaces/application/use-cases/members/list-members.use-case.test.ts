@@ -81,15 +81,16 @@ function setup() {
 
 describe("ListMembers", () => {
   it.each([
-    ["text", "not-a-uuid"],
-    ["a membership id with a prefix", `mem_${uuidFor("0193a5e1", 1)}`],
-    ["an empty string", ""],
-  ])("rejects a cursor that is not a membership id (%s)", async (_label, after) => {
+    ["zero", 0],
+    ["above 10000", 10_001],
+    ["not a whole number", 1.5],
+  ])("rejects a page outside 1–10000 or not a whole number (%s)", async (_label, page) => {
     const { transaction, failureOf } = setup();
 
-    const error = await failureOf({ workspaceId: WORKSPACE_ID, userId: CALLER_ID, after });
+    const error = await failureOf({ workspaceId: WORKSPACE_ID, userId: CALLER_ID, page });
 
     expect(error.code).toBe("VF_VALIDATION_FAILED");
+    expect(error.details?.map((detail) => detail.field)).toEqual(["page"]);
     expect(transaction.workspacesSeen).toEqual([]);
   });
 
@@ -139,13 +140,13 @@ describe("ListMembers", () => {
     expect(first?.role.value).toBe("owner");
     expect(first?.version).toBe(1);
     expect(first?.joinedAt).toEqual(joinedAt);
-    expect(result.nextCursor).toBeNull();
+    expect(result.totalItems).toBe(result.items.length);
     expect(transaction.workspacesSeen).toHaveLength(1);
     expect(transaction.workspacesSeen[0]?.workspaceId.equals(WORKSPACE_ID)).toBe(true);
     expect(transaction.workspacesSeen[0]?.userId.equals(CALLER_ID)).toBe(true);
   });
 
-  it("pages by membership id with next_cursor null on the last page", async () => {
+  it("pages by membership id with page numbers and the total", async () => {
     const { listMembers, addMembers } = setup();
     addMembers(5);
     const base = { workspaceId: WORKSPACE_ID, userId: CALLER_ID, limit: 2 };
@@ -155,31 +156,33 @@ describe("ListMembers", () => {
       uuidFor("0193a5e1", 1),
       uuidFor("0193a5e1", 2),
     ]);
-    expect(first.nextCursor).toBe(uuidFor("0193a5e1", 2));
+    expect([first.page, first.limit, first.totalItems, first.totalPages]).toEqual([1, 2, 5, 3]);
 
-    const second = await listMembers.execute({ ...base, after: first.nextCursor ?? undefined });
+    const second = await listMembers.execute({ ...base, page: 2 });
     expect(second.items.map((item) => item.membershipId.value)).toEqual([
       uuidFor("0193a5e1", 3),
       uuidFor("0193a5e1", 4),
     ]);
-    expect(second.nextCursor).toBe(uuidFor("0193a5e1", 4));
+    expect(second.page).toBe(2);
 
-    const last = await listMembers.execute({ ...base, after: second.nextCursor ?? undefined });
+    const last = await listMembers.execute({ ...base, page: 3 });
     expect(last.items.map((item) => item.membershipId.value)).toEqual([uuidFor("0193a5e1", 5)]);
-    expect(last.nextCursor).toBeNull();
+    expect(last.totalPages).toBe(3);
   });
 
-  it("has no next cursor on the last page when the count is a multiple of the limit", async () => {
+  it("answers an empty page past the last one, still with the total", async () => {
     const { listMembers, addMembers } = setup();
     addMembers(4);
-    const base = { workspaceId: WORKSPACE_ID, userId: CALLER_ID, limit: 2 };
 
-    const first = await listMembers.execute(base);
-    const second = await listMembers.execute({ ...base, after: first.nextCursor ?? undefined });
+    const result = await listMembers.execute({
+      workspaceId: WORKSPACE_ID,
+      userId: CALLER_ID,
+      limit: 2,
+      page: 3,
+    });
 
-    expect(first.nextCursor).toBe(uuidFor("0193a5e1", 2));
-    expect(second.items).toHaveLength(2);
-    expect(second.nextCursor).toBeNull();
+    expect(result.items).toEqual([]);
+    expect([result.page, result.totalItems, result.totalPages]).toEqual([3, 4, 2]);
   });
 
   it("uses 50 as the limit when none is given", async () => {
@@ -189,6 +192,6 @@ describe("ListMembers", () => {
     const result = await listMembers.execute({ workspaceId: WORKSPACE_ID, userId: CALLER_ID });
 
     expect(result.items).toHaveLength(DEFAULT_LIMIT);
-    expect(result.nextCursor).toBe(uuidFor("0193a5e1", DEFAULT_LIMIT));
+    expect(result.totalPages).toBe(2);
   });
 });

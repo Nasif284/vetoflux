@@ -8,11 +8,10 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import {
   toCreatedWorkspaceResponse,
   toPublicWorkspaceId,
-  toWorkspacePageResponse,
+  toWorkspacePage,
   toWorkspaceResponse,
 } from "./workspace.presenter.ts";
 
@@ -21,19 +20,19 @@ const WORKSPACE_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01";
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 
 const RESPONSE_KEYS = [
-  "audit_retention_class",
-  "config_version",
-  "created_at",
-  "daily_budget_micros",
-  "fail_mode_read_tools",
-  "fail_mode_write_tools",
+  "auditRetentionClass",
+  "configVersion",
+  "createdAt",
+  "dailyBudgetMicros",
+  "failModeReadTools",
+  "failModeWriteTools",
   "id",
-  "my_role",
+  "myRole",
   "name",
-  "restore_llm_replies",
+  "restoreLlmReplies",
   "slug",
   "status",
-  "time_zone",
+  "timeZone",
   "version",
 ];
 
@@ -91,7 +90,7 @@ describe("toPublicWorkspaceId", () => {
 });
 
 describe("toWorkspaceResponse", () => {
-  it("lists exactly the public fields, never created_by or archived_at", () => {
+  it("lists exactly the public fields, never createdBy or archived_at", () => {
     const response = toWorkspaceResponse(aWorkspace(), Role.create("viewer"));
 
     expect(Object.keys(response).sort()).toEqual(RESPONSE_KEYS);
@@ -105,16 +104,16 @@ describe("toWorkspaceResponse", () => {
       slug: "acme-prod",
       name: "Acme Production",
       status: "active",
-      time_zone: "Europe/Berlin",
-      fail_mode_write_tools: "closed",
-      fail_mode_read_tools: "open",
-      audit_retention_class: "1y",
-      daily_budget_micros: null,
-      restore_llm_replies: true,
-      config_version: 0,
-      created_at: "2026-12-08T10:00:00.000Z",
+      timeZone: "Europe/Berlin",
+      failModeWriteTools: "closed",
+      failModeReadTools: "open",
+      auditRetentionClass: "1y",
+      dailyBudgetMicros: null,
+      restoreLlmReplies: true,
+      configVersion: 0,
+      createdAt: "2026-12-08T10:00:00.000Z",
       version: 1,
-      my_role: "viewer",
+      myRole: "viewer",
     });
   });
 
@@ -124,7 +123,7 @@ describe("toWorkspaceResponse", () => {
       Role.create("admin"),
     );
 
-    expect(response.daily_budget_micros).toBe("9007199254740993");
+    expect(response.dailyBudgetMicros).toBe("9007199254740993");
   });
 });
 
@@ -140,32 +139,36 @@ describe("toCreatedWorkspaceResponse", () => {
   });
 });
 
-describe("toWorkspacePageResponse", () => {
-  it("has a null next_cursor on the last page", () => {
+describe("toWorkspacePage", () => {
+  it("puts the workspaces in data and where the page sits in meta", () => {
     const result: ListMyWorkspacesResult = {
       items: [{ workspace: aWorkspace(), role: Role.create("owner") }],
-      nextCursor: null,
+      page: 2,
+      limit: 10,
+      totalItems: 11,
+      totalPages: 2,
     };
 
-    const page = toWorkspacePageResponse(result);
+    const page = toWorkspacePage(result);
 
-    expect(page.next_cursor).toBeNull();
-    expect(page.items).toEqual([toWorkspaceResponse(aWorkspace(), Role.create("owner"))]);
+    expect(page.data).toEqual([toWorkspaceResponse(aWorkspace(), Role.create("owner"))]);
+    expect(page.meta).toEqual({ page: 2, limit: 10, totalItems: 11, totalPages: 2 });
   });
 
-  it("encodes the next cursor", () => {
-    const result: ListMyWorkspacesResult = {
-      items: [{ workspace: aWorkspace(), role: Role.create("admin") }],
-      nextCursor: WORKSPACE_UUID,
-    };
-
-    expect(toWorkspacePageResponse(result).next_cursor).toBe(encodeCursor(WORKSPACE_UUID));
-  });
-
-  it("is an empty list with no cursor when there are no workspaces", () => {
-    expect(toWorkspacePageResponse({ items: [], nextCursor: null })).toEqual({
-      items: [],
-      next_cursor: null,
+  it("is empty data with the total when there are no workspaces", () => {
+    expect(
+      toWorkspacePage({ items: [], page: 1, limit: 50, totalItems: 0, totalPages: 0 }),
+    ).toEqual({
+      data: [],
+      meta: { page: 1, limit: 50, totalItems: 0, totalPages: 0 },
     });
+  });
+
+  it("has exactly the keys data and meta", () => {
+    expect(
+      Object.keys(
+        toWorkspacePage({ items: [], page: 1, limit: 50, totalItems: 0, totalPages: 0 }),
+      ).sort(),
+    ).toEqual(["data", "meta"]);
   });
 });

@@ -1,4 +1,4 @@
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
@@ -11,6 +11,7 @@ import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/work
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import {
   AuthenticationGuard,
   REQUEST_AUTHENTICATOR,
@@ -33,7 +34,6 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import { MembersController } from "./members.controller.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -64,12 +64,25 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
+// The envelope's `data`: what the route answered, without `statusCode` and `message`.
+function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
+  const data: unknown = bodyOf(response)["data"];
+  if (typeof data !== "object" || data === null) {
+    throw new Error("expected data to be an object");
+  }
+  return Object.fromEntries(Object.entries(data));
+}
+
 function itemsOf(response: LightMyRequestResponse): Record<string, unknown>[] {
-  const items = bodyOf(response)["items"];
+  const items = bodyOf(response)["data"];
   if (!Array.isArray(items)) {
     throw new Error("expected items to be an array");
   }
   return items.map(asRecord);
+}
+
+function metaOf(response: LightMyRequestResponse): Record<string, unknown> {
+  return asRecord(bodyOf(response)["meta"]);
 }
 
 function workspaceUuid(n: number): string {
@@ -123,6 +136,7 @@ async function setup() {
       { provide: APP_GUARD, useClass: AuthenticationGuard },
       { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
+      { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     ],
   }).compile();
   const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -199,6 +213,18 @@ async function setup() {
   };
 }
 
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
+
 describe("GET /workspaces/:ws/members", () => {
   it("returns 401 without a bearer token", async () => {
     const { get } = await setup();
@@ -223,7 +249,7 @@ describe("GET /workspaces/:ws/members", () => {
     const response = await get(wsPath(WS));
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
   });
 
   it.each([["0"], ["101"], ["abc"], ["1.5"]])(
@@ -236,7 +262,7 @@ describe("GET /workspaces/:ws/members", () => {
       const response = await get(`${wsPath(WS)}?limit=${limit}`);
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     },
   );
 
@@ -248,21 +274,22 @@ describe("GET /workspaces/:ws/members", () => {
     const response = await get(`${wsPath(WS)}?role=owner`);
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
   });
 
   it.each([
-    ["not base64url", "not-a-cursor!"],
-    ["base64url of text that is not a UUID", Buffer.from("hello").toString("base64url")],
-  ])("returns 400 VF_VALIDATION_FAILED for a cursor that is %s", async (_n, cursor) => {
+    ["zero", "0"],
+    ["not digits", "abc"],
+    ["above 10000", "10001"],
+  ])("returns 400 VF_VALIDATION_FAILED for a page that is %s", async (_n, page) => {
     const { get, grant, seedWorkspace } = await setup();
     seedWorkspace("owner", "viewer");
     grant("read");
 
-    const response = await get(`${wsPath(WS)}?cursor=${cursor}`);
+    const response = await get(`${wsPath(WS)}?page=${page}`);
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
   });
 
   it("lists only the members of this workspace, with the public fields", async () => {
@@ -281,45 +308,44 @@ describe("GET /workspaces/:ws/members", () => {
       `mem_${membershipUuid(2)}`,
     ]);
     expect(Object.keys(items[1] ?? {}).sort()).toEqual([
-      "display_name",
+      "displayName",
       "email",
       "id",
-      "joined_at",
+      "joinedAt",
       "role",
-      "user_id",
+      "userId",
       "version",
     ]);
     expect(items[1]).toMatchObject({
-      user_id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f88",
+      userId: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f88",
       email: "user-2@example.com",
-      display_name: "User 2",
+      displayName: "User 2",
       role: "viewer",
       version: 1,
     });
-    expect(bodyOf(response)["next_cursor"]).toBeNull();
+    expect(metaOf(response)["totalPages"]).toBe(1);
   });
 
-  it("pages with next_cursor: the first page has a cursor and the next page ends with null", async () => {
+  it("pages with page numbers: meta gives the page, the limit and the totals", async () => {
     const { get, grant, seedWorkspace } = await setup();
     seedWorkspace("owner", "viewer");
     grant("read");
 
     const first = await get(`${wsPath(WS)}?limit=1`);
-    const cursor = bodyOf(first)["next_cursor"];
 
     expect(first.statusCode).toBe(200);
     expect(itemsOf(first).map((item) => item["id"])).toEqual([`mem_${membershipUuid(1)}`]);
-    expect(cursor).toBe(encodeCursor(membershipUuid(1)));
+    expect(metaOf(first)).toEqual({ page: 1, limit: 1, totalItems: 2, totalPages: 2 });
 
-    const second = await get(`${wsPath(WS)}?limit=1&cursor=${String(cursor)}`);
+    const second = await get(`${wsPath(WS)}?limit=1&page=2`);
 
     expect(second.statusCode).toBe(200);
     expect(itemsOf(second).map((item) => item["id"])).toEqual([`mem_${membershipUuid(2)}`]);
-    expect(bodyOf(second)["next_cursor"]).toBeNull();
+    expect(metaOf(second)).toEqual({ page: 2, limit: 1, totalItems: 2, totalPages: 2 });
   });
 });
 
-describe("PATCH /workspaces/:ws/members/:member_id", () => {
+describe("PATCH /workspaces/:ws/members/:memberId", () => {
   it("returns 401 without a bearer token", async () => {
     const { patch, roleOf, seedWorkspace } = await setup();
     seedWorkspace("owner", "viewer");
@@ -377,7 +403,7 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
     const response = await patch(memberPath(3), { role: "admin", version: 1 });
 
     expect(response.statusCode).toBe(404);
-    expect(bodyOf(response)["code"]).toBe("VF_NOT_FOUND");
+    expect(errorOf(response)["code"]).toBe("VF_NOT_FOUND");
     expect(roleOf(3)).toBe("viewer");
   });
 
@@ -389,7 +415,7 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
     const response = await patch(memberPath(9), { role: "admin", version: 1 });
 
     expect(response.statusCode).toBe(404);
-    expect(bodyOf(response)["code"]).toBe("VF_NOT_FOUND");
+    expect(errorOf(response)["code"]).toBe("VF_NOT_FOUND");
   });
 
   it("returns 409 VF_LAST_OWNER when the only owner is demoted", async () => {
@@ -400,7 +426,7 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
     const response = await patch(memberPath(1), { role: "admin", version: 1 });
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_LAST_OWNER");
+    expect(errorOf(response)["code"]).toBe("VF_LAST_OWNER");
     expect(roleOf(1)).toBe("owner");
   });
 
@@ -413,7 +439,7 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
     const response = await patch(memberPath(2), { role: "owner", version: 1 });
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(roleOf(2)).toBe("viewer");
   });
 
@@ -425,13 +451,13 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
     const response = await patch(memberPath(2), { role: "admin", version: 2 });
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_VERSION_CONFLICT");
+    expect(errorOf(response)["code"]).toBe("VF_VERSION_CONFLICT");
     expect(roleOf(2)).toBe("viewer");
   });
 
   it.each([
     ["an unknown role", { role: "superuser", version: 1 }],
-    ["an unknown field (user_id)", { role: "admin", version: 1, user_id: MEMBER_USER_ID }],
+    ["an unknown field (userId)", { role: "admin", version: 1, userId: MEMBER_USER_ID }],
     ["a version given as a string", { role: "admin", version: "1" }],
     ["a version of 0", { role: "admin", version: 0 }],
     ["a fractional version", { role: "admin", version: 1.5 }],
@@ -445,7 +471,7 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
     const response = await patch(memberPath(2), body);
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(roleOf(2)).toBe("viewer");
   });
 
@@ -457,24 +483,24 @@ describe("PATCH /workspaces/:ws/members/:member_id", () => {
     const response = await patch(memberPath(2), { role: "admin", version: 1 });
 
     expect(response.statusCode).toBe(200);
-    const body = bodyOf(response);
+    const body = dataOf(response);
     expect(
       Object.keys(body)
         .filter((key) => key !== "request_id")
         .sort(),
-    ).toEqual(["id", "joined_at", "role", "user_id", "version"]);
+    ).toEqual(["id", "joinedAt", "role", "userId", "version"]);
     expect(body).toMatchObject({
       id: `mem_${membershipUuid(2)}`,
-      user_id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f88",
+      userId: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f88",
       role: "admin",
       version: 2,
-      joined_at: "2026-12-08T10:00:00.000Z",
+      joinedAt: "2026-12-08T10:00:00.000Z",
     });
     expect(roleOf(2)).toBe("admin");
   });
 });
 
-describe("DELETE /workspaces/:ws/members/:member_id", () => {
+describe("DELETE /workspaces/:ws/members/:memberId", () => {
   it("returns 401 without a bearer token", async () => {
     const { del, store, seedWorkspace } = await setup();
     seedWorkspace("owner", "viewer");
@@ -527,7 +553,7 @@ describe("DELETE /workspaces/:ws/members/:member_id", () => {
     const response = await del(memberPath(9));
 
     expect(response.statusCode).toBe(404);
-    expect(bodyOf(response)["code"]).toBe("VF_NOT_FOUND");
+    expect(errorOf(response)["code"]).toBe("VF_NOT_FOUND");
   });
 
   it("returns 404 VF_NOT_FOUND for a member of another workspace and removes nothing", async () => {
@@ -540,7 +566,7 @@ describe("DELETE /workspaces/:ws/members/:member_id", () => {
     const response = await del(memberPath(3));
 
     expect(response.statusCode).toBe(404);
-    expect(bodyOf(response)["code"]).toBe("VF_NOT_FOUND");
+    expect(errorOf(response)["code"]).toBe("VF_NOT_FOUND");
     expect(store.memberships.has(membershipUuid(3))).toBe(true);
   });
 
@@ -552,19 +578,19 @@ describe("DELETE /workspaces/:ws/members/:member_id", () => {
     const response = await del(memberPath(1));
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_LAST_OWNER");
+    expect(errorOf(response)["code"]).toBe("VF_LAST_OWNER");
     expect(store.memberships.has(membershipUuid(1))).toBe(true);
   });
 
-  it("removes the member and answers 204 with an empty body", async () => {
+  it("removes the member and answers 200 with only a status and message", async () => {
     const { del, grant, seedWorkspace, store } = await setup();
     seedWorkspace("owner", "viewer");
     grant("manage_members");
 
     const response = await del(memberPath(2));
 
-    expect(response.statusCode).toBe(204);
-    expect(response.body).toBe("");
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ statusCode: 200, message: "Member removed." });
     expect(store.memberships.has(membershipUuid(2))).toBe(false);
     expect(store.memberships.has(membershipUuid(1))).toBe(true);
   });

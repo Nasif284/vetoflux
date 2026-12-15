@@ -1,7 +1,8 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { INVITE_ROLES, InviteRole } from "./invite-role.value-object.ts";
+import { InviteRole } from "./invite-role.value-object.ts";
 import { Role } from "./role.value-object.ts";
+import { INVITE_ROLE_VALUES } from "../enums/invite-role.enum.ts";
 
 function thrown(fn: () => unknown): unknown {
   try {
@@ -22,7 +23,7 @@ function expectRejected(fn: () => unknown, field: string): void {
 
 describe("InviteRole", () => {
   it("lists exactly the three roles an invite can grant", () => {
-    expect([...INVITE_ROLES]).toEqual(["admin", "approver", "viewer"]);
+    expect([...INVITE_ROLE_VALUES]).toEqual(["admin", "approver", "viewer"]);
   });
 
   it("refuses owner, because an invite can never grant it", () => {

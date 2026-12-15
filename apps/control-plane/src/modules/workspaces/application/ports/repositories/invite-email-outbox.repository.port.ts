@@ -1,6 +1,6 @@
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
-import type { InviteRoleName } from "../../../domain/value-objects/invite-role.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import { type InviteRoleName } from "../../../domain/enums/invite-role.enum.ts";
 
 export interface InviteEmail {
   workspaceId: WorkspaceId;

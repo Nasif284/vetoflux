@@ -1,7 +1,6 @@
-import { DomainError } from "@vetoflux/errors";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-
-export type ExternalLoginProvider = "google";
+import { IdentityErrors } from "../errors/identity.errors.ts";
+import { type ExternalLoginProvider } from "../enums/external-login-provider.enum.ts";
 
 // OpenID Connect: `sub` is at most 255 ASCII characters. Printable only, no spaces.
 const PROVIDER_USER_ID_PATTERN = /^[\x21-\x7E]{1,255}$/;
@@ -31,9 +30,7 @@ export class ExternalLogin {
 
   static create(input: CreateExternalLoginInput): ExternalLogin {
     if (!PROVIDER_USER_ID_PATTERN.test(input.providerUserId)) {
-      throw new DomainError("VF_VALIDATION_FAILED", "Provider user ID is not valid.", {
-        details: [{ field: "provider_user_id", rule: "printable_ascii_1_255" }],
-      });
+      throw IdentityErrors.providerUserIdInvalid();
     }
     return new ExternalLogin({
       id: input.id,

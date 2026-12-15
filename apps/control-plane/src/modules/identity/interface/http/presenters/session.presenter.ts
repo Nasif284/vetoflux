@@ -8,8 +8,8 @@ export function toSessionResponse(user: User, session: IssuedSession, now: Date)
   const remainingMs = session.accessToken.expiresAt.getTime() - now.getTime();
   return {
     user: toUserResponse(user),
-    access_token: session.accessToken.token,
-    token_type: "Bearer",
-    expires_in: Math.max(0, Math.floor(remainingMs / 1000)),
+    accessToken: session.accessToken.token,
+    tokenType: "Bearer",
+    expiresIn: Math.max(0, Math.floor(remainingMs / 1000)),
   };
 }

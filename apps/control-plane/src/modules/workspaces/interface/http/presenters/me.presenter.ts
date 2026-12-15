@@ -9,7 +9,7 @@ export function toMeResponse(result: GetCurrentUserResult): MeResponse {
     user: {
       id: toPublicUserId(result.user.userId.value),
       email: result.user.email.value,
-      display_name: result.user.displayName,
+      displayName: result.user.displayName,
     },
     workspaces: result.workspaces.map(({ workspace, role }) => ({
       id: toPublicWorkspaceId(workspace.id.value),

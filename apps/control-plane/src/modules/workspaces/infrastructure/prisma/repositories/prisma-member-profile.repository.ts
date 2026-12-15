@@ -8,6 +8,7 @@ import type {
 } from "../../../application/ports/repositories/member-profile.repository.port.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
+import type { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 
 interface MemberProfileRow {
@@ -45,16 +46,17 @@ export class PrismaMemberProfileRepository implements MemberProfileRepository {
     this.#tx = tx;
   }
 
-  async list(workspaceId: WorkspaceId, page: MemberProfilesPage): Promise<MemberProfile[]> {
-    const after = page.after?.value ?? null;
+  async list(workspaceId: WorkspaceId, pagination: Pagination): Promise<MemberProfilesPage> {
+    // One after the other: a Prisma interactive transaction runs on a single connection.
     const rows = await this.#tx.$queryRaw<MemberProfileRow[]>`
       SELECT membership_id::text AS "membershipId", user_id::text AS "userId", role, version,
              joined_at AS "joinedAt", email::text AS email, display_name AS "displayName"
       FROM workspaces_member_profiles(${workspaceId.value}::uuid)
-      WHERE ${after}::uuid IS NULL OR membership_id > ${after}::uuid
       ORDER BY membership_id
-      LIMIT ${page.limit}`;
-    return rows.map(toMemberProfile);
+      LIMIT ${pagination.limit} OFFSET ${pagination.offset}`;
+    const counts = await this.#tx.$queryRaw<{ total: bigint }[]>`
+      SELECT count(*) AS total FROM workspaces_member_profiles(${workspaceId.value}::uuid)`;
+    return { items: rows.map(toMemberProfile), totalItems: Number(counts[0]?.total ?? 0n) };
   }
 
   async isMemberByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<boolean> {

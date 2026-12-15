@@ -1,9 +1,9 @@
-import { DomainError } from "@vetoflux/errors";
 import type { WorkspaceRepository } from "../../../../src/modules/workspaces/application/ports/repositories/workspace.repository.port.ts";
 import type { Workspace } from "../../../../src/modules/workspaces/domain/entities/workspace.entity.ts";
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
+import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 
 export class InMemoryWorkspaceRepository implements WorkspaceRepository {
   readonly #store: InMemoryWorkspacesStore;
@@ -26,7 +26,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     // Like the unique slug index, which sees every workspace whatever row-level security hides.
     for (const existing of this.#store.workspaces.values()) {
       if (existing.slug.equals(workspace.slug)) {
-        return Promise.reject(new DomainError("VF_CONFLICT", "This slug is already taken."));
+        return Promise.reject(WorkspacesErrors.slugTaken());
       }
     }
     if (this.#store.workspaces.has(workspace.id.value)) {

@@ -5,7 +5,6 @@ import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/work
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
-import type { WorkspaceStatus } from "../../../domain/entities/workspace.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
@@ -14,6 +13,7 @@ import { WorkspaceName } from "../../../domain/value-objects/workspace-name.valu
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { ListMyWorkspacesUseCase } from "./list-my-workspaces.use-case.ts";
 import type { ListMyWorkspacesInput } from "../../ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
+import { type WorkspaceStatus } from "../../../domain/enums/workspace-status.enum.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const DEFAULT_LIMIT = 50;
@@ -117,15 +117,16 @@ function restoreFieldsOf(workspace: Workspace) {
 
 describe("ListMyWorkspaces", () => {
   it.each([
-    ["text", "not-a-uuid"],
-    ["a user id with a prefix", `usr_${uuidFor("0193a5e0", 1)}`],
-    ["an empty string", ""],
-  ])("rejects a cursor that is not a workspace id (%s)", async (_label, after) => {
+    ["zero", 0],
+    ["above 10000", 10_001],
+    ["not a whole number", 1.5],
+  ])("rejects a page outside 1–10000 or not a whole number (%s)", async (_label, page) => {
     const { transaction, failureOf } = setup();
 
-    const error = await failureOf({ userId: USER_ID, after });
+    const error = await failureOf({ userId: USER_ID, page });
 
     expect(error.code).toBe("VF_VALIDATION_FAILED");
+    expect(error.details?.map((detail) => detail.field)).toEqual(["page"]);
     expect(transaction.usersSeen).toEqual([]);
   });
 
@@ -167,7 +168,7 @@ describe("ListMyWorkspaces", () => {
       [uuidFor("0193a5e0", 1), "owner"],
       [uuidFor("0193a5e0", 2), "viewer"],
     ]);
-    expect(result.nextCursor).toBeNull();
+    expect(result.totalItems).toBe(result.items.length);
     expect(transaction.usersSeen).toHaveLength(1);
     expect(transaction.usersSeen[0]?.equals(USER_ID)).toBe(true);
   });
@@ -186,51 +187,38 @@ describe("ListMyWorkspaces", () => {
     expect(result.items.map((item) => item.workspace.id.value)).toEqual([uuidFor("0193a5e0", 1)]);
   });
 
-  it("pages by id with next_cursor null on the last page", async () => {
+  it("pages by workspace id with page numbers and the total", async () => {
     const { listMyWorkspaces, addCallerWorkspaces } = setup();
     addCallerWorkspaces(5);
+    const base = { userId: USER_ID, limit: 2 };
 
-    const first = await listMyWorkspaces.execute({ userId: USER_ID, limit: 2 });
+    const first = await listMyWorkspaces.execute(base);
     expect(first.items.map((item) => item.workspace.id.value)).toEqual([
       uuidFor("0193a5e0", 1),
       uuidFor("0193a5e0", 2),
     ]);
-    expect(first.nextCursor).toBe(uuidFor("0193a5e0", 2));
+    expect([first.page, first.limit, first.totalItems, first.totalPages]).toEqual([1, 2, 5, 3]);
 
-    const second = await listMyWorkspaces.execute({
-      userId: USER_ID,
-      limit: 2,
-      after: first.nextCursor ?? undefined,
-    });
+    const second = await listMyWorkspaces.execute({ ...base, page: 2 });
     expect(second.items.map((item) => item.workspace.id.value)).toEqual([
       uuidFor("0193a5e0", 3),
       uuidFor("0193a5e0", 4),
     ]);
-    expect(second.nextCursor).toBe(uuidFor("0193a5e0", 4));
+    expect(second.page).toBe(2);
 
-    const last = await listMyWorkspaces.execute({
-      userId: USER_ID,
-      limit: 2,
-      after: second.nextCursor ?? undefined,
-    });
+    const last = await listMyWorkspaces.execute({ ...base, page: 3 });
     expect(last.items.map((item) => item.workspace.id.value)).toEqual([uuidFor("0193a5e0", 5)]);
-    expect(last.nextCursor).toBeNull();
+    expect(last.totalPages).toBe(3);
   });
 
-  it("has no next cursor on the last page when the count is a multiple of the limit", async () => {
+  it("answers an empty page past the last one, still with the total", async () => {
     const { listMyWorkspaces, addCallerWorkspaces } = setup();
     addCallerWorkspaces(4);
 
-    const first = await listMyWorkspaces.execute({ userId: USER_ID, limit: 2 });
-    const second = await listMyWorkspaces.execute({
-      userId: USER_ID,
-      limit: 2,
-      after: first.nextCursor ?? undefined,
-    });
+    const result = await listMyWorkspaces.execute({ userId: USER_ID, limit: 2, page: 3 });
 
-    expect(first.nextCursor).toBe(uuidFor("0193a5e0", 2));
-    expect(second.items).toHaveLength(2);
-    expect(second.nextCursor).toBeNull();
+    expect(result.items).toEqual([]);
+    expect([result.page, result.totalItems, result.totalPages]).toEqual([3, 4, 2]);
   });
 
   it("uses 50 as the limit when none is given", async () => {
@@ -240,6 +228,6 @@ describe("ListMyWorkspaces", () => {
     const result = await listMyWorkspaces.execute({ userId: USER_ID });
 
     expect(result.items).toHaveLength(DEFAULT_LIMIT);
-    expect(result.nextCursor).toBe(uuidFor("0193a5e0", DEFAULT_LIMIT));
+    expect(result.totalPages).toBe(2);
   });
 });

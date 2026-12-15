@@ -1,5 +1,6 @@
 import { type Type, ValidationPipe, type ValidationError } from "@nestjs/common";
-import { DomainError, type ErrorDetail } from "@vetoflux/errors";
+import type { ErrorDetail } from "@vetoflux/errors";
+import { SharedErrors } from "../../../domain/errors/shared.errors.ts";
 
 const MAX_DETAILS = 20;
 
@@ -18,10 +19,8 @@ export function createValidationPipe(options: { expectedType?: Type } = {}): Val
     // Security: the submitted value never enters the error, so secrets cannot reach a response.
     validationError: { target: false, value: false },
     exceptionFactory: (errors) =>
-      new DomainError("VF_VALIDATION_FAILED", "Request validation failed", {
-        // Security: caps the response, so many unknown keys cannot make it larger than the request.
-        details: toErrorDetails(errors).slice(0, MAX_DETAILS),
-      }),
+      // Security: caps the response, so many unknown keys cannot make it larger than the request.
+      SharedErrors.requestValidationFailed(toErrorDetails(errors).slice(0, MAX_DETAILS)),
   });
 }
 
