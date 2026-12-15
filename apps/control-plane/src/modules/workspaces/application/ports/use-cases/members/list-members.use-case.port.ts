@@ -1,3 +1,4 @@
+import type { PageInfo } from "../../../../domain/value-objects/pagination.value-object.ts";
 import type { MemberProfile } from "../../repositories/member-profile.repository.port.ts";
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../domain/value-objects/workspace-id.value-object.ts";
@@ -6,16 +7,14 @@ export interface ListMembersInput {
   workspaceId: WorkspaceId;
   /** The caller, already checked by the guard for the `read` action. */
   userId: UserId;
-  /** 1–100; 50 when not given (spec Q24). */
+  /** Counts from 1; 1 when not given. */
+  page?: number;
+  /** 1–100; 50 when not given. */
   limit?: number;
-  /** The decoded cursor: the last membership id of the previous page (a UUID, without `mem_`). */
-  after?: string;
 }
 
-export interface ListMembersResult {
+export interface ListMembersResult extends PageInfo {
   items: MemberProfile[];
-  /** The last listed membership id when more may follow; null on the last page. */
-  nextCursor: string | null;
 }
 
 export interface ListMembers {

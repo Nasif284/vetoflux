@@ -9,11 +9,10 @@ import type {
 } from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import {
   toAcceptInviteResponse,
   toCreatedInviteResponse,
-  toInvitePageResponse,
+  toInvitePage,
   toInviteResponse,
 } from "./invite.presenter.ts";
 
@@ -92,28 +91,35 @@ describe("toCreatedInviteResponse", () => {
   });
 });
 
-describe("toInvitePageResponse", () => {
-  it("gives items and a null next_cursor on the last page", () => {
-    const result: ListInvitesResult = { items: [aListedInvite()], nextCursor: null };
+describe("toInvitePage", () => {
+  it("puts the invites in data and where the page sits in meta", () => {
+    const result: ListInvitesResult = {
+      items: [aListedInvite()],
+      page: 2,
+      limit: 10,
+      totalItems: 11,
+      totalPages: 2,
+    };
 
-    const page = toInvitePageResponse(result);
+    const page = toInvitePage(result);
 
-    expect(Object.keys(page).sort()).toEqual(["items", "next_cursor"]);
-    expect(page.items).toEqual([toInviteResponse(aListedInvite())]);
-    expect(page.next_cursor).toBeNull();
+    expect(page.data).toEqual([toInviteResponse(aListedInvite())]);
+    expect(page.meta).toEqual({ page: 2, limit: 10, totalItems: 11, totalPages: 2 });
   });
 
-  it("encodes the cursor", () => {
-    const result: ListInvitesResult = { items: [aListedInvite()], nextCursor: INVITE_UUID };
-
-    expect(toInvitePageResponse(result).next_cursor).toBe(encodeCursor(INVITE_UUID));
-  });
-
-  it("gives an empty list for no invites", () => {
-    expect(toInvitePageResponse({ items: [], nextCursor: null })).toEqual({
-      items: [],
-      next_cursor: null,
+  it("is empty data with the total when there are no invites", () => {
+    expect(toInvitePage({ items: [], page: 1, limit: 50, totalItems: 0, totalPages: 0 })).toEqual({
+      data: [],
+      meta: { page: 1, limit: 50, totalItems: 0, totalPages: 0 },
     });
+  });
+
+  it("has exactly the keys data and meta", () => {
+    expect(
+      Object.keys(
+        toInvitePage({ items: [], page: 1, limit: 50, totalItems: 0, totalPages: 0 }),
+      ).sort(),
+    ).toEqual(["data", "meta"]);
   });
 });
 

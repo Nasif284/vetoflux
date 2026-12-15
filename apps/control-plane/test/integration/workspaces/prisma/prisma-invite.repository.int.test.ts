@@ -1,3 +1,4 @@
+import { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
 import { DomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
@@ -558,31 +559,35 @@ describe("PrismaInviteRepository", () => {
       await seedInvite(admin, rowId(305), WORKSPACE_B, "five@example.com", 15);
     });
 
-    const list = (after: string | null, limit: number): Promise<string[]> =>
+    const list = (page: number, limit: number): Promise<{ ids: string[]; totalItems: number }> =>
       inWorkspace(WORKSPACE_A, async (r) => {
-        const invites = await r.listOpen(WorkspaceId.create(WORKSPACE_A), {
-          after: after === null ? null : InviteId.create(after),
-          limit,
-        });
-        return invites.map((invite) => invite.id.value);
+        const found = await r.listOpen(
+          WorkspaceId.create(WORKSPACE_A),
+          Pagination.create(page, limit),
+        );
+        return { ids: found.items.map((invite) => invite.id.value), totalItems: found.totalItems };
       });
 
     it("returns the unaccepted invites of the workspace, expired included, ordered by id", async () => {
-      expect(await list(null, 50)).toEqual([rowId(301), rowId(302), rowId(304)]);
+      expect(await list(1, 50)).toEqual({
+        ids: [rowId(301), rowId(302), rowId(304)],
+        totalItems: 3,
+      });
     });
 
-    it("respects after and limit", async () => {
-      expect(await list(null, 2)).toEqual([rowId(301), rowId(302)]);
-      expect(await list(rowId(301), 1)).toEqual([rowId(302)]);
-      expect(await list(rowId(302), 50)).toEqual([rowId(304)]);
+    it("respects page and limit, and counts every open invite on each page", async () => {
+      expect(await list(1, 2)).toEqual({ ids: [rowId(301), rowId(302)], totalItems: 3 });
+      expect(await list(2, 2)).toEqual({ ids: [rowId(304)], totalItems: 3 });
+      expect(await list(3, 2)).toEqual({ ids: [], totalItems: 3 });
     });
 
     it("returns nothing of another workspace", async () => {
       const found = await inWorkspace(WORKSPACE_A, (r) =>
-        r.listOpen(WorkspaceId.create(WORKSPACE_B), { after: null, limit: 50 }),
+        r.listOpen(WorkspaceId.create(WORKSPACE_B), Pagination.create(1, 50)),
       );
 
-      expect(found).toEqual([]);
+      // Security: the count is scoped like the rows, so it never reveals workspace B's total.
+      expect(found).toEqual({ items: [], totalItems: 0 });
     });
   });
 

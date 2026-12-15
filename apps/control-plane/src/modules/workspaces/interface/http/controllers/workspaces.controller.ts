@@ -2,6 +2,7 @@ import { Controller, Get, Headers, Inject, Post, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { CurrentUserId } from "../../../../../shared/interface/http/decorators/current-user-id.decorator.ts";
+import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
 import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import {
   ValidBody,
@@ -25,15 +26,13 @@ import {
 } from "../decorators/workspace-context.decorator.ts";
 import { WorkspacesEndpoints } from "../endpoints/workspaces.endpoints.ts";
 import { readIdempotencyKey, requestHashOf } from "../idempotency/idempotency-key.ts";
-import { decodeCursor } from "../pagination/cursor.ts";
 import {
   toCreatedWorkspaceResponse,
-  toWorkspacePageResponse,
+  toWorkspacePage,
   toWorkspaceResponse,
 } from "../presenters/workspace.presenter.ts";
 import { CreateWorkspaceRequest } from "../schemas/create-workspace.request.ts";
-import { PageRequest } from "../schemas/page.request.ts";
-import type { WorkspacePageResponse } from "../schemas/workspace-page.response.ts";
+import { PageRequest, paginationOf } from "../schemas/page.request.ts";
 import type { WorkspaceResponse } from "../schemas/workspace.response.ts";
 
 // Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
@@ -84,13 +83,12 @@ export class WorkspacesController {
   async list(
     @ValidQuery(PageRequest) query: PageRequest,
     @CurrentUserId() userId: UserId,
-  ): Promise<WorkspacePageResponse> {
+  ): Promise<Page<WorkspaceResponse>> {
     const result = await this.#listMyWorkspaces.execute({
       userId,
-      limit: query.limit === undefined ? undefined : Number(query.limit),
-      after: query.cursor === undefined ? undefined : decodeCursor(query.cursor),
+      ...paginationOf(query),
     });
-    return toWorkspacePageResponse(result);
+    return toWorkspacePage(result);
   }
 
   @Get(":ws")

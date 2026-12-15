@@ -1,3 +1,4 @@
+import type { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
 import type {
   MembershipRepository,
   MyWorkspace,
@@ -53,23 +54,23 @@ export class InMemoryMembershipRepository implements MembershipRepository {
   }
 
   // Like the real query: active workspaces only, by workspace id (UUIDv7 strings sort the same).
-  listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]> {
+  listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
     const found: MyWorkspace[] = [];
     for (const membership of this.#store.memberships.values()) {
       const workspace = this.#store.workspaces.get(membership.workspaceId.value);
-      if (
-        membership.userId.equals(userId) &&
-        workspace?.isActive() === true &&
-        (page.after === null || workspace.id.value > page.after.value)
-      ) {
+      if (membership.userId.equals(userId) && workspace?.isActive() === true) {
         found.push({ workspace, role: membership.role });
       }
     }
     found.sort((a, b) => (a.workspace.id.value < b.workspace.id.value ? -1 : 1));
-    return Promise.resolve(found.slice(0, page.limit));
+    const end = pagination.offset + pagination.limit;
+    return Promise.resolve({
+      items: found.slice(pagination.offset, end),
+      totalItems: found.length,
+    });
   }
 
   // Returns a copy, like a row read from the database: changing it does not change the store.

@@ -257,47 +257,6 @@
         ],
         "type": "object"
       },
-      "InvitePageResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/InviteResponse"
-            },
-            "type": "array"
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "type": "object"
-      },
-      "InvitePageResponseEnvelope": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/InvitePageResponse"
-          },
-          "message": {
-            "type": "string"
-          },
-          "statusCode": {
-            "description": "The HTTP status, repeated in the body.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "statusCode",
-          "message",
-          "data"
-        ],
-        "type": "object"
-      },
       "InviteResponse": {
         "properties": {
           "created_at": {
@@ -360,6 +319,33 @@
           "statusCode",
           "message",
           "data"
+        ],
+        "type": "object"
+      },
+      "InviteResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/InviteResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -467,47 +453,6 @@
         ],
         "type": "object"
       },
-      "MemberPageResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/MemberResponse"
-            },
-            "type": "array"
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "type": "object"
-      },
-      "MemberPageResponseEnvelope": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/MemberPageResponse"
-          },
-          "message": {
-            "type": "string"
-          },
-          "statusCode": {
-            "description": "The HTTP status, repeated in the body.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "statusCode",
-          "message",
-          "data"
-        ],
-        "type": "object"
-      },
       "MemberResponse": {
         "properties": {
           "display_name": {
@@ -551,6 +496,33 @@
           "role",
           "version",
           "joined_at"
+        ],
+        "type": "object"
+      },
+      "MemberResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MemberResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -624,6 +596,33 @@
         "required": [
           "statusCode",
           "message"
+        ],
+        "type": "object"
+      },
+      "PageMeta": {
+        "properties": {
+          "limit": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "totalItems": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "totalPages": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "limit",
+          "totalItems",
+          "totalPages"
         ],
         "type": "object"
       },
@@ -756,47 +755,6 @@
         ],
         "type": "object"
       },
-      "WorkspacePageResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/WorkspaceResponse"
-            },
-            "type": "array"
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "type": "object"
-      },
-      "WorkspacePageResponseEnvelope": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/WorkspacePageResponse"
-          },
-          "message": {
-            "type": "string"
-          },
-          "statusCode": {
-            "description": "The HTTP status, repeated in the body.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "statusCode",
-          "message",
-          "data"
-        ],
-        "type": "object"
-      },
       "WorkspaceResponse": {
         "properties": {
           "audit_retention_class": {
@@ -910,6 +868,33 @@
           "statusCode",
           "message",
           "data"
+        ],
+        "type": "object"
+      },
+      "WorkspaceResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
         ],
         "type": "object"
       }
@@ -1566,22 +1551,22 @@
         "operationId": "WorkspacesController_list",
         "parameters": [
           {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Page size, 1–100; default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "pattern": "^[0-9]{1,3}$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "`next_cursor` of the previous page.",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           }
@@ -1591,7 +1576,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspacePageResponseEnvelope"
+                  "$ref": "#/components/schemas/WorkspaceResponsePage"
                 }
               }
             },
@@ -1824,22 +1809,22 @@
         "operationId": "InvitesController_list",
         "parameters": [
           {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Page size, 1–100; default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "pattern": "^[0-9]{1,3}$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "`next_cursor` of the previous page.",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           },
@@ -1870,7 +1855,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvitePageResponseEnvelope"
+                  "$ref": "#/components/schemas/InviteResponsePage"
                 }
               }
             },
@@ -2172,22 +2157,22 @@
         "operationId": "MembersController_list",
         "parameters": [
           {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Page size, 1–100; default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "pattern": "^[0-9]{1,3}$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "`next_cursor` of the previous page.",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "maxLength": 64,
               "type": "string"
             }
           },
@@ -2207,7 +2192,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberPageResponseEnvelope"
+                  "$ref": "#/components/schemas/MemberResponsePage"
                 }
               }
             },

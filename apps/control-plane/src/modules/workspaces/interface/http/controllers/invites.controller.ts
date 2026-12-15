@@ -1,5 +1,6 @@
 import { Controller, Delete, Get, Headers, Inject, Param, Post, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
 import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import {
   ValidBody,
@@ -24,12 +25,11 @@ import {
 import { InvitesEndpoints } from "../endpoints/invites.endpoints.ts";
 import { readIdempotencyKey, requestHashOf } from "../idempotency/idempotency-key.ts";
 import { parseInviteId } from "../ids/invite-id.ts";
-import { decodeCursor } from "../pagination/cursor.ts";
-import { toCreatedInviteResponse, toInvitePageResponse } from "../presenters/invite.presenter.ts";
+import { toCreatedInviteResponse, toInvitePage } from "../presenters/invite.presenter.ts";
 import { CreateInviteRequest } from "../schemas/create-invite.request.ts";
-import type { InvitePageResponse } from "../schemas/invite-page.response.ts";
 import type { InviteResponse } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
+import { paginationOf } from "../schemas/page.request.ts";
 
 // Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
@@ -58,13 +58,12 @@ export class InvitesController {
   async list(
     @ValidQuery(ListInvitesRequest) query: ListInvitesRequest,
     @CurrentWorkspaceContext() context: WorkspaceContext,
-  ): Promise<InvitePageResponse> {
+  ): Promise<Page<InviteResponse>> {
     const result = await this.#listInvites.execute({
       ...context,
-      limit: query.limit === undefined ? undefined : Number(query.limit),
-      after: query.cursor === undefined ? undefined : decodeCursor(query.cursor),
+      ...paginationOf(query),
     });
-    return toInvitePageResponse(result);
+    return toInvitePage(result);
   }
 
   // Security: the answer never carries the token or the link.

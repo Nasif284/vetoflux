@@ -1,35 +1,10 @@
-import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
   ListMyWorkspaces,
   ListMyWorkspacesInput,
   ListMyWorkspacesResult,
 } from "../../ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
-import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
-
-// Spec Q24.
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
-
-function checkedLimit(raw: number | undefined): number {
-  const limit = raw ?? DEFAULT_LIMIT;
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-    throw WorkspacesErrors.limitOutOfRange();
-  }
-  return limit;
-}
-
-function checkedCursor(raw: string | undefined): WorkspaceId | null {
-  if (raw === undefined) {
-    return null;
-  }
-  try {
-    return WorkspaceId.create(raw);
-  } catch {
-    // Reported against the cursor, not a workspace id, because that is what the caller sent.
-    throw WorkspacesErrors.cursorInvalid();
-  }
-}
 
 export class ListMyWorkspacesUseCase implements ListMyWorkspaces {
   readonly #transaction: WorkspacesTransaction;
@@ -40,20 +15,12 @@ export class ListMyWorkspacesUseCase implements ListMyWorkspaces {
 
   async execute(input: ListMyWorkspacesInput): Promise<ListMyWorkspacesResult> {
     // Checked before any I/O.
-    const limit = checkedLimit(input.limit);
-    const after = checkedCursor(input.after);
+    const pagination = Pagination.create(input.page, input.limit);
 
-    // RLS already limits rows to this user; one extra row tells if this is the last page.
-    const rows = await this.#transaction.asUser(input.userId, (repositories) =>
-      repositories.memberships.listForUser(input.userId, { after, limit: limit + 1 }),
+    // RLS already limits rows to this user.
+    const { items, totalItems } = await this.#transaction.asUser(input.userId, (repositories) =>
+      repositories.memberships.listForUser(input.userId, pagination),
     );
-
-    const items = rows.slice(0, limit);
-    const hasMore = rows.length > limit;
-    const last = items.at(-1);
-    return {
-      items,
-      nextCursor: hasMore && last !== undefined ? last.workspace.id.value : null,
-    };
+    return { items, ...pagination.pageInfo(totalItems) };
   }
 }

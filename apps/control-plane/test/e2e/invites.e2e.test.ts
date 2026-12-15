@@ -7,11 +7,11 @@ import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
 import {
   dataOf,
+  pageOf,
   newEmail,
   WorkspaceWorld,
   type ErrorBody,
   type InviteBody,
-  type Page,
   type WorkspaceBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
@@ -79,7 +79,7 @@ describe("invites e2e", () => {
         expect(response.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
         expect(response.body).not.toContain(inviteA.email);
         const stillOpen = await world.request(ownerA, "GET", `${base}?status=open`);
-        expect(dataOf<Page<InviteBody>>(stillOpen).items.map((i) => i.id)).toEqual([inviteA.id]);
+        expect(pageOf<InviteBody>(stillOpen).data.map((i) => i.id)).toEqual([inviteA.id]);
       },
     );
   });
@@ -146,7 +146,7 @@ describe("invites e2e", () => {
       "GET",
       `/workspaces/${workspace.id}/invites?status=open`,
     );
-    expect(dataOf<Page<InviteBody>>(list).items).toEqual([]);
+    expect(pageOf<InviteBody>(list).data).toEqual([]);
   });
 
   describe("invite responses", () => {
@@ -194,7 +194,7 @@ describe("invites e2e", () => {
       expect(list.statusCode).toBe(200);
       expect(list.body).not.toContain(token);
       expect(list.body).not.toContain("invite#");
-      expect(dataOf<Page<InviteBody>>(list).items.map((i) => i.email)).toEqual([email]);
+      expect(pageOf<InviteBody>(list).data.map((i) => i.email)).toEqual([email]);
     });
   });
 
@@ -284,9 +284,7 @@ describe("invites e2e", () => {
     expect(removed.statusCode).toBe(200);
     expect(accepted.statusCode).toBe(400);
     expect(accepted.json<ErrorBody>().error.code).toBe("VF_TOKEN_INVALID");
-    expect(dataOf<Page<InviteBody>>(invites).items.map((invite) => invite.id)).not.toContain(
-      planted.id,
-    );
+    expect(pageOf<InviteBody>(invites).data.map((invite) => invite.id)).not.toContain(planted.id);
     const me = await world.request(secondAddress, "GET", "/me");
     expect(dataOf<{ workspaces: unknown[] }>(me).workspaces).toEqual([]);
   });
@@ -323,14 +321,14 @@ describe("invites e2e", () => {
       expect(response.statusCode).toBe(404);
     });
 
-    it("a bad cursor on the invite list returns 400 VF_VALIDATION_FAILED", async () => {
+    it("a bad page on the invite list returns 400 VF_VALIDATION_FAILED", async () => {
       const owner = await world.signUp();
       const workspace = await world.createWorkspace(owner);
 
       const response = await world.request(
         owner,
         "GET",
-        `/workspaces/${workspace.id}/invites?status=open&cursor=!!!`,
+        `/workspaces/${workspace.id}/invites?status=open&page=0`,
       );
 
       expect(response.statusCode).toBe(400);
@@ -419,13 +417,13 @@ describe("invites e2e", () => {
       expect.objectContaining({ id: workspace.id, slug: workspace.slug, role: "approver" }),
     ]);
     const list = await world.request(invitee, "GET", "/workspaces");
-    const items = dataOf<Page<WorkspaceBody>>(list).items;
+    const items = pageOf<WorkspaceBody>(list).data;
     expect(items.map((w) => [w.id, w.my_role])).toEqual([[workspace.id, "approver"]]);
     const open = await world.request(
       owner,
       "GET",
       `/workspaces/${workspace.id}/invites?status=open`,
     );
-    expect(dataOf<Page<InviteBody>>(open).items).toEqual([]);
+    expect(pageOf<InviteBody>(open).data).toEqual([]);
   });
 });

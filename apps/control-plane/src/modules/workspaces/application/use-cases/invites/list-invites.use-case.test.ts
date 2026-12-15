@@ -95,16 +95,16 @@ describe("ListInvites", () => {
   });
 
   it.each([
-    ["text", "abc"],
-    ["an empty string", ""],
-    ["an invite id with its inv_ prefix", `inv_${inviteUuid(1)}`],
-  ])("rejects a cursor that is not an invite id (%s)", async (_label, after) => {
+    ["zero", 0],
+    ["above 10000", 10_001],
+    ["not a whole number", 1.5],
+  ])("rejects a page outside 1–10000 or not a whole number (%s)", async (_label, page) => {
     const { transaction, failureOf } = setup();
 
-    const error = await failureOf({ workspaceId: WORKSPACE_ID, userId: CALLER_ID, after });
+    const error = await failureOf({ workspaceId: WORKSPACE_ID, userId: CALLER_ID, page });
 
     expect(error.code).toBe("VF_VALIDATION_FAILED");
-    expect(error.details?.map((detail) => detail.field)).toContain("cursor");
+    expect(error.details?.map((detail) => detail.field)).toEqual(["page"]);
     expect(transaction.workspacesSeen).toEqual([]);
   });
 
@@ -135,7 +135,7 @@ describe("ListInvites", () => {
     expect(item?.createdAt).toEqual(first.createdAt);
     expect(item?.createdBy.value).toBe(CALLER_ID.value);
     expect(item?.expired).toBe(false);
-    expect(result.nextCursor).toBeNull();
+    expect(result.totalItems).toBe(result.items.length);
   });
 
   it("flags expired invites with expired: true, including one at exactly expires_at, and keeps them", async () => {
@@ -153,35 +153,37 @@ describe("ListInvites", () => {
     ]);
   });
 
-  it("pages by invite id with next_cursor null on the last page", async () => {
+  it("pages by invite id with page numbers and the total", async () => {
     const { listInvites, addInvites } = setup();
     addInvites(5);
     const base = { workspaceId: WORKSPACE_ID, userId: CALLER_ID, limit: 2 };
 
     const first = await listInvites.execute(base);
     expect(first.items.map((item) => item.id.value)).toEqual([inviteUuid(1), inviteUuid(2)]);
-    expect(first.nextCursor).toBe(inviteUuid(2));
+    expect([first.page, first.limit, first.totalItems, first.totalPages]).toEqual([1, 2, 5, 3]);
 
-    const second = await listInvites.execute({ ...base, after: first.nextCursor ?? undefined });
+    const second = await listInvites.execute({ ...base, page: 2 });
     expect(second.items.map((item) => item.id.value)).toEqual([inviteUuid(3), inviteUuid(4)]);
-    expect(second.nextCursor).toBe(inviteUuid(4));
+    expect(second.page).toBe(2);
 
-    const last = await listInvites.execute({ ...base, after: second.nextCursor ?? undefined });
+    const last = await listInvites.execute({ ...base, page: 3 });
     expect(last.items.map((item) => item.id.value)).toEqual([inviteUuid(5)]);
-    expect(last.nextCursor).toBeNull();
+    expect(last.totalPages).toBe(3);
   });
 
-  it("has no next cursor on the last page when the count is a multiple of the limit", async () => {
+  it("answers an empty page past the last one, still with the total", async () => {
     const { listInvites, addInvites } = setup();
     addInvites(4);
-    const base = { workspaceId: WORKSPACE_ID, userId: CALLER_ID, limit: 2 };
 
-    const first = await listInvites.execute(base);
-    const second = await listInvites.execute({ ...base, after: first.nextCursor ?? undefined });
+    const result = await listInvites.execute({
+      workspaceId: WORKSPACE_ID,
+      userId: CALLER_ID,
+      limit: 2,
+      page: 3,
+    });
 
-    expect(first.nextCursor).toBe(inviteUuid(2));
-    expect(second.items).toHaveLength(2);
-    expect(second.nextCursor).toBeNull();
+    expect(result.items).toEqual([]);
+    expect([result.page, result.totalItems, result.totalPages]).toEqual([3, 4, 2]);
   });
 
   it("uses 50 as the limit when none is given", async () => {
@@ -191,7 +193,7 @@ describe("ListInvites", () => {
     const result = await listInvites.execute({ workspaceId: WORKSPACE_ID, userId: CALLER_ID });
 
     expect(result.items).toHaveLength(DEFAULT_LIMIT);
-    expect(result.nextCursor).toBe(inviteUuid(DEFAULT_LIMIT));
+    expect(result.totalPages).toBe(2);
   });
 
   it("returns items without a token hash", async () => {

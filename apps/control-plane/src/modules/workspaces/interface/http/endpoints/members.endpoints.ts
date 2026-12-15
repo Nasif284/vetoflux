@@ -7,7 +7,7 @@ import {
 } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
 import { ChangeMemberRoleRequest } from "../schemas/change-member-role.request.ts";
-import { MemberPageResponseDoc } from "../schemas/member-page.response.ts";
+import { MemberResponseDoc } from "../schemas/member.response.ts";
 import { MemberRoleResponseDoc } from "../schemas/member-role.response.ts";
 import { PageRequest } from "../schemas/page.request.ts";
 import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
@@ -24,7 +24,8 @@ export const MembersEndpoints = {
     status: HttpStatus.OK,
     message: WorkspacesMessages.MEMBERS_RETRIEVED,
     query: PageRequest,
-    response: MemberPageResponseDoc,
+    response: MemberResponseDoc,
+    list: true,
     errors: [ErrorCodes.VALIDATION_FAILED],
   },
   changeRole: {

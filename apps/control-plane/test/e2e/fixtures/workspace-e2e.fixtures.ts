@@ -29,6 +29,10 @@ export function dataOf<T>(response: InjectResponse): T {
   return response.json<{ data: T }>().data;
 }
 
+export function pageOf<T>(response: InjectResponse): Page<T> {
+  return response.json<Page<T>>();
+}
+
 export interface WorkspaceBody {
   id: string;
   slug: string;
@@ -51,8 +55,8 @@ export interface InviteBody {
 }
 
 export interface Page<T> {
-  items: T[];
-  next_cursor: string | null;
+  data: T[];
+  meta: { page: number; limit: number; totalItems: number; totalPages: number };
 }
 
 export interface TestUser {
@@ -195,9 +199,7 @@ export class WorkspaceWorld {
   async memberOf(reader: TestUser, workspace: WorkspaceBody, user: TestUser): Promise<MemberBody> {
     const response = await this.request(reader, "GET", `/workspaces/${workspace.id}/members`);
     expect(response.statusCode).toBe(200);
-    const member = dataOf<Page<MemberBody>>(response).items.find(
-      (m) => m.user_id === user.publicId,
-    );
+    const member = pageOf<MemberBody>(response).data.find((m) => m.user_id === user.publicId);
     if (member === undefined) {
       throw new Error("test setup: the user is not listed as a member");
     }

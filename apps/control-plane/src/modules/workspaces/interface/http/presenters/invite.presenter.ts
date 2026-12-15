@@ -1,3 +1,4 @@
+import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
 import type { AcceptInviteResult } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 import type { CreateInviteResult } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
 import type {
@@ -5,9 +6,7 @@ import type {
   ListInvitesResult,
 } from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { toPublicInviteId } from "../ids/invite-id.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";
-import type { InvitePageResponse } from "../schemas/invite-page.response.ts";
 import type { InviteResponse } from "../schemas/invite.response.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 import { toPublicWorkspaceId } from "./workspace.presenter.ts";
@@ -38,10 +37,15 @@ export function toCreatedInviteResponse(result: CreateInviteResult): InviteRespo
   };
 }
 
-export function toInvitePageResponse(result: ListInvitesResult): InvitePageResponse {
+export function toInvitePage(result: ListInvitesResult): Page<InviteResponse> {
   return {
-    items: result.items.map(toInviteResponse),
-    next_cursor: result.nextCursor === null ? null : encodeCursor(result.nextCursor),
+    data: result.items.map(toInviteResponse),
+    meta: {
+      page: result.page,
+      limit: result.limit,
+      totalItems: result.totalItems,
+      totalPages: result.totalPages,
+    },
   };
 }
 

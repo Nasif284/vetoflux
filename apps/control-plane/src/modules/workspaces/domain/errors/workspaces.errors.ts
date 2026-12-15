@@ -8,7 +8,8 @@ export const WorkspacesErrors = {
   limitOutOfRange: () =>
     invalid("Limit must be a whole number from 1 to 100.", "limit", ErrorRules.RANGE),
 
-  cursorInvalid: () => invalid("Cursor is not valid.", "cursor", ErrorRules.CURSOR),
+  pageOutOfRange: () =>
+    invalid("Page must be a whole number from 1 to 10000.", "page", ErrorRules.RANGE),
 
   versionOutOfRange: () =>
     invalid("Version must be a whole number from 1.", "version", ErrorRules.RANGE),

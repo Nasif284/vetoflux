@@ -7,7 +7,6 @@ import {
 import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
 import { IDEMPOTENCY_KEY_HEADER } from "../idempotency/idempotency-key.ts";
 import { CreateInviteRequest } from "../schemas/create-invite.request.ts";
-import { InvitePageResponseDoc } from "../schemas/invite-page.response.ts";
 import { InviteResponseDoc } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
 import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
@@ -21,7 +20,8 @@ export const InvitesEndpoints = {
     status: HttpStatus.OK,
     message: WorkspacesMessages.INVITES_RETRIEVED,
     query: ListInvitesRequest,
-    response: InvitePageResponseDoc,
+    response: InviteResponseDoc,
+    list: true,
     errors: [ErrorCodes.VALIDATION_FAILED],
   },
   create: {

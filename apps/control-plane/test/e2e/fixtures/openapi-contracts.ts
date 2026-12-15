@@ -21,7 +21,7 @@ export interface OperationContract {
 const SIGNED_IN: readonly ErrorCode[] = ["VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED"];
 // A malformed or unknown {ws} is 404 and a member without the action's role is 403.
 const IN_WORKSPACE: readonly ErrorCode[] = [...SIGNED_IN, "VF_NOT_FOUND", "VF_FORBIDDEN"];
-const PAGE_QUERY = ["cursor", "limit"] as const;
+const PAGE_QUERY = ["page", "limit"] as const;
 
 export const OPERATION_CONTRACTS: readonly OperationContract[] = [
   {
@@ -121,7 +121,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/workspaces",
     auth: "bearer",
     query: PAGE_QUERY,
-    success: { status: 200, schema: "WorkspacePageResponseEnvelope" },
+    success: { status: 200, schema: "WorkspaceResponsePage" },
     errors: [...SIGNED_IN, "VF_VALIDATION_FAILED"],
   },
   {
@@ -136,7 +136,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/workspaces/:ws/members",
     auth: "bearer",
     query: PAGE_QUERY,
-    success: { status: 200, schema: "MemberPageResponseEnvelope" },
+    success: { status: 200, schema: "MemberResponsePage" },
     errors: [...IN_WORKSPACE, "VF_VALIDATION_FAILED"],
   },
   {
@@ -165,7 +165,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/workspaces/:ws/invites",
     auth: "bearer",
     query: [...PAGE_QUERY, "status"],
-    success: { status: 200, schema: "InvitePageResponseEnvelope" },
+    success: { status: 200, schema: "InviteResponsePage" },
     errors: [...IN_WORKSPACE, "VF_VALIDATION_FAILED"],
   },
   {

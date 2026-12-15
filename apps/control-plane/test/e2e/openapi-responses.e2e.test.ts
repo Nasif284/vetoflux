@@ -9,10 +9,10 @@ import { aTestApp } from "../builders/test-app.builder.ts";
 import { responseSchema, schemaProblems } from "./fixtures/openapi-schema-check.ts";
 import {
   dataOf,
+  pageOf,
   PASSWORD,
   WorkspaceWorld,
   type InjectResponse,
-  type Page,
   type MemberBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
@@ -149,7 +149,7 @@ describe("real responses match the committed OpenAPI document", () => {
     const invites = await world.request(owner, "GET", `/workspaces/${workspace.id}/invites`);
     const accepted = await world.acceptInvite(teammate, await world.inviteTokenFor(teammate.email));
     const members = await world.request(owner, "GET", `/workspaces/${workspace.id}/members`);
-    const member = dataOf<Page<MemberBody>>(members).items.find(
+    const member = pageOf<MemberBody>(members).data.find(
       (item) => item.user_id === teammate.publicId,
     );
     const changed = await world.request(

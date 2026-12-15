@@ -8,11 +8,10 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import {
   toCreatedWorkspaceResponse,
   toPublicWorkspaceId,
-  toWorkspacePageResponse,
+  toWorkspacePage,
   toWorkspaceResponse,
 } from "./workspace.presenter.ts";
 
@@ -140,32 +139,36 @@ describe("toCreatedWorkspaceResponse", () => {
   });
 });
 
-describe("toWorkspacePageResponse", () => {
-  it("has a null next_cursor on the last page", () => {
+describe("toWorkspacePage", () => {
+  it("puts the workspaces in data and where the page sits in meta", () => {
     const result: ListMyWorkspacesResult = {
       items: [{ workspace: aWorkspace(), role: Role.create("owner") }],
-      nextCursor: null,
+      page: 2,
+      limit: 10,
+      totalItems: 11,
+      totalPages: 2,
     };
 
-    const page = toWorkspacePageResponse(result);
+    const page = toWorkspacePage(result);
 
-    expect(page.next_cursor).toBeNull();
-    expect(page.items).toEqual([toWorkspaceResponse(aWorkspace(), Role.create("owner"))]);
+    expect(page.data).toEqual([toWorkspaceResponse(aWorkspace(), Role.create("owner"))]);
+    expect(page.meta).toEqual({ page: 2, limit: 10, totalItems: 11, totalPages: 2 });
   });
 
-  it("encodes the next cursor", () => {
-    const result: ListMyWorkspacesResult = {
-      items: [{ workspace: aWorkspace(), role: Role.create("admin") }],
-      nextCursor: WORKSPACE_UUID,
-    };
-
-    expect(toWorkspacePageResponse(result).next_cursor).toBe(encodeCursor(WORKSPACE_UUID));
-  });
-
-  it("is an empty list with no cursor when there are no workspaces", () => {
-    expect(toWorkspacePageResponse({ items: [], nextCursor: null })).toEqual({
-      items: [],
-      next_cursor: null,
+  it("is empty data with the total when there are no workspaces", () => {
+    expect(
+      toWorkspacePage({ items: [], page: 1, limit: 50, totalItems: 0, totalPages: 0 }),
+    ).toEqual({
+      data: [],
+      meta: { page: 1, limit: 50, totalItems: 0, totalPages: 0 },
     });
+  });
+
+  it("has exactly the keys data and meta", () => {
+    expect(
+      Object.keys(
+        toWorkspacePage({ items: [], page: 1, limit: 50, totalItems: 0, totalPages: 0 }),
+      ).sort(),
+    ).toEqual(["data", "meta"]);
   });
 });

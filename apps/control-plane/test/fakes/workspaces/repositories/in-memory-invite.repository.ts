@@ -1,3 +1,4 @@
+import type { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
 import { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type {
   InviteRepository,
@@ -83,18 +84,19 @@ export class InMemoryInviteRepository implements InviteRepository {
   }
 
   // Lower-case UUIDv7 strings sort in the same order as the uuid column.
-  listOpen(workspaceId: WorkspaceId, page: InvitesPage): Promise<Invite[]> {
+  listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<InvitesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
     const found = [...this.#store.invites.values()].filter(
-      (invite) =>
-        invite.workspaceId.equals(workspaceId) &&
-        !invite.isAccepted() &&
-        (page.after === null || invite.id.value > page.after.value),
+      (invite) => invite.workspaceId.equals(workspaceId) && !invite.isAccepted(),
     );
     found.sort((a, b) => (a.id.value < b.id.value ? -1 : 1));
-    return Promise.resolve(found.slice(0, page.limit));
+    const end = pagination.offset + pagination.limit;
+    return Promise.resolve({
+      items: found.slice(pagination.offset, end),
+      totalItems: found.length,
+    });
   }
 
   remove(invite: Invite): Promise<void> {

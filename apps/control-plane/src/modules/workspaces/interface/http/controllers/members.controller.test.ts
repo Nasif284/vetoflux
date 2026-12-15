@@ -34,7 +34,6 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import { MembersController } from "./members.controller.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -75,11 +74,15 @@ function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
 }
 
 function itemsOf(response: LightMyRequestResponse): Record<string, unknown>[] {
-  const items = dataOf(response)["items"];
+  const items = bodyOf(response)["data"];
   if (!Array.isArray(items)) {
     throw new Error("expected items to be an array");
   }
   return items.map(asRecord);
+}
+
+function metaOf(response: LightMyRequestResponse): Record<string, unknown> {
+  return asRecord(bodyOf(response)["meta"]);
 }
 
 function workspaceUuid(n: number): string {
@@ -275,14 +278,15 @@ describe("GET /workspaces/:ws/members", () => {
   });
 
   it.each([
-    ["not base64url", "not-a-cursor!"],
-    ["base64url of text that is not a UUID", Buffer.from("hello").toString("base64url")],
-  ])("returns 400 VF_VALIDATION_FAILED for a cursor that is %s", async (_n, cursor) => {
+    ["zero", "0"],
+    ["not digits", "abc"],
+    ["above 10000", "10001"],
+  ])("returns 400 VF_VALIDATION_FAILED for a page that is %s", async (_n, page) => {
     const { get, grant, seedWorkspace } = await setup();
     seedWorkspace("owner", "viewer");
     grant("read");
 
-    const response = await get(`${wsPath(WS)}?cursor=${cursor}`);
+    const response = await get(`${wsPath(WS)}?page=${page}`);
 
     expect(response.statusCode).toBe(400);
     expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
@@ -319,26 +323,25 @@ describe("GET /workspaces/:ws/members", () => {
       role: "viewer",
       version: 1,
     });
-    expect(dataOf(response)["next_cursor"]).toBeNull();
+    expect(metaOf(response)["totalPages"]).toBe(1);
   });
 
-  it("pages with next_cursor: the first page has a cursor and the next page ends with null", async () => {
+  it("pages with page numbers: meta gives the page, the limit and the totals", async () => {
     const { get, grant, seedWorkspace } = await setup();
     seedWorkspace("owner", "viewer");
     grant("read");
 
     const first = await get(`${wsPath(WS)}?limit=1`);
-    const cursor = dataOf(first)["next_cursor"];
 
     expect(first.statusCode).toBe(200);
     expect(itemsOf(first).map((item) => item["id"])).toEqual([`mem_${membershipUuid(1)}`]);
-    expect(cursor).toBe(encodeCursor(membershipUuid(1)));
+    expect(metaOf(first)).toEqual({ page: 1, limit: 1, totalItems: 2, totalPages: 2 });
 
-    const second = await get(`${wsPath(WS)}?limit=1&cursor=${String(cursor)}`);
+    const second = await get(`${wsPath(WS)}?limit=1&page=2`);
 
     expect(second.statusCode).toBe(200);
     expect(itemsOf(second).map((item) => item["id"])).toEqual([`mem_${membershipUuid(2)}`]);
-    expect(dataOf(second)["next_cursor"]).toBeNull();
+    expect(metaOf(second)).toEqual({ page: 2, limit: 1, totalItems: 2, totalPages: 2 });
   });
 });
 

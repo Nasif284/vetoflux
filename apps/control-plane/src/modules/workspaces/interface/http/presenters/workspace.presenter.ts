@@ -1,9 +1,8 @@
+import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
 import type { CreateWorkspaceResult } from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 import type { ListMyWorkspacesResult } from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
-import type { WorkspacePageResponse } from "../schemas/workspace-page.response.ts";
 import type { WorkspaceResponse } from "../schemas/workspace.response.ts";
 
 /** `ws_` + the dashed lowercase UUID (docs/specs/s4-foundation.md §4.8). */
@@ -51,9 +50,14 @@ export function toCreatedWorkspaceResponse(result: CreateWorkspaceResult): Works
   };
 }
 
-export function toWorkspacePageResponse(result: ListMyWorkspacesResult): WorkspacePageResponse {
+export function toWorkspacePage(result: ListMyWorkspacesResult): Page<WorkspaceResponse> {
   return {
-    items: result.items.map(({ workspace, role }) => toWorkspaceResponse(workspace, role)),
-    next_cursor: result.nextCursor === null ? null : encodeCursor(result.nextCursor),
+    data: result.items.map(({ workspace, role }) => toWorkspaceResponse(workspace, role)),
+    meta: {
+      page: result.page,
+      limit: result.limit,
+      totalItems: result.totalItems,
+      totalPages: result.totalPages,
+    },
   };
 }

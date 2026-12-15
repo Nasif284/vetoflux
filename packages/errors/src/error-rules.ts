@@ -1,7 +1,6 @@
 /** Rule names our code puts in ErrorDetail.rule; request validation adds class-validator names. */
 export const ErrorRules = Object.freeze({
   ARGON2ID: "argon2id",
-  CURSOR: "cursor",
   DASHBOARD_ORIGIN: "dashboard_origin",
   DATE: "date",
   DISPLAY_NAME: "display_name",

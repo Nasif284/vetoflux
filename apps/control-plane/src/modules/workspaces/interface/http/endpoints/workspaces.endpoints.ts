@@ -8,7 +8,6 @@ import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts
 import { IDEMPOTENCY_KEY_HEADER } from "../idempotency/idempotency-key.ts";
 import { CreateWorkspaceRequest } from "../schemas/create-workspace.request.ts";
 import { PageRequest } from "../schemas/page.request.ts";
-import { WorkspacePageResponseDoc } from "../schemas/workspace-page.response.ts";
 import { WorkspaceResponseDoc } from "../schemas/workspace.response.ts";
 import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 
@@ -32,7 +31,8 @@ export const WorkspacesEndpoints = {
     status: HttpStatus.OK,
     message: WorkspacesMessages.WORKSPACES_RETRIEVED,
     query: PageRequest,
-    response: WorkspacePageResponseDoc,
+    response: WorkspaceResponseDoc,
+    list: true,
     errors: [ErrorCodes.VALIDATION_FAILED],
   },
   get: {

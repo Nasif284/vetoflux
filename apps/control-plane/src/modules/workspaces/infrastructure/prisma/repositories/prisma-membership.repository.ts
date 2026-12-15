@@ -2,12 +2,12 @@ import type { TransactionClient } from "../../../../../shared/infrastructure/pri
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type {
   MembershipRepository,
-  MyWorkspace,
   MyWorkspacesPage,
 } from "../../../application/ports/repositories/membership.repository.port.ts";
 import type { Membership } from "../../../domain/entities/membership.entity.ts";
 import type { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
+import type { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { MembershipMapper } from "../mappers/membership.mapper.ts";
 import { WorkspaceMapper } from "../mappers/workspace.mapper.ts";
@@ -50,21 +50,24 @@ export class PrismaMembershipRepository implements MembershipRepository {
     }
   }
 
-  async listForUser(userId: UserId, page: MyWorkspacesPage): Promise<MyWorkspace[]> {
+  async listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage> {
+    const where = { userId: userId.value, workspace: { status: WorkspaceStatuses.ACTIVE } };
+    // One after the other: a Prisma interactive transaction runs on a single connection.
     const rows = await this.#tx.membership.findMany({
-      where: {
-        userId: userId.value,
-        workspace: { status: WorkspaceStatuses.ACTIVE },
-        ...(page.after === null ? {} : { workspaceId: { gt: page.after.value } }),
-      },
+      where,
       include: { workspace: true },
       orderBy: { workspaceId: "asc" },
-      take: page.limit,
+      skip: pagination.offset,
+      take: pagination.limit,
     });
-    return rows.map((row) => ({
-      workspace: WorkspaceMapper.toDomain(row.workspace),
-      role: MembershipMapper.toDomain(row).role,
-    }));
+    const totalItems = await this.#tx.membership.count({ where });
+    return {
+      items: rows.map((row) => ({
+        workspace: WorkspaceMapper.toDomain(row.workspace),
+        role: MembershipMapper.toDomain(row).role,
+      })),
+      totalItems,
+    };
   }
 
   async findById(workspaceId: WorkspaceId, membershipId: MembershipId): Promise<Membership | null> {

@@ -6,10 +6,9 @@ import type { ChangeMemberRoleResult } from "../../../application/ports/use-case
 import type { ListMembersResult } from "../../../application/ports/use-cases/members/list-members.use-case.port.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import {
   toChangedMemberResponse,
-  toMemberPageResponse,
+  toMemberPage,
   toMemberResponse,
   toPublicUserId,
 } from "./member.presenter.ts";
@@ -74,34 +73,35 @@ describe("toMemberResponse", () => {
   });
 });
 
-describe("toMemberPageResponse", () => {
-  it("has a null next_cursor on the last page", () => {
-    const result: ListMembersResult = { items: [aProfile()], nextCursor: null };
+describe("toMemberPage", () => {
+  it("puts the members in data and where the page sits in meta", () => {
+    const result: ListMembersResult = {
+      items: [aProfile()],
+      page: 2,
+      limit: 10,
+      totalItems: 11,
+      totalPages: 2,
+    };
 
-    const page = toMemberPageResponse(result);
+    const page = toMemberPage(result);
 
-    expect(page.next_cursor).toBeNull();
-    expect(page.items).toEqual([toMemberResponse(aProfile())]);
+    expect(page.data).toEqual([toMemberResponse(aProfile())]);
+    expect(page.meta).toEqual({ page: 2, limit: 10, totalItems: 11, totalPages: 2 });
   });
 
-  it("encodes the next cursor", () => {
-    const result: ListMembersResult = { items: [aProfile()], nextCursor: MEMBERSHIP_UUID };
-
-    expect(toMemberPageResponse(result).next_cursor).toBe(encodeCursor(MEMBERSHIP_UUID));
-  });
-
-  it("is an empty list with no cursor when there are no members", () => {
-    expect(toMemberPageResponse({ items: [], nextCursor: null })).toEqual({
-      items: [],
-      next_cursor: null,
+  it("is empty data with the total when there are no members", () => {
+    expect(toMemberPage({ items: [], page: 1, limit: 50, totalItems: 0, totalPages: 0 })).toEqual({
+      data: [],
+      meta: { page: 1, limit: 50, totalItems: 0, totalPages: 0 },
     });
   });
 
-  it("has exactly the keys items and next_cursor", () => {
-    expect(Object.keys(toMemberPageResponse({ items: [], nextCursor: null })).sort()).toEqual([
-      "items",
-      "next_cursor",
-    ]);
+  it("has exactly the keys data and meta", () => {
+    expect(
+      Object.keys(
+        toMemberPage({ items: [], page: 1, limit: 50, totalItems: 0, totalPages: 0 }),
+      ).sort(),
+    ).toEqual(["data", "meta"]);
   });
 });
 

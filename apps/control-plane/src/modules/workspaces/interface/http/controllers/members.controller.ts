@@ -1,5 +1,6 @@
 import { Controller, Delete, Get, Inject, Param, Patch, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
 import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import {
   ValidBody,
@@ -23,12 +24,11 @@ import {
 } from "../decorators/workspace-context.decorator.ts";
 import { MembersEndpoints } from "../endpoints/members.endpoints.ts";
 import { parseMemberId } from "../ids/member-id.ts";
-import { decodeCursor } from "../pagination/cursor.ts";
-import { toChangedMemberResponse, toMemberPageResponse } from "../presenters/member.presenter.ts";
+import { toChangedMemberResponse, toMemberPage } from "../presenters/member.presenter.ts";
 import { ChangeMemberRoleRequest } from "../schemas/change-member-role.request.ts";
-import type { MemberPageResponse } from "../schemas/member-page.response.ts";
+import type { MemberResponse } from "../schemas/member.response.ts";
 import type { MemberRoleResponse } from "../schemas/member-role.response.ts";
-import { PageRequest } from "../schemas/page.request.ts";
+import { PageRequest, paginationOf } from "../schemas/page.request.ts";
 
 // Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
@@ -57,13 +57,12 @@ export class MembersController {
   async list(
     @ValidQuery(PageRequest) query: PageRequest,
     @CurrentWorkspaceContext() context: WorkspaceContext,
-  ): Promise<MemberPageResponse> {
+  ): Promise<Page<MemberResponse>> {
     const result = await this.#listMembers.execute({
       ...context,
-      limit: query.limit === undefined ? undefined : Number(query.limit),
-      after: query.cursor === undefined ? undefined : decodeCursor(query.cursor),
+      ...paginationOf(query),
     });
-    return toMemberPageResponse(result);
+    return toMemberPage(result);
   }
 
   @Patch(":member_id")

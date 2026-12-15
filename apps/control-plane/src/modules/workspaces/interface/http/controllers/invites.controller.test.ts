@@ -40,7 +40,6 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import { encodeCursor } from "../pagination/cursor.ts";
 import { InvitesController } from "./invites.controller.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -100,11 +99,15 @@ function bodyWithoutRequestId(response: LightMyRequestResponse): Record<string, 
 }
 
 function itemsOf(response: LightMyRequestResponse): Record<string, unknown>[] {
-  const items = dataOf(response)["items"];
+  const items = bodyOf(response)["data"];
   if (!Array.isArray(items)) {
     throw new Error("expected items to be an array");
   }
   return items.map(asRecord);
+}
+
+function metaOf(response: LightMyRequestResponse): Record<string, unknown> {
+  return asRecord(bodyOf(response)["meta"]);
 }
 
 function workspaceUuid(n: number): string {
@@ -356,11 +359,15 @@ describe("GET /workspaces/:ws/invites", () => {
     },
   );
 
-  it("returns 400 VF_VALIDATION_FAILED for a cursor that is not valid", async () => {
+  it.each([
+    ["zero", "0"],
+    ["not digits", "abc"],
+    ["above 10000", "10001"],
+  ])("returns 400 VF_VALIDATION_FAILED for a page that is %s", async (_n, page) => {
     const { get, seedManager } = await setup();
     seedManager();
 
-    const response = await get(`${wsPath(WS)}?cursor=not-a-cursor!`);
+    const response = await get(`${wsPath(WS)}?page=${page}`);
 
     expect(response.statusCode).toBe(400);
     expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
@@ -388,7 +395,7 @@ describe("GET /workspaces/:ws/invites", () => {
         expired: false,
         created_by: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
       });
-      expect(dataOf(response)["next_cursor"]).toBeNull();
+      expect(metaOf(response)["totalPages"]).toBe(1);
       expect(response.body).not.toMatch(/token|hash/i);
     },
   );
@@ -403,24 +410,23 @@ describe("GET /workspaces/:ws/invites", () => {
     expect(itemsOf(response)[0]?.["expired"]).toBe(true);
   });
 
-  it("pages with next_cursor: the first page has a cursor and the next page ends with null", async () => {
+  it("pages with page numbers: meta gives the page, the limit and the totals", async () => {
     const { get, seedManager, addInvite } = await setup();
     seedManager();
     addInvite({ n: 1 });
     addInvite({ n: 2 });
 
     const first = await get(`${wsPath(WS)}?limit=1`);
-    const cursor = dataOf(first)["next_cursor"];
 
     expect(first.statusCode).toBe(200);
     expect(itemsOf(first).map((item) => item["id"])).toEqual([`inv_${inviteUuid(1)}`]);
-    expect(cursor).toBe(encodeCursor(inviteUuid(1)));
+    expect(metaOf(first)).toEqual({ page: 1, limit: 1, totalItems: 2, totalPages: 2 });
 
-    const second = await get(`${wsPath(WS)}?limit=1&cursor=${String(cursor)}`);
+    const second = await get(`${wsPath(WS)}?limit=1&page=2`);
 
     expect(second.statusCode).toBe(200);
     expect(itemsOf(second).map((item) => item["id"])).toEqual([`inv_${inviteUuid(2)}`]);
-    expect(dataOf(second)["next_cursor"]).toBeNull();
+    expect(metaOf(second)).toEqual({ page: 2, limit: 1, totalItems: 2, totalPages: 2 });
   });
 });
 

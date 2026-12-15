@@ -1,8 +1,18 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional, IsString, Matches, MaxLength } from "class-validator";
+import { IsOptional, IsString, Matches } from "class-validator";
 
-// `?limit=50&cursor=…`; query values are strings, so `limit` is checked as digits here.
+// `?page=2&limit=50`: query values are strings, so digits here; Pagination checks the range.
 export class PageRequest {
+  @ApiPropertyOptional({
+    type: String,
+    pattern: "^[0-9]{1,5}$",
+    description: "Page number, 1–10000; default 1.",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,5}$/)
+  page?: string;
+
   @ApiPropertyOptional({
     type: String,
     pattern: "^[0-9]{1,3}$",
@@ -12,15 +22,12 @@ export class PageRequest {
   @IsString()
   @Matches(/^[0-9]{1,3}$/)
   limit?: string;
+}
 
-  // decodeCursor checks the content.
-  @ApiPropertyOptional({
-    type: String,
-    maxLength: 64,
-    description: "`next_cursor` of the previous page.",
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(64)
-  cursor?: string;
+/** The page and limit a list use case takes, from the validated query. */
+export function paginationOf(query: PageRequest): { page?: number; limit?: number } {
+  return {
+    ...(query.page === undefined ? {} : { page: Number(query.page) }),
+    ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
+  };
 }

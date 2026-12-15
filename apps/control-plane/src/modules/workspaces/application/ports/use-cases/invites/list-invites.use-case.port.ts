@@ -1,3 +1,4 @@
+import type { PageInfo } from "../../../../domain/value-objects/pagination.value-object.ts";
 import type { EmailAddress } from "../../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { InviteId } from "../../../../domain/value-objects/invite-id.value-object.ts";
 import type { InviteRole } from "../../../../domain/value-objects/invite-role.value-object.ts";
@@ -8,10 +9,10 @@ export interface ListInvitesInput {
   workspaceId: WorkspaceId;
   /** The caller, already checked by the guard for the `manage_members` action. */
   userId: UserId;
-  /** 1–100; 50 when not given (spec Q24). */
+  /** Counts from 1; 1 when not given. */
+  page?: number;
+  /** 1–100; 50 when not given. */
   limit?: number;
-  /** The decoded cursor: the last invite id of the previous page (a UUID, without `inv_`). */
-  after?: string;
 }
 
 /** One open invite as listed. Never the token hash. */
@@ -26,10 +27,8 @@ export interface ListedInvite {
   createdBy: UserId;
 }
 
-export interface ListInvitesResult {
+export interface ListInvitesResult extends PageInfo {
   items: ListedInvite[];
-  /** The last listed invite id when more may follow; null on the last page. */
-  nextCursor: string | null;
 }
 
 export interface ListInvites {
