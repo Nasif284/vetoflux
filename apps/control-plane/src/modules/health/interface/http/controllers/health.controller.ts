@@ -1,4 +1,4 @@
-import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
+import { ApiTags } from "@nestjs/swagger";
 import {
   type BeforeApplicationShutdown,
   Controller,
@@ -7,20 +7,15 @@ import {
   Inject,
   Res,
 } from "@nestjs/common";
-import { ErrorCodes } from "@vetoflux/errors";
 import { HealthErrors } from "../../../domain/errors/health.errors.ts";
-import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
+import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import {
   CHECK_READINESS,
   type CheckReadiness,
 } from "../../../application/ports/use-cases/check-readiness.use-case.port.ts";
-import {
-  type LivenessResponse,
-  LivenessResponseDoc,
-  type ReadinessResponse,
-  ReadinessResponseDoc,
-} from "../schemas/readiness.response.ts";
+import { HealthEndpoints } from "../endpoints/health.endpoints.ts";
+import type { LivenessResponse, ReadinessResponse } from "../schemas/readiness.response.ts";
 import { LivenessStatuses } from "../../../domain/enums/liveness-status.enum.ts";
 import { ReadinessStatuses } from "../../../domain/enums/readiness-status.enum.ts";
 import { CheckStatuses } from "../../../domain/enums/check-status.enum.ts";
@@ -48,9 +43,7 @@ export class HealthController implements BeforeApplicationShutdown {
   }
 
   @Get("healthz")
-  @ApiOkResponse({ type: LivenessResponseDoc })
-  @ApiServiceUnavailableResponse({ type: LivenessResponseDoc, description: "Shutting down." })
-  @ApiErrors()
+  @Endpoint(HealthEndpoints.liveness)
   liveness(@Res({ passthrough: true }) reply: StatusReply): LivenessResponse {
     if (this.#draining) {
       reply.status(HttpStatus.SERVICE_UNAVAILABLE);
@@ -60,8 +53,7 @@ export class HealthController implements BeforeApplicationShutdown {
   }
 
   @Get("readyz")
-  @ApiOkResponse({ type: ReadinessResponseDoc })
-  @ApiErrors(ErrorCodes.DEPENDENCY_UNAVAILABLE)
+  @Endpoint(HealthEndpoints.readiness)
   async readiness(): Promise<ReadinessResponse> {
     if (this.#draining) {
       throw HealthErrors.draining();

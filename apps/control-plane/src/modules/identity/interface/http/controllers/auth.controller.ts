@@ -1,16 +1,7 @@
-import {
-  ApiAcceptedResponse,
-  ApiBody,
-  ApiCookieAuth,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
-import { Controller, HttpCode, HttpStatus, Inject, Post, Req, Res } from "@nestjs/common";
+import { Controller, Inject, Post, Req, Res } from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
-import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
+import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import type { Clock } from "../../../application/ports/services/clock.port.ts";
 import {
@@ -40,9 +31,10 @@ import {
   readRefreshCookie,
   setRefreshCookie,
 } from "../cookies/refresh-token.cookie.ts";
+import { AuthEndpoints } from "../endpoints/auth.endpoints.ts";
 import { toSessionResponse } from "../presenters/session.presenter.ts";
 import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
-import { type SessionResponse, SessionResponseDoc } from "../schemas/session.response.ts";
+import type { SessionResponse } from "../schemas/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
 import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
 import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
@@ -68,7 +60,7 @@ const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set([
   ErrorCodes.REFRESH_REUSED,
 ]);
 
-// Every route is pre-token, but @Public() is set per route so a new one stays authenticated.
+// Every route is pre-token, but access is set per route so a new one stays authenticated.
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
@@ -95,13 +87,8 @@ export class AuthController {
     this.#options = options;
   }
 
-  // Security: 202 with no body every time, so the answer never shows whether an account exists.
-  @Public()
   @Post("signup/start")
-  @HttpCode(HttpStatus.ACCEPTED)
-  @ApiBody({ type: StartSignUpRequest })
-  @ApiAcceptedResponse({ description: "Same answer whether or not the email has an account." })
-  @ApiErrors(ErrorCodes.VALIDATION_FAILED, ErrorCodes.PAYLOAD_TOO_LARGE, ErrorCodes.RATE_LIMITED)
+  @Endpoint(AuthEndpoints.startSignUp)
   async startSignUp(
     @ValidBody(StartSignUpRequest) body: StartSignUpRequest,
     @Req() request: AuthRequest,
@@ -109,17 +96,8 @@ export class AuthController {
     await this.#startSignUp.execute({ email: body.email, ip: clientOf(request).ip });
   }
 
-  @Public()
   @Post("signup/complete")
-  @HttpCode(HttpStatus.CREATED)
-  @ApiBody({ type: CompleteSignUpRequest })
-  @ApiCreatedResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
-  @ApiErrors(
-    ErrorCodes.VALIDATION_FAILED,
-    ErrorCodes.TOKEN_INVALID,
-    ErrorCodes.PAYLOAD_TOO_LARGE,
-    ErrorCodes.CONFLICT,
-  )
+  @Endpoint(AuthEndpoints.completeSignUp)
   async completeSignUp(
     @ValidBody(CompleteSignUpRequest) body: CompleteSignUpRequest,
     @Req() request: AuthRequest,
@@ -135,17 +113,8 @@ export class AuthController {
     return toSessionResponse(user, session, this.#options.clock.now());
   }
 
-  @Public()
   @Post("login")
-  @HttpCode(HttpStatus.OK)
-  @ApiBody({ type: SignInRequest })
-  @ApiOkResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
-  @ApiErrors(
-    ErrorCodes.VALIDATION_FAILED,
-    ErrorCodes.PAYLOAD_TOO_LARGE,
-    ErrorCodes.INVALID_CREDENTIALS,
-    ErrorCodes.ACCOUNT_LOCKED,
-  )
+  @Endpoint(AuthEndpoints.login)
   async login(
     @ValidBody(SignInRequest) body: SignInRequest,
     @Req() request: AuthRequest,
@@ -160,12 +129,8 @@ export class AuthController {
     return toSessionResponse(user, session, this.#options.clock.now());
   }
 
-  @Public()
   @Post("refresh")
-  @HttpCode(HttpStatus.OK)
-  @ApiCookieAuth()
-  @ApiOkResponse({ type: SessionResponseDoc, description: "Also rotates the refresh cookie." })
-  @ApiErrors(ErrorCodes.UNAUTHENTICATED, ErrorCodes.REFRESH_REUSED, ErrorCodes.FORBIDDEN)
+  @Endpoint(AuthEndpoints.refresh)
   async refresh(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -186,12 +151,8 @@ export class AuthController {
     }
   }
 
-  @Public()
   @Post("logout")
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiCookieAuth()
-  @ApiNoContentResponse({ description: "Also clears the refresh cookie." })
-  @ApiErrors(ErrorCodes.UNAUTHENTICATED, ErrorCodes.FORBIDDEN)
+  @Endpoint(AuthEndpoints.logout)
   async logout(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) reply: CookieReply,

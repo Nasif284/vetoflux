@@ -1,7 +1,7 @@
-import { ApiFoundResponse, ApiQuery, ApiTags } from "@nestjs/swagger";
-import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
-import { Controller, Get, Inject, Redirect, Req, Res } from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import { Controller, Get, Inject, Req, Res } from "@nestjs/common";
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
+import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidQuery } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import {
@@ -22,6 +22,7 @@ import {
   type CookieRequest,
   setRefreshCookie,
 } from "../cookies/refresh-token.cookie.ts";
+import { GoogleAuthEndpoints } from "../endpoints/google-auth.endpoints.ts";
 import { GoogleCallbackRequest } from "../schemas/google-callback.request.ts";
 import { StartGoogleSignInRequest } from "../schemas/start-google-sign-in.request.ts";
 
@@ -69,10 +70,7 @@ export class GoogleAuthController {
   }
 
   @Get("start")
-  @Redirect()
-  @ApiQuery({ type: StartGoogleSignInRequest })
-  @ApiFoundResponse({ description: "To Google's sign-in page; sets the OAuth state cookie." })
-  @ApiErrors(ErrorCodes.VALIDATION_FAILED)
+  @Endpoint(GoogleAuthEndpoints.start)
   async start(
     @ValidQuery(StartGoogleSignInRequest) query: StartGoogleSignInRequest,
     @Res({ passthrough: true }) reply: CookieReply,
@@ -86,15 +84,7 @@ export class GoogleAuthController {
   }
 
   @Get("callback")
-  @Redirect()
-  @ApiQuery({ type: GoogleCallbackRequest })
-  @ApiFoundResponse({
-    description:
-      "To the dashboard with the refresh cookie set, or to `/login?error=<code>` with one of " +
-      "VF_OAUTH_STATE_INVALID, VF_OAUTH_EMAIL_UNVERIFIED, VF_DEPENDENCY_UNAVAILABLE, " +
-      "VF_UNAUTHENTICATED.",
-  })
-  @ApiErrors()
+  @Endpoint(GoogleAuthEndpoints.callback)
   async callback(
     @ValidQuery(GoogleCallbackRequest) query: GoogleCallbackRequest,
     @Req() request: CallbackRequest,
