@@ -57,7 +57,10 @@ function resetInput(overrides: Record<string, unknown> = {}) {
 describe("EmailPayload link origin", () => {
   it.each([
     ["another host", "https://evil.example/invite#token=x"],
-    ["a look-alike host that starts with the origin", "https://app.vetoflux.test.evil.example/invite"],
+    [
+      "a look-alike host that starts with the origin",
+      "https://app.vetoflux.test.evil.example/invite",
+    ],
     ["a userinfo trick", "https://app.vetoflux.test@evil.example/"],
     ["another scheme", "http://app.vetoflux.test/invite#token=x"],
     ["another port", "https://app.vetoflux.test:8443/invite#token=x"],
@@ -98,7 +101,9 @@ describe("EmailPayload names", () => {
     "rejects a workspace name on the %s template",
     (name) => {
       expectRejected(() =>
-        EmailPayload.create(resetInput({ template: EmailTemplate.create(name), workspaceName: "Acme" })),
+        EmailPayload.create(
+          resetInput({ template: EmailTemplate.create(name), workspaceName: "Acme" }),
+        ),
       );
     },
   );
@@ -107,7 +112,9 @@ describe("EmailPayload names", () => {
     "rejects an inviter name on the %s template",
     (name) => {
       expectRejected(() =>
-        EmailPayload.create(resetInput({ template: EmailTemplate.create(name), inviterName: "Grace" })),
+        EmailPayload.create(
+          resetInput({ template: EmailTemplate.create(name), inviterName: "Grace" }),
+        ),
       );
     },
   );
@@ -154,7 +161,12 @@ describe("EmailPayload expiry", () => {
 });
 
 describe("EmailPayload never leaks its content", () => {
-  const SECRETS = ["abc-secret-token", "app.vetoflux.test", "Acme Secret Workspace", "Grace Hopper"];
+  const SECRETS = [
+    "abc-secret-token",
+    "app.vetoflux.test",
+    "Acme Secret Workspace",
+    "Grace Hopper",
+  ];
 
   function expectNoSecrets(text: string): void {
     for (const secret of SECRETS) {

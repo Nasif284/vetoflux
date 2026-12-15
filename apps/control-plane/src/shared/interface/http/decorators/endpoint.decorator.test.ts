@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ErrorCodes } from "@vetoflux/errors";
 import { Access, Endpoint } from "./endpoint.decorator.ts";
 import { IS_PUBLIC_KEY } from "./public.decorator.ts";
+import { RESPONSE_ENVELOPE_KEY } from "../interceptors/response-envelope.interceptor.ts";
 import { WORKSPACE_ACTION_KEY } from "./require-workspace-action.decorator.ts";
 
 // Nest's own metadata keys (@nestjs/common/constants and @nestjs/swagger/dist/constants).
@@ -17,19 +18,26 @@ class ResponseDoc {
 }
 
 class Fixture {
-  @Endpoint({ access: Access.PUBLIC, status: HttpStatus.OK, response: ResponseDoc })
+  @Endpoint({ access: Access.PUBLIC, status: HttpStatus.OK, raw: true, response: ResponseDoc })
   publicRoute(): void {}
 
-  @Endpoint({ access: Access.COOKIE, status: HttpStatus.NO_CONTENT })
+  @Endpoint({ access: Access.COOKIE, status: HttpStatus.OK, message: "Signed out." })
   cookieRoute(): void {}
 
-  @Endpoint({ access: Access.USER, status: HttpStatus.CREATED, response: ResponseDoc })
+  @Endpoint({
+    access: Access.USER,
+    status: HttpStatus.CREATED,
+    message: "Created.",
+    response: ResponseDoc,
+  })
   userRoute(): void {}
 
   @Endpoint({
     access: Access.workspace("manage_members"),
     status: HttpStatus.OK,
+    message: "Listed.",
     response: ResponseDoc,
+    list: true,
     errors: [ErrorCodes.VALIDATION_FAILED],
   })
   workspaceRoute(): void {}
@@ -51,7 +59,43 @@ function documentedStatuses(method: keyof Fixture): string[] {
 describe("@Endpoint", () => {
   it("sets the success status code", () => {
     expect(metadata(HTTP_CODE_KEY, "userRoute")).toBe(HttpStatus.CREATED);
-    expect(metadata(HTTP_CODE_KEY, "cookieRoute")).toBe(HttpStatus.NO_CONTENT);
+    expect(metadata(HTTP_CODE_KEY, "cookieRoute")).toBe(HttpStatus.OK);
+  });
+
+  it("records the envelope's status, message and list flag for the interceptor", () => {
+    expect(metadata(RESPONSE_ENVELOPE_KEY, "userRoute")).toStrictEqual({
+      statusCode: HttpStatus.CREATED,
+      message: "Created.",
+      list: false,
+    });
+    expect(metadata(RESPONSE_ENVELOPE_KEY, "workspaceRoute")).toStrictEqual({
+      statusCode: HttpStatus.OK,
+      message: "Listed.",
+      list: true,
+    });
+  });
+
+  it("records no envelope for a raw route", () => {
+    expect(metadata(RESPONSE_ENVELOPE_KEY, "publicRoute")).toBeUndefined();
+  });
+
+  it("documents the envelope, not the bare response, as the success body", () => {
+    const responses = metadata(SWAGGER_RESPONSES_KEY, "userRoute") as Record<
+      string,
+      { type?: { name: string } }
+    >;
+    const listResponses = metadata(SWAGGER_RESPONSES_KEY, "workspaceRoute") as Record<
+      string,
+      { type?: { name: string } }
+    >;
+    const cookieResponses = metadata(SWAGGER_RESPONSES_KEY, "cookieRoute") as Record<
+      string,
+      { type?: { name: string } }
+    >;
+
+    expect(responses["201"]?.type?.name).toBe("ResponseEnvelope");
+    expect(listResponses["200"]?.type?.name).toBe("ResponsePage");
+    expect(cookieResponses["200"]?.type?.name).toBe("MessageResponseDoc");
   });
 
   it("marks only PUBLIC and COOKIE routes as public", () => {

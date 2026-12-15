@@ -20,7 +20,7 @@ export function createFrameworkErrorHandler(
     if (unexpected) {
       logger.error({ request_id: request.id, err: error }, "Unexpected router error");
     } else {
-      logger.info({ request_id: request.id, error_code: body.code }, "Request failed");
+      logger.info({ request_id: request.id, error_code: body.error.code }, "Request failed");
     }
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       reply.header(name, value);

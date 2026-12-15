@@ -37,11 +37,11 @@ export class GlobalErrorFilter implements ExceptionFilter {
       // Known errors log `error_code` only (S4 redacts `code`: the OAuth code); causes may leak.
       const crash = crashBehind(exception);
       if (crash === undefined) {
-        this.#logger.info({ request_id: requestId, error_code: body.code }, "Request failed");
+        this.#logger.info({ request_id: requestId, error_code: body.error.code }, "Request failed");
       } else {
         // A crash-caused denial must not look like a 401. Security: cause type and code only.
         this.#logger.warn(
-          { request_id: requestId, error_code: body.code, ...crash },
+          { request_id: requestId, error_code: body.error.code, ...crash },
           "Request failed because of an underlying error",
         );
       }

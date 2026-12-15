@@ -9,6 +9,7 @@ import { LivenessResponseDoc, ReadinessResponseDoc } from "../schemas/readiness.
 export const HealthEndpoints = {
   liveness: {
     access: Access.PUBLIC,
+    raw: true,
     status: HttpStatus.OK,
     response: LivenessResponseDoc,
     otherResponses: [
@@ -21,6 +22,7 @@ export const HealthEndpoints = {
   },
   readiness: {
     access: Access.PUBLIC,
+    raw: true,
     status: HttpStatus.OK,
     response: ReadinessResponseDoc,
     errors: [ErrorCodes.DEPENDENCY_UNAVAILABLE],

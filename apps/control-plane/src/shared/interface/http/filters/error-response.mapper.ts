@@ -6,12 +6,12 @@ import {
   isVetofluxError,
   type ErrorCode,
   type ErrorDetail,
-  type VetofluxErrorJSON,
 } from "@vetoflux/errors";
+import type { ApiErrorResponse } from "../responses/api-response.ts";
 
 export interface ErrorResponse {
   status: number;
-  body: VetofluxErrorJSON;
+  body: ApiErrorResponse;
   /** True when the error is a bug or an unknown failure: log it with its stack. */
   unexpected: boolean;
 }
@@ -61,16 +61,19 @@ export function toErrorResponse(error: unknown, requestId: string): ErrorRespons
     };
   }
 
-  const body: VetofluxErrorJSON = {
-    code: known.code,
+  const body: ApiErrorResponse = {
+    statusCode: status,
     message: known.message,
-    rule_id: known.ruleId,
-    // The current request's ID, so it always matches the x-request-id header.
-    request_id: requestId,
-    retryable: known.retryable ?? ERROR_CODES[known.code].retryable ?? false,
+    error: {
+      code: known.code,
+      ruleId: known.ruleId,
+      // The current request's ID, so it always matches the x-request-id header.
+      requestId,
+      retryable: known.retryable ?? ERROR_CODES[known.code].retryable ?? false,
+    },
   };
   if (known.details !== undefined) {
-    body.details = known.details.map(({ field, rule }) => ({ field, rule }));
+    body.error.details = known.details.map(({ field, rule }) => ({ field, rule }));
   }
   return { status, body, unexpected: false };
 }
@@ -131,12 +134,10 @@ function fixed(code: ErrorCode, message: string): KnownError {
   return { code, message, ruleId: null, retryable: undefined, details: undefined };
 }
 
-function internalErrorBody(requestId: string): VetofluxErrorJSON {
+function internalErrorBody(requestId: string): ApiErrorResponse {
   return {
-    code: ErrorCodes.INTERNAL,
+    statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
     message: "Internal error",
-    rule_id: null,
-    request_id: requestId,
-    retryable: false,
+    error: { code: ErrorCodes.INTERNAL, ruleId: null, requestId, retryable: false },
   };
 }

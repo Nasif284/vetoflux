@@ -6,6 +6,7 @@ import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prism
 import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
 import {
+  dataOf,
   newSlug,
   WorkspaceWorld,
   type ErrorBody,
@@ -102,7 +103,7 @@ describe("workspaces e2e", () => {
                 : await world.request(ownerB, "DELETE", memberUrl);
 
         expect(response.statusCode).toBe(403);
-        expect(response.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+        expect(response.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
         expect((await world.memberOf(ownerA, workspaceA, ownerA)).role).toBe("owner");
       },
     );
@@ -126,9 +127,9 @@ describe("workspaces e2e", () => {
       expect(body).not.toContain(ownerB.email);
     }
     expect(list.statusCode).toBe(200);
-    expect(list.json<Page<WorkspaceBody>>().items.map((w) => w.id)).toEqual([workspaceA.id]);
+    expect(dataOf<Page<WorkspaceBody>>(list).items.map((w) => w.id)).toEqual([workspaceA.id]);
     expect(list.body).not.toContain(workspaceB.slug);
-    expect(me.json<{ workspaces: { id: string }[] }>().workspaces.map((w) => w.id)).toEqual([
+    expect(dataOf<{ workspaces: { id: string }[] }>(me).workspaces.map((w) => w.id)).toEqual([
       workspaceA.id,
     ]);
   });
@@ -166,7 +167,7 @@ describe("workspaces e2e", () => {
       const members = await world.request(viewer, "GET", `/workspaces/${workspace.id}/members`);
 
       expect(read.statusCode).toBe(200);
-      expect(read.json<WorkspaceBody>().my_role).toBe("viewer");
+      expect(dataOf<WorkspaceBody>(read).my_role).toBe("viewer");
       expect(members.statusCode).toBe(200);
     });
   });
@@ -220,7 +221,7 @@ describe("workspaces e2e", () => {
       );
 
       expect(response.statusCode).toBe(409);
-      expect(response.json<ErrorBody>().code).toBe("VF_LAST_OWNER");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_LAST_OWNER");
       expect((await world.memberOf(owner, workspace, owner)).role).toBe("owner");
     });
 
@@ -236,7 +237,7 @@ describe("workspaces e2e", () => {
       );
 
       expect(response.statusCode).toBe(409);
-      expect(response.json<ErrorBody>().code).toBe("VF_LAST_OWNER");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_LAST_OWNER");
       expect((await world.request(owner, "GET", `/workspaces/${workspace.id}`)).statusCode).toBe(
         200,
       );
@@ -258,9 +259,9 @@ describe("workspaces e2e", () => {
     );
     const after = await world.request(approver, "GET", `/workspaces/${workspace.id}`);
 
-    expect(removed.statusCode).toBe(204);
+    expect(removed.statusCode).toBe(200);
     expect(after.statusCode).toBe(403);
-    expect(after.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+    expect(after.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
   });
 
   describe("malformed ids and cursors", () => {
@@ -272,7 +273,7 @@ describe("workspaces e2e", () => {
         const response = await world.request(user, "GET", `/workspaces/${id}`);
 
         expect(response.statusCode).toBe(404);
-        expect(response.json<ErrorBody>().code).toBe("VF_NOT_FOUND");
+        expect(response.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
       },
     );
 
@@ -313,7 +314,7 @@ describe("workspaces e2e", () => {
       );
 
       expect(response.statusCode).toBe(404);
-      expect(response.json<ErrorBody>().code).toBe("VF_NOT_FOUND");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
     });
 
     it.each(["!!!", "bm90LWEtdXVpZA", "x".repeat(65)])(
@@ -334,9 +335,9 @@ describe("workspaces e2e", () => {
         );
 
         expect(workspaces.statusCode).toBe(400);
-        expect(workspaces.json<ErrorBody>().code).toBe("VF_VALIDATION_FAILED");
+        expect(workspaces.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
         expect(members.statusCode).toBe(400);
-        expect(members.json<ErrorBody>().code).toBe("VF_VALIDATION_FAILED");
+        expect(members.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       },
     );
   });
@@ -351,13 +352,13 @@ describe("workspaces e2e", () => {
       ];
 
       const first = await world.request(owner, "GET", "/workspaces?limit=2");
-      const firstPage = first.json<Page<WorkspaceBody>>();
+      const firstPage = dataOf<Page<WorkspaceBody>>(first);
       const second = await world.request(
         owner,
         "GET",
         `/workspaces?limit=2&cursor=${firstPage.next_cursor ?? ""}`,
       );
-      const secondPage = second.json<Page<WorkspaceBody>>();
+      const secondPage = dataOf<Page<WorkspaceBody>>(second);
 
       expect(firstPage.items).toHaveLength(2);
       expect(firstPage.next_cursor).not.toBeNull();
@@ -380,9 +381,9 @@ describe("workspaces e2e", () => {
 
       expect(first.statusCode).toBe(201);
       expect(second.statusCode).toBe(201);
-      expect(second.json<WorkspaceBody>()).toEqual(first.json<WorkspaceBody>());
+      expect(dataOf<WorkspaceBody>(second)).toEqual(dataOf<WorkspaceBody>(first));
       const list = await world.request(owner, "GET", "/workspaces");
-      expect(list.json<Page<WorkspaceBody>>().items.filter((w) => w.slug === slug)).toHaveLength(
+      expect(dataOf<Page<WorkspaceBody>>(list).items.filter((w) => w.slug === slug)).toHaveLength(
         1,
       );
     });
@@ -402,9 +403,9 @@ describe("workspaces e2e", () => {
       });
 
       expect(second.statusCode).toBe(409);
-      expect(second.json<ErrorBody>().code).toBe("VF_CONFLICT");
+      expect(second.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
       const list = await world.request(owner, "GET", "/workspaces");
-      expect(list.json<Page<WorkspaceBody>>().items.map((w) => w.slug)).not.toContain(otherSlug);
+      expect(dataOf<Page<WorkspaceBody>>(list).items.map((w) => w.slug)).not.toContain(otherSlug);
     });
 
     it("the same key from another user is a different key", async () => {
@@ -423,7 +424,7 @@ describe("workspaces e2e", () => {
 
       expect(a.statusCode).toBe(201);
       expect(b.statusCode).toBe(201);
-      expect(b.json<WorkspaceBody>().id).not.toBe(a.json<WorkspaceBody>().id);
+      expect(dataOf<WorkspaceBody>(b).id).not.toBe(dataOf<WorkspaceBody>(a).id);
     });
 
     it.each([
@@ -440,10 +441,10 @@ describe("workspaces e2e", () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(response.json<ErrorBody>().code).toBe("VF_VALIDATION_FAILED");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       expect(response.body).not.toContain(key);
       const list = await world.request(owner, "GET", "/workspaces");
-      expect(list.json<Page<WorkspaceBody>>().items.map((w) => w.slug)).not.toContain(slug);
+      expect(dataOf<Page<WorkspaceBody>>(list).items.map((w) => w.slug)).not.toContain(slug);
     });
 
     it("a key of exactly 255 printable characters is accepted", async () => {
@@ -467,7 +468,7 @@ describe("workspaces e2e", () => {
     });
 
     expect(response.statusCode).toBe(409);
-    expect(response.json<ErrorBody>().code).toBe("VF_CONFLICT");
+    expect(response.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
   });
 
   it("members list shows ids as mem_ and usr_ with the documented shapes", async () => {
@@ -476,7 +477,7 @@ describe("workspaces e2e", () => {
 
     const response = await world.request(owner, "GET", `/workspaces/${workspace.id}/members`);
 
-    const [member] = response.json<Page<MemberBody>>().items;
+    const [member] = dataOf<Page<MemberBody>>(response).items;
     expect(workspace.id).toMatch(/^ws_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
     expect(member?.id).toMatch(/^mem_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
     expect(member?.user_id).toMatch(/^usr_[0-9a-f]{32}$/);

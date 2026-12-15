@@ -36,11 +36,17 @@ describe("MembershipId", () => {
   });
 
   it("rejects the nil UUID", () => {
-    expectRejected(() => MembershipId.create("00000000-0000-0000-0000-000000000000"), "membership_id");
+    expectRejected(
+      () => MembershipId.create("00000000-0000-0000-0000-000000000000"),
+      "membership_id",
+    );
   });
 
   it("rejects a UUID with a non RFC 9562 variant", () => {
-    expectRejected(() => MembershipId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"), "membership_id");
+    expectRejected(
+      () => MembershipId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"),
+      "membership_id",
+    );
   });
 
   it("accepts a version 4 UUID", () => {

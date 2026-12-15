@@ -125,7 +125,11 @@ function errorCode(body: unknown): unknown {
   if (typeof body !== "object" || body === null) {
     throw new Error("expected an object body");
   }
-  return Object.fromEntries(Object.entries(body))["code"];
+  const error: unknown = Object.fromEntries(Object.entries(body))["error"];
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error))["code"];
 }
 
 describe("CurrentWorkspaceContext", () => {

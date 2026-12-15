@@ -10,6 +10,7 @@ import { StartGoogleSignInRequest } from "../schemas/start-google-sign-in.reques
 export const GoogleAuthEndpoints = {
   start: {
     access: Access.PUBLIC,
+    raw: true,
     status: HttpStatus.FOUND,
     redirect: true,
     query: StartGoogleSignInRequest,
@@ -18,6 +19,7 @@ export const GoogleAuthEndpoints = {
   },
   callback: {
     access: Access.PUBLIC,
+    raw: true,
     status: HttpStatus.FOUND,
     redirect: true,
     query: GoogleCallbackRequest,

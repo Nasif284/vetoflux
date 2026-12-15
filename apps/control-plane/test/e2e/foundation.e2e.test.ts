@@ -39,12 +39,15 @@ const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const VALID_ACCOUNT = { name: "Ada", password: "correct-horse-battery" };
 
 interface ErrorBody {
-  code: string;
+  statusCode: number;
   message: string;
-  rule_id: string | null;
-  request_id: string;
-  retryable: boolean;
-  details?: { field: string; rule: string }[];
+  error: {
+    code: string;
+    ruleId: string | null;
+    requestId: string;
+    retryable: boolean;
+    details?: { field: string; rule: string }[];
+  };
 }
 
 const SECURITY_HEADER_NAMES = [
@@ -75,13 +78,15 @@ function expectApiError(
 ): ErrorBody {
   expect(response.statusCode).toBe(expected.status);
   const body = response.json<ErrorBody>();
-  const keys = ["code", "message", "rule_id", "request_id", "retryable"];
+  const keys = ["code", "ruleId", "requestId", "retryable"];
   if (expected.withDetails === true) {
     keys.push("details");
   }
-  expect(Object.keys(body).sort()).toEqual(keys.sort());
-  expect(body.code).toBe(expected.code);
-  expect(body.request_id).toBe(response.headers["x-request-id"]);
+  expect(Object.keys(body).sort()).toEqual(["error", "message", "statusCode"]);
+  expect(body.statusCode).toBe(expected.status);
+  expect(Object.keys(body.error).sort()).toEqual(keys.sort());
+  expect(body.error.code).toBe(expected.code);
+  expect(body.error.requestId).toBe(response.headers["x-request-id"]);
   return body;
 }
 
@@ -123,10 +128,9 @@ describe("foundation e2e", () => {
   const apps: NestFastifyApplication[] = [];
 
   function grants(): FakeWorkspaceAuthorizer {
-    return new FakeWorkspaceAuthorizer(
-      FAKE_AUTHORIZER_ACTIONS,
-      [{ userId: USER_ID, workspaceId: WORKSPACE_UUID, action: FIXTURE_ACTION }],
-    );
+    return new FakeWorkspaceAuthorizer(FAKE_AUTHORIZER_ACTIONS, [
+      { userId: USER_ID, workspaceId: WORKSPACE_UUID, action: FIXTURE_ACTION },
+    ]);
   }
 
   function builder(): TestAppBuilder {
@@ -158,7 +162,7 @@ describe("foundation e2e", () => {
 
       const body = expectApiError(response, { status: 500, code: "VF_INTERNAL" });
       expect(body.message).toBe("Internal error");
-      expect(body.retryable).toBe(false);
+      expect(body.error.retryable).toBe(false);
       for (const leaked of ["hunter2", "10.0.0.5", "secret.ts", "Error:", "    at "]) {
         expect(response.body).not.toContain(leaked);
       }
@@ -294,7 +298,7 @@ describe("foundation e2e", () => {
         code: "VF_VALIDATION_FAILED",
         withDetails: true,
       });
-      expect(body.details?.map((detail) => detail.field)).toEqual(["isAdmin"]);
+      expect(body.error.details?.map((detail) => detail.field)).toEqual(["isAdmin"]);
     });
 
     it("a validation error never contains the submitted value", async () => {
@@ -313,7 +317,7 @@ describe("foundation e2e", () => {
         code: "VF_VALIDATION_FAILED",
         withDetails: true,
       });
-      expect(body.details).toEqual([{ field: "password", rule: "minLength" }]);
+      expect(body.error.details).toEqual([{ field: "password", rule: "minLength" }]);
       expect(response.body).not.toContain(submittedPassword);
     });
 
@@ -330,7 +334,7 @@ describe("foundation e2e", () => {
       expectApiError(response, { status: 400, code: "VF_VALIDATION_FAILED" });
     });
 
-    it("every error response has request_id equal to the x-request-id header", async () => {
+    it("every error response has requestId equal to the x-request-id header", async () => {
       const app = await startWithFixtures();
       const requests = [
         { method: "GET", url: "/api/v1/me/ping" },
@@ -357,7 +361,7 @@ describe("foundation e2e", () => {
         expect(response.statusCode).toBeGreaterThanOrEqual(400);
         const body = response.json<ErrorBody>();
         expect(response.headers["x-request-id"]).toMatch(UUID_V7);
-        expect(body.request_id).toBe(response.headers["x-request-id"]);
+        expect(body.error.requestId).toBe(response.headers["x-request-id"]);
       }
     });
 
@@ -367,7 +371,7 @@ describe("foundation e2e", () => {
       const response = await app.inject({ method: "GET", url: "/api/v1/failures/domain-error" });
 
       const body = expectApiError(response, { status: 503, code: "VF_DEPENDENCY_UNAVAILABLE" });
-      expect(body.retryable).toBe(true);
+      expect(body.error.retryable).toBe(true);
       expect(body.message).toBe("Try again shortly");
     });
   });
@@ -456,7 +460,7 @@ describe("foundation e2e", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      expect(response.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
     });
 
     it("the app refuses to start when a workspace route has no action", async () => {

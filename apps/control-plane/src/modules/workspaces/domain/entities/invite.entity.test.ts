@@ -134,7 +134,11 @@ describe("Invite", () => {
     });
 
     it("does not keep references to the dates it is given", () => {
-      const input = { ...restoreInput(), acceptedAt: new Date("2026-12-02T09:00:00Z"), acceptedBy: ADA };
+      const input = {
+        ...restoreInput(),
+        acceptedAt: new Date("2026-12-02T09:00:00Z"),
+        acceptedBy: ADA,
+      };
       const invite = Invite.restore(input);
       input.createdAt.setFullYear(1999);
       input.expiresAt.setFullYear(1999);

@@ -156,12 +156,13 @@ describe("request context hook", () => {
   it.each([
     ["500", "/boom"],
     ["404", "/missing"],
-  ])("the %s error body request_id equals the x-request-id header", async (_name, url) => {
+  ])("the %s error body requestId equals the x-request-id header", async (_name, url) => {
     const { nest } = await setup();
 
     const response = await nest.inject({ method: "GET", url });
 
-    expect(asRecord(response.json())["request_id"]).toBe(headerOf(response, "x-request-id"));
+    const error = asRecord(asRecord(response.json())["error"]);
+    expect(error["requestId"]).toBe(headerOf(response, "x-request-id"));
   });
 
   it("requestLoggerOf returns a child logger whose lines carry the request_id", async () => {

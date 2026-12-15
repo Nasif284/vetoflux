@@ -24,6 +24,18 @@ function asRecord(value: unknown): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value));
 }
 
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
+
 @Controller("mixed")
 class MixedController {
   @Public()
@@ -111,12 +123,7 @@ async function setup(
     },
   });
   const moduleRef = await Test.createTestingModule({
-    controllers: [
-      MixedController,
-      PublicClassController,
-      WhoAmIController,
-      PrincipalController,
-    ],
+    controllers: [MixedController, PublicClassController, WhoAmIController, PrincipalController],
     providers: [
       { provide: REQUEST_AUTHENTICATOR, useValue: authenticator },
       { provide: APP_GUARD, useClass: AuthenticationGuard },
@@ -143,7 +150,7 @@ describe("AuthenticationGuard", () => {
     const response = await nest.inject({ method: "GET", url: "/mixed/closed" });
 
     expect(response.statusCode).toBe(401);
-    expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
     expect(authenticator.received).toEqual([]);
   });
 
@@ -168,7 +175,7 @@ describe("AuthenticationGuard", () => {
       });
 
       expect(response.statusCode).toBe(401);
-      expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+      expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
       expect(authenticator.received).toEqual([]);
     },
   );
@@ -183,7 +190,7 @@ describe("AuthenticationGuard", () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
   });
 
   it("an authenticator that rejects with a plain Error returns 401 and hides the message", async () => {
@@ -196,7 +203,7 @@ describe("AuthenticationGuard", () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
     expect(response.body).not.toContain("db down");
   });
 
@@ -210,7 +217,7 @@ describe("AuthenticationGuard", () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
     expect(response.body).not.toContain("sync boom");
   });
 
@@ -226,7 +233,7 @@ describe("AuthenticationGuard", () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(asRecord(response.json())["code"]).toBe("VF_TOKEN_EXPIRED");
+    expect(errorOf(response)["code"]).toBe("VF_TOKEN_EXPIRED");
   });
 
   it.each(["VF_FORBIDDEN", "VF_NOT_FOUND"] as const)(
@@ -241,7 +248,7 @@ describe("AuthenticationGuard", () => {
       });
 
       expect(response.statusCode).toBe(401);
-      expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+      expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
     },
   );
 
@@ -258,7 +265,7 @@ describe("AuthenticationGuard", () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
   });
 
   it("a @Public method works without a token and does not call the authenticator", async () => {

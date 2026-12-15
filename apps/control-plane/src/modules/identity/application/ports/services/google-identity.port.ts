@@ -10,8 +10,7 @@ export interface GoogleProfile {
 
 /** `rejected`: Google refused the code or the ID token failed a check; network errors throw. */
 export type GoogleCodeExchange =
-  | { outcome: "verified"; profile: GoogleProfile }
-  | { outcome: "rejected" };
+  { outcome: "verified"; profile: GoogleProfile } | { outcome: "rejected" };
 
 export interface GoogleIdentity {
   /** Google's authorization URL for this attempt; async, as discovery may be fetched first. */

@@ -6,6 +6,7 @@ import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prism
 import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
 import {
+  dataOf,
   newEmail,
   WorkspaceWorld,
   type ErrorBody,
@@ -75,10 +76,10 @@ describe("invites e2e", () => {
               : await world.request(ownerB, "DELETE", `${base}/${inviteA.id}`);
 
         expect(response.statusCode).toBe(403);
-        expect(response.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+        expect(response.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
         expect(response.body).not.toContain(inviteA.email);
         const stillOpen = await world.request(ownerA, "GET", `${base}?status=open`);
-        expect(stillOpen.json<Page<InviteBody>>().items.map((i) => i.id)).toEqual([inviteA.id]);
+        expect(dataOf<Page<InviteBody>>(stillOpen).items.map((i) => i.id)).toEqual([inviteA.id]);
       },
     );
   });
@@ -97,7 +98,7 @@ describe("invites e2e", () => {
 
       expect(create.statusCode).toBe(403);
       expect(list.statusCode).toBe(403);
-      expect(create.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+      expect(create.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
     });
 
     it("gets 403 on cancel invite", async () => {
@@ -139,13 +140,13 @@ describe("invites e2e", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    expect(response.json<ErrorBody>().code).toBe("VF_VALIDATION_FAILED");
+    expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
     const list = await world.request(
       owner,
       "GET",
       `/workspaces/${workspace.id}/invites?status=open`,
     );
-    expect(list.json<Page<InviteBody>>().items).toEqual([]);
+    expect(dataOf<Page<InviteBody>>(list).items).toEqual([]);
   });
 
   describe("invite responses", () => {
@@ -163,7 +164,7 @@ describe("invites e2e", () => {
       expect(response.body).not.toContain(token);
       expect(response.body).not.toContain("invite#");
       expect(response.body).not.toContain(DASHBOARD_ORIGIN);
-      expect(Object.keys(response.json<object>()).sort()).toEqual([
+      expect(Object.keys(dataOf<object>(response)).sort()).toEqual([
         "created_at",
         "created_by",
         "email",
@@ -172,7 +173,7 @@ describe("invites e2e", () => {
         "id",
         "role",
       ]);
-      expect(response.json<InviteBody>().id).toMatch(
+      expect(dataOf<InviteBody>(response).id).toMatch(
         /^inv_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
       );
     });
@@ -193,7 +194,7 @@ describe("invites e2e", () => {
       expect(list.statusCode).toBe(200);
       expect(list.body).not.toContain(token);
       expect(list.body).not.toContain("invite#");
-      expect(list.json<Page<InviteBody>>().items.map((i) => i.email)).toEqual([email]);
+      expect(dataOf<Page<InviteBody>>(list).items.map((i) => i.email)).toEqual([email]);
     });
   });
 
@@ -211,10 +212,10 @@ describe("invites e2e", () => {
       const byInvitee = await world.acceptInvite(invitee, token);
 
       expect(byStranger.statusCode).toBe(403);
-      expect(byStranger.json<ErrorBody>().code).toBe("VF_FORBIDDEN");
+      expect(byStranger.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
       expect(strangerView.statusCode).toBe(403);
       expect(byInvitee.statusCode).toBe(200);
-      expect(byInvitee.json<{ workspace_id: string; role: string }>()).toEqual({
+      expect(dataOf<{ workspace_id: string; role: string }>(byInvitee)).toEqual({
         workspace_id: workspace.id,
         role: "approver",
       });
@@ -226,9 +227,9 @@ describe("invites e2e", () => {
       const response = await world.acceptInvite(user, "A".repeat(43));
 
       expect(response.statusCode).toBe(400);
-      expect(response.json<{ code: string }>().code).toBe("VF_TOKEN_INVALID");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_TOKEN_INVALID");
       const me = await world.request(user, "GET", "/me");
-      expect(me.json<{ workspaces: unknown[] }>().workspaces).toEqual([]);
+      expect(dataOf<{ workspaces: unknown[] }>(me).workspaces).toEqual([]);
     });
 
     it("with a token over 43 characters returns 400 VF_VALIDATION_FAILED", async () => {
@@ -237,7 +238,7 @@ describe("invites e2e", () => {
       const response = await world.acceptInvite(user, "A".repeat(44));
 
       expect(response.statusCode).toBe(400);
-      expect(response.json<ErrorBody>().code).toBe("VF_VALIDATION_FAILED");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
     });
 
     it("a cancelled invite can no longer be accepted", async () => {
@@ -254,11 +255,11 @@ describe("invites e2e", () => {
       );
       const accepted = await world.acceptInvite(invitee, token);
 
-      expect(cancelled.statusCode).toBe(204);
+      expect(cancelled.statusCode).toBe(200);
       expect(accepted.statusCode).toBe(400);
-      expect(accepted.json<{ code: string }>().code).toBe("VF_TOKEN_INVALID");
+      expect(accepted.json<ErrorBody>().error.code).toBe("VF_TOKEN_INVALID");
       const me = await world.request(invitee, "GET", "/me");
-      expect(me.json<{ workspaces: unknown[] }>().workspaces).toEqual([]);
+      expect(dataOf<{ workspaces: unknown[] }>(me).workspaces).toEqual([]);
     });
   });
 
@@ -280,14 +281,14 @@ describe("invites e2e", () => {
     const accepted = await world.acceptInvite(secondAddress, token);
     const invites = await world.request(owner, "GET", `/workspaces/${workspace.id}/invites`);
 
-    expect(removed.statusCode).toBe(204);
+    expect(removed.statusCode).toBe(200);
     expect(accepted.statusCode).toBe(400);
-    expect(accepted.json<ErrorBody>().code).toBe("VF_TOKEN_INVALID");
-    expect(invites.json<Page<InviteBody>>().items.map((invite) => invite.id)).not.toContain(
+    expect(accepted.json<ErrorBody>().error.code).toBe("VF_TOKEN_INVALID");
+    expect(dataOf<Page<InviteBody>>(invites).items.map((invite) => invite.id)).not.toContain(
       planted.id,
     );
     const me = await world.request(secondAddress, "GET", "/me");
-    expect(me.json<{ workspaces: unknown[] }>().workspaces).toEqual([]);
+    expect(dataOf<{ workspaces: unknown[] }>(me).workspaces).toEqual([]);
   });
 
   describe("malformed ids", () => {
@@ -304,7 +305,7 @@ describe("invites e2e", () => {
         );
 
         expect(response.statusCode).toBe(404);
-        expect(response.json<ErrorBody>().code).toBe("VF_NOT_FOUND");
+        expect(response.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
       },
     );
 
@@ -333,7 +334,7 @@ describe("invites e2e", () => {
       );
 
       expect(response.statusCode).toBe(400);
-      expect(response.json<ErrorBody>().code).toBe("VF_VALIDATION_FAILED");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
     });
   });
 
@@ -348,7 +349,7 @@ describe("invites e2e", () => {
     });
 
     expect(response.statusCode).toBe(409);
-    expect(response.json<ErrorBody>().code).toBe("VF_CONFLICT");
+    expect(response.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
   });
 
   describe("Idempotency-Key on POST invites", () => {
@@ -366,7 +367,7 @@ describe("invites e2e", () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(response.json<ErrorBody>().code).toBe("VF_VALIDATION_FAILED");
+      expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       const queued = await admin.$queryRaw<{ count: number }[]>`
         SELECT count(*)::int AS "count" FROM email_outbox
         WHERE to_email::text = ${email} AND template = 'invite'`;
@@ -388,7 +389,7 @@ describe("invites e2e", () => {
 
       expect(first.statusCode).toBe(201);
       expect(second.statusCode).toBe(201);
-      expect(second.json<InviteBody>()).toEqual(first.json<InviteBody>());
+      expect(dataOf<InviteBody>(second)).toEqual(dataOf<InviteBody>(first));
       const queued = await admin.$queryRaw<{ count: number }[]>`
         SELECT count(*)::int AS "count" FROM email_outbox
         WHERE to_email::text = ${email} AND template = 'invite'`;
@@ -409,22 +410,22 @@ describe("invites e2e", () => {
 
     expect(invite.role).toBe("approver");
     expect(accepted.statusCode).toBe(200);
-    expect(accepted.json<{ workspace_id: string; role: string }>()).toEqual({
+    expect(dataOf<{ workspace_id: string; role: string }>(accepted)).toEqual({
       workspace_id: workspace.id,
       role: "approver",
     });
     const me = await world.request(invitee, "GET", "/me");
-    expect(me.json<{ workspaces: { id: string; role: string }[] }>().workspaces).toEqual([
+    expect(dataOf<{ workspaces: { id: string; role: string }[] }>(me).workspaces).toEqual([
       expect.objectContaining({ id: workspace.id, slug: workspace.slug, role: "approver" }),
     ]);
     const list = await world.request(invitee, "GET", "/workspaces");
-    const items = list.json<Page<WorkspaceBody>>().items;
+    const items = dataOf<Page<WorkspaceBody>>(list).items;
     expect(items.map((w) => [w.id, w.my_role])).toEqual([[workspace.id, "approver"]]);
     const open = await world.request(
       owner,
       "GET",
       `/workspaces/${workspace.id}/invites?status=open`,
     );
-    expect(open.json<Page<InviteBody>>().items).toEqual([]);
+    expect(dataOf<Page<InviteBody>>(open).items).toEqual([]);
   });
 });

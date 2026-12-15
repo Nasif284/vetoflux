@@ -10,11 +10,13 @@ import { CreateWorkspaceRequest } from "../schemas/create-workspace.request.ts";
 import { PageRequest } from "../schemas/page.request.ts";
 import { WorkspacePageResponseDoc } from "../schemas/workspace-page.response.ts";
 import { WorkspaceResponseDoc } from "../schemas/workspace.response.ts";
+import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 
 export const WorkspacesEndpoints = {
   create: {
     access: Access.USER,
     status: HttpStatus.CREATED,
+    message: WorkspacesMessages.WORKSPACE_CREATED,
     body: CreateWorkspaceRequest,
     headers: [IDEMPOTENCY_KEY_HEADER],
     response: WorkspaceResponseDoc,
@@ -28,6 +30,7 @@ export const WorkspacesEndpoints = {
   list: {
     access: Access.USER,
     status: HttpStatus.OK,
+    message: WorkspacesMessages.WORKSPACES_RETRIEVED,
     query: PageRequest,
     response: WorkspacePageResponseDoc,
     errors: [ErrorCodes.VALIDATION_FAILED],
@@ -35,6 +38,7 @@ export const WorkspacesEndpoints = {
   get: {
     access: Access.workspace(WorkspaceActions.READ),
     status: HttpStatus.OK,
+    message: WorkspacesMessages.WORKSPACE_RETRIEVED,
     response: WorkspaceResponseDoc,
   },
 } as const satisfies Record<string, EndpointOptions>;

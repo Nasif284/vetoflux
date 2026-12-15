@@ -29,7 +29,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/auth/signup/start",
     auth: "none",
     body: "StartSignUpRequest",
-    success: { status: 202 },
+    success: { status: 202, schema: "MessageResponse" },
     errors: ["VF_VALIDATION_FAILED", "VF_PAYLOAD_TOO_LARGE", "VF_RATE_LIMITED"],
   },
   {
@@ -37,7 +37,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/auth/signup/complete",
     auth: "none",
     body: "CompleteSignUpRequest",
-    success: { status: 201, schema: "SessionResponse" },
+    success: { status: 201, schema: "SessionResponseEnvelope" },
     errors: ["VF_VALIDATION_FAILED", "VF_TOKEN_INVALID", "VF_PAYLOAD_TOO_LARGE", "VF_CONFLICT"],
   },
   {
@@ -45,7 +45,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/auth/login",
     auth: "none",
     body: "SignInRequest",
-    success: { status: 200, schema: "SessionResponse" },
+    success: { status: 200, schema: "SessionResponseEnvelope" },
     errors: [
       "VF_VALIDATION_FAILED",
       "VF_PAYLOAD_TOO_LARGE",
@@ -57,14 +57,14 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     method: "post",
     path: "/api/v1/auth/refresh",
     auth: "cookie",
-    success: { status: 200, schema: "SessionResponse" },
+    success: { status: 200, schema: "SessionResponseEnvelope" },
     errors: ["VF_UNAUTHENTICATED", "VF_REFRESH_REUSED", "VF_FORBIDDEN"],
   },
   {
     method: "post",
     path: "/api/v1/auth/logout",
     auth: "cookie",
-    success: { status: 204 },
+    success: { status: 200, schema: "MessageResponse" },
     errors: ["VF_UNAUTHENTICATED", "VF_FORBIDDEN"],
   },
   {
@@ -98,7 +98,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     method: "get",
     path: "/api/v1/me",
     auth: "bearer",
-    success: { status: 200, schema: "MeResponse" },
+    success: { status: 200, schema: "MeResponseEnvelope" },
     errors: SIGNED_IN,
   },
   {
@@ -107,7 +107,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     auth: "bearer",
     body: "CreateWorkspaceRequest",
     headers: ["idempotency-key"],
-    success: { status: 201, schema: "WorkspaceResponse" },
+    success: { status: 201, schema: "WorkspaceResponseEnvelope" },
     errors: [
       ...SIGNED_IN,
       "VF_VALIDATION_FAILED",
@@ -121,14 +121,14 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/workspaces",
     auth: "bearer",
     query: PAGE_QUERY,
-    success: { status: 200, schema: "WorkspacePageResponse" },
+    success: { status: 200, schema: "WorkspacePageResponseEnvelope" },
     errors: [...SIGNED_IN, "VF_VALIDATION_FAILED"],
   },
   {
     method: "get",
     path: "/api/v1/workspaces/:ws",
     auth: "bearer",
-    success: { status: 200, schema: "WorkspaceResponse" },
+    success: { status: 200, schema: "WorkspaceResponseEnvelope" },
     errors: IN_WORKSPACE,
   },
   {
@@ -136,7 +136,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/workspaces/:ws/members",
     auth: "bearer",
     query: PAGE_QUERY,
-    success: { status: 200, schema: "MemberPageResponse" },
+    success: { status: 200, schema: "MemberPageResponseEnvelope" },
     errors: [...IN_WORKSPACE, "VF_VALIDATION_FAILED"],
   },
   {
@@ -144,7 +144,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/workspaces/:ws/members/:member_id",
     auth: "bearer",
     body: "ChangeMemberRoleRequest",
-    success: { status: 200, schema: "MemberRoleResponse" },
+    success: { status: 200, schema: "MemberRoleResponseEnvelope" },
     errors: [
       ...IN_WORKSPACE,
       "VF_VALIDATION_FAILED",
@@ -157,7 +157,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     method: "delete",
     path: "/api/v1/workspaces/:ws/members/:member_id",
     auth: "bearer",
-    success: { status: 204 },
+    success: { status: 200, schema: "MessageResponse" },
     errors: [...IN_WORKSPACE, "VF_LAST_OWNER"],
   },
   {
@@ -165,7 +165,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/workspaces/:ws/invites",
     auth: "bearer",
     query: [...PAGE_QUERY, "status"],
-    success: { status: 200, schema: "InvitePageResponse" },
+    success: { status: 200, schema: "InvitePageResponseEnvelope" },
     errors: [...IN_WORKSPACE, "VF_VALIDATION_FAILED"],
   },
   {
@@ -174,7 +174,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     auth: "bearer",
     body: "CreateInviteRequest",
     headers: ["idempotency-key"],
-    success: { status: 201, schema: "InviteResponse" },
+    success: { status: 201, schema: "InviteResponseEnvelope" },
     errors: [
       ...IN_WORKSPACE,
       "VF_VALIDATION_FAILED",
@@ -187,7 +187,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     method: "delete",
     path: "/api/v1/workspaces/:ws/invites/:invite_id",
     auth: "bearer",
-    success: { status: 204 },
+    success: { status: 200, schema: "MessageResponse" },
     errors: [...IN_WORKSPACE, "VF_CONFLICT"],
   },
   {
@@ -195,7 +195,7 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     path: "/api/v1/invites/accept",
     auth: "bearer",
     body: "AcceptInviteRequest",
-    success: { status: 200, schema: "AcceptInviteResponse" },
+    success: { status: 200, schema: "AcceptInviteResponseEnvelope" },
     errors: [
       ...SIGNED_IN,
       "VF_VALIDATION_FAILED",

@@ -30,7 +30,9 @@ export class FakeSmtpServer {
 
   static async start(options: FakeSmtpOptions = {}): Promise<FakeSmtpServer> {
     const server = new FakeSmtpServer(createServer(), options);
-    server.#server.on("connection", (socket) => { server.#handle(socket); });
+    server.#server.on("connection", (socket) => {
+      server.#handle(socket);
+    });
     await new Promise<void>((resolve) => server.#server.listen(0, "127.0.0.1", resolve));
     return server;
   }
@@ -46,7 +48,11 @@ export class FakeSmtpServer {
 
   async close(): Promise<void> {
     for (const socket of this.#sockets) socket.destroy();
-    await new Promise<void>((resolve) => this.#server.close(() => { resolve(); }));
+    await new Promise<void>((resolve) =>
+      this.#server.close(() => {
+        resolve();
+      }),
+    );
   }
 
   #handle(socket: Socket): void {
@@ -92,7 +98,10 @@ export class FakeSmtpServer {
         const lines = ["fake.smtp"];
         if (this.#options.advertiseStartTls) lines.push("STARTTLS");
         if (this.#options.advertiseAuth) lines.push("AUTH PLAIN LOGIN");
-        socket.write(lines.map((text, i) => `250${i === lines.length - 1 ? " " : "-"}${text}`).join("\r\n") + "\r\n");
+        socket.write(
+          lines.map((text, i) => `250${i === lines.length - 1 ? " " : "-"}${text}`).join("\r\n") +
+            "\r\n",
+        );
         return false;
       }
       case "AUTH":

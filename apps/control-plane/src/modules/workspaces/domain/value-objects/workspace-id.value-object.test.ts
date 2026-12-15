@@ -36,11 +36,17 @@ describe("WorkspaceId", () => {
   });
 
   it("rejects the nil UUID", () => {
-    expectRejected(() => WorkspaceId.create("00000000-0000-0000-0000-000000000000"), "workspace_id");
+    expectRejected(
+      () => WorkspaceId.create("00000000-0000-0000-0000-000000000000"),
+      "workspace_id",
+    );
   });
 
   it("rejects a UUID with a non RFC 9562 variant", () => {
-    expectRejected(() => WorkspaceId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"), "workspace_id");
+    expectRejected(
+      () => WorkspaceId.create("3f2b8c1e-5d4a-4e6f-1a7b-1c2d3e4f5a6b"),
+      "workspace_id",
+    );
   });
 
   it("accepts a version 4 UUID", () => {

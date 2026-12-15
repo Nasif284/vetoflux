@@ -1,4 +1,4 @@
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
@@ -14,6 +14,7 @@ import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/work
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
+import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import {
   AuthenticationGuard,
   REQUEST_AUTHENTICATOR,
@@ -77,14 +78,29 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
+// The envelope's `data`: what the route answered, without `statusCode` and `message`.
+function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
+  const data: unknown = bodyOf(response)["data"];
+  if (typeof data !== "object" || data === null) {
+    throw new Error("expected data to be an object");
+  }
+  return Object.fromEntries(Object.entries(data));
+}
+
 function bodyWithoutRequestId(response: LightMyRequestResponse): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(bodyOf(response)).filter(([key]) => key !== "request_id"),
-  );
+  const body = bodyOf(response);
+  const error: unknown = body["error"];
+  if (typeof error !== "object" || error === null) {
+    return body;
+  }
+  return {
+    ...body,
+    error: Object.fromEntries(Object.entries(error).filter(([key]) => key !== "requestId")),
+  };
 }
 
 function itemsOf(response: LightMyRequestResponse): Record<string, unknown>[] {
-  const items = bodyOf(response)["items"];
+  const items = dataOf(response)["items"];
   if (!Array.isArray(items)) {
     throw new Error("expected items to be an array");
   }
@@ -161,6 +177,7 @@ async function setup() {
       { provide: APP_GUARD, useClass: AuthenticationGuard },
       { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },
+      { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     ],
   }).compile();
   const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -271,6 +288,18 @@ async function setup() {
   };
 }
 
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
+
 describe("GET /workspaces/:ws/invites", () => {
   it("returns 401 without a bearer token", async () => {
     const { get } = await setup();
@@ -297,7 +326,7 @@ describe("GET /workspaces/:ws/invites", () => {
     const response = await get(wsPath(WS));
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(response.body).not.toContain("invitee-1@example.com");
   });
 
@@ -310,7 +339,7 @@ describe("GET /workspaces/:ws/invites", () => {
       const response = await get(`${wsPath(WS)}?limit=${limit}`);
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     },
   );
 
@@ -323,7 +352,7 @@ describe("GET /workspaces/:ws/invites", () => {
       const response = await get(`${wsPath(WS)}?${query}`);
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     },
   );
 
@@ -334,7 +363,7 @@ describe("GET /workspaces/:ws/invites", () => {
     const response = await get(`${wsPath(WS)}?cursor=not-a-cursor!`);
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
   });
 
   it.each([[""], ["?status=open"]])(
@@ -359,7 +388,7 @@ describe("GET /workspaces/:ws/invites", () => {
         expired: false,
         created_by: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
       });
-      expect(bodyOf(response)["next_cursor"]).toBeNull();
+      expect(dataOf(response)["next_cursor"]).toBeNull();
       expect(response.body).not.toMatch(/token|hash/i);
     },
   );
@@ -381,7 +410,7 @@ describe("GET /workspaces/:ws/invites", () => {
     addInvite({ n: 2 });
 
     const first = await get(`${wsPath(WS)}?limit=1`);
-    const cursor = bodyOf(first)["next_cursor"];
+    const cursor = dataOf(first)["next_cursor"];
 
     expect(first.statusCode).toBe(200);
     expect(itemsOf(first).map((item) => item["id"])).toEqual([`inv_${inviteUuid(1)}`]);
@@ -391,7 +420,7 @@ describe("GET /workspaces/:ws/invites", () => {
 
     expect(second.statusCode).toBe(200);
     expect(itemsOf(second).map((item) => item["id"])).toEqual([`inv_${inviteUuid(2)}`]);
-    expect(bodyOf(second)["next_cursor"]).toBeNull();
+    expect(dataOf(second)["next_cursor"]).toBeNull();
   });
 });
 
@@ -422,7 +451,7 @@ describe("POST /workspaces/:ws/invites", () => {
     const response = await post(VALID_BODY);
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(store.invites.size).toBe(0);
     expect(store.inviteEmails).toHaveLength(0);
   });
@@ -434,7 +463,7 @@ describe("POST /workspaces/:ws/invites", () => {
     const response = await post({ email: NEW_EMAIL, role: "owner" });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(store.invites.size).toBe(0);
     expect(store.inviteEmails).toHaveLength(0);
   });
@@ -446,7 +475,7 @@ describe("POST /workspaces/:ws/invites", () => {
     const response = await post({ email: "not-an-email", role: "viewer" });
 
     expect(response.statusCode).toBe(400);
-    expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
     expect(store.invites.size).toBe(0);
   });
 
@@ -462,7 +491,7 @@ describe("POST /workspaces/:ws/invites", () => {
       const response = await post({ ...VALID_BODY, ...extra });
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
       expect(store.invites.size).toBe(0);
       expect(store.inviteEmails).toHaveLength(0);
     },
@@ -476,7 +505,7 @@ describe("POST /workspaces/:ws/invites", () => {
     const response = await post(VALID_BODY);
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_CONFLICT");
+    expect(errorOf(response)["code"]).toBe("VF_CONFLICT");
     expect(store.invites.size).toBe(1);
     expect(store.inviteEmails).toHaveLength(0);
   });
@@ -489,7 +518,7 @@ describe("POST /workspaces/:ws/invites", () => {
     const response = await post(VALID_BODY);
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_CONFLICT");
+    expect(errorOf(response)["code"]).toBe("VF_CONFLICT");
     expect(store.invites.size).toBe(0);
     expect(store.inviteEmails).toHaveLength(0);
   });
@@ -507,7 +536,7 @@ describe("POST /workspaces/:ws/invites", () => {
       const response = await post(VALID_BODY, { "idempotency-key": key });
 
       expect(response.statusCode).toBe(400);
-      expect(bodyOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+      expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
       expect(store.invites.size).toBe(0);
       expect(store.inviteEmails).toHaveLength(0);
       expect(store.idempotencyKeys.size).toBe(0);
@@ -525,7 +554,7 @@ describe("POST /workspaces/:ws/invites", () => {
     );
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_CONFLICT");
+    expect(errorOf(response)["code"]).toBe("VF_CONFLICT");
     expect(store.invites.size).toBe(1);
     expect(store.inviteEmails).toHaveLength(1);
   });
@@ -537,7 +566,7 @@ describe("POST /workspaces/:ws/invites", () => {
     const response = await post({ email: NEW_EMAIL, role: "approver" });
 
     expect(response.statusCode).toBe(201);
-    const body = bodyOf(response);
+    const body = dataOf(response);
     expect(
       Object.keys(body)
         .filter((key) => key !== "request_id")
@@ -608,7 +637,7 @@ describe("DELETE /workspaces/:ws/invites/:invite_id", () => {
     const response = await del(invitePath(1));
 
     expect(response.statusCode).toBe(403);
-    expect(bodyOf(response)["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(store.invites.size).toBe(1);
   });
 
@@ -634,7 +663,7 @@ describe("DELETE /workspaces/:ws/invites/:invite_id", () => {
     const response = await del(invitePath(9));
 
     expect(response.statusCode).toBe(404);
-    expect(bodyOf(response)["code"]).toBe("VF_NOT_FOUND");
+    expect(errorOf(response)["code"]).toBe("VF_NOT_FOUND");
   });
 
   it("returns 404 for an invite of another workspace and keeps it", async () => {
@@ -657,19 +686,19 @@ describe("DELETE /workspaces/:ws/invites/:invite_id", () => {
     const response = await del(invitePath(1));
 
     expect(response.statusCode).toBe(409);
-    expect(bodyOf(response)["code"]).toBe("VF_CONFLICT");
+    expect(errorOf(response)["code"]).toBe("VF_CONFLICT");
     expect(store.invites.size).toBe(1);
   });
 
-  it("cancels an open invite and answers 204 with an empty body", async () => {
+  it("cancels an open invite and answers 200 with only a status and message", async () => {
     const { del, seedManager, addInvite, store } = await setup();
     seedManager();
     addInvite({ n: 1 });
 
     const response = await del(invitePath(1));
 
-    expect(response.statusCode).toBe(204);
-    expect(response.body).toBe("");
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ statusCode: 200, message: "Invite cancelled." });
     expect(store.invites.size).toBe(0);
   });
 });

@@ -62,7 +62,11 @@ function failedRow(): OutboundEmail {
   return restore({ status: "failed", attempts: 8, lastError: "timeout" });
 }
 
-const TRANSIENT: TransientFailureCategory[] = ["provider_unavailable", "timeout", "link_off_origin"];
+const TRANSIENT: TransientFailureCategory[] = [
+  "provider_unavailable",
+  "timeout",
+  "link_off_origin",
+];
 const PERMANENT: PermanentFailureCategory[] = [
   "provider_rejected",
   "payload_unreadable",
@@ -76,43 +80,36 @@ describe("OutboundEmail closed rows", () => {
     expectDomainError(() => {
       email.markSent("msg-2", T0);
     }, "VF_CONFLICT");
-    expect({ attempts: email.attempts, status: email.status, sentAt: email.sentAt }).toEqual(before);
+    expect({ attempts: email.attempts, status: email.status, sentAt: email.sentAt }).toEqual(
+      before,
+    );
   });
 
-  it.each(["sent", "failed"] as const)(
-    "refuses recordTransientFailure on a %s row",
-    (status) => {
-      const email = status === "sent" ? sentRow() : failedRow();
-      const before = { attempts: email.attempts, status: email.status, lastError: email.lastError };
-      expectDomainError(
-        () => {
-          email.recordTransientFailure("timeout", T0, new RetryPolicy());
-        },
-        "VF_CONFLICT",
-      );
-      expect({
-        attempts: email.attempts,
-        status: email.status,
-        lastError: email.lastError,
-      }).toEqual(before);
-    },
-  );
+  it.each(["sent", "failed"] as const)("refuses recordTransientFailure on a %s row", (status) => {
+    const email = status === "sent" ? sentRow() : failedRow();
+    const before = { attempts: email.attempts, status: email.status, lastError: email.lastError };
+    expectDomainError(() => {
+      email.recordTransientFailure("timeout", T0, new RetryPolicy());
+    }, "VF_CONFLICT");
+    expect({
+      attempts: email.attempts,
+      status: email.status,
+      lastError: email.lastError,
+    }).toEqual(before);
+  });
 
-  it.each(["sent", "failed"] as const)(
-    "refuses recordPermanentFailure on a %s row",
-    (status) => {
-      const email = status === "sent" ? sentRow() : failedRow();
-      const before = { attempts: email.attempts, status: email.status, lastError: email.lastError };
-      expectDomainError(() => {
-        email.recordPermanentFailure("provider_rejected");
-      }, "VF_CONFLICT");
-      expect({
-        attempts: email.attempts,
-        status: email.status,
-        lastError: email.lastError,
-      }).toEqual(before);
-    },
-  );
+  it.each(["sent", "failed"] as const)("refuses recordPermanentFailure on a %s row", (status) => {
+    const email = status === "sent" ? sentRow() : failedRow();
+    const before = { attempts: email.attempts, status: email.status, lastError: email.lastError };
+    expectDomainError(() => {
+      email.recordPermanentFailure("provider_rejected");
+    }, "VF_CONFLICT");
+    expect({
+      attempts: email.attempts,
+      status: email.status,
+      lastError: email.lastError,
+    }).toEqual(before);
+  });
 });
 
 describe("OutboundEmail.markSent", () => {

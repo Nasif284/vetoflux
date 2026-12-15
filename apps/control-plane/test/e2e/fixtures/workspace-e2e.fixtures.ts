@@ -13,8 +13,20 @@ export type InjectResponse = Awaited<ReturnType<NestFastifyApplication["inject"]
 export const PASSWORD = "correct-horse-battery-staple";
 
 export interface ErrorBody {
-  code: string;
-  request_id: string;
+  statusCode: number;
+  message: string;
+  error: {
+    code: string;
+    ruleId: string | null;
+    requestId: string;
+    retryable: boolean;
+    details?: { field: string; rule: string }[];
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- the caller names the body type, as with response.json<T>()
+export function dataOf<T>(response: InjectResponse): T {
+  return response.json<{ data: T }>().data;
 }
 
 export interface WorkspaceBody {
@@ -128,7 +140,7 @@ export class WorkspaceWorld {
       payload: { token, password: PASSWORD, display_name: "Test User" },
     });
     expect(completed.statusCode).toBe(201);
-    const session = completed.json<{ user: { id: string }; access_token: string }>();
+    const session = dataOf<{ user: { id: string }; access_token: string }>(completed);
     return { email, publicId: session.user.id, accessToken: session.access_token };
   }
 
@@ -151,7 +163,7 @@ export class WorkspaceWorld {
       payload: { slug, name: `Workspace ${slug}` },
     });
     expect(response.statusCode).toBe(201);
-    return response.json<WorkspaceBody>();
+    return dataOf<WorkspaceBody>(response);
   }
 
   async invite(
@@ -164,7 +176,7 @@ export class WorkspaceWorld {
       payload: { email, role },
     });
     expect(response.statusCode).toBe(201);
-    return response.json<InviteBody>();
+    return dataOf<InviteBody>(response);
   }
 
   acceptInvite(user: TestUser, token: string): Promise<InjectResponse> {
@@ -180,14 +192,12 @@ export class WorkspaceWorld {
     return user;
   }
 
-  async memberOf(
-    reader: TestUser,
-    workspace: WorkspaceBody,
-    user: TestUser,
-  ): Promise<MemberBody> {
+  async memberOf(reader: TestUser, workspace: WorkspaceBody, user: TestUser): Promise<MemberBody> {
     const response = await this.request(reader, "GET", `/workspaces/${workspace.id}/members`);
     expect(response.statusCode).toBe(200);
-    const member = response.json<Page<MemberBody>>().items.find((m) => m.user_id === user.publicId);
+    const member = dataOf<Page<MemberBody>>(response).items.find(
+      (m) => m.user_id === user.publicId,
+    );
     if (member === undefined) {
       throw new Error("test setup: the user is not listed as a member");
     }

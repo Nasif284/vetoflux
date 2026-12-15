@@ -36,6 +36,26 @@
         ],
         "type": "object"
       },
+      "AcceptInviteResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AcceptInviteResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "ChangeMemberRoleRequest": {
         "properties": {
           "role": {
@@ -131,24 +151,7 @@
         ],
         "type": "object"
       },
-      "ErrorDetailResponse": {
-        "properties": {
-          "field": {
-            "description": "Path of the input that failed, for example `email`.",
-            "type": "string"
-          },
-          "rule": {
-            "description": "Name of the rule it failed, for example `maxLength`.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "field",
-          "rule"
-        ],
-        "type": "object"
-      },
-      "ErrorResponse": {
+      "ErrorBody": {
         "properties": {
           "code": {
             "enum": [
@@ -194,18 +197,14 @@
             },
             "type": "array"
           },
-          "message": {
-            "description": "Plain-language summary for logs; clients show their own copy.",
-            "type": "string"
-          },
-          "request_id": {
+          "requestId": {
             "description": "Also in the `x-request-id` response header.",
             "type": "string"
           },
           "retryable": {
             "type": "boolean"
           },
-          "rule_id": {
+          "ruleId": {
             "type": [
               "string",
               "null"
@@ -214,10 +213,47 @@
         },
         "required": [
           "code",
-          "message",
-          "rule_id",
-          "request_id",
+          "ruleId",
+          "requestId",
           "retryable"
+        ],
+        "type": "object"
+      },
+      "ErrorDetailResponse": {
+        "properties": {
+          "field": {
+            "description": "Path of the input that failed, for example `email`.",
+            "type": "string"
+          },
+          "rule": {
+            "description": "Name of the rule it failed, for example `maxLength`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "rule"
+        ],
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          },
+          "message": {
+            "description": "Plain-language summary for logs; clients show their own copy.",
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "error"
         ],
         "type": "object"
       },
@@ -239,6 +275,26 @@
         "required": [
           "items",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "InvitePageResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InvitePageResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -287,6 +343,26 @@
         ],
         "type": "object"
       },
+      "InviteResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InviteResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "LivenessResponse": {
         "properties": {
           "status": {
@@ -317,6 +393,26 @@
         "required": [
           "user",
           "workspaces"
+        ],
+        "type": "object"
+      },
+      "MeResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MeResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -389,6 +485,26 @@
         "required": [
           "items",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "MemberPageResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MemberPageResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -475,6 +591,42 @@
         ],
         "type": "object"
       },
+      "MemberRoleResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MemberRoleResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "MessageResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
+        ],
+        "type": "object"
+      },
       "ReadinessResponse": {
         "properties": {
           "checks": {
@@ -525,6 +677,26 @@
           "access_token",
           "token_type",
           "expires_in"
+        ],
+        "type": "object"
+      },
+      "SessionResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SessionResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -602,6 +774,26 @@
         "required": [
           "items",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "WorkspacePageResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkspacePageResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -698,6 +890,26 @@
           "created_at",
           "version",
           "my_role"
+        ],
+        "type": "object"
+      },
+      "WorkspaceResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkspaceResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
         ],
         "type": "object"
       }
@@ -891,7 +1103,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionResponse"
+                  "$ref": "#/components/schemas/SessionResponseEnvelope"
                 }
               }
             },
@@ -958,7 +1170,14 @@
         "operationId": "AuthController_logout",
         "parameters": [],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
             "description": "Also clears the refresh cookie."
           },
           "401": {
@@ -1011,7 +1230,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionResponse"
+                  "$ref": "#/components/schemas/SessionResponseEnvelope"
                 }
               }
             },
@@ -1077,7 +1296,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionResponse"
+                  "$ref": "#/components/schemas/SessionResponseEnvelope"
                 }
               }
             },
@@ -1145,6 +1364,13 @@
         },
         "responses": {
           "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
             "description": "Same answer whether or not the email has an account."
           },
           "400": {
@@ -1212,7 +1438,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AcceptInviteResponse"
+                  "$ref": "#/components/schemas/AcceptInviteResponseEnvelope"
                 }
               }
             },
@@ -1298,7 +1524,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeResponse"
+                  "$ref": "#/components/schemas/MeResponseEnvelope"
                 }
               }
             },
@@ -1365,7 +1591,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspacePageResponse"
+                  "$ref": "#/components/schemas/WorkspacePageResponseEnvelope"
                 }
               }
             },
@@ -1439,7 +1665,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspaceResponse"
+                  "$ref": "#/components/schemas/WorkspaceResponseEnvelope"
                 }
               }
             },
@@ -1536,7 +1762,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspaceResponse"
+                  "$ref": "#/components/schemas/WorkspaceResponseEnvelope"
                 }
               }
             },
@@ -1644,7 +1870,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvitePageResponse"
+                  "$ref": "#/components/schemas/InvitePageResponseEnvelope"
                 }
               }
             },
@@ -1748,7 +1974,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InviteResponse"
+                  "$ref": "#/components/schemas/InviteResponseEnvelope"
                 }
               }
             },
@@ -1870,7 +2096,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
             "description": ""
           },
           "401": {
@@ -1974,7 +2207,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberPageResponse"
+                  "$ref": "#/components/schemas/MemberPageResponseEnvelope"
                 }
               }
             },
@@ -2066,7 +2299,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
             "description": ""
           },
           "401": {
@@ -2167,7 +2407,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberRoleResponse"
+                  "$ref": "#/components/schemas/MemberRoleResponseEnvelope"
                 }
               }
             },

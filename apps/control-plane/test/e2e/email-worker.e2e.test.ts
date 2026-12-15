@@ -11,7 +11,7 @@ import { anEmailWorkerConfig } from "../builders/email-worker-config.builder.ts"
 import { aTestApp } from "../builders/test-app.builder.ts";
 import { RecordingEmailSender } from "../fakes/email-delivery/services/recording-email-sender.ts";
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
-import { newEmail, PASSWORD, WorkspaceWorld } from "./fixtures/workspace-e2e.fixtures.ts";
+import { dataOf, newEmail, PASSWORD, WorkspaceWorld } from "./fixtures/workspace-e2e.fixtures.ts";
 
 const DASHBOARD_ORIGIN = "http://localhost:5173";
 const WAIT_TIMEOUT_MS = 15_000;
@@ -190,7 +190,7 @@ describe("email worker e2e", () => {
       payload: { token: signUpToken, password: PASSWORD, display_name: "Test User" },
     });
     expect(completed.statusCode).toBe(201);
-    const session = completed.json<{ user: { id: string }; access_token: string }>();
+    const session = dataOf<{ user: { id: string }; access_token: string }>(completed);
     const invitee = {
       email: inviteeEmail,
       publicId: session.user.id,

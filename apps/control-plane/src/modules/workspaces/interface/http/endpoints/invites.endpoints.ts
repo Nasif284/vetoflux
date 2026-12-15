@@ -10,6 +10,7 @@ import { CreateInviteRequest } from "../schemas/create-invite.request.ts";
 import { InvitePageResponseDoc } from "../schemas/invite-page.response.ts";
 import { InviteResponseDoc } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
+import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 
 // Every invite route needs manage_members, listing included.
 const MANAGE_MEMBERS = Access.workspace(WorkspaceActions.MANAGE_MEMBERS);
@@ -18,6 +19,7 @@ export const InvitesEndpoints = {
   list: {
     access: MANAGE_MEMBERS,
     status: HttpStatus.OK,
+    message: WorkspacesMessages.INVITES_RETRIEVED,
     query: ListInvitesRequest,
     response: InvitePageResponseDoc,
     errors: [ErrorCodes.VALIDATION_FAILED],
@@ -25,6 +27,7 @@ export const InvitesEndpoints = {
   create: {
     access: MANAGE_MEMBERS,
     status: HttpStatus.CREATED,
+    message: WorkspacesMessages.INVITE_CREATED,
     body: CreateInviteRequest,
     headers: [IDEMPOTENCY_KEY_HEADER],
     response: InviteResponseDoc,
@@ -38,7 +41,8 @@ export const InvitesEndpoints = {
   },
   cancel: {
     access: MANAGE_MEMBERS,
-    status: HttpStatus.NO_CONTENT,
+    status: HttpStatus.OK,
+    message: WorkspacesMessages.INVITE_CANCELLED,
     params: [{ name: "invite_id", schema: { type: "string", pattern: "^inv_[0-9a-f-]{36}$" } }],
     errors: [ErrorCodes.CONFLICT],
   },

@@ -30,6 +30,18 @@ function asRecord(value: unknown): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value));
 }
 
+function errorOf(response: { json(): unknown }): Record<string, unknown> {
+  const body: unknown = response.json();
+  const error: unknown =
+    typeof body === "object" && body !== null
+      ? Object.getOwnPropertyDescriptor(body, "error")?.value
+      : undefined;
+  if (typeof error !== "object" || error === null) {
+    throw new Error("expected an error object");
+  }
+  return Object.fromEntries(Object.entries(error));
+}
+
 function workspaceIdOf(request: unknown): unknown {
   return asRecord(request)["workspaceId"];
 }
@@ -166,7 +178,7 @@ describe("WorkspaceAccessGuard", () => {
     });
 
     expect(response.statusCode).toBe(403);
-    expect(asRecord(response.json())["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(authorizer.received).toEqual([]);
   });
 
@@ -185,7 +197,7 @@ describe("WorkspaceAccessGuard", () => {
     });
 
     expect(response.statusCode).toBe(404);
-    expect(asRecord(response.json())["code"]).toBe("VF_NOT_FOUND");
+    expect(errorOf(response)["code"]).toBe("VF_NOT_FOUND");
     expect(authorizer.received).toEqual([]);
   });
 
@@ -196,7 +208,7 @@ describe("WorkspaceAccessGuard", () => {
     const response = await nest.inject({ method: "GET", url: `/workspaces/ws_${WS_A}/agents` });
 
     expect(response.statusCode).toBe(401);
-    expect(asRecord(response.json())["code"]).toBe("VF_UNAUTHENTICATED");
+    expect(errorOf(response)["code"]).toBe("VF_UNAUTHENTICATED");
     expect(authorizer.received).toEqual([]);
   });
 
@@ -211,7 +223,7 @@ describe("WorkspaceAccessGuard", () => {
     });
 
     expect(response.statusCode).toBe(403);
-    expect(asRecord(response.json())["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(authorizer.received).toEqual([{ userId: "user-1", workspaceId: WS_A, action: "read" }]);
   });
 
@@ -225,7 +237,7 @@ describe("WorkspaceAccessGuard", () => {
     });
 
     expect(response.statusCode).toBe(403);
-    expect(asRecord(response.json())["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
   });
 
   it("a grant for another action does not open this action", async () => {
@@ -250,7 +262,7 @@ describe("WorkspaceAccessGuard", () => {
     });
 
     expect(response.statusCode).toBe(403);
-    expect(asRecord(response.json())["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     expect(response.body).not.toContain("db down");
   });
 
@@ -266,7 +278,7 @@ describe("WorkspaceAccessGuard", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      expect(asRecord(response.json())["code"]).toBe("VF_FORBIDDEN");
+      expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     },
   );
 
@@ -295,7 +307,7 @@ describe("WorkspaceAccessGuard", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      expect(asRecord(response.json())["code"]).toBe("VF_FORBIDDEN");
+      expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
     },
   );
 
@@ -309,7 +321,7 @@ describe("WorkspaceAccessGuard", () => {
     });
 
     expect(response.statusCode).toBe(403);
-    expect(asRecord(response.json())["code"]).toBe("VF_FORBIDDEN");
+    expect(errorOf(response)["code"]).toBe("VF_FORBIDDEN");
   });
 
   it("a granted user gets 200 and the handler sees the bare workspace UUID", async () => {

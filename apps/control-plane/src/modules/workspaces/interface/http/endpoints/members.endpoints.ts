@@ -10,6 +10,7 @@ import { ChangeMemberRoleRequest } from "../schemas/change-member-role.request.t
 import { MemberPageResponseDoc } from "../schemas/member-page.response.ts";
 import { MemberRoleResponseDoc } from "../schemas/member-role.response.ts";
 import { PageRequest } from "../schemas/page.request.ts";
+import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 
 const MEMBER_ID_PARAM: ApiParamOptions = {
   name: "member_id",
@@ -21,6 +22,7 @@ export const MembersEndpoints = {
   list: {
     access: Access.workspace(WorkspaceActions.READ),
     status: HttpStatus.OK,
+    message: WorkspacesMessages.MEMBERS_RETRIEVED,
     query: PageRequest,
     response: MemberPageResponseDoc,
     errors: [ErrorCodes.VALIDATION_FAILED],
@@ -28,6 +30,7 @@ export const MembersEndpoints = {
   changeRole: {
     access: Access.workspace(WorkspaceActions.MANAGE_MEMBERS),
     status: HttpStatus.OK,
+    message: WorkspacesMessages.MEMBER_ROLE_CHANGED,
     params: [MEMBER_ID_PARAM],
     body: ChangeMemberRoleRequest,
     response: MemberRoleResponseDoc,
@@ -40,7 +43,8 @@ export const MembersEndpoints = {
   },
   remove: {
     access: Access.workspace(WorkspaceActions.MANAGE_MEMBERS),
-    status: HttpStatus.NO_CONTENT,
+    status: HttpStatus.OK,
+    message: WorkspacesMessages.MEMBER_REMOVED,
     params: [MEMBER_ID_PARAM],
     errors: [ErrorCodes.LAST_OWNER],
   },

@@ -267,7 +267,6 @@ describe("signup_requests migration: row-level security, grants, count function,
     });
   });
 
-
   describe("a used request cannot be changed back or used again", () => {
     const createdAt = new Date("2026-01-10T10:00:00.000Z");
     const usedAt = new Date("2026-01-10T10:10:00.000Z");

@@ -6,12 +6,14 @@ import {
 } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { AcceptInviteRequest } from "../schemas/accept-invite.request.ts";
 import { AcceptInviteResponseDoc } from "../schemas/accept-invite.response.ts";
+import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 
 // Security: signed in, not public: the invite is checked against the account's email (Q5).
 export const InviteAcceptanceEndpoints = {
   accept: {
     access: Access.USER,
     status: HttpStatus.OK,
+    message: WorkspacesMessages.INVITE_ACCEPTED,
     body: AcceptInviteRequest,
     response: AcceptInviteResponseDoc,
     errors: [

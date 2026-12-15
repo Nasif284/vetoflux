@@ -17,9 +17,15 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
 }
 
 interface ErrorBody {
-  code: string;
-  request_id: string;
-  details?: { field: string; rule: string }[];
+  statusCode: number;
+  message: string;
+  error: {
+    code: string;
+    ruleId: string | null;
+    requestId: string;
+    retryable: boolean;
+    details?: { field: string; rule: string }[];
+  };
 }
 
 describe("createApp", () => {
@@ -69,7 +75,7 @@ describe("createApp", () => {
 
     const ready = await app.inject({ method: "GET", url: "/readyz" });
     expect(ready.statusCode).toBe(503);
-    expect(ready.json<ErrorBody>().code).toBe("VF_DEPENDENCY_UNAVAILABLE");
+    expect(ready.json<ErrorBody>().error.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
 
     const live = await app.inject({ method: "GET", url: "/healthz" });
     expect(live.statusCode).toBe(200);
@@ -95,7 +101,7 @@ describe("createApp", () => {
 
     const prefixed = await app.inject({ method: "GET", url: "/api/v1/healthz" });
     expect(prefixed.statusCode).toBe(404);
-    expect(prefixed.json<ErrorBody>().code).toBe("VF_NOT_FOUND");
+    expect(prefixed.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
   });
 
   it("an unknown route under /api/v1 returns 404 VF_NOT_FOUND with x-request-id and the security headers", async () => {
@@ -105,8 +111,8 @@ describe("createApp", () => {
 
     expect(response.statusCode).toBe(404);
     const body = response.json<ErrorBody>();
-    expect(body.code).toBe("VF_NOT_FOUND");
-    expect(response.headers["x-request-id"]).toBe(body.request_id);
+    expect(body.error.code).toBe("VF_NOT_FOUND");
+    expect(response.headers["x-request-id"]).toBe(body.error.requestId);
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["content-security-policy"]).toBeDefined();
@@ -162,7 +168,7 @@ describe("createApp", () => {
 
     expect(response.statusCode).toBe(503);
     const body = response.json<ErrorBody>();
-    expect(body.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
-    expect(body.details?.map((detail) => detail.field)).toEqual(["postgres"]);
+    expect(body.error.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
+    expect(body.error.details?.map((detail) => detail.field)).toEqual(["postgres"]);
   });
 });

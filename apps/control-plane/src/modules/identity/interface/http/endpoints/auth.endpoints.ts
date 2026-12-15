@@ -8,12 +8,14 @@ import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
 import { SessionResponseDoc } from "../schemas/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
 import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
+import { IdentityMessages } from "../messages/identity.messages.ts";
 
 export const AuthEndpoints = {
-  // Security: 202 with no body every time, so the answer never shows whether an account exists.
+  // Security: the same 202 answer every time, so it never shows whether an account exists.
   startSignUp: {
     access: Access.PUBLIC,
     status: HttpStatus.ACCEPTED,
+    message: IdentityMessages.SIGN_UP_STARTED,
     body: StartSignUpRequest,
     description: "Same answer whether or not the email has an account.",
     errors: [ErrorCodes.VALIDATION_FAILED, ErrorCodes.PAYLOAD_TOO_LARGE, ErrorCodes.RATE_LIMITED],
@@ -21,6 +23,7 @@ export const AuthEndpoints = {
   completeSignUp: {
     access: Access.PUBLIC,
     status: HttpStatus.CREATED,
+    message: IdentityMessages.SIGN_UP_COMPLETED,
     body: CompleteSignUpRequest,
     response: SessionResponseDoc,
     description: "Also sets the refresh cookie.",
@@ -34,6 +37,7 @@ export const AuthEndpoints = {
   login: {
     access: Access.PUBLIC,
     status: HttpStatus.OK,
+    message: IdentityMessages.SIGNED_IN,
     body: SignInRequest,
     response: SessionResponseDoc,
     description: "Also sets the refresh cookie.",
@@ -47,13 +51,15 @@ export const AuthEndpoints = {
   refresh: {
     access: Access.COOKIE,
     status: HttpStatus.OK,
+    message: IdentityMessages.SESSION_REFRESHED,
     response: SessionResponseDoc,
     description: "Also rotates the refresh cookie.",
     errors: [ErrorCodes.UNAUTHENTICATED, ErrorCodes.REFRESH_REUSED, ErrorCodes.FORBIDDEN],
   },
   logout: {
     access: Access.COOKIE,
-    status: HttpStatus.NO_CONTENT,
+    status: HttpStatus.OK,
+    message: IdentityMessages.SIGNED_OUT,
     description: "Also clears the refresh cookie.",
     errors: [ErrorCodes.UNAUTHENTICATED, ErrorCodes.FORBIDDEN],
   },
