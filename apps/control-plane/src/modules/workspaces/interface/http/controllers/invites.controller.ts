@@ -17,6 +17,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  HttpStatus,
   Inject,
   Param,
   Post,
@@ -110,7 +111,7 @@ export class InvitesController {
 
   // Security: the answer never carries the token or the link.
   @Post()
-  @HttpCode(201)
+  @HttpCode(HttpStatus.CREATED)
   @ApiBody({ type: CreateInviteRequest })
   @ApiHeader({
     name: "Idempotency-Key",
@@ -149,7 +150,7 @@ export class InvitesController {
   }
 
   @Delete(":invite_id")
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiParam({ name: "invite_id", schema: { type: "string", pattern: "^inv_[0-9a-f-]{36}$" } })
   @ApiNoContentResponse()
   @ApiErrors(

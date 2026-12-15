@@ -1,7 +1,7 @@
 import { ErrorCodes } from "@vetoflux/errors";
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
-import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
+import { Controller, HttpCode, HttpStatus, Inject, Post, Req } from "@nestjs/common";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
@@ -35,7 +35,7 @@ export class InviteAcceptanceController {
 
   // The token travels only in this body, never in a URL, so it stays out of request logs.
   @Post("accept")
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   @ApiBody({ type: AcceptInviteRequest })
   @ApiOkResponse({ type: AcceptInviteResponseDoc })
   @ApiErrors(

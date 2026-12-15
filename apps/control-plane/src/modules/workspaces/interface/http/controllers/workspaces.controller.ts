@@ -10,7 +10,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
-import { Controller, Get, Headers, HttpCode, Inject, Post, Req } from "@nestjs/common";
+import { Controller, Get, Headers, HttpCode, HttpStatus, Inject, Post, Req } from "@nestjs/common";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
 import { CurrentWorkspace } from "../../../../../shared/interface/http/decorators/current-workspace.decorator.ts";
@@ -74,7 +74,7 @@ export class WorkspacesController {
   }
 
   @Post()
-  @HttpCode(201)
+  @HttpCode(HttpStatus.CREATED)
   @ApiBody({ type: CreateWorkspaceRequest })
   @ApiHeader({
     name: "Idempotency-Key",

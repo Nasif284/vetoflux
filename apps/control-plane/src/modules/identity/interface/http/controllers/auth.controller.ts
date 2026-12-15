@@ -8,7 +8,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
-import { Controller, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
+import { Controller, HttpCode, HttpStatus, Inject, Post, Req, Res } from "@nestjs/common";
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
@@ -98,7 +98,7 @@ export class AuthController {
   // Security: 202 with no body every time, so the answer never shows whether an account exists.
   @Public()
   @Post("signup/start")
-  @HttpCode(202)
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiBody({ type: StartSignUpRequest })
   @ApiAcceptedResponse({ description: "Same answer whether or not the email has an account." })
   @ApiErrors(ErrorCodes.VALIDATION_FAILED, ErrorCodes.PAYLOAD_TOO_LARGE, ErrorCodes.RATE_LIMITED)
@@ -111,7 +111,7 @@ export class AuthController {
 
   @Public()
   @Post("signup/complete")
-  @HttpCode(201)
+  @HttpCode(HttpStatus.CREATED)
   @ApiBody({ type: CompleteSignUpRequest })
   @ApiCreatedResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
   @ApiErrors(
@@ -137,7 +137,7 @@ export class AuthController {
 
   @Public()
   @Post("login")
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   @ApiBody({ type: SignInRequest })
   @ApiOkResponse({ type: SessionResponseDoc, description: "Also sets the refresh cookie." })
   @ApiErrors(
@@ -162,7 +162,7 @@ export class AuthController {
 
   @Public()
   @Post("refresh")
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   @ApiCookieAuth()
   @ApiOkResponse({ type: SessionResponseDoc, description: "Also rotates the refresh cookie." })
   @ApiErrors(ErrorCodes.UNAUTHENTICATED, ErrorCodes.REFRESH_REUSED, ErrorCodes.FORBIDDEN)
@@ -188,7 +188,7 @@ export class AuthController {
 
   @Public()
   @Post("logout")
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth()
   @ApiNoContentResponse({ description: "Also clears the refresh cookie." })
   @ApiErrors(ErrorCodes.UNAUTHENTICATED, ErrorCodes.FORBIDDEN)

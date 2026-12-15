@@ -1,4 +1,4 @@
-import { HttpException, NotFoundException } from "@nestjs/common";
+import { HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
 import {
   ERROR_CODES,
   ErrorCodes,
@@ -54,7 +54,11 @@ export function toErrorResponse(error: unknown, requestId: string): ErrorRespons
   const status = known === undefined ? null : ERROR_CODES[known.code].httpStatus;
   // Security: a code with no HTTP status is a bug here, so it becomes a 500, never a guess.
   if (known === undefined || status === null) {
-    return { status: 500, body: internalErrorBody(requestId), unexpected: true };
+    return {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: internalErrorBody(requestId),
+      unexpected: true,
+    };
   }
 
   const body: VetofluxErrorJSON = {

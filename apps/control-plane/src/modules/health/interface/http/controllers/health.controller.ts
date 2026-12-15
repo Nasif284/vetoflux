@@ -1,5 +1,12 @@
 import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
-import { type BeforeApplicationShutdown, Controller, Get, Inject, Res } from "@nestjs/common";
+import {
+  type BeforeApplicationShutdown,
+  Controller,
+  Get,
+  HttpStatus,
+  Inject,
+  Res,
+} from "@nestjs/common";
 import { ErrorCodes } from "@vetoflux/errors";
 import { HealthErrors } from "../../../domain/errors/health.errors.ts";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
@@ -46,7 +53,7 @@ export class HealthController implements BeforeApplicationShutdown {
   @ApiErrors()
   liveness(@Res({ passthrough: true }) reply: StatusReply): LivenessResponse {
     if (this.#draining) {
-      reply.status(503);
+      reply.status(HttpStatus.SERVICE_UNAVAILABLE);
       return { status: LivenessStatuses.DRAINING };
     }
     return { status: LivenessStatuses.OK };

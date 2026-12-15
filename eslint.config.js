@@ -15,6 +15,14 @@ const ERROR_LITERAL_RULES = [
       "ObjectExpression:has(> Property[key.name='field']) > Property[key.name='rule'] > Literal",
     message: "Use ErrorRules.<NAME> from @vetoflux/errors, not a rule string.",
   },
+  {
+    selector: "CallExpression[callee.name='HttpCode'] > Literal",
+    message: "Use HttpStatus.<NAME> from @nestjs/common, not a status number.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='status'] > Literal[raw=/^[0-9]+$/]",
+    message: "Use HttpStatus.<NAME> from @nestjs/common, not a status number.",
+  },
 ];
 
 export default tseslint.config(

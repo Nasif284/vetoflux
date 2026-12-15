@@ -9,7 +9,17 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { ApiErrors } from "../../../../../shared/interface/http/decorators/api-errors.decorator.ts";
-import { Controller, Delete, Get, HttpCode, Inject, Param, Patch, Req } from "@nestjs/common";
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Patch,
+  Req,
+} from "@nestjs/common";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { CurrentPrincipal } from "../../../../../shared/interface/http/decorators/current-principal.decorator.ts";
 import { CurrentWorkspace } from "../../../../../shared/interface/http/decorators/current-workspace.decorator.ts";
@@ -97,7 +107,7 @@ export class MembersController {
 
   @Patch(":member_id")
   @RequireWorkspaceAction(WorkspaceActions.MANAGE_MEMBERS)
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   @ApiParam({ name: "member_id", schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" } })
   @ApiBody({ type: ChangeMemberRoleRequest })
   @ApiOkResponse({ type: MemberRoleResponseDoc })
@@ -131,7 +141,7 @@ export class MembersController {
 
   @Delete(":member_id")
   @RequireWorkspaceAction(WorkspaceActions.MANAGE_MEMBERS)
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiParam({ name: "member_id", schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" } })
   @ApiNoContentResponse()
   @ApiErrors(
