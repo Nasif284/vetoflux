@@ -29,11 +29,9 @@ import { StartGoogleSignInRequest } from "../schemas/start-google-sign-in.reques
 export const GOOGLE_HTTP_OPTIONS = Symbol("GoogleHttpOptions");
 
 export interface GoogleHttpOptions {
-  // `DASHBOARD_ORIGIN`; the callback redirects only there.
   dashboardOrigin: string;
 }
 
-// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface CallbackRequest extends CookieRequest {
   ip: string;
   headers: Record<string, string | string[] | undefined>;
@@ -43,7 +41,6 @@ interface RedirectTo {
   url: string;
 }
 
-// Refusals the login page explains; anything else reaches the error filter as a 500 (§12 Q8).
 const REDIRECTED_CODES: ReadonlySet<string> = new Set([
   ErrorCodes.OAUTH_STATE_INVALID,
   ErrorCodes.OAUTH_EMAIL_UNVERIFIED,
@@ -90,10 +87,8 @@ export class GoogleAuthController {
     @Req() request: CallbackRequest,
     @Res({ passthrough: true }) reply: CookieReply,
   ): Promise<RedirectTo> {
-    // Security: a state is good for one callback only, whatever happens next.
     clearOAuthStateCookie(reply);
 
-    // Google sends `error` (e.g. access_denied) instead of a code; same refusal as a bad code.
     if (query.error !== undefined || query.code === undefined || query.state === undefined) {
       return this.#loginWithError(ErrorCodes.OAUTH_STATE_INVALID);
     }

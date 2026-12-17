@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
-import { PrismaDependencyProbe } from "../../../../src/modules/health/infrastructure/prisma/prisma-dependency-probe.ts";
+import { PrismaDependencyProbe } from "../../../../src/modules/health/infrastructure/repositories/prisma/prisma-dependency-probe.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {

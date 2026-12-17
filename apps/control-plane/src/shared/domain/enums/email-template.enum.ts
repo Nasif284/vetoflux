@@ -1,4 +1,3 @@
-// Shared: identity and workspaces queue these; email-delivery sends them (the template CHECK).
 export const EmailTemplates = Object.freeze({
   INVITE: "invite",
   PASSWORD_RESET: "password_reset",

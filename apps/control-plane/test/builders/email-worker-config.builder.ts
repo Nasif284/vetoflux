@@ -6,7 +6,6 @@ import {
 
 type EnvOverrides = Partial<Record<string, string>>;
 
-// The API's payload key and dashboard origin (config.builder.ts), so the worker can open them.
 const VALID_ENV: Readonly<Record<string, string>> = {
   EMAIL_WORKER_DATABASE_URL: "postgresql://s4_system:placeholder@127.0.0.1:5432/vf_control",
   EMAIL_PAYLOAD_KEY: "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
@@ -18,7 +17,6 @@ const VALID_ENV: Readonly<Record<string, string>> = {
   EMAIL_POLL_INTERVAL_MS: "100",
 };
 
-/** Builds a valid EmailWorkerConfig; each test overrides only what it cares about. */
 export class EmailWorkerConfigBuilder {
   readonly #overrides: EnvOverrides;
 
@@ -26,12 +24,10 @@ export class EmailWorkerConfigBuilder {
     this.#overrides = overrides;
   }
 
-  /** Returns a new builder with the given environment variables set. */
   with(overrides: EnvOverrides): EmailWorkerConfigBuilder {
     return new EmailWorkerConfigBuilder({ ...this.#overrides, ...overrides });
   }
 
-  /** The environment the config is loaded from. */
   env(): Env {
     return { ...VALID_ENV, ...this.#overrides };
   }

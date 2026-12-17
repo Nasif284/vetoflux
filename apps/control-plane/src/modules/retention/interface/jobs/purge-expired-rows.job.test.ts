@@ -20,7 +20,6 @@ const NOTHING: PurgeExpiredRowsResult = {
 
 type Step = () => Promise<PurgeExpiredRowsResult>;
 
-// Plays the scripted steps in order; once the script runs out, nothing was deleted.
 class StubPurgeExpiredRows {
   readonly calls: PurgeExpiredRowsInput[] = [];
   readonly #script: Step[] = [];
@@ -35,7 +34,6 @@ class StubPurgeExpiredRows {
     this.#script.push(() => Promise.reject(error));
   }
 
-  // The returned function settles the call that is waiting.
   pends(): (result: PurgeExpiredRowsResult) => void {
     let settle: (result: PurgeExpiredRowsResult) => void = () => undefined;
     const pending = new Promise<PurgeExpiredRowsResult>((resolve) => {

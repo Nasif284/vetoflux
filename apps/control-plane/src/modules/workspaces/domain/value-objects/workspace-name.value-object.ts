@@ -3,10 +3,8 @@ import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 const MAX_CODE_POINTS = 100;
 
-// Security: control characters (C0, DEL, C1); the name goes into invite emails.
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
-// The `u` flag counts code points like Postgres char_length(); `s` lets `.` match everything.
 function countCodePoints(text: string): number {
   return text.match(/./gsu)?.length ?? 0;
 }

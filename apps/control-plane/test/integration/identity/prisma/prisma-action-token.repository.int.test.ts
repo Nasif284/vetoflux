@@ -3,7 +3,7 @@ import { ActionToken } from "../../../../src/modules/identity/domain/entities/ac
 import { ActionTokenPurpose } from "../../../../src/modules/identity/domain/value-objects/action-token-purpose.value-object.ts";
 import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
-import { PrismaActionTokenRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-action-token.repository.ts";
+import { PrismaActionTokenRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-action-token.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { withUser } from "../../../../src/shared/infrastructure/prisma/rls-context.ts";
@@ -39,7 +39,6 @@ interface TokenOverrides {
   createdAt?: Date;
 }
 
-// Token number `n` gets its own id and hash, so tests only say what differs.
 function buildToken(n: number, overrides: TokenOverrides = {}): ActionToken {
   return ActionToken.restore({
     id: tokenId(n),
@@ -59,7 +58,6 @@ function seedUser(admin: PrismaClient, id: string, email: string): Promise<numbe
     VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
-// Inserts the row directly as the superuser, so these tests do not depend on `add`.
 function seedToken(admin: PrismaClient, token: ActionToken): Promise<number> {
   return admin.$executeRaw`
     INSERT INTO user_action_tokens

@@ -20,12 +20,10 @@ import { LivenessStatuses } from "../../../domain/enums/liveness-status.enum.ts"
 import { ReadinessStatuses } from "../../../domain/enums/readiness-status.enum.ts";
 import { CheckStatuses } from "../../../domain/enums/check-status.enum.ts";
 
-// Structural type, so the controller does not depend on Fastify directly.
 interface StatusReply {
   status(code: number): unknown;
 }
 
-/** `/healthz` and `/readyz`, outside `/api/v1` (F9). Both report 503 once shutdown starts. */
 @ApiTags("health")
 @Public()
 @Controller()
@@ -37,7 +35,6 @@ export class HealthController implements BeforeApplicationShutdown {
     this.#checkReadiness = checkReadiness;
   }
 
-  // Readiness turns 503 at once so traffic stops while requests in flight finish (spec §4.12).
   beforeApplicationShutdown(): void {
     this.#draining = true;
   }

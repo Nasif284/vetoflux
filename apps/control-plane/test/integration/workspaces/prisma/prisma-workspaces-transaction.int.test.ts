@@ -13,7 +13,7 @@ import { WorkspaceSlug } from "../../../../src/modules/workspaces/domain/value-o
 import { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
 import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
-import { PrismaWorkspacesTransaction } from "../../../../src/modules/workspaces/infrastructure/prisma/prisma-workspaces-transaction.ts";
+import { PrismaWorkspacesTransaction } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma/prisma-workspaces-transaction.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
@@ -66,7 +66,6 @@ describe("PrismaWorkspacesTransaction", () => {
   const { adminUrl, urls } = inject("postgres");
   const clients: PrismaClient[] = [];
   let admin: PrismaClient;
-  // One connection, so a leaked setting would show in the very next transaction.
   let app: PrismaClient;
   let ids: SequentialIdGenerator;
   let clock: FixedClock;
@@ -116,7 +115,6 @@ describe("PrismaWorkspacesTransaction", () => {
               decode(${tokenHashHex}, 'hex'), now() + interval '3 days', ${USER_A}::uuid)`;
   }
 
-  // One tagged template per table: raw SQL is never built from strings (.claude/rules).
   async function count(table: "memberships" | "workspaces" | "outbox_events" | "idempotency_keys") {
     const queries = {
       memberships: () => admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM memberships`,
@@ -144,7 +142,6 @@ describe("PrismaWorkspacesTransaction", () => {
     });
   }
 
-  // A real invite link: the token's hash is stored on the invite, the user is known by email.
   function inviteSetup(workspaceStatus: string, role = "approver") {
     const tokens = new FakeOpaqueTokenFactory();
     const token = tokens.create();

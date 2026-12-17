@@ -15,7 +15,6 @@ interface InviteState {
   workspaceId: WorkspaceId;
   email: EmailAddress;
   role: InviteRole;
-  // Only the SHA-256 of the token is kept; the token itself is only in the emailed link.
   tokenHash: TokenHash;
   createdBy: UserId;
   createdAt: Date;
@@ -34,7 +33,6 @@ export interface IssueInviteInput {
   now: Date;
 }
 
-/** Every stored field, for loading an invite back from storage. */
 export type RestoreInviteInput = InviteState;
 
 export interface AcceptInviteInput {
@@ -43,7 +41,6 @@ export interface AcceptInviteInput {
   now: Date;
 }
 
-// Dates are mutable objects, so they are copied on the way in and out to keep the state private.
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
 function copyDate(date: Date | null): Date | null {
@@ -57,7 +54,6 @@ export class Invite {
     this.#state = state;
   }
 
-  // Security: the expiry is computed here, never taken from input.
   static issue(input: IssueInviteInput): Invite {
     return new Invite({
       id: input.id,
@@ -73,7 +69,6 @@ export class Invite {
     });
   }
 
-  // Loads a stored invite as it is: rules apply when it was created or changed, not when read.
   static restore(input: RestoreInviteInput): Invite {
     return new Invite({
       ...input,
@@ -127,29 +122,24 @@ export class Invite {
     return this.#state.acceptedAt !== null;
   }
 
-  // At the exact expiry moment the invite is already expired.
   isExpiredAt(now: Date): boolean {
     return now.getTime() >= this.#state.expiresAt.getTime();
   }
 
-  // Every check runs before anything changes, so a refused accept leaves the invite as it was.
   accept(input: AcceptInviteInput): void {
     if (this.isAccepted()) {
-      // Security: a used link answers like an unknown one (Q9), so it reveals nothing more.
       throw WorkspacesErrors.inviteLinkInvalid();
     }
     if (this.isExpiredAt(input.now)) {
       throw WorkspacesErrors.inviteExpired();
     }
     if (!this.#state.email.equals(input.userEmail)) {
-      // Security: the message never names the invited address; the invite stays open (Q5).
       throw WorkspacesErrors.inviteForDifferentEmail();
     }
     this.#state.acceptedAt = copyDate(input.now);
     this.#state.acceptedBy = input.userId;
   }
 
-  // An accepted invite has become a membership; that is removed through the members routes.
   assertCancellable(): void {
     if (this.isAccepted()) {
       throw WorkspacesErrors.inviteAlreadyAccepted();

@@ -26,9 +26,9 @@ import {
 } from "./application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
 import { EmailComposer } from "./domain/services/email-composer.ts";
 import { RetryPolicy } from "./domain/services/retry-policy.ts";
-import { checkEmailWorkerPrivileges } from "./infrastructure/prisma/email-worker-privileges.check.ts";
-import { PrismaEmailDeliveryTransaction } from "./infrastructure/prisma/prisma-email-delivery-transaction.ts";
-import { SmtpEmailSender } from "./infrastructure/smtp/smtp-email-sender.ts";
+import { checkEmailWorkerPrivileges } from "./infrastructure/repositories/prisma/email-worker-privileges.check.ts";
+import { PrismaEmailDeliveryTransaction } from "./infrastructure/repositories/prisma/prisma-email-delivery-transaction.ts";
+import { SmtpEmailSender } from "./infrastructure/services/smtp/smtp-email-sender.ts";
 import { DeliverQueuedEmailsJob } from "./interface/jobs/deliver-queued-emails.job.ts";
 
 export interface EmailDeliveryModuleOptions {

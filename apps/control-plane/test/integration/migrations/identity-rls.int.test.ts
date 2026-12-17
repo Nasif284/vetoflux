@@ -182,17 +182,13 @@ async function singleValue(rows: Promise<ValueRow[]>): Promise<string | null> {
   return row.v;
 }
 
-// One entry per identity table, so each isolation test runs the same checks on all four.
 interface IdentityTable {
   name: string;
   visibleIds(db: Queryable): Promise<IdRow[]>;
   idOfUserA: string;
   idOfUserB: string;
-  /** Tries to change user B's row; returns the number of rows changed. */
   updateRowOfB(db: Queryable): Promise<number>;
-  /** Reads the column that updateRowOfB changes, as text. */
   changedColumnOfB(db: Queryable): Promise<string | null>;
-  /** Tries to insert a new row that belongs to user B. */
   insertRowForB(db: Queryable): Promise<number>;
   deleteAll(db: Queryable): Promise<number>;
 }
@@ -296,7 +292,6 @@ describe("identity migration: row-level security, grants, lookups and checks", (
     await Promise.all(clients.map((client) => client.$disconnect()));
   });
 
-  // The admin login is a superuser, so seeding and clean-up bypass RLS.
   beforeEach(async () => {
     await admin.$executeRaw`
       TRUNCATE email_outbox, refresh_tokens, user_action_tokens, user_external_logins, users CASCADE`;

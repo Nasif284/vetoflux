@@ -18,7 +18,6 @@ export interface IdentityStoreSnapshot {
   existingAccountEmails: ExistingAccountEmail[];
 }
 
-// One "database" shared by the in-memory repositories, so a test can see every write.
 export class InMemoryIdentityStore {
   users = new Map<string, User>();
   refreshTokens = new Map<string, RefreshToken>();
@@ -28,7 +27,6 @@ export class InMemoryIdentityStore {
   signupEmails: SignupEmail[] = [];
   existingAccountEmails: ExistingAccountEmail[] = [];
 
-  // Copies maps, not entities: fakes with `save` must store a fresh entity, never mutate one.
   snapshot(): IdentityStoreSnapshot {
     return {
       users: new Map(this.users),

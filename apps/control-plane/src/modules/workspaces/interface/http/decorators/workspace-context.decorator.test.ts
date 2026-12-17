@@ -23,7 +23,6 @@ interface GuardedRequest {
   principal?: Principal;
 }
 
-// Stands in for both guards: the database UUID without the `ws_` prefix, and the principal.
 @Injectable()
 class SetsWorkspaceGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {

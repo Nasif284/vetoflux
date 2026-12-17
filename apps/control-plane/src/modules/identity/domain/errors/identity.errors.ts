@@ -11,7 +11,6 @@ export const IdentityErrors = {
   accountLocked: () =>
     new DomainError(ErrorCodes.ACCOUNT_LOCKED, "Too many failed sign-ins. Try again later."),
 
-  // Security: one message for an unknown email, a Google-only account and a wrong password.
   invalidCredentials: () =>
     new DomainError(ErrorCodes.INVALID_CREDENTIALS, "The email or password is wrong."),
 
@@ -21,7 +20,6 @@ export const IdentityErrors = {
   accountExists: () =>
     new DomainError(ErrorCodes.CONFLICT, "An account with this email already exists."),
 
-  // Security: one message for unknown, used and expired links, so a caller learns nothing more.
   linkInvalid: () =>
     new DomainError(ErrorCodes.TOKEN_INVALID, "The link is invalid or has expired."),
 
@@ -39,7 +37,6 @@ export const IdentityErrors = {
 
   googleSignInFailed: () => new DomainError(ErrorCodes.UNAUTHENTICATED, "Google sign-in failed."),
 
-  // Security: no `cause`; openid-client errors can carry the ID token or its claims.
   googleUnavailable: () =>
     new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "Google sign-in is unavailable."),
 

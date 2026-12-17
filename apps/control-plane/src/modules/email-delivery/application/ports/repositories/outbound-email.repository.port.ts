@@ -1,7 +1,6 @@
 import type { OutboundEmail } from "../../../domain/entities/outbound-email.entity.ts";
 import type { EmailPayload } from "../../../domain/value-objects/email-payload.value-object.ts";
 
-/** `unreadable`: never sent. `link_off_origin`: worker config is wrong, so the row is kept. */
 export type PayloadProblem = "unreadable" | "link_off_origin";
 
 export interface ClaimedEmail {

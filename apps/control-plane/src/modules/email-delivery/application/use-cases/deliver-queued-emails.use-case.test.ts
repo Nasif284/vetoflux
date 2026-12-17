@@ -93,7 +93,6 @@ describe("DeliverQueuedEmails", () => {
     expect(email.attempts).toBe(2);
   });
 
-  // An unloadable row must be failed, not rolled back, or it blocks every email behind it (§7).
   it("marks a row it cannot load failed (row_invalid) and goes on to the next email", async () => {
     const { repository, sender, useCase } = setup();
     repository.addInvalidRow(ID_1, new Date(NOW.getTime() - 2000));
@@ -109,7 +108,6 @@ describe("DeliverQueuedEmails", () => {
     expect(sender.sent.map((email) => email.messageId)).toEqual([ID_2]);
   });
 
-  // A DASHBOARD_ORIGIN mismatch is a fixable config fault, so the row is kept, not failed.
   it("on a link off the dashboard origin keeps the row queued for a later attempt", async () => {
     const { repository, sender, useCase } = setup();
     repository.add(queuedEmail(), "link_off_origin");
@@ -246,7 +244,6 @@ describe("DeliverQueuedEmails", () => {
 
     const result = await useCase.execute({ max: 10 });
 
-    // A plain Error counts as an attempt too, so a bug cannot re-claim the row forever.
     expect(result).toEqual({ sent: 0, retried: 1, failed: 0, linkOffOrigin: 0 });
     const { email } = stored(repository, ID_1);
     expect(email.status).toBe("queued");
@@ -355,7 +352,6 @@ describe("DeliverQueuedEmails", () => {
     expect(stored(repository, ID_2).email.status).toBe("failed");
     expect(stored(repository, ID_3).email.status).toBe("queued");
     expect(stored(repository, ID_4).email.status).toBe("sent");
-    // One transaction per email, plus the one that finds nothing due.
     expect(sender.sent).toHaveLength(4);
   });
 

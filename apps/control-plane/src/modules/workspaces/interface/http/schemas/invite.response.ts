@@ -1,22 +1,15 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
-// An invite as owners and admins see it (§3.7); never the token, its hash or the link.
 export interface InviteResponse {
-  // `inv_` + the invite's dashed lowercase UUID.
   id: string;
   email: string;
   role: string;
-  // ISO 8601 UTC.
   expiresAt: string;
-  // True once `expiresAt` has passed, so the dashboard can offer to invite again.
   expired: boolean;
-  // ISO 8601 UTC.
   createdAt: string;
-  // `usr_` + 32 lowercase hex digits: who sent the invite.
   createdBy: string;
 }
 
-// The OpenAPI description of the shape above; `implements` keeps the two in step.
 @ApiSchema({ name: "InviteResponse" })
 export class InviteResponseDoc implements InviteResponse {
   @ApiProperty({ type: String, pattern: "^inv_[0-9a-f-]{36}$" })

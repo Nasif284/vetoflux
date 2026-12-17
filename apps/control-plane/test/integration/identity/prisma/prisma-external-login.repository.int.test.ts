@@ -2,7 +2,7 @@ import { isDomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { ExternalLogin } from "../../../../src/modules/identity/domain/entities/external-login.entity.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
-import { PrismaExternalLoginRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-external-login.repository.ts";
+import { PrismaExternalLoginRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-external-login.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { withUser } from "../../../../src/shared/infrastructure/prisma/rls-context.ts";
@@ -43,7 +43,6 @@ function seedUser(admin: PrismaClient, id: string, email: string): Promise<numbe
     VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
-// Inserts the row directly as the superuser, so these tests do not depend on `add`.
 function seedLogin(admin: PrismaClient, login: ExternalLogin): Promise<number> {
   return admin.$executeRaw`
     INSERT INTO user_external_logins (id, user_id, provider, provider_user_id)

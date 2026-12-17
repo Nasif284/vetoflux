@@ -1,4 +1,3 @@
-// The `status` filter of GET /invites; only open invites can be listed today.
 export const InviteListFilters = Object.freeze({
   OPEN: "open",
 } as const);

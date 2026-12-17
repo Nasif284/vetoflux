@@ -207,7 +207,6 @@ describe("RefreshToken", () => {
   it("RefreshToken.restore keeps every stored field", () => {
     const userId = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90");
     const tokenHash = TokenHash.create(new Uint8Array(32).fill(9));
-    // Longer than the issue-time limit: restore loads what is stored and does not cut it again.
     const longAgent = "c".repeat(USER_AGENT_MAX_LENGTH + 100);
     const token = RefreshToken.restore({
       id: TOKEN_ID,

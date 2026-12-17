@@ -2,8 +2,8 @@ import { open } from "@vetoflux/crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { openEmailPayload } from "../../../../src/shared/infrastructure/email/email-payload-codec.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
-import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
-import { PrismaEmailOutboxRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-email-outbox.repository.ts";
+import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/repositories/prisma/prisma-identity-transaction.ts";
+import { PrismaEmailOutboxRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-email-outbox.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 

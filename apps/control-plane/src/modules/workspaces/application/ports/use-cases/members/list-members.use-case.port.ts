@@ -5,11 +5,8 @@ import type { WorkspaceId } from "../../../../domain/value-objects/workspace-id.
 
 export interface ListMembersInput {
   workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `read` action. */
   userId: UserId;
-  /** Counts from 1; 1 when not given. */
   page?: number;
-  /** 1–100; 50 when not given. */
   limit?: number;
 }
 

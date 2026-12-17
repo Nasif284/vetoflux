@@ -107,7 +107,6 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
-// The envelope's `data`: what the route answered, without `statusCode` and `message`.
 function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
   const data: unknown = bodyOf(response)["data"];
   if (typeof data !== "object" || data === null) {
@@ -180,7 +179,6 @@ async function setup() {
     level: "trace",
     destination: {
       write(): void {
-        // Discard log lines: these tests check responses, not logs.
       },
     },
   });
@@ -246,7 +244,6 @@ async function setup() {
     return user;
   }
 
-  /** The token the last sign-up email carried in its link's fragment. */
   function lastSignupToken(): string {
     const email = store.signupEmails.at(-1);
     if (email === undefined) {
@@ -256,7 +253,6 @@ async function setup() {
     return decodeURIComponent(token);
   }
 
-  /** Signs up through both routes and returns the refresh token from the cookie. */
   async function signUpThroughRoute(): Promise<string> {
     const started = await post("/auth/signup/start", { payload: START_BODY });
     expect(started.statusCode).toBe(202);
@@ -413,7 +409,6 @@ describe("AuthController signup/start", () => {
     const comparable = (response: LightMyRequestResponse): Record<string, unknown> =>
       Object.fromEntries(Object.entries(response.headers).filter(([name]) => name !== "date"));
     expect(comparable(existing)).toEqual(comparable(fresh));
-    // Only the email differs: the existing account gets the other template.
     expect(store.existingAccountEmails).toHaveLength(1);
     expect(store.signupEmails).toHaveLength(1);
   });
@@ -503,7 +498,6 @@ describe("AuthController signup/complete", () => {
     expect(cookie?.attributes.has("httponly")).toBe(true);
     expect(cookie?.attributes.has("secure")).toBe(true);
     expect(cookie?.attributes.get("samesite")?.toLowerCase()).toBe("strict");
-    // Security: no Domain attribute, so the cookie is host-only.
     expect(cookie?.attributes.has("domain")).toBe(false);
   });
 
@@ -876,10 +870,8 @@ describe("AuthController logout", () => {
 describe("AuthController metadata", () => {
   const EXPECTED_PATHS = ["login", "logout", "refresh", "signup/complete", "signup/start"];
 
-  // Found by route metadata, not by method name, so renaming a handler does not break the test.
   function routeHandlers(): { path: string; handler: object }[] {
     return Object.getOwnPropertyNames(AuthController.prototype).flatMap((name) => {
-      // The constructor is the class itself, whose "path" is the controller prefix, not a route.
       if (name === "constructor") {
         return [];
       }

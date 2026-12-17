@@ -9,7 +9,7 @@ import {
   CHECK_READINESS,
   type CheckReadiness,
 } from "./application/ports/use-cases/check-readiness.use-case.port.ts";
-import { PrismaDependencyProbe } from "./infrastructure/prisma/prisma-dependency-probe.ts";
+import { PrismaDependencyProbe } from "./infrastructure/repositories/prisma/prisma-dependency-probe.ts";
 import { HealthController } from "./interface/http/controllers/health.controller.ts";
 
 const DEPENDENCY_PROBES = Symbol("DependencyProbes");

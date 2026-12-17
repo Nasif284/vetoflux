@@ -54,7 +54,6 @@ describe("startShutdownDeadline", () => {
 
     startShutdownDeadline(1_000, vi.fn());
 
-    // Security: a pending deadline must never be the reason a clean shutdown hangs.
     expect(setTimeoutSpy).toHaveBeenCalledTimes(1);
     const handle: unknown = setTimeoutSpy.mock.results[0]?.value;
     expect(handle).toHaveProperty("hasRef");

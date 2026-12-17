@@ -14,7 +14,6 @@ import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/erro
 
 export class InMemoryMembershipRepository implements MembershipRepository {
   readonly #store: InMemoryWorkspacesStore;
-  // Roles from `seedRole`, for tests without a full membership; treated as active workspaces.
   readonly #seededRoles = new Map<string, Role>();
   #failure: Error | null = null;
   findRoleCalls = 0;
@@ -40,7 +39,6 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     if (seeded !== undefined) {
       return Promise.resolve(seeded);
     }
-    // Like the real query: the membership counts only while its workspace is active (Q14).
     const workspace = this.#store.workspaces.get(workspaceId);
     if (workspace?.isActive() !== true) {
       return Promise.resolve(null);
@@ -53,7 +51,6 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve(null);
   }
 
-  // Like the real query: active workspaces only, by workspace id (UUIDv7 strings sort the same).
   listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -73,7 +70,6 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     });
   }
 
-  // Returns a copy, like a row read from the database: changing it does not change the store.
   findById(workspaceId: WorkspaceId, membershipId: MembershipId): Promise<Membership | null> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -121,7 +117,6 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve();
   }
 
-  // Like UPDATE … WHERE version = $2: stores a fresh entry with the version bumped.
   save(membership: Membership): Promise<number> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

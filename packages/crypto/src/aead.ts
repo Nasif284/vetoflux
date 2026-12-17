@@ -5,16 +5,11 @@ const KEY_BYTES = 32;
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
-/** AES-256-GCM output: `ciphertext` has the 16-byte tag appended; `nonce` is 12 bytes. */
 export interface Sealed {
   nonce: Uint8Array;
   ciphertext: Uint8Array;
 }
 
-/**
- * Encrypts `plaintext` with a 32-byte `key` and a fresh random nonce, binding `associatedData`
- * (not stored; the caller passes the same bytes to `open`). Throws if the key is not 32 bytes.
- */
 export function seal(key: Uint8Array, plaintext: Uint8Array, associatedData: Uint8Array): Sealed {
   if (key.length !== KEY_BYTES) {
     throw new Error(`AES-256-GCM key must be ${String(KEY_BYTES)} bytes`);
@@ -27,10 +22,6 @@ export function seal(key: Uint8Array, plaintext: Uint8Array, associatedData: Uin
   return { nonce: new Uint8Array(nonce), ciphertext: new Uint8Array(encrypted) };
 }
 
-/**
- * Decrypts a value from `seal`. Returns null on any failure (wrong key, changed ciphertext,
- * nonce, tag or associated data, malformed input); never throws.
- */
 export function open(
   key: Uint8Array,
   sealed: Sealed,
@@ -49,8 +40,7 @@ export function open(
     const plaintext = Buffer.concat([decipher.update(encrypted), decipher.final()]);
     return new Uint8Array(plaintext);
   } catch {
-    // Security: final() throws when the tag does not verify. Return nothing, not even the
-    // bytes update() already produced, so unauthenticated plaintext never leaves this function.
+    // Security: nothing on a bad tag, not even update()'s bytes, so no unverified plaintext leaks.
     return null;
   }
 }

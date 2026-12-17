@@ -8,7 +8,6 @@ import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/erro
 export class InMemoryWorkspaceRepository implements WorkspaceRepository {
   readonly #store: InMemoryWorkspacesStore;
   #failure: Error | null = null;
-  /** Workspace ids given to `lockById`, in order. */
   readonly lockedIds: string[] = [];
 
   constructor(store: InMemoryWorkspacesStore) {
@@ -23,7 +22,6 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    // Like the unique slug index, which sees every workspace whatever row-level security hides.
     for (const existing of this.#store.workspaces.values()) {
       if (existing.slug.equals(workspace.slug)) {
         return Promise.reject(WorkspacesErrors.slugTaken());

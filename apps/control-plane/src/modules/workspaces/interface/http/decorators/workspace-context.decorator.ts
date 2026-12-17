@@ -5,7 +5,6 @@ import { currentUserIdOf } from "../../../../../shared/interface/http/decorators
 import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 
-/** The workspace WorkspaceAccessGuard checked and the user it let in. */
 export interface WorkspaceContext {
   workspaceId: WorkspaceId;
   userId: UserId;
@@ -27,7 +26,6 @@ function workspaceContextOf(request: WorkspaceRequest): WorkspaceContext {
   };
 }
 
-/** The `{ws}` route's workspace and user; only valid on a route with workspace access. */
 export const CurrentWorkspaceContext = createParamDecorator(
   (_data: unknown, context: ExecutionContext): WorkspaceContext =>
     workspaceContextOf(context.switchToHttp().getRequest<WorkspaceRequest>()),

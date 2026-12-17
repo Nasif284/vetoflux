@@ -15,59 +15,41 @@ import {
 export const DOCKER_UNAVAILABLE_MESSAGE =
   "Docker is not available: integration tests need a running Docker daemon";
 
-/** Every container testkit starts has the label `vetoflux.testkit=postgres`, for manual clean-up. */
 export const CONTAINER_LABEL = "vetoflux.testkit";
 
-/**
- * A second label, `vetoflux.testkit.session=<SESSION_ID>`, unique to this process, so a test can
- * count only its own containers while other packages' tests run in parallel.
- */
 export const SESSION_LABEL = "vetoflux.testkit.session";
 export const SESSION_ID = randomUUID();
 
 export interface StartedPostgres {
   readonly database: string;
-  /** Superuser "postgres", connected to `database`. */
   readonly adminUrl: string;
-  /** Login name → URL. Plain data, so Vitest's provide() can carry it. */
   readonly urls: Readonly<Record<string, string>>;
-  /** Throws on an unknown login, so an undefined URL never reaches a client. */
   urlFor(login: string): string;
-  /** Stops and removes the container. A second call does nothing. */
   stop(): Promise<void>;
 }
 
 const SUPERUSER = "postgres";
 
-// What testcontainers 12 throws when no Docker daemon answers on any socket or host it tries.
 const NO_RUNTIME_MESSAGE = "Could not find a working container runtime strategy";
 
-/**
- * Starts the pinned Postgres image with the same databases as local dev
- * (docker/postgres/init/01-databases.sql) and a random superuser password.
- */
 export async function startPostgres(options: StartPostgresOptions): Promise<StartedPostgres> {
   validateStartPostgresOptions(options);
 
-  // The reaper removes containers (open port, test data) when a run crashes; never run without it.
   if (process.env["TESTCONTAINERS_RYUK_DISABLED"] === "true") {
     throw new Error("startPostgres: TESTCONTAINERS_RYUK_DISABLED is set; the reaper must stay on");
   }
 
-  // Security: testcontainers reads this when it starts its reaper container, which it would
-  // otherwise pull by tag (a tag can be re-pushed). Set here so every caller gets the pin.
+  // Security: pins the reaper image by digest; testcontainers would pull it by tag.
   process.env.RYUK_CONTAINER_IMAGE = RYUK_IMAGE;
 
-  // Security: Docker publishes the port on every host interface, so the module's default
-  // password "test" would let anything on the network in while tests run.
+  // Security: Docker publishes on every interface, so never the module's default password.
   const superuserPassword = newRandomPassword();
   const container = new PostgreSqlContainer(POSTGRES_IMAGE)
     .withUsername(SUPERUSER)
     .withPassword(superuserPassword)
     .withDatabase(SUPERUSER)
     .withLabels({ [CONTAINER_LABEL]: "postgres", [SESSION_LABEL]: SESSION_ID })
-    // Speed only: no disk flushes and data in memory. Safe because the container is thrown
-    // away after the run, and no test checks crash durability. Locks, RLS and grants are unchanged.
+    // Speed only: no fsync, data in memory; the container is thrown away after the run.
     .withCommand([
       "postgres",
       "-c",
@@ -81,9 +63,7 @@ export async function startPostgres(options: StartPostgresOptions): Promise<Star
     .withCopyFilesToContainer([
       { source: DATABASES_INIT_FILE, target: "/docker-entrypoint-initdb.d/01-databases.sql" },
     ])
-    // Replaces the module's health check, which puts the password in the command line.
-    // pg_isready needs no password. Over TCP it only succeeds once the init scripts have run,
-    // because the entrypoint's temporary init server does not listen on TCP.
+    // Security: pg_isready keeps the password off the command line; over TCP it waits for init.
     .withHealthCheck({
       test: [
         "CMD-SHELL",
@@ -116,14 +96,10 @@ export async function startPostgres(options: StartPostgresOptions): Promise<Star
 
     const handle = createHandle(options.database, adminUrl, urls, started);
     if (options.migrate !== undefined) {
-      // validateStartPostgresOptions made sure `as` is a migrator, so the tables it creates
-      // are owned by the migrator and never by an app login.
       await options.migrate.run(handle.urlFor(options.migrate.as));
     }
     return handle;
   } catch (error) {
-    // Never hand back a half-set-up database. The original error is the one that matters; a
-    // failed stop is added to it, never put in its place.
     try {
       await started.stop();
     } catch (stopError) {
@@ -154,7 +130,6 @@ async function assertDatabaseExists(superuserUrl: string, database: string): Pro
   await client.connect();
   try {
     const result = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [database]);
-    // A typo must never silently use or create another database.
     if (result.rowCount === 0) {
       throw new Error(`startPostgres: database ${database} does not exist after init`);
     }
@@ -183,7 +158,6 @@ function createHandle(
       return url;
     },
     stop(): Promise<void> {
-      // Later calls get the first call's promise, so they also wait until the container is gone.
       stopping ??= container.stop().then(() => undefined);
       return stopping;
     },

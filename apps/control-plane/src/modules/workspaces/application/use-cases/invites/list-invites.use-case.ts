@@ -9,7 +9,6 @@ import type {
   ListInvitesResult,
 } from "../../ports/use-cases/invites/list-invites.use-case.port.ts";
 
-// Security: fields are copied one by one, so the token hash never leaves the use case.
 function toListedInvite(invite: Invite, now: Date): ListedInvite {
   return {
     id: invite.id,
@@ -32,7 +31,6 @@ export class ListInvitesUseCase implements ListInvites {
   }
 
   async execute(input: ListInvitesInput): Promise<ListInvitesResult> {
-    // Checked before any I/O.
     const pagination = Pagination.create(input.page, input.limit);
 
     const { workspaceId, userId } = input;

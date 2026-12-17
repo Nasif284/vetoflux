@@ -16,14 +16,10 @@ import { InMemorySignupRequestRepository } from "../repositories/in-memory-signu
 import { InMemoryUserRepository } from "../repositories/in-memory-user.repository.ts";
 import type { InMemoryIdentityStore } from "../repositories/in-memory-identity-store.ts";
 
-// Restores the store when `work` rejects, so a test can prove that nothing was written.
 export class InMemoryIdentityTransaction implements IdentityTransaction {
-  /** User ids given to `asUser` and `asNewUser`, in order. */
   readonly usersSeen: UserId[] = [];
-  /** Token hashes given to `asSignupToken`, in order. */
   readonly signupTokenHashesSeen: TokenHash[] = [];
   readonly #store: InMemoryIdentityStore;
-  // Public, so a test can make one repository fail (for example `emailOutbox.failWith`).
   readonly repositories: {
     users: InMemoryUserRepository;
     refreshTokens: InMemoryRefreshTokenRepository;
@@ -32,12 +28,9 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     externalLogins: InMemoryExternalLoginRepository;
   };
 
-  /** The lookups every bag carries; public so a test can stage an answer (`answerEmailWith`). */
   readonly lookups: InMemoryIdentityLookupRepository;
 
-  // True while a `work` callback runs, so a test can prove something happened outside any transaction.
   isOpen = false;
-  // Public, like `repositories`, so a test can make the sign-up repositories fail.
   readonly signupRepositories: {
     signupRequests: InMemorySignupRequestRepository;
     emailOutbox: InMemoryEmailOutboxRepository;

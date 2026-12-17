@@ -17,22 +17,18 @@ export class InMemoryIdentityLookupRepository implements IdentityLookupRepositor
     this.#store = store;
   }
 
-  /** Answers every email lookup with `id`, to act out a row added or removed after the lookup. */
   answerEmailWith(id: UserId | null): void {
     this.#emailAnswer = { id };
   }
 
-  /** Answers every refresh-token lookup with `id`, to act out a row removed after the lookup. */
   answerRefreshTokenWith(id: UserId | null): void {
     this.#refreshTokenAnswer = { id };
   }
 
-  /** Answers every action-token lookup with `id`, to act out a row removed after the lookup. */
   answerActionTokenWith(id: UserId | null): void {
     this.#actionTokenAnswer = { id };
   }
 
-  /** Answers every external-login lookup with `id`, to act out a row removed after the lookup. */
   answerExternalLoginWith(id: UserId | null): void {
     this.#externalLoginAnswer = { id };
   }

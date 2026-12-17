@@ -11,7 +11,6 @@ export const EmailDeliveryErrors = {
   providerUnreachable: () =>
     new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "The email provider could not be reached."),
 
-  // The use case reads the TIMEOUT rule to tell a slow provider from one that is down.
   providerTimedOut: () =>
     new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "The email provider could not be reached.", {
       details: [{ field: "email", rule: ErrorRules.TIMEOUT }],

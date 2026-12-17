@@ -6,7 +6,6 @@ import type { ActionTokenRepository } from "../../../../src/modules/identity/app
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { sameBytes } from "./in-memory-refresh-token.repository.ts";
 
-// Hands out and stores copies, like a database, so a rolled-back transaction leaves rows as they were.
 function copyOf(token: ActionToken, changes: { usedAt?: Date } = {}): ActionToken {
   return ActionToken.restore({
     id: token.id,

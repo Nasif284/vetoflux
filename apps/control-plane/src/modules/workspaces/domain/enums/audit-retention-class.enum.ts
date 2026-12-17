@@ -1,4 +1,3 @@
-// The same list as the ck_workspaces__audit_retention_class CHECK.
 export const AuditRetentionClasses = Object.freeze({
   DAYS_30: "30d",
   YEARS_1: "1y",

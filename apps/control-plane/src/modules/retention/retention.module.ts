@@ -21,24 +21,21 @@ import {
   type PurgeExpiredRows,
 } from "./application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 import { RetentionPolicy } from "./domain/services/retention-policy.ts";
-import { PrismaRetentionRepository } from "./infrastructure/prisma/repositories/prisma-retention.repository.ts";
+import { PrismaRetentionRepository } from "./infrastructure/repositories/prisma-retention.repository.ts";
 import { PurgeExpiredRowsJob } from "./interface/jobs/purge-expired-rows.job.ts";
 
 export interface RetentionModuleOptions {
   config: EmailWorkerConfig;
 }
 
-// Hourly: each run is idempotent and cheap when nothing is due (docs/plan says nightly at most).
 const INTERVAL_MS = 60 * 60 * 1000;
 const BATCH_SIZE = 1_000;
-// The clean-up runs one statement at a time, so a small pool is enough.
 const MAX_CONNECTIONS = 2;
 
 const RETENTION_PRISMA = Symbol("RetentionPrismaClient");
 const CLOCK = Symbol("Clock");
 const RETENTION_REPOSITORY = Symbol("RetentionRepository");
 
-/** Deletes expired rows in the email worker as s4_system, with the worker's own config. */
 @Module({})
 export class RetentionModule
   implements OnApplicationBootstrap, BeforeApplicationShutdown, OnApplicationShutdown
@@ -97,13 +94,11 @@ export class RetentionModule
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    // Security: the same check as the email loop, on this module's own connection.
     await checkDatabaseRole(this.#prisma);
     this.#job.start();
     this.#logger.info("Clean-up job started");
   }
 
-  // Before Prisma disconnects: let a run in progress finish its current delete.
   async beforeApplicationShutdown(): Promise<void> {
     await this.#job.stop();
   }

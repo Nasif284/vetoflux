@@ -15,11 +15,9 @@ export interface LivenessResponse {
 
 export interface ReadinessResponse {
   status: ReadinessStatus;
-  /** Check name → status; names only, never error text, hosts or versions. */
   checks: Record<string, CheckStatus>;
 }
 
-// The OpenAPI descriptions of the shapes above; `implements` keeps each in step with its shape.
 @ApiSchema({ name: "LivenessResponse" })
 export class LivenessResponseDoc implements LivenessResponse {
   @ApiProperty({ type: String, enum: LIVENESS_STATUS_VALUES })
@@ -33,7 +31,6 @@ export class ReadinessResponseDoc implements ReadinessResponse {
 
   @ApiProperty({
     type: "object",
-    // A copy: the OpenAPI schema type wants a mutable array.
     additionalProperties: { type: "string", enum: [...CHECK_STATUS_VALUES] },
     description: "Check name → status.",
   })

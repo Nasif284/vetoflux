@@ -40,7 +40,6 @@ import { GoogleAuthController } from "./interface/http/controllers/google-auth.c
 const EXPORTED_AUTHENTICATE = Symbol("ExportedAuthenticate");
 const EXPORTED_AUTHENTICATOR_ADAPTER = Symbol("ExportedAuthenticatorAdapter");
 
-/** Another module that needs the exported use case and adapter through IdentityModule's exports. */
 @Module({
   imports: [IdentityModule],
   providers: [
@@ -74,13 +73,11 @@ const USE_CASES = [
 const CONTROLLERS = [AuthController, GoogleAuthController] as const;
 
 async function compile(...extra: NonNullable<ModuleMetadata["imports"]>): Promise<TestingModule> {
-  // Prisma connects lazily, so compiling the module needs no database.
   return Test.createTestingModule({
     imports: [ConfigModule.forRoot(aConfig().build()), PrismaModule, IdentityModule, ...extra],
   }).compile();
 }
 
-// Without the plain IdentityModule next to it, so a lookup cannot find the unmodified providers.
 async function compileOnly(
   ...imports: NonNullable<ModuleMetadata["imports"]>
 ): Promise<TestingModule> {

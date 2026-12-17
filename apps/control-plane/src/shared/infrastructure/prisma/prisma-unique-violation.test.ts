@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { Prisma } from "../../../generated/prisma/client.ts";
 import { isUniqueViolationOf } from "./prisma-unique-violation.ts";
 
-// The shape Prisma's pg adapter gives: P2002 from model queries, P2010 from $executeRaw.
 function prismaError(
   code: string,
   originalCode: string,

@@ -1,5 +1,4 @@
 export interface SignOutInput {
-  /** The refresh cookie's value; null when the request had no cookie. */
   refreshToken: string | null;
 }
 

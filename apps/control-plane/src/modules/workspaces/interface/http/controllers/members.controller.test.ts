@@ -64,7 +64,6 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
-// The envelope's `data`: what the route answered, without `statusCode` and `message`.
 function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
   const data: unknown = bodyOf(response)["data"];
   if (typeof data !== "object" || data === null) {
@@ -89,7 +88,6 @@ function workspaceUuid(n: number): string {
   return `0193a5e0-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
 
-// Membership ids sort by `n`.
 function membershipUuid(n: number): string {
   return `0193a5e1-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -107,7 +105,6 @@ async function setup() {
   const transaction = new InMemoryWorkspacesTransaction(store);
   const clock = new FixedClock(T0);
   const grants: { userId: string; workspaceId: string; action: string }[] = [];
-  // The fake reads this same array on every call, so grants added later still count.
   const authorizer = new FakeWorkspaceAuthorizer(["read", "manage_members"], grants);
 
   const logger = createLogger({
@@ -115,7 +112,6 @@ async function setup() {
     level: "trace",
     destination: {
       write(): void {
-        // Discard log lines: these tests check responses, not logs.
       },
     },
   });
@@ -157,7 +153,6 @@ async function setup() {
     store.workspaces.set(workspace.id.value, workspace);
   }
 
-  /** Seeds a membership and the user profile the member list joins to. */
   function addMember(m: { n: number; ws: number; userId: string; role: string }): void {
     const membership = Membership.restore({
       id: MembershipId.create(membershipUuid(m.n)),
@@ -181,7 +176,6 @@ async function setup() {
     grants.push({ userId: USER_ID, workspaceId: workspaceUuid(WS), action });
   }
 
-  /** Workspace 1 with the caller (membership 1) and another member (membership 2). */
   function seedWorkspace(callerRole: string, memberRole: string): void {
     addWorkspace(WS);
     addMember({ n: 1, ws: WS, userId: USER_ID, role: callerRole });

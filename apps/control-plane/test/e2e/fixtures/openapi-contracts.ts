@@ -3,7 +3,6 @@ import type { ErrorCode } from "@vetoflux/errors";
 export const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
 export type HttpMethod = (typeof HTTP_METHODS)[number];
 
-/** What a client may rely on for one route; the OpenAPI document must say exactly this. */
 export interface OperationContract {
   method: HttpMethod;
   path: string;
@@ -12,14 +11,11 @@ export interface OperationContract {
   query?: readonly string[];
   headers?: readonly string[];
   success: { status: number; schema?: string };
-  /** Non-error answers with their own body (the draining liveness probe). */
   otherResponses?: readonly { status: number; schema: string }[];
-  /** VF_INTERNAL is implied on every route. */
   errors: readonly ErrorCode[];
 }
 
 const SIGNED_IN: readonly ErrorCode[] = ["VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED"];
-// A malformed or unknown {ws} is 404 and a member without the action's role is 403.
 const IN_WORKSPACE: readonly ErrorCode[] = [...SIGNED_IN, "VF_NOT_FOUND", "VF_FORBIDDEN"];
 const PAGE_QUERY = ["page", "limit"] as const;
 

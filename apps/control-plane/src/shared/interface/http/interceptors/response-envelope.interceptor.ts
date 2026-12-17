@@ -11,14 +11,12 @@ import type { ApiResponse, PaginatedApiResponse } from "../responses/api-respons
 
 export const RESPONSE_ENVELOPE_KEY = "vetoflux:responseEnvelope";
 
-/** What @Endpoint records for the interceptor; raw routes record nothing. */
 export interface ResponseEnvelope {
   statusCode: number;
   message: string;
   list: boolean;
 }
 
-/** Wraps every @Endpoint result as `{ statusCode, message, data }` (lists add `meta`). */
 @Injectable()
 export class ResponseEnvelopeInterceptor implements NestInterceptor {
   readonly #reflector: Reflector;
@@ -45,7 +43,6 @@ function wrap(
 ): ApiResponse<unknown> | PaginatedApiResponse<unknown> {
   const { statusCode, message } = envelope;
   if (envelope.list) {
-    // Security: a list without its page position is a bug; fail rather than answer half of it.
     if (!isPage(result)) {
       throw new Error("A list route returned something other than { data, meta }");
     }

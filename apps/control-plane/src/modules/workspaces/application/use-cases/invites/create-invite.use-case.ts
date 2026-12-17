@@ -19,11 +19,8 @@ import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-ent
 import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
 
 export interface CreateInviteSettings {
-  /** For example `https://app.vetoflux.dev`, without a trailing slash. */
   dashboardOrigin: string;
-  /** For example `/invite` (spec Q7). */
   invitePath: string;
-  /** Invite emails a workspace may queue per hour (spec Q11). */
   inviteLimitPerHour: number;
 }
 
@@ -31,7 +28,6 @@ const RATE_LIMIT_WINDOW_MILLISECONDS = 60 * 60 * 1000;
 
 const STRING_FIELDS = ["id", "email", "expiresAt", "createdAt", "createdBy"] as const;
 
-// A key belongs to one user and one route, with the workspace for workspace routes (spec §3.9).
 function idempotencyScope(workspaceId: WorkspaceId): string {
   return `POST /workspaces/${workspaceId.value}/invites`;
 }
@@ -83,12 +79,10 @@ export class CreateInviteUseCase implements CreateInvite {
   }
 
   async execute(input: CreateInviteInput): Promise<CreateInviteResult> {
-    // Checked before any I/O. `InviteRole` refuses "owner": an invite never hands over a workspace.
     const email = EmailAddress.create(input.email);
     const role = InviteRole.create(input.role);
     const { workspaceId, userId } = input;
 
-    // Read before the transaction: identity opens its own transaction for the profile.
     const inviter = await this.#users.profileOf(userId);
     if (inviter === null) {
       throw WorkspacesErrors.accountGone();
@@ -97,7 +91,6 @@ export class CreateInviteUseCase implements CreateInvite {
     return this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
       const now = this.#clock.now();
 
-      // Claimed before any other write, so a concurrent request with the same key waits here.
       let claimedKeyId: string | null = null;
       if (input.idempotency !== undefined) {
         const claim = await repositories.idempotencyKeys.claim({
@@ -111,7 +104,6 @@ export class CreateInviteUseCase implements CreateInvite {
           throw WorkspacesErrors.idempotencyKeyReused();
         }
         if (claim.status === "replay") {
-          // Security: stored data is checked before it is returned, so a bad row fails closed.
           if (!isCreateInviteResult(claim.result)) {
             throw WorkspacesErrors.idempotencyResultUnreadable();
           }
@@ -125,7 +117,6 @@ export class CreateInviteUseCase implements CreateInvite {
         throw WorkspacesErrors.workspaceNotFound();
       }
 
-      // Security: invite spam cap counted from the outbox (Q11); a race may let one more through.
       const since = new Date(now.getTime() - RATE_LIMIT_WINDOW_MILLISECONDS);
       const queued = await repositories.inviteEmails.countQueuedSince(workspaceId, since);
       if (queued >= this.#settings.inviteLimitPerHour) {
@@ -136,7 +127,6 @@ export class CreateInviteUseCase implements CreateInvite {
         throw WorkspacesErrors.alreadyMember();
       }
 
-      // One open invite per email (Q10): an expired one is replaced, a live one is a conflict.
       const open = await repositories.invites.findOpenByEmail(workspaceId, email);
       if (open !== null) {
         if (!open.isExpiredAt(now)) {
@@ -145,7 +135,6 @@ export class CreateInviteUseCase implements CreateInvite {
         await repositories.invites.remove(open);
       }
 
-      // Security: only the hash is stored; the token goes only into the encrypted email payload.
       const token = this.#tokens.create();
       const invite = Invite.issue({
         id: InviteId.create(this.#ids.newId()),
@@ -166,7 +155,6 @@ export class CreateInviteUseCase implements CreateInvite {
         role: role.value,
         expiresAt: invite.expiresAt,
       });
-      // Security: the audit event carries ids and field names only, never the address or token.
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITED,
@@ -187,7 +175,6 @@ export class CreateInviteUseCase implements CreateInvite {
     });
   }
 
-  // Security: the token goes in the fragment, which never reaches server logs or Referer (Q7).
   #inviteUrl(token: string): string {
     const { dashboardOrigin, invitePath } = this.#settings;
     return `${dashboardOrigin}${invitePath}#token=${encodeURIComponent(token)}`;

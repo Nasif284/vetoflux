@@ -27,7 +27,6 @@ const OTHER_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-000000000
 const CALLER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 const IP = "203.0.113.7";
 
-// A UUIDv7-looking id; a bigger `n` sorts later.
 function uuidFor(prefix: string, n: number): string {
   return `${prefix}-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -77,7 +76,6 @@ function setup() {
     return { userId, membershipId };
   }
 
-  /** An invite created by `createdBy`; open unless `accepted`. */
   function addInviteBy(
     n: number,
     createdBy: UserId,
@@ -103,7 +101,6 @@ function setup() {
     return id;
   }
 
-  /** The caller is a member of the active workspace with this role. */
   function addCaller(role: string): MembershipId {
     addWorkspace();
     return addMember(99, role, { userId: CALLER_ID }).membershipId;
@@ -333,7 +330,6 @@ describe("ChangeMemberRole", () => {
     expect(change?.actorIp).toBe(IP);
     expect(change?.changedFields).toEqual(["role"]);
     expect(change?.occurredAt).toEqual(NOW);
-    // Security: the audit event carries no role value and no personal data.
     expect(change?.summary).not.toMatch(/admin|viewer|@/i);
     expect(transaction.repositories.workspaces.lockedIds).toEqual([WORKSPACE_ID.value]);
     expect(transaction.workspacesSeen).toHaveLength(1);
@@ -352,7 +348,6 @@ describe("ChangeMemberRole", () => {
     expect(storedRole(other.membershipId)).toBe("approver");
   });
 
-  // Review fix: a demoted admin's planted invite would otherwise bring them back as admin.
   it.each(["approver", "viewer"])(
     "cancels the member's open invites when the new role (%s) cannot manage members",
     async (newRole) => {

@@ -42,25 +42,20 @@ import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 export const AUTH_HTTP_OPTIONS = Symbol("AuthHttpOptions");
 
 export interface AuthHttpOptions {
-  // `DASHBOARD_ORIGIN`; refresh and logout accept only requests from exactly this origin.
   dashboardOrigin: string;
-  // For `expiresIn`, measured against the same clock that set the token's expiry.
   clock: Clock;
 }
 
-// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface AuthRequest extends CookieRequest {
   ip: string;
   headers: Record<string, string | string[] | undefined>;
 }
 
-// Refusals that mean the cookie can never work, so it is cleared; a 500 keeps it.
 const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set([
   ErrorCodes.UNAUTHENTICATED,
   ErrorCodes.REFRESH_REUSED,
 ]);
 
-// Every route is pre-token, but access is set per route so a new one stays authenticated.
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {

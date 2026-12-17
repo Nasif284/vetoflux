@@ -1,4 +1,3 @@
-// S4's OAuth and session values, added to packages/logger's redact paths (s4-foundation §4.10).
 const S4_SENSITIVE_KEYS = [
   "access_token",
   "refresh_token",
@@ -6,7 +5,6 @@ const S4_SENSITIVE_KEYS = [
   "code",
   "code_verifier",
   "password_hash",
-  // Security: the API's own bodies name the same values in camelCase.
   "accessToken",
   "refreshToken",
   "idToken",

@@ -1,4 +1,3 @@
-// The actions of the api.md "Roles" table; RolePermissions says which role may do each.
 export const WorkspaceActions = Object.freeze({
   READ: "read",
   DECIDE_APPROVALS: "decide_approvals",

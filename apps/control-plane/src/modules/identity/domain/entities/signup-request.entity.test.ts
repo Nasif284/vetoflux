@@ -157,7 +157,6 @@ describe("SignupRequest", () => {
   });
 
   it("SignupRequest.restore keeps every stored field", () => {
-    // A lifetime that issue() would never give: restore loads what is stored and does not recompute it.
     const request = SignupRequest.restore({
       id: REQUEST_ID,
       email: EmailAddress.create(EMAIL),

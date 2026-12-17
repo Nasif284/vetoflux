@@ -10,7 +10,6 @@ function readPackageFile(name: string): string {
   return readFileSync(resolve(packageDir, name), "utf8");
 }
 
-// Builds a catalog YAML text from raw entry blocks (each block is the text of one list item).
 function catalogOf(...items: string[]): string {
   return `codes:\n${items.join("\n")}\n`;
 }
@@ -23,7 +22,6 @@ function entry(code: string, extraLines: string[] = [], description = "A descrip
   return lines.join("\n");
 }
 
-// Parses text that must be rejected and returns the collected problems.
 function problemsOf(source: string): readonly string[] {
   try {
     parseCatalog(source);

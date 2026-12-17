@@ -40,7 +40,6 @@ function setup() {
   };
   const startSignUp = new StartSignUpUseCase({ transaction, tokens, ids, clock, settings });
 
-  /** The same use case, with every call on the collaborators written to `log`. */
   function loggedStartSignUp(log: string[]): StartSignUp {
     const loggedTransaction: IdentityTransaction = {
       asUser: () => Promise.reject(new Error("StartSignUp must not open a user transaction")),
@@ -143,13 +142,11 @@ describe("StartSignUp", () => {
         await startSignUp.execute({ email, ip: IP });
       }
       expect((await failureOf(email)).code).toBe("VF_RATE_LIMITED");
-      // A different letter case is the same email.
       expect((await failureOf(email.toUpperCase())).code).toBe("VF_RATE_LIMITED");
 
       expect(store.signupRequests.size).toBe(3);
       expect(store.signupEmails.length + store.existingAccountEmails.length).toBe(3);
 
-      // Just over an hour later the 3 requests no longer count.
       clock.advanceSeconds(3600 + 1);
       await startSignUp.execute({ email, ip: IP });
       expect(store.signupRequests.size).toBe(4);
@@ -209,7 +206,6 @@ describe("StartSignUp", () => {
     expect(stored?.requestedIp).toBe(IP);
     expect(stored?.createdAt.toISOString()).toBe(T0.toISOString());
     expect(stored?.usedAt).toBeNull();
-    // Security: the plain token must not appear in any stored field.
     const storedFields = [
       stored?.id,
       stored?.email.value,

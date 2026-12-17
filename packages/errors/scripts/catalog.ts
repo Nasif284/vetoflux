@@ -1,5 +1,3 @@
-// Reads and validates catalog.yaml, and renders it as TypeScript.
-// Used only at build time by scripts/generate.ts; nothing here ships in the runtime package.
 import { parse } from "yaml";
 
 export interface CatalogEntry {
@@ -10,7 +8,6 @@ export interface CatalogEntry {
   retryable: boolean | null;
 }
 
-/** Thrown when catalog.yaml is invalid. `problems` lists every problem found, not only the first. */
 export class CatalogError extends Error {
   readonly problems: readonly string[];
 
@@ -23,7 +20,6 @@ export class CatalogError extends Error {
 
 const CODE_PATTERN = /^VF_[A-Z0-9_]+$/;
 const ENTRY_FIELDS = new Set(["code", "description", "http_status", "jsonrpc_code", "retryable"]);
-// JSON-RPC reserves -32099..-32000 for implementation-defined server errors.
 const JSONRPC_MIN = -32099;
 const JSONRPC_MAX = -32000;
 
@@ -35,12 +31,10 @@ function isIntegerIn(value: unknown, min: number, max: number): value is number 
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 }
 
-/** Parses the YAML text and checks every rule. Throws one CatalogError listing all problems. */
 export function parseCatalog(source: string): CatalogEntry[] {
   let root: unknown;
   try {
-    // `uniqueKeys` (the default, set here on purpose) turns a repeated key into an error
-    // instead of letting the last value silently win.
+    // Set on purpose: a repeated key is an error, so the last value never silently wins.
     root = parse(source, { uniqueKeys: true });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -138,10 +132,8 @@ export function parseCatalog(source: string): CatalogEntry[] {
   return entries;
 }
 
-/** Returns the source of src/generated/codes.ts for the given (already validated) entries. */
 export function renderCodes(entries: readonly CatalogEntry[]): string {
-  // Every value goes through JSON.stringify, so text from the catalog (a description with a
-  // quote, for example) can never break out of its string and become code.
+  // Security: every value goes through JSON.stringify, so catalog text cannot become code.
   const lines = entries.map((entry) => {
     const fields = [
       `code: ${JSON.stringify(entry.code)}`,
@@ -152,7 +144,6 @@ export function renderCodes(entries: readonly CatalogEntry[]): string {
     ];
     return `  ${JSON.stringify(entry.code)}: Object.freeze({ ${fields.join(", ")} }),`;
   });
-  // CODE_PATTERN already limits codes to VF_[A-Z0-9_]+, so the name is a safe identifier.
   const names = entries.map(
     (entry) => `  ${entry.code.slice("VF_".length)}: ${JSON.stringify(entry.code)},`,
   );

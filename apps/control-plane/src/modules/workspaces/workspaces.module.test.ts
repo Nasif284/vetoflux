@@ -49,13 +49,11 @@ const EXPORTED_AUTHORIZE = Symbol("ExportedAuthorize");
 const EXPORTED_AUTHORIZER_ADAPTER = Symbol("ExportedAuthorizerAdapter");
 const USER = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const WORKSPACE = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8a01";
-// One object, so every import of it below is the same module to Nest.
 const WORKSPACES = WorkspacesModule.register({ identity: IdentityModule });
 
 @Module({})
 class OverrideConsumerModule {}
 
-/** A module that imports the given workspaces module and re-reads the adapter it exports. */
 function consumerOf(workspaces: DynamicModule): DynamicModule {
   return {
     module: OverrideConsumerModule,
@@ -70,7 +68,6 @@ function consumerOf(workspaces: DynamicModule): DynamicModule {
   };
 }
 
-/** Another module that needs the exported use case and adapter through WorkspacesModule's exports. */
 @Module({
   imports: [WORKSPACES],
   providers: [
@@ -111,7 +108,6 @@ const CONTROLLERS = [
   MeController,
 ] as const;
 
-// IdentityModule needs CONFIG and PRISMA_CLIENT; Prisma connects lazily, so no database.
 const SHARED_IMPORTS = [ConfigModule.forRoot(aConfig().build()), PrismaModule];
 
 async function compile(...extra: NonNullable<ModuleMetadata["imports"]>): Promise<TestingModule> {
@@ -120,7 +116,6 @@ async function compile(...extra: NonNullable<ModuleMetadata["imports"]>): Promis
   }).compile();
 }
 
-// Without WORKSPACES next to it, so a lookup cannot find the unmodified providers.
 async function compileOnly(
   ...imports: NonNullable<ModuleMetadata["imports"]>
 ): Promise<TestingModule> {
@@ -184,7 +179,6 @@ describe("WorkspacesModule", () => {
     expect(workspacesIndex.MembershipWorkspaceAuthorizer).toBe(MembershipWorkspaceAuthorizer);
   });
 
-  // An unknown action is refused before any query, so the real authorizer needs no database.
   it("the real module's authorizer denies an unknown action without a database", async () => {
     const moduleRef = await compile(ConsumerModule);
     const authorize = moduleRef.get<AuthorizeWorkspaceAction>(EXPORTED_AUTHORIZE, {
@@ -265,7 +259,6 @@ describe("WorkspacesModule", () => {
   });
 
   it("imports the identity module it is given, so the app builds identity once", async () => {
-    // As the app does in e2e tests: identity with a fake Google, imported by the app and by us.
     const identity = IdentityModule.withOverrides({ googleIdentity: new FakeGoogleIdentity() });
     const moduleRef = await compileOnly(identity, WorkspacesModule.register({ identity }));
     const identityModules = [...moduleRef.get(ModulesContainer).values()].filter(

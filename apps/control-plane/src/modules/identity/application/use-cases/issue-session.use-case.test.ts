@@ -71,7 +71,6 @@ describe("IssueSession", () => {
 
   it("propagates a refresh-token insert failure and signs no access token", async () => {
     const { store, accessTokens, run } = setup();
-    // The fake factory's first token hash is 32 bytes of 1, so this row collides with it.
     store.refreshTokens.set(
       "existing",
       RefreshToken.issue({

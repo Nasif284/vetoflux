@@ -1,15 +1,12 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
-// `GET /me`: the signed-in user and every active workspace they belong to (spec §3.7).
 export interface MeResponse {
   user: {
-    // `usr_` + 32 lowercase hex digits.
     id: string;
     email: string;
     displayName: string;
   };
   workspaces: {
-    // `ws_` + the dashed lowercase UUID.
     id: string;
     slug: string;
     name: string;
@@ -17,7 +14,6 @@ export interface MeResponse {
   }[];
 }
 
-// The OpenAPI description of the shape above; `implements` keeps the two in step.
 @ApiSchema({ name: "MeUser" })
 export class MeUserDoc {
   @ApiProperty({ type: String, pattern: "^usr_[0-9a-f]{32}$" })

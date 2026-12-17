@@ -14,7 +14,6 @@ const EMAIL_B = "bob@example.com";
 const EMAIL_C = "carol@example.com";
 const EMAIL_D = "dave@example.com";
 
-// A and B are seeded with an owner; the FRESH workspaces (by user A and B) have no members.
 const WORKSPACE_A = "0190a1b2-0000-7000-8000-0000000000aa";
 const WORKSPACE_B = "0190a1b2-0000-7000-8000-0000000000bb";
 const WORKSPACE_FRESH = "0190a1b2-0000-7000-8000-0000000000cc";
@@ -97,7 +96,6 @@ interface WorkspaceOptions {
   status?: string;
 }
 
-// The columns s4_app may insert. Also used by the admin client for seeding.
 function insertWorkspace(
   db: Queryable,
   id: string,
@@ -129,7 +127,6 @@ interface InviteOptions {
   expiresAt?: Date;
 }
 
-// Admin seeding: may set created_at, which s4_app may not.
 function insertInvite(
   db: Queryable,
   id: string,
@@ -147,7 +144,6 @@ function insertInvite(
             ${expiresAt}::timestamptz, ${USER_A}::uuid, COALESCE(${createdAt}::timestamptz, now()))`;
 }
 
-// What s4_app may insert: created_at is not in its column grant.
 function insertInviteAsApp(
   db: Queryable,
   id: string,
@@ -215,7 +211,6 @@ interface InviteContext {
   tokenHashHex: string;
 }
 
-/** Runs `work` in one transaction with the user and the invite token hash set, and no workspace. */
 function withInviteToken<T>(
   db: PrismaClient,
   context: InviteContext,
@@ -258,7 +253,6 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     await Promise.all(clients.map((client) => client.$disconnect()));
   });
 
-  // The admin login is a superuser, so seeding and clean-up bypass RLS.
   beforeEach(async () => {
     await admin.$executeRaw`TRUNCATE users, workspaces, outbox_events CASCADE`;
     await insertUser(admin, USER_A, EMAIL_A, "Alice");
@@ -618,7 +612,6 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     });
 
     it("accepts the matching membership and then lets the invite be marked accepted, without app.workspace_id", async () => {
-      // The membership insert comes first: the policy needs the invite to be still unaccepted.
       const marked = await withInviteToken(app, invitee, async (tx) => {
         await insertMembership(tx, rowId(77), WORKSPACE_A, USER_C, "viewer");
         return markInviteAccepted(tx, USER_C);

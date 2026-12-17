@@ -19,7 +19,6 @@ interface WorkspaceState {
   failModeWriteTools: FailMode;
   failModeReadTools: FailMode;
   auditRetentionClass: AuditRetentionClass;
-  // Money in millionths of a unit as a bigint, so no precision is lost; null means no daily cap.
   dailyBudgetMicros: bigint | null;
   restoreLlmReplies: boolean;
   configVersion: number;
@@ -38,10 +37,8 @@ export interface CreateWorkspaceInput {
   now: Date;
 }
 
-/** Every stored field, for loading a workspace back from storage. */
 export type RestoreWorkspaceInput = WorkspaceState;
 
-// Dates are mutable objects, so they are copied on the way in and out to keep the state private.
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
 function copyDate(date: Date | null): Date | null {
@@ -55,7 +52,6 @@ export class Workspace {
     this.#state = state;
   }
 
-  // Database defaults: write tools fail closed (blocked without a verdict), read tools fail open.
   static create(input: CreateWorkspaceInput): Workspace {
     return new Workspace({
       id: input.id,
@@ -76,7 +72,6 @@ export class Workspace {
     });
   }
 
-  // Loads a stored workspace as it is: rules apply when it was created or changed, not when read.
   static restore(input: RestoreWorkspaceInput): Workspace {
     return new Workspace({
       ...input,
@@ -145,7 +140,6 @@ export class Workspace {
     return this.#state.version;
   }
 
-  // Security: compared against "active" itself, so any other status is denied.
   isActive(): boolean {
     return this.#state.status === WorkspaceStatuses.ACTIVE;
   }

@@ -16,7 +16,6 @@ interface SignupRequestState {
   createdAt: Date;
 }
 
-/** Every stored field, for loading a request back from storage. */
 export type RestoreSignupRequestInput = SignupRequestState;
 
 export interface IssueSignupRequestInput {
@@ -40,7 +39,6 @@ export class SignupRequest {
     this.#state = state;
   }
 
-  // The lifetime is a constant here, so no caller can issue a longer-lived link.
   static issue(input: IssueSignupRequestInput): SignupRequest {
     return new SignupRequest({
       id: input.id,
@@ -55,7 +53,6 @@ export class SignupRequest {
     });
   }
 
-  // Loads a stored request as it is: the lifetime rule applies when it is issued.
   static restore(input: RestoreSignupRequestInput): SignupRequest {
     return new SignupRequest({
       ...input,
@@ -99,7 +96,6 @@ export class SignupRequest {
 
   consume(now: Date): void {
     if (!this.isUsableAt(now)) {
-      // Security: one message for every reason, so a caller cannot learn which rule failed.
       throw IdentityErrors.linkInvalid();
     }
     this.#state.usedAt = copyDate(now);

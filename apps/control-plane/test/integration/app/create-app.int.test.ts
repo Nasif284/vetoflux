@@ -83,7 +83,6 @@ describe("createApp", () => {
 
   it("starts within seconds when the database host drops packets", async () => {
     const startedAt = Date.now();
-    // 192.0.2.0/24 is TEST-NET-1: nothing answers, so a connect attempt only ends by timeout.
     const app = await start("postgresql://s4_app:x@192.0.2.1:5432/vf_control");
 
     expect(Date.now() - startedAt).toBeLessThan(10_000);

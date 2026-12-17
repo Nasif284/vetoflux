@@ -1,7 +1,6 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsString } from "class-validator";
 
-// All optional so a bad callback still redirects; Google adds the rest; only code and state read.
 export class GoogleCallbackRequest {
   @ApiPropertyOptional({ type: String })
   @IsOptional()

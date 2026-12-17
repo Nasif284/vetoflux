@@ -7,7 +7,6 @@ export interface ConnectionDrainHooks {
   onSend: <T>(request: unknown, reply: HeaderReply, payload: T) => Promise<T>;
 }
 
-/** After shutdown starts, send `Connection: close`, so keep-alive sockets do not stall closing. */
 export function createConnectionDrainHooks(): ConnectionDrainHooks {
   let closing = false;
   return {

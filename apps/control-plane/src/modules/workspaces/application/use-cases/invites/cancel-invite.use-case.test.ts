@@ -30,7 +30,6 @@ function setup() {
   const transaction = new InMemoryWorkspacesTransaction(store, clock);
   const cancelInvite = new CancelInviteUseCase({ transaction, clock });
 
-  /** By default the invite is open and expires in a day. */
   function addInvite(
     n: number,
     options: { workspaceId?: WorkspaceId; expiresAt?: Date; acceptedAt?: Date | null } = {},
@@ -145,7 +144,6 @@ describe("CancelInvite", () => {
     expect(change?.actorIp).toBe(IP);
     expect(change?.changedFields).toEqual([]);
     expect(change?.occurredAt).toEqual(NOW);
-    // Security: the audit event carries no personal data.
     const json = JSON.stringify(change);
     expect(json).not.toContain("invitee1@example.com");
     expect(json).not.toContain("@");

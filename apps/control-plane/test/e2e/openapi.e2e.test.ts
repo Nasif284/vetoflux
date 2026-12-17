@@ -50,7 +50,6 @@ function operationOf(document: OpenAPIObject, contract: OperationContract) {
   return operation;
 }
 
-// Read from Fastify, not from Nest's metadata, so the check does not trust the code it checks.
 function registeredRoutes(app: NestFastifyApplication): string[] {
   const tree = app.getHttpAdapter().getInstance().printRoutes({ commonPrefix: false });
   const parents: string[] = [];
@@ -63,7 +62,6 @@ function registeredRoutes(app: NestFastifyApplication): string[] {
     parents.length = groups["indent"].length / 4;
     parents.push(groups["path"]);
     const path = parents.join("");
-    // "*" is the CORS preflight catch-all; HEAD is added by Fastify for every GET.
     if (path === "*") {
       continue;
     }
@@ -87,7 +85,6 @@ function documentedRoutes(app: NestFastifyApplication): string[] {
     .sort();
 }
 
-// Header names ignore case in HTTP; path and query names do not.
 function nameAsCompared(name: string, place: string): string {
   return place === "header" ? name.toLowerCase() : name;
 }

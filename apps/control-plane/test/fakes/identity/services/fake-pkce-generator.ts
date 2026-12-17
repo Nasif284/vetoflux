@@ -3,7 +3,6 @@ import type {
   PkcePair,
 } from "../../../../src/modules/identity/application/ports/services/pkce-generator.port.ts";
 
-// Pair n is { verifier: "pkce-verifier-n", challenge: "pkce-challenge-n" }.
 export class FakePkceGenerator implements PkceGenerator {
   readonly issued: PkcePair[] = [];
 

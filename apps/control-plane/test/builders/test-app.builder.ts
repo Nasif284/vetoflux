@@ -10,7 +10,6 @@ import type { WorkspaceAuthorizer } from "../../src/shared/interface/http/guards
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
 import { aConfig } from "./config.builder.ts";
 
-/** Builds the real app through createApp; the defaults keep a test silent. */
 export class TestAppBuilder {
   #config: ControlPlaneConfig = aConfig().build();
   #overrides: AppOverrides = { logDestination: new CapturedLogDestination() };
@@ -30,13 +29,11 @@ export class TestAppBuilder {
     return this;
   }
 
-  /** Replaces the membership lookup, until the real workspace tables exist. */
   withMemberships(memberships: MembershipRepository): this {
     this.#overrides = { ...this.#overrides, memberships };
     return this;
   }
 
-  /** Replaces Google, the third-party edge of sign-in. */
   withGoogleIdentity(googleIdentity: GoogleIdentity): this {
     this.#overrides = { ...this.#overrides, googleIdentity };
     return this;
@@ -52,7 +49,6 @@ export class TestAppBuilder {
     return this;
   }
 
-  /** Adds test-only modules (fixture controllers) to the real app. */
   withModules(...extraModules: readonly (Type | DynamicModule)[]): this {
     this.#overrides = { ...this.#overrides, extraModules };
     return this;

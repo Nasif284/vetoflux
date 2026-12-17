@@ -35,7 +35,6 @@ interface RequestContext {
   now: Date;
 }
 
-// Security: one answer for every failed callback check, so none is revealed (spec §12 Q8).
 function stateInvalid(): DomainError {
   return IdentityErrors.googleStateInvalid();
 }
@@ -89,7 +88,6 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
       now: this.#clock.now(),
     };
 
-    // The Google subject is matched first: it never changes, while the email can.
     const linkedUserId = await this.#lookup.findUserIdByExternalLogin(
       ExternalLoginProviders.GOOGLE,
       profile.subject,
@@ -99,7 +97,6 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
       return { userId: linkedUserId, session, returnTo: opened.returnTo };
     }
 
-    // Security: an unverified Google email proves nothing, so it cannot create or claim an account.
     if (!profile.emailVerified) {
       throw IdentityErrors.googleEmailUnverified();
     }
@@ -124,14 +121,12 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     if (this.#clock.now().getTime() >= opened.expiresAt.getTime()) {
       throw stateInvalid();
     }
-    // Security: constant-time compare, so response timing does not leak the expected state.
     if (!this.#comparer.equal(input.state, opened.state)) {
       throw stateInvalid();
     }
     return opened;
   }
 
-  // Security: a Google sign-in proves the owner, so it clears a password lockout (spec §12 Q8).
   async #signInLinkedUser(userId: UserId, context: RequestContext): Promise<IssuedSession> {
     return this.#transaction.asUser(userId, async (repositories) => {
       const user = await repositories.users.findById(userId);
@@ -206,7 +201,6 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
   }
 }
 
-// Google's `name` is optional, so a bad one falls back to the email's local part (§12 Q8).
 function displayNameFor(name: string | null, email: EmailAddress): DisplayName {
   if (name !== null) {
     try {

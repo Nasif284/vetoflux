@@ -17,7 +17,6 @@ const ONE_RETRIED: DeliverQueuedEmailsResult = { sent: 0, retried: 1, failed: 0,
 
 type Step = () => Promise<DeliverQueuedEmailsResult>;
 
-// Plays the scripted steps in order; once the script runs out, nothing is due.
 class StubDeliverQueuedEmails {
   readonly calls: DeliverQueuedEmailsInput[] = [];
   readonly #script: Step[] = [];
@@ -32,7 +31,6 @@ class StubDeliverQueuedEmails {
     this.#script.push(() => Promise.reject(error));
   }
 
-  // The returned function settles the call that is waiting.
   pends(): (result: DeliverQueuedEmailsResult) => void {
     let settle: (result: DeliverQueuedEmailsResult) => void = () => undefined;
     const pending = new Promise<DeliverQueuedEmailsResult>((resolve) => {
@@ -194,12 +192,10 @@ describe("DeliverQueuedEmailsJob", () => {
       stub.rejects(new Error("two"));
       stub.rejects(new Error("three"));
       stub.rejects(new Error("four"));
-      // The fifth call succeeds with nothing due; the loop is back to the normal interval.
       job.start();
       await advance(0);
       expect(stub.calls).toHaveLength(1);
 
-      // Waits: 1000, 2000, then 4000 capped to 3500, then 3500 again.
       await advance(POLL_MS - 1);
       expect(stub.calls).toHaveLength(1);
       await advance(1);
@@ -252,7 +248,6 @@ describe("DeliverQueuedEmailsJob", () => {
     });
 
     it("ends the batch early when nothing is due and sleeps the poll interval", async () => {
-      // batchSize is 3, but the second call finds nothing.
       stub.returns(ONE_SENT, NOTHING);
       job.start();
       await advance(0);
@@ -280,7 +275,6 @@ describe("DeliverQueuedEmailsJob", () => {
       job.start();
       await advance(0);
 
-      // Three emails fill the batch; the fourth call is the next batch's first, at once.
       expect(stub.calls).toHaveLength(4);
     });
 
@@ -316,7 +310,6 @@ describe("DeliverQueuedEmailsJob", () => {
       expect(typeof infos[0]?.["failed"]).toBe("number");
     });
 
-    // Review fix: a link off DASHBOARD_ORIGIN means the worker's config differs from the API's.
     it("logs an error line when links were off the dashboard origin", async () => {
       stub.returns({ sent: 0, retried: 1, failed: 0, linkOffOrigin: 1 }, NOTHING);
       job.start();

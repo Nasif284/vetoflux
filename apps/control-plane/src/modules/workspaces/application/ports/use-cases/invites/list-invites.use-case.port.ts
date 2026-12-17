@@ -7,21 +7,16 @@ import type { WorkspaceId } from "../../../../domain/value-objects/workspace-id.
 
 export interface ListInvitesInput {
   workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
   userId: UserId;
-  /** Counts from 1; 1 when not given. */
   page?: number;
-  /** 1–100; 50 when not given. */
   limit?: number;
 }
 
-/** One open invite as listed. Never the token hash. */
 export interface ListedInvite {
   id: InviteId;
   email: EmailAddress;
   role: InviteRole;
   expiresAt: Date;
-  /** True at or after `expiresAt`, so an admin can see which invites to send again. */
   expired: boolean;
   createdAt: Date;
   createdBy: UserId;

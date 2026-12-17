@@ -4,7 +4,7 @@ import {
   type WorkspaceActionName,
 } from "../enums/workspace-action.enum.ts";
 
-// An array lookup, not `raw in someObject`, so names like "__proto__" are never accepted.
+// Security: an array lookup, not `raw in someObject`, so "__proto__" is never accepted.
 function isWorkspaceActionName(raw: string): raw is WorkspaceActionName {
   return (WORKSPACE_ACTION_VALUES as readonly string[]).includes(raw);
 }

@@ -14,10 +14,8 @@ export class ListMyWorkspacesUseCase implements ListMyWorkspaces {
   }
 
   async execute(input: ListMyWorkspacesInput): Promise<ListMyWorkspacesResult> {
-    // Checked before any I/O.
     const pagination = Pagination.create(input.page, input.limit);
 
-    // RLS already limits rows to this user.
     const { items, totalItems } = await this.#transaction.asUser(input.userId, (repositories) =>
       repositories.memberships.listForUser(input.userId, pagination),
     );

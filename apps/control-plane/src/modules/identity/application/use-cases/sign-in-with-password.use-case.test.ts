@@ -232,7 +232,6 @@ describe("SignInWithPassword", () => {
       expect(storedUser().lockedUntil).toBeNull();
     }
 
-    // The 5th call still answers "invalid credentials"; the lock shows from the next call on.
     await expect(run({ password: WRONG_PASSWORD })).rejects.toMatchObject({
       code: "VF_INVALID_CREDENTIALS",
     });
@@ -250,7 +249,6 @@ describe("SignInWithPassword", () => {
       code: "VF_INVALID_CREDENTIALS",
     });
 
-    // The error is thrown after the transaction commits; a rollback would lose this count.
     expect(storedUser().failedLoginCount).toBe(1);
     expect(storedUser().version).toBe(2);
     expect(passwords.verified).toHaveLength(1);

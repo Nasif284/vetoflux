@@ -27,7 +27,6 @@ interface IdempotencyKeyRow {
   expiresAt: Date;
 }
 
-/** Applies the retention rules to the cutoff it is given, like the database does. */
 export class InMemoryRetentionRepository implements RetentionRepository {
   readonly calls: RetentionCall[] = [];
   #signupRequests: SignupRequestRow[] = [];
@@ -127,7 +126,6 @@ export class InMemoryRetentionRepository implements RetentionRepository {
   }
 }
 
-// Removes at most `limit` rows that match, keeping the order of the rest.
 function take<T>(rows: T[], limit: number, matches: (row: T) => boolean): [number, T[]] {
   const kept: T[] = [];
   let removed = 0;

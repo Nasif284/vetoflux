@@ -6,7 +6,6 @@ import {
 } from "../../../domain/value-objects/plain-password.value-object.ts";
 import { IsString, MaxLength } from "class-validator";
 
-// Length caps stop oversized input before hashing; the token is 43 base64url characters.
 export class CompleteSignUpRequest {
   @ApiProperty({
     type: String,

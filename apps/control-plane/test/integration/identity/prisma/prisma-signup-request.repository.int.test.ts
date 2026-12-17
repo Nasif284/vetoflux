@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "v
 import { SignupRequest } from "../../../../src/modules/identity/domain/entities/signup-request.entity.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
-import { PrismaSignupRequestRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-signup-request.repository.ts";
+import { PrismaSignupRequestRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-signup-request.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import {
@@ -39,14 +39,12 @@ interface RequestOverrides {
   createdAt?: Date;
 }
 
-// Request number `n` gets its own id and hash, so tests only say what differs.
 function buildRequest(n: number, overrides: RequestOverrides = {}): SignupRequest {
   const createdAt = overrides.createdAt ?? new Date("2026-12-08T08:09:10.789Z");
   return SignupRequest.restore({
     id: requestId(n),
     email: EmailAddress.create(overrides.email ?? "Alice@Example.com"),
     tokenHash: hashOf(n),
-    // Inside the database limit: after created_at and at most 60 minutes later.
     expiresAt: overrides.expiresAt ?? new Date(createdAt.getTime() + 30 * MINUTE_MS),
     usedAt: overrides.usedAt === undefined ? null : overrides.usedAt,
     requestedIp: overrides.requestedIp === undefined ? "203.0.113.7" : overrides.requestedIp,
@@ -54,12 +52,10 @@ function buildRequest(n: number, overrides: RequestOverrides = {}): SignupReques
   });
 }
 
-// A request created now, for `add`: the database sets created_at itself.
 function buildFreshRequest(n: number, overrides: RequestOverrides = {}): SignupRequest {
   return buildRequest(n, { createdAt: new Date(), ...overrides });
 }
 
-// Inserts the row as the superuser, so these tests do not depend on `add`.
 function seedRequest(admin: PrismaClient, request: SignupRequest): Promise<number> {
   return seedRawRequest(admin, request.id, request.email.value, request.tokenHash.toBytes(), {
     expiresAt: request.expiresAt,
@@ -124,7 +120,6 @@ function requireRequest(request: SignupRequest | null): SignupRequest {
   return request;
 }
 
-// With `createdAtFromDatabase`, the database sets created_at, so it is only checked as recent.
 function expectSameRequest(
   actual: SignupRequest,
   expected: SignupRequest,
@@ -169,7 +164,6 @@ describe("PrismaSignupRequestRepository", () => {
       TRUNCATE email_outbox, signup_requests, refresh_tokens, user_action_tokens, user_external_logins, users CASCADE`;
   });
 
-  // A transaction that can see only the request with `visibleHash`, like `asSignupToken`.
   function withToken<T>(
     visibleHash: TokenHash,
     work: (repository: PrismaSignupRequestRepository, tx: TransactionClient) => Promise<T>,
@@ -295,7 +289,6 @@ describe("PrismaSignupRequestRepository", () => {
     try {
       await Promise.race([locked, first]);
 
-      // While the first holds the lock the second must wait, so a short lock_timeout fails it.
       const waiting = withToken(hashOf(1), async (repo, tx) => {
         await tx.$executeRaw`SET LOCAL lock_timeout = '500ms'`;
         return repo.findByHashForUpdate(hashOf(1));
@@ -337,7 +330,6 @@ describe("PrismaSignupRequestRepository", () => {
     neverAdded.consume(NOW);
 
     await rejectionOf(withToken(hashOf(2), (repo) => repo.save(neverAdded)));
-    // Row 1 exists but this transaction can only see hash 2.
     await rejectionOf(withToken(hashOf(2), (repo) => repo.save(hidden)));
 
     const stored = await readStored(admin);
@@ -370,7 +362,6 @@ describe("PrismaSignupRequestRepository", () => {
   });
 
   it("a stored row that breaks a domain rule throws a plain Error, not a DomainError", async () => {
-    // The hash is valid, so the row is found; the email is not an address, so mapping fails.
     await seedRawRequest(admin, requestId(1), "not an email", hashOf(5).toBytes(), {
       expiresAt: new Date(NOW.getTime() + 30 * MINUTE_MS),
       usedAt: null,

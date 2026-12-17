@@ -3,9 +3,7 @@ import type { WorkspaceId } from "../../../../domain/value-objects/workspace-id.
 
 export interface CancelInviteInput {
   workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
   userId: UserId;
-  /** The invite's UUID, without `inv_`, as taken from the path. */
   inviteId: string;
   ip: string | null;
 }

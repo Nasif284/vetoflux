@@ -1,4 +1,3 @@
-// The same list as the ck_workspaces__status CHECK.
 export const WorkspaceStatuses = Object.freeze({
   ACTIVE: "active",
   SUSPENDED: "suspended",

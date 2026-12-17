@@ -5,7 +5,6 @@ export interface IssueSessionInput {
   userId: UserId;
   ip: string | null;
   userAgent: string | null;
-  /** The caller's open transaction, so the new token row commits or rolls back with its work. */
   repositories: IdentityRepositories;
 }
 

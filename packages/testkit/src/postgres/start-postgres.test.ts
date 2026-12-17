@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DOCKER_UNAVAILABLE_MESSAGE, startPostgres } from "./start-postgres.ts";
 
-// Docker is replaced here, so this file never needs a daemon. Only `start` matters; the builder
-// methods just return the container, like the real ones.
 const mocks = vi.hoisted(() => ({ start: vi.fn<() => Promise<never>>() }));
 
 vi.mock("@testcontainers/postgresql", () => {

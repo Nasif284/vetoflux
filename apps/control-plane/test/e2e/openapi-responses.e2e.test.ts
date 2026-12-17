@@ -26,7 +26,6 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-// The committed file, not a fresh build: it is what the dashboard generates its types from.
 function committedDocument(): OpenAPIObject {
   const parsed: unknown = JSON.parse(
     readFileSync(new URL("../../openapi.json", import.meta.url), "utf8"),
@@ -34,7 +33,6 @@ function committedDocument(): OpenAPIObject {
   if (typeof parsed !== "object" || parsed === null || !("paths" in parsed)) {
     throw new Error("openapi.json is not an OpenAPI document");
   }
-  // Checked just above as far as these tests rely on it.
   return parsed as OpenAPIObject;
 }
 

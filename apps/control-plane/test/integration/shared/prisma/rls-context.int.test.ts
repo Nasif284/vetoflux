@@ -31,7 +31,6 @@ function firstValue(rows: SettingRow[]): string | null {
   return row.v;
 }
 
-// Unset after a transaction-local set is "" on a reused connection, NULL on a fresh one.
 function expectUnset(value: string | null): void {
   expect(value === null || value === "").toBe(true);
 }

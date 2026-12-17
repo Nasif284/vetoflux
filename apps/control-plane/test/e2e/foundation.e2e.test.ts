@@ -71,7 +71,6 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-/** Checks the api.md error shape and returns the body. */
 function expectApiError(
   response: InjectResponse,
   expected: { status: number; code: string; withDetails?: boolean },
@@ -90,7 +89,6 @@ function expectApiError(
   return body;
 }
 
-// Reads the controllers' route metadata the way Nest declares it, so the list needs no server.
 function listPublicRoutes(app: NestFastifyApplication): string[] {
   const reflector = new Reflector();
   const scanner = new MetadataScanner();
@@ -404,7 +402,6 @@ describe("foundation e2e", () => {
       const app = await start(
         aTestApp()
           .withConfig(aConfig().with({ DATABASE_URL: appUrl }).build())
-          // Knows the fixture action so the app starts; the authenticator stays deny-all.
           .withAuthorizer(grants())
           .withModules(FixturesModule),
       );
@@ -434,7 +431,6 @@ describe("foundation e2e", () => {
     });
 
     it("a workspace route without @RequireWorkspaceAction returns 403", async () => {
-      // createApp would refuse such a route, so wire AppModule directly to prove the guard denies.
       const logger = createLogger({
         service: "control-plane",
         level: "error",
@@ -563,7 +559,6 @@ describe("foundation e2e", () => {
     it("the public routes are exactly health plus the spec's sign-in routes", async () => {
       const app = await start(builder());
 
-      // Security: a new @Public route fails here until it is added on purpose (s4-sign-in §3.6).
       expect(listPublicRoutes(app)).toEqual([
         "GET /auth/google/callback",
         "GET /auth/google/start",

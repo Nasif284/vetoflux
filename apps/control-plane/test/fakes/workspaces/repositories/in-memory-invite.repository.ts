@@ -24,7 +24,6 @@ export class InMemoryInviteRepository implements InviteRepository {
     this.#failure = error;
   }
 
-  // Refuses a second open invite for one email, like the partial unique index.
   add(invite: Invite): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -53,7 +52,6 @@ export class InMemoryInviteRepository implements InviteRepository {
     );
   }
 
-  // Returns a copy like a database row, so a rollback undoes the accept.
   findByHashForUpdate(tokenHash: TokenHash): Promise<Invite | null> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -71,7 +69,6 @@ export class InMemoryInviteRepository implements InviteRepository {
     return Promise.resolve(null);
   }
 
-  // Stores a fresh entry, because the store's rollback copies maps, not entries.
   save(invite: Invite): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -83,7 +80,6 @@ export class InMemoryInviteRepository implements InviteRepository {
     return Promise.resolve();
   }
 
-  // Lower-case UUIDv7 strings sort in the same order as the uuid column.
   listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<InvitesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

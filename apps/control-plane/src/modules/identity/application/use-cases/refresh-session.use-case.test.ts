@@ -48,7 +48,6 @@ function setup(
     clock,
   });
 
-  /** Refresh loads the user, so the session's owner must exist in the store. */
   function seedUser(): User {
     const user = User.registerWithPassword({
       id: USER_ID,
@@ -63,7 +62,6 @@ function setup(
   }
   seedUser();
 
-  /** Signs in for real, so the starting token is one the fakes know. */
   function startSession(): Promise<IssuedSession> {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
@@ -169,7 +167,6 @@ describe("RefreshSession", () => {
       code: "VF_UNAUTHENTICATED",
     });
 
-    // The work did run, as the user the lookup named, and found no row.
     expect(transaction.usersSeen.map((id) => id.value)).toEqual([USER_ID.value]);
     expect(accessTokens.signed).toHaveLength(0);
     expect(store.refreshTokens.size).toBe(0);
@@ -205,7 +202,6 @@ describe("RefreshSession", () => {
       code: "VF_REFRESH_REUSED",
     });
 
-    // The failure is thrown after the transaction, so the revoke was not rolled back.
     expect(tokensOfFamily(first.familyId).map((t) => t.revokedAt?.toISOString())).toEqual([
       reuseTime,
       reuseTime,
@@ -221,7 +217,6 @@ describe("RefreshSession", () => {
     });
     const signedBefore = accessTokens.signed.length;
 
-    // The thief's replay revoked the family, so the honest holder of the newest token is out too.
     await expect(refresh(second.session.refreshToken.value)).rejects.toMatchObject({
       code: "VF_REFRESH_REUSED",
     });
@@ -253,7 +248,6 @@ describe("RefreshSession", () => {
     const second = await refresh(first.refreshToken.value);
     clock.advanceSeconds(13 * 86_400);
     const third = await refresh(second.session.refreshToken.value);
-    // Day 26. Day 30 is the cap of the family.
     clock.advanceSeconds(4 * 86_400);
     const signedBefore = accessTokens.signed.length;
 
@@ -273,7 +267,6 @@ describe("RefreshSession", () => {
     );
     const signedBefore = accessTokens.signed.length;
 
-    // A revoked token is treated like a reused one.
     await expect(refresh(first.refreshToken.value)).rejects.toMatchObject({
       code: "VF_REFRESH_REUSED",
     });
@@ -286,7 +279,6 @@ describe("RefreshSession", () => {
     const first = await startSession();
     clock.advanceSeconds(86_400);
     await refresh(first.refreshToken.value);
-    // Day 15: the first token has expired as well as being rotated. Reuse is checked first.
     clock.advanceSeconds(14 * 86_400);
 
     await expect(refresh(first.refreshToken.value)).rejects.toMatchObject({
@@ -314,7 +306,6 @@ describe("RefreshSession", () => {
     const untouched = tokensOfFamily(other.familyId);
     expect(untouched).toHaveLength(1);
     expect(untouched[0]?.revokedAt).toBeNull();
-    // The other device can still refresh.
     const result = await refresh(other.refreshToken.value);
     expect(result.session.familyId).toBe(other.familyId);
   });
@@ -369,7 +360,6 @@ describe("RefreshSession", () => {
     const second = await refresh(first.refreshToken.value);
     clock.advanceSeconds(13 * 86_400);
 
-    // Day 26: 14 days later would be day 40, but the family ends on day 30.
     const third = await refresh(second.session.refreshToken.value);
 
     const cap = daysAfter(T0, 30).toISOString();

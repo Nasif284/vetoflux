@@ -3,7 +3,6 @@ import type { UserId } from "../../../../shared/domain/value-objects/user-id.val
 import { IdentityErrors } from "../errors/identity.errors.ts";
 
 export const REFRESH_TOKEN_LIFETIME_DAYS = 14;
-// Security: absolute cap per sign-in so refreshing cannot keep a session forever (§12 Q7).
 export const REFRESH_FAMILY_LIFETIME_DAYS = 30;
 export const USER_AGENT_MAX_LENGTH = 500;
 
@@ -23,7 +22,6 @@ interface RefreshTokenState {
   createdAt: Date;
 }
 
-/** Every stored field, for loading a token back from storage. */
 export type RestoreRefreshTokenInput = RefreshTokenState;
 
 export interface IssueRefreshTokenInput {
@@ -47,7 +45,6 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * MILLISECONDS_PER_DAY);
 }
 
-// Cut by code points, so an emoji at the boundary is kept whole or dropped, never split.
 function cutUserAgent(userAgent: string | null): string | null {
   if (userAgent === null) {
     return null;
@@ -90,7 +87,6 @@ export class RefreshToken {
     });
   }
 
-  // Loads a stored token as it is: the expiry and user-agent rules apply when it is issued.
   static restore(input: RestoreRefreshTokenInput): RefreshToken {
     return new RefreshToken({
       ...input,
@@ -145,7 +141,6 @@ export class RefreshToken {
     return copyDate(this.#state.createdAt);
   }
 
-  // Security: a token rotates at most once; a second rotation means reuse detection was skipped.
   markReplacedBy(id: string): void {
     if (this.#state.replacedById !== null || this.#state.revokedAt !== null) {
       throw IdentityErrors.refreshTokenAlreadyReplaced();

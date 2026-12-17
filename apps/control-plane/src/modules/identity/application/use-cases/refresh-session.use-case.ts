@@ -68,7 +68,7 @@ export class RefreshSessionUseCase implements RefreshSession {
       throw refusal(ErrorCodes.UNAUTHENTICATED);
     }
 
-    // Returned, not thrown: the family revoke on reuse must commit (docs/specs/s4-sign-in.md §4).
+    // Security: returned, not thrown, so the family revoke commits. See docs/specs/s4-sign-in.md §4
     const outcome = await this.#transaction.asUser(userId, (repositories) =>
       this.#rotate(userId, hash, input, repositories),
     );
@@ -85,7 +85,6 @@ export class RefreshSessionUseCase implements RefreshSession {
     repositories: IdentityRepositories,
   ): Promise<Outcome> {
     const now = this.#clock.now();
-    // Security: the lock makes a second refresh with this token wait, then count as reuse.
     const current = await repositories.refreshTokens.findByHashForUpdate(hash);
     if (current === null) {
       return UNAUTHENTICATED;
@@ -93,14 +92,12 @@ export class RefreshSessionUseCase implements RefreshSession {
 
     const decision = RefreshTokenRotation.decide(current, now);
     if (decision === "reused") {
-      // Security: a replayed token means it may be stolen, so every session of this sign-in ends.
       await repositories.refreshTokens.revokeFamily(current.familyId, now);
       return { kind: "refused", code: ErrorCodes.REFRESH_REUSED };
     }
     if (decision === "expired") {
       return UNAUTHENTICATED;
     }
-    // Loaded for the response body; a user deleted since sign-in gets no new session.
     const user = await repositories.users.findById(userId);
     if (user === null) {
       return UNAUTHENTICATED;

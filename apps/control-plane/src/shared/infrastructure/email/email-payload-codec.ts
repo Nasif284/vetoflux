@@ -10,7 +10,6 @@ export interface EmailPayloadBinding {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-// Security: associated data binds the ciphertext to its row and template.
 function associatedDataOf(binding: EmailPayloadBinding): Uint8Array {
   return encoder.encode(`${binding.rowId}|${binding.template}`);
 }
@@ -22,7 +21,6 @@ function isStringRecord(value: unknown): value is Record<string, string> {
   return Object.values(value).every((entry) => typeof entry === "string");
 }
 
-// Stored as the 12-byte nonce, then the ciphertext with its tag; throws unless the key is 32 bytes.
 export function sealEmailPayload(
   key: Uint8Array,
   binding: EmailPayloadBinding,
@@ -36,7 +34,6 @@ export function sealEmailPayload(
   return payloadEnc;
 }
 
-// Null on any failure and never throws, so the worker handles every unreadable row the same way.
 export function openEmailPayload(
   key: Uint8Array,
   binding: EmailPayloadBinding,
@@ -54,7 +51,6 @@ export function openEmailPayload(
   try {
     parsed = JSON.parse(decoder.decode(plaintext));
   } catch {
-    // Not JSON or not UTF-8: an unreadable row, reported as null like a failed decryption.
     return null;
   }
   return isStringRecord(parsed) ? parsed : null;

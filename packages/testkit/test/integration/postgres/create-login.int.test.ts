@@ -4,7 +4,6 @@ import { createLogin } from "../../../src/postgres/create-login.ts";
 import { startPostgres } from "../../../src/postgres/start-postgres.ts";
 import type { StartedPostgres } from "../../../src/postgres/start-postgres.ts";
 
-/** Runs one query on a fresh connection and always closes it. */
 async function query(connectionString: string, sql: string): Promise<Record<string, unknown>[]> {
   const client = new pg.Client({ connectionString });
   await client.connect();
@@ -16,7 +15,6 @@ async function query(connectionString: string, sql: string): Promise<Record<stri
   }
 }
 
-/** Narrows a query cell to a string, so a wrong type fails the test instead of passing silently. */
 function textOf(value: unknown): string {
   if (typeof value !== "string") {
     throw new Error("expected a string value");
@@ -28,7 +26,6 @@ function errorCodeOf(error: unknown): unknown {
   return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
 }
 
-/** The same URL pointed at another database on the same server. */
 function withDatabase(connectionString: string, database: string): string {
   const url = new URL(connectionString);
   url.pathname = `/${database}`;
@@ -39,7 +36,6 @@ function passwordOf(connectionString: string): string {
   return decodeURIComponent(new URL(connectionString).password);
 }
 
-/** The error, its String() form, its message and every `cause`, as one text to search. */
 function textOfError(error: unknown): string {
   const parts: string[] = [];
   let current: unknown = error;
@@ -53,7 +49,6 @@ function textOfError(error: unknown): string {
   return parts.join("\n");
 }
 
-/** Resolves to the error a promise rejects with; fails the test if it resolves. */
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
   try {
     await promise;
@@ -158,7 +153,6 @@ describe("createLogin", () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(textOfError(error)).toContain("s4_app");
-    // The original URL still connects, so the existing login was not reset.
     const rows = await query(postgres.urlFor("s4_app"), "SELECT current_user");
     expect(rows).toEqual([{ current_user: "s4_app" }]);
   });
@@ -178,8 +172,6 @@ describe("createLogin", () => {
   });
 
   it("refuses an adminUrl with a query string, which could override the login's user", async () => {
-    // pg reads ?user= and ?password= over the URL's own credentials, so a returned "app" URL
-    // that kept them would connect as the superuser.
     const error = await rejectionOf(
       createLogin(`${postgres.adminUrl}?user=postgres`, {
         database: "vf_control",

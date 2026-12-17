@@ -4,15 +4,11 @@ import { copyErrorDetails, type ErrorDetail } from "./error-detail.ts";
 export interface VetofluxErrorOptions {
   requestId: string;
   ruleId?: string | null;
-  /** Overrides the catalog default for this code. */
   retryable?: boolean;
-  /** The underlying error. Kept for logs only; never sent to clients. */
   cause?: unknown;
-  /** Which inputs failed which rules (validation errors). */
   details?: readonly ErrorDetail[];
 }
 
-/** The error shape every Vetoflux API returns (docs/plan/api.md "Error format"). */
 export interface VetofluxErrorJSON {
   code: ErrorCode;
   message: string;
@@ -35,16 +31,11 @@ export class VetofluxError extends Error {
     this.code = code;
     this.ruleId = options.ruleId ?? null;
     this.requestId = options.requestId;
-    // When the catalog does not say a code is retryable, tell clients it is not.
-    // Saying "retry" by mistake makes agents hammer a call that will keep failing.
     this.retryable = options.retryable ?? ERROR_CODES[code].retryable ?? false;
     this.details = copyErrorDetails(options.details);
   }
 
-  /**
-   * The public shape, used by JSON.stringify. It lists fields one by one so that
-   * the cause and the stack, which can hold secrets or internals, never leave the process.
-   */
+  /** Security: fields listed one by one, so the cause and stack never leave the process. */
   toJSON(): VetofluxErrorJSON {
     const json: VetofluxErrorJSON = {
       code: this.code,
@@ -61,6 +52,5 @@ export class VetofluxError extends Error {
 }
 
 export function isVetofluxError(value: unknown): value is VetofluxError {
-  // instanceof, not a shape check: a plain object with a `code` field is not trusted as one.
   return value instanceof VetofluxError;
 }

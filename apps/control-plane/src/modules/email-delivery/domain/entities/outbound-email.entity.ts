@@ -25,7 +25,6 @@ interface OutboundEmailState {
   sentAt: Date | null;
 }
 
-/** Every stored field, for loading a row back from storage. */
 export type RestoreOutboundEmailInput = OutboundEmailState;
 
 function copyDate(date: Date): Date;
@@ -108,7 +107,6 @@ export class OutboundEmail {
 
   recordPermanentFailure(category: PermanentFailureCategory): void {
     this.#assertQueued();
-    // Only a provider rejection followed a real send, so only it counts as an attempt.
     if (category === PermanentFailureCategories.PROVIDER_REJECTED) {
       this.#state.attempts += 1;
     }

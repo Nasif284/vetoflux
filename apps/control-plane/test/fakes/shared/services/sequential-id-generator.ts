@@ -1,4 +1,3 @@
-// UUIDv7-shaped ids that count up: 0193a5e0-0000-7000-8000-000000000001, …02, …
 export class SequentialIdGenerator {
   readonly issued: string[] = [];
 

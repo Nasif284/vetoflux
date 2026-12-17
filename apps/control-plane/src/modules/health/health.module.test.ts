@@ -14,7 +14,6 @@ import { HealthController } from "./interface/http/controllers/health.controller
 
 const CONSUMER = Symbol("Consumer");
 
-/** Another module that needs CheckReadiness through HealthModule's exports. */
 @Module({
   imports: [HealthModule],
   providers: [
@@ -44,7 +43,6 @@ describe("HealthModule", () => {
       READINESS_TIMEOUT_MS: "1000",
     });
 
-    // Prisma connects lazily, so compiling the module needs no database.
     const moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot(config), PrismaModule, HealthModule],
     }).compile();

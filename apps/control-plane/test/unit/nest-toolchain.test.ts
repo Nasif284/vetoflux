@@ -17,7 +17,6 @@ class GreetingController {
   }
 }
 
-// Guards the build settings in docs/specs/s4-foundation.md §4.15: legacy decorators, no metadata.
 describe("Nest toolchain", () => {
   it("injects a dependency through an explicit @Inject token without decorator metadata", async () => {
     const moduleRef = await Test.createTestingModule({

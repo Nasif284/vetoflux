@@ -8,7 +8,7 @@ import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-
 import { PasswordHash } from "../../../../src/modules/identity/domain/value-objects/password-hash.value-object.ts";
 import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
-import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
+import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/repositories/prisma/prisma-identity-transaction.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { newUuidV7 } from "../../../../src/shared/infrastructure/system/uuidv7.ts";
@@ -18,7 +18,6 @@ const USER_B = "0190a1b2-0000-7000-8000-00000000000b";
 const EMAIL_A = "alice@example.com";
 const EMAIL_B = "bob@example.com";
 const HASH = "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHQ$aGFzaC1hLWhhc2gtYQ";
-// Real time: the database sets created_at itself and its CHECKs compare it with this clock.
 const NOW = new Date();
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
 const TOKEN_ID = "0190a1b2-0000-7000-8000-000000004001";

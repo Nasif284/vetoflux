@@ -20,7 +20,6 @@ const VALID_ENV: Readonly<Record<string, string>> = {
   READINESS_TIMEOUT_MS: "500",
 };
 
-/** Builds a valid ControlPlaneConfig; each test overrides only what it cares about. */
 export class ConfigBuilder {
   readonly #overrides: EnvOverrides;
 
@@ -28,7 +27,6 @@ export class ConfigBuilder {
     this.#overrides = overrides;
   }
 
-  /** Returns a new builder with the given environment variables set. */
   with(overrides: EnvOverrides): ConfigBuilder {
     return new ConfigBuilder({ ...this.#overrides, ...overrides });
   }

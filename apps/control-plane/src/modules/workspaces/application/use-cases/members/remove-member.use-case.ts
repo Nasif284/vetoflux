@@ -15,7 +15,6 @@ function notFound(): DomainError {
   return WorkspacesErrors.memberNotFound();
 }
 
-// A malformed path id is reported as not found, like any other unknown id (spec §8).
 function checkedMembershipId(raw: string): MembershipId {
   try {
     return MembershipId.create(raw);
@@ -24,7 +23,6 @@ function checkedMembershipId(raw: string): MembershipId {
   }
 }
 
-// Access ends on the next request: roles are read per request, never cached in the token.
 export class RemoveMemberUseCase implements RemoveMember {
   readonly #transaction: WorkspacesTransaction;
   readonly #clock: Clock;
@@ -36,7 +34,6 @@ export class RemoveMemberUseCase implements RemoveMember {
   }
 
   async execute(input: RemoveMemberInput): Promise<void> {
-    // Checked before any I/O.
     const membershipId = checkedMembershipId(input.membershipId);
     const { workspaceId, userId } = input;
 
@@ -46,7 +43,6 @@ export class RemoveMemberUseCase implements RemoveMember {
       if (workspace === null) {
         throw notFound();
       }
-      // Read again under the lock; the guard's check may be stale.
       const actorRole = await repositories.memberships.findRole(workspaceId.value, userId);
       if (actorRole === null) {
         throw WorkspacesErrors.notAMember();
@@ -66,7 +62,6 @@ export class RemoveMemberUseCase implements RemoveMember {
 
       await repositories.memberships.remove(target);
       const now = this.#clock.now();
-      // Security: the event goes to the audit ledger, so it carries ids only, never the role.
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.MEMBERSHIP_REMOVED,
@@ -79,7 +74,6 @@ export class RemoveMemberUseCase implements RemoveMember {
         occurredAt: now,
       });
 
-      // Security: the removed member's open invites are cancelled here, so they cannot come back.
       const cancelled = await repositories.invites.removeOpenCreatedBy(workspaceId, target.userId);
       for (const inviteId of cancelled) {
         await repositories.configChanges.record({

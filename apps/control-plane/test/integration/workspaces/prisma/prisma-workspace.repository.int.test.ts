@@ -5,7 +5,7 @@ import { TimeZone } from "../../../../src/modules/workspaces/domain/value-object
 import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../../src/modules/workspaces/domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../../src/modules/workspaces/domain/value-objects/workspace-slug.value-object.ts";
-import { PrismaWorkspaceRepository } from "../../../../src/modules/workspaces/infrastructure/prisma/repositories/prisma-workspace.repository.ts";
+import { PrismaWorkspaceRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-workspace.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -159,7 +159,6 @@ describe("PrismaWorkspaceRepository", () => {
   });
 
   it("add with a slug another workspace already has rejects with VF_CONFLICT and no cause", async () => {
-    // Workspace B is hidden from user A by row-level security; only the unique index sees it.
     const duplicate = buildWorkspace(WORKSPACE_NEW, "workspace-b", USER_A, new Date());
 
     const error = await rejectionOf(inWorkspace(WORKSPACE_NEW, USER_A, (r) => r.add(duplicate)));
@@ -253,11 +252,9 @@ describe("PrismaWorkspaceRepository", () => {
     }
   });
 
-  // The count must not use RLS, which hides left workspaces and let users pass the cap (Q11).
   it("countCreatedBy counts every workspace this user created, even one they have left, and not another user's", async () => {
     await seedWorkspace(admin, WORKSPACE_A2, "workspace-a-two", USER_A);
     await seedMembership(admin, rowId(3), WORKSPACE_A2, USER_A, "owner");
-    // Created by A, but A no longer has an owner membership in it.
     await seedWorkspace(admin, WORKSPACE_A_ORPHAN, "workspace-a-orphan", USER_A);
     await seedMembership(admin, rowId(4), WORKSPACE_A_ORPHAN, USER_B, "owner");
 
@@ -280,7 +277,6 @@ describe("PrismaWorkspaceRepository", () => {
     ).rejects.toThrow();
   });
 
-  // Review fix: without a lock, parallel creates by one user each counted before any committed.
   it("countCreatedBy blocks a second count for the same user until the first transaction ends", async () => {
     const events: string[] = [];
     let release: () => void = () => undefined;

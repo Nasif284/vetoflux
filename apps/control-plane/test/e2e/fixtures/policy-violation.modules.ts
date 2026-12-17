@@ -30,15 +30,12 @@ class PublicWorkspaceController {
   }
 }
 
-/** A `{ws}` route with no @RequireWorkspaceAction. */
 @Module({ controllers: [WorkspaceRouteWithoutActionController] })
 export class WorkspaceRouteWithoutActionModule {}
 
-/** A `{ws}` route whose action the authorizer does not know. */
 @Module({ controllers: [UnknownActionController] })
 export class UnknownActionModule {}
 
-/** A route that is both @Public and workspace-scoped. */
 @Module({ controllers: [PublicWorkspaceController] })
 export class PublicWorkspaceModule {}
 
@@ -56,11 +53,9 @@ class UnvalidatedInputController {
   }
 }
 
-/** Reads the body and the query with plain @Body()/@Query(), so nothing validates them. */
 @Module({ controllers: [UnvalidatedInputController] })
 export class UnvalidatedInputModule {}
 
-/** A provider whose factory throws during startup; the message holds a token-like value. */
 @Module({
   providers: [
     {

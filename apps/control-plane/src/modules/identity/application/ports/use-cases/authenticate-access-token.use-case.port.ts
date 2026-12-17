@@ -1,7 +1,6 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
 export interface AuthenticateAccessTokenInput {
-  /** The bearer token from the Authorization header. */
   token: string;
 }
 

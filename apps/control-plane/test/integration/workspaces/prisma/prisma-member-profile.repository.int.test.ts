@@ -2,7 +2,7 @@ import { Pagination } from "../../../../src/modules/workspaces/domain/value-obje
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { MemberProfilesPage } from "../../../../src/modules/workspaces/application/ports/repositories/member-profile.repository.port.ts";
 import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
-import { PrismaMemberProfileRepository } from "../../../../src/modules/workspaces/infrastructure/prisma/repositories/prisma-member-profile.repository.ts";
+import { PrismaMemberProfileRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-member-profile.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -157,7 +157,6 @@ describe("PrismaMemberProfileRepository", () => {
     });
 
     it("returns nothing for workspace B under workspace A's context", async () => {
-      // Security: the count is scoped like the rows, so it never reveals workspace B's size.
       expect(await listOf(memberOfA, WORKSPACE_B, 1, 50)).toEqual({ items: [], totalItems: 0 });
     });
 

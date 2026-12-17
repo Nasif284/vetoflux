@@ -3,9 +3,7 @@ import type { WorkspaceId } from "../../../../domain/value-objects/workspace-id.
 
 export interface RemoveMemberInput {
   workspaceId: WorkspaceId;
-  /** The caller, already checked by the guard for the `manage_members` action. */
   userId: UserId;
-  /** The target membership's UUID, without `mem_`, as taken from the path. */
   membershipId: string;
   ip: string | null;
 }

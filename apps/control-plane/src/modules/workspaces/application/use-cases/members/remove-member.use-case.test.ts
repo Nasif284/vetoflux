@@ -27,7 +27,6 @@ const OTHER_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-000000000
 const CALLER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 const IP = "203.0.113.7";
 
-// A UUIDv7-looking id; a bigger `n` sorts later.
 function uuidFor(prefix: string, n: number): string {
   return `${prefix}-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -77,7 +76,6 @@ function setup() {
     return { userId, membershipId };
   }
 
-  /** An invite created by `createdBy`; open unless `accepted`. */
   function addInviteBy(
     n: number,
     createdBy: UserId,
@@ -103,7 +101,6 @@ function setup() {
     return id;
   }
 
-  /** The caller is a member of the active workspace with this role. */
   function addCaller(role: string): MembershipId {
     addWorkspace();
     return addMember(99, role, { userId: CALLER_ID }).membershipId;
@@ -287,7 +284,6 @@ describe("RemoveMember", () => {
     expect(change?.actorIp).toBe(IP);
     expect(change?.changedFields).toEqual([]);
     expect(change?.occurredAt).toEqual(NOW);
-    // Security: the audit event carries no role value and no personal data.
     expect(change?.summary).not.toMatch(/owner|admin|approver|viewer|@/i);
     expect(transaction.repositories.workspaces.lockedIds).toEqual([WORKSPACE_ID.value]);
     expect(transaction.workspacesSeen).toHaveLength(1);
@@ -295,7 +291,6 @@ describe("RemoveMember", () => {
     expect(transaction.workspacesSeen[0]?.userId.equals(CALLER_ID)).toBe(true);
   });
 
-  // A removed admin's own invite must not let them rejoin (spec §6).
   it("cancels the removed member's open invites in this workspace and records each", async () => {
     const { store, removeMember, addCaller, addMember, addInviteBy, requestFor } = setup();
     addCaller("owner");
@@ -338,7 +333,6 @@ describe("RemoveMember", () => {
   });
 });
 
-// A second workspace, so an invite there can show that only this workspace's invites go.
 function addWorkspace2(store: InMemoryWorkspacesStore): void {
   const workspace = Workspace.create({
     id: OTHER_WORKSPACE_ID,

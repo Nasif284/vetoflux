@@ -6,7 +6,7 @@ import { DisplayName } from "../../../../src/modules/identity/domain/value-objec
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../../../src/modules/identity/domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
-import { PrismaUserRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-user.repository.ts";
+import { PrismaUserRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-user.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { withUser } from "../../../../src/shared/infrastructure/prisma/rls-context.ts";
@@ -54,7 +54,6 @@ function newGoogleUser(): User {
   });
 }
 
-// Inserts the row directly as the superuser, so these tests do not depend on `add`.
 function seedUser(admin: PrismaClient, user: User): Promise<number> {
   const passwordHash = user.passwordHash === null ? null : user.passwordHash.value;
   return admin.$executeRaw`

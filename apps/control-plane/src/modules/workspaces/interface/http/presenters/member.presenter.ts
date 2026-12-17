@@ -6,12 +6,10 @@ import { toPublicMemberId } from "../ids/member-id.ts";
 import type { MemberRoleResponse } from "../schemas/member-role.response.ts";
 import type { MemberResponse } from "../schemas/member.response.ts";
 
-/** `usr_` + the UUID's 32 lowercase hex digits, as identity gives it (s4-sign-in §12 Q14). */
 export function toPublicUserId(uuid: string): string {
   return `usr_${uuid.replaceAll("-", "").toLowerCase()}`;
 }
 
-// Security: fields are listed one by one, so nothing else about a user reaches the response.
 export function toMemberResponse(profile: MemberProfile): MemberResponse {
   return {
     id: toPublicMemberId(profile.membershipId.value),

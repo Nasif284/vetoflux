@@ -42,7 +42,6 @@ function setup(
     clock,
   });
 
-  /** Refresh loads the user, so the session's owner must exist in the store. */
   function seedUser(): User {
     const user = User.registerWithPassword({
       id: USER_ID,

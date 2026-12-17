@@ -98,7 +98,6 @@ function locationOf(response: InjectResponse): string {
   return location;
 }
 
-// Both public IDs and database IDs name the same user; the guard layer uses the database UUID.
 function uuidOfPublicId(publicId: string): string {
   const hex = publicId.replace(/^usr_/, "");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
@@ -138,7 +137,6 @@ describe("sign-in e2e", () => {
     return app;
   }
 
-  // s4_app cannot SELECT email_outbox, so the superuser reads the queued link.
   async function readSignupLinks(email: string): Promise<{ signupUrl: string; token: string }[]> {
     const rows = await admin.$queryRaw<{ id: string; payloadEnc: Uint8Array }[]>`
       SELECT id::text AS "id", payload_enc AS "payloadEnc"
@@ -158,7 +156,6 @@ describe("sign-in e2e", () => {
         throw new Error("test setup: the outbox payload did not decrypt");
       }
       const payload = JSON.parse(new TextDecoder().decode(plaintext)) as { signup_url: string };
-      // The token travels in the fragment, so it never reaches a server log.
       const fragment = new URLSearchParams(new URL(payload.signup_url).hash.slice(1));
       const token = fragment.get("token");
       if (token === null) {
@@ -168,7 +165,6 @@ describe("sign-in e2e", () => {
     });
   }
 
-  /** Creates a user through POST signup/start, the queued email and POST signup/complete. */
   async function signUp(
     app: NestFastifyApplication,
     email: string,
@@ -312,7 +308,6 @@ describe("sign-in e2e", () => {
     expect(foreign.statusCode).toBe(403);
     expect(foreign.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
     expect(setCookieLine(foreign, REFRESH_COOKIE)).toBeUndefined();
-    // Nothing was rotated, so the same cookie still works from the dashboard.
     const genuine = await refresh(app, refreshToken);
     expect(genuine.statusCode).toBe(200);
   });
@@ -376,7 +371,6 @@ describe("sign-in e2e", () => {
     expect(locationOf(callback).toLowerCase()).not.toContain("token");
     expect(setCookieLine(callback, REFRESH_COOKIE)).toBeDefined();
     expect(isCleared(callback, STATE_COOKIE)).toBe(true);
-    // The session works: the dashboard gets its access token from /auth/refresh.
     const session = await refresh(withGoogle, cookieValue(callback, REFRESH_COOKIE));
     expect(session.statusCode).toBe(200);
     expect(dataOf<SessionBody>(session).user.emailVerifiedAt).toEqual(expect.any(String));

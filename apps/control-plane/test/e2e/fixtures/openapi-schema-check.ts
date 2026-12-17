@@ -2,7 +2,6 @@ import type { OpenAPIObject } from "@nestjs/swagger";
 
 type Schema = Readonly<Record<string, unknown>>;
 
-// Keywords that only describe and never constrain a value.
 const ANNOTATIONS = new Set(["description", "example", "title"]);
 const CHECKED = new Set([
   "$ref",
@@ -47,7 +46,6 @@ function allowedTypes(schema: Schema): string[] | undefined {
   if (types !== undefined && schema["nullable"] === true) {
     types.push("null");
   }
-  // An integer is also a number.
   return types?.includes("number") === true ? [...types, "integer"] : types;
 }
 
@@ -73,7 +71,6 @@ function formatProblem(format: unknown, value: string): string | undefined {
   return undefined;
 }
 
-/** Checks a value against an OpenAPI schema; objects are closed and unknown keywords fail. */
 export function schemaProblems(
   document: OpenAPIObject,
   rawSchema: Schema,
@@ -161,7 +158,6 @@ function objectProblems(
   return problems;
 }
 
-/** The JSON schema the document gives for one response, or undefined when it has none. */
 export function responseSchema(
   document: OpenAPIObject,
   method: "get" | "post" | "patch" | "delete",

@@ -17,7 +17,6 @@ const MEMBER_ID_PARAM: ApiParamOptions = {
   schema: { type: "string", pattern: "^mem_[0-9a-f-]{36}$" },
 };
 
-// The guard checks {ws}; the use cases apply the owner rules.
 export const MembersEndpoints = {
   list: {
     access: Access.workspace(WorkspaceActions.READ),

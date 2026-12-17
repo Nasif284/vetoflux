@@ -4,12 +4,10 @@ import { DomainError, ErrorCodes, isDomainError } from "@vetoflux/errors";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
 import { SharedErrors } from "../../../domain/errors/shared.errors.ts";
 
-/** Who made the request, once the bearer token is accepted. */
 export interface Principal {
   userId: string;
 }
 
-/** Turns a bearer token into a Principal, or rejects with VF_UNAUTHENTICATED / VF_TOKEN_EXPIRED. */
 export interface RequestAuthenticator {
   authenticate(token: string): Promise<Principal>;
 }
@@ -21,16 +19,13 @@ interface AuthenticatedRequest {
   principal?: Principal;
 }
 
-// RFC 6750 §2.1: "Bearer", one space, then a b64token. The scheme is case-insensitive (RFC 7235).
 const BEARER_HEADER = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/i;
 
-// The only authenticator failures a client may see; anything else becomes VF_UNAUTHENTICATED.
 const PASS_THROUGH_CODES: ReadonlySet<string> = new Set([
   ErrorCodes.UNAUTHENTICATED,
   ErrorCodes.TOKEN_EXPIRED,
 ]);
 
-/** Global guard, deny by default: a valid bearer token unless @Public() (s4-foundation §4.8). */
 export class AuthenticationGuard implements CanActivate {
   readonly #reflector: Reflector;
   readonly #authenticator: RequestAuthenticator;
@@ -74,20 +69,16 @@ export class AuthenticationGuard implements CanActivate {
       if (isDomainError(error) && PASS_THROUGH_CODES.has(error.code)) {
         throw error;
       }
-      // Security: any other failure denies, and its message never reaches the client.
       throw unauthenticated(error);
     }
-    // Security: a buggy authenticator that resolves without a user ID denies too.
     if (!hasUserId(principal)) {
       throw unauthenticated();
     }
-    // Security: copy only the userId, so nothing else the authenticator returns reaches handlers.
     return { userId: principal.userId };
   }
 }
 
 function readBearerToken(header: string | string[] | undefined): string | undefined {
-  // An array means the header was sent more than once: ambiguous, so refused.
   if (typeof header !== "string") {
     return undefined;
   }

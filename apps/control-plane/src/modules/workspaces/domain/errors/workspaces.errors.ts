@@ -76,13 +76,11 @@ export const WorkspacesErrors = {
   openInviteConflict: () =>
     new DomainError(ErrorCodes.CONFLICT, "This email already has an open invite."),
 
-  // Security: a used link answers like an unknown one (Q9), so it reveals nothing more.
   inviteLinkInvalid: () =>
     new DomainError(ErrorCodes.TOKEN_INVALID, "This invite link is not valid."),
 
   inviteExpired: () => new DomainError(ErrorCodes.INVITE_EXPIRED, "This invite has expired."),
 
-  // Security: the message never names the invited address; the invite stays open (Q5).
   inviteForDifferentEmail: () =>
     new DomainError(
       ErrorCodes.FORBIDDEN,

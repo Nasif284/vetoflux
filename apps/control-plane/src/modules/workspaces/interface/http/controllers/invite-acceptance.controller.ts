@@ -13,7 +13,6 @@ import { toAcceptInviteResponse } from "../presenters/invite.presenter.ts";
 import { AcceptInviteRequest } from "../schemas/accept-invite.request.ts";
 import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";
 
-// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
@@ -27,7 +26,6 @@ export class InviteAcceptanceController {
     this.#acceptInvite = acceptInvite;
   }
 
-  // The token travels only in this body, never in a URL, so it stays out of request logs.
   @Post("accept")
   @Endpoint(InviteAcceptanceEndpoints.accept)
   async accept(

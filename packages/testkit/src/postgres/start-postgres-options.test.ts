@@ -7,7 +7,7 @@ import {
 } from "./start-postgres-options.ts";
 
 const INJECTION = 's4_app"; DROP ROLE x; --';
-const LONG_NAME = `a${"b".repeat(63)}`; // 64 characters, one too many
+const LONG_NAME = `a${"b".repeat(63)}`;
 
 const validOptions: StartPostgresOptions = {
   database: "vf_control",
@@ -57,7 +57,6 @@ describe("validateStartPostgresOptions: unhappy paths", () => {
 
     expect(message).toContain("logins[0]");
     if (badName !== "") {
-      // A bad name may be an injection attempt, so it must never be copied into the message.
       expect(message).not.toContain(badName);
     }
   });

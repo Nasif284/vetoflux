@@ -31,10 +31,8 @@ export interface FromInviteInput {
   now: Date;
 }
 
-/** Every stored field, for loading a membership back from storage. */
 export type RestoreMembershipInput = MembershipState;
 
-// Dates are mutable objects, so they are copied on the way in and out to keep the state private.
 function copyDate(date: Date): Date {
   return new Date(date.getTime());
 }
@@ -46,7 +44,6 @@ export class Membership {
     this.#state = state;
   }
 
-  // Only for the user who creates a workspace. Every other membership comes from an invite.
   static grantOwner(input: GrantOwnerInput): Membership {
     return new Membership({
       id: input.id,
@@ -60,11 +57,9 @@ export class Membership {
     });
   }
 
-  // Security: role, workspace and inviter come from the invite, so a caller cannot pick a role.
   static fromInvite(input: FromInviteInput): Membership {
     const { invite } = input;
     const acceptedBy = invite.acceptedBy;
-    // Security: only an invite this same user has just accepted can become a membership.
     if (acceptedBy === null || !acceptedBy.equals(input.userId)) {
       throw WorkspacesErrors.membershipWithoutAcceptedInvite();
     }
@@ -80,7 +75,6 @@ export class Membership {
     });
   }
 
-  // Loads a stored membership as it is: rules apply when it was created or changed, not when read.
   static restore(input: RestoreMembershipInput): Membership {
     return new Membership({
       ...input,
@@ -121,7 +115,6 @@ export class Membership {
     return this.#state.version;
   }
 
-  // OwnershipRules checks the change first; the repository checks and bumps the version on save.
   changeRole(role: Role, now: Date): void {
     this.#state.role = role;
     this.#state.updatedAt = copyDate(now);

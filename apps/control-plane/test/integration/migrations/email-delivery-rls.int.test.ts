@@ -52,7 +52,6 @@ interface EmailOptions {
   lastError?: string | null;
 }
 
-// Admin seeding: the superuser bypasses RLS and may set every column.
 function insertEmail(db: Queryable, id: string, options: EmailOptions = {}): Promise<number> {
   const workspaceId = options.workspaceId ?? null;
   const template = options.template ?? "password_reset";
@@ -67,7 +66,6 @@ function insertEmail(db: Queryable, id: string, options: EmailOptions = {}): Pro
             ${status}, ${attempts}::integer, ${lastError})`;
 }
 
-// What s4_app may insert: no next_attempt_at, the database sets it.
 function insertInviteEmailAsApp(db: Queryable, id: string, workspaceId: string): Promise<number> {
   return db.$executeRaw`
     INSERT INTO email_outbox (id, workspace_id, to_email, template, payload_enc)
@@ -133,7 +131,6 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       });
     }
 
-    // The clean-up job may read only ids and timestamps, never an address, token or stored result.
     const privateColumns: [string, (db: Queryable) => Promise<unknown>][] = [
       ["invites.email", (db) => db.$queryRaw`SELECT email FROM invites`],
       ["invites.token_hash", (db) => db.$queryRaw`SELECT token_hash FROM invites`],

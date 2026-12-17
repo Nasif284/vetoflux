@@ -31,7 +31,6 @@ import type { InviteResponse } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
 import { paginationOf } from "../schemas/page.request.ts";
 
-// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
@@ -66,7 +65,6 @@ export class InvitesController {
     return toInvitePage(result);
   }
 
-  // Security: the answer never carries the token or the link.
   @Post()
   @Endpoint(InvitesEndpoints.create)
   async create(
@@ -81,7 +79,6 @@ export class InvitesController {
       email: body.email,
       role: body.role,
       ip: request.ip === "" ? null : request.ip,
-      // The hash is of the validated body, so a replay is matched on what the API accepted.
       idempotency: key === undefined ? undefined : { key, requestHash: requestHashOf(body) },
     });
     return toCreatedInviteResponse(result);

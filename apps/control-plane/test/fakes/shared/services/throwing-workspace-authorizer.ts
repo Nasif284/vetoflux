@@ -1,6 +1,5 @@
 import type { WorkspaceAuthorizer } from "../../../../src/shared/interface/http/guards/workspace-access.guard.ts";
 
-/** An authorizer that crashes with a plain Error; it knows the given actions. */
 export class ThrowingWorkspaceAuthorizer implements WorkspaceAuthorizer {
   readonly #actions: readonly string[];
 

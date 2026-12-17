@@ -15,10 +15,8 @@ import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 
-// A 256-bit token is 43 base64url characters; anything longer cannot be one we issued.
 const MAX_TOKEN_LENGTH = 43;
 
-// Security: one answer for every bad or inactive link, so nothing about the case leaks (Q9).
 function invalidToken(): DomainError {
   return WorkspacesErrors.inviteLinkInvalid();
 }
@@ -45,29 +43,24 @@ export class AcceptInviteUseCase implements AcceptInvite {
   }
 
   async execute(input: AcceptInviteInput): Promise<AcceptInviteResult> {
-    // Checked before any I/O.
     if (input.token.length === 0 || input.token.length > MAX_TOKEN_LENGTH) {
       throw invalidToken();
     }
     const tokenHash = this.#tokens.hashOf(input.token);
     const { userId } = input;
 
-    // Read before the transaction: identity opens its own transaction for the profile.
     const profile = await this.#users.profileOf(userId);
     if (profile === null) {
       throw WorkspacesErrors.accountGone();
     }
 
-    // Security: RLS shows only this token's invite and refuses a membership it does not back (Q8).
     return this.#transaction.asInviteToken(userId, tokenHash, async (repositories) => {
       const now = this.#clock.now();
 
-      // The row lock makes a second accept of the same link wait, then see it accepted.
       const invite = await repositories.invites.findByHashForUpdate(tokenHash);
       if (invite === null) {
         throw invalidToken();
       }
-      // Refuses a used or expired invite, or one sent to another email address (Q5).
       invite.accept({ userId, userEmail: profile.email, now });
 
       const workspace = await repositories.workspaces.findById(invite.workspaceId);
@@ -76,24 +69,21 @@ export class AcceptInviteUseCase implements AcceptInvite {
       }
       const workspaceId = workspace.id;
 
-      // Q9: an existing member keeps their role; the invite is used up and nothing else changes.
       const existing = await repositories.memberships.findByUser(workspaceId, userId);
       if (existing !== null) {
         await repositories.invites.save(invite);
         return { workspaceId: workspaceId.value, role: existing.role.value };
       }
 
-      // Security: the role and inviter come from the stored invite, never from the request.
       const membership = Membership.fromInvite({
         id: MembershipId.create(this.#ids.newId()),
         invite,
         userId,
         now,
       });
-      // Order matters for RLS (§3.5): membership while unaccepted, then the event once accepted.
+      // Security: order matters for RLS: membership while unaccepted, then the event once accepted.
       await repositories.memberships.add(membership);
       await repositories.invites.save(invite);
-      // Security: the event goes to the audit ledger, so it carries ids and field names only.
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.MEMBERSHIP_ADDED,

@@ -1,6 +1,5 @@
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
-// Same rule as the database CHECK; `$` without `m` refuses "acme\n"; stored exactly as sent.
 const SLUG_PATTERN = /^[a-z0-9-]{3,40}$/;
 
 export class WorkspaceSlug {

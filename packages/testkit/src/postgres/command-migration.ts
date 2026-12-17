@@ -1,6 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
 
-/** Default for `timeoutMs`; allowed 1 s to 600 s. */
 export const DEFAULT_MIGRATION_TIMEOUT_MS = 120_000;
 
 const MIN_TIMEOUT_MS = 1_000;
@@ -11,17 +10,11 @@ export interface CommandMigrationArgs {
   command: string;
   args: readonly string[];
   cwd: string;
-  /** The variable that carries the database URL. Default "DATABASE_URL". */
   urlEnvVar?: string;
-  /** The only other variables the child sees, PATH included. */
   env?: Readonly<Record<string, string>>;
   timeoutMs?: number;
 }
 
-/**
- * A `migrate.run` callback that runs a command (for example `prisma migrate deploy`) with the
- * database URL in one environment variable.
- */
 export function commandMigration(
   args: CommandMigrationArgs,
 ): (databaseUrl: string) => Promise<void> {
@@ -49,16 +42,13 @@ export function commandMigration(
         );
       };
 
-      // Security: no shell, so `;` or `$(…)` in an argument stays literal. The parent environment
-      // is not inherited, so a DATABASE_URL in the developer's shell can never reach the
-      // migration; the container URL is set last so `env` cannot override it.
+      // Security: no shell and no inherited env, so no injection and no stray DATABASE_URL.
       const child = spawn(args.command, [...args.args], {
         cwd: args.cwd,
         shell: false,
         env: { ...args.env, [urlEnvVar]: databaseUrl },
         stdio: ["ignore", "pipe", "pipe"],
-        // Its own process group, so a timeout can kill the whole tree (pnpm → prisma →
-        // schema-engine), not only the direct child.
+        // Own process group, so a timeout kills the whole tree (pnpm → prisma → schema-engine).
         detached: true,
       });
 
@@ -72,10 +62,8 @@ export function commandMigration(
       };
 
       const timer = setTimeout(() => {
-        // Grandchildren may hold the pipes open; stop reading so the call returns now.
         child.stdout.destroy();
         child.stderr.destroy();
-        // Settle on the child's "exit", which does not wait for the pipes to close.
         child.once("exit", () => {
           settle(() => {
             fail(`did not finish within ${String(timeoutMs)} ms and was killed`);
@@ -84,7 +72,6 @@ export function commandMigration(
         try {
           killProcessTree(child);
         } catch (error) {
-          // Never leave the call hanging, even if the kill itself failed.
           settle(() => {
             reject(error instanceof Error ? error : new Error(String(error)));
           });
@@ -114,7 +101,6 @@ export function commandMigration(
     });
 }
 
-/** SIGKILL to the child's whole process group (negative pid), falling back to the child. */
 function killProcessTree(child: ChildProcess): void {
   if (child.pid === undefined) {
     return;
@@ -122,14 +108,12 @@ function killProcessTree(child: ChildProcess): void {
   try {
     process.kill(-child.pid, "SIGKILL");
   } catch (error) {
-    // The group is already gone, or the platform has no process groups: kill the child itself.
     if (!child.kill("SIGKILL")) {
       throw new Error("commandMigration: could not kill the timed-out command", { cause: error });
     }
   }
 }
 
-/** The full URL and its password, in the forms a tool might print them. */
 function secretsOf(databaseUrl: string): string[] {
   const secrets = [databaseUrl];
   const password = URL.canParse(databaseUrl) ? new URL(databaseUrl).password : "";

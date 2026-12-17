@@ -10,7 +10,6 @@ export class CheckReadinessUseCase implements CheckReadiness {
   readonly #timeoutMs: number;
 
   constructor(deps: { probes: readonly DependencyProbe[]; timeoutMs: number }) {
-    // A bad wiring fails at startup, not on the first readiness request.
     if (!Number.isInteger(deps.timeoutMs) || deps.timeoutMs <= 0) {
       throw new Error("CheckReadiness: timeoutMs must be a positive integer");
     }
@@ -34,7 +33,6 @@ export class CheckReadinessUseCase implements CheckReadiness {
     return { ready: statuses.every((status) => status === CheckStatuses.OK), checks };
   }
 
-  // Never rejects: a failure, a synchronous throw or a timeout all count as "failed".
   async #run(probe: DependencyProbe): Promise<CheckStatus> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<CheckStatus>((resolve) => {
@@ -43,7 +41,6 @@ export class CheckReadinessUseCase implements CheckReadiness {
       }, this.#timeoutMs);
     });
     try {
-      // Inside the try, so a probe that throws synchronously is caught like one that rejects.
       const checked = probe.check().then((): CheckStatus => CheckStatuses.OK);
       return await Promise.race([checked, timedOut]);
     } catch {

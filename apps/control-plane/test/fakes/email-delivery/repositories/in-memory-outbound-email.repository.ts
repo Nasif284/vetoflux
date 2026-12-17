@@ -7,19 +7,16 @@ import type {
 import { OutboundEmail } from "../../../../src/modules/email-delivery/domain/entities/outbound-email.entity.ts";
 import type { EmailPayload } from "../../../../src/modules/email-delivery/domain/value-objects/email-payload.value-object.ts";
 
-/** One `email_outbox` row; payload null once cleared, a PayloadProblem when unusable. */
 export interface StoredOutboundEmail {
   email: OutboundEmail;
   payload: EmailPayload | PayloadProblem | null;
 }
 
-/** A queued row the worker cannot load into an OutboundEmail (it breaks a domain rule). */
 export interface StoredInvalidRow {
   nextAttemptAt: Date;
   status: "queued" | "failed";
 }
 
-// Insertion order stands in for `created_at`; entries are replaced, so `restore` rolls back.
 export class InMemoryOutboundEmailRepository implements OutboundEmailRepository {
   rows = new Map<string, StoredOutboundEmail>();
   invalidRows = new Map<string, StoredInvalidRow>();
@@ -29,7 +26,6 @@ export class InMemoryOutboundEmailRepository implements OutboundEmailRepository 
     this.#failure = error;
   }
 
-  /** A null payload stands for one that cannot be decrypted or read ("unreadable"). */
   add(email: OutboundEmail, payload: EmailPayload | PayloadProblem | null): void {
     this.rows.set(email.id, { email: copyOf(email), payload: payload ?? "unreadable" });
   }

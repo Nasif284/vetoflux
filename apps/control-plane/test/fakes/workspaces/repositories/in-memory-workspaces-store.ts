@@ -4,7 +4,6 @@ import type { Workspace } from "../../../../src/modules/workspaces/domain/entiti
 import type { ConfigChange } from "../../../../src/modules/workspaces/application/ports/repositories/config-change-outbox.repository.port.ts";
 import type { InviteEmail } from "../../../../src/modules/workspaces/application/ports/repositories/invite-email-outbox.repository.port.ts";
 
-/** A queued invite email, with the time the fake's clock gave when it was queued. */
 export interface StoredInviteEmail {
   email: InviteEmail;
   queuedAt: Date;
@@ -17,7 +16,6 @@ export interface StoredIdempotencyKey {
   key: string;
   requestHash: Uint8Array;
   createdAt: Date;
-  /** The stored JSON text, or null until the request completes. */
   resultJson: string | null;
 }
 
@@ -30,17 +28,14 @@ export interface WorkspacesStoreSnapshot {
   idempotencyKeys: Map<string, StoredIdempotencyKey>;
 }
 
-// One "database" shared by the in-memory repositories, so a test can see every write.
 export class InMemoryWorkspacesStore {
   workspaces = new Map<string, Workspace>();
   memberships = new Map<string, Membership>();
   invites = new Map<string, Invite>();
-  // Rows are never removed by cancelling an invite, like the real outbox (spec Q11).
   inviteEmails: StoredInviteEmail[] = [];
   configChanges: ConfigChange[] = [];
   idempotencyKeys = new Map<string, StoredIdempotencyKey>();
 
-  // Copies maps, not entries: fakes must store a fresh entry rather than mutate one.
   snapshot(): WorkspacesStoreSnapshot {
     return {
       workspaces: new Map(this.workspaces),
@@ -61,7 +56,6 @@ export class InMemoryWorkspacesStore {
     this.idempotencyKeys = new Map(snapshot.idempotencyKeys);
   }
 
-  /** True when nothing has been written. */
   isEmpty(): boolean {
     return (
       this.workspaces.size === 0 &&

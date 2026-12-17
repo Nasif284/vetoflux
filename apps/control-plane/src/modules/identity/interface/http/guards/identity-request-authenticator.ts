@@ -4,7 +4,6 @@ import type {
 } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
 import type { AuthenticateAccessToken } from "../../../application/ports/use-cases/authenticate-access-token.use-case.port.ts";
 
-/** Lets the global AuthenticationGuard check bearer tokens with AuthenticateAccessToken. */
 export class IdentityRequestAuthenticator implements RequestAuthenticator {
   readonly #authenticate: AuthenticateAccessToken;
 
@@ -13,7 +12,6 @@ export class IdentityRequestAuthenticator implements RequestAuthenticator {
   }
 
   async authenticate(token: string): Promise<Principal> {
-    // A rejection (VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED) is left for the guard to handle.
     const user = await this.#authenticate.execute({ token });
     return { userId: user.userId.value };
   }

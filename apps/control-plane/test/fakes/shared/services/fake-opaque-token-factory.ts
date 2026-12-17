@@ -1,12 +1,10 @@
 import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 
-// Shared by several modules, so it names no module's port; TypeScript matches it by shape.
 interface OpaqueToken {
   value: string;
   hash: TokenHash;
 }
 
-// Token n is "opaque-token-n" with a hash of 32 bytes of n; unknown values hash to zeros.
 export class FakeOpaqueTokenFactory {
   readonly issued: OpaqueToken[] = [];
 

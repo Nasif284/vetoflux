@@ -11,11 +11,10 @@ import { IssueSessionUseCase } from "../../../src/modules/identity/application/u
 import { StartSignUpUseCase } from "../../../src/modules/identity/application/use-cases/start-sign-up.use-case.ts";
 import type { StartSignUp } from "../../../src/modules/identity/application/ports/use-cases/start-sign-up.use-case.port.ts";
 import { RandomOpaqueTokenFactory } from "../../../src/shared/infrastructure/crypto/random-opaque-token-factory.ts";
-import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrastructure/prisma/prisma-identity-transaction.ts";
+import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrastructure/repositories/prisma/prisma-identity-transaction.ts";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
 
-// Real time: the database sets created_at itself and its CHECKs compare it with this clock.
 const NOW = new Date();
 const MS_PER_MINUTE = 60_000;
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
@@ -29,7 +28,6 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-// Hashes use fill values far from the fake token factory's (1, 2, ...), so they never collide.
 function seedRequest(
   admin: PrismaClient,
   n: number,
@@ -131,7 +129,6 @@ describe("sign-up races with Postgres", () => {
   }
 
   it("concurrent starts for distinct emails do not starve the connection pool", async () => {
-    // Two connections, five starts: a start that needs a second connection deadlocks here.
     const small = connect(requireUrl(urls, "s4_app"), 2);
     const start = buildStart(small);
     const emails = ["a1", "a2", "a3", "a4", "a5"].map((name) => `${name}@example.com`);

@@ -27,7 +27,7 @@ export function requireUrl(urls: Readonly<Record<string, string>>, name: string)
 }
 
 export async function idsOf(db: PrismaClient, table: string): Promise<string[]> {
-  // The table name comes from this file's callers, never from input.
+  // Security: the table name comes from this file's callers, never from input.
   const rows = await db.$queryRawUnsafe<{ id: string }[]>(
     `SELECT id::text AS id FROM ${table} ORDER BY id`,
   );
@@ -45,7 +45,6 @@ export async function resetRetentionTables(admin: PrismaClient): Promise<void> {
     VALUES (${WORKSPACE_ID}::uuid, 'workspace-a', 'A', 'active', ${USER_ID}::uuid, now())`;
 }
 
-// Admin seeding: the superuser bypasses RLS and may set every timestamp.
 export function seedSignupRequest(admin: PrismaClient, id: string, createdAt: Date) {
   const expiresAt = new Date(createdAt.getTime() + 30 * 60 * 1000);
   return admin.$executeRaw`
@@ -60,7 +59,6 @@ export interface InviteTimes {
 }
 
 export function seedInvite(admin: PrismaClient, id: string, times: InviteTimes) {
-  // ck_invites__expires_at: the lifetime is under 7 days.
   const createdAt = new Date(times.expiresAt.getTime() - 6 * DAY_MS);
   const acceptedBy = times.acceptedAt === null ? null : USER_ID;
   return admin.$executeRaw`
@@ -91,7 +89,6 @@ export function seedEmail(admin: PrismaClient, id: string, times: EmailTimes) {
 }
 
 export function seedIdempotencyKey(admin: PrismaClient, id: string, expiresAt: Date) {
-  // ck_idempotency_keys__expires_at: the lifetime is under 24 hours.
   const createdAt = new Date(expiresAt.getTime() - HOUR_MS);
   return admin.$executeRaw`
     INSERT INTO idempotency_keys (id, user_id, scope, key, request_hash, created_at, expires_at)

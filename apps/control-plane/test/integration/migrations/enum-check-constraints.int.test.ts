@@ -12,7 +12,6 @@ import { EMAIL_TEMPLATE_VALUES } from "../../../src/shared/domain/enums/email-te
 import { OUTBOUND_EMAIL_STATUS_VALUES } from "../../../src/shared/domain/enums/outbound-email-status.enum.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
 
-// Each `CHECK (column IN (...))` constraint and the domain enum it must equal.
 const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
   { name: "ck_memberships__role", values: ROLE_VALUES },
   { name: "ck_invites__role", values: INVITE_ROLE_VALUES },
@@ -31,7 +30,6 @@ interface DefinitionRow {
   definition: string;
 }
 
-// Postgres prints `IN (...)` as `= ANY (ARRAY['a'::text, 'b'::text])`; this reads the quoted values.
 function listedValues(definition: string): string[] {
   return [...definition.matchAll(/'((?:[^']|'')*)'::text/g)].map((match) =>
     (match[1] ?? "").replaceAll("''", "'"),

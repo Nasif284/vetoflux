@@ -2,7 +2,6 @@ export const EMAIL_MAX_ATTEMPTS = 8;
 
 const FIRST_DELAY_MS = 60 * 1000;
 
-/** Backoff for email sends: 1 minute after the first failed attempt, doubling up to 64 minutes. */
 export class RetryPolicy {
   nextAttemptAt(attempts: number, now: Date): Date | null {
     if (!Number.isInteger(attempts) || attempts < 1) {

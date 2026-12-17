@@ -9,7 +9,6 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-// Results kept as JSON text like jsonb, so a test proves the result survives JSON.
 export class InMemoryIdempotencyKeyRepository implements IdempotencyKeyRepository {
   readonly #store: InMemoryWorkspacesStore;
   #nextId = 1;
@@ -23,7 +22,6 @@ export class InMemoryIdempotencyKeyRepository implements IdempotencyKeyRepositor
     this.#failure = error;
   }
 
-  /** Stores a result as `complete` would, for a test that needs an odd stored value. */
   seedCompleted(input: Omit<IdempotencyKeyClaimInput, "now">, result: unknown): void {
     const id = `idem-${String(this.#nextId++)}`;
     this.#store.idempotencyKeys.set(this.#key(input), {
@@ -59,7 +57,6 @@ export class InMemoryIdempotencyKeyRepository implements IdempotencyKeyRepositor
       return Promise.resolve({ status: "mismatch" });
     }
     if (existing.resultJson === null) {
-      // The real table makes a second request wait for the first; a fake cannot wait.
       return Promise.reject(new Error("Key claimed but not completed"));
     }
     return Promise.resolve({

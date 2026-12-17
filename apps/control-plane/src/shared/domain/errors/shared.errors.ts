@@ -30,7 +30,6 @@ export const SharedErrors = {
   authenticationRequired: (options: CauseOption = {}) =>
     new DomainError(ErrorCodes.UNAUTHENTICATED, "Authentication required", options),
 
-  // Security: the same answer for a missing and another tenant's workspace, so neither is revealed.
   notFound: () => new DomainError(ErrorCodes.NOT_FOUND, "Not found"),
 
   notAllowedInWorkspace: (options: CauseOption = {}) =>

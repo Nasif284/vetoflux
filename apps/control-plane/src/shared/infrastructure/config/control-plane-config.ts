@@ -41,7 +41,6 @@ const KEY_VARIABLES: readonly KeyVariable[] = [
 
 export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 
-/** Loads and checks the S4 config; throws a ConfigError (names only, no values) when invalid. */
 export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
   const config = loadConfig(controlPlaneConfigSchema, env);
   checkDashboardOrigin(config.DASHBOARD_ORIGIN);
@@ -51,7 +50,6 @@ export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
   return config;
 }
 
-/** The 32 bytes of a sign-in key; throws a ConfigError (name only) when not canonical base64. */
 export function keyBytes(config: ControlPlaneConfig, variable: KeyVariable): Uint8Array {
   const bytes = decodeKey(config[variable].reveal());
   if (bytes === null) {
@@ -60,7 +58,6 @@ export function keyBytes(config: ControlPlaneConfig, variable: KeyVariable): Uin
   return bytes;
 }
 
-/** Checks all three keys at startup and reports every bad one in a single ConfigError. */
 function checkKeys(config: ControlPlaneConfig): void {
   const problems: ConfigProblem[] = [];
   for (const variable of KEY_VARIABLES) {
@@ -80,7 +77,6 @@ function checkKeys(config: ControlPlaneConfig): void {
 
 function checkGoogleRedirectUri(value: string): void {
   const url = new URL(value);
-  // Security: Google sends the code here, so plain http only for local development.
   if (url.protocol === "http:" && url.hostname !== "localhost") {
     throw new ConfigError([
       { variable: "GOOGLE_REDIRECT_URI", rule: "must use https: unless the host is localhost" },
@@ -88,7 +84,6 @@ function checkGoogleRedirectUri(value: string): void {
   }
 }
 
-/** The proxy addresses and CIDRs to trust for X-Forwarded-*; empty when the setting is "none". */
 export function trustedProxies(config: ControlPlaneConfig): string[] {
   return parseTrustedProxies(config.TRUSTED_PROXY_CIDRS);
 }
@@ -120,7 +115,6 @@ function trustedProxyProblem(entry: string): string | undefined {
   if (!Number.isInteger(bits) || bits > (family === 4 ? 32 : 128)) {
     return "has a CIDR with an invalid prefix length";
   }
-  // Security: a /0 range would trust every peer, which is what this setting exists to prevent.
   if (bits === 0) {
     return "must not contain a /0 range";
   }

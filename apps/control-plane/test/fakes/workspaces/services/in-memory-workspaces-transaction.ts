@@ -17,18 +17,12 @@ import { InMemoryMembershipRepository } from "../repositories/in-memory-membersh
 import { InMemoryWorkspaceRepository } from "../repositories/in-memory-workspace.repository.ts";
 import type { InMemoryWorkspacesStore } from "../repositories/in-memory-workspaces-store.ts";
 
-// Restores the store when `work` rejects, so a test can prove that nothing was written.
 export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
-  /** `[workspaceId, userId]` given to `asNewWorkspace`, in order. */
   readonly newWorkspacesSeen: [WorkspaceId, UserId][] = [];
-  /** Users given to `asUser`, in order. */
   readonly usersSeen: UserId[] = [];
-  /** `[userId, tokenHash]` given to `asInviteToken`, in order. */
   readonly inviteTokensSeen: [UserId, TokenHash][] = [];
-  /** Scopes given to `asWorkspace`, in order. */
   readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
   readonly #store: InMemoryWorkspacesStore;
-  // Public, so a test can make one repository fail (for example `configChanges.failWith`).
   readonly repositories: {
     workspaces: InMemoryWorkspaceRepository;
     memberships: InMemoryMembershipRepository;
@@ -39,10 +33,8 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     inviteEmails: InMemoryInviteEmailOutboxRepository;
   };
 
-  // True while a `work` callback runs, so a test can prove something happened outside any transaction.
   isOpen = false;
 
-  // `clock` stamps queued invite emails, as the database's `now()` would.
   constructor(store: InMemoryWorkspacesStore, clock: { now(): Date } = { now: () => new Date() }) {
     this.#store = store;
     this.repositories = {

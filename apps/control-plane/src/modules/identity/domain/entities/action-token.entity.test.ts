@@ -156,7 +156,6 @@ describe("ActionToken", () => {
 
   it("ActionToken.restore keeps every stored field", () => {
     const userId = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f90");
-    // A lifetime that issue() would never give: restore loads what is stored and does not recompute it.
     const token = ActionToken.restore({
       id: TOKEN_ID,
       userId,

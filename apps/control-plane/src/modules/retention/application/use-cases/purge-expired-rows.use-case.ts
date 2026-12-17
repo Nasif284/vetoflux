@@ -24,7 +24,6 @@ export class PurgeExpiredRowsUseCase implements PurgeExpiredRows {
     if (!Number.isInteger(batchSize) || batchSize < 1) {
       throw RetentionErrors.batchSizeInvalid();
     }
-    // One "now" for the whole run, so every table is cut at the same moment.
     const cutoffs = this.#policy.cutoffs(this.#clock.now());
     const retention = this.#retention;
     return {
@@ -44,7 +43,6 @@ export class PurgeExpiredRowsUseCase implements PurgeExpiredRows {
   }
 }
 
-// Small batches keep each delete's locks short; a batch smaller than the limit was the last one.
 async function deleteAll(
   batchSize: number,
   deleteBatch: (limit: number) => Promise<number>,

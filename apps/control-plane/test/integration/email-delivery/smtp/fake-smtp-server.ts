@@ -2,25 +2,18 @@ import { createServer, type Server, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
 
 export interface FakeSmtpOptions {
-  /** Reply to RCPT TO, for example `550 no such user <bob@example.com>`. Default `250 OK`. */
   rcptReply?: string;
-  /** Adds STARTTLS to the EHLO answer. The server never actually does TLS. */
   advertiseStartTls?: boolean;
-  /** Adds AUTH PLAIN LOGIN to the EHLO answer and accepts any credentials. */
   advertiseAuth?: boolean;
-  /** Accepts the connection but never sends the greeting. */
   silent?: boolean;
-  /** Sends the greeting, then closes the connection. */
   dropAfterGreeting?: boolean;
 }
 
-/** A minimal SMTP server on 127.0.0.1 that stands in for the email provider. */
 export class FakeSmtpServer {
   readonly #server: Server;
   readonly #sockets = new Set<Socket>();
   readonly #options: FakeSmtpOptions;
   readonly commands: string[] = [];
-  /** The DATA body of the last message, without the closing dot line. */
   data = "";
 
   private constructor(server: Server, options: FakeSmtpOptions) {
@@ -41,7 +34,6 @@ export class FakeSmtpServer {
     return (this.#server.address() as AddressInfo).port;
   }
 
-  /** The command verbs received so far, in order (`MAIL`, `RCPT`, `DATA`, `AUTH`...). */
   get verbs(): string[] {
     return this.commands.map((command) => command.split(" ")[0]?.toUpperCase() ?? "");
   }
@@ -90,7 +82,6 @@ export class FakeSmtpServer {
     });
   }
 
-  /** Answers one command line; returns true when the next bytes are the DATA body. */
   #reply(socket: Socket, line: string): boolean {
     const verb = line.split(" ")[0]?.toUpperCase();
     switch (verb) {

@@ -3,7 +3,6 @@ import type { ExternalLoginRepository } from "../../../../src/modules/identity/a
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { IdentityErrors } from "../../../../src/modules/identity/domain/errors/identity.errors.ts";
 
-// Compared as strings so the fake stays right when a second provider is added.
 function sameProvider(a: string, b: string): boolean {
   return a === b;
 }
@@ -17,13 +16,11 @@ export class InMemoryExternalLoginRepository implements ExternalLoginRepository 
 
   add(login: ExternalLogin): Promise<void> {
     const stored = [...this.#store.externalLogins.values()];
-    // Like the unique index on (provider, provider_user_id).
     const accountTaken = stored.some(
       (existing) =>
         sameProvider(existing.provider, login.provider) &&
         existing.providerUserId === login.providerUserId,
     );
-    // Like the unique index on (user_id, provider).
     const userHasProvider = stored.some(
       (existing) =>
         sameProvider(existing.provider, login.provider) && existing.userId.equals(login.userId),
