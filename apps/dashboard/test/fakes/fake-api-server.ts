@@ -1,12 +1,14 @@
 import type { components } from "../../src/shared/api-client/schema.gen.ts";
 
 type CompleteSignUpRequest = components["schemas"]["CompleteSignUpRequest"];
-type ErrorCode = components["schemas"]["ErrorResponse"]["code"];
+type ErrorCode = components["schemas"]["ErrorBody"]["code"];
 type ErrorDetail = components["schemas"]["ErrorDetailResponse"];
 type ErrorResponse = components["schemas"]["ErrorResponse"];
-type MeResponse = components["schemas"]["MeResponse"];
+type MeResponseEnvelope = components["schemas"]["MeResponseEnvelope"];
 type MeWorkspace = components["schemas"]["MeWorkspace"];
+type MessageResponse = components["schemas"]["MessageResponse"];
 type SessionResponse = components["schemas"]["SessionResponse"];
+type SessionResponseEnvelope = components["schemas"]["SessionResponseEnvelope"];
 type SignInRequest = components["schemas"]["SignInRequest"];
 type StartSignUpRequest = components["schemas"]["StartSignUpRequest"];
 
@@ -300,10 +302,11 @@ export class FakeApiServer {
       link: `/signup/complete#token=${token}`,
     });
 
-    return new Response(null, {
-      status: 202,
-      headers: { "x-request-id": `req_${this.#nextSeq()}` },
-    });
+    const envelope: MessageResponse = {
+      statusCode: 202,
+      message: "Accepted",
+    };
+    return this.#json(202, envelope);
   }
 
   #handleCompleteSignUp(body: BodyInit | null | undefined): Response {
@@ -312,7 +315,7 @@ export class FakeApiServer {
       !isRecord(parsed) ||
       typeof parsed["token"] !== "string" ||
       typeof parsed["password"] !== "string" ||
-      typeof parsed["display_name"] !== "string"
+      typeof parsed["displayName"] !== "string"
     ) {
       return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
     }
@@ -320,7 +323,7 @@ export class FakeApiServer {
     const payload: CompleteSignUpRequest = {
       token: parsed["token"],
       password: parsed["password"],
-      display_name: parsed["display_name"],
+      displayName: parsed["displayName"],
     };
 
     const tokenEntry = this.#signUpTokens.get(payload.token);
@@ -329,8 +332,8 @@ export class FakeApiServer {
     }
 
     const details: ErrorDetail[] = [];
-    if (payload.display_name.trim().length === 0 || payload.display_name.length > 100) {
-      details.push({ field: "display_name", rule: "length" });
+    if (payload.displayName.trim().length === 0 || payload.displayName.length > 100) {
+      details.push({ field: "displayName", rule: "length" });
     }
     if (payload.password.length < 12 || payload.password.length > 128) {
       details.push({ field: "password", rule: "minLength" });
@@ -347,11 +350,16 @@ export class FakeApiServer {
     tokenEntry.used = true;
     const user = this.seedUser({
       email: tokenEntry.email,
-      display_name: payload.display_name.trim(),
+      display_name: payload.displayName.trim(),
       password: payload.password,
     });
     const session = this.#issueSession(user);
-    return this.#json(201, session);
+    const envelope: SessionResponseEnvelope = {
+      statusCode: 201,
+      message: "Created",
+      data: session,
+    };
+    return this.#json(201, envelope);
   }
 
   #handleLogin(body: BodyInit | null | undefined): Response {
@@ -386,7 +394,12 @@ export class FakeApiServer {
     }
 
     const session = this.#issueSession(user);
-    return this.#json(200, session);
+    const envelope: SessionResponseEnvelope = {
+      statusCode: 200,
+      message: "OK",
+      data: session,
+    };
+    return this.#json(200, envelope);
   }
 
   #handleRefresh(init: RequestInit, presentedToken: string | null): Response {
@@ -415,7 +428,12 @@ export class FakeApiServer {
 
     this.#usedRefreshTokens.add(presentedToken);
     const session = this.#issueSession(user);
-    return this.#json(200, session);
+    const body: SessionResponseEnvelope = {
+      statusCode: 200,
+      message: "OK",
+      data: session,
+    };
+    return this.#json(200, body);
   }
 
   #handleLogout(init: RequestInit, presentedToken: string | null): Response {
@@ -431,10 +449,11 @@ export class FakeApiServer {
     this.#cookieRefreshToken = null;
     this.#activeSession = null;
 
-    return new Response(null, {
-      status: 204,
-      headers: { "x-request-id": `req_${this.#nextSeq()}` },
-    });
+    const body: MessageResponse = {
+      statusCode: 200,
+      message: "Signed out",
+    };
+    return this.#json(200, body);
   }
 
   #handleMe(authorization: string | null): Response {
@@ -456,13 +475,17 @@ export class FakeApiServer {
       return this.#errorJson(401, "VF_UNAUTHENTICATED", `req_${this.#nextSeq()}`);
     }
 
-    const body: MeResponse = {
-      user: {
-        id: user.id,
-        email: user.email,
-        display_name: user.display_name,
+    const body: MeResponseEnvelope = {
+      statusCode: 200,
+      message: "OK",
+      data: {
+        user: {
+          id: user.id,
+          email: user.email,
+          displayName: user.display_name,
+        },
+        workspaces: [...user.workspaces],
       },
-      workspaces: [...user.workspaces],
     };
     return this.#json(200, body);
   }
@@ -470,14 +493,14 @@ export class FakeApiServer {
   #issueSession(user: FakeUserRecord): SessionResponse {
     const { accessToken } = this.seedSession(user);
     return {
-      access_token: accessToken,
-      expires_in: 900,
-      token_type: "Bearer",
+      accessToken,
+      expiresIn: 900,
+      tokenType: "Bearer",
       user: {
         id: user.id,
         email: user.email,
-        display_name: user.display_name,
-        email_verified_at: user.email_verified_at,
+        displayName: user.display_name,
+        emailVerifiedAt: user.email_verified_at,
       },
     };
   }
@@ -500,12 +523,15 @@ export class FakeApiServer {
     retryAfterSeconds?: number,
   ): Response {
     const payload: ErrorResponse = {
-      code,
+      statusCode: status,
       message: code,
-      request_id: requestId,
-      retryable: status >= 500 || status === 429,
-      rule_id: null,
-      ...(details.length > 0 ? { details: [...details] } : {}),
+      error: {
+        code,
+        ruleId: null,
+        requestId,
+        retryable: status >= 500 || status === 429,
+        ...(details.length > 0 ? { details: [...details] } : {}),
+      },
     };
     const headers: Record<string, string> = {
       "Content-Type": "application/json",

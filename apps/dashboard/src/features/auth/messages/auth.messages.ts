@@ -203,7 +203,7 @@ export function mapCompleteSignUpError(error: unknown): CompleteSignUpErrorResul
     let hasUnknownField = error.details.length === 0;
 
     for (const detail of error.details) {
-      if (detail.field === "display_name") {
+      if (detail.field === "displayName") {
         fieldErrors.displayName =
           detail.rule === "maxLength"
             ? FIELD_ERROR_MESSAGES.nameTooLong

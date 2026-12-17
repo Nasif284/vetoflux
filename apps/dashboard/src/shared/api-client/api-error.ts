@@ -1,6 +1,6 @@
 import type { components } from "./schema.gen.ts";
 
-export type ApiErrorCode = components["schemas"]["ErrorResponse"]["code"];
+export type ApiErrorCode = components["schemas"]["ErrorBody"]["code"];
 export type ApiErrorDetail = components["schemas"]["ErrorDetailResponse"];
 
 const API_ERROR_CODE_MAP = {
@@ -53,6 +53,7 @@ export function parseApiErrorCode(raw: unknown): ApiErrorCode | "UNKNOWN_ERROR" 
 export interface ApiErrorInit {
   readonly status: number;
   readonly code: ApiErrorCode | "UNKNOWN_ERROR";
+  readonly ruleId?: string | null;
   readonly requestId: string | null;
   readonly retryable: boolean;
   readonly retryAfterSeconds: number | null;
@@ -66,6 +67,7 @@ export interface ApiErrorInit {
 export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode | "UNKNOWN_ERROR";
+  readonly ruleId: string | null;
   readonly requestId: string | null;
   readonly retryable: boolean;
   readonly retryAfterSeconds: number | null;
@@ -77,6 +79,7 @@ export class ApiError extends Error {
     this.name = "ApiError";
     this.status = init.status;
     this.code = init.code;
+    this.ruleId = init.ruleId ?? null;
     this.requestId = init.requestId;
     this.retryable = init.retryable;
     this.retryAfterSeconds = init.retryAfterSeconds;
@@ -136,16 +139,19 @@ export function buildApiErrorFromResponse(
   const headerRequestId = readHeader(headers, "x-request-id");
   const retryAfterSeconds = parseRetryAfterSeconds(readHeader(headers, "retry-after"));
 
-  if (isRecord(payload)) {
-    const code = parseApiErrorCode(payload["code"]);
+  if (isRecord(payload) && isRecord(payload["error"])) {
+    const errorBody = payload["error"];
+    const code = parseApiErrorCode(errorBody["code"]);
+    const ruleId = typeof errorBody["ruleId"] === "string" ? errorBody["ruleId"] : null;
     const requestId =
-      typeof payload["request_id"] === "string" ? payload["request_id"] : headerRequestId;
-    const retryable = typeof payload["retryable"] === "boolean" ? payload["retryable"] : false;
-    const details = parseErrorDetails(payload["details"]);
+      typeof errorBody["requestId"] === "string" ? errorBody["requestId"] : headerRequestId;
+    const retryable = typeof errorBody["retryable"] === "boolean" ? errorBody["retryable"] : false;
+    const details = parseErrorDetails(errorBody["details"]);
 
     return new ApiError({
       status,
       code,
+      ruleId,
       requestId,
       retryable,
       retryAfterSeconds,
@@ -156,6 +162,7 @@ export function buildApiErrorFromResponse(
   return new ApiError({
     status,
     code: "UNKNOWN_ERROR",
+    ruleId: null,
     requestId: headerRequestId,
     retryable: status >= 500,
     retryAfterSeconds,

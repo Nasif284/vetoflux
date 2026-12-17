@@ -22,6 +22,10 @@ export interface HttpClient {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
   const instance = axios.create({
     baseURL: clientOptions.baseUrl,
@@ -53,8 +57,13 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
         return undefined as TResponse;
       }
 
-      // Response types come from openapi.json, which the backend's tests check against real responses.
-      return response.data as TResponse;
+      if (isRecord(response.data) && "data" in response.data) {
+        // Response types come from openapi.json, which the backend's tests check against real responses.
+        return response.data["data"] as TResponse;
+      }
+
+      // MessageResponse ({ statusCode, message }) carries no data payload.
+      return undefined as TResponse;
     },
   };
 }

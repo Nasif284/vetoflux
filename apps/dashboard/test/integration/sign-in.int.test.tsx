@@ -90,7 +90,7 @@ describe("P01 Sign in", () => {
       await app.user.click(screen.getByRole("button", { name: /continue with google/i }));
 
       expect(assignSpy).toHaveBeenCalledWith(
-        "http://localhost:3000/api/v1/auth/google/start?return_to=%2Fapp",
+        "http://localhost:3000/api/v1/auth/google/start?returnTo=%2Fapp",
       );
     } finally {
       Object.defineProperty(window, "location", {

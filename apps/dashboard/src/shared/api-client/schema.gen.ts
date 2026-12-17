@@ -196,7 +196,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workspaces/{ws}/invites/{invite_id}": {
+    "/api/v1/workspaces/{ws}/invites/{inviteId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -228,7 +228,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workspaces/{ws}/members/{member_id}": {
+    "/api/v1/workspaces/{ws}/members/{memberId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -287,7 +287,13 @@ export interface components {
         AcceptInviteResponse: {
             /** @enum {string} */
             role: "owner" | "admin" | "approver" | "viewer";
-            workspace_id: string;
+            workspaceId: string;
+        };
+        AcceptInviteResponseEnvelope: {
+            data: components["schemas"]["AcceptInviteResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
         };
         ChangeMemberRoleRequest: {
             /** @enum {string} */
@@ -296,7 +302,7 @@ export interface components {
             version: number;
         };
         CompleteSignUpRequest: {
-            display_name: string;
+            displayName: string;
             /** Format: password */
             password: string;
             /** @description From the `#token=` fragment of the emailed link. */
@@ -313,7 +319,16 @@ export interface components {
             name: string;
             slug: string;
             /** @description IANA zone name; default `UTC`. */
-            time_zone?: string;
+            timeZone?: string;
+        };
+        ErrorBody: {
+            /** @enum {string} */
+            code: "VF_VALIDATION_FAILED" | "VF_OAUTH_STATE_INVALID" | "VF_OAUTH_EMAIL_UNVERIFIED" | "VF_TOKEN_INVALID" | "VF_UNAUTHENTICATED" | "VF_KEY_INVALID" | "VF_TOKEN_EXPIRED" | "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" | "VF_REFRESH_REUSED" | "VF_FORBIDDEN" | "VF_UPSTREAM_NOT_GRANTED" | "VF_NOT_FOUND" | "VF_VERSION_CONFLICT" | "VF_CONFLICT" | "VF_IN_USE" | "VF_LAST_OWNER" | "VF_INVITE_EXPIRED" | "VF_PAYLOAD_TOO_LARGE" | "VF_RULE_INVALID" | "VF_DRAFT_NOT_VALIDATED" | "VF_RATE_LIMITED" | "VF_INTERNAL" | "VF_GATEWAY_UNAVAILABLE" | "VF_DEPENDENCY_UNAVAILABLE" | "VF_POLICY_BLOCKED" | "VF_APPROVAL_PENDING" | "VF_BUDGET_EXCEEDED" | "VF_LOOP_DETECTED" | "VF_TOOL_HELD" | "VF_APPROVAL_REJECTED" | "VF_CALL_LIMIT_REACHED" | "VF_TOOL_DISABLED";
+            details?: components["schemas"]["ErrorDetailResponse"][];
+            /** @description Also in the `x-request-id` response header. */
+            requestId: string;
+            retryable: boolean;
+            ruleId: string | null;
         };
         ErrorDetailResponse: {
             /** @description Path of the input that failed, for example `email`. */
@@ -322,32 +337,37 @@ export interface components {
             rule: string;
         };
         ErrorResponse: {
-            /** @enum {string} */
-            code: "VF_VALIDATION_FAILED" | "VF_OAUTH_STATE_INVALID" | "VF_OAUTH_EMAIL_UNVERIFIED" | "VF_TOKEN_INVALID" | "VF_UNAUTHENTICATED" | "VF_KEY_INVALID" | "VF_TOKEN_EXPIRED" | "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" | "VF_REFRESH_REUSED" | "VF_FORBIDDEN" | "VF_UPSTREAM_NOT_GRANTED" | "VF_NOT_FOUND" | "VF_VERSION_CONFLICT" | "VF_CONFLICT" | "VF_IN_USE" | "VF_LAST_OWNER" | "VF_INVITE_EXPIRED" | "VF_PAYLOAD_TOO_LARGE" | "VF_RULE_INVALID" | "VF_DRAFT_NOT_VALIDATED" | "VF_RATE_LIMITED" | "VF_INTERNAL" | "VF_GATEWAY_UNAVAILABLE" | "VF_DEPENDENCY_UNAVAILABLE" | "VF_POLICY_BLOCKED" | "VF_APPROVAL_PENDING" | "VF_BUDGET_EXCEEDED" | "VF_LOOP_DETECTED" | "VF_TOOL_HELD" | "VF_APPROVAL_REJECTED" | "VF_CALL_LIMIT_REACHED" | "VF_TOOL_DISABLED";
-            details?: components["schemas"]["ErrorDetailResponse"][];
+            error: components["schemas"]["ErrorBody"];
             /** @description Plain-language summary for logs; clients show their own copy. */
             message: string;
-            /** @description Also in the `x-request-id` response header. */
-            request_id: string;
-            retryable: boolean;
-            rule_id: string | null;
-        };
-        InvitePageResponse: {
-            items: components["schemas"]["InviteResponse"][];
-            next_cursor: string | null;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
         };
         InviteResponse: {
             /** Format: date-time */
-            created_at: string;
-            created_by: string;
+            createdAt: string;
+            createdBy: string;
             /** Format: email */
             email: string;
             expired: boolean;
             /** Format: date-time */
-            expires_at: string;
+            expiresAt: string;
             id: string;
             /** @enum {string} */
             role: "admin" | "approver" | "viewer";
+        };
+        InviteResponseEnvelope: {
+            data: components["schemas"]["InviteResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        InviteResponsePage: {
+            data: components["schemas"]["InviteResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
         };
         LivenessResponse: {
             /** @enum {string} */
@@ -357,8 +377,14 @@ export interface components {
             user: components["schemas"]["MeUser"];
             workspaces: components["schemas"]["MeWorkspace"][];
         };
+        MeResponseEnvelope: {
+            data: components["schemas"]["MeResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
         MeUser: {
-            display_name: string;
+            displayName: string;
             /** Format: email */
             email: string;
             id: string;
@@ -370,30 +396,50 @@ export interface components {
             role: "owner" | "admin" | "approver" | "viewer";
             slug: string;
         };
-        MemberPageResponse: {
-            items: components["schemas"]["MemberResponse"][];
-            next_cursor: string | null;
-        };
         MemberResponse: {
-            display_name: string;
+            displayName: string;
             /** Format: email */
             email: string;
             id: string;
             /** Format: date-time */
-            joined_at: string;
+            joinedAt: string;
             /** @enum {string} */
             role: "owner" | "admin" | "approver" | "viewer";
-            user_id: string;
+            userId: string;
             version: number;
+        };
+        MemberResponsePage: {
+            data: components["schemas"]["MemberResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
         };
         MemberRoleResponse: {
             id: string;
             /** Format: date-time */
-            joined_at: string;
+            joinedAt: string;
             /** @enum {string} */
             role: "owner" | "admin" | "approver" | "viewer";
-            user_id: string;
+            userId: string;
             version: number;
+        };
+        MemberRoleResponseEnvelope: {
+            data: components["schemas"]["MemberRoleResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        MessageResponse: {
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        PageMeta: {
+            limit: number;
+            page: number;
+            totalItems: number;
+            totalPages: number;
         };
         ReadinessResponse: {
             /** @description Check name → status. */
@@ -404,11 +450,17 @@ export interface components {
             status: "ready";
         };
         SessionResponse: {
-            access_token: string;
-            expires_in: number;
+            accessToken: string;
+            expiresIn: number;
             /** @enum {string} */
-            token_type: "Bearer";
+            tokenType: "Bearer";
             user: components["schemas"]["UserResponse"];
+        };
+        SessionResponseEnvelope: {
+            data: components["schemas"]["SessionResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
         };
         SignInRequest: {
             /** Format: email */
@@ -421,39 +473,48 @@ export interface components {
             email: string;
         };
         UserResponse: {
-            display_name: string;
+            displayName: string;
             /** Format: email */
             email: string;
             /** Format: date-time */
-            email_verified_at: string;
+            emailVerifiedAt: string;
             id: string;
-        };
-        WorkspacePageResponse: {
-            items: components["schemas"]["WorkspaceResponse"][];
-            next_cursor: string | null;
         };
         WorkspaceResponse: {
             /** @enum {string} */
-            audit_retention_class: "30d" | "1y" | "3y" | "7y";
-            config_version: number;
+            auditRetentionClass: "30d" | "1y" | "3y" | "7y";
+            configVersion: number;
             /** Format: date-time */
-            created_at: string;
-            daily_budget_micros: string | null;
+            createdAt: string;
+            dailyBudgetMicros: string | null;
             /** @enum {string} */
-            fail_mode_read_tools: "closed" | "open";
+            failModeReadTools: "closed" | "open";
             /** @enum {string} */
-            fail_mode_write_tools: "closed" | "open";
+            failModeWriteTools: "closed" | "open";
             id: string;
             /** @enum {string} */
-            my_role: "owner" | "admin" | "approver" | "viewer";
+            myRole: "owner" | "admin" | "approver" | "viewer";
             name: string;
-            restore_llm_replies: boolean;
+            restoreLlmReplies: boolean;
             slug: string;
             /** @enum {string} */
             status: "active" | "suspended" | "archived";
             /** @description IANA time zone, for example `Asia/Kolkata`. */
-            time_zone: string;
+            timeZone: string;
             version: number;
+        };
+        WorkspaceResponseEnvelope: {
+            data: components["schemas"]["WorkspaceResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        WorkspaceResponsePage: {
+            data: components["schemas"]["WorkspaceResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
         };
     };
     responses: never;
@@ -506,7 +567,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Dashboard path to land on after sign-in; default `/`. */
-                return_to?: string;
+                returnTo?: string;
             };
             header?: never;
             path?: never;
@@ -560,7 +621,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionResponse"];
+                    "application/json": components["schemas"]["SessionResponseEnvelope"];
                 };
             };
             /** @description VF_VALIDATION_FAILED */
@@ -620,11 +681,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Also clears the refresh cookie. */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
             };
             /** @description VF_UNAUTHENTICATED */
             401: {
@@ -670,7 +733,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionResponse"];
+                    "application/json": components["schemas"]["SessionResponseEnvelope"];
                 };
             };
             /** @description VF_UNAUTHENTICATED, VF_REFRESH_REUSED */
@@ -721,7 +784,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionResponse"];
+                    "application/json": components["schemas"]["SessionResponseEnvelope"];
                 };
             };
             /** @description VF_VALIDATION_FAILED, VF_TOKEN_INVALID */
@@ -780,7 +843,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
             };
             /** @description VF_VALIDATION_FAILED */
             400: {
@@ -838,7 +903,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AcceptInviteResponse"];
+                    "application/json": components["schemas"]["AcceptInviteResponseEnvelope"];
                 };
             };
             /** @description VF_VALIDATION_FAILED, VF_TOKEN_INVALID */
@@ -911,7 +976,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MeResponse"];
+                    "application/json": components["schemas"]["MeResponseEnvelope"];
                 };
             };
             /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
@@ -937,10 +1002,10 @@ export interface operations {
     WorkspacesController_list: {
         parameters: {
             query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
                 /** @description Page size, 1–100; default 50. */
                 limit?: string;
-                /** @description `next_cursor` of the previous page. */
-                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -953,7 +1018,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkspacePageResponse"];
+                    "application/json": components["schemas"]["WorkspaceResponsePage"];
                 };
             };
             /** @description VF_VALIDATION_FAILED */
@@ -1006,7 +1071,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkspaceResponse"];
+                    "application/json": components["schemas"]["WorkspaceResponseEnvelope"];
                 };
             };
             /** @description VF_VALIDATION_FAILED */
@@ -1082,7 +1147,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkspaceResponse"];
+                    "application/json": components["schemas"]["WorkspaceResponseEnvelope"];
                 };
             };
             /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
@@ -1126,10 +1191,10 @@ export interface operations {
     InvitesController_list: {
         parameters: {
             query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
                 /** @description Page size, 1–100; default 50. */
                 limit?: string;
-                /** @description `next_cursor` of the previous page. */
-                cursor?: string;
                 status?: "open";
             };
             header?: never;
@@ -1146,7 +1211,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvitePageResponse"];
+                    "application/json": components["schemas"]["InviteResponsePage"];
                 };
             };
             /** @description VF_VALIDATION_FAILED */
@@ -1221,7 +1286,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InviteResponse"];
+                    "application/json": components["schemas"]["InviteResponseEnvelope"];
                 };
             };
             /** @description VF_VALIDATION_FAILED */
@@ -1303,7 +1368,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                invite_id: string;
+                inviteId: string;
                 /** @description Workspace id. */
                 ws: string;
             };
@@ -1311,11 +1376,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
             };
             /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
             401: {
@@ -1367,10 +1434,10 @@ export interface operations {
     MembersController_list: {
         parameters: {
             query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
                 /** @description Page size, 1–100; default 50. */
                 limit?: string;
-                /** @description `next_cursor` of the previous page. */
-                cursor?: string;
             };
             header?: never;
             path: {
@@ -1386,7 +1453,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberPageResponse"];
+                    "application/json": components["schemas"]["MemberResponsePage"];
                 };
             };
             /** @description VF_VALIDATION_FAILED */
@@ -1441,7 +1508,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                member_id: string;
+                memberId: string;
                 /** @description Workspace id. */
                 ws: string;
             };
@@ -1449,11 +1516,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
             };
             /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
             401: {
@@ -1507,7 +1576,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                member_id: string;
+                memberId: string;
                 /** @description Workspace id. */
                 ws: string;
             };
@@ -1524,7 +1593,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberRoleResponse"];
+                    "application/json": components["schemas"]["MemberRoleResponseEnvelope"];
                 };
             };
             /** @description VF_VALIDATION_FAILED */

@@ -6,7 +6,7 @@ export function toMeSummary(response: MeResponse): MeSummary {
     user: {
       id: response.user.id,
       email: response.user.email,
-      displayName: response.user.display_name,
+      displayName: response.user.displayName,
     },
     workspaces: response.workspaces.map((workspace) => ({
       id: workspace.id,

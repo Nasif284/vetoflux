@@ -13,20 +13,20 @@ import type { SignUpFormValues } from "../validators/sign-up.schema.ts";
 
 export function toSessionData(response: SessionResponse): SessionData {
   return {
-    accessToken: response.access_token,
-    expiresIn: response.expires_in,
+    accessToken: response.accessToken,
+    expiresIn: response.expiresIn,
     user: {
       id: response.user.id,
       email: response.user.email,
-      displayName: response.user.display_name,
-      emailVerifiedAt: response.user.email_verified_at,
+      displayName: response.user.displayName,
+      emailVerifiedAt: response.user.emailVerifiedAt,
     },
   };
 }
 
 export function buildGoogleStartUrl(apiBaseUrl: string, returnTo: string): string {
   const cleanTarget = cleanReturnPath(returnTo);
-  return `${apiBaseUrl}/api/v1/auth/google/start?return_to=${encodeURIComponent(cleanTarget)}`;
+  return `${apiBaseUrl}/api/v1/auth/google/start?returnTo=${encodeURIComponent(cleanTarget)}`;
 }
 
 export function createAuthService(http: HttpClient) {
@@ -57,7 +57,7 @@ export function createAuthService(http: HttpClient) {
       const body: CompleteSignUpRequest = {
         token,
         password: values.password,
-        display_name: values.displayName.trim(),
+        displayName: values.displayName.trim(),
       };
       const response = await http.request<SessionResponse>("/api/v1/auth/signup/complete", {
         method: "POST",

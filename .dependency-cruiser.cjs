@@ -160,6 +160,16 @@ module.exports = {
       to: { path: "^apps/dashboard/src/shared/api-client/" },
     },
     {
+      name: "dashboard-axios-only-in-api-client",
+      comment: "only shared/api-client/ may import axios (dashboard-conventions §2)",
+      severity: "error",
+      from: {
+        path: "^apps/dashboard/src/",
+        pathNot: "^apps/dashboard/src/shared/api-client/",
+      },
+      to: { path: "node_modules/axios" },
+    },
+    {
       name: "production-not-test-code",
       comment: "fakes, builders and test helpers in apps/<app>/test/ never ship",
       severity: "error",
