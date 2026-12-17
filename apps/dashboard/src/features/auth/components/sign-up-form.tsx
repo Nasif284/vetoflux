@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Banner } from "../../../shared/ui/banner.tsx";
+import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useSignUp } from "../hooks/use-sign-up.ts";
@@ -25,17 +26,20 @@ export function SignUpForm({ onSent }: SignUpFormProps) {
 
   const [bannerError, setBannerError] = useState<DisplayError | null>(null);
 
-  const signUpMutation = useSignUp(onSent);
+  const signUpMutation = useSignUp();
   const emailField = register("email");
 
   function submitValues(values: SignUpFormValues): void {
     setBannerError(null);
     signUpMutation.mutate(values, {
+      onSuccess: (email) => {
+        onSent(email);
+      },
       onError: (error) => {
         const mapped = mapSignUpError(error);
-        if (mapped.fieldErrors?.email !== undefined) {
-          setError("email", { message: mapped.fieldErrors.email });
-        }
+        applyFieldErrors(mapped.fieldErrors, ["email"], (field, message, shouldFocus) => {
+          setError(field, { message }, { shouldFocus });
+        });
         if (mapped.bannerError !== undefined) {
           setBannerError(mapped.bannerError);
         }

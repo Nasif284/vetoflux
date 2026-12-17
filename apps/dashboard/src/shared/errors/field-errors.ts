@@ -32,3 +32,24 @@ export function toFieldErrors<TField extends string>(
 
   return { fieldErrors, hasUnknownField };
 }
+
+/**
+ * Applies mapped server field errors in form order, focusing only the first failing field.
+ */
+export function applyFieldErrors<TField extends string>(
+  fieldErrors: Partial<Record<TField, string>> | undefined,
+  fieldOrder: readonly TField[],
+  setFieldError: (field: TField, message: string, shouldFocus: boolean) => void,
+): void {
+  if (fieldErrors === undefined) {
+    return;
+  }
+  let focused = false;
+  for (const field of fieldOrder) {
+    const message = fieldErrors[field];
+    if (message !== undefined) {
+      setFieldError(field, message, !focused);
+      focused = true;
+    }
+  }
+}

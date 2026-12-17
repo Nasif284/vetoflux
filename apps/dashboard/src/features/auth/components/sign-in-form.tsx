@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Banner } from "../../../shared/ui/banner.tsx";
+import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
@@ -26,18 +27,7 @@ export function SignInForm({ onSignedIn }: SignInFormProps) {
 
   const [formError, setFormError] = useState<DisplayError | null>(null);
 
-  const signInMutation = useSignIn(onSignedIn, (error) => {
-    const mapped = mapSignInError(error);
-    if (mapped.fieldErrors?.email !== undefined) {
-      setError("email", { message: mapped.fieldErrors.email });
-    }
-    if (mapped.fieldErrors?.password !== undefined) {
-      setError("password", { message: mapped.fieldErrors.password });
-    }
-    if (mapped.bannerError !== undefined) {
-      setFormError(mapped.bannerError);
-    }
-  });
+  const signInMutation = useSignIn();
   const emailField = register("email");
   const passwordField = register("password");
 
@@ -47,7 +37,24 @@ export function SignInForm({ onSignedIn }: SignInFormProps) {
       onSubmit={(event) => {
         void handleSubmit((values) => {
           setFormError(null);
-          signInMutation.mutate(values);
+          signInMutation.mutate(values, {
+            onSuccess: () => {
+              onSignedIn();
+            },
+            onError: (error) => {
+              const mapped = mapSignInError(error);
+              applyFieldErrors(
+                mapped.fieldErrors,
+                ["email", "password"],
+                (field, message, shouldFocus) => {
+                  setError(field, { message }, { shouldFocus });
+                },
+              );
+              if (mapped.bannerError !== undefined) {
+                setFormError(mapped.bannerError);
+              }
+            },
+          });
         })(event);
       }}
       className="flex flex-col gap-16"

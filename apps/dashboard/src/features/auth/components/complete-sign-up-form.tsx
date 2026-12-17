@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Banner } from "../../../shared/ui/banner.tsx";
+import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
@@ -30,34 +31,37 @@ export function CompleteSignUpForm({ token, onProblem }: CompleteSignUpFormProps
 
   const [bannerError, setBannerError] = useState<DisplayError | null>(null);
 
-  const mutation = useCompleteSignUp(token, (error) => {
-    const mapped = mapCompleteSignUpError(error);
-    switch (mapped.kind) {
-      case "token-invalid":
-        onProblem("expired");
-        return;
-      case "conflict":
-        onProblem("conflict");
-        return;
-      case "error":
-        if (mapped.fieldErrors?.displayName !== undefined) {
-          setError("displayName", { message: mapped.fieldErrors.displayName });
-        }
-        if (mapped.fieldErrors?.password !== undefined) {
-          setError("password", { message: mapped.fieldErrors.password });
-        }
-        if (mapped.bannerError !== undefined) {
-          setBannerError(mapped.bannerError);
-        }
-    }
-  });
+  const mutation = useCompleteSignUp(token);
   const nameField = register("displayName");
   const passwordField = register("password");
   const confirmField = register("confirmPassword");
 
   function submitValues(values: CompleteSignUpFormValues): void {
     setBannerError(null);
-    mutation.mutate(values);
+    mutation.mutate(values, {
+      onError: (error) => {
+        const mapped = mapCompleteSignUpError(error);
+        switch (mapped.kind) {
+          case "token-invalid":
+            onProblem("expired");
+            return;
+          case "conflict":
+            onProblem("conflict");
+            return;
+          case "error":
+            applyFieldErrors(
+              mapped.fieldErrors,
+              ["displayName", "password"],
+              (field, message, shouldFocus) => {
+                setError(field, { message }, { shouldFocus });
+              },
+            );
+            if (mapped.bannerError !== undefined) {
+              setBannerError(mapped.bannerError);
+            }
+        }
+      },
+    });
   }
 
   return (
