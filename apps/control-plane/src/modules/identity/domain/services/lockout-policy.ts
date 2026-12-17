@@ -9,7 +9,6 @@ export class LockoutPolicy {
   readonly maxFailures: number;
   readonly lockMinutes: number;
 
-  // Security: the lock is time-bound (spec Q11), so a victim is never locked out for good.
   constructor(options: LockoutPolicyOptions = {}) {
     this.maxFailures = options.maxFailures ?? 5;
     this.lockMinutes = options.lockMinutes ?? 15;

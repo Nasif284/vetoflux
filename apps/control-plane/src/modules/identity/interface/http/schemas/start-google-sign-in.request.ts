@@ -1,7 +1,6 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsString } from "class-validator";
 
-// Only the type is checked here; ReturnPath refuses anything that is not a dashboard path.
 export class StartGoogleSignInRequest {
   @ApiPropertyOptional({
     type: String,

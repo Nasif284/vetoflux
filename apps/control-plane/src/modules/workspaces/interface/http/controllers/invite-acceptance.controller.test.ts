@@ -64,7 +64,6 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value));
 }
 
-// The envelope's `data`: what the route answered, without `statusCode` and `message`.
 function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
   const data: unknown = bodyOf(response)["data"];
   if (typeof data !== "object" || data === null) {
@@ -80,7 +79,6 @@ async function setup() {
   const users = new InMemoryUserDirectory();
   const tokens = new FakeOpaqueTokenFactory();
   const ids = new SequentialIdGenerator();
-  // No workspace grants at all: accepting is for a signed-in user who is not a member yet.
   const authorizer = new FakeWorkspaceAuthorizer(["read", "manage_members"], []);
   users.add({
     userId: UserId.create(ACCEPTER_ID),
@@ -98,7 +96,6 @@ async function setup() {
     level: "trace",
     destination: {
       write(): void {
-        // Discard log lines: these tests check responses, not logs.
       },
     },
   });
@@ -141,7 +138,6 @@ async function setup() {
   });
   store.workspaces.set(workspace.id.value, workspace);
 
-  /** Stores an open invite for the invited email and returns the token its link would carry. */
   function addInvite(options: { role?: string; expiresAt?: Date } = {}): string {
     const issued = tokens.create();
     const invite = Invite.restore({

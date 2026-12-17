@@ -5,7 +5,6 @@ type Env = Record<string, string | undefined>;
 
 const LEAK = "leaky-value-123";
 
-// A schema that uses every field type. Only fields without a default are required.
 const schema = {
   HOST: field.string(),
   PORT: field.int({ min: 1, max: 65535 }),
@@ -24,7 +23,6 @@ const validEnv: Env = {
   API_KEY: "sk-raw-key",
 };
 
-// Runs loadConfig and returns the ConfigError it throws. Fails the test if nothing is thrown.
 function loadAndCatch(env: Env): ConfigError {
   try {
     loadConfig(schema, env);
@@ -52,11 +50,9 @@ describe("loadConfig", () => {
   });
 
   it("treats an empty string as missing", () => {
-    // HOST and PORT are required, so empty is an error.
     const err = loadAndCatch({ ...validEnv, HOST: "", PORT: "" });
     expect(variablesWithProblems(err)).toStrictEqual(["HOST", "PORT"]);
 
-    // DEBUG has a default, so empty falls back to the default.
     const cfg = loadConfig(schema, { ...validEnv, DEBUG: "" });
     expect(cfg.DEBUG).toBe(false);
   });
@@ -92,7 +88,6 @@ describe("loadConfig", () => {
     expect(err.stack).not.toContain(LEAK);
     expect(JSON.stringify(err.problems)).not.toContain(LEAK);
 
-    // A well-formed URL with the wrong protocol must not leak either.
     const protocolErr = loadAndCatch({ ...validEnv, DB_URL: `http://${LEAK}.example.com` });
     expect(variablesWithProblems(protocolErr)).toStrictEqual(["DB_URL"]);
     expect(protocolErr.message).not.toContain(LEAK);
@@ -107,7 +102,6 @@ describe("loadConfig", () => {
       expect(variablesWithProblems(err), `PORT=${port}`).toStrictEqual(["PORT"]);
     }
 
-    // Sanity check: a plain integer in range is still accepted.
     expect(loadConfig(schema, { ...validEnv, PORT: "1" }).PORT).toBe(1);
   });
 
@@ -135,13 +129,10 @@ describe("loadConfig", () => {
       expect(err.message).not.toContain(LEAK);
     }
 
-    // Both listed protocols are accepted.
     const accepted = loadConfig(schema, { ...validEnv, DB_URL: "postgresql://db.internal/app" });
     expect(accepted.DB_URL).toBe("postgresql://db.internal/app");
   });
 
-  // A URL field comes back as a plain string, so a password inside it would reach any log of
-  // the config. Credentials belong in a field.secret().
   it("rejects a url field that carries a username or password, without echoing it", () => {
     const withCredentials = [
       `postgres://admin:${LEAK}@db.internal/app`,
@@ -174,7 +165,6 @@ describe("loadConfig", () => {
     const cfg = loadConfig(schema, validEnv);
     expect(Object.isFrozen(cfg)).toBe(true);
 
-    // ES modules are strict mode, so writing to a frozen object throws TypeError.
     const target: Record<string, unknown> = cfg;
     expect(() => {
       target["PORT"] = 1;
@@ -186,7 +176,6 @@ describe("loadConfig", () => {
       target["EXTRA"] = "new";
     }).toThrow(TypeError);
 
-    // The values are unchanged and the secret is still the original one.
     expect(cfg.PORT).toBe(8080);
     expect(cfg.API_KEY.reveal()).toBe("sk-raw-key");
   });

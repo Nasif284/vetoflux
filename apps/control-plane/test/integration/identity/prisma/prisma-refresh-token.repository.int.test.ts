@@ -3,7 +3,7 @@ import { RefreshToken } from "../../../../src/modules/identity/domain/entities/r
 import { RefreshTokenRotation } from "../../../../src/modules/identity/domain/services/refresh-token-rotation.ts";
 import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
-import { PrismaRefreshTokenRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-refresh-token.repository.ts";
+import { PrismaRefreshTokenRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-refresh-token.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import {
@@ -44,7 +44,6 @@ interface TokenOverrides {
   revokedAt?: Date | null;
 }
 
-// Token number `n` gets its own id and hash, so tests only say what differs.
 function buildToken(n: number, overrides: TokenOverrides = {}): RefreshToken {
   return RefreshToken.restore({
     id: tokenId(n),
@@ -67,7 +66,6 @@ function seedUser(admin: PrismaClient, id: string, email: string): Promise<numbe
     VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
-// Inserts the row directly as the superuser, so these tests do not depend on `add`.
 function seedToken(admin: PrismaClient, token: RefreshToken): Promise<number> {
   return admin.$executeRaw`
     INSERT INTO refresh_tokens
@@ -134,7 +132,6 @@ function expectSameToken(actual: RefreshToken, expected: RefreshToken): void {
 
 type Outcome = "rotate" | "reused";
 
-// The same steps as RefreshSession.#rotate, run against the real repository.
 async function rotateLikeRefreshSession(
   tx: TransactionClient,
   hash: TokenHash,
@@ -378,7 +375,6 @@ describe("PrismaRefreshTokenRepository", () => {
       markLocked = resolve;
     });
 
-    // Security: the second refresh must wait for the first's lock, then see the token replaced.
     const first = withUser(app, USER_A, (tx) =>
       rotateLikeRefreshSession(tx, hashOf(1), tokenId(2), hashOf(2), async () => {
         markLocked();

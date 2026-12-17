@@ -2,7 +2,7 @@ import { afterAll, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { DatabaseRoleError } from "../../../../src/shared/infrastructure/prisma/database-role.check.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
-import { checkEmailWorkerPrivileges } from "../../../../src/modules/email-delivery/infrastructure/prisma/email-worker-privileges.check.ts";
+import { checkEmailWorkerPrivileges } from "../../../../src/modules/email-delivery/infrastructure/repositories/prisma/email-worker-privileges.check.ts";
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
   const url = urls[name];

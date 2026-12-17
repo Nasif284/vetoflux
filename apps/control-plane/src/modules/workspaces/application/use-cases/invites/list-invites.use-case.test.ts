@@ -20,7 +20,6 @@ const OTHER_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-000000000
 const CALLER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 const ACCEPTER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f88");
 
-// A UUIDv7-looking id; a bigger `n` sorts later.
 function inviteUuid(n: number): string {
   return `0193a5e3-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -31,7 +30,6 @@ function setup() {
   const transaction = new InMemoryWorkspacesTransaction(store, clock);
   const listInvites = new ListInvitesUseCase({ transaction, clock });
 
-  /** Adds an invite; ids sort by `n`. By default it is open and expires in a day. */
   function addInvite(
     n: number,
     options: {

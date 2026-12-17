@@ -77,9 +77,9 @@ import {
   type ListMyWorkspaces,
 } from "./application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import { RolePermissions } from "./domain/services/role-permissions.ts";
-import { IdentityUserDirectory } from "./infrastructure/identity/identity-user-directory.ts";
-import { MembershipsOnlyTransaction } from "./infrastructure/overrides/memberships-only-transaction.ts";
-import { PrismaWorkspacesTransaction } from "./infrastructure/prisma/prisma-workspaces-transaction.ts";
+import { IdentityUserDirectory } from "./infrastructure/services/identity/identity-user-directory.ts";
+import { MembershipsOnlyTransaction } from "./infrastructure/services/overrides/memberships-only-transaction.ts";
+import { PrismaWorkspacesTransaction } from "./infrastructure/repositories/prisma/prisma-workspaces-transaction.ts";
 import { InviteAcceptanceController } from "./interface/http/controllers/invite-acceptance.controller.ts";
 import { InvitesController } from "./interface/http/controllers/invites.controller.ts";
 import { MeController } from "./interface/http/controllers/me.controller.ts";
@@ -88,15 +88,11 @@ import { WorkspacesController } from "./interface/http/controllers/workspaces.co
 import { MembershipWorkspaceAuthorizer } from "./interface/http/guards/membership-workspace-authorizer.ts";
 
 export interface WorkspacesModuleOptions {
-  /** The identity module the app imports; the same object, so Nest builds it only once. */
   identity: Type | DynamicModule;
-  /** Test only: the memberships the authorizer reads roles from. */
   memberships?: MembershipRepository;
 }
 
-// The dashboard page invite emails link to (uiux.md P03 reads `#token=`, spec Q7).
 const INVITE_PATH = "/invite";
-// Security: anti-abuse limits (spec Q11); fixed product rules, so not settings.
 const INVITE_LIMIT_PER_HOUR = 20;
 const WORKSPACES_PER_USER = 10;
 
@@ -105,10 +101,8 @@ const ID_GENERATOR = Symbol("IdGenerator");
 const OPAQUE_TOKENS = Symbol("OpaqueTokenFactory");
 const USER_DIRECTORY = Symbol("UserDirectory");
 const WORKSPACES_TRANSACTION = Symbol("WorkspacesTransaction");
-// The authorizer's own transaction, so a test can swap only the role lookup behind the guard.
 const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
 
-// No static imports: register() adds the identity module the app gives it.
 @Module({
   controllers: [
     WorkspacesController,

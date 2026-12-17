@@ -14,10 +14,8 @@ export class ListMembersUseCase implements ListMembers {
   }
 
   async execute(input: ListMembersInput): Promise<ListMembersResult> {
-    // Checked before any I/O.
     const pagination = Pagination.create(input.page, input.limit);
 
-    // Security: scoped by workspace and caller (Q12).
     const { workspaceId, userId } = input;
     const { items, totalItems } = await this.#transaction.asWorkspace(
       { workspaceId, userId },

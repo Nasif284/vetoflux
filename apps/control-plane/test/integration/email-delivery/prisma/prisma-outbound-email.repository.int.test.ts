@@ -5,7 +5,7 @@ import { RetryPolicy } from "../../../../src/modules/email-delivery/domain/servi
 import {
   PrismaOutboundEmailRepository,
   type OutboundEmailSettings,
-} from "../../../../src/modules/email-delivery/infrastructure/prisma/repositories/prisma-outbound-email.repository.ts";
+} from "../../../../src/modules/email-delivery/infrastructure/repositories/prisma-outbound-email.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { EmailPayload } from "../../../../src/modules/email-delivery/domain/value-objects/email-payload.value-object.ts";
@@ -61,7 +61,6 @@ function inviteRecord(): Record<string, string> {
   };
 }
 
-// Admin seeding: the superuser bypasses RLS and may set every column.
 async function seedEmail(
   admin: PrismaClient,
   id: string,
@@ -108,7 +107,6 @@ async function readRow(admin: PrismaClient, id: string): Promise<StoredRow> {
   return row;
 }
 
-// Claims the next due email, failing the test if the row could not be loaded.
 async function claimEmail(repository: PrismaOutboundEmailRepository): Promise<ClaimedEmail | null> {
   const claimed = await repository.claimNextDue(NOW);
   if (claimed?.kind === "invalid_row") {
@@ -290,7 +288,6 @@ describe("PrismaOutboundEmailRepository", () => {
       });
     }
 
-    // Review fix: the payload decrypted, so only the worker's DASHBOARD_ORIGIN can be wrong.
     it("gives link_off_origin for a payload whose link is off the dashboard origin", async () => {
       await seedEmail(admin, rowId(1), {
         record: { ...inviteRecord(), invite_url: "https://evil.example.com/invites/accept#t=1" },
@@ -313,7 +310,6 @@ describe("PrismaOutboundEmailRepository", () => {
       expect(claimed?.payload).toBe("link_off_origin");
     });
 
-    // A row the mapper refuses must not roll back and block every email behind it.
     it("reports a row it cannot load as an invalid row, with only its id", async () => {
       await seedEmail(admin, rowId(1), { toEmail: "not-an-address" });
 

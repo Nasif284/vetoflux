@@ -39,12 +39,10 @@ export class SignOutUseCase implements SignOut {
     }
 
     const found = await this.#transaction.asUser(userId, async (repositories) => {
-      // Locked like a refresh, so a racing refresh finishes first and its new token is revoked too.
       const token = await repositories.refreshTokens.findByHashForUpdate(hash);
       if (token === null) {
         return false;
       }
-      // Security: any token of the family, even rotated or expired, ends the whole session.
       await repositories.refreshTokens.revokeFamily(token.familyId, this.#clock.now());
       return true;
     });

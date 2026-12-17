@@ -11,17 +11,14 @@ declare module "vitest" {
 
 const APP_ROOT = join(import.meta.dirname, "..", "..");
 
-// The Prisma CLI's own entry file, run with this Node: no shell and no package manager in between.
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js");
 
-/** One Postgres container for the whole integration project, migrated as the migrator. */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const postgres = await startPostgres({
     database: "vf_control",
     logins: [
       { name: "s4_migrator", kind: "migrator" },
       { name: "s4_app", kind: "app" },
-      // The email worker's login: CONNECT only, like s4_app; the migrations grant its rights.
       { name: "s4_system", kind: "app" },
     ],
     migrate: {

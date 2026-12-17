@@ -7,7 +7,6 @@ function copyOf(state: OAuthState): OAuthState {
   return { ...state, expiresAt: new Date(state.expiresAt.getTime()) };
 }
 
-// The real adapter encrypts and authenticates the state; this fake only round-trips it.
 export class FakeOAuthStateSealer implements OAuthStateSealer {
   readonly sealedStates: OAuthState[] = [];
 

@@ -11,7 +11,6 @@ import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
 import { IdentityMessages } from "../messages/identity.messages.ts";
 
 export const AuthEndpoints = {
-  // Security: the same 202 answer every time, so it never shows whether an account exists.
   startSignUp: {
     access: Access.PUBLIC,
     status: HttpStatus.ACCEPTED,

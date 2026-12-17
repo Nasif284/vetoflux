@@ -2,7 +2,6 @@ export interface GetUserProfileInput {
   userId: string;
 }
 
-// Plain strings: other modules read this through identity's index.ts, never identity's domain.
 export interface GetUserProfileResult {
   userId: string;
   email: string;

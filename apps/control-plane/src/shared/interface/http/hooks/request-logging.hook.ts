@@ -11,7 +11,6 @@ interface LoggedReply {
   elapsedTime: number;
 }
 
-/** One log line per request. Security: the route pattern only, never URL, headers or body. */
 export function createRequestLoggingHook(
   logger: Logger,
 ): (request: LoggedRequest, reply: LoggedReply) => Promise<void> {

@@ -62,7 +62,6 @@ export class SignInWithPasswordUseCase implements SignInWithPassword {
 
   async execute(input: SignInWithPasswordInput): Promise<SignInWithPasswordResult> {
     const email = EmailAddress.create(input.email);
-    // Security: validated first, so an oversized password never reaches Argon2.
     const password = PlainPassword.create(input.password);
 
     const userId = await this.#lookup.findUserIdByEmail(email);
@@ -72,7 +71,7 @@ export class SignInWithPasswordUseCase implements SignInWithPassword {
       throw refusal(ErrorCodes.INVALID_CREDENTIALS);
     }
 
-    // Returned, not thrown: a counted failure must commit (docs/specs/s4-sign-in.md §4).
+    // Security: returned, not thrown, so the failure count commits. See docs/specs/s4-sign-in.md §4
     const outcome = await this.#transaction.asUser(userId, (repositories) =>
       this.#attempt(userId, password, input, repositories),
     );
@@ -95,7 +94,6 @@ export class SignInWithPasswordUseCase implements SignInWithPassword {
       return INVALID_CREDENTIALS;
     }
     if (user.isLocked(now)) {
-      // Security: lock checked first; no real hash is checked while locked (spec §12 Q11).
       await this.#passwords.verifyDummy(password);
       return { kind: "refused", code: ErrorCodes.ACCOUNT_LOCKED };
     }

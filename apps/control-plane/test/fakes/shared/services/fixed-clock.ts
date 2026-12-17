@@ -1,4 +1,3 @@
-// Shared by several modules, so it names no module's Clock port; TypeScript matches it by shape.
 export class FixedClock {
   #now: Date;
 

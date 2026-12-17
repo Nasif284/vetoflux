@@ -1,4 +1,3 @@
-// The same list as the ck_workspaces__fail_mode_* CHECKs.
 export const FailModes = Object.freeze({
   CLOSED: "closed",
   OPEN: "open",

@@ -12,7 +12,6 @@ describe("RetentionModule", () => {
   it("provides PurgeExpiredRows and PurgeExpiredRowsJob without touching the database", async () => {
     const logger = createLogger({ service: "email-worker", level: "fatal" });
 
-    // Compiling does not init, so no database is needed (Prisma connects lazily).
     const moduleRef = await Test.createTestingModule({
       imports: [
         LoggerModule.forRoot(logger),

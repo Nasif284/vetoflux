@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
-import { PrismaIdentityLookupRepository } from "../../../../src/modules/identity/infrastructure/prisma/repositories/prisma-identity-lookup.repository.ts";
+import { PrismaIdentityLookupRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-identity-lookup.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 
@@ -37,7 +37,6 @@ function insertUser(admin: PrismaClient, id: string, email: string): Promise<num
     VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now(), 1)`;
 }
 
-// No app.user_id, so these rows are visible to s4_app only through the definer functions.
 describe("PrismaIdentityLookupRepository", () => {
   const { adminUrl, urls } = inject("postgres");
   const clients: PrismaClient[] = [];

@@ -35,7 +35,6 @@ import { CreateWorkspaceRequest } from "../schemas/create-workspace.request.ts";
 import { PageRequest, paginationOf } from "../schemas/page.request.ts";
 import type { WorkspaceResponse } from "../schemas/workspace.response.ts";
 
-// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }
@@ -72,7 +71,6 @@ export class WorkspacesController {
       name: body.name,
       timeZone: body.timeZone,
       ip: request.ip === "" ? null : request.ip,
-      // The hash is of the validated body, so a replay is matched on what the API accepted.
       idempotency: key === undefined ? undefined : { key, requestHash: requestHashOf(body) },
     });
     return toCreatedWorkspaceResponse(result);

@@ -30,10 +30,8 @@ export interface RegisterWithPasswordInput {
 
 export type RegisterFromGoogleInput = Omit<RegisterWithPasswordInput, "passwordHash">;
 
-/** Every stored field, for loading a user back from storage. */
 export type RestoreUserInput = UserState;
 
-// Dates are mutable objects, so they are copied on the way in and out to keep the state private.
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
 function copyDate(date: Date | null): Date | null {
@@ -47,7 +45,6 @@ export class User {
     this.#state = state;
   }
 
-  // Called only once the emailed sign-up link has been used, so the email is already proven.
   static registerWithPassword(input: RegisterWithPasswordInput): User {
     return new User({
       id: input.id,
@@ -64,7 +61,6 @@ export class User {
     });
   }
 
-  // Google has said the email is verified, so the user starts verified and without a password.
   static registerFromGoogle(input: RegisterFromGoogleInput): User {
     return new User({
       id: input.id,
@@ -81,7 +77,6 @@ export class User {
     });
   }
 
-  // Loads a stored user as it is: rules apply when it was created or changed, not when it is read.
   static restore(input: RestoreUserInput): User {
     return new User({
       ...input,
@@ -146,7 +141,6 @@ export class User {
   }
 
   recordFailedLogin(now: Date, policy: LockoutPolicy): void {
-    // Security: a failure during the lock does not extend it, so a lock lasts one period only.
     if (this.isLocked(now)) {
       return;
     }
@@ -166,10 +160,8 @@ export class User {
     this.#state.lastLoginAt = copyDate(now);
   }
 
-  // Same password, newer Argon2 cost, so the security stamp stays and sessions survive.
   upgradePasswordHash(newHash: PasswordHash): void {
     if (this.#state.passwordHash === null) {
-      // Security: a rehash replaces a password; it must never add one to a Google-only account.
       throw IdentityErrors.rehashWithoutPassword();
     }
     this.#state.passwordHash = newHash;

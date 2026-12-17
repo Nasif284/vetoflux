@@ -5,7 +5,7 @@ import type { GoogleCodeExchange } from "../../../src/modules/identity/applicati
 import {
   GOOGLE_TIMEOUT_SECONDS,
   OpenIdClientGoogleIdentity,
-} from "../../../src/modules/identity/infrastructure/openid/openid-client-google-identity.ts";
+} from "../../../src/modules/identity/infrastructure/services/openid/openid-client-google-identity.ts";
 import {
   DEFAULT_EMAIL,
   DEFAULT_NONCE,
@@ -152,7 +152,6 @@ describe("OpenIdClientGoogleIdentity", () => {
       expect(request?.form["code_verifier"]).toBe(CODE_VERIFIER);
       expect(request?.form["redirect_uri"]).toBe(REDIRECT_URI);
 
-      // Either client authentication style is fine: Basic header or secret in the form.
       const expectedBasic = `Basic ${Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString("base64")}`;
       const usesBasic = request?.authorization === expectedBasic;
       const usesForm =
@@ -190,7 +189,6 @@ describe("OpenIdClientGoogleIdentity", () => {
       expect(result).toMatchObject({ outcome: "verified", profile: { emailVerified: false } });
     });
 
-    // Security: only the JSON boolean true counts as verified; a string is not trusted.
     it('reports email_verified "true" (a string) as false', async () => {
       const result = await exchange({ claims: { email_verified: "true" } });
 
@@ -322,7 +320,6 @@ describe("OpenIdClientGoogleIdentity", () => {
     }
 
     it("does not leak the code, verifier or client secret when the token endpoint fails", async () => {
-      // The upstream body echoes the secrets, as a careless provider might.
       const echo = `bad request ${CODE} ${CODE_VERIFIER} ${CLIENT_SECRET}`;
 
       const error = await expectDependencyUnavailable(exchange({ status: 502, body: echo }));

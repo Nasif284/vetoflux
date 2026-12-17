@@ -1,7 +1,6 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsString, Matches } from "class-validator";
 
-// `?page=2&limit=50`: query values are strings, so digits here; Pagination checks the range.
 export class PageRequest {
   @ApiPropertyOptional({
     type: String,
@@ -24,7 +23,6 @@ export class PageRequest {
   limit?: string;
 }
 
-/** The page and limit a list use case takes, from the validated query. */
 export function paginationOf(query: PageRequest): { page?: number; limit?: number } {
   return {
     ...(query.page === undefined ? {} : { page: Number(query.page) }),

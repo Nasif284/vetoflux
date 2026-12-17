@@ -1,4 +1,3 @@
-// Retryable reasons; LINK_OFF_ORIGIN means the worker's DASHBOARD_ORIGIN needs fixing.
 export const TransientFailureCategories = Object.freeze({
   PROVIDER_UNAVAILABLE: "provider_unavailable",
   TIMEOUT: "timeout",
@@ -11,7 +10,6 @@ export const PermanentFailureCategories = Object.freeze({
   LINK_EXPIRED: "link_expired",
 } as const);
 
-// Security: only these codes are stored, never provider text (ck_email_outbox__last_error).
 export const EmailFailureCategories = Object.freeze({
   ...TransientFailureCategories,
   ...PermanentFailureCategories,

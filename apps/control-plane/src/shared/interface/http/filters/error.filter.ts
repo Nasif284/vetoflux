@@ -3,7 +3,6 @@ import { isDomainError } from "@vetoflux/errors";
 import type { Logger } from "@vetoflux/logger";
 import { toErrorResponse } from "./error-response.mapper.ts";
 
-// The parts of Fastify's request and reply this filter uses, so it needs no Fastify types.
 interface RequestWithId {
   id: string;
 }
@@ -12,7 +11,6 @@ interface JsonReply {
   send(payload: unknown): unknown;
 }
 
-/** Answers every error in the api.md shape and logs it once. */
 @Catch()
 export class GlobalErrorFilter implements ExceptionFilter {
   readonly #logger: Logger;
@@ -27,19 +25,16 @@ export class GlobalErrorFilter implements ExceptionFilter {
     const { status, body, unexpected } = toErrorResponse(exception, requestId);
 
     if (unexpected) {
-      // Security: the stack and message go only to the redacting logger, never to the client.
       const err = exception instanceof Error ? exception : undefined;
       this.#logger.error(
         { request_id: requestId, err, thrown_type: typeof exception },
         "Unexpected error",
       );
     } else {
-      // Known errors log `error_code` only (S4 redacts `code`: the OAuth code); causes may leak.
       const crash = crashBehind(exception);
       if (crash === undefined) {
         this.#logger.info({ request_id: requestId, error_code: body.error.code }, "Request failed");
       } else {
-        // A crash-caused denial must not look like a 401. Security: cause type and code only.
         this.#logger.warn(
           { request_id: requestId, error_code: body.error.code, ...crash },
           "Request failed because of an underlying error",

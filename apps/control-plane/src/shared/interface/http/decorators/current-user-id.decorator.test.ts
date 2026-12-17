@@ -15,7 +15,6 @@ import { CurrentUserId } from "./current-user-id.decorator.ts";
 
 const USER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 
-// Stands in for AuthenticationGuard: sets the principal the way the real guard does.
 @Injectable()
 class SetsPrincipalGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {

@@ -27,7 +27,6 @@ describe("PrismaModule", () => {
       imports: [ConfigModule.forRoot(aConfig()), PrismaModule],
     }).compile();
 
-    // Prisma's client is a proxy, so neither instanceof nor printing it works; check its methods.
     const prisma = moduleRef.get<PrismaClient>(PRISMA_CLIENT, { strict: false });
     expect(typeof prisma.$transaction).toBe("function");
     expect(typeof prisma.$queryRaw).toBe("function");

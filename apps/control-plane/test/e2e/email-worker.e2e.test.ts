@@ -47,7 +47,6 @@ function tokenOf(link: string): string {
   return token;
 }
 
-/** The dashboard link in a delivered email's text. */
 function linkIn(email: EmailToSend): string {
   const match = /https?:\/\/\S+#token=\S+/.exec(email.text);
   if (match === null) {
@@ -138,7 +137,6 @@ describe("email worker e2e", () => {
   });
 
   it("delivers the invite email with the invite link, and the token in it accepts the invite", async () => {
-    // Users sign up first: the helper reads the queued payload, which the worker would clear.
     const owner = await world.signUp();
     const invitee = await world.signUp();
     const workspace = await world.createWorkspace(owner);
@@ -314,7 +312,6 @@ describe("email worker e2e", () => {
 
     await startSignUp(email);
 
-    // A negative check needs a wait: several poll intervals (100 ms each) must pass unclaimed.
     await new Promise((resolve) => setTimeout(resolve, 800));
     expect(sender.sent).toEqual([]);
     expect((await outboxState(email, "signup_continue"))?.status).toBe("queued");

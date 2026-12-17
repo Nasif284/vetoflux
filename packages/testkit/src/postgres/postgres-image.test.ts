@@ -12,7 +12,6 @@ describe("POSTGRES_IMAGE", () => {
     const compose = readFileSync(DOCKER_COMPOSE_FILE, "utf8");
     const matches = [...compose.matchAll(/^\s*image:\s*(postgres:\S+)\s*$/gm)];
 
-    // Exactly one Postgres image, so the TS copy cannot drift from a second, different one.
     expect(matches).toHaveLength(1);
     expect(matches[0]?.[1]).toBe(POSTGRES_IMAGE);
   });

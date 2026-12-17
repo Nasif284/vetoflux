@@ -40,12 +40,10 @@ export class CompleteSignUpUseCase implements CompleteSignUp {
   }
 
   async execute(input: CompleteSignUpInput): Promise<CompleteSignUpResult> {
-    // Security: validated before anything costly, so an oversized password never reaches Argon2.
     const password = PlainPassword.create(input.password);
     const displayName = DisplayName.create(input.displayName);
     const tokenHash = this.#tokens.hashOf(input.token);
 
-    // Security: a cheap check first, so junk, stale or taken-email links never cost an Argon2 run.
     await this.#transaction.asSignupToken(tokenHash, async (repositories) => {
       const request = await repositories.signupRequests.findByHash(tokenHash);
       if (request === null || !request.isUsableAt(this.#clock.now())) {
@@ -60,9 +58,7 @@ export class CompleteSignUpUseCase implements CompleteSignUp {
     const passwordHash = await this.#passwords.hash(password);
     const userId = UserId.create(this.#ids.newId());
 
-    // One transaction: no user without a used link, and no used link without a user.
     return this.#transaction.asNewUser(userId, tokenHash, async (repositories) => {
-      // Security: the row lock makes a second concurrent use of the link wait here, then fail.
       const request = await repositories.signupRequests.findByHashForUpdate(tokenHash);
       if (request === null) {
         throw IdentityErrors.linkInvalid();
@@ -70,7 +66,6 @@ export class CompleteSignUpUseCase implements CompleteSignUp {
       const now = this.#clock.now();
       request.consume(now);
 
-      // Checked again after hashing; a later race is still refused by the unique email index.
       if ((await repositories.lookups.findUserIdByEmail(request.email)) !== null) {
         throw IdentityErrors.accountExists();
       }

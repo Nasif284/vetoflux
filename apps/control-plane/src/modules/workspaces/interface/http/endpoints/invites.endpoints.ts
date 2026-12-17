@@ -11,7 +11,6 @@ import { InviteResponseDoc } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
 import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 
-// Every invite route needs manage_members, listing included.
 const MANAGE_MEMBERS = Access.workspace(WorkspaceActions.MANAGE_MEMBERS);
 
 export const InvitesEndpoints = {

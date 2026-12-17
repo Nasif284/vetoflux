@@ -42,7 +42,6 @@ function setup() {
 const MEMBERSHIP_ID = "0193a5e1-7b1c-7d2e-8f3a-4b5c6d7e8c11";
 const T0 = new Date("2026-12-08T10:00:00Z");
 
-// The user owns WORKSPACE_A, stored with a real workspace in the given status.
 function setupWithStoredWorkspace(status: WorkspaceStatus) {
   const store = new InMemoryWorkspacesStore();
   const userId = UserId.create(USER);

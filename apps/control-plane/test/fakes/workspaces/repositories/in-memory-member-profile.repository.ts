@@ -9,7 +9,6 @@ import type { EmailAddress } from "../../../../src/shared/domain/value-objects/e
 import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
-// Joins memberships to `addProfile` profiles, like the definer function joins users.
 export class InMemoryMemberProfileRepository implements MemberProfileRepository {
   readonly #store: InMemoryWorkspacesStore;
   readonly #profiles = new Map<string, UserProfile>();
@@ -27,7 +26,6 @@ export class InMemoryMemberProfileRepository implements MemberProfileRepository 
     this.#failure = error;
   }
 
-  // Lower-case UUIDv7 strings sort in the same order as the uuid column.
   list(workspaceId: WorkspaceId, pagination: Pagination): Promise<MemberProfilesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -39,7 +37,6 @@ export class InMemoryMemberProfileRepository implements MemberProfileRepository 
       }
       const profile = this.#profiles.get(membership.userId.value);
       if (profile === undefined) {
-        // The users foreign key makes this impossible in the database; here it is a test mistake.
         return Promise.reject(new Error("No profile added for a member"));
       }
       found.push({

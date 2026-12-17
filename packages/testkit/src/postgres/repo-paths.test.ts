@@ -18,7 +18,6 @@ describe("repo paths", () => {
   });
 
   it("does not depend on the working directory", () => {
-    // Paths come from the file location, not process.cwd(), so they hold from any folder.
     expect(existsSync(`${REPO_ROOT}/pnpm-workspace.yaml`)).toBe(true);
     expect(DOCKER_COMPOSE_FILE.startsWith(REPO_ROOT)).toBe(true);
     expect(DATABASES_INIT_FILE.startsWith(REPO_ROOT)).toBe(true);

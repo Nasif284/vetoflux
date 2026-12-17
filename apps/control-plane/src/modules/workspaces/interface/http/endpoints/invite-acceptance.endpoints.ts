@@ -8,7 +8,6 @@ import { AcceptInviteRequest } from "../schemas/accept-invite.request.ts";
 import { AcceptInviteResponseDoc } from "../schemas/accept-invite.response.ts";
 import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 
-// Security: signed in, not public: the invite is checked against the account's email (Q5).
 export const InviteAcceptanceEndpoints = {
   accept: {
     access: Access.USER,

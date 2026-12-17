@@ -2,7 +2,7 @@ import { Role } from "./role.value-object.ts";
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 import { INVITE_ROLE_VALUES, type InviteRoleName } from "../enums/invite-role.enum.ts";
 
-// An array lookup, not `raw in someObject`, so names like "__proto__" are never accepted.
+// Security: an array lookup, not `raw in someObject`, so "__proto__" is never accepted.
 function isInviteRoleName(raw: string): raw is InviteRoleName {
   return (INVITE_ROLE_VALUES as readonly string[]).includes(raw);
 }

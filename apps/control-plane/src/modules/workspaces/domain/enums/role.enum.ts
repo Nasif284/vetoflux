@@ -1,4 +1,3 @@
-// The same list as the ck_memberships__role CHECK.
 export const Roles = Object.freeze({
   OWNER: "owner",
   ADMIN: "admin",

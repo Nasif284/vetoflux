@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { EmailDeliveryRepositories } from "../../../../src/modules/email-delivery/application/ports/services/email-delivery-transaction.port.ts";
-import { PrismaEmailDeliveryTransaction } from "../../../../src/modules/email-delivery/infrastructure/prisma/prisma-email-delivery-transaction.ts";
-import type { OutboundEmailSettings } from "../../../../src/modules/email-delivery/infrastructure/prisma/repositories/prisma-outbound-email.repository.ts";
+import { PrismaEmailDeliveryTransaction } from "../../../../src/modules/email-delivery/infrastructure/repositories/prisma/prisma-email-delivery-transaction.ts";
+import type { OutboundEmailSettings } from "../../../../src/modules/email-delivery/infrastructure/repositories/prisma-outbound-email.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { sealEmailPayload } from "../../../../src/shared/infrastructure/email/email-payload-codec.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";

@@ -9,7 +9,6 @@ import {
   WorkspaceFixtureController,
 } from "./fixtures.controllers.ts";
 
-/** Test-only routes that exercise the global guard, pipe, filter and hooks. */
 @Module({
   controllers: [
     PublicFixtureController,

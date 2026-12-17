@@ -10,10 +10,8 @@ import {
 import { LOG_LEVELS } from "@vetoflux/logger";
 import { dashboardOriginRule, decodeKey, KEY_RULE } from "./config-checks.ts";
 
-// Security: only what the worker needs, none of the API's other secrets (spec Q17).
 export const emailWorkerConfigSchema = {
   LOG_LEVEL: field.enum({ values: LOG_LEVELS, default: "info" }),
-  // The s4_system login: it reads and updates email_outbox only.
   EMAIL_WORKER_DATABASE_URL: field.secret(),
   EMAIL_PAYLOAD_KEY: field.secret(),
   DASHBOARD_ORIGIN: field.url({ protocols: ["https:", "http:"] }),
@@ -28,18 +26,13 @@ export const emailWorkerConfigSchema = {
 };
 
 export type EmailWorkerConfig = Config<typeof emailWorkerConfigSchema> & {
-  /** Null means no SMTP login; a Secret, since the user can be a token and config is logged. */
   readonly SMTP_USER: Secret | null;
-  /** Set only when SMTP_USER is. */
   readonly SMTP_PASSWORD: Secret | null;
 };
 
 const LOCAL_HOSTS: readonly string[] = ["localhost", "127.0.0.1", "::1"];
-
-// One "@", something on each side, and no whitespace (CR and LF included).
 const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+$/;
 
-/** Loads the worker's config; throws one ConfigError listing every problem, never values. */
 export function loadEmailWorkerConfig(env: Env): EmailWorkerConfig {
   const problems: ConfigProblem[] = [];
   let config: Config<typeof emailWorkerConfigSchema> | null = null;
@@ -68,7 +61,6 @@ export function loadEmailWorkerConfig(env: Env): EmailWorkerConfig {
   return Object.freeze({ ...config, SMTP_USER: user, SMTP_PASSWORD: password });
 }
 
-/** The 32 bytes of EMAIL_PAYLOAD_KEY; loadEmailWorkerConfig already checked it. */
 export function emailPayloadKeyBytes(config: EmailWorkerConfig): Uint8Array {
   const bytes = decodeKey(config.EMAIL_PAYLOAD_KEY.reveal());
   if (bytes === null) {
@@ -77,7 +69,6 @@ export function emailPayloadKeyBytes(config: EmailWorkerConfig): Uint8Array {
   return bytes;
 }
 
-// Rules the schema cannot express. Each one skips a missing value, which the schema reports.
 function rawValueProblems(env: Env): ConfigProblem[] {
   const problems: ConfigProblem[] = [];
   const key = env.EMAIL_PAYLOAD_KEY;
@@ -95,12 +86,10 @@ function rawValueProblems(env: Env): ConfigProblem[] {
   if (present(from) && !EMAIL_ADDRESS.test(from)) {
     problems.push({ variable: "EMAIL_FROM", rule: "must be one email address, with no spaces" });
   }
-  // Security: a line break in a header value would let it add headers (Bcc) to every email.
   const fromName = env.EMAIL_FROM_NAME;
   if (present(fromName) && /[\r\n]/.test(fromName)) {
     problems.push({ variable: "EMAIL_FROM_NAME", rule: "must not contain line breaks" });
   }
-  // Security: without TLS the one-time links in every email cross the network in clear text.
   const host = env.SMTP_HOST;
   if (env.SMTP_REQUIRE_TLS === "false" && present(host) && !LOCAL_HOSTS.includes(host)) {
     problems.push({

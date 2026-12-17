@@ -40,7 +40,6 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
     return { userId: USER_ID, slug: SLUG, name: NAME, ip: IP, ...overrides };
   }
 
-  /** The same use case, with every call on the collaborators written to `log`. */
   function loggedCreateWorkspace(log: string[]): CreateWorkspace {
     const loggedTransaction: WorkspacesTransaction = {
       asUser: (userId, work) => {
@@ -78,7 +77,6 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
     });
   }
 
-  // The fakes' failWith is sticky, so this wrapper makes recording the event fail only once.
   function failingOnceCreateWorkspace(): CreateWorkspace {
     let failed = false;
     const flakyTransaction: WorkspacesTransaction = {
@@ -173,7 +171,6 @@ describe("CreateWorkspace", () => {
     const { store, createWorkspace, input, failureOf } = setup(2);
 
     await createWorkspace.execute(input({ slug: "acme-one" }));
-    // One below the cap still passes.
     await createWorkspace.execute(input({ slug: "acme-two" }));
     const before = store.snapshot();
 

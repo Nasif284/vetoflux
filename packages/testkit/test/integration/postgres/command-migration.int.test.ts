@@ -11,7 +11,6 @@ const FIXTURES = join(import.meta.dirname, "..", "..", "fixtures");
 const PASSWORD = "a1".repeat(32);
 const FAKE_URL = `postgresql://s4_migrator:${PASSWORD}@127.0.0.1:5432/vf_control`;
 
-/** Runs a fixture script with the node binary that runs the tests; no PATH lookup needed. */
 function fixtureMigration(
   script: string,
   options: {
@@ -31,7 +30,6 @@ function fixtureMigration(
   });
 }
 
-/** The error, its String() form, its message and every `cause`, as one text to search. */
 function textOfError(error: unknown): string {
   const parts: string[] = [];
   let current: unknown = error;
@@ -45,7 +43,6 @@ function textOfError(error: unknown): string {
   return parts.join("\n");
 }
 
-/** Resolves to the error a promise rejects with; fails the test if it resolves. */
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
   try {
     await promise;
@@ -55,7 +52,6 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
   throw new Error("expected the promise to reject");
 }
 
-/** Runs one query on a fresh connection and always closes it. */
 async function query(connectionString: string, sql: string): Promise<Record<string, unknown>[]> {
   const client = new pg.Client({ connectionString });
   await client.connect();
@@ -67,7 +63,6 @@ async function query(connectionString: string, sql: string): Promise<Record<stri
   }
 }
 
-/** Narrows a query cell to a string, so a wrong type fails the test instead of passing silently. */
 function textOf(value: unknown): string {
   if (typeof value !== "string") {
     throw new Error("expected a string value");
@@ -75,7 +70,6 @@ function textOf(value: unknown): string {
   return value;
 }
 
-/** Counts containers, running or stopped, that testkit labelled as its own. */
 async function countTestkitContainers(): Promise<number> {
   const client = await getContainerRuntimeClient();
   const containers = await client.container.dockerode.listContainers({
@@ -164,7 +158,6 @@ describe("commandMigration", () => {
     });
 
     it("on timeout the whole process tree is killed and the call does not wait for grandchildren", async () => {
-      // Like pnpm → prisma → schema-engine: a grandchild that keeps the output pipes open.
       const pidFile = join(directory, "grandchild-pid");
       const run = fixtureMigration("spawn-grandchild.mjs", {
         timeoutMs: 1_000,
@@ -178,7 +171,6 @@ describe("commandMigration", () => {
       expect(Date.now() - started).toBeLessThan(5_000);
       const pid = Number(readFileSync(pidFile, "utf8"));
       expect(Number.isInteger(pid)).toBe(true);
-      // SIGKILL delivery is asynchronous; give the kernel a moment.
       await new Promise((resolve) => setTimeout(resolve, 200));
       expect(isRunning(pid)).toBe(false);
     });

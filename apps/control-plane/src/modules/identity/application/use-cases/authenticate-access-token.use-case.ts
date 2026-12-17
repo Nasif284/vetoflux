@@ -20,7 +20,6 @@ export class AuthenticateAccessTokenUseCase implements AuthenticateAccessToken {
     }
 
     const verification = await this.#verifier.verify(input.token);
-    // Security: the messages never include the token, and "invalid" does not say which check failed.
     switch (verification.outcome) {
       case "valid":
         return {

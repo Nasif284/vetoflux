@@ -1,4 +1,3 @@
-// Logs every method call as "<label>.<method>", bound so #private fields keep working.
 export function recordCalls<T extends object>(target: T, label: string, log: string[]): T {
   return new Proxy(target, {
     get(original, property) {

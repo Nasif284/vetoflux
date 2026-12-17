@@ -6,7 +6,6 @@ import {
   type InviteListFilter,
 } from "../../../domain/enums/invite-list-filter.enum.ts";
 
-// `?status=open&page=1&limit=50`; only open invites can be listed, so status defaults to it.
 export class ListInvitesRequest extends PageRequest {
   @ApiPropertyOptional({ type: String, enum: INVITE_LIST_FILTER_VALUES })
   @IsOptional()

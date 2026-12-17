@@ -15,7 +15,6 @@ export class FakeWorkspaceAuthorizer implements WorkspaceAuthorizer {
 
   authorize(request: WorkspaceAccessRequest): Promise<boolean> {
     this.received.push(request);
-    // Only an exact match of user, workspace and action is a grant.
     const granted = this.#grants.some(
       (grant) =>
         grant.userId === request.userId &&

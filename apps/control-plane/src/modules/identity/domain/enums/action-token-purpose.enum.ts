@@ -1,4 +1,3 @@
-// The same list as the ck_user_action_tokens__purpose CHECK.
 export const ActionTokenPurposes = Object.freeze({
   PASSWORD_RESET: "password_reset",
 } as const);

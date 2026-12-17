@@ -4,18 +4,13 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export interface ActionTokenRepository {
-  /** The token with this hash in any state, locked FOR UPDATE so a link works once; or null. */
   findByHashForUpdate(hash: TokenHash): Promise<ActionToken | null>;
 
-  /** Writes `used_at`, the only column that ever changes on an action token. */
   save(token: ActionToken): Promise<void>;
 
-  /** Sets `used_at = now` on every unused token of this user and purpose, expired or not. */
   markOpenTokensUsed(userId: UserId, purpose: ActionTokenPurpose, now: Date): Promise<void>;
 
-  /** How many tokens of this user and purpose were created at or after `since`, used or not. */
   countCreatedSince(userId: UserId, purpose: ActionTokenPurpose, since: Date): Promise<number>;
 
-  /** Inserts a new token row. Rejects if the id or token hash already exists. */
   add(token: ActionToken): Promise<void>;
 }

@@ -11,15 +11,11 @@ import type {
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
 export interface StartSignUpSettings {
-  /** For example `https://app.vetoflux.dev`, without a trailing slash. */
   dashboardOrigin: string;
-  /** For example `/signup/complete`. */
   signupCompletePath: string;
-  /** For example `/login`. */
   loginPath: string;
 }
 
-// The spec's limit: 3 starts per email per hour, whether or not the email has an account.
 const MAX_STARTS_PER_WINDOW = 3;
 const WINDOW_MILLISECONDS = 60 * 60 * 1000;
 
@@ -50,7 +46,6 @@ export class StartSignUpUseCase implements StartSignUp {
     await this.#transaction.asSignup(async (repositories) => {
       const now = this.#clock.now();
       const windowStart = new Date(now.getTime() - WINDOW_MILLISECONDS);
-      // Security: the count also locks the email, so concurrent starts cannot all pass the limit.
       const recent = await repositories.signupRequests.countCreatedSince(email, windowStart);
       if (recent >= MAX_STARTS_PER_WINDOW) {
         throw IdentityErrors.signUpRateLimited();
@@ -90,7 +85,6 @@ export class StartSignUpUseCase implements StartSignUp {
     return `${dashboardOrigin}${loginPath}`;
   }
 
-  // Security: the token goes in the fragment, which never reaches server logs or Referer (E-Q8).
   #signupUrl(token: string): string {
     const { dashboardOrigin, signupCompletePath } = this.#settings;
     return `${dashboardOrigin}${signupCompletePath}#token=${encodeURIComponent(token)}`;

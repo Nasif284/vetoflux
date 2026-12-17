@@ -4,7 +4,6 @@ import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
 import { WORKSPACE_ACTION_KEY } from "../decorators/require-workspace-action.decorator.ts";
 import { WORKSPACE_AUTHORIZER, type WorkspaceAuthorizer } from "./workspace-access.guard.ts";
 
-// Nest's PATH_METADATA and METHOD_METADATA keys (@nestjs/common/constants, not exported).
 const PATH_METADATA = "path";
 const METHOD_METADATA = "method";
 
@@ -17,7 +16,6 @@ interface Route {
   action: string | undefined;
 }
 
-/** Throws at startup when a route's access rules are broken (s4-foundation §4.8). */
 export function checkRoutePolicy(app: INestApplication): void {
   const authorizer = app.get<WorkspaceAuthorizer>(WORKSPACE_AUTHORIZER);
   const knownActions = new Set(authorizer.knownActions());
@@ -48,7 +46,6 @@ function findProblems(route: Route, knownActions: ReadonlySet<string>): string[]
   return problems;
 }
 
-// Security: the workspace guard checks only a parameter named exactly :ws, so others are refused.
 function workspaceParameterProblems(path: string): string[] {
   const segments = path.split("/");
   return segments.flatMap((segment, index) => {
@@ -93,7 +90,6 @@ function listRoutes(app: INestApplication): Route[] {
       }
       const requestMethod = reflector.get<unknown>(METHOD_METADATA, handler);
       const methodPaths = reflector.get<unknown>(PATH_METADATA, handler);
-      // A method without route metadata is a plain helper, not a route.
       if (typeof requestMethod !== "number" || methodPaths === undefined) {
         return [];
       }
@@ -128,7 +124,6 @@ function joinPath(controllerPath: string, methodPath: string): string {
   return `/${segments.filter((segment) => segment !== "").join("/")}`;
 }
 
-// ":ws", ":ws?" and ":ws(regex)" all name the parameter "ws".
 function pathParameterNames(path: string): string[] {
   return path
     .split("/")

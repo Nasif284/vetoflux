@@ -18,9 +18,7 @@ import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-even
 import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 import { Roles } from "../../../domain/enums/role.enum.ts";
 
-// A key belongs to one user and one route (spec §3.9).
 const IDEMPOTENCY_SCOPE = "POST /workspaces";
-// The database default for `workspaces.time_zone`.
 const DEFAULT_TIME_ZONE = "UTC";
 
 const STRING_FIELDS = [
@@ -97,7 +95,6 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
     return this.#transaction.asNewWorkspace(workspaceId, userId, async (repositories) => {
       const now = this.#clock.now();
 
-      // Claimed before any other write, so a concurrent request with the same key waits here.
       let claimedKeyId: string | null = null;
       if (input.idempotency !== undefined) {
         const claim = await repositories.idempotencyKeys.claim({
@@ -111,7 +108,6 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
           throw WorkspacesErrors.idempotencyKeyReused();
         }
         if (claim.status === "replay") {
-          // Security: stored data is checked before it is returned, so a bad row fails closed.
           if (!isCreateWorkspaceResult(claim.result)) {
             throw WorkspacesErrors.idempotencyResultUnreadable();
           }
@@ -120,7 +116,6 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
         claimedKeyId = claim.id;
       }
 
-      // The count holds a per-user lock, so two parallel creates cannot both pass the cap.
       const created = await repositories.workspaces.countCreatedBy(userId);
       if (created >= this.#settings.workspacesPerUser) {
         throw WorkspacesErrors.workspaceLimitReached();
@@ -143,7 +138,6 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
           now,
         }),
       );
-      // Security: the event goes to the audit ledger, so it names fields, never their values.
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.WORKSPACE_CREATED,

@@ -118,7 +118,6 @@ async function setup() {
     level: "trace",
     destination: {
       write(): void {
-        // Discard log lines: these tests check responses, not logs.
       },
     },
   });
@@ -180,7 +179,6 @@ async function setup() {
     });
   }
 
-  /** Runs the start route and returns what a browser would send back to the callback. */
   async function startFlow(returnTo = "/w/abc"): Promise<{ stateCookie: string; state: string }> {
     const response = await start(returnTo);
     expect(response.statusCode).toBe(302);
@@ -262,7 +260,6 @@ describe("GoogleAuthController start", () => {
     expect(cookie?.attributes.has("httponly")).toBe(true);
     expect(cookie?.attributes.has("secure")).toBe(true);
     expect(cookie?.attributes.get("samesite")?.toLowerCase()).toBe("lax");
-    // Security: no Domain attribute, so the cookie is host-only.
     expect(cookie?.attributes.has("domain")).toBe(false);
   });
 

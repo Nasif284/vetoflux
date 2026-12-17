@@ -51,7 +51,6 @@ describe("checkDatabaseRole", () => {
   it("startup is refused when the login inherits the table owner's rights", async () => {
     await migrator.$executeRaw`CREATE TABLE IF NOT EXISTS role_check_owned (id int)`;
     const admin = connect(adminUrl);
-    // Security: a member of the owning role counts as an owner in Postgres, so RLS is skipped.
     await admin.$executeRaw`GRANT s4_migrator TO s4_app`;
     try {
       await expect(checkDatabaseRole(connect(requireUrl(urls, "s4_app")))).rejects.toThrow(

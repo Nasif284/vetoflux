@@ -16,7 +16,6 @@ import {
   WORKSPACE_ID,
 } from "../retention/retention-seed.ts";
 
-// Runs a statement a login may be refused; what matters is that the rows are still there.
 async function attempt(statement: Promise<unknown>): Promise<void> {
   await statement.catch(() => undefined);
 }

@@ -20,7 +20,6 @@ const DEFAULT_LIMIT = 50;
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 const OTHER_USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f88");
 
-// A UUIDv7-looking id; a bigger `n` sorts later.
 function uuidFor(prefix: string, n: number): string {
   return `${prefix}-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -66,7 +65,6 @@ function setup() {
     store.memberships.set(membership.id.value, membership);
   }
 
-  /** The caller is an owner of active workspaces 1..count. */
   function addCallerWorkspaces(count: number): void {
     for (let n = 1; n <= count; n += 1) {
       addWorkspace(n);

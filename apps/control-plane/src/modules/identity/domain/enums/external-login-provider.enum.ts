@@ -1,4 +1,3 @@
-// The same list as the ck_user_external_logins__provider CHECK.
 export const ExternalLoginProviders = Object.freeze({
   GOOGLE: "google",
 } as const);

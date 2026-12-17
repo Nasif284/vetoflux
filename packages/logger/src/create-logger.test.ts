@@ -6,7 +6,6 @@ import { REDACT_PATHS } from "./redact-paths.ts";
 const CENSOR = "[redacted]";
 const SECRET = "s3cr3t-value-xyz";
 
-// Collects every line the logger writes, so tests can read the raw text and the parsed JSON.
 function makeSink(): { lines: string[]; destination: { write(line: string): void } } {
   const lines: string[] = [];
   return {
@@ -40,9 +39,6 @@ function parseLine(lines: string[], index = 0): Record<string, unknown> {
   return JSON.parse(line) as Record<string, unknown>;
 }
 
-// Reads a nested value from a parsed log line, e.g. dig(entry, "req", "headers", "cookie").
-// Own properties only, read through their descriptors, so a key such as "__proto__" can never
-// reach Object.prototype.
 function dig(value: unknown, ...keys: string[]): unknown {
   let current: unknown = value;
   for (const key of keys) {
@@ -60,7 +56,6 @@ describe("createLogger", () => {
       expect(() => createLogger({ service: "test-service", level }), `level=${level}`).toThrow();
     }
 
-    // Sanity check: every real level is accepted.
     for (const level of ["fatal", "error", "warn", "info", "debug", "trace"]) {
       expect(
         () => createLogger({ service: "test-service", level }),
@@ -146,7 +141,6 @@ describe("createLogger", () => {
     expect(dig(entry, "req", "headers", "authorization")).toBe(CENSOR);
     expect(lines[0]).not.toContain(SECRET);
 
-    // The exported list is frozen. ES modules are strict mode, so changing it throws TypeError.
     expect(Object.isFrozen(REDACT_PATHS)).toBe(true);
     const mutable = REDACT_PATHS as string[];
     expect(() => {
@@ -158,7 +152,6 @@ describe("createLogger", () => {
     expect(REDACT_PATHS).toContain("password");
     expect(REDACT_PATHS).toContain("req.headers.authorization");
 
-    // A logger created afterwards, with no extra paths, still redacts the built-ins.
     const later = makeLogger();
     later.logger.info({ password: SECRET }, "msg");
     expect(dig(parseLine(later.lines), "password")).toBe(CENSOR);
@@ -199,8 +192,6 @@ describe("createLogger", () => {
     expect(entry["trace_id"]).toBe("trace-1");
     expect(entry["service"]).toBe("test-service");
   });
-  // Spec §4.4: callers may add redaction paths but never remove the built-in ones.
-  // pino's child(bindings, { redact }) replaces the parent's paths, so createLogger must stop that.
   it("a child logger given its own redact option still redacts the built-in paths", () => {
     for (const redact of [[], ["custom_field"]]) {
       const { logger, lines } = makeLogger();

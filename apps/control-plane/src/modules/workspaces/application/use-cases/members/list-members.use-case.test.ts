@@ -17,7 +17,6 @@ const WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-000000000001");
 const OTHER_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-000000000002");
 const CALLER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 
-// A UUIDv7-looking id; a bigger `n` sorts later.
 function uuidFor(prefix: string, n: number): string {
   return `${prefix}-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -28,14 +27,12 @@ function setup() {
   const listMembers = new ListMembersUseCase({ transaction });
   const profiledUsers = new Set<string>();
 
-  /** Adds a member (a new user with a profile) to a workspace; membership ids sort by `n`. */
   function addMember(
     n: number,
     options: { workspaceId?: WorkspaceId; userId?: UserId; role?: string; createdAt?: Date } = {},
   ): { userId: UserId; membershipId: MembershipId } {
     const userId = options.userId ?? UserId.create(uuidFor("0193a5e2", n));
     const membershipId = MembershipId.create(uuidFor("0193a5e1", n));
-    // A user has one profile: a second membership of the same user keeps the first one.
     if (!profiledUsers.has(userId.value)) {
       profiledUsers.add(userId.value);
       transaction.repositories.memberProfiles.addProfile({

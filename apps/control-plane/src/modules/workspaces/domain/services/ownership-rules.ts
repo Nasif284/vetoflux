@@ -25,10 +25,8 @@ function isLastOwner(ownerCount: number): boolean {
   return ownerCount <= 1;
 }
 
-// Owner-role rules (spec Q4, api.md "Roles"); the caller counts owners under a workspace lock.
 export class OwnershipRules {
   checkRoleChange(check: RoleChangeCheck): void {
-    // The route guard already requires manage_members; checked again so this rule holds alone.
     if (!canManageMembers(check.actorRole)) {
       throw WorkspacesErrors.roleChangeNotAllowed();
     }
@@ -53,7 +51,6 @@ export class OwnershipRules {
         throw WorkspacesErrors.roleChangeNotAllowed();
       }
     }
-    // Applies to leaving as well: the last owner cannot walk away from the workspace.
     if (check.targetRole.value === Roles.OWNER && isLastOwner(check.ownerCount)) {
       throw WorkspacesErrors.lastOwner();
     }

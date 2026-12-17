@@ -7,7 +7,6 @@ import { IS_PUBLIC_KEY } from "./public.decorator.ts";
 import { RESPONSE_ENVELOPE_KEY } from "../interceptors/response-envelope.interceptor.ts";
 import { WORKSPACE_ACTION_KEY } from "./require-workspace-action.decorator.ts";
 
-// Nest's own metadata keys (@nestjs/common/constants and @nestjs/swagger/dist/constants).
 const HTTP_CODE_KEY = "__httpCode__";
 const SWAGGER_RESPONSES_KEY = "swagger/apiResponse";
 const SWAGGER_SECURITY_KEY = "swagger/apiSecurity";

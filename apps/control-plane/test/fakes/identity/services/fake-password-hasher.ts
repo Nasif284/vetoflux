@@ -5,24 +5,19 @@ import type {
   PasswordHasher,
 } from "../../../../src/modules/identity/application/ports/services/password-hasher.port.ts";
 
-// Hash n is "$argon2id$fake$n"; the password it stands for is kept here, never in the hash.
 export class FakePasswordHasher implements PasswordHasher {
-  /** Passwords given to `hash`, in order. */
   readonly hashed: string[] = [];
-  /** Hashes given to `verify`, in order. */
   readonly verified: string[] = [];
   dummyVerifies = 0;
   readonly #passwordsByHash = new Map<string, string>();
   #needsRehash = false;
 
-  /** A hash for a user built by a test; not recorded in `hashed`. */
   seed(password: string): PasswordHash {
     const hash = PasswordHash.create(`$argon2id$seed$${String(this.#passwordsByHash.size + 1)}`);
     this.#passwordsByHash.set(hash.value, password);
     return hash;
   }
 
-  /** From now on, a successful `verify` reports that the hash should be replaced. */
   requireRehash(): void {
     this.#needsRehash = true;
   }

@@ -7,7 +7,6 @@ import type { StartedPostgres } from "../../../src/postgres/start-postgres.ts";
 
 const DATABASES = ["vf_control", "vf_approvals", "vf_audit", "vf_insights_meta"];
 
-/** Runs one query on a fresh connection and always closes it. */
 async function query(connectionString: string, sql: string): Promise<Record<string, unknown>[]> {
   const client = new pg.Client({ connectionString });
   await client.connect();
@@ -19,7 +18,6 @@ async function query(connectionString: string, sql: string): Promise<Record<stri
   }
 }
 
-/** Narrows a query cell to a string, so a wrong type fails the test instead of passing silently. */
 function textOf(value: unknown): string {
   if (typeof value !== "string") {
     throw new Error("expected a string value");
@@ -31,7 +29,6 @@ function errorCodeOf(error: unknown): unknown {
   return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
 }
 
-/** Counts containers, running or stopped, that testkit labelled as its own. */
 async function countTestkitContainers(): Promise<number> {
   const client = await getContainerRuntimeClient();
   const containers = await client.container.dockerode.listContainers({
@@ -112,7 +109,6 @@ describe("startPostgres", () => {
   it("urls is empty and urlFor throws on an unknown login", () => {
     expect(postgres.urls).toEqual({});
     expect(() => postgres.urlFor("nobody")).toThrow();
-    // Names inherited from Object.prototype are not logins either.
     expect(() => postgres.urlFor("constructor")).toThrow();
     expect(() => postgres.urlFor("toString")).toThrow();
   });

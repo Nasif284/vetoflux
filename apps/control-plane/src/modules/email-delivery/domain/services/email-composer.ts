@@ -1,7 +1,6 @@
 import type { EmailPayload } from "../value-objects/email-payload.value-object.ts";
 import { EmailTemplates } from "../../../../shared/domain/enums/email-template.enum.ts";
 
-/** The longest workspace or inviter name put into an email, in code points. */
 export const EMAIL_NAME_MAX_LENGTH = 100;
 
 export interface ComposedEmail {

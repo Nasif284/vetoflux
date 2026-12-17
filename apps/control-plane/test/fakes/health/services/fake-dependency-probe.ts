@@ -29,7 +29,6 @@ export class FakeDependencyProbe implements DependencyProbe {
     }
   }
 
-  /** Settles every pending "hanging" check successfully. */
   release(): void {
     this.#release();
   }

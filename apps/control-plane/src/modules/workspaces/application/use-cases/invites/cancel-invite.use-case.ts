@@ -14,7 +14,6 @@ function notFound(): DomainError {
   return WorkspacesErrors.inviteNotFound();
 }
 
-// A malformed path id is reported as not found, like any other unknown id (spec §8).
 function checkedInviteId(raw: string): InviteId {
   try {
     return InviteId.create(raw);
@@ -33,7 +32,6 @@ export class CancelInviteUseCase implements CancelInvite {
   }
 
   async execute(input: CancelInviteInput): Promise<void> {
-    // Checked before any I/O.
     const inviteId = checkedInviteId(input.inviteId);
     const { workspaceId, userId } = input;
 
@@ -46,7 +44,6 @@ export class CancelInviteUseCase implements CancelInvite {
       invite.assertCancellable();
 
       await repositories.invites.remove(invite);
-      // Security: the event goes to the audit ledger, so it carries ids only, never the email.
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITE_CANCELLED,

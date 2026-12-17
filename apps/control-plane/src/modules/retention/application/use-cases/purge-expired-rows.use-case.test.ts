@@ -260,7 +260,6 @@ describe("PurgeExpiredRows", () => {
 
       const result = await useCase.execute({ batchSize: 2 });
 
-      // 2, 2, then 1 which is fewer than 2.
       expect(retention.callsTo("deleteSignupRequestsCreatedBefore")).toHaveLength(3);
       expect(result.signupRequests).toBe(5);
       expect(retention.remaining().signupRequests).toBe(0);

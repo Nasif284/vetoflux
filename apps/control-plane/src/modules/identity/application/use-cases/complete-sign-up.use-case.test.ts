@@ -30,7 +30,6 @@ function setup() {
   const accessTokens = new FakeAccessTokens({ clock, ttlSeconds: ACCESS_TTL_SECONDS });
   const ids = new SequentialIdGenerator();
   const passwords = new FakePasswordHasher();
-  // The same lookups the transaction hands out, so a test can stage an answer.
   const lookup = transaction.lookups;
   const issueSession = new IssueSessionUseCase({ tokens, accessTokens, ids, clock });
   const completeSignUp = new CompleteSignUpUseCase({
@@ -42,7 +41,6 @@ function setup() {
     issueSession,
   });
 
-  // The link a user got by email: the plain value goes in the URL, only its hash is stored.
   const link = tokens.create();
   function seedRequest(): void {
     store.signupRequests.set(
@@ -112,12 +110,11 @@ describe("CompleteSignUp", () => {
       code: "VF_TOKEN_INVALID",
     });
 
-    clock.advanceSeconds(3600); // exactly at expiry
+    clock.advanceSeconds(3600);
     await expect(run()).rejects.toMatchObject({ code: "VF_TOKEN_INVALID" });
-    clock.advanceSeconds(60); // after expiry
+    clock.advanceSeconds(60);
     await expect(run()).rejects.toMatchObject({ code: "VF_TOKEN_INVALID" });
 
-    // Used: a fresh clock is not possible, so mark the stored request used directly.
     const used = SignupRequest.restore({
       id: storedRequest().id,
       email: storedRequest().email,
@@ -179,7 +176,6 @@ describe("CompleteSignUp", () => {
   it("fails with VF_CONFLICT when the insert hits the unique email index (race) and leaves the link unused", async () => {
     const { store, lookup, addUserWithEmail, run, storedRequest } = setup();
     addUserWithEmail(SIGNUP_EMAIL);
-    // The lookup answers "free" while the user is already stored, as if added in between.
     lookup.answerEmailWith(null);
 
     await expect(run()).rejects.toMatchObject({ code: "VF_CONFLICT" });

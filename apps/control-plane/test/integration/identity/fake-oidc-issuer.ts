@@ -9,31 +9,22 @@ export const DEFAULT_EMAIL = "alice@example.com";
 
 type Claims = Record<string, unknown>;
 
-/** What the next token endpoint answer should look like. Every field is optional. */
 export interface NextTokenResponse {
-  /** Merged over the default claims; a value of `undefined` removes that claim. */
   claims?: Claims;
-  /** Signs with this key instead of the issuer's own key (same `kid`, so only the signature is wrong). */
   signingKey?: CryptoKey;
-  /** Sends an unsigned ID token (`alg: none`). */
   unsigned?: boolean;
-  /** Leaves `id_token` out of the response. */
   omitIdToken?: boolean;
-  /** Replaces the whole answer: HTTP status and raw body. */
   status?: number;
   body?: string;
-  /** Waits this long before answering. */
   delayMs?: number;
 }
 
 export interface RecordedRequest {
   path: string;
   authorization: string | undefined;
-  /** The parsed `application/x-www-form-urlencoded` body (token endpoint only). */
   form: Record<string, string>;
 }
 
-/** A local OpenID Connect provider standing in for Google, with a key pair made per run. */
 export class FakeOidcIssuer {
   readonly #server: Server;
   readonly #origin: string;
@@ -71,7 +62,6 @@ export class FakeOidcIssuer {
       use: "sig",
     };
 
-    // The handler needs the issuer, and the issuer needs the port, so the handler is wired after listen.
     const server = createServer();
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
@@ -88,7 +78,6 @@ export class FakeOidcIssuer {
     return issuer;
   }
 
-  /** A URL on 127.0.0.1 where nothing listens: the port was free a moment ago. */
   static async closedPortUrl(): Promise<URL> {
     const issuer = await FakeOidcIssuer.start({ clientId: "unused" });
     const url = issuer.url;
@@ -108,7 +97,6 @@ export class FakeOidcIssuer {
     return this.#tokenRequests;
   }
 
-  /** The ID token most recently put into a token response. */
   get lastIdToken(): string | undefined {
     return this.#lastIdToken;
   }
@@ -117,7 +105,6 @@ export class FakeOidcIssuer {
     return `${this.#origin}/authorize`;
   }
 
-  /** The knobs apply to the next token request only, then reset. */
   setNextToken(next: NextTokenResponse): void {
     this.#nextToken = next;
   }
@@ -132,7 +119,6 @@ export class FakeOidcIssuer {
 
   async close(): Promise<void> {
     for (const timer of this.#timers) clearTimeout(timer);
-    // A delayed request would otherwise keep the server open until it answers.
     this.#server.closeAllConnections();
     await new Promise<void>((resolve) => {
       this.#server.close(() => {

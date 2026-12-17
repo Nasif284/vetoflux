@@ -64,15 +64,15 @@ import {
   type StartSignUp,
 } from "./application/ports/use-cases/start-sign-up.use-case.port.ts";
 import { LockoutPolicy } from "./domain/services/lockout-policy.ts";
-import { AesGcmOAuthStateSealer } from "./infrastructure/crypto/aes-gcm-oauth-state-sealer.ts";
-import { Argon2PasswordHasher } from "./infrastructure/crypto/argon2-password-hasher.ts";
-import { ConstantTimeSecretComparer } from "./infrastructure/crypto/constant-time-secret-comparer.ts";
+import { AesGcmOAuthStateSealer } from "./infrastructure/services/crypto/aes-gcm-oauth-state-sealer.ts";
+import { Argon2PasswordHasher } from "./infrastructure/services/crypto/argon2-password-hasher.ts";
+import { ConstantTimeSecretComparer } from "./infrastructure/services/crypto/constant-time-secret-comparer.ts";
 import { RandomOpaqueTokenFactory } from "../../shared/infrastructure/crypto/random-opaque-token-factory.ts";
-import { S256PkceGenerator } from "./infrastructure/crypto/s256-pkce-generator.ts";
-import { JoseAccessTokens } from "./infrastructure/jose/jose-access-tokens.ts";
-import { OpenIdClientGoogleIdentity } from "./infrastructure/openid/openid-client-google-identity.ts";
-import { PrismaIdentityTransaction } from "./infrastructure/prisma/prisma-identity-transaction.ts";
-import { PrismaIdentityLookupRepository } from "./infrastructure/prisma/repositories/prisma-identity-lookup.repository.ts";
+import { S256PkceGenerator } from "./infrastructure/services/crypto/s256-pkce-generator.ts";
+import { JoseAccessTokens } from "./infrastructure/services/jose/jose-access-tokens.ts";
+import { OpenIdClientGoogleIdentity } from "./infrastructure/services/openid/openid-client-google-identity.ts";
+import { PrismaIdentityTransaction } from "./infrastructure/repositories/prisma/prisma-identity-transaction.ts";
+import { PrismaIdentityLookupRepository } from "./infrastructure/repositories/prisma-identity-lookup.repository.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
 import {
@@ -87,16 +87,13 @@ import {
 } from "./interface/http/controllers/google-auth.controller.ts";
 import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
 
-/** Test-only replacement for the binding that e2e tests cannot reach for real. */
 export interface IdentityOverrides {
   googleIdentity?: GoogleIdentity;
 }
 
-// Only S4 signs and verifies access tokens, so these are fixed names, not settings.
 const ACCESS_TOKEN_ISSUER = "vetoflux-control-plane";
 const ACCESS_TOKEN_AUDIENCE = "vetoflux-dashboard";
 const GOOGLE_ISSUER = new URL("https://accounts.google.com");
-// Dashboard pages the sign-up emails link to (uiux.md P33 reads `#token=`; the login page).
 const SIGNUP_COMPLETE_PATH = "/signup/complete";
 const LOGIN_PATH = "/login";
 
@@ -128,7 +125,6 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
       useFactory: (): SecretComparer => new ConstantTimeSecretComparer(),
     },
     {
-      // One instance is both the signer and the verifier, so both use the same key and claims.
       provide: ACCESS_TOKENS,
       useFactory: (config: ControlPlaneConfig, clock: Clock, ids: IdGenerator): JoseAccessTokens =>
         new JoseAccessTokens(
@@ -361,7 +357,6 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
   exports: [AUTHENTICATE_ACCESS_TOKEN, GET_USER_PROFILE, IdentityRequestAuthenticator],
 })
 export class IdentityModule {
-  /** IdentityModule with the given Google instead of the real adapter (tests). */
   static withOverrides(overrides: IdentityOverrides): DynamicModule {
     const providers: Provider[] = [];
     if (overrides.googleIdentity !== undefined) {

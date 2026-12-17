@@ -11,7 +11,6 @@ interface FrameworkReply {
   send(payload?: unknown): unknown;
 }
 
-/** Fastify's router errors, answered through the same mapper and headers; never echoes the path. */
 export function createFrameworkErrorHandler(
   logger: Logger,
 ): (error: Error, request: FrameworkRequest, reply: FrameworkReply) => void {

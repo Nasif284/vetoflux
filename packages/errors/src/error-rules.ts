@@ -1,4 +1,3 @@
-/** Rule names our code puts in ErrorDetail.rule; request validation adds class-validator names. */
 export const ErrorRules = Object.freeze({
   ARGON2ID: "argon2id",
   DASHBOARD_ORIGIN: "dashboard_origin",

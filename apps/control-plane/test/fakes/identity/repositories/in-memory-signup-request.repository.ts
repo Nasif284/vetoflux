@@ -5,7 +5,6 @@ import type { SignupRequestRepository } from "../../../../src/modules/identity/a
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { sameBytes } from "./in-memory-refresh-token.repository.ts";
 
-// Hands out and stores copies, like a database, so a rolled-back transaction leaves rows as they were.
 function copyOf(request: SignupRequest): SignupRequest {
   return SignupRequest.restore({
     id: request.id,
@@ -22,7 +21,6 @@ export class InMemorySignupRequestRepository implements SignupRequestRepository 
   readonly #store: InMemoryIdentityStore;
   readonly #visibleHash: TokenHash | null;
 
-  /** With `visibleHash`, only that request is visible, like the database with the setting. */
   constructor(store: InMemoryIdentityStore, visibleHash: TokenHash | null = null) {
     this.#store = store;
     this.#visibleHash = visibleHash;
@@ -44,7 +42,6 @@ export class InMemorySignupRequestRepository implements SignupRequestRepository 
     return Promise.resolve(this.#find(hash));
   }
 
-  // No locks in memory; like the database, only unused requests are visible to the lock read.
   findByHashForUpdate(hash: TokenHash): Promise<SignupRequest | null> {
     const found = this.#find(hash);
     return Promise.resolve(found === null || found.usedAt !== null ? null : found);

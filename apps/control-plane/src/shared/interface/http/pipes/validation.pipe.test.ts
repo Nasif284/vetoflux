@@ -145,7 +145,6 @@ describe("createValidationPipe", () => {
     expect(error.code).toBe("VF_VALIDATION_FAILED");
   });
 
-  // Fastify rejects this body before the pipe (see e2e); here the pipe alone drops the key.
   it("drops an own __proto__ key so it grants nothing", async () => {
     const pipe = createValidationPipe();
     const body: unknown = JSON.parse('{"name":"a","__proto__":{"isAdmin":true}}');

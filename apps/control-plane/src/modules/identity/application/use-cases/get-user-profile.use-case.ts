@@ -15,7 +15,6 @@ export class GetUserProfileUseCase implements GetUserProfile {
 
   async execute(input: GetUserProfileInput): Promise<GetUserProfileResult | null> {
     const userId = UserId.create(input.userId);
-    // Security: read as that user, so RLS lets this see only the user's own row.
     const user = await this.#transaction.asUser(userId, (repositories) =>
       repositories.users.findById(userId),
     );

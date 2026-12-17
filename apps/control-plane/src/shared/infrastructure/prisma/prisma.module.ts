@@ -6,7 +6,6 @@ import { createPrismaClient } from "./prisma-client.ts";
 
 export const PRISMA_CLIENT = Symbol("PrismaClient");
 
-/** Provides PRISMA_CLIENT, connected lazily as the configured login; disconnects on shutdown. */
 @Global()
 @Module({
   providers: [

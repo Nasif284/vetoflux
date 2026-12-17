@@ -27,7 +27,6 @@ const PROFILE = {
   displayName: "Ada Lovelace",
 };
 
-// A UUIDv7-looking id; a bigger `n` sorts later.
 function uuidFor(prefix: string, n: number): string {
   return `${prefix}-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }

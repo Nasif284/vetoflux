@@ -8,16 +8,12 @@ import { SharedErrors } from "../../../domain/errors/shared.errors.ts";
 
 export interface WorkspaceAccessRequest {
   userId: string;
-  /** The database UUID, without the `ws_` prefix. */
   workspaceId: string;
   action: string;
 }
 
-/** Decides whether a user may perform an action in a workspace. */
 export interface WorkspaceAuthorizer {
-  /** Resolves true only when the action is allowed. Anything else, or a rejection, denies. */
   authorize(request: WorkspaceAccessRequest): Promise<boolean>;
-  /** Every action name a route may declare; checked at startup by checkRoutePolicy. */
   knownActions(): readonly string[];
 }
 
@@ -29,7 +25,6 @@ interface WorkspaceRequest {
   workspaceId?: string;
 }
 
-/** Global guard: a `{ws}` route must declare an action and pass the authorizer (§4.8). */
 export class WorkspaceAccessGuard implements CanActivate {
   readonly #reflector: Reflector;
   readonly #authorizer: WorkspaceAuthorizer;
@@ -53,12 +48,10 @@ export class WorkspaceAccessGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    // Security: checkRoutePolicy refuses to start in this case; denying here is the backstop.
     if (action === undefined) {
       throw forbidden();
     }
     const workspaceId = parseWorkspaceId(rawWorkspaceId);
-    // Security: 404, not 400, so a malformed ID looks the same as another tenant's (api.md).
     if (workspaceId === undefined) {
       throw SharedErrors.notFound();
     }
@@ -71,7 +64,6 @@ export class WorkspaceAccessGuard implements CanActivate {
       workspaceId,
       action,
     });
-    // Security: only an explicit `true` allows; false, undefined or a truthy non-boolean denies.
     if (allowed !== true) {
       throw forbidden();
     }
@@ -86,7 +78,6 @@ export class WorkspaceAccessGuard implements CanActivate {
       if (isDomainError(error) && error.code === ErrorCodes.FORBIDDEN) {
         throw error;
       }
-      // Security: any other failure denies, and its message never reaches the client.
       throw forbidden(error);
     }
   }

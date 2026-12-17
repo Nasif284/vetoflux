@@ -5,12 +5,10 @@ import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
 import type { WorkspaceResponse } from "../schemas/workspace.response.ts";
 
-/** `ws_` + the dashed lowercase UUID (docs/specs/s4-foundation.md §4.8). */
 export function toPublicWorkspaceId(uuid: string): string {
   return `ws_${uuid}`;
 }
 
-// Security: fields listed one by one, so a new Workspace field never leaks into a response.
 export function toWorkspaceResponse(workspace: Workspace, role: Role): WorkspaceResponse {
   return {
     id: toPublicWorkspaceId(workspace.id.value),
@@ -30,7 +28,6 @@ export function toWorkspaceResponse(workspace: Workspace, role: Role): Workspace
   };
 }
 
-// The first answer and an Idempotency-Key replay both come through here, so they match.
 export function toCreatedWorkspaceResponse(result: CreateWorkspaceResult): WorkspaceResponse {
   return {
     id: toPublicWorkspaceId(result.id),

@@ -2,7 +2,6 @@ import type { IssuedSession } from "./issue-session.use-case.port.ts";
 import type { User } from "../../../domain/entities/user.entity.ts";
 
 export interface CompleteSignUpInput {
-  /** The token from the sign-up link. */
   token: string;
   password: string;
   displayName: string;

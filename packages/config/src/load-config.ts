@@ -8,23 +8,14 @@ export type Config<S extends Schema> = { readonly [Name in keyof S]: FieldValue<
 
 type ParseResult = { ok: true; value: unknown } | { ok: false; rule: string };
 
-// Only an optional minus sign and digits: rejects "12abc", "1.5", "1e3", " 12" and "0x10",
-// which Number() or parseInt() would quietly accept or truncate.
+// Only "-" and digits: Number() and parseInt() accept "12abc", "1e3", " 12" and "0x10".
 const WHOLE_NUMBER = /^-?\d+$/;
 
-/**
- * Reads every variable in `schema` from `env` and checks it. Fails closed: if any variable
- * is missing or invalid, it throws one ConfigError listing all of them, and the service
- * must not start. Variables not in the schema are not copied.
- *
- * `env` is a parameter (main passes process.env) so no code reads the environment on its own.
- */
 export function loadConfig<S extends Schema>(schema: S, env: Env): Config<S> {
   const values: Record<string, unknown> = {};
   const problems: ConfigProblem[] = [];
 
   for (const [name, spec] of Object.entries(schema)) {
-    // Object.hasOwn: ignore inherited keys such as "toString" on the env object.
     const raw = Object.hasOwn(env, name) ? env[name] : undefined;
     const result = readField(spec, raw);
     if (result.ok) {
@@ -37,12 +28,10 @@ export function loadConfig<S extends Schema>(schema: S, env: Env): Config<S> {
   if (problems.length > 0) {
     throw new ConfigError(problems);
   }
-  // Every value is a primitive or a frozen Secret, so freezing the top level is a deep freeze.
   return Object.freeze(values) as Config<S>;
 }
 
 function readField(spec: Field, raw: string | undefined): ParseResult {
-  // An empty string counts as missing: `PORT=` in a .env file means "not set".
   if (raw === undefined || raw === "") {
     if (spec.kind !== "secret" && spec.default !== undefined) {
       return { ok: true, value: spec.default };
@@ -50,7 +39,6 @@ function readField(spec: Field, raw: string | undefined): ParseResult {
     return { ok: false, rule: "is required" };
   }
 
-  // Rules below describe what was expected and never repeat `raw`, which may be a secret.
   switch (spec.kind) {
     case "string":
       return { ok: true, value: raw };
@@ -87,15 +75,13 @@ function readInt(min: number | undefined, max: number | undefined, raw: string):
 }
 
 function readBool(raw: string): ParseResult {
-  // Exactly "true" or "false": a typo such as "ture" or "False" must not silently mean false.
   if (raw === "true") return { ok: true, value: true };
   if (raw === "false") return { ok: true, value: false };
   return { ok: false, rule: 'must be "true" or "false"' };
 }
 
 function readUrl(protocols: readonly string[], raw: string): ParseResult {
-  // URL.canParse instead of try/new URL: the TypeError from new URL repeats the input,
-  // and the input could hold a password (postgres://user:pass@host).
+  // Security: URL.canParse, because new URL's TypeError repeats the input, password included.
   if (!URL.canParse(raw)) {
     return { ok: false, rule: "must be a valid URL" };
   }
@@ -103,8 +89,6 @@ function readUrl(protocols: readonly string[], raw: string): ParseResult {
   if (!protocols.includes(url.protocol)) {
     return { ok: false, rule: `must use one of these protocols: ${protocols.join(", ")}` };
   }
-  // A url field is returned as a plain string, so a password inside it would leak wherever
-  // the config is logged. Credentials go in their own field.secret() instead.
   if (url.username !== "" || url.password !== "") {
     return { ok: false, rule: "must not contain a username or password (use a secret field)" };
   }

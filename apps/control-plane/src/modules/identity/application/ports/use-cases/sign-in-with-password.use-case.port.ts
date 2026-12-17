@@ -11,7 +11,6 @@ export interface SignInWithPasswordInput {
 
 export interface SignInWithPasswordResult {
   userId: UserId;
-  /** The user as this sign-in saved it; the controller shows it in the response. */
   user: User;
   session: IssuedSession;
 }

@@ -1,8 +1,6 @@
 import { ConfigError } from "./config-error.ts";
 import type { Secret } from "./secret.ts";
 
-// One description per kind of environment variable. A field with no `default` is required.
-
 export interface StringField {
   readonly kind: "string";
   readonly default?: string;
@@ -28,19 +26,16 @@ export interface EnumField<Value extends string> {
 
 export interface UrlField {
   readonly kind: "url";
-  /** Allowed protocols with the trailing colon, as URL.protocol gives them: "https:". */
   readonly protocols: readonly string[];
   readonly default?: string;
 }
 
-/** Always required: a secret never has a default. */
 export interface SecretField {
   readonly kind: "secret";
 }
 
 export type Field = StringField | IntField | BoolField | EnumField<string> | UrlField | SecretField;
 
-/** The TypeScript type a field produces after loading. */
 export type FieldValue<F extends Field> = F extends StringField
   ? string
   : F extends IntField
@@ -77,10 +72,7 @@ export const field = {
     return Object.freeze({ kind: "url", ...options });
   },
 
-  /**
-   * TypeScript already refuses any argument here. The runtime check also catches
-   * plain JS or a type cast: a default secret would ship a known password to production.
-   */
+  // Security: also catches plain JS or a cast; a default secret would ship a known password.
   secret(...rejected: never[]): SecretField {
     if (rejected.length > 0) {
       throw new ConfigError([

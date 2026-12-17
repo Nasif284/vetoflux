@@ -27,7 +27,6 @@ async function setup(
     level: "trace",
     destination: {
       write(): void {
-        // Discard log lines: these tests check responses, not logs.
       },
     },
   });

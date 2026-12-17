@@ -63,7 +63,6 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
-// The envelope's `data`: what the route answered, without `statusCode` and `message`.
 function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
   const data: unknown = bodyOf(response)["data"];
   if (typeof data !== "object" || data === null) {
@@ -96,7 +95,6 @@ function metaOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(bodyOf(response)["meta"]);
 }
 
-// A UUIDv7-looking id; a bigger `n` sorts later.
 function workspaceUuid(n: number): string {
   return `0193a5e0-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -108,7 +106,6 @@ async function setup() {
   const ids = new SequentialIdGenerator();
   const settings = { workspacesPerUser: WORKSPACES_PER_USER };
   const grants: { userId: string; workspaceId: string; action: string }[] = [];
-  // The fake reads this same array on every call, so grants added later still count.
   const authorizer = new FakeWorkspaceAuthorizer(["read"], grants);
 
   const logger = createLogger({
@@ -116,7 +113,6 @@ async function setup() {
     level: "trace",
     destination: {
       write(): void {
-        // Discard log lines: these tests check responses, not logs.
       },
     },
   });
@@ -151,7 +147,6 @@ async function setup() {
   await created.getHttpAdapter().getInstance().ready();
   app = created;
 
-  /** Seeds an active workspace and a membership for `userId`. */
   function addWorkspaceFor(n: number, userId: string, role: string): void {
     const workspace = Workspace.create({
       id: WorkspaceId.create(workspaceUuid(n)),

@@ -9,7 +9,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vi
 const execFileAsync = promisify(execFile);
 
 const APP_ROOT = join(import.meta.dirname, "..", "..");
-// The TypeScript compiler's own entry file, run with this Node: no shell in between.
 const TSC_CLI = createRequire(import.meta.url).resolve("typescript/lib/tsc.js");
 
 interface Exit {
@@ -17,14 +16,12 @@ interface Exit {
   signal: NodeJS.Signals | null;
 }
 
-/** A running `node main.js`, with everything it printed kept in memory. */
 class RunningMain {
   readonly #child: ChildProcess;
   #output = "";
   readonly exited: Promise<Exit>;
 
   constructor(entryFile: string, env: Record<string, string>) {
-    // An explicit, minimal environment: nothing leaks in from the test runner.
     this.#child = spawn(process.execPath, [entryFile], { env, stdio: ["ignore", "pipe", "pipe"] });
     const collect = (chunk: Buffer): void => {
       this.#output += chunk.toString("utf8");
@@ -42,7 +39,6 @@ class RunningMain {
     return this.#output;
   }
 
-  /** Every complete stdout/stderr line that is a JSON object, parsed. */
   logEntries(): Record<string, unknown>[] {
     const entries: Record<string, unknown>[] = [];
     for (const line of this.#output.split("\n")) {
@@ -66,7 +62,6 @@ class RunningMain {
     this.#child.kill("SIGKILL");
   }
 
-  /** Resolves with the exit, or rejects with the output so far when it takes too long. */
   async waitForExit(timeoutMs: number): Promise<Exit> {
     const timeout = new Promise<never>((_resolve, reject) => {
       setTimeout(() => {
@@ -80,7 +75,6 @@ class RunningMain {
     return Promise.race([this.exited, timeout]);
   }
 
-  /** Polls until the check passes; fails early when the process exits first. */
   async waitUntil(check: () => boolean | Promise<boolean>, timeoutMs: number): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     const state = { exited: false };
@@ -137,7 +131,6 @@ async function isHealthy(port: number): Promise<boolean> {
 describe("main.ts as a real process", () => {
   const { adminUrl, urls } = inject("postgres");
   const appUrl = requireUrl(urls, "s4_app");
-  // Inside the app folder, so the compiled file finds this app's node_modules.
   let buildDir = "";
   let running: RunningMain | undefined;
 
@@ -162,7 +155,6 @@ describe("main.ts as a real process", () => {
       SHUTDOWN_GRACE_MS: "5000",
     };
     const merged: Record<string, string | undefined> = { ...defaults, ...overrides };
-    // An unset variable is left out entirely, as opposed to set to an empty string.
     const env = Object.fromEntries(
       Object.entries(merged).filter((entry): entry is [string, string] => entry[1] !== undefined),
     );
@@ -198,9 +190,7 @@ describe("main.ts as a real process", () => {
 
     expect(exit.code).toBe(1);
     expect(main.output()).toContain("DATABASE_URL");
-    // Security: a config error names variables and rules, never values.
     expect(main.output()).not.toContain("http://localhost:5173");
-    // packages/logger writes pino's numeric levels: 50 is error, 60 is fatal.
     expect(main.logEntries().some((e) => typeof e["level"] === "number" && e["level"] >= 50)).toBe(
       true,
     );
@@ -228,7 +218,6 @@ describe("main.ts as a real process", () => {
     const line = main.logEntries().find((e) => e["msg"] === "control-plane starting");
     const config = line?.["config"] as Record<string, unknown> | undefined;
     expect(config?.["DATABASE_URL"]).toBe("[redacted]");
-    // Plain settings are still shown, so the line is useful to an operator.
     expect(config?.["PORT"]).toBe(port);
     expect(main.output()).not.toContain(passwordOf(appUrl));
   });
@@ -241,7 +230,6 @@ describe("main.ts as a real process", () => {
     try {
       const { main } = await startMain({ PORT: String(port) });
 
-      // The startup check opened the pool, so close the app or it holds the process open.
       const exit = await main.waitForExit(5_000);
 
       expect(exit.code).toBe(1);
@@ -269,7 +257,6 @@ describe("main.ts as a real process", () => {
     const { main, port } = await startMain({ SHUTDOWN_GRACE_MS: "1000" });
     await main.waitUntil(() => isHealthy(port), 30_000);
 
-    // A request whose body never finishes: it stays in flight, so close() keeps waiting.
     const stuck = connect(port, "127.0.0.1");
     stuck.on("error", () => undefined);
     stuck.write(

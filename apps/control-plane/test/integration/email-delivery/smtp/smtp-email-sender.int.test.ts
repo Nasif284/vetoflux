@@ -6,7 +6,7 @@ import {
   SmtpEmailSender,
   SMTP_SEND_TIMEOUT_MS,
   type SmtpSettings,
-} from "../../../../src/modules/email-delivery/infrastructure/smtp/smtp-email-sender.ts";
+} from "../../../../src/modules/email-delivery/infrastructure/services/smtp/smtp-email-sender.ts";
 import { FakeSmtpServer, type FakeSmtpOptions } from "./fake-smtp-server.ts";
 
 const RECIPIENT = "bob.secret@recipient-example.com";

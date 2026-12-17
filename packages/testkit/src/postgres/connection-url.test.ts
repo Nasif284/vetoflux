@@ -22,7 +22,6 @@ describe("buildConnectionUrl", () => {
     expect(url.pathname).toBe("/vf_control");
     expect(url.username).toBe("s4_app");
     expect(decodeURIComponent(url.password)).toBe(password);
-    // Reserved characters must be encoded, never pasted raw into the URL.
     expect(result).not.toContain(password);
   });
 

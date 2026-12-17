@@ -8,7 +8,6 @@ export interface GetCurrentUserInput {
 
 export interface GetCurrentUserResult {
   user: UserProfile;
-  /** Every active workspace the user belongs to, with the user's role, by workspace id. */
   workspaces: MyWorkspace[];
 }
 

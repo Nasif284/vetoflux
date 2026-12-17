@@ -7,7 +7,6 @@ export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-// Hands out and stores copies, like a database, so a rolled-back transaction leaves rows as they were.
 function copyOf(token: RefreshToken, changes: { revokedAt?: Date } = {}): RefreshToken {
   return RefreshToken.restore({
     id: token.id,
@@ -55,7 +54,6 @@ export class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
       return Promise.reject(new Error("save of a refresh token that was never added"));
     }
     if (token.replacedById !== null && !this.#store.refreshTokens.has(token.replacedById)) {
-      // Like the replaced_by_id foreign key: the replacement row must exist first.
       return Promise.reject(new Error("foreign key violation on replaced_by_id"));
     }
     this.#store.refreshTokens.set(token.id, copyOf(token));

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { IdempotencyKeyClaim } from "../../../../src/modules/workspaces/application/ports/repositories/idempotency-key.repository.port.ts";
-import { PrismaIdempotencyKeyRepository } from "../../../../src/modules/workspaces/infrastructure/prisma/repositories/prisma-idempotency-key.repository.ts";
+import { PrismaIdempotencyKeyRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-idempotency-key.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";

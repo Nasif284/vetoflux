@@ -20,7 +20,6 @@ interface ActionTokenState {
   createdAt: Date;
 }
 
-/** Every stored field, for loading a token back from storage. */
 export type RestoreActionTokenInput = ActionTokenState;
 
 export interface IssueActionTokenInput {
@@ -45,7 +44,6 @@ export class ActionToken {
     this.#state = state;
   }
 
-  // The lifetime comes from the purpose, so no caller can issue a longer-lived token.
   static issue(input: IssueActionTokenInput): ActionToken {
     const lifetimeMinutes = ACTION_TOKEN_LIFETIME_MINUTES[input.purpose.value];
     return new ActionToken({
@@ -60,7 +58,6 @@ export class ActionToken {
     });
   }
 
-  // Loads a stored token as it is: the lifetime rule applies when it is issued.
   static restore(input: RestoreActionTokenInput): ActionToken {
     return new ActionToken({
       ...input,
@@ -108,7 +105,6 @@ export class ActionToken {
       now.getTime() < this.#state.expiresAt.getTime() &&
       purpose.equals(this.#state.purpose);
     if (!isUsable) {
-      // Security: one message for every reason, so a caller cannot learn which rule failed.
       throw IdentityErrors.linkInvalid();
     }
     this.#state.usedAt = copyDate(now);

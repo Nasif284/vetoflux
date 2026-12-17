@@ -22,7 +22,6 @@ function notFound(): DomainError {
   return WorkspacesErrors.memberNotFound();
 }
 
-// A malformed path id is reported as not found, like any other unknown id (spec §8).
 function checkedMembershipId(raw: string): MembershipId {
   try {
     return MembershipId.create(raw);
@@ -50,7 +49,6 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
   }
 
   async execute(input: ChangeMemberRoleInput): Promise<ChangeMemberRoleResult> {
-    // Checked before any I/O.
     const newRole = Role.create(input.role);
     const version = checkedVersion(input.version);
     const membershipId = checkedMembershipId(input.membershipId);
@@ -62,7 +60,6 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
       if (workspace === null) {
         throw notFound();
       }
-      // Read again under the lock; the guard's check may be stale.
       const actorRole = await repositories.memberships.findRole(workspaceId.value, userId);
       if (actorRole === null) {
         throw WorkspacesErrors.notAMember();
@@ -86,7 +83,6 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
       const now = this.#clock.now();
       target.changeRole(newRole, now);
       const newVersion = await repositories.memberships.save(target);
-      // Security: the event goes to the audit ledger, so it names the field, never the roles.
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.MEMBERSHIP_ROLE_CHANGED,
@@ -99,7 +95,6 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
         occurredAt: now,
       });
 
-      // Security: a member who can no longer manage members loses their open invites too.
       if (!this.#permissions.allows(newRole, MANAGE_MEMBERS)) {
         const cancelled = await repositories.invites.removeOpenCreatedBy(
           workspaceId,

@@ -4,7 +4,6 @@ import type { UserRepository } from "../../../../src/modules/identity/applicatio
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { IdentityErrors } from "../../../../src/modules/identity/domain/errors/identity.errors.ts";
 
-// Hands out and stores copies, so changes count only after `save`, and rollbacks hold.
 function copyOf(user: User, version = user.version): User {
   return User.restore({
     id: user.id,
@@ -34,7 +33,6 @@ export class InMemoryUserRepository implements UserRepository {
     return Promise.resolve(stored === undefined ? null : copyOf(stored));
   }
 
-  // Nothing to lock in memory; the call is recorded so a test can check the lock was asked for.
   findByIdForUpdate(id: UserId): Promise<User | null> {
     this.lockedIds.push(id.value);
     return this.findById(id);
@@ -45,7 +43,6 @@ export class InMemoryUserRepository implements UserRepository {
     if (stored.some((existing) => existing.id.equals(user.id))) {
       return Promise.reject(new Error("unique violation on users.id"));
     }
-    // Like the citext unique index: the email is taken in any letter case.
     if (stored.some((existing) => existing.email.equals(user.email))) {
       return Promise.reject(IdentityErrors.userEmailTaken());
     }

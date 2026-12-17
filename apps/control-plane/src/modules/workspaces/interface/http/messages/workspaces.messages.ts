@@ -1,4 +1,3 @@
-// The `message` of each successful answer; errors carry theirs from workspaces.errors.ts.
 export const WorkspacesMessages = Object.freeze({
   WORKSPACE_CREATED: "Workspace created.",
   WORKSPACES_RETRIEVED: "Workspaces retrieved.",

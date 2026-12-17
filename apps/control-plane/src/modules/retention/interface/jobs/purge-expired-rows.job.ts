@@ -6,13 +6,10 @@ import type {
 } from "../../application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 
 export interface PurgeExpiredRowsJobSettings {
-  /** Time between runs; the first run is at start. */
   intervalMs: number;
-  /** The most rows one delete statement removes. */
   batchSize: number;
 }
 
-/** Runs the clean-up at start and every interval; idempotent, so parallel workers are safe. */
 export class PurgeExpiredRowsJob {
   readonly #purgeExpiredRows: Pick<PurgeExpiredRows, "execute">;
   readonly #logger: Logger;
@@ -39,7 +36,6 @@ export class PurgeExpiredRowsJob {
     this.#loop = this.#run();
   }
 
-  /** Stops the loop; resolves once the run in progress, if any, has finished. */
   async stop(): Promise<void> {
     this.#running = false;
     this.#wake?.();
@@ -58,7 +54,6 @@ export class PurgeExpiredRowsJob {
     try {
       result = await this.#purgeExpiredRows.execute({ batchSize: this.#settings.batchSize });
     } catch (error) {
-      // A failed run is retried at the next interval; the next run deletes what this one missed.
       this.#logger.error({ error_code: errorCodeOf(error) }, "Clean-up run failed");
       return;
     }
@@ -68,7 +63,6 @@ export class PurgeExpiredRowsJob {
     }
   }
 
-  // A sleep that stop() can cut short, so shutdown never waits for a whole interval.
   #sleep(ms: number): Promise<void> {
     if (!this.#running) {
       return Promise.resolve();

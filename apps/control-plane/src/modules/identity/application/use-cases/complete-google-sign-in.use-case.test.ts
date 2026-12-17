@@ -107,7 +107,6 @@ function setup() {
     google.answerWith({ outcome: "verified", profile: profile(overrides) });
   }
 
-  /** Seeds a password user, verified at T0 like every password user. */
   function seedUser(options: { failures?: number } = {}): User {
     const user = User.registerWithPassword({
       id: USER_ID,
@@ -135,7 +134,6 @@ function setup() {
     store.externalLogins.set(login.id, login);
   }
 
-  /** An older sign-in of the user, with its own family. */
   function seedOldRefreshToken(): RefreshToken {
     const token = RefreshToken.issue({
       id: "old-token-1",
@@ -460,7 +458,6 @@ describe("CompleteGoogleSignIn", () => {
 
   it("rolls back the new user when the external login cannot be added", async () => {
     const t = setup();
-    // Another user already owns this Google subject, but the lookup did not see it.
     const other = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f99");
     t.store.externalLogins.set(
       "link-other",

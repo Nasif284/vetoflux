@@ -3,7 +3,6 @@ import type { MeResponse } from "../schemas/me.response.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 import { toPublicWorkspaceId } from "./workspace.presenter.ts";
 
-// Security: fields listed one by one at both levels, so nothing else leaks.
 export function toMeResponse(result: GetCurrentUserResult): MeResponse {
   return {
     user: {

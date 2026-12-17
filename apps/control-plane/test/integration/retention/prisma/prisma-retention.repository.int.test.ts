@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
-import { PrismaRetentionRepository } from "../../../../src/modules/retention/infrastructure/prisma/repositories/prisma-retention.repository.ts";
+import { PrismaRetentionRepository } from "../../../../src/modules/retention/infrastructure/repositories/prisma-retention.repository.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import {
   daysAgo,

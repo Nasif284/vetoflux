@@ -35,10 +35,8 @@ export class StartGoogleSignInUseCase implements StartGoogleSignIn {
   }
 
   async execute(input: StartGoogleSignInInput): Promise<StartGoogleSignInResult> {
-    // Security: check the return path first, so an open redirect never reaches Google.
     const returnTo = ReturnPath.create(input.returnTo);
 
-    // Security: fresh 256-bit `state` (login CSRF) and `nonce` (ID token replay).
     const state = this.#tokens.create().value;
     const nonce = this.#tokens.create().value;
     const pkce = this.#pkce.create();
@@ -46,7 +44,6 @@ export class StartGoogleSignInUseCase implements StartGoogleSignIn {
       this.#clock.now().getTime() + OAUTH_STATE_LIFETIME_MINUTES * MS_PER_MINUTE,
     );
 
-    // Security: the PKCE verifier goes only into the sealed cookie; Google sees the challenge.
     const sealedState = this.#sealer.seal({
       state,
       nonce,

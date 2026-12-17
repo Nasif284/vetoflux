@@ -9,7 +9,6 @@ class Fixture {
   closed(): void {}
 }
 
-// The target type Reflector.get accepts for a handler.
 type Handler = Parameters<Reflector["get"]>[1];
 
 function methodOf(name: string): Handler {

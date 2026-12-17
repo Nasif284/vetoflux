@@ -89,7 +89,6 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
     return result;
   }
 
-  // Changes the email's state for one delivery attempt; the caller saves it.
   async #deliver(
     email: OutboundEmail,
     payload: EmailPayload | PayloadProblem,

@@ -1,4 +1,3 @@
-// The workspace and membership event types written to the outbox (spec s4-workspaces Q15).
 export const ConfigChangeEventTypes = Object.freeze({
   WORKSPACE_CREATED: "workspace.created",
   MEMBERSHIP_ADDED: "membership.added",

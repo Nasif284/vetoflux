@@ -77,7 +77,6 @@ export function bearer(user: TestUser): Record<string, string> {
   return { authorization: `Bearer ${user.accessToken}` };
 }
 
-/** Drives the real app through its HTTP API; reads queued emails as the superuser. */
 export class WorkspaceWorld {
   readonly #app: NestFastifyApplication;
   readonly #admin: PrismaClient;
@@ -93,7 +92,6 @@ export class WorkspaceWorld {
     return this.#app;
   }
 
-  // s4_app cannot SELECT email_outbox, so the superuser reads the queued payload.
   async newestEmail(toEmail: string, template: string): Promise<Record<string, string>> {
     const rows = await this.#admin.$queryRaw<{ id: string; payloadEnc: Uint8Array }[]>`
       SELECT id::text AS "id", payload_enc AS "payloadEnc"
@@ -187,7 +185,6 @@ export class WorkspaceWorld {
     return this.request(user, "POST", "/invites/accept", { payload: { token } });
   }
 
-  /** Signs up a new user and joins them to the workspace through a real invite. */
   async joinAs(owner: TestUser, workspace: WorkspaceBody, role: string): Promise<TestUser> {
     const user = await this.signUp();
     await this.invite(owner, workspace, user.email, role);

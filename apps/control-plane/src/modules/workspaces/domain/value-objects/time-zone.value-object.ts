@@ -1,14 +1,12 @@
 import { DomainError } from "@vetoflux/errors";
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
-// Raw offsets like "+05:30" are refused: Postgres reads them with POSIX (inverted) signs.
 const OFFSET = /^[+-]/;
 
 function rejected(): DomainError {
   return WorkspacesErrors.timeZoneUnknown();
 }
 
-// Intl.DateTimeFormat knows every zone name; supportedValuesOf lists only one (old) name each.
 function isKnownTimeZone(raw: string): boolean {
   try {
     new Intl.DateTimeFormat("en", { timeZone: raw });
@@ -25,7 +23,6 @@ export class TimeZone {
     this.value = value;
   }
 
-  // Stored exactly as sent; lookup ignores case, so "asia/kolkata" is accepted too.
   static create(raw: string): TimeZone {
     if (raw === "" || OFFSET.test(raw) || !isKnownTimeZone(raw)) {
       throw rejected();

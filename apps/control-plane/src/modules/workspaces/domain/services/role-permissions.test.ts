@@ -8,7 +8,6 @@ import { WORKSPACE_ACTION_VALUES } from "../enums/workspace-action.enum.ts";
 
 type Row = { owner: boolean; admin: boolean; approver: boolean; viewer: boolean };
 
-// Written out by hand from the api.md Roles table, not derived from the implementation.
 const EXPECTED: Record<string, Row> = {
   read: { owner: true, admin: true, approver: true, viewer: true },
   decide_approvals: { owner: true, admin: true, approver: true, viewer: false },

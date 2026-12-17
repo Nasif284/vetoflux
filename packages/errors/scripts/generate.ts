@@ -1,5 +1,3 @@
-// Build step: catalog.yaml -> src/generated/codes.ts. Run by `pnpm turbo run generate`.
-// Exits non-zero on an invalid catalog, so turbo stops before typecheck, lint and test.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CatalogError, parseCatalog, renderCodes } from "./catalog.ts";
@@ -15,7 +13,6 @@ try {
   if (!(error instanceof CatalogError)) {
     throw error;
   }
-  // A build script has no logger; stderr is the right place for a build failure.
   process.stderr.write(`${error.message}\n`);
   process.exitCode = 1;
 }

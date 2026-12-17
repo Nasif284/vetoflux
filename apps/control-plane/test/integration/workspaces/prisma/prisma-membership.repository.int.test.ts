@@ -10,8 +10,8 @@ import { TimeZone } from "../../../../src/modules/workspaces/domain/value-object
 import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../../src/modules/workspaces/domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../../src/modules/workspaces/domain/value-objects/workspace-slug.value-object.ts";
-import { PrismaMembershipRepository } from "../../../../src/modules/workspaces/infrastructure/prisma/repositories/prisma-membership.repository.ts";
-import { PrismaWorkspaceRepository } from "../../../../src/modules/workspaces/infrastructure/prisma/repositories/prisma-workspace.repository.ts";
+import { PrismaMembershipRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-membership.repository.ts";
+import { PrismaWorkspaceRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-workspace.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -266,7 +266,6 @@ describe("PrismaMembershipRepository", () => {
         r.listForUser(UserId.create(USER_B), Pagination.create(1, 50)),
       );
 
-      // Security: the count is scoped like the rows, so it never reveals another user's total.
       expect(totalItems).toBe(2);
 
       expect(items.map((item) => item.workspace.id.value)).toEqual([WORKSPACE_B, W1]);
@@ -481,7 +480,6 @@ describe("PrismaMembershipRepository", () => {
     const OWNER_1 = USER_A;
     const OWNER_2 = USER_B;
 
-    // The same steps as ChangeMemberRole, here for an owner who demotes themselves.
     async function demoteSelfLikeChangeMemberRole(
       tx: TransactionClient,
       actorId: string,
@@ -494,7 +492,6 @@ describe("PrismaMembershipRepository", () => {
         await memberships.findByUser(workspaceId, UserId.create(actorId)),
       );
       const ownerCount = await memberships.countOwners(workspaceId);
-      // The pause sits between reading the owner count and writing, where a race would happen.
       await afterCount();
       const newRole = Role.create("admin");
       new OwnershipRules().checkRoleChange({
@@ -519,7 +516,6 @@ describe("PrismaMembershipRepository", () => {
         markLocked = resolve;
       });
 
-      // Security: the second must wait for the workspace lock, then count the owners again.
       const first = rejectionOrNull(
         withWorkspace(app, { workspaceId: WORKSPACE_A, userId: OWNER_1 }, (tx) =>
           demoteSelfLikeChangeMemberRole(tx, OWNER_1, async () => {
@@ -551,7 +547,6 @@ describe("PrismaMembershipRepository", () => {
   });
 });
 
-// Resolves to null when the work succeeds and to the error when it fails.
 async function rejectionOrNull(work: Promise<unknown>): Promise<unknown> {
   try {
     await work;

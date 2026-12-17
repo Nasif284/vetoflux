@@ -76,7 +76,6 @@ function setup() {
     store.workspaces.set(workspace.id.value, workspace);
   }
 
-  /** Issues a token and stores an open invite for it; the caller can accept it by default. */
   function addInvite(
     options: {
       role?: string;
@@ -121,7 +120,6 @@ function setup() {
     return membership;
   }
 
-  /** The common case: active workspace and a signed-in user whose email is the invited one. */
   function arrange(options: Parameters<typeof addInvite>[0] = {}) {
     addWorkspace();
     addProfile(ACCEPTER_ID, INVITED_EMAIL);
@@ -370,7 +368,6 @@ describe("AcceptInvite", () => {
     expect(change?.changedFields).toEqual(["role"]);
     expect(change?.summary).not.toBe("");
     expect(change?.occurredAt).toEqual(NOW);
-    // Security: the audit event carries neither the email nor the token.
     const json = JSON.stringify(change);
     expect(json).not.toContain(INVITED_EMAIL);
     expect(json).not.toContain("@");

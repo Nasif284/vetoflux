@@ -7,9 +7,7 @@ import { RequireWorkspaceAction } from "../../../src/shared/interface/http/decor
 import { slowRouteGate } from "./in-flight-gate.ts";
 import { WORKSPACE_ACTION_VALUES } from "../../../src/modules/workspaces/domain/enums/workspace-action.enum.ts";
 
-/** The one action the fixture workspace route declares; the fake authorizer must know it. */
 export const FIXTURE_ACTION = "things.read";
-// Actions a fake authorizer must know, or startup refuses the app's workspace routes.
 export const FAKE_AUTHORIZER_ACTIONS: readonly string[] = [
   FIXTURE_ACTION,
   ...WORKSPACE_ACTION_VALUES,
@@ -49,7 +47,6 @@ export class AccountFixtureController {
   }
 }
 
-/** What the server believes about the client, for the trusted-proxy tests. */
 @Public()
 @Controller("client")
 export class ClientInfoFixtureController {
@@ -81,7 +78,6 @@ export class FailureFixtureController {
     throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Try again shortly");
   }
 
-  // VF_APPROVAL_PENDING is an MCP-only code: the catalog gives it no HTTP status.
   @Get("no-http-status")
   noHttpStatus(): never {
     throw new DomainError("VF_APPROVAL_PENDING", "Waiting for approval");

@@ -30,7 +30,6 @@ import type { MemberResponse } from "../schemas/member.response.ts";
 import type { MemberRoleResponse } from "../schemas/member-role.response.ts";
 import { PageRequest, paginationOf } from "../schemas/page.request.ts";
 
-// Structural type, no Fastify import; `ip` honours TRUSTED_PROXY_CIDRS (app.factory.ts).
 interface ClientRequest {
   ip: string;
 }

@@ -114,7 +114,6 @@ function setup() {
     });
   }
 
-  /** An invite already in the store; by default it is still open for another day. */
   function addInvite(
     n: number,
     email: string,
@@ -136,7 +135,6 @@ function setup() {
     return invite;
   }
 
-  /** Puts rows in the fake outbox as if invite emails were queued at `queuedAt`. */
   function seedQueued(
     count: number,
     queuedAt: Date,
@@ -335,7 +333,6 @@ describe("CreateInvite", () => {
     for (let i = 0; i < SETTINGS.inviteLimitPerHour; i += 1) {
       await createInvite.execute(input({ email: `person${String(i)}@example.com` }));
     }
-    // Cancelling deletes the invite row, but the outbox row stays.
     store.invites.clear();
 
     const error = await failureOf(input({ email: "one.more@example.com" }));

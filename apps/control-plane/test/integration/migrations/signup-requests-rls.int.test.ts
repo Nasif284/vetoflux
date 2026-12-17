@@ -45,7 +45,6 @@ function insertSignupRequest(
   options: SignupRequestOptions = {},
 ): Promise<number> {
   const createdAt = options.createdAt ?? null;
-  // Inside the 60-minute limit of ck_signup_requests__expires_at, counted from created_at.
   const expiresAt = options.expiresAt ?? minutesAfter(createdAt ?? new Date(), 30);
   const usedAt = options.usedAt ?? null;
   const requestedIp = options.requestedIp ?? null;
@@ -55,7 +54,6 @@ function insertSignupRequest(
             ${usedAt}::timestamptz, ${requestedIp}::inet, COALESCE(${createdAt}::timestamptz, now()))`;
 }
 
-// What s4_app may insert: created_at and used_at are not in its column grant.
 function insertSignupRequestAsApp(
   db: Queryable,
   id: string,
@@ -106,7 +104,6 @@ async function onlyRow<T>(rows: Promise<T[]>): Promise<T> {
   return row;
 }
 
-/** Runs `work` in one transaction where the signup policy sees the given token hash. */
 function withSignupToken<T>(
   db: PrismaClient,
   hashHex: string,
@@ -153,7 +150,6 @@ describe("signup_requests migration: row-level security, grants, count function,
     await Promise.all(clients.map((client) => client.$disconnect()));
   });
 
-  // The admin login is a superuser, so seeding and clean-up bypass RLS.
   beforeEach(async () => {
     await admin.$executeRaw`TRUNCATE email_outbox`;
   });
@@ -288,7 +284,6 @@ describe("signup_requests migration: row-level security, grants, count function,
     it("s4_app with the hash cannot set used_at back to NULL on a used row", async () => {
       const before = await storedUsedAt();
 
-      // Either no row matches the policy or the update is refused; the row must stay as it is.
       const outcome = await withSignupToken(
         app,
         HASH_A,

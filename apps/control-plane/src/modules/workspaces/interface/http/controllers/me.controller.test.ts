@@ -58,7 +58,6 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
-// The envelope's `data`: what the route answered, without `statusCode` and `message`.
 function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
   const data: unknown = bodyOf(response)["data"];
   if (typeof data !== "object" || data === null) {
@@ -79,7 +78,6 @@ function slugsOf(response: LightMyRequestResponse): unknown[] {
   return workspacesOf(response).map((entry) => entry["slug"]);
 }
 
-// A UUIDv7-looking id; a bigger `n` sorts later.
 function workspaceUuid(n: number): string {
   return `0193a5e0-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -98,7 +96,6 @@ async function setup() {
     email: EmailAddress.create("grace@example.com"),
     displayName: "Grace Hopper",
   });
-  // No grants at all: GET /me must not need one.
   const authorizer = new FakeWorkspaceAuthorizer(["read"], []);
 
   const logger = createLogger({
@@ -106,7 +103,6 @@ async function setup() {
     level: "trace",
     destination: {
       write(): void {
-        // Discard log lines: these tests check responses, not logs.
       },
     },
   });
@@ -137,7 +133,6 @@ async function setup() {
   await created.getHttpAdapter().getInstance().ready();
   app = created;
 
-  /** Seeds a workspace and a membership for `userId`; `suspended` makes the workspace inactive. */
   function addWorkspaceFor(n: number, userId: string, role: string, suspended = false): void {
     const fresh = Workspace.create({
       id: WorkspaceId.create(workspaceUuid(n)),

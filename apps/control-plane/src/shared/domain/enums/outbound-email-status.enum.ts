@@ -1,4 +1,3 @@
-// Shared: every module that queues an email writes QUEUED (ck_email_outbox__status).
 export const OutboundEmailStatuses = Object.freeze({
   QUEUED: "queued",
   SENT: "sent",

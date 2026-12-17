@@ -3,10 +3,8 @@ import type { Logger } from "@vetoflux/logger";
 
 type PinoLevel = "fatal" | "error" | "warn" | "info" | "debug" | "trace";
 
-// Nest's ConsoleLogger reads a string after an error message as a stack if it looks like one.
 const STACK_FORMAT = /^.*\n\s+at .+/;
 
-/** Nest's LoggerService over the redacting pino logger, so Nest's messages are redacted too. */
 export class PinoNestLogger implements LoggerService {
   readonly #logger: Logger;
 
@@ -55,7 +53,6 @@ export class PinoNestLogger implements LoggerService {
   }
 }
 
-// Nest passes the context last (after a stack for error()); other extra parameters are dropped.
 function readNestParams(
   level: PinoLevel,
   params: readonly unknown[],

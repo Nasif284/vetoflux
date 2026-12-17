@@ -7,8 +7,8 @@ import { InviteId } from "../../../../src/modules/workspaces/domain/value-object
 import { InviteRole } from "../../../../src/modules/workspaces/domain/value-objects/invite-role.value-object.ts";
 import { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
 import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
-import { PrismaInviteRepository } from "../../../../src/modules/workspaces/infrastructure/prisma/repositories/prisma-invite.repository.ts";
-import { PrismaMembershipRepository } from "../../../../src/modules/workspaces/infrastructure/prisma/repositories/prisma-membership.repository.ts";
+import { PrismaInviteRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-invite.repository.ts";
+import { PrismaMembershipRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-membership.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
@@ -73,7 +73,6 @@ interface SeedInviteOptions {
   createdBy?: string | null;
 }
 
-// Admin seeding, so created_at and accepted_at can be set to any value.
 function seedInvite(
   admin: PrismaClient,
   id: string,
@@ -240,7 +239,6 @@ describe("PrismaInviteRepository", () => {
       expect(found.role.value).toBe("approver");
       expect(Buffer.from(found.tokenHash.toBytes()).toString("hex")).toBe(hashHex(1));
       expect(found.createdBy.value).toBe(USER_A);
-      // created_at is set by the database, so it is close to the entity's time, not equal.
       expect(Math.abs(found.createdAt.getTime() - invite.createdAt.getTime())).toBeLessThan(60_000);
       expect(found.expiresAt.getTime()).toBe(invite.expiresAt.getTime());
       expect(found.acceptedAt).toBeNull();
@@ -281,7 +279,6 @@ describe("PrismaInviteRepository", () => {
       const firstAdded = newGate();
       const release = newGate();
 
-      // Security: the first insert is uncommitted, so only the unique index can stop the second.
       const first = rejectionOrNull(
         inWorkspace(WORKSPACE_A, async (r) => {
           await r.add(newInvite(rowId(1), WORKSPACE_A, "bob@example.com", 1));
@@ -481,7 +478,6 @@ describe("PrismaInviteRepository", () => {
   });
 
   describe("two accepts of one invite at once", () => {
-    // The same steps as AcceptInvite, up to and including save.
     async function acceptLikeUseCase(
       tx: TransactionClient,
       membershipId: string,
@@ -515,7 +511,6 @@ describe("PrismaInviteRepository", () => {
       const locked = newGate();
       const release = newGate();
 
-      // Security: the second must wait for the first's invite lock, then find the invite used.
       const first = rejectionOrNull(
         withToken(USER_B, 1, (tx) =>
           acceptLikeUseCase(tx, rowId(50), async () => {
@@ -586,7 +581,6 @@ describe("PrismaInviteRepository", () => {
         r.listOpen(WorkspaceId.create(WORKSPACE_B), Pagination.create(1, 50)),
       );
 
-      // Security: the count is scoped like the rows, so it never reveals workspace B's total.
       expect(found).toEqual({ items: [], totalItems: 0 });
     });
   });
@@ -626,7 +620,6 @@ describe("PrismaInviteRepository", () => {
     });
   });
 
-  // Review fix: a removed or demoted member's open invites are cancelled with them.
   describe("removeOpenCreatedBy", () => {
     it("deletes only this creator's unaccepted invites in this workspace, expired included, and returns their ids", async () => {
       const past = new Date(Date.now() - 10 * DAY_MS);

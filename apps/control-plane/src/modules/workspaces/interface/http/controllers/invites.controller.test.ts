@@ -77,7 +77,6 @@ function bodyOf(response: LightMyRequestResponse): Record<string, unknown> {
   return asRecord(response.json());
 }
 
-// The envelope's `data`: what the route answered, without `statusCode` and `message`.
 function dataOf(response: LightMyRequestResponse): Record<string, unknown> {
   const data: unknown = bodyOf(response)["data"];
   if (typeof data !== "object" || data === null) {
@@ -118,7 +117,6 @@ function membershipUuid(n: number): string {
   return `0193a5e1-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
 
-// Invite ids sort by `n`.
 function inviteUuid(n: number): string {
   return `0193a5e3-7b1c-7d2e-8f3a-${n.toString(16).padStart(12, "0")}`;
 }
@@ -139,7 +137,6 @@ async function setup() {
   const tokens = new FakeOpaqueTokenFactory();
   const ids = new SequentialIdGenerator();
   const grants: { userId: string; workspaceId: string; action: string }[] = [];
-  // The fake reads this same array on every call, so grants added later still count.
   const authorizer = new FakeWorkspaceAuthorizer(["read", "manage_members"], grants);
   users.add({
     userId: UserId.create(USER_ID),
@@ -152,7 +149,6 @@ async function setup() {
     level: "trace",
     destination: {
       write(): void {
-        // Discard log lines: these tests check responses, not logs.
       },
     },
   });
@@ -256,13 +252,11 @@ async function setup() {
     }
   }
 
-  /** Workspace 1 with the caller as its owner. */
   function seedWorkspace(): void {
     addWorkspace(WS);
     addMember({ n: 1, ws: WS, userId: USER_ID, role: "owner", email: "owner@example.com" });
   }
 
-  /** Seeded and granted both actions: the common case. */
   function seedManager(): void {
     seedWorkspace();
     grant("read", "manage_members");
@@ -589,7 +583,6 @@ describe("POST /workspaces/:ws/invites", () => {
     });
     expect(store.invites.size).toBe(1);
     expect(store.inviteEmails).toHaveLength(1);
-    // Security: the token goes only into the email, never into the response.
     const queued = store.inviteEmails[0];
     const link = queued?.email.inviteUrl ?? "";
     const token = decodeURIComponent(link.split("#token=")[1] ?? "");
