@@ -145,4 +145,54 @@ describe("S4 envelope and error handling", () => {
     expect(await screen.findByText(/something went wrong\. try again\./i)).toBeInTheDocument();
     expect(screen.getByText(/req_proxy_502/)).toBeInTheDocument();
   });
+
+  it("VF_VALIDATION_FAILED on displayName (camelCase) shows 'Enter your name.' under the name field and moves focus to it; a detail for an unknown field also shows the form banner", async () => {
+    const baseFetch = server.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/v1/auth/signup/complete")) {
+        return new Response(
+          JSON.stringify({
+            statusCode: 400,
+            message: "Validation failed",
+            error: {
+              code: "VF_VALIDATION_FAILED",
+              ruleId: null,
+              requestId: "req_val_complete_30",
+              retryable: false,
+              details: [
+                { field: "displayName", rule: "display_name" },
+                { field: "inviteCode", rule: "isString" },
+              ],
+            },
+          }),
+          {
+            status: 400,
+            headers: {
+              "content-type": "application/json",
+              "x-request-id": "req_val_complete_30",
+            },
+          },
+        );
+      }
+      return baseFetch(input, init);
+    });
+
+    const app = renderApp({ initialEntries: ["/signup/complete#token=su_valid_30"] });
+    const nameInput = screen.getByLabelText(/your name/i);
+    await app.user.type(nameInput, "Arjun Menon");
+    await app.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
+    await app.user.type(
+      screen.getByLabelText(/confirm password/i),
+      "correct-horse-battery-staple",
+    );
+    await app.user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByText(/enter your name\./i)).toBeInTheDocument();
+    expect(nameInput).toHaveAttribute("aria-invalid", "true");
+    expect(await screen.findByText(/something went wrong\. try again\./i)).toBeInTheDocument();
+    expect(screen.getByText(/req_val_complete_30/)).toBeInTheDocument();
+    expect(nameInput).toHaveFocus();
+  });
 });

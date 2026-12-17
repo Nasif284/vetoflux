@@ -1,6 +1,14 @@
+import {
+  buildGenericErrorCopy,
+  defaultErrorCopy,
+  formatTryAgainSentence,
+  NETWORK_ERROR_COPY,
+  type DisplayError,
+} from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
-import { retryAfterMinutes } from "../../../shared/lib/retry-after.ts";
-import type { BannerTone } from "../../../shared/ui/banner.tsx";
+import { toFieldErrors, type FieldMapping } from "../../../shared/errors/field-errors.ts";
+
+export type { DisplayError };
 
 export const OAUTH_LOGIN_ERROR_CODES = [
   "VF_OAUTH_STATE_INVALID",
@@ -19,12 +27,6 @@ export const OAUTH_LOGIN_ERRORS: Record<OAuthLoginErrorCode, string> = {
   VF_UNAUTHENTICATED: "Google didn't confirm the sign-in. Try again.",
 };
 
-export interface DisplayError {
-  readonly tone: BannerTone;
-  readonly title: string;
-  readonly message?: string;
-}
-
 export const FIELD_ERROR_MESSAGES = {
   emailInvalid: "Enter a valid email address.",
   passwordRequired: "Enter your password.",
@@ -42,25 +44,7 @@ export const SESSION_ENDED_BANNER: DisplayError = {
   message: "Please sign in again.",
 };
 
-export const BOOT_FAILED_BANNER: DisplayError = {
-  tone: "blocked",
-  title: "Can't reach Vetoflux",
-  message: "Check your connection, then try again.",
-};
-
-function formatTryAgainSentence(seconds: number | null): string | undefined {
-  const minutes = retryAfterMinutes(seconds);
-  if (minutes === null) {
-    return undefined;
-  }
-  return minutes === 1 ? "Try again in 1 minute." : `Try again in ${String(minutes)} minutes.`;
-}
-
-function buildGenericError(requestId: string | null): DisplayError {
-  return requestId !== null
-    ? { tone: "blocked", title: "Something went wrong. Try again.", message: `Request ID: ${requestId}` }
-    : { tone: "blocked", title: "Something went wrong. Try again." };
-}
+export const BOOT_FAILED_BANNER: DisplayError = NETWORK_ERROR_COPY;
 
 export function getOAuthErrorCopy(code: OAuthLoginErrorCode): DisplayError {
   return {
@@ -70,6 +54,11 @@ export function getOAuthErrorCopy(code: OAuthLoginErrorCode): DisplayError {
   };
 }
 
+const SIGN_IN_FIELDS: Readonly<Record<string, FieldMapping<"email" | "password">>> = {
+  email: { field: "email", message: () => FIELD_ERROR_MESSAGES.emailInvalid },
+  password: { field: "password", message: () => FIELD_ERROR_MESSAGES.passwordRequired },
+};
+
 export interface SignInErrorResult {
   readonly fieldErrors?: Partial<Record<"email" | "password", string>>;
   readonly bannerError?: DisplayError;
@@ -77,11 +66,8 @@ export interface SignInErrorResult {
 
 export function mapSignInError(error: unknown): SignInErrorResult {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
-    return { bannerError: BOOT_FAILED_BANNER };
-  }
-  if (classified.kind === "unexpected") {
-    return { bannerError: buildGenericError(null) };
+  if (classified.kind !== "api") {
+    return { bannerError: defaultErrorCopy(error) };
   }
 
   const apiError = classified.error;
@@ -106,28 +92,20 @@ export function mapSignInError(error: unknown): SignInErrorResult {
       };
     }
     case "VF_VALIDATION_FAILED": {
-      const fieldErrors: Partial<Record<"email" | "password", string>> = {};
-      let hasUnknownField = apiError.details.length === 0;
-
-      for (const detail of apiError.details) {
-        if (detail.field === "email") {
-          fieldErrors.email = FIELD_ERROR_MESSAGES.emailInvalid;
-        } else if (detail.field === "password") {
-          fieldErrors.password = FIELD_ERROR_MESSAGES.passwordRequired;
-        } else {
-          hasUnknownField = true;
-        }
-      }
-
+      const { fieldErrors, hasUnknownField } = toFieldErrors(apiError, SIGN_IN_FIELDS);
       return {
         fieldErrors,
-        ...(hasUnknownField ? { bannerError: buildGenericError(apiError.requestId) } : {}),
+        ...(hasUnknownField ? { bannerError: buildGenericErrorCopy(apiError.requestId) } : {}),
       };
     }
     default:
-      return { bannerError: buildGenericError(apiError.requestId) };
+      return { bannerError: defaultErrorCopy(error) };
   }
 }
+
+const SIGN_UP_FIELDS: Readonly<Record<string, FieldMapping<"email">>> = {
+  email: { field: "email", message: () => FIELD_ERROR_MESSAGES.emailInvalid },
+};
 
 export interface SignUpErrorResult {
   readonly fieldErrors?: Partial<Record<"email", string>>;
@@ -136,11 +114,8 @@ export interface SignUpErrorResult {
 
 export function mapSignUpError(error: unknown): SignUpErrorResult {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
-    return { bannerError: BOOT_FAILED_BANNER };
-  }
-  if (classified.kind === "unexpected") {
-    return { bannerError: buildGenericError(null) };
+  if (classified.kind !== "api") {
+    return { bannerError: defaultErrorCopy(error) };
   }
 
   const apiError = classified.error;
@@ -156,25 +131,36 @@ export function mapSignUpError(error: unknown): SignUpErrorResult {
       };
     }
     case "VF_VALIDATION_FAILED": {
-      const fieldErrors: Partial<Record<"email", string>> = {};
-      let hasUnknownField = apiError.details.length === 0;
-
-      for (const detail of apiError.details) {
-        if (detail.field === "email") {
-          fieldErrors.email = FIELD_ERROR_MESSAGES.emailInvalid;
-        } else {
-          hasUnknownField = true;
-        }
-      }
-
+      const { fieldErrors, hasUnknownField } = toFieldErrors(apiError, SIGN_UP_FIELDS);
       return {
         fieldErrors,
-        ...(hasUnknownField ? { bannerError: buildGenericError(apiError.requestId) } : {}),
+        ...(hasUnknownField ? { bannerError: buildGenericErrorCopy(apiError.requestId) } : {}),
       };
     }
     default:
-      return { bannerError: buildGenericError(apiError.requestId) };
+      return { bannerError: defaultErrorCopy(error) };
   }
+}
+
+function buildCompleteSignUpFields(
+  passwordLength: number,
+): Readonly<Record<string, FieldMapping<"displayName" | "password">>> {
+  return {
+    displayName: {
+      field: "displayName",
+      message: (rule) =>
+        rule === "maxLength"
+          ? FIELD_ERROR_MESSAGES.nameTooLong
+          : FIELD_ERROR_MESSAGES.nameRequired,
+    },
+    password: {
+      field: "password",
+      message: (rule) =>
+        rule === "maxLength" || (rule === "length" && passwordLength > 128)
+          ? FIELD_ERROR_MESSAGES.passwordTooLong
+          : FIELD_ERROR_MESSAGES.passwordTooShort,
+    },
+  };
 }
 
 export type CompleteSignUpErrorResult =
@@ -186,13 +172,13 @@ export type CompleteSignUpErrorResult =
       readonly bannerError?: DisplayError;
     };
 
-export function mapCompleteSignUpError(error: unknown): CompleteSignUpErrorResult {
+export function mapCompleteSignUpError(
+  error: unknown,
+  passwordLength = 0,
+): CompleteSignUpErrorResult {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
-    return { kind: "error", bannerError: BOOT_FAILED_BANNER };
-  }
-  if (classified.kind === "unexpected") {
-    return { kind: "error", bannerError: buildGenericError(null) };
+  if (classified.kind !== "api") {
+    return { kind: "error", bannerError: defaultErrorCopy(error) };
   }
 
   const apiError = classified.error;
@@ -214,31 +200,16 @@ export function mapCompleteSignUpError(error: unknown): CompleteSignUpErrorResul
     };
   }
   if (apiError.code === "VF_VALIDATION_FAILED") {
-    const fieldErrors: Partial<Record<"displayName" | "password", string>> = {};
-    let hasUnknownField = apiError.details.length === 0;
-
-    for (const detail of apiError.details) {
-      if (detail.field === "displayName") {
-        fieldErrors.displayName =
-          detail.rule === "maxLength"
-            ? FIELD_ERROR_MESSAGES.nameTooLong
-            : FIELD_ERROR_MESSAGES.nameRequired;
-      } else if (detail.field === "password") {
-        fieldErrors.password =
-          detail.rule === "maxLength"
-            ? FIELD_ERROR_MESSAGES.passwordTooLong
-            : FIELD_ERROR_MESSAGES.passwordTooShort;
-      } else {
-        hasUnknownField = true;
-      }
-    }
-
+    const { fieldErrors, hasUnknownField } = toFieldErrors(
+      apiError,
+      buildCompleteSignUpFields(passwordLength),
+    );
     return {
       kind: "error",
       fieldErrors,
-      ...(hasUnknownField ? { bannerError: buildGenericError(apiError.requestId) } : {}),
+      ...(hasUnknownField ? { bannerError: buildGenericErrorCopy(apiError.requestId) } : {}),
     };
   }
 
-  return { kind: "error", bannerError: buildGenericError(apiError.requestId) };
+  return { kind: "error", bannerError: defaultErrorCopy(error) };
 }
