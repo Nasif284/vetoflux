@@ -195,4 +195,113 @@ describe("S4 envelope and error handling", () => {
     expect(screen.getByText(/req_val_complete_30/)).toBeInTheDocument();
     expect(nameInput).toHaveFocus();
   });
+
+  it("Home: GET /me failing with 500 shows 'Could not load workspaces' with the request id; failing with no response shows the connection message; Retry loads the workspaces", async () => {
+    server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      password: "correct-horse-battery-staple",
+    });
+    const baseFetch = server.fetch;
+    let meCall = 0;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/v1/me")) {
+        meCall += 1;
+        if (meCall === 1) {
+          return new Response(
+            JSON.stringify({
+              statusCode: 500,
+              message: "Internal error",
+              error: {
+                code: "VF_INTERNAL",
+                ruleId: null,
+                requestId: "req_me_500_31",
+                retryable: true,
+                details: [],
+              },
+            }),
+            {
+              status: 500,
+              headers: {
+                "content-type": "application/json",
+                "x-request-id": "req_me_500_31",
+              },
+            },
+          );
+        }
+        if (meCall === 2) {
+          throw new TypeError("Failed to fetch");
+        }
+      }
+      return baseFetch(input, init);
+    });
+
+    const app = renderApp({ initialEntries: ["/login"] });
+    await app.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+    await app.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
+    await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByText(/could not load workspaces/i)).toBeInTheDocument();
+    expect(screen.getByText(/Something went wrong\. Request ID: req_me_500_31/)).toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByText(/could not load workspaces/i)).toBeInTheDocument();
+    expect(screen.getByText(/Check your connection, then try again\./i)).toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByText(/acme/i)).toBeInTheDocument();
+    expect(screen.queryByText(/could not load workspaces/i)).not.toBeInTheDocument();
+  });
+
+  it("a sign-out that fails with 500 shows 'Sign-out didn't finish' with the request id and keeps the user signed in", async () => {
+    server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      password: "correct-horse-battery-staple",
+    });
+    const baseFetch = server.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/v1/auth/logout")) {
+        return new Response(
+          JSON.stringify({
+            statusCode: 500,
+            message: "Internal error",
+            error: {
+              code: "VF_INTERNAL",
+              ruleId: null,
+              requestId: "req_logout_500_32",
+              retryable: true,
+              details: [],
+            },
+          }),
+          {
+            status: 500,
+            headers: {
+              "content-type": "application/json",
+              "x-request-id": "req_logout_500_32",
+            },
+          },
+        );
+      }
+      return baseFetch(input, init);
+    });
+
+    const app = renderApp({ initialEntries: ["/login"] });
+    await app.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+    await app.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
+    await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    const signOutButton = await screen.findByRole("button", { name: /sign out/i });
+    await app.user.click(signOutButton);
+
+    expect(await screen.findByText(/sign-out didn't finish/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Something went wrong\. Request ID: req_logout_500_32/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+  });
 });

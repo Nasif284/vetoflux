@@ -4,6 +4,7 @@ import { Logo } from "../../../shared/ui/logo.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { useSession, useSignOut } from "../../auth/index.ts";
 import { useMe } from "../hooks/use-me.ts";
+import { mapSignOutError, mapWorkspacesLoadError } from "../messages/home.messages.ts";
 
 export function HomePage() {
   const { state } = useSession();
@@ -13,6 +14,8 @@ export function HomePage() {
   const fallbackUser = state.status === "authenticated" ? state.session.user : null;
   const displayName = meQuery.data?.user.displayName ?? fallbackUser?.displayName ?? "";
   const email = meQuery.data?.user.email ?? fallbackUser?.email ?? "";
+
+  const signOutError = signOutMutation.isError ? mapSignOutError(signOutMutation.error) : null;
 
   return (
     <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
@@ -34,22 +37,27 @@ export function HomePage() {
               <span>Loading workspaces…</span>
             </div>
           ) : meQuery.isError ? (
-            <Banner
-              tone="blocked"
-              title="Could not load workspaces"
-              message="Check your connection, then try again."
-              action={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    void meQuery.refetch();
-                  }}
-                >
-                  Retry
-                </Button>
-              }
-            />
+            (() => {
+              const workspacesError = mapWorkspacesLoadError(meQuery.error);
+              return (
+                <Banner
+                  tone={workspacesError.tone}
+                  title={workspacesError.title}
+                  message={workspacesError.message}
+                  action={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        void meQuery.refetch();
+                      }}
+                    >
+                      Retry
+                    </Button>
+                  }
+                />
+              );
+            })()
           ) : meQuery.data.workspaces.length === 0 ? (
             <p className="text-body text-text-secondary">You have no workspaces yet.</p>
           ) : (
@@ -68,11 +76,11 @@ export function HomePage() {
             </ul>
           )}
 
-          {signOutMutation.isError ? (
+          {signOutError !== null ? (
             <Banner
-              tone="blocked"
-              title="Sign-out didn't finish"
-              message="Check your connection and try again."
+              tone={signOutError.tone}
+              title={signOutError.title}
+              message={signOutError.message}
               role="alert"
               action={
                 <Button

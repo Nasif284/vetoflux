@@ -88,7 +88,9 @@ describe("navigation and system pages", () => {
     await app.user.click(screen.getByRole("button", { name: /sign out/i }));
 
     expect(await screen.findByText(/sign-out didn't finish/i)).toBeInTheDocument();
-    expect(screen.getByText(/check your connection and try again\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/something went wrong\. request id: req_logout_503/i),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
 
     await app.user.click(screen.getByRole("button", { name: /retry/i }));
