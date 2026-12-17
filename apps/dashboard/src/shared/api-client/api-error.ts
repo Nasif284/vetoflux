@@ -85,11 +85,80 @@ export class ApiError extends Error {
 }
 
 /**
- * Raised when fetch fails before receiving an HTTP response (offline or unreachable API).
+ * Raised when a request fails before receiving an HTTP response (offline or unreachable API).
  */
 export class NetworkError extends Error {
   constructor(cause?: unknown) {
     super("NETWORK_ERROR", cause !== undefined ? { cause } : undefined);
     this.name = "NetworkError";
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readHeader(headers: Record<string, unknown>, name: string): string | null {
+  const value = headers[name.toLowerCase()];
+  return typeof value === "string" ? value : null;
+}
+
+function parseRetryAfterSeconds(headerValue: string | null): number | null {
+  if (headerValue === null) {
+    return null;
+  }
+  const trimmed = headerValue.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function parseErrorDetails(raw: unknown): readonly ApiErrorDetail[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const details: ApiErrorDetail[] = [];
+  for (const item of raw) {
+    if (isRecord(item) && typeof item["field"] === "string" && typeof item["rule"] === "string") {
+      details.push({ field: item["field"], rule: item["rule"] });
+    }
+  }
+  return details;
+}
+
+export function buildApiErrorFromResponse(
+  status: number,
+  headers: Record<string, unknown>,
+  payload: unknown,
+): ApiError {
+  const headerRequestId = readHeader(headers, "x-request-id");
+  const retryAfterSeconds = parseRetryAfterSeconds(readHeader(headers, "retry-after"));
+
+  if (isRecord(payload)) {
+    const code = parseApiErrorCode(payload["code"]);
+    const requestId =
+      typeof payload["request_id"] === "string" ? payload["request_id"] : headerRequestId;
+    const retryable = typeof payload["retryable"] === "boolean" ? payload["retryable"] : false;
+    const details = parseErrorDetails(payload["details"]);
+
+    return new ApiError({
+      status,
+      code,
+      requestId,
+      retryable,
+      retryAfterSeconds,
+      details,
+    });
+  }
+
+  return new ApiError({
+    status,
+    code: "UNKNOWN_ERROR",
+    requestId: headerRequestId,
+    retryable: status >= 500,
+    retryAfterSeconds,
+    details: [],
+  });
 }
