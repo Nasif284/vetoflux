@@ -1,4 +1,4 @@
-import { ApiError } from "../../../shared/api-client/api-error.ts";
+import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { retryAfterMinutes } from "../../../shared/lib/retry-after.ts";
 import type { BannerTone } from "../../../shared/ui/banner.tsx";
 
@@ -76,11 +76,16 @@ export interface SignInErrorResult {
 }
 
 export function mapSignInError(error: unknown): SignInErrorResult {
-  if (!(error instanceof ApiError)) {
+  const classified = classifyError(error);
+  if (classified.kind === "network") {
     return { bannerError: BOOT_FAILED_BANNER };
   }
+  if (classified.kind === "unexpected") {
+    return { bannerError: buildGenericError(null) };
+  }
 
-  switch (error.code) {
+  const apiError = classified.error;
+  switch (apiError.code) {
     case "VF_INVALID_CREDENTIALS":
       return {
         bannerError: {
@@ -91,7 +96,7 @@ export function mapSignInError(error: unknown): SignInErrorResult {
       };
     case "VF_ACCOUNT_LOCKED":
     case "VF_RATE_LIMITED": {
-      const wait = formatTryAgainSentence(error.retryAfterSeconds);
+      const wait = formatTryAgainSentence(apiError.retryAfterSeconds);
       return {
         bannerError: {
           tone: "held",
@@ -102,9 +107,9 @@ export function mapSignInError(error: unknown): SignInErrorResult {
     }
     case "VF_VALIDATION_FAILED": {
       const fieldErrors: Partial<Record<"email" | "password", string>> = {};
-      let hasUnknownField = error.details.length === 0;
+      let hasUnknownField = apiError.details.length === 0;
 
-      for (const detail of error.details) {
+      for (const detail of apiError.details) {
         if (detail.field === "email") {
           fieldErrors.email = FIELD_ERROR_MESSAGES.emailInvalid;
         } else if (detail.field === "password") {
@@ -116,11 +121,11 @@ export function mapSignInError(error: unknown): SignInErrorResult {
 
       return {
         fieldErrors,
-        ...(hasUnknownField ? { bannerError: buildGenericError(error.requestId) } : {}),
+        ...(hasUnknownField ? { bannerError: buildGenericError(apiError.requestId) } : {}),
       };
     }
     default:
-      return { bannerError: buildGenericError(error.requestId) };
+      return { bannerError: buildGenericError(apiError.requestId) };
   }
 }
 
@@ -130,13 +135,18 @@ export interface SignUpErrorResult {
 }
 
 export function mapSignUpError(error: unknown): SignUpErrorResult {
-  if (!(error instanceof ApiError)) {
+  const classified = classifyError(error);
+  if (classified.kind === "network") {
     return { bannerError: BOOT_FAILED_BANNER };
   }
+  if (classified.kind === "unexpected") {
+    return { bannerError: buildGenericError(null) };
+  }
 
-  switch (error.code) {
+  const apiError = classified.error;
+  switch (apiError.code) {
     case "VF_RATE_LIMITED": {
-      const wait = formatTryAgainSentence(error.retryAfterSeconds);
+      const wait = formatTryAgainSentence(apiError.retryAfterSeconds);
       return {
         bannerError: {
           tone: "held",
@@ -147,9 +157,9 @@ export function mapSignUpError(error: unknown): SignUpErrorResult {
     }
     case "VF_VALIDATION_FAILED": {
       const fieldErrors: Partial<Record<"email", string>> = {};
-      let hasUnknownField = error.details.length === 0;
+      let hasUnknownField = apiError.details.length === 0;
 
-      for (const detail of error.details) {
+      for (const detail of apiError.details) {
         if (detail.field === "email") {
           fieldErrors.email = FIELD_ERROR_MESSAGES.emailInvalid;
         } else {
@@ -159,11 +169,11 @@ export function mapSignUpError(error: unknown): SignUpErrorResult {
 
       return {
         fieldErrors,
-        ...(hasUnknownField ? { bannerError: buildGenericError(error.requestId) } : {}),
+        ...(hasUnknownField ? { bannerError: buildGenericError(apiError.requestId) } : {}),
       };
     }
     default:
-      return { bannerError: buildGenericError(error.requestId) };
+      return { bannerError: buildGenericError(apiError.requestId) };
   }
 }
 
@@ -177,18 +187,23 @@ export type CompleteSignUpErrorResult =
     };
 
 export function mapCompleteSignUpError(error: unknown): CompleteSignUpErrorResult {
-  if (!(error instanceof ApiError)) {
+  const classified = classifyError(error);
+  if (classified.kind === "network") {
     return { kind: "error", bannerError: BOOT_FAILED_BANNER };
   }
+  if (classified.kind === "unexpected") {
+    return { kind: "error", bannerError: buildGenericError(null) };
+  }
 
-  if (error.code === "VF_TOKEN_INVALID") {
+  const apiError = classified.error;
+  if (apiError.code === "VF_TOKEN_INVALID") {
     return { kind: "token-invalid" };
   }
-  if (error.code === "VF_CONFLICT") {
+  if (apiError.code === "VF_CONFLICT") {
     return { kind: "conflict" };
   }
-  if (error.code === "VF_RATE_LIMITED") {
-    const wait = formatTryAgainSentence(error.retryAfterSeconds);
+  if (apiError.code === "VF_RATE_LIMITED") {
+    const wait = formatTryAgainSentence(apiError.retryAfterSeconds);
     return {
       kind: "error",
       bannerError: {
@@ -198,11 +213,11 @@ export function mapCompleteSignUpError(error: unknown): CompleteSignUpErrorResul
       },
     };
   }
-  if (error.code === "VF_VALIDATION_FAILED") {
+  if (apiError.code === "VF_VALIDATION_FAILED") {
     const fieldErrors: Partial<Record<"displayName" | "password", string>> = {};
-    let hasUnknownField = error.details.length === 0;
+    let hasUnknownField = apiError.details.length === 0;
 
-    for (const detail of error.details) {
+    for (const detail of apiError.details) {
       if (detail.field === "displayName") {
         fieldErrors.displayName =
           detail.rule === "maxLength"
@@ -221,9 +236,9 @@ export function mapCompleteSignUpError(error: unknown): CompleteSignUpErrorResul
     return {
       kind: "error",
       fieldErrors,
-      ...(hasUnknownField ? { bannerError: buildGenericError(error.requestId) } : {}),
+      ...(hasUnknownField ? { bannerError: buildGenericError(apiError.requestId) } : {}),
     };
   }
 
-  return { kind: "error", bannerError: buildGenericError(error.requestId) };
+  return { kind: "error", bannerError: buildGenericError(apiError.requestId) };
 }

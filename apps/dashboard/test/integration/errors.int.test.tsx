@@ -55,4 +55,94 @@ describe("S4 envelope and error handling", () => {
     expect(screen.queryByText(new RegExp(marker))).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain(marker);
   });
+
+  it("an unreachable API on sign-in shows 'Can't reach Vetoflux'; a 200 sign-in answer with no data shows 'Something went wrong. Try again.' and not 'Can't reach Vetoflux'", async () => {
+    server.setUnreachable(true);
+
+    const unreachableApp = renderApp({ initialEntries: ["/login"] });
+    await unreachableApp.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+    await unreachableApp.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
+    await unreachableApp.user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
+    unreachableApp.unmount();
+
+    server.setUnreachable(false);
+    const baseFetch = server.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/v1/auth/login")) {
+        return new Response(JSON.stringify({ statusCode: 200, message: "OK" }), {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+            "x-request-id": "req_empty_200",
+          },
+        });
+      }
+      return baseFetch(input, init);
+    });
+
+    const badBodyApp = renderApp({ initialEntries: ["/login"] });
+    await badBodyApp.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+    await badBodyApp.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
+    await badBodyApp.user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByText(/something went wrong\. try again\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/can't reach vetoflux/i)).not.toBeInTheDocument();
+  });
+
+  it("a 500 on sign-up shows 'Something went wrong. Try again.' with the request id from error.requestId; a 502 with an HTML body shows the request id from the x-request-id header", async () => {
+    const baseFetch = server.fetch;
+    let call = 0;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/v1/auth/signup/start")) {
+        call += 1;
+        if (call === 1) {
+          return new Response(
+            JSON.stringify({
+              statusCode: 500,
+              message: "Internal failure",
+              error: {
+                code: "VF_INTERNAL",
+                ruleId: null,
+                requestId: "req_err_body_500",
+                retryable: true,
+                details: [],
+              },
+            }),
+            {
+              status: 500,
+              headers: {
+                "content-type": "application/json",
+                "x-request-id": "req_header_ignored_500",
+              },
+            },
+          );
+        }
+        return new Response("<html><body>Bad Gateway</body></html>", {
+          status: 502,
+          headers: {
+            "content-type": "text/html",
+            "x-request-id": "req_proxy_502",
+          },
+        });
+      }
+      return baseFetch(input, init);
+    });
+
+    const app = renderApp({ initialEntries: ["/signup"] });
+    await app.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+    await app.user.click(screen.getByRole("button", { name: /continue with email/i }));
+
+    expect(await screen.findByText(/something went wrong\. try again\./i)).toBeInTheDocument();
+    expect(screen.getByText(/req_err_body_500/)).toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("button", { name: /continue with email/i }));
+    expect(await screen.findByText(/something went wrong\. try again\./i)).toBeInTheDocument();
+    expect(screen.getByText(/req_proxy_502/)).toBeInTheDocument();
+  });
 });

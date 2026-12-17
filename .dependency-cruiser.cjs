@@ -153,6 +153,7 @@ module.exports = {
         path: "^apps/dashboard/src/",
         pathNot: [
           "^apps/dashboard/src/shared/api-client/",
+          "^apps/dashboard/src/shared/errors/",
           "^apps/dashboard/src/features/[^/]+/(services|interfaces|messages)/",
           "^apps/dashboard/src/features/auth/session/",
         ],
