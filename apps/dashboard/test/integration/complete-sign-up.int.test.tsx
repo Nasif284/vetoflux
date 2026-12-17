@@ -1,7 +1,10 @@
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { components } from "../../src/shared/api-client/schema.gen.ts";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
 import { renderApp } from "../support/render-app.tsx";
+
+type ErrorResponse = components["schemas"]["ErrorResponse"];
 
 describe("P33 Create your account", () => {
   let server: FakeApiServer;
@@ -155,6 +158,57 @@ describe("P33 Create your account", () => {
     await completeApp.user.click(screen.getByRole("button", { name: /create account/i }));
 
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+
+    const serializedCache = JSON.stringify(
+      completeApp.queryClient.getMutationCache().getAll().map((m) => m.state),
+    );
+    expect(serializedCache).not.toContain("correct-horse-battery-staple");
+  });
+
+  it("after a failed create account the form stays and the mutation cache holds no password", async () => {
+    const baseFetch = server.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/v1/auth/signup/complete")) {
+        return new Response(
+          JSON.stringify({
+            statusCode: 500,
+            message: "Internal error",
+            error: {
+              code: "VF_INTERNAL",
+              ruleId: null,
+              requestId: "req_complete_500_34",
+              retryable: true,
+              details: [],
+            },
+          } satisfies ErrorResponse),
+          {
+            status: 500,
+            headers: {
+              "content-type": "application/json",
+              "x-request-id": "req_complete_500_34",
+            },
+          },
+        );
+      }
+      return baseFetch(input, init);
+    });
+
+    const completeApp = renderApp({ initialEntries: ["/signup/complete#token=su_valid_34"] });
+    await completeApp.user.type(screen.getByLabelText(/your name/i), "Arjun Menon");
+    await completeApp.user.type(
+      screen.getByLabelText(/^password$/i),
+      "correct-horse-battery-staple",
+    );
+    await completeApp.user.type(
+      screen.getByLabelText(/confirm password/i),
+      "correct-horse-battery-staple",
+    );
+    await completeApp.user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByText(/something went wrong\. try again\./i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /create account/i })).toBeInTheDocument();
 
     const serializedCache = JSON.stringify(
       completeApp.queryClient.getMutationCache().getAll().map((m) => m.state),
