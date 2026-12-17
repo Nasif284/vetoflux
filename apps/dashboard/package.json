@@ -2,5 +2,42 @@
   "name": "@vetoflux/dashboard",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings=0 .",
+    "test": "vitest run --coverage",
+    "generate:api": "openapi-typescript ../control-plane/openapi.json -o src/shared/api-client/schema.gen.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@hookform/resolvers": "7.0.12",
+    "@tanstack/react-query": "5.108.6",
+    "axios": "1.22.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.93.0",
+    "react-router": "8.5.3",
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "31.0.1",
+    "openapi-typescript": "7.13.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.1"
+  }
 }

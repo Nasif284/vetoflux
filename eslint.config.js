@@ -1,6 +1,7 @@
 // Lint rules for every TypeScript file in the monorepo.
 // Type-aware rules ("strict-type-checked") catch unsafe use of values typed `any`,
 // which matters here because unchecked data is how a gateway lets bad input through.
+import { createRequire } from "node:module";
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
@@ -24,6 +25,12 @@ const ERROR_LITERAL_RULES = [
     message: "Use HttpStatus.<NAME> from @nestjs/common, not a status number.",
   },
 ];
+
+const requireFromDashboard = createRequire(
+  new URL("./apps/dashboard/package.json", import.meta.url),
+);
+const reactHooks = requireFromDashboard("eslint-plugin-react-hooks");
+const jsxA11y = requireFromDashboard("eslint-plugin-jsx-a11y");
 
 export default tseslint.config(
   {
@@ -86,6 +93,198 @@ export default tseslint.config(
     languageOptions: {
       sourceType: "commonjs",
       globals: { module: "writable", require: "readonly" },
+    },
+  },
+  {
+    // Dashboard (React + browser): hooks, accessibility, and security rules (dashboard-conventions §5).
+    files: ["apps/dashboard/**/*.{ts,tsx}"],
+    ...jsxA11y.flatConfigs.recommended,
+    plugins: {
+      ...jsxA11y.flatConfigs.recommended.plugins,
+      "react-hooks": reactHooks,
+    },
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      ...reactHooks.configs.flat.recommended.rules,
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "localStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          name: "sessionStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          name: "indexedDB",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+      ],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "window",
+          property: "localStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "window",
+          property: "sessionStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "window",
+          property: "indexedDB",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "globalThis",
+          property: "localStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "globalThis",
+          property: "sessionStorage",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "globalThis",
+          property: "indexedDB",
+          message:
+            "Browser storage is forbidden; tokens live in memory only (dashboard-conventions §5).",
+        },
+        {
+          object: "document",
+          property: "cookie",
+          message:
+            "document.cookie is forbidden; refresh cookies are HttpOnly (dashboard-conventions §5).",
+        },
+        {
+          object: "vi",
+          property: "mock",
+          message:
+            "vi.mock of app code is forbidden; fake only external boundaries (dashboard-conventions §7).",
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: "dangerouslySetInnerHTML is forbidden (dashboard-conventions §5).",
+        },
+        {
+          selector: "MemberExpression[property.name='innerHTML']",
+          message: "innerHTML is forbidden (dashboard-conventions §5).",
+        },
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: "Inline style props are forbidden (dashboard-design-system §5).",
+        },
+      ],
+    },
+  },
+  {
+    // Dashboard design system: lock className to Figma tokens only (dashboard-design-system §5),
+    // merged with security selectors so the flat config does not overwrite them.
+    files: ["apps/dashboard/src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: "dangerouslySetInnerHTML is forbidden (dashboard-conventions §5).",
+        },
+        {
+          selector: "MemberExpression[property.name='innerHTML']",
+          message: "innerHTML is forbidden (dashboard-conventions §5).",
+        },
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: "Inline style props are forbidden (dashboard-design-system §5).",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='className'] Literal[value=/(?:^|\\s)(?:font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)|tracking-|leading-|text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl))(?:\\s|$)/]",
+          message:
+            "Use Figma text-style tokens (e.g. text-body, text-heading-1) instead of font-weight, tracking, leading, or default Tailwind text sizes (dashboard-design-system §5).",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='className'] TemplateElement[value.raw=/(?:^|\\s)(?:font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)|tracking-|leading-|text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl))(?:\\s|$)/]",
+          message:
+            "Use Figma text-style tokens (e.g. text-body, text-heading-1) instead of font-weight, tracking, leading, or default Tailwind text sizes (dashboard-design-system §5).",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='className'] Literal[value=/(?:^|\\s)(?!(?:w|h|min-w|max-w|min-h|max-h)-\\[\\d+px\\](?:\\s|$))[^\\s]*-\\[[^\\]]+\\]/]",
+          message:
+            "Arbitrary Tailwind values are forbidden except w/h/min-w/max-w/min-h/max-h-[Npx] (dashboard-design-system §5).",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='className'] TemplateElement[value.raw=/(?:^|\\s)(?!(?:w|h|min-w|max-w|min-h|max-h)-\\[\\d+px\\](?:\\s|$))[^\\s]*-\\[[^\\]]+\\]/]",
+          message:
+            "Arbitrary Tailwind values are forbidden except w/h/min-w/max-w/min-h/max-h-[Npx] (dashboard-design-system §5).",
+        },
+      ],
+    },
+  },
+  {
+    // Session store Zustand boundaries (spec §4.1 "Session store"):
+    // 1) Never allow zustand/middleware anywhere in dashboard src.
+    files: ["apps/dashboard/src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["zustand/middleware", "zustand/middleware/*"],
+              message:
+                "Zustand middleware is forbidden; access tokens live in memory only (dashboard-foundation-auth §4.1).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // 2) Only features/auth/session/** and hooks/use-session.ts may import zustand.
+    files: ["apps/dashboard/src/**/*.{ts,tsx}"],
+    ignores: [
+      "apps/dashboard/src/features/auth/session/**/*.{ts,tsx}",
+      "apps/dashboard/src/features/auth/hooks/use-session.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["zustand/middleware", "zustand/middleware/*"],
+              message:
+                "Zustand middleware is forbidden; access tokens live in memory only (dashboard-foundation-auth §4.1).",
+            },
+            {
+              group: ["zustand", "zustand/*"],
+              message:
+                "Zustand may only be imported in features/auth/session/ and features/auth/hooks/use-session.ts (dashboard-foundation-auth §4.1).",
+            },
+          ],
+        },
+      ],
     },
   },
 );

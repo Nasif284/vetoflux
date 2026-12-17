@@ -1,0 +1,210 @@
+/* Design tokens locked to Figma "Vetoflux · Design" (BbEENS1U6JVmj78pmsDNlh). */
+:root {
+  --vf-bg-page: #ffffff;
+  --vf-bg-subtle: #fafafa;
+  --vf-bg-muted: #f4f4f5;
+  --vf-bg-raised: #ffffff;
+  --vf-bg-inverse: #0a0a0a;
+
+  --vf-border-default: #e4e4e7;
+  --vf-border-strong: #d4d4d8;
+
+  --vf-text-primary: #0a0a0a;
+  --vf-text-secondary: #52525b;
+  --vf-text-tertiary: #a1a1aa;
+  --vf-text-inverse: #ffffff;
+
+  --vf-action-primary: #0a0a0a;
+  --vf-action-primary-hover: #27272a;
+  --vf-action-on-primary: #ffffff;
+
+  --vf-status-blocked: #dc2626;
+  --vf-status-blocked-bg: #fef2f2;
+  --vf-status-held: #b45309;
+  --vf-status-held-bg: #fffbeb;
+  --vf-status-approved: #15803d;
+  --vf-status-approved-bg: #f0fdf4;
+  --vf-status-info: #2563eb;
+  --vf-status-info-bg: #eff6ff;
+
+  --vf-font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --vf-font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
+
+.vf-dark {
+  --vf-bg-page: #0a0a0a;
+  --vf-bg-subtle: #18181b;
+  --vf-bg-muted: #27272a;
+  --vf-bg-raised: #18181b;
+  --vf-bg-inverse: #ffffff;
+
+  --vf-border-default: #27272a;
+  --vf-border-strong: #3f3f46;
+
+  --vf-text-primary: #fafafa;
+  --vf-text-secondary: #a1a1aa;
+  --vf-text-tertiary: #52525b;
+  --vf-text-inverse: #0a0a0a;
+
+  --vf-action-primary: #ffffff;
+  --vf-action-primary-hover: #e4e4e7;
+  --vf-action-on-primary: #0a0a0a;
+
+  --vf-status-blocked: #f87171;
+  --vf-status-blocked-bg: #450a0a;
+  --vf-status-held: #fbbf24;
+  --vf-status-held-bg: #451a03;
+  --vf-status-approved: #4ade80;
+  --vf-status-approved-bg: #052e16;
+  --vf-status-info: #60a5fa;
+  --vf-status-info-bg: #172554;
+}
+
+@theme inline {
+  --color-*: initial;
+  --spacing-*: initial;
+  --radius-*: initial;
+  --text-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+  --font-weight-*: initial;
+  --tracking-*: initial;
+  --leading-*: initial;
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-bg-page: var(--vf-bg-page);
+  --color-bg-subtle: var(--vf-bg-subtle);
+  --color-bg-muted: var(--vf-bg-muted);
+  --color-bg-raised: var(--vf-bg-raised);
+  --color-bg-inverse: var(--vf-bg-inverse);
+
+  --color-border-default: var(--vf-border-default);
+  --color-border-strong: var(--vf-border-strong);
+
+  --color-text-primary: var(--vf-text-primary);
+  --color-text-secondary: var(--vf-text-secondary);
+  --color-text-tertiary: var(--vf-text-tertiary);
+  --color-text-inverse: var(--vf-text-inverse);
+
+  --color-action-primary: var(--vf-action-primary);
+  --color-action-primary-hover: var(--vf-action-primary-hover);
+  --color-action-on-primary: var(--vf-action-on-primary);
+
+  --color-status-blocked: var(--vf-status-blocked);
+  --color-status-blocked-bg: var(--vf-status-blocked-bg);
+  --color-status-held: var(--vf-status-held);
+  --color-status-held-bg: var(--vf-status-held-bg);
+  --color-status-approved: var(--vf-status-approved);
+  --color-status-approved-bg: var(--vf-status-approved-bg);
+  --color-status-info: var(--vf-status-info);
+  --color-status-info-bg: var(--vf-status-info-bg);
+
+  --spacing-0: 0px;
+  --spacing-2: 2px;
+  --spacing-4: 4px;
+  --spacing-6: 6px;
+  --spacing-8: 8px;
+  --spacing-9: 9px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-20: 20px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+  --spacing-112: 112px;
+
+  --spacing-control: 36px;
+  --spacing-control-sm: 28px;
+  --spacing-row: 40px;
+  --spacing-row-compact: 32px;
+  --spacing-topbar: 56px;
+  --spacing-sidebar: 240px;
+  --spacing-content-max: 1200px;
+  --spacing-frame: 1440px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  --text-display: 32px;
+  --text-display--line-height: 40px;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+
+  --text-heading-1: 24px;
+  --text-heading-1--line-height: 32px;
+  --text-heading-1--letter-spacing: -0.015em;
+  --text-heading-1--font-weight: 600;
+
+  --text-heading-2: 18px;
+  --text-heading-2--line-height: 26px;
+  --text-heading-2--letter-spacing: -0.01em;
+  --text-heading-2--font-weight: 600;
+
+  --text-heading-3: 15px;
+  --text-heading-3--line-height: 22px;
+  --text-heading-3--letter-spacing: -0.005em;
+  --text-heading-3--font-weight: 600;
+
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body--letter-spacing: 0em;
+  --text-body--font-weight: 400;
+
+  --text-body-medium: 14px;
+  --text-body-medium--line-height: 20px;
+  --text-body-medium--letter-spacing: 0em;
+  --text-body-medium--font-weight: 500;
+
+  --text-small: 12px;
+  --text-small--line-height: 16px;
+  --text-small--letter-spacing: 0em;
+  --text-small--font-weight: 400;
+
+  --text-small-medium: 12px;
+  --text-small-medium--line-height: 16px;
+  --text-small-medium--letter-spacing: 0em;
+  --text-small-medium--font-weight: 500;
+
+  --text-label: 11px;
+  --text-label--line-height: 16px;
+  --text-label--letter-spacing: 0.02em;
+  --text-label--font-weight: 500;
+
+  --text-mono: 13px;
+  --text-mono--line-height: 20px;
+  --text-mono--letter-spacing: 0em;
+  --text-mono--font-weight: 400;
+
+  --text-mono-small: 12px;
+  --text-mono-small--line-height: 16px;
+  --text-mono-small--letter-spacing: 0em;
+  --text-mono-small--font-weight: 400;
+
+  --text-hero: 60px;
+  --text-hero--line-height: 64px;
+  --text-hero--letter-spacing: -0.035em;
+  --text-hero--font-weight: 600;
+
+  --text-section-title: 36px;
+  --text-section-title--line-height: 44px;
+  --text-section-title--letter-spacing: -0.025em;
+  --text-section-title--font-weight: 600;
+
+  --text-subhead: 18px;
+  --text-subhead--line-height: 28px;
+  --text-subhead--letter-spacing: -0.005em;
+  --text-subhead--font-weight: 400;
+
+  --shadow-small: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-overlay: 0 12px 32px -4px rgb(0 0 0 / 0.12), 0 2px 6px 0 rgb(0 0 0 / 0.06);
+}

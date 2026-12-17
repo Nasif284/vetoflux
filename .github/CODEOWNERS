@@ -18,6 +18,14 @@
 **/migrations/                     @Nasif284
 *.proto                            @Nasif284
 
+# Dashboard security-critical code and the dashboard agent's rules
+/apps/dashboard/config/                          @Nasif284
+/apps/dashboard/index.html                       @Nasif284
+/apps/dashboard/package.json                     @Nasif284
+/apps/dashboard/src/shared/api-client/           @Nasif284
+/apps/dashboard/src/features/auth/session/       @Nasif284
+/.agents/                                        @Nasif284
+
 # What checks a PR: a change here could weaken the checks that review the same PR.
 /.github/                          @Nasif284
 /.dependency-cruiser.cjs           @Nasif284

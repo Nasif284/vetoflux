@@ -1,0 +1,34 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { SessionProvider } from "../features/auth/index.ts";
+
+export interface ProvidersProps {
+  readonly apiBaseUrl: string;
+  readonly queryClient?: QueryClient;
+  readonly children: ReactNode;
+}
+
+function createDefaultQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        refetchOnWindowFocus: false,
+      },
+      mutations: {
+        retry: false,
+      },
+    },
+  });
+}
+
+export function Providers({ apiBaseUrl, queryClient: injectedClient, children }: ProvidersProps) {
+  const [defaultClient] = useState(createDefaultQueryClient);
+  const client = injectedClient ?? defaultClient;
+
+  return (
+    <QueryClientProvider client={client}>
+      <SessionProvider apiBaseUrl={apiBaseUrl}>{children}</SessionProvider>
+    </QueryClientProvider>
+  );
+}

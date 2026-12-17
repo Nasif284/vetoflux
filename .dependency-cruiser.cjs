@@ -99,6 +99,78 @@ module.exports = {
       to: { path: "^apps/control-plane/src/modules/" },
     },
     {
+      name: "dashboard-shared-not-features-or-app",
+      comment: "dashboard shared/ never imports features/ or app/ (dashboard-conventions §2)",
+      severity: "error",
+      from: { path: "^apps/dashboard/src/shared/" },
+      to: { path: "^apps/dashboard/src/(features|app)/" },
+    },
+    {
+      name: "dashboard-shared-ui-is-presentational",
+      comment:
+        "dashboard shared/ui/ never imports shared/api-client/, TanStack Query, router or features (dashboard-conventions §2)",
+      severity: "error",
+      from: { path: "^apps/dashboard/src/shared/ui/" },
+      to: {
+        path: [
+          "^apps/dashboard/src/shared/api-client/",
+          "^apps/dashboard/src/(features|app)/",
+          "node_modules/(@tanstack/react-query|react-router)/",
+        ],
+      },
+    },
+    {
+      name: "dashboard-no-cross-feature-internals",
+      comment:
+        "dashboard features talk only through another feature's index.ts (dashboard-conventions §2)",
+      severity: "error",
+      from: { path: "^apps/dashboard/src/features/([^/]+)/" },
+      to: {
+        path: "^apps/dashboard/src/features/[^/]+/",
+        pathNot: [
+          "^apps/dashboard/src/features/$1/",
+          "^apps/dashboard/src/features/[^/]+/index\\.ts$",
+        ],
+      },
+    },
+    {
+      name: "dashboard-app-uses-feature-index",
+      comment:
+        "dashboard app/ imports features only through features/<x>/index.ts (dashboard-conventions §2)",
+      severity: "error",
+      from: { path: "^apps/dashboard/src/app/" },
+      to: {
+        path: "^apps/dashboard/src/features/[^/]+/",
+        pathNot: "^apps/dashboard/src/features/[^/]+/index\\.ts$",
+      },
+    },
+    {
+      name: "dashboard-api-client-only-in-services",
+      comment:
+        "inside features/, only services/, interfaces/, messages/ and auth/session/ may import shared/api-client/ (dashboard-conventions §2)",
+      severity: "error",
+      from: {
+        path: "^apps/dashboard/src/",
+        pathNot: [
+          "^apps/dashboard/src/shared/api-client/",
+          "^apps/dashboard/src/shared/errors/",
+          "^apps/dashboard/src/features/[^/]+/(services|interfaces|messages)/",
+          "^apps/dashboard/src/features/auth/session/",
+        ],
+      },
+      to: { path: "^apps/dashboard/src/shared/api-client/" },
+    },
+    {
+      name: "dashboard-axios-only-in-api-client",
+      comment: "only shared/api-client/ may import axios (dashboard-conventions §2)",
+      severity: "error",
+      from: {
+        path: "^apps/dashboard/src/",
+        pathNot: "^apps/dashboard/src/shared/api-client/",
+      },
+      to: { path: "node_modules/axios" },
+    },
+    {
       name: "production-not-test-code",
       comment: "fakes, builders and test helpers in apps/<app>/test/ never ship",
       severity: "error",
