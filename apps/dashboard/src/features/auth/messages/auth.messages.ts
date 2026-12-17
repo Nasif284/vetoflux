@@ -174,7 +174,7 @@ export type CompleteSignUpErrorResult =
 
 export function mapCompleteSignUpError(
   error: unknown,
-  passwordLength = 0,
+  passwordLength: number,
 ): CompleteSignUpErrorResult {
   const classified = classifyError(error);
   if (classified.kind !== "api") {

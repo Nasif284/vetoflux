@@ -40,7 +40,7 @@ export function CompleteSignUpForm({ token, onProblem }: CompleteSignUpFormProps
     setBannerError(null);
     mutation.mutate(values, {
       onError: (error) => {
-        const mapped = mapCompleteSignUpError(error);
+        const mapped = mapCompleteSignUpError(error, values.password.length);
         switch (mapped.kind) {
           case "token-invalid":
             onProblem("expired");

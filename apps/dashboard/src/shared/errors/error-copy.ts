@@ -61,7 +61,7 @@ const API_ERROR_COPY_TABLE = {
     const wait = formatTryAgainSentence(error.retryAfterSeconds);
     return {
       tone: "held",
-      title: "Too many attempts",
+      title: "Too many requests",
       ...(wait !== undefined ? { message: wait } : {}),
     };
   },
