@@ -1,71 +1,52 @@
+import { createStore, type StoreApi } from "zustand/vanilla";
 import type {
   SessionData,
   SessionState,
   UnauthenticatedReason,
 } from "../interfaces/auth.interfaces.ts";
 
-export type SessionListener = () => void;
-
-export interface SessionStore {
-  getState(): SessionState;
+export interface SessionStoreState {
+  readonly state: SessionState;
   getAccessToken(): string | null;
-  subscribe(listener: SessionListener): () => void;
   setBooting(): void;
   setAuthenticated(session: SessionData): void;
   setUnauthenticated(reason: UnauthenticatedReason): void;
   setBootFailed(): void;
 }
 
+export type SessionStore = StoreApi<SessionStoreState>;
+
 export interface CreateSessionStoreOptions {
   readonly onUserChanged?: () => void;
 }
 
 /**
- * In-memory session store. Access tokens never touch browser storage.
+ * In-memory Zustand session store. Access tokens never touch browser storage.
  */
 export function createSessionStore(options: CreateSessionStoreOptions = {}): SessionStore {
-  let state: SessionState = { status: "unknown" };
   let previousUserId: string | null = null;
-  const listeners = new Set<SessionListener>();
 
-  function emit(): void {
-    for (const listener of listeners) {
-      listener();
-    }
-  }
-
-  return {
-    getState(): SessionState {
-      return state;
-    },
+  return createStore<SessionStoreState>()((set, get) => ({
+    state: { status: "unknown" },
     getAccessToken(): string | null {
-      return state.status === "authenticated" ? state.session.accessToken : null;
-    },
-    subscribe(listener: SessionListener): () => void {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      const current = get().state;
+      return current.status === "authenticated" ? current.session.accessToken : null;
     },
     setBooting(): void {
-      state = { status: "booting" };
-      emit();
+      set({ state: { status: "booting" } });
     },
     setAuthenticated(session: SessionData): void {
       if (previousUserId !== null && previousUserId !== session.user.id) {
         options.onUserChanged?.();
       }
       previousUserId = session.user.id;
-      state = { status: "authenticated", session };
-      emit();
+      set({ state: { status: "authenticated", session } });
     },
     setUnauthenticated(reason: UnauthenticatedReason): void {
-      state = { status: "unauthenticated", reason };
-      emit();
+      set({ state: { status: "unauthenticated", reason } });
     },
     setBootFailed(): void {
-      state = { status: "boot-failed" };
-      emit();
+      set({ state: { status: "boot-failed" } });
     },
-  };
+  }));
 }

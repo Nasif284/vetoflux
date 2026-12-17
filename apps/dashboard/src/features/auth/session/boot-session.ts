@@ -8,17 +8,17 @@ export async function bootSession(
   store: SessionStore,
   coordinator: RefreshCoordinator,
 ): Promise<void> {
-  const current = store.getState();
+  const current = store.getState().state;
   if (current.status !== "unknown" && current.status !== "boot-failed") {
     return;
   }
 
-  store.setBooting();
+  store.getState().setBooting();
   try {
     await coordinator.refresh();
   } catch {
-    if (store.getState().status === "booting") {
-      store.setBootFailed();
+    if (store.getState().state.status === "booting") {
+      store.getState().setBootFailed();
     }
   }
 }

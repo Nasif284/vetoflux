@@ -11,7 +11,7 @@ export function useCompleteSignUp(token: string) {
     gcTime: 0,
     mutationFn: (values: CompleteSignUpFormValues) => authService.completeSignUp(token, values),
     onSuccess: (session) => {
-      runtime.store.setAuthenticated(session);
+      runtime.store.getState().setAuthenticated(session);
     },
     onSettled: () => {
       queueMicrotask(() => {

@@ -11,7 +11,7 @@ export function useSignIn() {
     gcTime: 0,
     mutationFn: (values: SignInFormValues) => authService.signIn(values),
     onSuccess: (session) => {
-      runtime.store.setAuthenticated(session);
+      runtime.store.getState().setAuthenticated(session);
     },
     onSettled: () => {
       queueMicrotask(() => {

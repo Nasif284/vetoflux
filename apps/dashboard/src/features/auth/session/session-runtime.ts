@@ -39,7 +39,7 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
   function endSession(reason: UnauthenticatedReason): void {
     sessionCounter += 1;
     options.queryClient.clear();
-    store.setUnauthenticated(reason);
+    store.getState().setUnauthenticated(reason);
   }
 
   const broadcast: SignOutBroadcast = createSignOutBroadcast(() => {
@@ -48,7 +48,7 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
 
   const httpClient = createHttpClient({
     baseUrl: options.apiBaseUrl,
-    getAccessToken: () => store.getAccessToken(),
+    getAccessToken: () => store.getState().getAccessToken(),
     onRefreshRequired: async () => {
       try {
         const refreshed = await coordinator.refresh();

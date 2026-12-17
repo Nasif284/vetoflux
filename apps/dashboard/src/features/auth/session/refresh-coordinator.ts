@@ -52,7 +52,7 @@ export function createRefreshCoordinator(
         return null;
       }
       const session = toSessionData(response);
-      options.store.setAuthenticated(session);
+      options.store.getState().setAuthenticated(session);
       return session;
     } catch (error) {
       if (options.getSessionCounter() !== sessionCounter) {

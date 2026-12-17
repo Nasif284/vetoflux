@@ -241,4 +241,50 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Session store Zustand boundaries (spec §4.1 "Session store"):
+    // 1) Never allow zustand/middleware anywhere in dashboard src.
+    files: ["apps/dashboard/src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["zustand/middleware", "zustand/middleware/*"],
+              message:
+                "Zustand middleware is forbidden; access tokens live in memory only (dashboard-foundation-auth §4.1).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // 2) Only features/auth/session/** and hooks/use-session.ts may import zustand.
+    files: ["apps/dashboard/src/**/*.{ts,tsx}"],
+    ignores: [
+      "apps/dashboard/src/features/auth/session/**/*.{ts,tsx}",
+      "apps/dashboard/src/features/auth/hooks/use-session.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["zustand/middleware", "zustand/middleware/*"],
+              message:
+                "Zustand middleware is forbidden; access tokens live in memory only (dashboard-foundation-auth §4.1).",
+            },
+            {
+              group: ["zustand", "zustand/*"],
+              message:
+                "Zustand may only be imported in features/auth/session/ and features/auth/hooks/use-session.ts (dashboard-foundation-auth §4.1).",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
