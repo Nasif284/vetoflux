@@ -1,7 +1,10 @@
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { components } from "../../src/shared/api-client/schema.gen.ts";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
 import { renderApp } from "../support/render-app.tsx";
+
+type ErrorResponse = components["schemas"]["ErrorResponse"];
 
 describe("S4 envelope and error handling", () => {
   let server: FakeApiServer;
@@ -33,7 +36,7 @@ describe("S4 envelope and error handling", () => {
               retryable: false,
               details: [],
             },
-          }),
+          } satisfies ErrorResponse),
           {
             status: 401,
             headers: {
@@ -73,6 +76,7 @@ describe("S4 envelope and error handling", () => {
       const url =
         typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (url.endsWith("/api/v1/auth/login")) {
+        // Deliberately malformed on purpose: 200 login response missing `data`.
         return new Response(JSON.stringify({ statusCode: 200, message: "OK" }), {
           status: 200,
           headers: {
@@ -113,7 +117,7 @@ describe("S4 envelope and error handling", () => {
                 retryable: true,
                 details: [],
               },
-            }),
+            } satisfies ErrorResponse),
             {
               status: 500,
               headers: {
@@ -123,6 +127,7 @@ describe("S4 envelope and error handling", () => {
             },
           );
         }
+        // Deliberately malformed on purpose: HTML proxy 502 body without JSON ErrorResponse.
         return new Response("<html><body>Bad Gateway</body></html>", {
           status: 502,
           headers: {
@@ -166,7 +171,7 @@ describe("S4 envelope and error handling", () => {
                 { field: "inviteCode", rule: "isString" },
               ],
             },
-          }),
+          } satisfies ErrorResponse),
           {
             status: 400,
             headers: {
@@ -221,7 +226,7 @@ describe("S4 envelope and error handling", () => {
                 retryable: true,
                 details: [],
               },
-            }),
+            } satisfies ErrorResponse),
             {
               status: 500,
               headers: {
@@ -277,7 +282,7 @@ describe("S4 envelope and error handling", () => {
               retryable: true,
               details: [],
             },
-          }),
+          } satisfies ErrorResponse),
           {
             status: 500,
             headers: {

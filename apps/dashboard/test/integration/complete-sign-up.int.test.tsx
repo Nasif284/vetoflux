@@ -129,4 +129,36 @@ describe("P33 Create your account", () => {
     expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
     expect(await screen.findByText(/you have no workspaces yet/i)).toBeInTheDocument();
   });
+
+  it("after create account the mutation cache holds no password", async () => {
+    const signUpApp = renderApp({ initialEntries: ["/signup"] });
+    await signUpApp.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+    await signUpApp.user.click(screen.getByRole("button", { name: /continue with email/i }));
+    expect(await screen.findByRole("heading", { name: /check your email/i })).toBeInTheDocument();
+    signUpApp.unmount();
+
+    const link = server.inbox[0]?.link;
+    if (link === undefined) {
+      throw new Error("Expected sign-up link in fake inbox");
+    }
+
+    const completeApp = renderApp({ initialEntries: [link] });
+    await completeApp.user.type(screen.getByLabelText(/your name/i), "Arjun Menon");
+    await completeApp.user.type(
+      screen.getByLabelText(/^password$/i),
+      "correct-horse-battery-staple",
+    );
+    await completeApp.user.type(
+      screen.getByLabelText(/confirm password/i),
+      "correct-horse-battery-staple",
+    );
+    await completeApp.user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+
+    const serializedCache = JSON.stringify(
+      completeApp.queryClient.getMutationCache().getAll().map((m) => m.state),
+    );
+    expect(serializedCache).not.toContain("correct-horse-battery-staple");
+  });
 });
