@@ -1,9 +1,11 @@
-import {
-  ApiError,
-  NetworkError,
-  parseApiErrorCode,
-  type ApiErrorDetail,
-} from "./api-error.ts";
+import axios, { isAxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
+import { ApiError, NetworkError, parseApiErrorCode, type ApiErrorDetail } from "./api-error.ts";
+
+declare module "axios" {
+  export interface InternalAxiosRequestConfig {
+    _vfRetried?: boolean;
+  }
+}
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -31,6 +33,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function readResponseHeader(headers: AxiosResponse["headers"], name: string): string | null {
+  const value: unknown = headers[name.toLowerCase()];
+  if (typeof value === "string") {
+    return value;
+  }
+  return null;
+}
+
 function parseRetryAfterSeconds(headerValue: string | null): number | null {
   if (headerValue === null) {
     return null;
@@ -56,21 +66,12 @@ function parseErrorDetails(raw: unknown): readonly ApiErrorDetail[] {
   return details;
 }
 
-async function parseJsonSafely(response: Response): Promise<unknown> {
-  const text = await response.text();
-  if (text.trim().length === 0) {
-    return undefined;
-  }
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-}
-
-function buildApiError(response: Response, payload: unknown): ApiError {
-  const headerRequestId = response.headers.get("x-request-id");
-  const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
+function buildApiError(response: AxiosResponse<unknown>): ApiError {
+  const headerRequestId = readResponseHeader(response.headers, "x-request-id");
+  const retryAfterSeconds = parseRetryAfterSeconds(
+    readResponseHeader(response.headers, "retry-after"),
+  );
+  const payload = response.data;
 
   if (isRecord(payload)) {
     const code = parseApiErrorCode(payload["code"]);
@@ -99,90 +100,95 @@ function buildApiError(response: Response, payload: unknown): ApiError {
   });
 }
 
-function buildRequestInit(
-  path: string,
-  options: HttpRequestOptions,
-  accessToken: string | null,
-): RequestInit {
-  const method = options.method ?? "GET";
-  const headers = new Headers();
-  const isAuthEndpoint = path.startsWith(AUTH_PATH_PREFIX);
-
-  if (accessToken !== null && !isAuthEndpoint) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
-  }
-
-  let encodedBody: string | undefined;
-  if (options.body !== undefined) {
-    // Only set Content-Type when sending a body; refresh and logout must send neither.
-    headers.set("Content-Type", "application/json");
-    encodedBody = JSON.stringify(options.body);
-  }
-
-  const init: RequestInit = {
-    method,
-    headers,
-    // Security: send cookies only to /api/v1/auth/* so the refresh cookie is scoped strictly.
-    credentials: isAuthEndpoint ? "include" : "omit",
-  };
-
-  if (encodedBody !== undefined) {
-    init.body = encodedBody;
-  }
-  const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-  init.signal =
-    options.signal !== undefined
-      ? AbortSignal.any([options.signal, timeoutSignal])
-      : timeoutSignal;
-
-  return init;
+function isAuthPath(url: string | undefined): boolean {
+  return typeof url === "string" && url.startsWith(AUTH_PATH_PREFIX);
 }
 
 export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
-  async function executeFetch(url: string, init: RequestInit): Promise<Response> {
-    try {
-      return await fetch(url, init);
-    } catch (error) {
-      throw new NetworkError(error);
-    }
-  }
+  const instance = axios.create({
+    baseURL: clientOptions.baseUrl,
+    // Use the native fetch adapter so browser requests and test network fakes share one path.
+    adapter: "fetch",
+  });
 
-  async function requestWithRetry<TResponse>(
-    path: string,
-    options: HttpRequestOptions,
-    hasRetried: boolean,
-  ): Promise<TResponse> {
-    const url = `${clientOptions.baseUrl}${path}`;
-    const isAuthEndpoint = path.startsWith(AUTH_PATH_PREFIX);
-    const init = buildRequestInit(path, options, clientOptions.getAccessToken());
-    const response = await executeFetch(url, init);
+  instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    const authEndpoint = isAuthPath(config.url);
+    // Security: send cookies only to /api/v1/auth/* so the refresh cookie is scoped strictly.
+    config.withCredentials = authEndpoint;
 
-    if (response.ok) {
-      const payload = await parseJsonSafely(response);
-      // Response types come from openapi.json, which the backend's tests check against real responses.
-      return payload as TResponse;
-    }
-
-    const errorPayload = await parseJsonSafely(response);
-    const apiError = buildApiError(response, errorPayload);
-
-    if (!isAuthEndpoint && apiError.status === 401) {
-      if (apiError.code === "VF_TOKEN_EXPIRED" && !hasRetried) {
-        const refreshedToken = await clientOptions.onRefreshRequired();
-        if (refreshedToken !== null) {
-          return requestWithRetry<TResponse>(path, options, true);
-        }
-        throw apiError;
+    if (authEndpoint) {
+      config.headers.delete("Authorization");
+    } else {
+      const accessToken = clientOptions.getAccessToken();
+      if (accessToken !== null) {
+        config.headers.set("Authorization", `Bearer ${accessToken}`);
+      } else {
+        config.headers.delete("Authorization");
       }
-      clientOptions.onUnauthenticated();
     }
 
-    throw apiError;
-  }
+    if (config.data !== undefined) {
+      // Only set Content-Type when sending a body; refresh and logout must send neither.
+      config.headers.set("Content-Type", "application/json");
+    } else {
+      config.headers.delete("Content-Type");
+    }
+
+    return config;
+  });
+
+  instance.interceptors.response.use(
+    (response) => response,
+    async (error: unknown) => {
+      if (!isAxiosError(error) || error.response === undefined) {
+        throw new NetworkError(error);
+      }
+
+      const apiError = buildApiError(error.response);
+      const originalRequest = error.config;
+      const authEndpoint = isAuthPath(originalRequest?.url);
+
+      if (!authEndpoint && apiError.status === 401) {
+        if (
+          apiError.code === "VF_TOKEN_EXPIRED" &&
+          originalRequest !== undefined &&
+          originalRequest._vfRetried !== true
+        ) {
+          originalRequest._vfRetried = true;
+          const refreshedToken = await clientOptions.onRefreshRequired();
+          if (refreshedToken !== null) {
+            return instance.request(originalRequest);
+          }
+          throw apiError;
+        }
+        clientOptions.onUnauthenticated();
+      }
+
+      throw apiError;
+    },
+  );
 
   return {
-    request<TResponse>(path: string, options: HttpRequestOptions = {}): Promise<TResponse> {
-      return requestWithRetry<TResponse>(path, options, false);
+    async request<TResponse>(path: string, options: HttpRequestOptions = {}): Promise<TResponse> {
+      const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+      const signal =
+        options.signal !== undefined
+          ? AbortSignal.any([options.signal, timeoutSignal])
+          : timeoutSignal;
+
+      const response = await instance.request<unknown>({
+        url: path,
+        method: options.method ?? "GET",
+        data: options.body,
+        signal,
+      });
+
+      if (response.status === 204 || response.data === "") {
+        return undefined as TResponse;
+      }
+
+      // Response types come from openapi.json, which the backend's tests check against real responses.
+      return response.data as TResponse;
     },
   };
 }

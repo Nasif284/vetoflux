@@ -194,17 +194,35 @@ export class FakeApiServer {
   }
 
   readonly fetch = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
-    const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const requestInput = input instanceof Request ? input : null;
+    const rawUrl =
+      typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const url = new URL(rawUrl);
-    const method = (init.method ?? "GET").toUpperCase();
-    const contentType = readHeader(init.headers, "Content-Type");
-    const authorization = readHeader(init.headers, "Authorization");
+    const method = (init.method ?? requestInput?.method ?? "GET").toUpperCase();
+    const headers = init.headers ?? requestInput?.headers;
+    const credentials = init.credentials ?? requestInput?.credentials;
+    const contentType = readHeader(headers, "Content-Type");
+    const authorization = readHeader(headers, "Authorization");
     const sentCookieRefreshToken = this.#cookieRefreshToken;
+
+    let body: BodyInit | null | undefined = init.body;
+    if (body === undefined && requestInput !== null && method !== "GET" && method !== "HEAD") {
+      const text = await requestInput.text();
+      body = text.length > 0 ? text : undefined;
+    }
+
+    const normalizedInit: RequestInit = {
+      ...init,
+      method,
+      ...(headers !== undefined ? { headers } : {}),
+      ...(credentials !== undefined ? { credentials } : {}),
+      ...(body !== undefined ? { body } : {}),
+    };
 
     this.#requests.push({
       method,
       path: url.pathname,
-      credentials: init.credentials,
+      credentials,
       authorization,
       contentType,
     });
@@ -227,26 +245,26 @@ export class FakeApiServer {
       );
     }
 
-    if (init.body !== undefined && init.body !== null) {
+    if (body !== undefined && body !== null) {
       if (contentType === null || !contentType.toLowerCase().includes("application/json")) {
         return this.#errorJson(415, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
       }
     }
 
     if (method === "POST" && url.pathname === "/api/v1/auth/signup/start") {
-      return this.#handleStartSignUp(init.body);
+      return this.#handleStartSignUp(body);
     }
     if (method === "POST" && url.pathname === "/api/v1/auth/signup/complete") {
-      return this.#handleCompleteSignUp(init.body);
+      return this.#handleCompleteSignUp(body);
     }
     if (method === "POST" && url.pathname === "/api/v1/auth/login") {
-      return this.#handleLogin(init.body);
+      return this.#handleLogin(body);
     }
     if (method === "POST" && url.pathname === "/api/v1/auth/refresh") {
-      return this.#handleRefresh(init, sentCookieRefreshToken);
+      return this.#handleRefresh(normalizedInit, sentCookieRefreshToken);
     }
     if (method === "POST" && url.pathname === "/api/v1/auth/logout") {
-      return this.#handleLogout(init, sentCookieRefreshToken);
+      return this.#handleLogout(normalizedInit, sentCookieRefreshToken);
     }
     if (method === "GET" && url.pathname === "/api/v1/me") {
       return this.#handleMe(authorization);
@@ -263,7 +281,11 @@ export class FakeApiServer {
     }
 
     const parsed = parseJsonBody(body);
-    if (!isRecord(parsed) || typeof parsed["email"] !== "string" || !parsed["email"].includes("@")) {
+    if (
+      !isRecord(parsed) ||
+      typeof parsed["email"] !== "string" ||
+      !parsed["email"].includes("@")
+    ) {
       return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, [
         { field: "email", rule: "email" },
       ]);
@@ -355,13 +377,7 @@ export class FakeApiServer {
 
     const lockedSeconds = this.#lockedEmails.get(payload.email);
     if (lockedSeconds !== undefined) {
-      return this.#errorJson(
-        423,
-        "VF_ACCOUNT_LOCKED",
-        `req_${this.#nextSeq()}`,
-        [],
-        lockedSeconds,
-      );
+      return this.#errorJson(423, "VF_ACCOUNT_LOCKED", `req_${this.#nextSeq()}`, [], lockedSeconds);
     }
 
     const user = this.#usersByEmail.get(payload.email);
@@ -388,10 +404,7 @@ export class FakeApiServer {
       return this.#errorJson(401, "VF_REFRESH_REUSED", `req_${this.#nextSeq()}`);
     }
 
-    if (
-      this.#activeSession === null ||
-      this.#activeSession.refreshToken !== presentedToken
-    ) {
+    if (this.#activeSession === null || this.#activeSession.refreshToken !== presentedToken) {
       return this.#errorJson(401, "VF_UNAUTHENTICATED", `req_${this.#nextSeq()}`);
     }
 

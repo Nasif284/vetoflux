@@ -314,10 +314,11 @@ describe("session lifecycle", () => {
 
     vi.stubGlobal(
       "fetch",
-      (_input: RequestInfo | URL, init?: RequestInit) =>
+      (input: RequestInfo | URL, init?: RequestInit) =>
         new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => {
-            const reason: unknown = init.signal?.reason;
+          const signal = input instanceof Request ? input.signal : init?.signal;
+          signal?.addEventListener("abort", () => {
+            const reason: unknown = signal.reason;
             reject(
               reason instanceof Error ? reason : new DOMException("Timed out", "TimeoutError"),
             );
