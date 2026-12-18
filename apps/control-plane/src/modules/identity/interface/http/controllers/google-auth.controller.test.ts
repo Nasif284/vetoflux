@@ -25,7 +25,7 @@ import { IssueSessionUseCase } from "../../../application/use-cases/issue-sessio
 import { StartGoogleSignInUseCase } from "../../../application/use-cases/start-google-sign-in.use-case.ts";
 import { START_GOOGLE_SIGN_IN } from "../../../application/ports/use-cases/start-google-sign-in.use-case.port.ts";
 import { OAUTH_STATE_COOKIE_NAME, OAUTH_STATE_COOKIE_PATH } from "../cookies/oauth-state.cookie.ts";
-import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from "../cookies/refresh-token.cookie.ts";
+import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from "../../../../../shared/interface/http/cookies/refresh-token.cookie.ts";
 import { GOOGLE_HTTP_OPTIONS, GoogleAuthController } from "./google-auth.controller.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");

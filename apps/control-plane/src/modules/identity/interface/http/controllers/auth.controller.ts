@@ -30,11 +30,11 @@ import {
   type CookieRequest,
   readRefreshCookie,
   setRefreshCookie,
-} from "../cookies/refresh-token.cookie.ts";
+} from "../../../../../shared/interface/http/cookies/refresh-token.cookie.ts";
 import { AuthEndpoints } from "../endpoints/auth.endpoints.ts";
 import { toSessionResponse } from "../presenters/session.presenter.ts";
 import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
-import type { SessionResponse } from "../schemas/session.response.ts";
+import type { SessionResponse } from "../../../../../shared/interface/http/responses/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
 import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
 import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";

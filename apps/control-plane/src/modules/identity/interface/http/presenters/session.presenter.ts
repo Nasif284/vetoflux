@@ -1,6 +1,6 @@
 import type { IssuedSession } from "../../../application/ports/use-cases/issue-session.use-case.port.ts";
 import type { User } from "../../../domain/entities/user.entity.ts";
-import type { SessionResponse } from "../schemas/session.response.ts";
+import type { SessionResponse } from "../../../../../shared/interface/http/responses/session.response.ts";
 import { toUserResponse } from "./user.presenter.ts";
 
 export function toSessionResponse(user: User, session: IssuedSession, now: Date): SessionResponse {

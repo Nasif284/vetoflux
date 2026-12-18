@@ -1,5 +1,5 @@
 import { OAUTH_STATE_LIFETIME_MINUTES } from "../../../application/ports/use-cases/start-google-sign-in.use-case.port.ts";
-import type { CookieReply, CookieRequest } from "./refresh-token.cookie.ts";
+import type { CookieReply, CookieRequest } from "../../../../../shared/interface/http/cookies/refresh-token.cookie.ts";
 
 export const OAUTH_STATE_COOKIE_NAME = "__Secure-vf_oauth";
 

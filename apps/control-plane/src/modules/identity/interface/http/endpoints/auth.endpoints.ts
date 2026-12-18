@@ -5,7 +5,7 @@ import {
   type EndpointOptions,
 } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
-import { SessionResponseDoc } from "../schemas/session.response.ts";
+import { SessionResponseDoc } from "../../../../../shared/interface/http/responses/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
 import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
 import { IdentityMessages } from "../messages/identity.messages.ts";

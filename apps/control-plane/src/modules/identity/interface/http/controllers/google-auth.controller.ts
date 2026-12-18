@@ -21,7 +21,7 @@ import {
   type CookieReply,
   type CookieRequest,
   setRefreshCookie,
-} from "../cookies/refresh-token.cookie.ts";
+} from "../../../../../shared/interface/http/cookies/refresh-token.cookie.ts";
 import { GoogleAuthEndpoints } from "../endpoints/google-auth.endpoints.ts";
 import { GoogleCallbackRequest } from "../schemas/google-callback.request.ts";
 import { StartGoogleSignInRequest } from "../schemas/start-google-sign-in.request.ts";
