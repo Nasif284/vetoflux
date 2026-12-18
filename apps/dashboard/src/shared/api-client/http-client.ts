@@ -65,6 +65,9 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
       }
 
       if (isRecord(response.data) && "data" in response.data) {
+        if ("meta" in response.data) {
+          return response.data as TResponse;
+        }
         // Response types come from openapi.json, which the backend's tests check against real responses.
         return response.data["data"] as TResponse;
       }
