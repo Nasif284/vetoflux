@@ -2,6 +2,7 @@ import type { components } from "../../../shared/api-client/schema.gen.ts";
 
 export type MeResponse = components["schemas"]["MeResponse"];
 export type MeWorkspaceResponse = components["schemas"]["MeWorkspace"];
+export type WorkspaceResponse = components["schemas"]["WorkspaceResponse"];
 export type WorkspaceRole = MeWorkspaceResponse["role"];
 export type InviteRole = components["schemas"]["CreateInviteRequest"]["role"];
 
@@ -10,6 +11,22 @@ export interface WorkspaceSummary {
   readonly slug: string;
   readonly name: string;
   readonly role: WorkspaceRole;
+}
+
+export interface WorkspaceDetail {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly status: WorkspaceResponse["status"];
+  readonly timeZone: string;
+  readonly myRole: WorkspaceRole;
+}
+
+export interface CurrentWorkspace {
+  readonly workspaceId: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly myRole: WorkspaceRole;
 }
 
 export interface MeUserSummary {

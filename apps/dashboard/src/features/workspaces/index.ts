@@ -1,16 +1,23 @@
 export { canManageMembers, canRemove, rolesICanAssign } from "./constants/role-permissions.ts";
 export { INVITE_ROLE_VALUES, ROLE_LABELS, ROLE_VALUES, Roles } from "./constants/roles.ts";
 export { workspacesQueryKeys } from "./hooks/query-keys.ts";
+export { CurrentWorkspaceContext, useCurrentWorkspace } from "./hooks/use-current-workspace.ts";
 export { useMe } from "./hooks/use-me.ts";
+export { useWorkspaceBySlug, type WorkspaceResolution } from "./hooks/use-workspace-by-slug.ts";
 export type {
+  CurrentWorkspace,
   InviteRole,
   MeSummary,
   MeUserSummary,
+  WorkspaceDetail,
   WorkspaceRole,
   WorkspaceSummary,
 } from "./interfaces/workspaces.interfaces.ts";
 export {
+  WORKSPACE_ID_PATTERN,
   WORKSPACE_SLUG_PATTERN,
+  type WorkspaceId,
+  workspaceIdSchema,
   type WorkspaceSlug,
   workspaceSlugSchema,
 } from "./validators/workspace-slug.schema.ts";
