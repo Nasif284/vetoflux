@@ -17,6 +17,11 @@ export interface ChangeMemberRoleInput {
   readonly version: number;
 }
 
+export interface MemberInviter {
+  readonly userId: string;
+  readonly displayName: string | null;
+}
+
 export interface MemberSummary {
   readonly id: string;
   readonly userId: string;
@@ -25,6 +30,7 @@ export interface MemberSummary {
   readonly role: WorkspaceRole;
   readonly version: number;
   readonly joinedAt: string;
+  readonly invitedBy: MemberInviter | null;
 }
 
 export interface MembersPageData {

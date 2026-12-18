@@ -27,6 +27,7 @@ export function toMemberSummary(member: MemberResponse): MemberSummary {
     role: member.role,
     version: member.version,
     joinedAt: member.joinedAt,
+    invitedBy: member.invitedBy,
   };
 }
 

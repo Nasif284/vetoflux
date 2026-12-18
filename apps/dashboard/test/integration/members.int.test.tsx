@@ -336,4 +336,38 @@ describe("settings: 14.2 Members list", () => {
     });
     expect(server.requests.filter((r) => r.method === "DELETE")).toHaveLength(1);
   });
+
+  it("W32: Joined shows '<date> · invited by <name>', '… · invited by a former member' for null name, and '… · created the workspace' for no inviter", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const rahul = server.seedUser({
+      email: "rahul@acmepay.in",
+      display_name: "Rahul Dev",
+    });
+    const meera = server.seedUser({
+      email: "meera@acmepay.in",
+      display_name: "Meera Nair",
+    });
+    server.seedMember(WS_ACME_ID, rahul, "admin", {
+      joinedAt: "2026-11-01T10:00:00Z",
+      invitedBy: { userId: owner.id, displayName: "Arjun Menon" },
+    });
+    server.seedMember(WS_ACME_ID, meera, "viewer", {
+      joinedAt: "2026-11-02T10:00:00Z",
+      invitedBy: { userId: "usr_former", displayName: null },
+    });
+    server.seedSession(owner);
+
+    renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+
+    expect(await screen.findByText(/· created the workspace/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 Nov 2026 · invited by Arjun Menon/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 Nov 2026 · invited by a former member/i)).toBeInTheDocument();
+  });
 });

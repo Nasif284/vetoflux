@@ -36,6 +36,16 @@ function formatJoinedDate(iso: string): string {
   return DATE_FORMATTER.format(date);
 }
 
+function formatJoinedSummary(member: MemberSummary): string {
+  const date = formatJoinedDate(member.joinedAt);
+  if (member.invitedBy === null) {
+    return date !== "" ? `${date} · created the workspace` : "Created the workspace";
+  }
+  const inviter =
+    member.invitedBy.displayName !== null ? member.invitedBy.displayName : "a former member";
+  return date !== "" ? `${date} · invited by ${inviter}` : `Invited by ${inviter}`;
+}
+
 export function MemberRow({ member, myRole, isYou, onSelectRole, onRemoveMember }: MemberRowProps) {
   const showRemove = !isYou && canRemove(myRole, member.role);
 
@@ -61,7 +71,7 @@ export function MemberRow({ member, myRole, isYou, onSelectRole, onRemoveMember 
           onSelectRole={onSelectRole}
         />
       </TableCell>
-      <TableCell type="muted">{formatJoinedDate(member.joinedAt)}</TableCell>
+      <TableCell type="muted">{formatJoinedSummary(member)}</TableCell>
       <TableCell type="custom">
         {showRemove ? (
           <Button
