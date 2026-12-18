@@ -1,13 +1,17 @@
 import { Navigate, Route, Routes } from "react-router";
 import { CompleteSignUpPage, SignInPage, SignUpPage } from "../features/auth/index.ts";
-import { HomePage } from "../features/home/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
-import { WorkspaceLayout } from "../features/workspaces/index.ts";
+import {
+  AppRedirectPage,
+  CreateWorkspacePage,
+  InviteTeamPage,
+  WorkspaceLayout,
+} from "../features/workspaces/index.ts";
 import { RequireAuth } from "./require-auth.tsx";
 import { RequireGuest } from "./require-guest.tsx";
-import { newWorkspaceFromPath, ROUTES, workspaceMembersPath } from "./routes.ts";
+import { inviteTeamPath, newWorkspaceFromPath, ROUTES, workspaceMembersPath } from "./routes.ts";
 
 export function AppRouter() {
   return (
@@ -17,7 +21,25 @@ export function AppRouter() {
         element={<LandingPage loginPath={ROUTES.login} signUpPath={ROUTES.signUp} />}
       />
       <Route element={<RequireAuth />}>
-        <Route path={ROUTES.app} element={<HomePage />} />
+        <Route
+          path={ROUTES.app}
+          element={
+            <AppRedirectPage
+              buildMembersPath={workspaceMembersPath}
+              newWorkspacePath={ROUTES.newWorkspace}
+            />
+          }
+        />
+        <Route
+          path={ROUTES.newWorkspace}
+          element={
+            <CreateWorkspacePage
+              buildInviteTeamPath={inviteTeamPath}
+              buildMembersPath={workspaceMembersPath}
+            />
+          }
+        />
+        <Route path={ROUTES.inviteTeam} element={<InviteTeamPage />} />
         <Route
           path={ROUTES.workspace}
           element={

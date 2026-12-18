@@ -51,7 +51,9 @@ describe("P01 Sign in", () => {
     await app.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
     await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
   });
 
   it.each(["/does-not-exist?tab=1"])(
@@ -173,7 +175,9 @@ describe("P01 Sign in", () => {
     await app.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
     await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
 
     const serializedCache = JSON.stringify(
       app.queryClient.getMutationCache().getAll().map((m) => m.state),

@@ -89,8 +89,9 @@ describe("navigation and system pages", () => {
     server.seedSession(user);
 
     const app = renderApp({ initialEntries: ["/app"] });
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
-    expect(await screen.findByText(/you have no workspaces yet/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
 
     server.failNextWith(503, "VF_DEPENDENCY_UNAVAILABLE", "req_logout_503");
     await app.user.click(screen.getByRole("button", { name: /sign out/i }));
@@ -99,7 +100,7 @@ describe("navigation and system pages", () => {
     expect(
       screen.getByText(/something went wrong\. request id: req_logout_503/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
 
     await app.user.click(screen.getByRole("button", { name: /retry/i }));
 

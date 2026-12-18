@@ -1,5 +1,7 @@
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
+  CreateWorkspaceInput,
+  CreateWorkspaceRequest,
   MeResponse,
   MeSummary,
   WorkspaceDetail,
@@ -42,6 +44,22 @@ export function createWorkspacesService(http: HttpClient) {
     async getWorkspace(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceDetail> {
       const response = await http.request<WorkspaceResponse>(`/api/v1/workspaces/${workspaceId}`, {
         signal,
+      });
+      return toWorkspaceDetail(response);
+    },
+    async createWorkspace(
+      input: CreateWorkspaceInput,
+      idempotencyKey: string,
+    ): Promise<WorkspaceDetail> {
+      const body: CreateWorkspaceRequest = {
+        name: input.name.trim(),
+        slug: input.slug,
+        timeZone: input.timeZone,
+      };
+      const response = await http.request<WorkspaceResponse>("/api/v1/workspaces", {
+        method: "POST",
+        body,
+        idempotencyKey,
       });
       return toWorkspaceDetail(response);
     },

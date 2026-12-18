@@ -3,8 +3,15 @@ import type { components } from "../../../shared/api-client/schema.gen.ts";
 export type MeResponse = components["schemas"]["MeResponse"];
 export type MeWorkspaceResponse = components["schemas"]["MeWorkspace"];
 export type WorkspaceResponse = components["schemas"]["WorkspaceResponse"];
+export type CreateWorkspaceRequest = components["schemas"]["CreateWorkspaceRequest"];
 export type WorkspaceRole = MeWorkspaceResponse["role"];
 export type InviteRole = components["schemas"]["CreateInviteRequest"]["role"];
+
+export interface CreateWorkspaceInput {
+  readonly name: string;
+  readonly slug: string;
+  readonly timeZone: string;
+}
 
 export interface WorkspaceSummary {
   readonly id: string;

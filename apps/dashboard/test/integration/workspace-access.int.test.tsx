@@ -121,8 +121,82 @@ describe("workspace access, shell, and switcher", () => {
 
     await app.user.click(screen.getByRole("button", { name: /acme labs/i }));
     await app.user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
-    expect(
-      screen.getByRole("heading", { name: /create workspace|not found/i }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
+  });
+
+  it("W10: /app with a workspace goes to the first one in /me; with none goes to /new", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const withWs = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [
+        { id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" },
+        { id: WS_LABS_ID, slug: "acme-labs", name: "Acme Labs", role: "viewer" },
+      ],
+    });
+    server.seedSession(withWs);
+
+    const app1 = renderApp({ initialEntries: ["/app"] });
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /acme pay/i })).toBeInTheDocument();
+    app1.unmount();
+
+    const noWs = server.seedUser({
+      email: "new@acmepay.in",
+      display_name: "New User",
+    });
+    server.seedSession(noWs);
+
+    renderApp({ initialEntries: ["/app"] });
+    expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
+  });
+
+  it("W11: /app: /me failing with 500 shows 'Could not load workspaces' with request id; Retry redirects", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(user);
+
+    let failedMeOnce = false;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/v1/me") && !failedMeOnce) {
+        failedMeOnce = true;
+        return new Response(
+          JSON.stringify({
+            statusCode: 500,
+            message: "Internal error",
+            error: {
+              code: "VF_INTERNAL",
+              ruleId: null,
+              requestId: "req_me_500_w11",
+              retryable: true,
+              details: [],
+            },
+          }),
+          {
+            status: 500,
+            headers: {
+              "content-type": "application/json",
+              "x-request-id": "req_me_500_w11",
+            },
+          },
+        );
+      }
+      return server.fetch(input, init);
+    });
+
+    const app = renderApp({ initialEntries: ["/app"] });
+    expect(await screen.findByText(/could not load workspaces/i)).toBeInTheDocument();
+    expect(screen.getByText(/req_me_500_w11/)).toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
   });
 });

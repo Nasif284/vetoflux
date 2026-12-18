@@ -8,5 +8,6 @@ export function useMe() {
   return useQuery({
     queryKey: workspacesQueryKeys.me,
     queryFn: ({ signal }) => workspacesService.fetchMe(signal),
+    staleTime: 30_000,
   });
 }

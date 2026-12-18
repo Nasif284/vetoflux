@@ -129,8 +129,9 @@ describe("P33 Create your account", () => {
     );
     await completeApp.user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
-    expect(await screen.findByText(/you have no workspaces yet/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
   });
 
   it("after create account the mutation cache holds no password", async () => {
@@ -157,7 +158,9 @@ describe("P33 Create your account", () => {
     );
     await completeApp.user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
 
     const serializedCache = JSON.stringify(
       completeApp.queryClient.getMutationCache().getAll().map((m) => m.state),

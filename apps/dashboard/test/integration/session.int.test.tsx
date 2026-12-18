@@ -71,7 +71,9 @@ describe("session lifecycle", () => {
     await app.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
     await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
     expect(storageSetSpy).not.toHaveBeenCalled();
     expect(cookieSetSpy).not.toHaveBeenCalled();
     storageSetSpy.mockRestore();
@@ -89,7 +91,7 @@ describe("session lifecycle", () => {
     renderApp({ initialEntries: ["/app"] });
 
     await waitFor(() => {
-      expect(tab1.getAllByRole("heading", { name: /hi, arjun menon/i })).toHaveLength(2);
+      expect(tab1.getAllByRole("heading", { name: /create your workspace/i })).toHaveLength(2);
     });
     expect(locks.requestCount).toBe(2);
     expect(server.requestCount("POST", "/api/v1/auth/refresh")).toBe(2);
@@ -192,26 +194,33 @@ describe("session lifecycle", () => {
     }
   });
 
-  it("loading with a valid cookie restores the session and shows the home page", async () => {
+  it("loading with a valid cookie restores the session and shows the user's workspace", async () => {
     const user = server.seedUser({
       email: "arjun@acmepay.in",
       display_name: "Arjun Menon",
       workspaces: [
-        { id: "ws_1", slug: "acme-pay", name: "Acme Pay", role: "owner" },
-        { id: "ws_2", slug: "acme-staging", name: "Acme Pay · staging", role: "viewer" },
+        {
+          id: "ws_00000000-0000-4000-8000-000000000001",
+          slug: "acme-pay",
+          name: "Acme Pay",
+          role: "owner",
+        },
+        {
+          id: "ws_00000000-0000-4000-8000-000000000002",
+          slug: "acme-staging",
+          name: "Acme Pay · staging",
+          role: "viewer",
+        },
       ],
     });
     server.seedSession(user);
 
     renderApp({ initialEntries: ["/app"] });
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
-    expect(screen.getByText("arjun@acmepay.in")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(screen.getByText(/arjun@acmepay\.in/)).toBeInTheDocument();
     expect(await screen.findByText("Acme Pay")).toBeInTheDocument();
-    expect(screen.getByText("owner")).toBeInTheDocument();
-    expect(screen.getByText("Acme Pay · staging")).toBeInTheDocument();
-    expect(screen.getByText("viewer")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /arjun menon/i })).toBeInTheDocument();
   });
 
   it("an unreachable API at load shows Retry, not the sign-in page", async () => {
@@ -231,8 +240,9 @@ describe("session lifecycle", () => {
 
     await app.user.click(screen.getByRole("button", { name: /retry/i }));
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
-    expect(await screen.findByText(/you have no workspaces yet/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
   });
 
   it("expired access token + refresh 401 lands on /login with an empty cache", async () => {
@@ -243,7 +253,9 @@ describe("session lifecycle", () => {
     server.seedSession(user);
 
     const app = renderApp({ initialEntries: ["/app"] });
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
     expect(app.queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
 
     server.expireActiveAccessToken();
@@ -263,7 +275,9 @@ describe("session lifecycle", () => {
     server.seedSession(user);
 
     const app = renderApp({ initialEntries: ["/app"] });
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
 
     let releaseRefresh: () => void = () => {};
     let resolveRefreshStarted: () => void = () => {};
@@ -298,7 +312,9 @@ describe("session lifecycle", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /^welcome back$/i })).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: /hi, arjun menon/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: /create your workspace/i }),
+      ).not.toBeInTheDocument();
     });
     expect(app.queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
@@ -342,6 +358,8 @@ describe("session lifecycle", () => {
 
     renderApp({ initialEntries: ["/login"] });
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
   });
 });

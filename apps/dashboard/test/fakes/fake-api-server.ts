@@ -220,6 +220,7 @@ export class FakeApiServer {
   readonly #idempotencyResponses = new Map<string, { status: number; body: unknown }>();
   readonly #inbox: FakeInboxMessage[] = [];
   readonly #usedRefreshTokens = new Set<string>();
+  readonly #validAccessTokens = new Set<string>();
   readonly #lockedEmails = new Map<string, number>();
   readonly #requests: RecordedRequest[] = [];
 
@@ -397,6 +398,7 @@ export class FakeApiServer {
       refreshToken,
       expiredAccess: false,
     };
+    this.#validAccessTokens.add(accessToken);
     this.#cookieRefreshToken = refreshToken;
     return { accessToken, refreshToken };
   }
@@ -675,6 +677,7 @@ export class FakeApiServer {
 
     if (this.#usedRefreshTokens.has(presentedToken)) {
       this.#activeSession = null;
+      this.#validAccessTokens.clear();
       this.#cookieRefreshToken = null;
       return this.#errorJson(401, "VF_REFRESH_REUSED", `req_${this.#nextSeq()}`);
     }
@@ -710,6 +713,7 @@ export class FakeApiServer {
     this.#usedRefreshTokens.add(presentedToken);
     this.#cookieRefreshToken = null;
     this.#activeSession = null;
+    this.#validAccessTokens.clear();
 
     const body: MessageResponse = {
       statusCode: 200,
@@ -724,7 +728,7 @@ export class FakeApiServer {
     }
 
     const token = authorization.slice("Bearer ".length);
-    if (this.#activeSession === null || this.#activeSession.accessToken !== token) {
+    if (this.#activeSession === null || !this.#validAccessTokens.has(token)) {
       return this.#errorJson(401, "VF_UNAUTHENTICATED", `req_${this.#nextSeq()}`);
     }
 
