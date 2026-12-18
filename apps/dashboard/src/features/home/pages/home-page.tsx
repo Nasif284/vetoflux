@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { useSession, useSignOut } from "../../auth/index.ts";
-import { useMe } from "../hooks/use-me.ts";
+import { useMe } from "../../workspaces/index.ts";
 import { mapSignOutError, mapWorkspacesLoadError } from "../messages/home.messages.ts";
 
 export function HomePage() {

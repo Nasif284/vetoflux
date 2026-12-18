@@ -1,5 +1,5 @@
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
-import type { MeResponse, MeSummary } from "../interfaces/home.interfaces.ts";
+import type { MeResponse, MeSummary } from "../interfaces/workspaces.interfaces.ts";
 
 export function toMeSummary(response: MeResponse): MeSummary {
   return {
@@ -17,7 +17,7 @@ export function toMeSummary(response: MeResponse): MeSummary {
   };
 }
 
-export function createHomeService(http: HttpClient) {
+export function createWorkspacesService(http: HttpClient) {
   return {
     async fetchMe(signal?: AbortSignal): Promise<MeSummary> {
       const response = await http.request<MeResponse>("/api/v1/me", { signal });
@@ -26,4 +26,4 @@ export function createHomeService(http: HttpClient) {
   };
 }
 
-export type HomeService = ReturnType<typeof createHomeService>;
+export type WorkspacesService = ReturnType<typeof createWorkspacesService>;
