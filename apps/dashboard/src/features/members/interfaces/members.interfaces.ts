@@ -27,3 +27,7 @@ export interface MembersPageData {
   readonly items: readonly MemberSummary[];
   readonly meta: PageMeta;
 }
+
+export interface RemoveMemberInput {
+  readonly memberId: string;
+}

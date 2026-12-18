@@ -25,7 +25,7 @@ export function mapMembersLoadError(error: unknown): DisplayError {
   return mapMembersLoadFailure(error, "Could not load members");
 }
 
-export function mapChangeRoleError(error: unknown): DisplayError {
+function mapMemberMutationError(error: unknown, lastOwnerMessage?: string): DisplayError {
   const classified = classifyError(error);
   if (classified.kind === "api") {
     if (classified.error.status === 403 || classified.error.code === "VF_FORBIDDEN") {
@@ -38,6 +38,7 @@ export function mapChangeRoleError(error: unknown): DisplayError {
       return {
         tone: "blocked",
         title: "A workspace needs an owner",
+        ...(lastOwnerMessage !== undefined ? { message: lastOwnerMessage } : {}),
       };
     }
     if (classified.error.code === "VF_VERSION_CONFLICT") {
@@ -54,4 +55,12 @@ export function mapChangeRoleError(error: unknown): DisplayError {
     }
   }
   return defaultErrorCopy(error);
+}
+
+export function mapChangeRoleError(error: unknown): DisplayError {
+  return mapMemberMutationError(error, "Make someone else an owner first.");
+}
+
+export function mapRemoveMemberError(error: unknown): DisplayError {
+  return mapMemberMutationError(error, "Make someone else an owner before removing this one.");
 }

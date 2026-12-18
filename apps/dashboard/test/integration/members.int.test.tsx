@@ -242,4 +242,98 @@ describe("settings: 14.2 Members list", () => {
       expect(meeraSelect.value).toBe("admin");
     });
   });
+
+  it("W35: VF_LAST_OWNER on remove shows 'A workspace needs an owner' and the member stays", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const priya = server.seedUser({
+      email: "priya@acmepay.in",
+      display_name: "Priya Nair",
+    });
+    server.seedMember(WS_ACME_ID, priya, "owner");
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+
+    await app.user.click(await screen.findByRole("button", { name: /^remove priya nair$/i }));
+    server.failNextWith(409, "VF_LAST_OWNER", "req_last_owner_w35");
+    await app.user.click(await screen.findByRole("button", { name: /^remove member$/i }));
+
+    expect(await screen.findByText(/a workspace needs an owner/i)).toBeInTheDocument();
+    expect(screen.getByText(/^priya@acmepay\.in$/i)).toBeInTheDocument();
+  });
+
+  it("W37: removing a member already removed (404) shows 'This member is no longer in the workspace' and refreshes the list", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const meera = server.seedUser({
+      email: "meera@acmepay.in",
+      display_name: "Meera Nair",
+    });
+    const meeraMember = server.seedMember(WS_ACME_ID, meera, "viewer");
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+    await app.user.click(await screen.findByRole("button", { name: /^remove meera nair$/i }));
+
+    // Remove Meera on the server meanwhile
+    server.removeMember(WS_ACME_ID, meeraMember.id);
+
+    await app.user.click(await screen.findByRole("button", { name: /^remove member$/i }));
+
+    expect(
+      await screen.findByText(/this member is no longer in the workspace/i),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText(/^meera@acmepay\.in$/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it("W38: remove asks for confirmation naming member and workspace; Cancel sends nothing; confirming sends one DELETE and row disappears", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const rahul = server.seedUser({
+      email: "rahul@acmepay.in",
+      display_name: "Rahul Dev",
+    });
+    server.seedMember(WS_ACME_ID, rahul, "admin");
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+
+    await app.user.click(await screen.findByRole("button", { name: /^remove rahul dev$/i }));
+    expect(
+      await screen.findByText(/remove rahul dev \(rahul@acmepay\.in\) from acme pay\?/i),
+    ).toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(server.requests.filter((r) => r.method === "DELETE")).toHaveLength(0);
+    expect(screen.getByText(/rahul@acmepay\.in/i)).toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("button", { name: /^remove rahul dev$/i }));
+    await app.user.click(await screen.findByRole("button", { name: /^remove member$/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/rahul@acmepay\.in/i)).not.toBeInTheDocument();
+    });
+    expect(server.requests.filter((r) => r.method === "DELETE")).toHaveLength(1);
+  });
 });

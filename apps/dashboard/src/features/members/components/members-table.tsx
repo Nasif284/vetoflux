@@ -16,6 +16,7 @@ export interface MembersTableProps {
   readonly currentUserId: string | null;
   readonly onPageChange: (page: number) => void;
   readonly onSelectRole: (member: MemberSummary, nextRole: WorkspaceRole) => void;
+  readonly onRemoveMember: (member: MemberSummary) => void;
 }
 
 export function MembersTable({
@@ -24,6 +25,7 @@ export function MembersTable({
   currentUserId,
   onPageChange,
   onSelectRole,
+  onRemoveMember,
 }: MembersTableProps) {
   const { items, meta } = data;
   const start = meta.totalItems === 0 ? 0 : (meta.page - 1) * meta.limit + 1;
@@ -61,6 +63,7 @@ export function MembersTable({
               myRole={myRole}
               isYou={currentUserId !== null && member.userId === currentUserId}
               onSelectRole={onSelectRole}
+              onRemoveMember={onRemoveMember}
             />
           ))}
         </TableBody>

@@ -62,6 +62,14 @@ export function createMembersService(http: HttpClient) {
         },
       );
     },
+    async removeMember(workspaceId: string, memberId: string): Promise<void> {
+      if (!MEMBER_ID_PATTERN.test(memberId)) {
+        throw new Error("Invalid member id");
+      }
+      await http.request<undefined>(`/api/v1/workspaces/${workspaceId}/members/${memberId}`, {
+        method: "DELETE",
+      });
+    },
   };
 }
 

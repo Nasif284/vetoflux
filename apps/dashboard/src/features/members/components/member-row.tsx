@@ -1,6 +1,7 @@
 import { Avatar } from "../../../shared/ui/avatar.tsx";
+import { Button } from "../../../shared/ui/button.tsx";
 import { TableCell, TableRow } from "../../../shared/ui/table.tsx";
-import type { WorkspaceRole } from "../../workspaces/index.ts";
+import { canRemove, type WorkspaceRole } from "../../workspaces/index.ts";
 import type { MemberSummary } from "../interfaces/members.interfaces.ts";
 import { MemberRoleSelect } from "./member-role-select.tsx";
 
@@ -9,6 +10,7 @@ export interface MemberRowProps {
   readonly myRole: WorkspaceRole;
   readonly isYou: boolean;
   readonly onSelectRole: (member: MemberSummary, nextRole: WorkspaceRole) => void;
+  readonly onRemoveMember: (member: MemberSummary) => void;
 }
 
 function getInitials(displayName: string, email: string): string {
@@ -34,7 +36,9 @@ function formatJoinedDate(iso: string): string {
   return DATE_FORMATTER.format(date);
 }
 
-export function MemberRow({ member, myRole, isYou, onSelectRole }: MemberRowProps) {
+export function MemberRow({ member, myRole, isYou, onSelectRole, onRemoveMember }: MemberRowProps) {
+  const showRemove = !isYou && canRemove(myRole, member.role);
+
   return (
     <TableRow>
       <TableCell type="custom">
@@ -58,7 +62,20 @@ export function MemberRow({ member, myRole, isYou, onSelectRole }: MemberRowProp
         />
       </TableCell>
       <TableCell type="muted">{formatJoinedDate(member.joinedAt)}</TableCell>
-      <TableCell type="custom">{null}</TableCell>
+      <TableCell type="custom">
+        {showRemove ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            ariaLabel={`Remove ${member.displayName}`}
+            onClick={() => {
+              onRemoveMember(member);
+            }}
+          >
+            Remove
+          </Button>
+        ) : null}
+      </TableCell>
     </TableRow>
   );
 }

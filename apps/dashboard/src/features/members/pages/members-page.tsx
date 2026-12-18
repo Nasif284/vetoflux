@@ -18,9 +18,16 @@ import {
   type PendingRoleChange,
 } from "../components/change-role-dialog.tsx";
 import { MembersTable } from "../components/members-table.tsx";
+import { RemoveMemberDialog } from "../components/remove-member-dialog.tsx";
 import { useChangeMemberRole } from "../hooks/use-change-member-role.ts";
 import { useMembers } from "../hooks/use-members.ts";
-import { mapChangeRoleError, mapMembersLoadError } from "../messages/members.messages.ts";
+import { useRemoveMember } from "../hooks/use-remove-member.ts";
+import type { MemberSummary } from "../interfaces/members.interfaces.ts";
+import {
+  mapChangeRoleError,
+  mapMembersLoadError,
+  mapRemoveMemberError,
+} from "../messages/members.messages.ts";
 import { parseListPage } from "../validators/list-page.schema.ts";
 
 export function MembersPage() {
@@ -30,8 +37,11 @@ export function MembersPage() {
   const page = parseListPage(searchParams.get("page"));
   const membersQuery = useMembers(workspace.workspaceId, page);
   const changeRoleMutation = useChangeMemberRole(workspace.workspaceId);
+  const removeMemberMutation = useRemoveMember(workspace.workspaceId);
   const [pendingRoleChange, setPendingRoleChange] = useState<PendingRoleChange | null>(null);
   const [dialogError, setDialogError] = useState<DisplayError | null>(null);
+  const [pendingRemoveMember, setPendingRemoveMember] = useState<MemberSummary | null>(null);
+  const [removeDialogError, setRemoveDialogError] = useState<DisplayError | null>(null);
 
   const currentUserId = state.status === "authenticated" ? state.session.user.id : null;
 
@@ -62,6 +72,18 @@ export function MembersPage() {
         },
       },
     );
+  }
+
+  function handleConfirmRemoveMember(member: MemberSummary): void {
+    setRemoveDialogError(null);
+    removeMemberMutation.mutate(member.id, {
+      onSuccess: () => {
+        setPendingRemoveMember(null);
+      },
+      onError: (error) => {
+        setRemoveDialogError(mapRemoveMemberError(error));
+      },
+    });
   }
 
   return (
@@ -136,6 +158,10 @@ export function MembersPage() {
             setDialogError(null);
             setPendingRoleChange({ member, nextRole });
           }}
+          onRemoveMember={(member) => {
+            setRemoveDialogError(null);
+            setPendingRemoveMember(member);
+          }}
         />
       )}
 
@@ -148,6 +174,18 @@ export function MembersPage() {
           setPendingRoleChange(null);
         }}
         onConfirm={handleConfirmRoleChange}
+      />
+
+      <RemoveMemberDialog
+        member={pendingRemoveMember}
+        workspaceName={workspace.name}
+        isPending={removeMemberMutation.isPending}
+        error={removeDialogError}
+        onCancel={() => {
+          setRemoveDialogError(null);
+          setPendingRemoveMember(null);
+        }}
+        onConfirm={handleConfirmRemoveMember}
       />
     </div>
   );
