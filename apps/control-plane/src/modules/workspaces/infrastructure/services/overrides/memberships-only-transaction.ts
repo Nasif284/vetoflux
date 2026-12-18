@@ -32,6 +32,9 @@ export class MembershipsOnlyTransaction implements WorkspacesTransaction {
 
   asInviteTokenHolder: WorkspacesTransaction["asInviteTokenHolder"] = () =>
     Promise.reject(unsupported());
+
+  withinInviteSignUp: WorkspacesTransaction["withinInviteSignUp"] = () =>
+    Promise.reject(unsupported());
 }
 
 function unsupported(): DomainError {

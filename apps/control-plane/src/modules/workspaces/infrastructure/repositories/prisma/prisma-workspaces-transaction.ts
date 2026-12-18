@@ -1,3 +1,4 @@
+import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import type { MyInviteRepository } from "../../../application/ports/repositories/my-invite.repository.port.ts";
 import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
@@ -114,4 +115,8 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
   // TODO(docs/specs/s4-invite-onboarding.md §3.5): withInviteToken in rls-context.ts.
   asInviteTokenHolder: WorkspacesTransaction["asInviteTokenHolder"] = () =>
     Promise.reject(new Error("The invite token holder mode is not wired yet."));
+
+  // TODO(docs/specs/s4-invite-onboarding.md §3.5): join the scope and check the redeemed invite.
+  withinInviteSignUp: WorkspacesTransaction["withinInviteSignUp"] = () =>
+    Promise.reject(WorkspacesErrors.inviteSignUpOutsideTransaction());
 }

@@ -81,6 +81,12 @@ export const WorkspacesErrors = {
   tooManyInviteAttempts: () =>
     new DomainError(ErrorCodes.RATE_LIMITED, "Too many attempts. Try again later."),
 
+  inviteSignUpOutsideTransaction: () =>
+    new DomainError(ErrorCodes.INTERNAL, "Invite sign-up ran outside its account transaction."),
+
+  inviteSignUpNotRedeemed: () =>
+    new DomainError(ErrorCodes.INTERNAL, "Invite sign-up ended without redeeming the invite."),
+
   inviteLinkInvalid: () =>
     new DomainError(ErrorCodes.TOKEN_INVALID, "This invite link is not valid."),
 

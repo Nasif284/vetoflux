@@ -1,3 +1,4 @@
+import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 import type {
   InviteTokenHolderRepositories,
   InviteTokenRepositories,
@@ -24,6 +25,8 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
   readonly usersSeen: UserId[] = [];
   readonly inviteTokensSeen: [UserId, TokenHash][] = [];
   readonly inviteTokenHoldersSeen: TokenHash[] = [];
+  readonly inviteSignUpsSeen: [UserId, TokenHash][] = [];
+  #inviteSignUpScope: UserId | null = null;
   readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
   readonly #store: InMemoryWorkspacesStore;
   readonly repositories: {
@@ -93,6 +96,33 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
   ): Promise<T> {
     this.inviteTokenHoldersSeen.push(tokenHash);
     return this.#run(work);
+  }
+
+  openInviteSignUpScope(userId: UserId): void {
+    this.#inviteSignUpScope = userId;
+  }
+
+  closeInviteSignUpScope(): void {
+    this.#inviteSignUpScope = null;
+  }
+
+  withinInviteSignUp<T>(
+    userId: UserId,
+    tokenHash: TokenHash,
+    work: (repositories: InviteTokenRepositories) => Promise<T>,
+  ): Promise<T> {
+    this.inviteSignUpsSeen.push([userId, tokenHash]);
+    if (this.#inviteSignUpScope?.equals(userId) !== true) {
+      return Promise.reject(WorkspacesErrors.inviteSignUpOutsideTransaction());
+    }
+    return this.#run(async (repositories) => {
+      const result = await work(repositories);
+      const invite = await repositories.invites.findByHash(tokenHash);
+      if (invite?.acceptedBy?.equals(userId) !== true) {
+        throw WorkspacesErrors.inviteSignUpNotRedeemed();
+      }
+      return result;
+    });
   }
 
   async #run<T>(

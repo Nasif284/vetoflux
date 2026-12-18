@@ -69,4 +69,11 @@ export interface WorkspacesTransaction {
     tokenHash: TokenHash,
     work: (repositories: InviteTokenHolderRepositories) => Promise<T>,
   ): Promise<T>;
+
+  /** Joins the open invited-account transaction; refuses without one or if not redeemed. */
+  withinInviteSignUp<T>(
+    userId: UserId,
+    tokenHash: TokenHash,
+    work: (repositories: InviteTokenRepositories) => Promise<T>,
+  ): Promise<T>;
 }
