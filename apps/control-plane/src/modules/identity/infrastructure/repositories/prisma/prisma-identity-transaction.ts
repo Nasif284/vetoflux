@@ -77,6 +77,10 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
     });
   }
 
+  // TODO(docs/specs/s4-invite-onboarding.md §3.5): open the shared transaction scope.
+  asNewInvitedUser: IdentityTransaction["asNewInvitedUser"] = () =>
+    Promise.reject(new Error("Invited user registration is not wired yet."));
+
   #userRepositories(tx: TransactionClient): IdentityRepositories {
     return {
       users: new PrismaUserRepository(tx),

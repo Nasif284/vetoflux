@@ -3,6 +3,7 @@ import type { UserId } from "../../../../src/shared/domain/value-objects/user-id
 import type {
   IdentityRepositories,
   IdentityTransaction,
+  InvitedUserRepositories,
   NewUserRepositories,
   SignupRepositories,
   SignupTokenRepositories,
@@ -19,6 +20,7 @@ import type { InMemoryIdentityStore } from "../repositories/in-memory-identity-s
 export class InMemoryIdentityTransaction implements IdentityTransaction {
   readonly usersSeen: UserId[] = [];
   readonly signupTokenHashesSeen: TokenHash[] = [];
+  readonly newInvitedUsersSeen: UserId[] = [];
   readonly #store: InMemoryIdentityStore;
   readonly repositories: {
     users: InMemoryUserRepository;
@@ -117,6 +119,24 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
         signupRequests: new InMemorySignupRequestRepository(this.#store, tokenHash),
         lookups: this.lookups,
       });
+    } catch (error) {
+      this.#store.restore(before);
+      throw error;
+    } finally {
+      this.isOpen = false;
+    }
+  }
+
+  async asNewInvitedUser<T>(
+    userId: UserId,
+    work: (repositories: InvitedUserRepositories) => Promise<T>,
+  ): Promise<T> {
+    this.usersSeen.push(userId);
+    this.newInvitedUsersSeen.push(userId);
+    const before = this.#store.snapshot();
+    this.isOpen = true;
+    try {
+      return await work({ ...this.repositories, lookups: this.lookups });
     } catch (error) {
       this.#store.restore(before);
       throw error;
