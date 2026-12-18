@@ -1,12 +1,19 @@
+import { useState } from "react";
 import { useSearchParams } from "react-router";
+import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { useSession } from "../../auth/index.ts";
 import { useCurrentWorkspace } from "../../workspaces/index.ts";
+import {
+  ChangeRoleDialog,
+  type PendingRoleChange,
+} from "../components/change-role-dialog.tsx";
 import { MembersTable } from "../components/members-table.tsx";
+import { useChangeMemberRole } from "../hooks/use-change-member-role.ts";
 import { useMembers } from "../hooks/use-members.ts";
-import { mapMembersLoadError } from "../messages/members.messages.ts";
+import { mapChangeRoleError, mapMembersLoadError } from "../messages/members.messages.ts";
 import { parseListPage } from "../validators/list-page.schema.ts";
 
 export function MembersPage() {
@@ -15,6 +22,10 @@ export function MembersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parseListPage(searchParams.get("page"));
   const membersQuery = useMembers(workspace.workspaceId, page);
+  const changeRoleMutation = useChangeMemberRole(workspace.workspaceId);
+  const [pendingRoleChange, setPendingRoleChange] = useState<PendingRoleChange | null>(null);
+  const [actionBanner, setActionBanner] = useState<DisplayError | null>(null);
+
   const currentUserId = state.status === "authenticated" ? state.session.user.id : null;
 
   function handlePageChange(nextPage: number): void {
@@ -27,6 +38,26 @@ export function MembersPage() {
     setSearchParams(nextParams);
   }
 
+  function handleConfirmRoleChange(pending: PendingRoleChange): void {
+    setActionBanner(null);
+    changeRoleMutation.mutate(
+      {
+        memberId: pending.member.id,
+        role: pending.nextRole,
+        version: pending.member.version,
+      },
+      {
+        onSuccess: () => {
+          setPendingRoleChange(null);
+        },
+        onError: (error) => {
+          setPendingRoleChange(null);
+          setActionBanner(mapChangeRoleError(error));
+        },
+      },
+    );
+  }
+
   return (
     <div className="flex flex-col gap-24">
       <div className="flex flex-col gap-4">
@@ -35,6 +66,14 @@ export function MembersPage() {
           {workspace.name} workspace · changes apply to everyone in it
         </p>
       </div>
+
+      {actionBanner !== null ? (
+        <Banner
+          tone={actionBanner.tone}
+          title={actionBanner.title}
+          message={actionBanner.message}
+        />
+      ) : null}
 
       {membersQuery.isPending ? (
         <div className="flex items-center gap-8 py-16 text-body text-text-secondary">
@@ -66,10 +105,24 @@ export function MembersPage() {
       ) : (
         <MembersTable
           data={membersQuery.data}
+          myRole={workspace.myRole}
           currentUserId={currentUserId}
           onPageChange={handlePageChange}
+          onSelectRole={(member, nextRole) => {
+            setActionBanner(null);
+            setPendingRoleChange({ member, nextRole });
+          }}
         />
       )}
+
+      <ChangeRoleDialog
+        pending={pendingRoleChange}
+        isPending={changeRoleMutation.isPending}
+        onCancel={() => {
+          setPendingRoleChange(null);
+        }}
+        onConfirm={handleConfirmRoleChange}
+      />
     </div>
   );
 }

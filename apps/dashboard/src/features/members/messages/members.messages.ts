@@ -1,4 +1,4 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 
 function mapMembersLoadFailure(error: unknown, title: string): DisplayError {
@@ -23,4 +23,35 @@ function mapMembersLoadFailure(error: unknown, title: string): DisplayError {
 
 export function mapMembersLoadError(error: unknown): DisplayError {
   return mapMembersLoadFailure(error, "Could not load members");
+}
+
+export function mapChangeRoleError(error: unknown): DisplayError {
+  const classified = classifyError(error);
+  if (classified.kind === "api") {
+    if (classified.error.status === 403 || classified.error.code === "VF_FORBIDDEN") {
+      return {
+        tone: "blocked",
+        title: "Your role doesn't allow this",
+      };
+    }
+    if (classified.error.code === "VF_LAST_OWNER") {
+      return {
+        tone: "blocked",
+        title: "A workspace needs an owner",
+      };
+    }
+    if (classified.error.code === "VF_VERSION_CONFLICT") {
+      return {
+        tone: "held",
+        title: "This member just changed",
+      };
+    }
+    if (classified.error.status === 404 || classified.error.code === "VF_NOT_FOUND") {
+      return {
+        tone: "held",
+        title: "This member is no longer in the workspace",
+      };
+    }
+  }
+  return defaultErrorCopy(error);
 }

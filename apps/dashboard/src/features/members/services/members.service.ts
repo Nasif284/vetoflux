@@ -1,10 +1,15 @@
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
+  ChangeMemberRoleInput,
+  ChangeMemberRoleRequest,
   MemberResponse,
   MemberResponsePage,
+  MemberRoleResponse,
   MembersPageData,
   MemberSummary,
 } from "../interfaces/members.interfaces.ts";
+
+const MEMBER_ID_PATTERN = /^mem_[0-9a-f-]{36}$/;
 
 export function toMemberSummary(member: MemberResponse): MemberSummary {
   return {
@@ -37,6 +42,25 @@ export function createMembersService(http: HttpClient) {
         { signal },
       );
       return toMembersPageData(response);
+    },
+    async changeMemberRole(
+      workspaceId: string,
+      input: ChangeMemberRoleInput,
+    ): Promise<MemberRoleResponse> {
+      if (!MEMBER_ID_PATTERN.test(input.memberId)) {
+        throw new Error("Invalid member id");
+      }
+      const body: ChangeMemberRoleRequest = {
+        role: input.role,
+        version: input.version,
+      };
+      return http.request<MemberRoleResponse>(
+        `/api/v1/workspaces/${workspaceId}/members/${input.memberId}`,
+        {
+          method: "PATCH",
+          body,
+        },
+      );
     },
   };
 }

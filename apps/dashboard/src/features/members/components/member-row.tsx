@@ -1,11 +1,14 @@
 import { Avatar } from "../../../shared/ui/avatar.tsx";
 import { TableCell, TableRow } from "../../../shared/ui/table.tsx";
-import { ROLE_LABELS } from "../../workspaces/index.ts";
+import type { WorkspaceRole } from "../../workspaces/index.ts";
 import type { MemberSummary } from "../interfaces/members.interfaces.ts";
+import { MemberRoleSelect } from "./member-role-select.tsx";
 
 export interface MemberRowProps {
   readonly member: MemberSummary;
+  readonly myRole: WorkspaceRole;
   readonly isYou: boolean;
+  readonly onSelectRole: (member: MemberSummary, nextRole: WorkspaceRole) => void;
 }
 
 function getInitials(displayName: string, email: string): string {
@@ -31,7 +34,7 @@ function formatJoinedDate(iso: string): string {
   return DATE_FORMATTER.format(date);
 }
 
-export function MemberRow({ member, isYou }: MemberRowProps) {
+export function MemberRow({ member, myRole, isYou, onSelectRole }: MemberRowProps) {
   return (
     <TableRow>
       <TableCell type="custom">
@@ -46,7 +49,14 @@ export function MemberRow({ member, isYou }: MemberRowProps) {
           </div>
         </div>
       </TableCell>
-      <TableCell type="muted">{ROLE_LABELS[member.role]}</TableCell>
+      <TableCell type="custom">
+        <MemberRoleSelect
+          member={member}
+          myRole={myRole}
+          isYou={isYou}
+          onSelectRole={onSelectRole}
+        />
+      </TableCell>
       <TableCell type="muted">{formatJoinedDate(member.joinedAt)}</TableCell>
       <TableCell type="custom">{null}</TableCell>
     </TableRow>

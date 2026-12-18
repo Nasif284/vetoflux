@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
 import { renderApp } from "../support/render-app.tsx";
@@ -134,5 +134,112 @@ describe("settings: 14.2 Members list", () => {
     renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
     expect(await screen.findByText(/could not load members/i)).toBeInTheDocument();
     expect(screen.queryByText(/DO_NOT_LEAK_SERVER_MESSAGE_W41/)).not.toBeInTheDocument();
+  });
+
+  it("W33: picking a role opens confirm; Cancel restores select and sends nothing; Confirm sends { role, version } and shows new role", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const meera = server.seedUser({
+      email: "meera@acmepay.in",
+      display_name: "Meera Nair",
+    });
+    const meeraMember = server.seedMember(WS_ACME_ID, meera, "viewer");
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+    const meeraSelect = await screen.findByLabelText<HTMLSelectElement>(/role for meera nair/i);
+
+    await app.user.selectOptions(meeraSelect, "admin");
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await app.user.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(meeraSelect.value).toBe("viewer");
+    expect(
+      server.requestCount("PATCH", `/api/v1/workspaces/${WS_ACME_ID}/members/${meeraMember.id}`),
+    ).toBe(0);
+
+    await app.user.selectOptions(meeraSelect, "approver");
+    await app.user.click(await screen.findByRole("button", { name: /change role/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(meeraSelect.value).toBe("approver");
+    expect(
+      server.requestCount("PATCH", `/api/v1/workspaces/${WS_ACME_ID}/members/${meeraMember.id}`),
+    ).toBe(1);
+  });
+
+  it("W34: VF_LAST_OWNER on change role shows 'A workspace needs an owner' and keeps the old role", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const meera = server.seedUser({
+      email: "meera@acmepay.in",
+      display_name: "Meera Nair",
+    });
+    server.seedMember(WS_ACME_ID, meera, "owner");
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+    const meeraSelect = await screen.findByLabelText<HTMLSelectElement>(/role for meera nair/i);
+
+    await app.user.selectOptions(meeraSelect, "admin");
+    server.failNextWith(409, "VF_LAST_OWNER", "req_last_owner_w34");
+    await app.user.click(await screen.findByRole("button", { name: /change role/i }));
+
+    expect(await screen.findByText(/a workspace needs an owner/i)).toBeInTheDocument();
+    expect(meeraSelect.value).toBe("owner");
+  });
+
+  it("W36: VF_VERSION_CONFLICT shows 'This member just changed', refetches, and next confirm sends new version", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const meera = server.seedUser({
+      email: "meera@acmepay.in",
+      display_name: "Meera Nair",
+    });
+    const meeraMember = server.seedMember(WS_ACME_ID, meera, "viewer");
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+    const meeraSelect = await screen.findByLabelText<HTMLSelectElement>(/role for meera nair/i);
+
+    // Bump version on the server meanwhile
+    meeraMember.role = "approver";
+    meeraMember.version = 2;
+
+    await app.user.selectOptions(meeraSelect, "admin");
+    await app.user.click(await screen.findByRole("button", { name: /change role/i }));
+
+    expect(await screen.findByText(/this member just changed/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(meeraSelect.value).toBe("approver");
+    });
+
+    await app.user.selectOptions(meeraSelect, "admin");
+    await app.user.click(await screen.findByRole("button", { name: /change role/i }));
+
+    await waitFor(() => {
+      expect(meeraSelect.value).toBe("admin");
+    });
   });
 });
