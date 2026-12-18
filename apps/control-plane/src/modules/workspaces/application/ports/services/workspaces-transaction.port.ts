@@ -6,6 +6,7 @@ import type { IdempotencyKeyRepository } from "../repositories/idempotency-key.r
 import type { InviteEmailOutboxRepository } from "../repositories/invite-email-outbox.repository.port.ts";
 import type { InviteRepository } from "../repositories/invite.repository.port.ts";
 import type { MemberProfileRepository } from "../repositories/member-profile.repository.port.ts";
+import type { MyInviteRepository } from "../repositories/my-invite.repository.port.ts";
 import type { MembershipRepository } from "../repositories/membership.repository.port.ts";
 import type { WorkspaceRepository } from "../repositories/workspace.repository.port.ts";
 
@@ -18,6 +19,7 @@ export interface NewWorkspaceRepositories {
 
 export interface UserRepositories {
   memberships: MembershipRepository;
+  myInvites: MyInviteRepository;
 }
 
 export interface InviteTokenRepositories {

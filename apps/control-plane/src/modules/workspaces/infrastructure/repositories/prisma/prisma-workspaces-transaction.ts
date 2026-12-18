@@ -1,3 +1,4 @@
+import type { MyInviteRepository } from "../../../application/ports/repositories/my-invite.repository.port.ts";
 import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
@@ -28,6 +29,12 @@ export interface WorkspacesTransactionSettings {
   newId: () => string;
 }
 
+// TODO(docs/specs/s4-invite-onboarding.md §3.5): PrismaMyInviteRepository over the new functions.
+const MY_INVITES_NOT_READY: MyInviteRepository = {
+  list: () => Promise.reject(new Error("My invites are not stored yet.")),
+  tokenHashFor: () => Promise.reject(new Error("My invites are not stored yet.")),
+};
+
 export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
   readonly #prisma: PrismaClient;
   readonly #settings: WorkspacesTransactionSettings;
@@ -39,7 +46,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
 
   asUser<T>(userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T> {
     return withUser(this.#prisma, userId.value, (tx) =>
-      work({ memberships: new PrismaMembershipRepository(tx) }),
+      work({ memberships: new PrismaMembershipRepository(tx), myInvites: MY_INVITES_NOT_READY }),
     );
   }
 

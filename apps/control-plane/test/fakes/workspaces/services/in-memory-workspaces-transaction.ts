@@ -13,6 +13,7 @@ import { InMemoryIdempotencyKeyRepository } from "../repositories/in-memory-idem
 import { InMemoryInviteEmailOutboxRepository } from "../repositories/in-memory-invite-email-outbox.repository.ts";
 import { InMemoryInviteRepository } from "../repositories/in-memory-invite.repository.ts";
 import { InMemoryMemberProfileRepository } from "../repositories/in-memory-member-profile.repository.ts";
+import { InMemoryMyInviteRepository } from "../repositories/in-memory-my-invite.repository.ts";
 import { InMemoryMembershipRepository } from "../repositories/in-memory-membership.repository.ts";
 import { InMemoryWorkspaceRepository } from "../repositories/in-memory-workspace.repository.ts";
 import type { InMemoryWorkspacesStore } from "../repositories/in-memory-workspaces-store.ts";
@@ -31,6 +32,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     memberProfiles: InMemoryMemberProfileRepository;
     invites: InMemoryInviteRepository;
     inviteEmails: InMemoryInviteEmailOutboxRepository;
+    myInvites: InMemoryMyInviteRepository;
   };
 
   isOpen = false;
@@ -45,12 +47,16 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
       memberProfiles: new InMemoryMemberProfileRepository(store),
       invites: new InMemoryInviteRepository(store),
       inviteEmails: new InMemoryInviteEmailOutboxRepository(store, clock),
+      myInvites: new InMemoryMyInviteRepository(store, clock),
     };
   }
 
   asUser<T>(userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T> {
     this.usersSeen.push(userId);
-    return this.#run(work);
+    this.repositories.myInvites.actAs(userId);
+    return this.#run(work).finally(() => {
+      this.repositories.myInvites.actAs(null);
+    });
   }
 
   asWorkspace<T>(
@@ -81,7 +87,10 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
 
   async #run<T>(
     work: (
-      repositories: NewWorkspaceRepositories & WorkspaceRepositories & InviteTokenRepositories,
+      repositories: NewWorkspaceRepositories &
+        WorkspaceRepositories &
+        InviteTokenRepositories &
+        UserRepositories,
     ) => Promise<T>,
   ): Promise<T> {
     const before = this.#store.snapshot();

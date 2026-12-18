@@ -15,7 +15,13 @@ export class MembershipsOnlyTransaction implements WorkspacesTransaction {
   }
 
   asUser<T>(_userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T> {
-    return work({ memberships: this.#memberships });
+    return work({
+      memberships: this.#memberships,
+      myInvites: {
+        list: () => Promise.reject(unsupported()),
+        tokenHashFor: () => Promise.reject(unsupported()),
+      },
+    });
   }
 
   asWorkspace: WorkspacesTransaction["asWorkspace"] = () => Promise.reject(unsupported());
