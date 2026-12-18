@@ -2,6 +2,7 @@ import { decodeConfigChanged } from "@vetoflux/events";
 import { DomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { AcceptInviteUseCase } from "../../../../src/modules/workspaces/application/use-cases/invites/accept-invite.use-case.ts";
+import { RedeemInviteUseCase } from "../../../../src/modules/workspaces/application/use-cases/invites/redeem-invite.use-case.ts";
 import { CreateWorkspaceUseCase } from "../../../../src/modules/workspaces/application/use-cases/workspaces/create-workspace.use-case.ts";
 import type { CreateWorkspace } from "../../../../src/modules/workspaces/application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 import { ListMyWorkspacesUseCase } from "../../../../src/modules/workspaces/application/use-cases/workspaces/list-my-workspaces.use-case.ts";
@@ -152,7 +153,13 @@ describe("PrismaWorkspacesTransaction", () => {
       displayName: "Carol",
     });
     const hex = Buffer.from(token.hash.toBytes()).toString("hex");
-    const acceptInvite = new AcceptInviteUseCase({ transaction, users, tokens, ids, clock });
+    const acceptInvite = new AcceptInviteUseCase({
+      transaction,
+      users,
+      tokens,
+      clock,
+      redeemInvite: new RedeemInviteUseCase({ ids }),
+    });
     const seeded = (async () => {
       await seedWorkspace(WORKSPACE_A, "workspace-a", USER_A, workspaceStatus);
       await seedMembership(ids.newId(), WORKSPACE_A, USER_A, "owner");

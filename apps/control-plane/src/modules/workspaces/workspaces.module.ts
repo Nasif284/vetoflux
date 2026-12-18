@@ -26,6 +26,11 @@ import {
   ACCEPT_INVITE,
   type AcceptInvite,
 } from "./application/ports/use-cases/invites/accept-invite.use-case.port.ts";
+import { RedeemInviteUseCase } from "./application/use-cases/invites/redeem-invite.use-case.ts";
+import {
+  REDEEM_INVITE,
+  type RedeemInvite,
+} from "./application/ports/use-cases/invites/redeem-invite.use-case.port.ts";
 import { CancelInviteUseCase } from "./application/use-cases/invites/cancel-invite.use-case.ts";
 import {
   CANCEL_INVITE,
@@ -242,15 +247,21 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
+      provide: REDEEM_INVITE,
+      useFactory: (ids: IdGenerator): RedeemInvite => new RedeemInviteUseCase({ ids }),
+      inject: [ID_GENERATOR],
+    },
+    {
       provide: ACCEPT_INVITE,
       useFactory: (
         transaction: WorkspacesTransaction,
         users: UserDirectory,
         tokens: OpaqueTokenFactory,
-        ids: IdGenerator,
         clock: Clock,
-      ): AcceptInvite => new AcceptInviteUseCase({ transaction, users, tokens, ids, clock }),
-      inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, OPAQUE_TOKENS, ID_GENERATOR, CLOCK],
+        redeemInvite: RedeemInvite,
+      ): AcceptInvite =>
+        new AcceptInviteUseCase({ transaction, users, tokens, clock, redeemInvite }),
+      inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, OPAQUE_TOKENS, CLOCK, REDEEM_INVITE],
     },
   ],
   exports: [AUTHORIZE_WORKSPACE_ACTION, MembershipWorkspaceAuthorizer],
