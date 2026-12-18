@@ -13,6 +13,7 @@ export interface HttpClientOptions {
 export interface HttpRequestOptions {
   readonly method?: HttpMethod;
   readonly body?: unknown;
+  readonly idempotencyKey?: string;
   readonly signal?: AbortSignal;
 }
 
@@ -46,10 +47,16 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
           ? AbortSignal.any([options.signal, timeoutSignal])
           : timeoutSignal;
 
+      const headers =
+        options.idempotencyKey !== undefined
+          ? { "Idempotency-Key": options.idempotencyKey }
+          : undefined;
+
       const response = await instance.request<unknown>({
         url: path,
         method: options.method ?? "GET",
         data: options.body,
+        ...(headers !== undefined ? { headers } : {}),
         signal,
       });
 
