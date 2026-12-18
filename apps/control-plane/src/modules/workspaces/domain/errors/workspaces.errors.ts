@@ -77,6 +77,10 @@ export const WorkspacesErrors = {
   openInviteConflict: () =>
     new DomainError(ErrorCodes.CONFLICT, "This email already has an open invite."),
 
+  // Security: one message for the IP and the token buckets, so neither is told apart.
+  tooManyInviteAttempts: () =>
+    new DomainError(ErrorCodes.RATE_LIMITED, "Too many attempts. Try again later."),
+
   inviteLinkInvalid: () =>
     new DomainError(ErrorCodes.TOKEN_INVALID, "This invite link is not valid."),
 

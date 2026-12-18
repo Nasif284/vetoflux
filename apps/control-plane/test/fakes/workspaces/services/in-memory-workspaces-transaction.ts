@@ -1,4 +1,5 @@
 import type {
+  InviteTokenHolderRepositories,
   InviteTokenRepositories,
   NewWorkspaceRepositories,
   UserRepositories,
@@ -22,6 +23,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
   readonly newWorkspacesSeen: [WorkspaceId, UserId][] = [];
   readonly usersSeen: UserId[] = [];
   readonly inviteTokensSeen: [UserId, TokenHash][] = [];
+  readonly inviteTokenHoldersSeen: TokenHash[] = [];
   readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
   readonly #store: InMemoryWorkspacesStore;
   readonly repositories: {
@@ -82,6 +84,14 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     work: (repositories: InviteTokenRepositories) => Promise<T>,
   ): Promise<T> {
     this.inviteTokensSeen.push([userId, tokenHash]);
+    return this.#run(work);
+  }
+
+  asInviteTokenHolder<T>(
+    tokenHash: TokenHash,
+    work: (repositories: InviteTokenHolderRepositories) => Promise<T>,
+  ): Promise<T> {
+    this.inviteTokenHoldersSeen.push(tokenHash);
     return this.#run(work);
   }
 

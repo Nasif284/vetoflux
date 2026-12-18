@@ -110,4 +110,8 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
   #idempotencyKeys(tx: TransactionClient): PrismaIdempotencyKeyRepository {
     return new PrismaIdempotencyKeyRepository(tx, { newId: this.#settings.newId });
   }
+
+  // TODO(docs/specs/s4-invite-onboarding.md §3.5): withInviteToken in rls-context.ts.
+  asInviteTokenHolder: WorkspacesTransaction["asInviteTokenHolder"] = () =>
+    Promise.reject(new Error("The invite token holder mode is not wired yet."));
 }

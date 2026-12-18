@@ -29,6 +29,11 @@ export interface InviteTokenRepositories {
   configChanges: ConfigChangeOutboxRepository;
 }
 
+export interface InviteTokenHolderRepositories {
+  invites: InviteRepository;
+  workspaces: WorkspaceRepository;
+}
+
 export interface WorkspaceRepositories {
   workspaces: WorkspaceRepository;
   memberships: MembershipRepository;
@@ -57,5 +62,11 @@ export interface WorkspacesTransaction {
     userId: UserId,
     tokenHash: TokenHash,
     work: (repositories: InviteTokenRepositories) => Promise<T>,
+  ): Promise<T>;
+
+  /** Only the token holder's view (`app.invite_token_hash`): no user, no workspace context. */
+  asInviteTokenHolder<T>(
+    tokenHash: TokenHash,
+    work: (repositories: InviteTokenHolderRepositories) => Promise<T>,
   ): Promise<T>;
 }
