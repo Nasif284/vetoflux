@@ -27,6 +27,7 @@ function aProfile(): MemberProfile {
     role: Role.create("admin"),
     version: 3,
     joinedAt: JOINED,
+    invitedBy: null,
   };
 }
 

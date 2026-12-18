@@ -31,6 +31,8 @@ function toMemberProfile(row: MemberProfileRow): MemberProfile {
       role: Role.create(row.role),
       version: row.version,
       joinedAt: row.joinedAt,
+      // TODO(docs/specs/s4-invite-onboarding.md §3.5): read the inviter columns.
+      invitedBy: null,
     };
   } catch (error) {
     throw new Error("A stored member profile is not valid.", { cause: error });
