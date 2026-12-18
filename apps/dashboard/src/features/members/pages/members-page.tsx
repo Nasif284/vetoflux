@@ -3,7 +3,14 @@ import { useSearchParams } from "react-router";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
-import { Spinner } from "../../../shared/ui/spinner.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "../../../shared/ui/table.tsx";
 import { useSession } from "../../auth/index.ts";
 import { useCurrentWorkspace } from "../../workspaces/index.ts";
 import {
@@ -24,7 +31,7 @@ export function MembersPage() {
   const membersQuery = useMembers(workspace.workspaceId, page);
   const changeRoleMutation = useChangeMemberRole(workspace.workspaceId);
   const [pendingRoleChange, setPendingRoleChange] = useState<PendingRoleChange | null>(null);
-  const [actionBanner, setActionBanner] = useState<DisplayError | null>(null);
+  const [dialogError, setDialogError] = useState<DisplayError | null>(null);
 
   const currentUserId = state.status === "authenticated" ? state.session.user.id : null;
 
@@ -39,7 +46,7 @@ export function MembersPage() {
   }
 
   function handleConfirmRoleChange(pending: PendingRoleChange): void {
-    setActionBanner(null);
+    setDialogError(null);
     changeRoleMutation.mutate(
       {
         memberId: pending.member.id,
@@ -51,8 +58,7 @@ export function MembersPage() {
           setPendingRoleChange(null);
         },
         onError: (error) => {
-          setPendingRoleChange(null);
-          setActionBanner(mapChangeRoleError(error));
+          setDialogError(mapChangeRoleError(error));
         },
       },
     );
@@ -67,18 +73,36 @@ export function MembersPage() {
         </p>
       </div>
 
-      {actionBanner !== null ? (
-        <Banner
-          tone={actionBanner.tone}
-          title={actionBanner.title}
-          message={actionBanner.message}
-        />
-      ) : null}
-
       {membersQuery.isPending ? (
-        <div className="flex items-center gap-8 py-16 text-body text-text-secondary">
-          <Spinner size="md" />
-          <span>Loading members…</span>
+        <div aria-label="Loading members">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Person</TableHeaderCell>
+                <TableHeaderCell>Role</TableHeaderCell>
+                <TableHeaderCell>Joined</TableHeaderCell>
+                <TableHeaderCell>{null}</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {[0, 1, 2, 3].map((row) => (
+                <TableRow key={row}>
+                  <TableCell>
+                    <div className="h-[12px] w-[140px] animate-pulse rounded-sm bg-bg-subtle" />
+                  </TableCell>
+                  <TableCell>
+                    <div className="h-[12px] w-[80px] animate-pulse rounded-sm bg-bg-subtle" />
+                  </TableCell>
+                  <TableCell>
+                    <div className="h-[12px] w-[96px] animate-pulse rounded-sm bg-bg-subtle" />
+                  </TableCell>
+                  <TableCell>
+                    <div className="h-[12px] w-[48px] animate-pulse rounded-sm bg-bg-subtle" />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       ) : membersQuery.isError ? (
         (() => {
@@ -109,7 +133,7 @@ export function MembersPage() {
           currentUserId={currentUserId}
           onPageChange={handlePageChange}
           onSelectRole={(member, nextRole) => {
-            setActionBanner(null);
+            setDialogError(null);
             setPendingRoleChange({ member, nextRole });
           }}
         />
@@ -118,7 +142,9 @@ export function MembersPage() {
       <ChangeRoleDialog
         pending={pendingRoleChange}
         isPending={changeRoleMutation.isPending}
+        error={dialogError}
         onCancel={() => {
+          setDialogError(null);
           setPendingRoleChange(null);
         }}
         onConfirm={handleConfirmRoleChange}

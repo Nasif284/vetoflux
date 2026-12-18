@@ -49,6 +49,7 @@ export function AppRouter() {
           path={ROUTES.workspace}
           element={
             <WorkspaceLayout
+              appPath={ROUTES.app}
               buildMembersPath={workspaceMembersPath}
               buildNewWorkspacePath={newWorkspaceFromPath}
             />

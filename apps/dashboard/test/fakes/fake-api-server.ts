@@ -353,6 +353,14 @@ export class FakeApiServer {
     return member;
   }
 
+  removeMember(workspaceId: string, memberId: string): void {
+    const members = this.#membersByWorkspace.get(workspaceId) ?? [];
+    this.#membersByWorkspace.set(
+      workspaceId,
+      members.filter((m) => m.id !== memberId),
+    );
+  }
+
   seedInvite(workspaceId: string, options: SeedInviteOptions): FakeInviteRecord {
     const invites = this.#invitesByWorkspace.get(workspaceId) ?? [];
     const now = Date.now();

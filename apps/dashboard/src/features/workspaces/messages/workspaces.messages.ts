@@ -29,6 +29,14 @@ export function mapWorkspacesLoadError(error: unknown): DisplayError {
   );
 }
 
+export function mapWorkspaceLoadError(error: unknown): DisplayError {
+  return mapWorkspaceError(
+    error,
+    "Could not load the workspace",
+    "Check your connection, then try again.",
+  );
+}
+
 export function mapSignOutError(error: unknown): DisplayError {
   return mapWorkspaceError(error, "Sign-out didn't finish", "Check your connection and try again.");
 }

@@ -1,19 +1,26 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useNavigate, useParams } from "react-router";
+import { Banner } from "../../../shared/ui/banner.tsx";
+import { Button } from "../../../shared/ui/button.tsx";
+import { Logo } from "../../../shared/ui/logo.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { workspacesQueryKeys } from "../hooks/query-keys.ts";
 import { CurrentWorkspaceContext } from "../hooks/use-current-workspace.ts";
 import { useMe } from "../hooks/use-me.ts";
 import { useWorkspaceBySlug } from "../hooks/use-workspace-by-slug.ts";
+import { mapWorkspaceLoadError } from "../messages/workspaces.messages.ts";
 import { WorkspaceShell } from "./workspace-shell.tsx";
+import { WorkspaceUnavailable } from "./workspace-unavailable.tsx";
 
 export interface WorkspaceLayoutProps {
+  readonly appPath: string;
   readonly buildMembersPath: (slug: string) => string;
   readonly buildNewWorkspacePath: (slug: string) => string;
 }
 
 export function WorkspaceLayout({
+  appPath,
   buildMembersPath,
   buildNewWorkspacePath,
 }: WorkspaceLayoutProps) {
@@ -47,7 +54,45 @@ export function WorkspaceLayout({
     );
   }
 
-  if (resolution.status !== "ready" || meQuery.data === undefined) {
+  if (resolution.status === "unavailable") {
+    return (
+      <WorkspaceUnavailable
+        onGoHome={() => {
+          void navigate(appPath, { replace: true });
+        }}
+      />
+    );
+  }
+
+  if (resolution.status === "error") {
+    const loadError = mapWorkspaceLoadError(resolution.error);
+    return (
+      <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
+        <header className="flex w-full items-center">
+          <Logo variant="horizontal" size="md" />
+        </header>
+        <main className="flex flex-1 items-center justify-center py-32">
+          <div className="w-full max-w-[420px]">
+            <Banner
+              tone={loadError.tone}
+              title={loadError.title}
+              message={loadError.message}
+              action={
+                <Button variant="ghost" size="sm" onClick={resolution.retry}>
+                  Retry
+                </Button>
+              }
+            />
+          </div>
+        </main>
+        <footer className="flex w-full items-center">
+          <p className="text-small text-text-tertiary">© 2026 Vetoflux</p>
+        </footer>
+      </div>
+    );
+  }
+
+  if (meQuery.data === undefined) {
     return null;
   }
 

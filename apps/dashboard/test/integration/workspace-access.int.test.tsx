@@ -199,4 +199,185 @@ describe("workspace access, shell, and switcher", () => {
     await app.user.click(screen.getByRole("button", { name: /retry/i }));
     expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
   });
+
+  it("W1: malformed slugs show 'Workspace not available' and send no workspace request", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(user);
+
+    const badSlugs = ["AB", "a_b", "ab", "a".repeat(41), "acme%2F.."];
+    for (const badSlug of badSlugs) {
+      const beforeCount = server.requests.length;
+      const app = renderApp({ initialEntries: [`/w/${badSlug}/settings/members`] });
+      expect(await screen.findByText(/workspace not available/i)).toBeInTheDocument();
+      const workspaceReqs = server.requests
+        .slice(beforeCount)
+        .filter((r) => r.path.includes("/workspaces"));
+      expect(workspaceReqs).toHaveLength(0);
+      app.unmount();
+    }
+  });
+
+  it("W2: a well-formed slug not in /me shows 'Workspace not available' and sends no /workspaces request", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedWorkspace({ id: WS_LABS_ID, slug: "other-co", name: "Other Co" });
+    server.seedSession(user);
+
+    const app = renderApp({ initialEntries: ["/w/other-co/settings/members"] });
+
+    expect(await screen.findByText(/workspace not available/i)).toBeInTheDocument();
+    expect(screen.getByText(/it doesn't exist, or you don't have access to it/i)).toBeInTheDocument();
+    expect(server.requests.filter((r) => r.path.includes("/workspaces"))).toHaveLength(0);
+
+    await app.user.click(screen.getByRole("button", { name: /go to vetoflux/i }));
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+  });
+
+  it("W3: every workspace API request uses the ws_ id from /me; no request path contains the slug", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(user);
+
+    renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+
+    const workspaceReqs = server.requests.filter((r) => r.path.startsWith("/api/v1/workspaces/"));
+    expect(workspaceReqs.length).toBeGreaterThanOrEqual(2);
+    for (const req of workspaceReqs) {
+      expect(req.path).toContain(WS_ACME_ID);
+      expect(req.path).not.toContain("acme-pay");
+    }
+  });
+
+  it("W4: 403 and 404 on GET /workspaces/{id} show 'Workspace not available' with no slug or server text", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(user);
+
+    for (const status of [403, 404] as const) {
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        if (url.endsWith(`/api/v1/workspaces/${WS_ACME_ID}`)) {
+          return new Response(
+            JSON.stringify({
+              statusCode: status,
+              message: "SECRET_SERVER_DETAIL_MARKER",
+              error: {
+                code: status === 403 ? "VF_FORBIDDEN" : "VF_NOT_FOUND",
+                ruleId: null,
+                requestId: "req_ws_denied",
+                retryable: false,
+                details: [],
+              },
+            }),
+            { status, headers: { "content-type": "application/json" } },
+          );
+        }
+        return server.fetch(input, init);
+      });
+
+      const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+      expect(await screen.findByText(/workspace not available/i)).toBeInTheDocument();
+      expect(document.body.textContent).not.toContain("SECRET_SERVER_DETAIL_MARKER");
+      expect(document.body.textContent).not.toContain("acme-pay");
+      app.unmount();
+    }
+  });
+
+  it("W7: a member removed while on 14.2 gets 403 on next action, /me drops workspace, and page shows 'Workspace not available'", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const rahul = server.seedUser({
+      email: "rahul@acmepay.in",
+      display_name: "Rahul Dev",
+    });
+    const meera = server.seedUser({
+      email: "meera@acmepay.in",
+      display_name: "Meera Nair",
+    });
+    const rahulMember = server.seedMember(WS_ACME_ID, rahul, "admin");
+    server.seedMember(WS_ACME_ID, meera, "viewer");
+    server.seedSession(rahul);
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+    const meeraSelect = await screen.findByLabelText<HTMLSelectElement>(/role for meera nair/i);
+
+    // Remove Rahul from the workspace on the server
+    server.removeMember(WS_ACME_ID, rahulMember.id);
+
+    await app.user.selectOptions(meeraSelect, "approver");
+    await app.user.click(await screen.findByRole("button", { name: /change role/i }));
+
+    expect(await screen.findByText(/workspace not available/i)).toBeInTheDocument();
+  });
+
+  it("W8: a signed-out visit to /w/<slug>/settings/members goes to /login with return_to, and back after sign-in", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      password: "secret-password-123",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+
+    expect(await screen.findByRole("button", { name: /^sign in$/i })).toBeInTheDocument();
+
+    await app.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+    await app.user.type(screen.getByLabelText(/^password$/i), "secret-password-123");
+    await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
+  });
+
+  it("W9: /w/<slug> redirects to /w/<slug>/settings/members", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(user);
+
+    renderApp({ initialEntries: ["/w/acme-pay"] });
+
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
+  });
 });
