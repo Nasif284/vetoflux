@@ -453,6 +453,26 @@
         ],
         "type": "object"
       },
+      "MemberInviterResponse": {
+        "properties": {
+          "displayName": {
+            "description": "Null once the inviter is no longer a member of this workspace.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "userId": {
+            "pattern": "^usr_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "displayName"
+        ],
+        "type": "object"
+      },
       "MemberResponse": {
         "properties": {
           "displayName": {
@@ -465,6 +485,17 @@
           "id": {
             "pattern": "^mem_[0-9a-f-]{36}$",
             "type": "string"
+          },
+          "invitedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberInviterResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for the member who created the workspace."
           },
           "joinedAt": {
             "format": "date-time",
@@ -495,7 +526,8 @@
           "displayName",
           "role",
           "version",
-          "joinedAt"
+          "joinedAt",
+          "invitedBy"
         ],
         "type": "object"
       },

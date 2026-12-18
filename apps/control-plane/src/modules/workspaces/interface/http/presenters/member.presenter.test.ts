@@ -16,6 +16,7 @@ import {
 const JOINED = new Date("2026-12-08T10:00:00Z");
 const MEMBERSHIP_UUID = "0193a5e1-7b1c-7d2e-8f3a-4b5c6d7e8f01";
 const USER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
+const INVITER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f55";
 const PUBLIC_USER_ID = "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77";
 
 function aProfile(): MemberProfile {
@@ -54,6 +55,7 @@ describe("toMemberResponse", () => {
       "displayName",
       "email",
       "id",
+      "invitedBy",
       "joinedAt",
       "role",
       "userId",
@@ -70,6 +72,35 @@ describe("toMemberResponse", () => {
       role: "admin",
       version: 3,
       joinedAt: "2026-12-08T10:00:00.000Z",
+      invitedBy: null,
+    });
+  });
+
+  it("gives invitedBy as null for the workspace creator", () => {
+    expect(toMemberResponse(aProfile()).invitedBy).toBeNull();
+  });
+
+  it("gives the inviter as a public user id and the stored display name", () => {
+    const profile = {
+      ...aProfile(),
+      invitedBy: { userId: UserId.create(INVITER_UUID), displayName: "  Grace  Hopper " },
+    };
+
+    expect(toMemberResponse(profile).invitedBy).toEqual({
+      userId: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f55",
+      displayName: "  Grace  Hopper ",
+    });
+  });
+
+  it("gives displayName null when the inviter is no longer a member", () => {
+    const profile = {
+      ...aProfile(),
+      invitedBy: { userId: UserId.create(INVITER_UUID), displayName: null },
+    };
+
+    expect(toMemberResponse(profile).invitedBy).toEqual({
+      userId: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f55",
+      displayName: null,
     });
   });
 });

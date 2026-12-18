@@ -153,13 +153,19 @@ async function setup() {
     store.workspaces.set(workspace.id.value, workspace);
   }
 
-  function addMember(m: { n: number; ws: number; userId: string; role: string }): void {
+  function addMember(m: {
+    n: number;
+    ws: number;
+    userId: string;
+    role: string;
+    invitedBy?: string;
+  }): void {
     const membership = Membership.restore({
       id: MembershipId.create(membershipUuid(m.n)),
       workspaceId: WorkspaceId.create(workspaceUuid(m.ws)),
       userId: UserId.create(m.userId),
       role: Role.create(m.role),
-      invitedBy: null,
+      invitedBy: m.invitedBy === undefined ? null : UserId.create(m.invitedBy),
       createdAt: T0,
       updatedAt: T0,
       version: 1,
@@ -305,6 +311,7 @@ describe("GET /workspaces/:ws/members", () => {
       "displayName",
       "email",
       "id",
+      "invitedBy",
       "joinedAt",
       "role",
       "userId",
@@ -318,6 +325,22 @@ describe("GET /workspaces/:ws/members", () => {
       version: 1,
     });
     expect(metaOf(response)["totalPages"]).toBe(1);
+  });
+
+  it("gives invitedBy for an invited member and null for the creator", async () => {
+    const { get, grant, addWorkspace, addMember } = await setup();
+    addWorkspace(WS);
+    addMember({ n: 1, ws: WS, userId: USER_ID, role: "owner" });
+    addMember({ n: 2, ws: WS, userId: MEMBER_USER_ID, role: "viewer", invitedBy: USER_ID });
+    grant("read");
+
+    const items = itemsOf(await get(wsPath(WS)));
+
+    expect(items[0]?.["invitedBy"]).toBeNull();
+    expect(items[1]?.["invitedBy"]).toEqual({
+      userId: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
+      displayName: "User 1",
+    });
   });
 
   it("pages with page numbers: meta gives the page, the limit and the totals", async () => {

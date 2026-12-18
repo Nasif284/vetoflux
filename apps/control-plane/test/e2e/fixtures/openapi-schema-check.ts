@@ -5,6 +5,7 @@ type Schema = Readonly<Record<string, unknown>>;
 const ANNOTATIONS = new Set(["description", "example", "title"]);
 const CHECKED = new Set([
   "$ref",
+  "anyOf",
   "type",
   "nullable",
   "properties",
@@ -83,6 +84,11 @@ export function schemaProblems(
     return [`${at}: unsupported schema keyword(s) ${unknown.join(", ")}`];
   }
 
+  const branches = schema["anyOf"];
+  if (Array.isArray(branches)) {
+    return anyOfProblems(document, branches, value, at);
+  }
+
   const types = allowedTypes(schema);
   if (types !== undefined && !types.includes(typeOf(value))) {
     return [`${at}: is ${typeOf(value)}, expected ${types.join(" or ")}`];
@@ -131,6 +137,21 @@ export function schemaProblems(
     problems.push(...objectProblems(document, schema, value, at));
   }
   return problems;
+}
+
+function anyOfProblems(
+  document: OpenAPIObject,
+  branches: unknown[],
+  value: unknown,
+  at: string,
+): string[] {
+  const results = branches
+    .filter(isRecord)
+    .map((branch) => schemaProblems(document, branch, value, at));
+  if (results.some((problems) => problems.length === 0)) {
+    return [];
+  }
+  return [`${at}: matches no anyOf branch`, ...results.flat()];
 }
 
 function objectProblems(
