@@ -103,4 +103,45 @@ describe("settings: role-based UI", () => {
       expect(screen.queryByLabelText(/role for meera nair/i)).not.toBeInTheDocument();
     });
   });
+
+  it("W28: a viewer and an approver see plain role text, no Remove, no Invite teammate, no Pending invites, and never call GET /invites", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const priya = server.seedUser({
+      email: "priya@acmepay.in",
+      display_name: "Priya Nair",
+    });
+    const meera = server.seedUser({
+      email: "meera@acmepay.in",
+      display_name: "Meera Nair",
+    });
+    server.seedMember(WS_ACME_ID, priya, "approver");
+    server.seedMember(WS_ACME_ID, meera, "viewer");
+    server.seedInvite(WS_ACME_ID, { email: "kiran@acmepay.in", role: "viewer", createdBy: owner.id });
+
+    for (const actor of [meera, priya]) {
+      const beforeCount = server.requests.length;
+      server.seedSession(actor);
+
+      const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+      expect(await screen.findByText(/arjun@acmepay\.in/i)).toBeInTheDocument();
+
+      expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /remove/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /invite teammate/i })).not.toBeInTheDocument();
+      expect(screen.queryByText(/pending invites/i)).not.toBeInTheDocument();
+
+      const inviteReqs = server.requests
+        .slice(beforeCount)
+        .filter((r) => r.path.includes("/invites"));
+      expect(inviteReqs).toHaveLength(0);
+      app.unmount();
+    }
+  });
 });

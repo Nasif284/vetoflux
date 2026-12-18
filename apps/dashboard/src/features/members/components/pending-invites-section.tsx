@@ -1,0 +1,181 @@
+import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { Badge } from "../../../shared/ui/badge.tsx";
+import { Banner } from "../../../shared/ui/banner.tsx";
+import { Button } from "../../../shared/ui/button.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "../../../shared/ui/table.tsx";
+import { ROLE_LABELS } from "../../workspaces/index.ts";
+import type { InvitesPageData, InviteSummary } from "../interfaces/members.interfaces.ts";
+
+export interface PendingInvitesSectionProps {
+  readonly isPending: boolean;
+  readonly isError: boolean;
+  readonly error: DisplayError | null;
+  readonly data: InvitesPageData | undefined;
+  readonly onRetry: () => void;
+  readonly onCancelInvite: (invite: InviteSummary) => void;
+}
+
+const DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function formatTwoDigits(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function isSameLocalDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function formatInviteSent(invite: InviteSummary): { readonly text: string; readonly isExpired: boolean } {
+  const created = new Date(invite.createdAt);
+  const expires = new Date(invite.expiresAt);
+  const now = new Date();
+  const timeText = Number.isNaN(created.getTime())
+    ? ""
+    : `${formatTwoDigits(created.getHours())}:${formatTwoDigits(created.getMinutes())}`;
+  const sentPart = Number.isNaN(created.getTime())
+    ? ""
+    : isSameLocalDay(created, now)
+      ? `Today ${timeText}`
+      : `${DATE_FORMATTER.format(created)} ${timeText}`;
+
+  const isExpired =
+    invite.expired || (!Number.isNaN(expires.getTime()) && expires.getTime() <= now.getTime());
+  if (isExpired) {
+    return { text: sentPart, isExpired: true };
+  }
+
+  const remainingDays = Math.max(
+    1,
+    Math.ceil((expires.getTime() - now.getTime()) / 86_400_000),
+  );
+  const dayUnit = remainingDays === 1 ? "day" : "days";
+  return {
+    text: sentPart !== "" ? `${sentPart} · expires in ${String(remainingDays)} ${dayUnit}` : "",
+    isExpired: false,
+  };
+}
+
+export function PendingInvitesSection({
+  isPending,
+  isError,
+  error,
+  data,
+  onRetry,
+  onCancelInvite,
+}: PendingInvitesSectionProps) {
+  return (
+    <section className="flex flex-col gap-12">
+      <div className="flex flex-col gap-2">
+        <h2 className="text-heading-3 text-text-primary">Pending invites</h2>
+        <p className="text-small text-text-secondary">Invite links work for 7 days</p>
+      </div>
+
+      {isPending ? (
+        <div aria-label="Loading pending invites">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Email</TableHeaderCell>
+                <TableHeaderCell>Role</TableHeaderCell>
+                <TableHeaderCell>Sent</TableHeaderCell>
+                <TableHeaderCell>{null}</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {[0, 1].map((row) => (
+                <TableRow key={row}>
+                  <TableCell>
+                    <div className="h-[12px] w-[160px] animate-pulse rounded-sm bg-bg-subtle" />
+                  </TableCell>
+                  <TableCell>
+                    <div className="h-[12px] w-[64px] animate-pulse rounded-sm bg-bg-subtle" />
+                  </TableCell>
+                  <TableCell>
+                    <div className="h-[12px] w-[120px] animate-pulse rounded-sm bg-bg-subtle" />
+                  </TableCell>
+                  <TableCell>
+                    <div className="h-[12px] w-[64px] animate-pulse rounded-sm bg-bg-subtle" />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : isError && error !== null ? (
+        <Banner
+          tone={error.tone}
+          title={error.title}
+          message={error.message}
+          action={
+            <Button variant="ghost" size="sm" onClick={onRetry}>
+              Retry
+            </Button>
+          }
+        />
+      ) : data === undefined || data.items.length === 0 ? (
+        <div className="rounded-md border border-border-default bg-bg-surface px-16 py-14">
+          <p className="text-body text-text-tertiary">No pending invites</p>
+        </div>
+      ) : (
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeaderCell>Email</TableHeaderCell>
+              <TableHeaderCell>Role</TableHeaderCell>
+              <TableHeaderCell>Sent</TableHeaderCell>
+              <TableHeaderCell>
+                <span className="sr-only">Actions</span>
+              </TableHeaderCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {data.items.map((invite) => {
+              const sent = formatInviteSent(invite);
+              return (
+                <TableRow key={invite.id}>
+                  <TableCell>{invite.email}</TableCell>
+                  <TableCell type="custom">
+                    <Badge tone="neutral" label={ROLE_LABELS[invite.role]} />
+                  </TableCell>
+                  <TableCell type="custom">
+                    <div className="flex items-center gap-8">
+                      <span className="text-body text-text-secondary">{sent.text}</span>
+                      {sent.isExpired ? <Badge tone="held" label="Expired" /> : null}
+                    </div>
+                  </TableCell>
+                  <TableCell type="custom">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      ariaLabel={`Cancel invite for ${invite.email}`}
+                      onClick={() => {
+                        onCancelInvite(invite);
+                      }}
+                    >
+                      Cancel invite
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+    </section>
+  );
+}

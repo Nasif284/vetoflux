@@ -2,6 +2,12 @@ import type { HttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
   ChangeMemberRoleInput,
   ChangeMemberRoleRequest,
+  CreateInviteRequest,
+  CreateMemberInviteInput,
+  InviteResponse,
+  InviteResponsePage,
+  InvitesPageData,
+  InviteSummary,
   MemberResponse,
   MemberResponsePage,
   MemberRoleResponse,
@@ -10,6 +16,7 @@ import type {
 } from "../interfaces/members.interfaces.ts";
 
 const MEMBER_ID_PATTERN = /^mem_[0-9a-f-]{36}$/;
+const INVITE_ID_PATTERN = /^inv_[0-9a-f-]{36}$/;
 
 export function toMemberSummary(member: MemberResponse): MemberSummary {
   return {
@@ -26,6 +33,24 @@ export function toMemberSummary(member: MemberResponse): MemberSummary {
 export function toMembersPageData(page: MemberResponsePage): MembersPageData {
   return {
     items: page.data.map(toMemberSummary),
+    meta: page.meta,
+  };
+}
+
+export function toInviteSummary(invite: InviteResponse): InviteSummary {
+  return {
+    id: invite.id,
+    email: invite.email,
+    role: invite.role,
+    createdAt: invite.createdAt,
+    expiresAt: invite.expiresAt,
+    expired: invite.expired,
+  };
+}
+
+export function toInvitesPageData(page: InviteResponsePage): InvitesPageData {
+  return {
+    items: page.data.map(toInviteSummary),
     meta: page.meta,
   };
 }
@@ -67,6 +92,45 @@ export function createMembersService(http: HttpClient) {
         throw new Error("Invalid member id");
       }
       await http.request<undefined>(`/api/v1/workspaces/${workspaceId}/members/${memberId}`, {
+        method: "DELETE",
+      });
+    },
+    async listInvites(
+      workspaceId: string,
+      page: number,
+      signal?: AbortSignal,
+    ): Promise<InvitesPageData> {
+      const response = await http.request<InviteResponsePage>(
+        `/api/v1/workspaces/${workspaceId}/invites?page=${String(page)}&limit=50`,
+        { signal },
+      );
+      return toInvitesPageData(response);
+    },
+    async createInvite(
+      workspaceId: string,
+      input: CreateMemberInviteInput,
+    ): Promise<InviteSummary> {
+      const body: CreateInviteRequest = {
+        email: input.email,
+        role: input.role,
+      };
+      const response = await http.request<InviteResponse>(
+        `/api/v1/workspaces/${workspaceId}/invites`,
+        {
+          method: "POST",
+          body,
+          ...(input.idempotencyKey !== undefined
+            ? { idempotencyKey: input.idempotencyKey }
+            : {}),
+        },
+      );
+      return toInviteSummary(response);
+    },
+    async cancelInvite(workspaceId: string, inviteId: string): Promise<void> {
+      if (!INVITE_ID_PATTERN.test(inviteId)) {
+        throw new Error("Invalid invite id");
+      }
+      await http.request<undefined>(`/api/v1/workspaces/${workspaceId}/invites/${inviteId}`, {
         method: "DELETE",
       });
     },

@@ -64,3 +64,60 @@ export function mapChangeRoleError(error: unknown): DisplayError {
 export function mapRemoveMemberError(error: unknown): DisplayError {
   return mapMemberMutationError(error, "Make someone else an owner before removing this one.");
 }
+
+export function mapInvitesLoadError(error: unknown): DisplayError {
+  return mapMembersLoadFailure(error, "Could not load pending invites");
+}
+
+export function mapCreateInviteError(error: unknown): DisplayError {
+  const classified = classifyError(error);
+  if (classified.kind === "api") {
+    if (classified.error.code === "VF_CONFLICT") {
+      return {
+        tone: "blocked",
+        title: "Can't invite this email",
+        message: "Already a member, or already has an open invite.",
+      };
+    }
+    if (classified.error.code === "VF_RATE_LIMITED") {
+      return {
+        tone: "held",
+        title: "Too many requests",
+        message: "Wait a few minutes, then try again.",
+      };
+    }
+    if (classified.error.status === 403 || classified.error.code === "VF_FORBIDDEN") {
+      return {
+        tone: "blocked",
+        title: "Your role doesn't allow this",
+      };
+    }
+  }
+  return defaultErrorCopy(error);
+}
+
+export function mapCancelInviteError(error: unknown): DisplayError {
+  const classified = classifyError(error);
+  if (classified.kind === "api") {
+    if (classified.error.code === "VF_CONFLICT") {
+      return {
+        tone: "info",
+        title: "This invite was already accepted",
+        message: "The person is now a member.",
+      };
+    }
+    if (classified.error.status === 404 || classified.error.code === "VF_NOT_FOUND") {
+      return {
+        tone: "held",
+        title: "This invite is no longer pending",
+      };
+    }
+    if (classified.error.status === 403 || classified.error.code === "VF_FORBIDDEN") {
+      return {
+        tone: "blocked",
+        title: "Your role doesn't allow this",
+      };
+    }
+  }
+  return defaultErrorCopy(error);
+}

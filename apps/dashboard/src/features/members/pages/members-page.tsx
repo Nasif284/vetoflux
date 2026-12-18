@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
+import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
 import {
   Table,
   TableBody,
@@ -12,19 +13,32 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 import { useSession } from "../../auth/index.ts";
-import { useCurrentWorkspace } from "../../workspaces/index.ts";
+import { canManageMembers, useCurrentWorkspace } from "../../workspaces/index.ts";
+import { CancelInviteDialog } from "../components/cancel-invite-dialog.tsx";
 import {
   ChangeRoleDialog,
   type PendingRoleChange,
 } from "../components/change-role-dialog.tsx";
+import { InviteTeammateDialog } from "../components/invite-teammate-dialog.tsx";
 import { MembersTable } from "../components/members-table.tsx";
+import { PendingInvitesSection } from "../components/pending-invites-section.tsx";
 import { RemoveMemberDialog } from "../components/remove-member-dialog.tsx";
+import { useCancelInvite } from "../hooks/use-cancel-invite.ts";
 import { useChangeMemberRole } from "../hooks/use-change-member-role.ts";
+import { useCreateInvite } from "../hooks/use-create-invite.ts";
+import { useInvites } from "../hooks/use-invites.ts";
 import { useMembers } from "../hooks/use-members.ts";
 import { useRemoveMember } from "../hooks/use-remove-member.ts";
-import type { MemberSummary } from "../interfaces/members.interfaces.ts";
+import type {
+  CreateMemberInviteInput,
+  InviteSummary,
+  MemberSummary,
+} from "../interfaces/members.interfaces.ts";
 import {
+  mapCancelInviteError,
   mapChangeRoleError,
+  mapCreateInviteError,
+  mapInvitesLoadError,
   mapMembersLoadError,
   mapRemoveMemberError,
 } from "../messages/members.messages.ts";
@@ -35,13 +49,21 @@ export function MembersPage() {
   const { state } = useSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parseListPage(searchParams.get("page"));
+  const canManage = canManageMembers(workspace.myRole);
   const membersQuery = useMembers(workspace.workspaceId, page);
+  const invitesQuery = useInvites(workspace.workspaceId, 1, canManage);
   const changeRoleMutation = useChangeMemberRole(workspace.workspaceId);
   const removeMemberMutation = useRemoveMember(workspace.workspaceId);
+  const createInviteMutation = useCreateInvite(workspace.workspaceId);
+  const cancelInviteMutation = useCancelInvite(workspace.workspaceId);
   const [pendingRoleChange, setPendingRoleChange] = useState<PendingRoleChange | null>(null);
   const [dialogError, setDialogError] = useState<DisplayError | null>(null);
   const [pendingRemoveMember, setPendingRemoveMember] = useState<MemberSummary | null>(null);
   const [removeDialogError, setRemoveDialogError] = useState<DisplayError | null>(null);
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [inviteDialogError, setInviteDialogError] = useState<DisplayError | null>(null);
+  const [pendingCancelInvite, setPendingCancelInvite] = useState<InviteSummary | null>(null);
+  const [cancelInviteError, setCancelInviteError] = useState<DisplayError | null>(null);
 
   const currentUserId = state.status === "authenticated" ? state.session.user.id : null;
 
@@ -86,13 +108,51 @@ export function MembersPage() {
     });
   }
 
+  function handleCreateInvite(input: CreateMemberInviteInput): void {
+    setInviteDialogError(null);
+    createInviteMutation.mutate(input, {
+      onSuccess: () => {
+        setInviteDialogOpen(false);
+      },
+      onError: (error) => {
+        setInviteDialogError(mapCreateInviteError(error));
+      },
+    });
+  }
+
+  function handleConfirmCancelInvite(invite: InviteSummary): void {
+    setCancelInviteError(null);
+    cancelInviteMutation.mutate(invite.id, {
+      onSuccess: () => {
+        setPendingCancelInvite(null);
+      },
+      onError: (error) => {
+        setCancelInviteError(mapCancelInviteError(error));
+      },
+    });
+  }
+
   return (
     <div className="flex flex-col gap-24">
-      <div className="flex flex-col gap-4">
-        <h1 className="text-heading-1 text-text-primary">Members</h1>
-        <p className="text-body text-text-secondary">
-          {workspace.name} workspace · changes apply to everyone in it
-        </p>
+      <div className="flex items-start justify-between gap-16">
+        <div className="flex flex-col gap-4">
+          <h1 className="text-heading-1 text-text-primary">Members</h1>
+          <p className="text-body text-text-secondary">
+            {workspace.name} workspace · changes apply to everyone in it
+          </p>
+        </div>
+        {canManage ? (
+          <Button
+            variant="primary"
+            icon={<IconPlus size={16} />}
+            onClick={() => {
+              setInviteDialogError(null);
+              setInviteDialogOpen(true);
+            }}
+          >
+            Invite teammate
+          </Button>
+        ) : null}
       </div>
 
       {membersQuery.isPending ? (
@@ -186,6 +246,45 @@ export function MembersPage() {
           setPendingRemoveMember(null);
         }}
         onConfirm={handleConfirmRemoveMember}
+      />
+
+      {canManage ? (
+        <PendingInvitesSection
+          isPending={invitesQuery.isPending}
+          isError={invitesQuery.isError}
+          error={invitesQuery.isError ? mapInvitesLoadError(invitesQuery.error) : null}
+          data={invitesQuery.data}
+          onRetry={() => {
+            void invitesQuery.refetch();
+          }}
+          onCancelInvite={(invite) => {
+            setCancelInviteError(null);
+            setPendingCancelInvite(invite);
+          }}
+        />
+      ) : null}
+
+      {inviteDialogOpen ? (
+        <InviteTeammateDialog
+          isPending={createInviteMutation.isPending}
+          submitError={inviteDialogError}
+          onClose={() => {
+            setInviteDialogError(null);
+            setInviteDialogOpen(false);
+          }}
+          onSubmit={handleCreateInvite}
+        />
+      ) : null}
+
+      <CancelInviteDialog
+        invite={pendingCancelInvite}
+        isPending={cancelInviteMutation.isPending}
+        error={cancelInviteError}
+        onKeep={() => {
+          setCancelInviteError(null);
+          setPendingCancelInvite(null);
+        }}
+        onConfirm={handleConfirmCancelInvite}
       />
     </div>
   );
