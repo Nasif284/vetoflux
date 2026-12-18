@@ -32,6 +32,9 @@ import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
+import { Membership } from "../../../domain/entities/membership.entity.ts";
+import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
+import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
@@ -188,6 +191,20 @@ async function setup() {
     store.invites.set(invite.id.value, invite);
   }
 
+  function addInviterMembership(): void {
+    const membership = Membership.restore({
+      id: MembershipId.create("0193a5e0-7b1c-7d2e-8f3a-00000000aaaa"),
+      workspaceId: workspace.id,
+      userId: UserId.create(INVITER_ID),
+      role: Role.create("owner"),
+      invitedBy: null,
+      createdAt: T0,
+      updatedAt: T0,
+      version: 1,
+    });
+    store.memberships.set(membership.id.value, membership);
+  }
+
   function isMember(userId: string): boolean {
     return [...store.memberships.values()].some((m) => m.userId.value === userId);
   }
@@ -195,6 +212,7 @@ async function setup() {
   return {
     store,
     addInvite,
+    addInviterMembership,
     isMember,
     list: (query = "", headers: Record<string, string> = AUTH): Promise<LightMyRequestResponse> =>
       created.inject({ method: "GET", url: `${BASE_URL}${query}`, headers }),
@@ -220,7 +238,8 @@ describe("GET /me/invites", () => {
   });
 
   it("lists the caller's invites with meta and the wire shape", async () => {
-    const { list, addInvite } = await setup();
+    const { list, addInvite, addInviterMembership } = await setup();
+    addInviterMembership();
     addInvite({ role: "approver" });
 
     const response = await list();

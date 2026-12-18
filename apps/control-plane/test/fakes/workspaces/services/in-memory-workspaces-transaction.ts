@@ -15,6 +15,7 @@ import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-
 import { InMemoryIdempotencyKeyRepository } from "../repositories/in-memory-idempotency-key.repository.ts";
 import { InMemoryInviteEmailOutboxRepository } from "../repositories/in-memory-invite-email-outbox.repository.ts";
 import { InMemoryInviteRepository } from "../repositories/in-memory-invite.repository.ts";
+import { InMemoryInviterRepository } from "../repositories/in-memory-inviter.repository.ts";
 import { InMemoryMemberProfileRepository } from "../repositories/in-memory-member-profile.repository.ts";
 import { InMemoryMyInviteRepository } from "../repositories/in-memory-my-invite.repository.ts";
 import { InMemoryMembershipRepository } from "../repositories/in-memory-membership.repository.ts";
@@ -39,6 +40,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     invites: InMemoryInviteRepository;
     inviteEmails: InMemoryInviteEmailOutboxRepository;
     myInvites: InMemoryMyInviteRepository;
+    inviters: InMemoryInviterRepository;
   };
 
   isOpen = false;
@@ -54,6 +56,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
       invites: new InMemoryInviteRepository(store),
       inviteEmails: new InMemoryInviteEmailOutboxRepository(store, clock),
       myInvites: new InMemoryMyInviteRepository(store, clock),
+      inviters: new InMemoryInviterRepository(store),
     };
   }
 
@@ -96,7 +99,10 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     work: (repositories: InviteTokenHolderRepositories) => Promise<T>,
   ): Promise<T> {
     this.inviteTokenHoldersSeen.push(tokenHash);
-    return this.#run(work);
+    this.repositories.inviters.hold(tokenHash);
+    return this.#run(work).finally(() => {
+      this.repositories.inviters.hold(null);
+    });
   }
 
   openInviteSignUpScope(userId: UserId): void {
@@ -134,6 +140,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
       repositories: NewWorkspaceRepositories &
         WorkspaceRepositories &
         InviteTokenRepositories &
+        InviteTokenHolderRepositories &
         UserRepositories,
     ) => Promise<T>,
   ): Promise<T> {

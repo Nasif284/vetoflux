@@ -11,4 +11,10 @@ export const PlainTextName = {
     // Cut by code points, not UTF-16 units, so an emoji is never split in half.
     return Array.from(oneLine).slice(0, PLAIN_TEXT_NAME_MAX_LENGTH).join("").trimEnd();
   },
+
+  /** Like `clean`, but null when there is no name or nothing is left of it after cleaning. */
+  cleanOrNull(raw: string | null): string | null {
+    const cleaned = raw === null ? "" : PlainTextName.clean(raw);
+    return cleaned === "" ? null : cleaned;
+  },
 } as const;

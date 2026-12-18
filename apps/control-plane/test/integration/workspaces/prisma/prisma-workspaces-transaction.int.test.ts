@@ -497,18 +497,38 @@ describe("PrismaWorkspacesTransaction", () => {
         otherWorkspace: await r.workspaces.findById(WorkspaceId.create(WORKSPACE_B)),
       }));
 
-      expect(seen.keys).toEqual(["invites", "workspaces"]);
+      expect(seen.keys).toEqual(["inviters", "invites", "workspaces"]);
       expect(seen.own?.id.value).toBe(INVITE_ID);
       expect(seen.otherInvite).toBeNull();
       expect(seen.ownWorkspace?.id.value).toBe(WORKSPACE_A);
       expect(seen.otherWorkspace).toBeNull();
     });
 
+    it("asInviteTokenHolder names the inviter only while they are a member of the invite's workspace", async () => {
+      await seedWorkspace(WORKSPACE_A, "workspace-a", USER_A);
+      const membership = ids.newId();
+      await seedMembership(membership, WORKSPACE_A, USER_A, "owner");
+      await seedInviteFor(INVITE_ID, WORKSPACE_A, EMAIL_C, 1);
+
+      const whileMember = await transaction.asInviteTokenHolder(tokenHash(1), (r) =>
+        r.inviters.displayNameOfHeldInvite(),
+      );
+      await admin.$executeRaw`DELETE FROM memberships WHERE id = ${membership}::uuid`;
+      const afterLeaving = await transaction.asInviteTokenHolder(tokenHash(1), (r) =>
+        r.inviters.displayNameOfHeldInvite(),
+      );
+
+      expect(whileMember).toBe("Alice");
+      expect(afterLeaving).toBeNull();
+    });
+
     it("asInviteTokenHolder sets no user or workspace, and nothing leaks afterwards", async () => {
       await seedWorkspace(WORKSPACE_A, "workspace-a", USER_A);
       await seedInviteFor(INVITE_ID, WORKSPACE_A, EMAIL_C, 1);
 
-      await transaction.asInviteTokenHolder(tokenHash(1), (r) => r.invites.findByHash(tokenHash(1)));
+      await transaction.asInviteTokenHolder(tokenHash(1), (r) =>
+        r.invites.findByHash(tokenHash(1)),
+      );
       const settings = await app.$transaction(async (tx) => {
         const rows = await tx.$queryRaw<{ u: string | null; w: string | null; i: string | null }[]>`
           SELECT current_setting('app.user_id', true) AS u,

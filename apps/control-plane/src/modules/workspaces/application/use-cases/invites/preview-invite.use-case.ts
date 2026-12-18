@@ -7,7 +7,6 @@ import type { AccountDirectory } from "../../ports/services/account-directory.po
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
 import type { RateLimiter, RateLimitSetting } from "../../ports/services/rate-limiter.port.ts";
-import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
   PreviewInvite,
@@ -17,9 +16,14 @@ import type {
 
 const MAX_TOKEN_LENGTH = 43;
 
+interface HeldInvite {
+  invite: Invite;
+  workspaceName: string;
+  inviterName: string | null;
+}
+
 export class PreviewInviteUseCase implements PreviewInvite {
   readonly #transaction: WorkspacesTransaction;
-  readonly #users: UserDirectory;
   readonly #accounts: AccountDirectory;
   readonly #tokens: OpaqueTokenFactory;
   readonly #rateLimiter: RateLimiter;
@@ -28,7 +32,6 @@ export class PreviewInviteUseCase implements PreviewInvite {
 
   constructor(deps: {
     transaction: WorkspacesTransaction;
-    users: UserDirectory;
     accounts: AccountDirectory;
     tokens: OpaqueTokenFactory;
     rateLimiter: RateLimiter;
@@ -36,7 +39,6 @@ export class PreviewInviteUseCase implements PreviewInvite {
     settings: { previewPerIp: RateLimitSetting };
   }) {
     this.#transaction = deps.transaction;
-    this.#users = deps.users;
     this.#accounts = deps.accounts;
     this.#tokens = deps.tokens;
     this.#rateLimiter = deps.rateLimiter;
@@ -59,9 +61,9 @@ export class PreviewInviteUseCase implements PreviewInvite {
     }
     const tokenHash = this.#tokens.hashOf(input.token);
 
-    const { invite, workspaceName } = await this.#transaction.asInviteTokenHolder(
+    const { invite, workspaceName, inviterName } = await this.#transaction.asInviteTokenHolder(
       tokenHash,
-      async (repositories): Promise<{ invite: Invite; workspaceName: string }> => {
+      async (repositories): Promise<HeldInvite> => {
         const found = await repositories.invites.findByHash(tokenHash);
         if (found === null) {
           throw WorkspacesErrors.inviteLinkInvalid();
@@ -71,15 +73,15 @@ export class PreviewInviteUseCase implements PreviewInvite {
         if (workspace === null || !workspace.isActive()) {
           throw WorkspacesErrors.inviteLinkInvalid();
         }
-        return { invite: found, workspaceName: workspace.name.value };
+        const inviterName = await repositories.inviters.displayNameOfHeldInvite();
+        return { invite: found, workspaceName: workspace.name.value, inviterName };
       },
     );
 
-    const inviter = await this.#users.profileOf(invite.createdBy);
     const accountExists = await this.#accounts.exists(invite.email);
     return {
       workspaceName: PlainTextName.clean(workspaceName),
-      inviterDisplayName: inviter === null ? null : PlainTextName.clean(inviter.displayName),
+      inviterDisplayName: PlainTextName.cleanOrNull(inviterName),
       email: invite.email.value,
       role: invite.role.value,
       expiresAt: invite.expiresAt,

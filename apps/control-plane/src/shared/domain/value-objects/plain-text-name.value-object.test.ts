@@ -86,4 +86,10 @@ describe("PlainTextName", () => {
   it("sets the maximum length to 100", () => {
     expect(PLAIN_TEXT_NAME_MAX_LENGTH).toBe(100);
   });
+
+  it("cleanOrNull gives null for null and for a name with nothing left after cleaning", () => {
+    expect(PlainTextName.cleanOrNull(null)).toBeNull();
+    expect(PlainTextName.cleanOrNull("\u202E\u2066\n ")).toBeNull();
+    expect(PlainTextName.cleanOrNull(" Ada\nLovelace ")).toBe("Ada Lovelace");
+  });
 });

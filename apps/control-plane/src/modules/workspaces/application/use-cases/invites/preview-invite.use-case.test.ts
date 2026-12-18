@@ -5,13 +5,15 @@ import { FixedClock } from "../../../../../../test/fakes/shared/services/fixed-c
 import { InMemoryWorkspacesStore } from "../../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
 import { FakeAccountDirectory } from "../../../../../../test/fakes/workspaces/services/fake-account-directory.ts";
 import { FakeRateLimiter } from "../../../../../../test/fakes/workspaces/services/fake-rate-limiter.ts";
-import { InMemoryUserDirectory } from "../../../../../../test/fakes/workspaces/services/in-memory-user-directory.ts";
 import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { RateLimitScopes } from "../../../domain/enums/rate-limit-scope.enum.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
+import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
+import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
+import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
@@ -37,13 +39,12 @@ function setup() {
   const store = new InMemoryWorkspacesStore();
   const clock = new FixedClock(NOW);
   const transaction = new InMemoryWorkspacesTransaction(store, clock);
-  const users = new InMemoryUserDirectory();
+  const inviters = transaction.repositories.inviters;
   const accounts = new FakeAccountDirectory();
   const tokens = new FakeOpaqueTokenFactory();
   const rateLimiter = new FakeRateLimiter();
   const previewInvite = new PreviewInviteUseCase({
     transaction,
-    users,
     accounts,
     tokens,
     rateLimiter,
@@ -52,11 +53,22 @@ function setup() {
   });
 
   function addProfile(displayName = "Inviter Name"): void {
-    users.add({
+    inviters.addName(INVITER_ID, displayName);
+    const membership = Membership.restore({
+      id: MembershipId.create("0193a5e3-7b1c-7d2e-8f3a-00000000aaaa"),
+      workspaceId: WORKSPACE_ID,
       userId: INVITER_ID,
-      email: EmailAddress.create("inviter@example.com"),
-      displayName,
+      role: Role.create("owner"),
+      invitedBy: null,
+      createdAt: T0,
+      updatedAt: T0,
+      version: 1,
     });
+    store.memberships.set(membership.id.value, membership);
+  }
+
+  function removeInviterFromWorkspace(): void {
+    store.memberships.clear();
   }
 
   function addWorkspace(
@@ -143,11 +155,12 @@ function setup() {
   return {
     store,
     transaction,
-    users,
+    inviters,
     accounts,
     tokens,
     rateLimiter,
     previewInvite,
+    removeInviterFromWorkspace,
     addProfile,
     addWorkspace,
     addInvite,
@@ -159,11 +172,11 @@ function setup() {
 
 describe("PreviewInvite", () => {
   it("fails with VF_RATE_LIMITED past the per-IP limit and reads no invite", async () => {
-    const { store, transaction, users, accounts, rateLimiter, arrange, requestFor, failureOf } =
+    const { store, transaction, inviters, accounts, rateLimiter, arrange, requestFor, failureOf } =
       setup();
     const { token } = arrange();
     rateLimiter.refuse(RateLimitScopes.INVITE_PREVIEW_BY_IP);
-    users.failWith(new Error("the inviter must not be looked up"));
+    inviters.failWith(new Error("the inviter must not be looked up"));
     accounts.failWith(new Error("accounts must not be asked"));
     const before = store.snapshot();
 
@@ -299,9 +312,9 @@ describe("PreviewInvite", () => {
   ])(
     "fails with VF_INVITE_EXPIRED for an expired invite and returns no names (%s)",
     async (_label, expiresAt) => {
-      const { users, accounts, arrange, requestFor, failureOf } = setup();
+      const { inviters, accounts, arrange, requestFor, failureOf } = setup();
       const { token } = arrange({ expiresAt });
-      users.failWith(new Error("the inviter must not be looked up"));
+      inviters.failWith(new Error("the inviter must not be looked up"));
       accounts.failWith(new Error("accounts must not be asked"));
 
       const error = await failureOf(requestFor(token));
@@ -419,5 +432,46 @@ describe("PreviewInvite", () => {
     expect(result.inviterDisplayName).toBeNull();
     expect(result.workspaceName).toBe("Acme");
     expect(result.email).toBe(INVITED_EMAIL);
+  });
+
+  it("returns inviterDisplayName null once the inviter is no longer a member of the workspace", async () => {
+    const {
+      addWorkspace,
+      addProfile,
+      addInvite,
+      previewInvite,
+      requestFor,
+      removeInviterFromWorkspace,
+    } = setup();
+    addWorkspace();
+    addProfile("Ivy Inviter");
+    const { token } = addInvite();
+    removeInviterFromWorkspace();
+
+    const result = await previewInvite.execute(requestFor(token));
+
+    expect(result.inviterDisplayName).toBeNull();
+  });
+
+  it("never opens a transaction as the inviter: the name comes from the token holder's view", async () => {
+    const { transaction, inviters, arrange, previewInvite, requestFor } = setup();
+    const { token } = arrange();
+
+    const result = await previewInvite.execute(requestFor(token));
+
+    expect(result.inviterDisplayName).toBe("Inviter Name");
+    expect(inviters.calls).toBe(1);
+    expect(transaction.usersSeen).toEqual([]);
+  });
+
+  it("returns inviterDisplayName null when nothing is left of the name after cleaning", async () => {
+    const { addWorkspace, addProfile, addInvite, previewInvite, requestFor } = setup();
+    addWorkspace();
+    addProfile("\u202E\u2066\n");
+    const { token } = addInvite();
+
+    const result = await previewInvite.execute(requestFor(token));
+
+    expect(result.inviterDisplayName).toBeNull();
   });
 });

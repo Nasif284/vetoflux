@@ -1,3 +1,4 @@
+import type { InviterRepository } from "../repositories/inviter.repository.port.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
@@ -32,6 +33,7 @@ export interface InviteTokenRepositories {
 export interface InviteTokenHolderRepositories {
   invites: InviteRepository;
   workspaces: WorkspaceRepository;
+  inviters: InviterRepository;
 }
 
 export interface WorkspaceRepositories {

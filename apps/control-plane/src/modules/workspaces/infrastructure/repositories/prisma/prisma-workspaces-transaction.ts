@@ -23,6 +23,7 @@ import { PrismaConfigChangeOutboxRepository } from "../prisma-config-change-outb
 import { PrismaIdempotencyKeyRepository } from "../prisma-idempotency-key.repository.ts";
 import { PrismaInviteEmailOutboxRepository } from "../prisma-invite-email-outbox.repository.ts";
 import { PrismaInviteRepository } from "../prisma-invite.repository.ts";
+import { PrismaInviterRepository } from "../prisma-inviter.repository.ts";
 import { PrismaMemberProfileRepository } from "../prisma-member-profile.repository.ts";
 import { PrismaMembershipRepository } from "../prisma-membership.repository.ts";
 import { PrismaMyInviteRepository } from "../prisma-my-invite.repository.ts";
@@ -113,6 +114,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
       work({
         invites: new PrismaInviteRepository(tx),
         workspaces: new PrismaWorkspaceRepository(tx),
+        inviters: new PrismaInviterRepository(tx),
       }),
     );
   }

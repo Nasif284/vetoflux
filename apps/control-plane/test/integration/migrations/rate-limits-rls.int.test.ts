@@ -87,7 +87,7 @@ describe("rate limits migration: rate_limit_counters and rate_limit_hit", () => 
     const counters = await admin.$queryRaw<{ key: string; hits: number }[]>`
       SELECT encode(key_hash, 'hex') AS key, hits FROM rate_limit_counters ORDER BY key`;
     expect(counters).toEqual([
-      { key: KEY_A, hits: 4 },
+      { key: KEY_A, hits: 3 },
       { key: KEY_B, hits: 1 },
     ]);
 

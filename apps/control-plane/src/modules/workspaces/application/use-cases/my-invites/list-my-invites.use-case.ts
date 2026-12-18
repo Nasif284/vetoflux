@@ -13,8 +13,7 @@ function withCleanNames(invite: MyInvite): MyInvite {
   return {
     ...invite,
     workspaceName: PlainTextName.clean(invite.workspaceName),
-    inviterDisplayName:
-      invite.inviterDisplayName === null ? null : PlainTextName.clean(invite.inviterDisplayName),
+    inviterDisplayName: PlainTextName.cleanOrNull(invite.inviterDisplayName),
   };
 }
 

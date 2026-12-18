@@ -8,6 +8,9 @@ import { EmailAddress } from "../../../../../shared/domain/value-objects/email-a
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
+import { Membership } from "../../../domain/entities/membership.entity.ts";
+import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
+import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
@@ -80,6 +83,18 @@ function setup() {
       version: created.version,
     });
     store.workspaces.set(workspace.id.value, workspace);
+    // The inviter created the workspace and is its owner, so the invites name them.
+    const owner = Membership.restore({
+      id: MembershipId.create(uuidFor("0193a5e1", n)),
+      workspaceId: id,
+      userId: INVITER_ID,
+      role: Role.create("owner"),
+      invitedBy: null,
+      createdAt: T0,
+      updatedAt: T0,
+      version: 1,
+    });
+    store.memberships.set(owner.id.value, owner);
     return id;
   }
 

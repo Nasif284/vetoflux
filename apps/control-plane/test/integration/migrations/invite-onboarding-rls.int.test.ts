@@ -246,6 +246,8 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
       await insertWorkspace(admin, wNoName, "ws-no-name", "Creator Null Workspace");
       await insertWorkspace(admin, wLast, "ws-last", "Last Workspace");
 
+      // The inviter is named only while a member of the invite's workspace.
+      await insertMembership(admin, rowId(60), wOpen, ALICE, "owner");
       // Mixed-case email must still match the caller's lower-case account email.
       await insertInvite(admin, rowId(100), wOpen, "CAROL@Example.com", "viewer", hashOf(1));
       await insertInvite(admin, rowId(101), wInviterGone, "carol@example.com", "admin", hashOf(2), {

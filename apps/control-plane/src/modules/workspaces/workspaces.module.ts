@@ -367,7 +367,6 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       provide: PREVIEW_INVITE,
       useFactory: (
         transaction: WorkspacesTransaction,
-        users: UserDirectory,
         accounts: AccountDirectory,
         tokens: OpaqueTokenFactory,
         rateLimiter: RateLimiter,
@@ -375,21 +374,13 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       ): PreviewInvite =>
         new PreviewInviteUseCase({
           transaction,
-          users,
           accounts,
           tokens,
           rateLimiter,
           clock,
           settings: { previewPerIp: INVITE_PREVIEW_PER_IP },
         }),
-      inject: [
-        WORKSPACES_TRANSACTION,
-        USER_DIRECTORY,
-        ACCOUNT_DIRECTORY,
-        OPAQUE_TOKENS,
-        RATE_LIMITER,
-        CLOCK,
-      ],
+      inject: [WORKSPACES_TRANSACTION, ACCOUNT_DIRECTORY, OPAQUE_TOKENS, RATE_LIMITER, CLOCK],
     },
     {
       provide: SIGN_UP_WITH_INVITE,

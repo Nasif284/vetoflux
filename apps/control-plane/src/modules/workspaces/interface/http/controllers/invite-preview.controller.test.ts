@@ -10,7 +10,6 @@ import { FixedClock } from "../../../../../../test/fakes/shared/services/fixed-c
 import { InMemoryWorkspacesStore } from "../../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
 import { FakeAccountDirectory } from "../../../../../../test/fakes/workspaces/services/fake-account-directory.ts";
 import { FakeRateLimiter } from "../../../../../../test/fakes/workspaces/services/fake-rate-limiter.ts";
-import { InMemoryUserDirectory } from "../../../../../../test/fakes/workspaces/services/in-memory-user-directory.ts";
 import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
@@ -32,6 +31,9 @@ import { RateLimitScopes } from "../../../domain/enums/rate-limit-scope.enum.ts"
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
+import { Membership } from "../../../domain/entities/membership.entity.ts";
+import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
+import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
 import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
@@ -86,15 +88,10 @@ async function setup() {
   const store = new InMemoryWorkspacesStore();
   const clock = new FixedClock(NOW);
   const transaction = new InMemoryWorkspacesTransaction(store, clock);
-  const users = new InMemoryUserDirectory();
   const accounts = new FakeAccountDirectory();
   const tokens = new FakeOpaqueTokenFactory();
   const rateLimiter = new FakeRateLimiter();
-  users.add({
-    userId: UserId.create(INVITER_ID),
-    email: EmailAddress.create("inviter@example.com"),
-    displayName: "Ivy Inviter",
-  });
+  transaction.repositories.inviters.addName(UserId.create(INVITER_ID), "Ivy Inviter");
 
   const logger = createLogger({
     service: "control-plane",
@@ -110,7 +107,6 @@ async function setup() {
         provide: PREVIEW_INVITE,
         useValue: new PreviewInviteUseCase({
           transaction,
-          users,
           accounts,
           tokens,
           rateLimiter,
@@ -141,6 +137,17 @@ async function setup() {
     now: T0,
   });
   store.workspaces.set(workspace.id.value, workspace);
+  const inviterMembership = Membership.restore({
+    id: MembershipId.create("0193a5e0-7b1c-7d2e-8f3a-00000000aaaa"),
+    workspaceId: workspace.id,
+    userId: UserId.create(INVITER_ID),
+    role: Role.create("owner"),
+    invitedBy: null,
+    createdAt: T0,
+    updatedAt: T0,
+    version: 1,
+  });
+  store.memberships.set(inviterMembership.id.value, inviterMembership);
 
   let inviteCount = 0;
   function addInvite(

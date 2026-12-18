@@ -1,3 +1,4 @@
+import type { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type {
   MyInvite,
   MyInviteRepository,
@@ -58,7 +59,9 @@ export class InMemoryMyInviteRepository implements MyInviteRepository {
       found.push({
         inviteId: invite.id,
         workspaceName: workspace.name.value,
-        inviterDisplayName: this.#profiles.get(invite.createdBy.value)?.displayName ?? null,
+        inviterDisplayName: this.#inviterIsMember(invite)
+          ? (this.#profiles.get(invite.createdBy.value)?.displayName ?? null)
+          : null,
         role: invite.role,
         expiresAt: invite.expiresAt,
       });
@@ -96,5 +99,13 @@ export class InMemoryMyInviteRepository implements MyInviteRepository {
       throw new Error("No profile added for the caller");
     }
     return profile;
+  }
+
+  #inviterIsMember(invite: Invite): boolean {
+    return [...this.#store.memberships.values()].some(
+      (membership) =>
+        membership.workspaceId.equals(invite.workspaceId) &&
+        membership.userId.equals(invite.createdBy),
+    );
   }
 }
