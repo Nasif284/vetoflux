@@ -40,4 +40,10 @@ export const SharedErrors = {
       ErrorCodes.INTERNAL,
       "@CurrentWorkspace used on a route without an authorized workspace",
     ),
+
+  transactionScopeAlreadyOpen: () =>
+    new DomainError(ErrorCodes.INTERNAL, "A transaction scope is already open"),
+
+  noOpenTransactionScope: () =>
+    new DomainError(ErrorCodes.INTERNAL, "No open transaction scope to join"),
 };
