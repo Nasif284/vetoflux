@@ -44,28 +44,26 @@ export function SignInForm({
     <form
       noValidate
       onSubmit={(event) => {
-        void handleSubmit((values) => {
+        void handleSubmit(async (values) => {
           setFormError(null);
           const payload =
             lockedEmail !== undefined ? { ...values, email: lockedEmail } : values;
-          signInMutation.mutate(payload, {
-            onSuccess: () => {
-              onSignedIn();
-            },
-            onError: (error) => {
-              const mapped = mapSignInError(error);
-              applyFieldErrors(
-                mapped.fieldErrors,
-                ["email", "password"],
-                (field, message, shouldFocus) => {
-                  setError(field, { message }, { shouldFocus });
-                },
-              );
-              if (mapped.bannerError !== undefined) {
-                setFormError(mapped.bannerError);
-              }
-            },
-          });
+          try {
+            await signInMutation.mutateAsync(payload);
+            onSignedIn();
+          } catch (error) {
+            const mapped = mapSignInError(error);
+            applyFieldErrors(
+              mapped.fieldErrors,
+              ["email", "password"],
+              (field, message, shouldFocus) => {
+                setError(field, { message }, { shouldFocus });
+              },
+            );
+            if (mapped.bannerError !== undefined) {
+              setFormError(mapped.bannerError);
+            }
+          }
         })(event);
       }}
       className="flex flex-col gap-16"

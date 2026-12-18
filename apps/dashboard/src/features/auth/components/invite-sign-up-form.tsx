@@ -42,34 +42,32 @@ export function InviteSignUpForm({
   const passwordField = register("password");
   const confirmField = register("confirmPassword");
 
-  function submitValues(values: InviteSignUpFormValues): void {
+  async function submitValues(values: InviteSignUpFormValues): Promise<void> {
     setBannerError(null);
-    mutation.mutate(values, {
-      onSuccess: () => {
-        onSignedUp();
-      },
-      onError: (error) => {
-        const mapped = mapInviteSignUpError(error, values.password.length);
-        switch (mapped.kind) {
-          case "invalid":
-          case "expired":
-          case "conflict":
-            onProblem(mapped.kind);
-            return;
-          case "error":
-            applyFieldErrors(
-              mapped.fieldErrors,
-              ["displayName", "password"],
-              (field, message, shouldFocus) => {
-                setError(field, { message }, { shouldFocus });
-              },
-            );
-            if (mapped.bannerError !== undefined) {
-              setBannerError(mapped.bannerError);
-            }
-        }
-      },
-    });
+    try {
+      await mutation.mutateAsync(values);
+      onSignedUp();
+    } catch (error) {
+      const mapped = mapInviteSignUpError(error, values.password.length);
+      switch (mapped.kind) {
+        case "invalid":
+        case "expired":
+        case "conflict":
+          onProblem(mapped.kind);
+          return;
+        case "error":
+          applyFieldErrors(
+            mapped.fieldErrors,
+            ["displayName", "password"],
+            (field, message, shouldFocus) => {
+              setError(field, { message }, { shouldFocus });
+            },
+          );
+          if (mapped.bannerError !== undefined) {
+            setBannerError(mapped.bannerError);
+          }
+      }
+    }
   }
 
   return (

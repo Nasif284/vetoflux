@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
+import { AcceptInvitePage } from "../features/accept-invite/index.ts";
 import { CompleteSignUpPage, SignInPage, SignUpPage } from "../features/auth/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
@@ -81,6 +82,16 @@ export function AppRouter() {
           element={<CompleteSignUpPage signUpPath={ROUTES.signUp} loginPath={ROUTES.login} />}
         />
       </Route>
+      <Route
+        path={ROUTES.acceptInvite}
+        element={
+          <AcceptInvitePage
+            appPath={ROUTES.app}
+            loginPath={ROUTES.login}
+            buildMembersPath={workspaceMembersPath}
+          />
+        }
+      />
       <Route path="*" element={<NotFoundPage homePath={ROUTES.app} />} />
     </Routes>
   );

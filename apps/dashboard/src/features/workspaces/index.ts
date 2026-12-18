@@ -8,6 +8,7 @@ export { JoinWorkspacePage } from "./pages/join-workspace-page.tsx";
 export { workspacesQueryKeys } from "./hooks/query-keys.ts";
 export { CurrentWorkspaceContext, useCurrentWorkspace } from "./hooks/use-current-workspace.ts";
 export { useMe } from "./hooks/use-me.ts";
+export { useWorkspacesService } from "./hooks/use-workspaces-service.ts";
 export { useWorkspaceBySlug, type WorkspaceResolution } from "./hooks/use-workspace-by-slug.ts";
 export type {
   CurrentWorkspace,
