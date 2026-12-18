@@ -1,5 +1,6 @@
 export { canManageMembers, canRemove, rolesICanAssign } from "./constants/role-permissions.ts";
 export { INVITE_ROLE_VALUES, ROLE_LABELS, ROLE_VALUES, Roles } from "./constants/roles.ts";
+export { WorkspaceLayout } from "./components/workspace-layout.tsx";
 export { workspacesQueryKeys } from "./hooks/query-keys.ts";
 export { CurrentWorkspaceContext, useCurrentWorkspace } from "./hooks/use-current-workspace.ts";
 export { useMe } from "./hooks/use-me.ts";

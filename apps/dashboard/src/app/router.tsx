@@ -1,11 +1,13 @@
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 import { CompleteSignUpPage, SignInPage, SignUpPage } from "../features/auth/index.ts";
 import { HomePage } from "../features/home/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
+import { MembersPage } from "../features/members/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
+import { WorkspaceLayout } from "../features/workspaces/index.ts";
 import { RequireAuth } from "./require-auth.tsx";
 import { RequireGuest } from "./require-guest.tsx";
-import { ROUTES } from "./routes.ts";
+import { newWorkspaceFromPath, ROUTES, workspaceMembersPath } from "./routes.ts";
 
 export function AppRouter() {
   return (
@@ -16,6 +18,18 @@ export function AppRouter() {
       />
       <Route element={<RequireAuth />}>
         <Route path={ROUTES.app} element={<HomePage />} />
+        <Route
+          path={ROUTES.workspace}
+          element={
+            <WorkspaceLayout
+              buildMembersPath={workspaceMembersPath}
+              buildNewWorkspacePath={newWorkspaceFromPath}
+            />
+          }
+        >
+          <Route index element={<Navigate to="settings/members" replace />} />
+          <Route path="settings/members" element={<MembersPage />} />
+        </Route>
       </Route>
       <Route element={<RequireGuest />}>
         <Route path={ROUTES.login} element={<SignInPage signUpPath={ROUTES.signUp} />} />

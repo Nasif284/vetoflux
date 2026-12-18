@@ -52,16 +52,24 @@ describe("navigation and system pages", () => {
     const user = server.seedUser({
       email: "arjun@acmepay.in",
       display_name: "Arjun Menon",
-      workspaces: [{ id: "ws_1", slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+      workspaces: [
+        {
+          id: "ws_00000000-0000-4000-8000-000000000001",
+          slug: "acme-pay",
+          name: "Acme Pay",
+          role: "owner",
+        },
+      ],
     });
     server.seedSession(user);
 
-    const app = renderApp({ initialEntries: ["/app"] });
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
     expect(app.queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
 
-    await app.user.click(screen.getByRole("button", { name: /sign out/i }));
+    await app.user.click(screen.getByRole("button", { name: /arjun menon/i }));
+    await app.user.click(await screen.findByRole("menuitem", { name: /sign out/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
