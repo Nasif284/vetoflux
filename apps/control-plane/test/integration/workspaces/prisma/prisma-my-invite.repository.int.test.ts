@@ -43,10 +43,14 @@ function seedUser(
     VALUES (${id}::uuid, ${email}::citext, ${displayName}, 'stamp', now(), now())`;
 }
 
-function seedWorkspace(admin: PrismaClient, id: string, slug: string, name: string) {
-  return admin.$executeRaw`
+// The creator is the owner, so invites they send name them (only members are named).
+async function seedWorkspace(admin: PrismaClient, id: string, slug: string, name: string) {
+  await admin.$executeRaw`
     INSERT INTO workspaces (id, slug, name, status, created_by, updated_at)
     VALUES (${id}::uuid, ${slug}, ${name}, 'active', ${USER_A}::uuid, now())`;
+  await admin.$executeRaw`
+    INSERT INTO memberships (id, workspace_id, user_id, role, updated_at)
+    VALUES (gen_random_uuid(), ${id}::uuid, ${USER_A}::uuid, 'owner', now())`;
 }
 
 interface SeedInviteOptions {

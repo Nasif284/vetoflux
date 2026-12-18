@@ -49,8 +49,8 @@ const FASTIFY_PARSER_ERRORS: Readonly<Record<string, { code: ErrorCode; message:
 export function toErrorResponse(error: unknown, requestId: string): ErrorResponse {
   const known = toKnownError(error);
   const status = known === undefined ? null : ERROR_CODES[known.code].httpStatus;
-  // Security: a code with no HTTP status is a bug here, so it becomes a 500, never a guess.
-  if (known === undefined || status === null) {
+  // Security: no HTTP status, or VF_INTERNAL (a check caught a bug), means a generic 500.
+  if (known === undefined || status === null || known.code === ErrorCodes.INTERNAL) {
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       body: internalErrorBody(requestId),

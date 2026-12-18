@@ -142,6 +142,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
       if (redeemed[0]?.found !== true) {
         throw WorkspacesErrors.inviteSignUpNotRedeemed();
       }
+      this.#scope.confirm();
       return result;
     });
   }

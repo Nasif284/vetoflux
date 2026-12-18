@@ -82,6 +82,28 @@ describe("PrismaTransactionScope", () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it("confirm marks only the open scope; a new scope starts unconfirmed; confirm needs a scope", async () => {
+    const prisma = connect(appUrl);
+    const scope = new PrismaTransactionScope(prisma);
+
+    const seen = await scope.run({ userId: USER_A }, async () => {
+      const before = scope.isConfirmed();
+      await scope.join(() => {
+        scope.confirm();
+        return Promise.resolve();
+      });
+      return { before, after: scope.isConfirmed() };
+    });
+    const next = await scope.run({ userId: USER_A }, () => Promise.resolve(scope.isConfirmed()));
+
+    expect(seen).toEqual({ before: false, after: true });
+    expect(next).toBe(false);
+    expect(scope.isConfirmed()).toBe(false);
+    expect(() => {
+      scope.confirm();
+    }).toThrow(expect.objectContaining({ code: ErrorCodes.INTERNAL }) as Error);
+  });
+
   it("run refuses to open a second scope inside the first", async () => {
     const prisma = connect(appUrl);
     const scope = new PrismaTransactionScope(prisma);

@@ -429,6 +429,8 @@ describe("PrismaIdentityTransaction", () => {
           const outer = await scope.join(
             (tx) => tx.$queryRaw<{ txid: bigint }[]>`SELECT txid_current() AS txid`,
           );
+          // Stands in for workspaces, which confirms the scope once the invite is redeemed.
+          scope.confirm();
           return { joined, outerTxid: outer[0]?.txid };
         },
       );
@@ -453,6 +455,22 @@ describe("PrismaIdentityTransaction", () => {
       );
 
       expect(error).toBe(failure);
+      expect(await countRows(admin, "users")).toBe(0);
+    });
+
+    it("asNewInvitedUser commits no account unless the joined work confirmed the scope", async () => {
+      const scope = new PrismaTransactionScope(app);
+      const user = newUser(USER_A, EMAIL_A);
+
+      const error = await rejectionOf(
+        transactionOn(app, scope).asNewInvitedUser(user.id, async (repositories) => {
+          await repositories.users.add(user);
+          await scope.join((tx) => tx.$queryRaw`SELECT 1`);
+          return "joined without redeeming";
+        }),
+      );
+
+      expect(error).toMatchObject({ code: ErrorCodes.INTERNAL });
       expect(await countRows(admin, "users")).toBe(0);
     });
 

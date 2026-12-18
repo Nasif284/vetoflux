@@ -1,3 +1,4 @@
+import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
 import {
   setSignupTokenHash,
@@ -90,9 +91,17 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
     userId: UserId,
     work: (repositories: InvitedUserRepositories) => Promise<T>,
   ): Promise<T> {
-    return this.#scope.run({ userId: userId.value }, (tx) =>
-      work({ ...this.#userRepositories(tx), lookups: new PrismaIdentityLookupRepository(tx) }),
-    );
+    return this.#scope.run({ userId: userId.value }, async (tx) => {
+      const result = await work({
+        ...this.#userRepositories(tx),
+        lookups: new PrismaIdentityLookupRepository(tx),
+      });
+      // Security: a verified account commits only if workspaces confirmed it redeemed the invite.
+      if (!this.#scope.isConfirmed()) {
+        throw IdentityErrors.invitedUserScopeMismatch();
+      }
+      return result;
+    });
   }
 
   #userRepositories(tx: TransactionClient): IdentityRepositories {

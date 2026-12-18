@@ -90,4 +90,7 @@ export const IdentityErrors = {
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Provider user ID is not valid.", {
       details: [{ field: "providerUserId", rule: ErrorRules.PRINTABLE_ASCII_1_255 }],
     }),
+
+  invitedUserScopeMismatch: () =>
+    new DomainError(ErrorCodes.INTERNAL, "The invited account was not joined to a workspace."),
 };

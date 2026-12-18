@@ -66,6 +66,17 @@ describe("toErrorResponse: unexpected errors", () => {
     expect(result.body).toEqual(INTERNAL_BODY);
   });
 
+  it("a VF_INTERNAL DomainError is a caught bug: a generic 500 that keeps its message server-side", () => {
+    const result = toErrorResponse(
+      new DomainError("VF_INTERNAL", "Invite sign-up ended without redeeming the invite."),
+      REQUEST_ID,
+    );
+
+    expect(result.status).toBe(500);
+    expect(result.unexpected).toBe(true);
+    expect(result.body).toEqual(INTERNAL_BODY);
+  });
+
   it("a VetofluxError whose code has no HTTP status becomes a generic 500", () => {
     const result = toErrorResponse(
       new VetofluxError("VF_TOOL_HELD", "Held", { requestId: "other-id" }),
