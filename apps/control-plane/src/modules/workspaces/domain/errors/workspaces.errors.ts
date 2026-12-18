@@ -81,6 +81,9 @@ export const WorkspacesErrors = {
   tooManyInviteAttempts: () =>
     new DomainError(ErrorCodes.RATE_LIMITED, "Too many attempts. Try again later."),
 
+  rateLimiterUnavailable: (cause: unknown) =>
+    new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "Try again in a moment.", { cause }),
+
   inviteSignUpOutsideTransaction: () =>
     new DomainError(ErrorCodes.INTERNAL, "Invite sign-up ran outside its account transaction."),
 
