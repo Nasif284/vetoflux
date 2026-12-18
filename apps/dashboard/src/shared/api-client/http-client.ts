@@ -47,16 +47,19 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
           ? AbortSignal.any([options.signal, timeoutSignal])
           : timeoutSignal;
 
-      const headers =
-        options.idempotencyKey !== undefined
+      const headers: Record<string, string | null> = {
+        ...(options.idempotencyKey !== undefined
           ? { "Idempotency-Key": options.idempotencyKey }
-          : undefined;
+          : {}),
+        // Prevent Axios from sending application/x-www-form-urlencoded on bodyless requests.
+        ...(options.body === undefined ? { "Content-Type": null } : {}),
+      };
 
       const response = await instance.request<unknown>({
         url: path,
         method: options.method ?? "GET",
         data: options.body,
-        ...(headers !== undefined ? { headers } : {}),
+        headers,
         signal,
       });
 

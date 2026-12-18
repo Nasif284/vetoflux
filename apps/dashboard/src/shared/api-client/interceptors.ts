@@ -40,7 +40,7 @@ export function attachInterceptors(instance: AxiosInstance, options: Interceptor
       // Only set Content-Type when sending a body; refresh and logout must send neither.
       config.headers.set("Content-Type", "application/json");
     } else {
-      config.headers.delete("Content-Type");
+      config.headers.set("Content-Type", null);
     }
 
     return config;
