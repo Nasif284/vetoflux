@@ -5,6 +5,10 @@ export {
 } from "./application/ports/use-cases/authenticate-access-token.use-case.port.ts";
 export type { AuthenticatedUser } from "./application/ports/use-cases/authenticate-access-token.use-case.port.ts";
 export {
+  CHECK_ACCOUNT_EXISTS,
+  type CheckAccountExists,
+} from "./application/ports/use-cases/check-account-exists.use-case.port.ts";
+export {
   COMPLETE_GOOGLE_SIGN_IN,
   type CompleteGoogleSignIn,
 } from "./application/ports/use-cases/complete-google-sign-in.use-case.port.ts";
@@ -25,6 +29,14 @@ export {
   REFRESH_SESSION,
   type RefreshSession,
 } from "./application/ports/use-cases/refresh-session.use-case.port.ts";
+export {
+  REGISTER_INVITED_USER,
+  type RegisterInvitedUser,
+} from "./application/ports/use-cases/register-invited-user.use-case.port.ts";
+export type {
+  RegisterInvitedUserInput,
+  RegisterInvitedUserResult,
+} from "./application/ports/use-cases/register-invited-user.use-case.port.ts";
 export {
   SIGN_IN_WITH_PASSWORD,
   type SignInWithPassword,

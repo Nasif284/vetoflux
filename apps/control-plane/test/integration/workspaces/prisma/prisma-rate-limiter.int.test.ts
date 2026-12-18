@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { sha256 } from "@vetoflux/crypto";
+import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
+import { PrismaRateLimiter } from "../../../../src/modules/workspaces/infrastructure/services/prisma/prisma-rate-limiter.ts";
+import { RateLimitScopes } from "../../../../src/modules/workspaces/domain/enums/rate-limit-scope.enum.ts";
+import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
+
+const SCOPE = RateLimitScopes.INVITE_PREVIEW_BY_IP;
+const OTHER_SCOPE = RateLimitScopes.INVITE_SIGN_UP_BY_IP;
+const IP = "203.0.113.7";
+const OTHER_IP = "203.0.113.8";
+const WINDOW_SECONDS = 600;
+
+function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
+  const url = urls[name];
+  if (url === undefined) {
+    throw new Error(`test setup: no URL for login ${name}`);
+  }
+  return url;
+}
+
+function hex(bytes: Uint8Array): string {
+  return Buffer.from(bytes).toString("hex");
+}
+
+interface StoredCounter {
+  keyHex: string;
+  hits: number;
+  rowText: string;
+}
+
+function readCounters(admin: PrismaClient): Promise<StoredCounter[]> {
+  return admin.$queryRaw<StoredCounter[]>`
+    SELECT encode(key_hash, 'hex') AS "keyHex", hits AS "hits", t::text AS "rowText"
+    FROM rate_limit_counters t ORDER BY key_hash`;
+}
+
+describe("PrismaRateLimiter", () => {
+  const { adminUrl, urls } = inject("postgres");
+  const clients: PrismaClient[] = [];
+  let admin: PrismaClient;
+  let app: PrismaClient;
+  let limiter: PrismaRateLimiter;
+
+  function connect(url: string, maxConnections?: number): PrismaClient {
+    const client = createPrismaClient(url, { maxConnections });
+    clients.push(client);
+    return client;
+  }
+
+  beforeAll(() => {
+    admin = connect(adminUrl);
+    app = connect(requireUrl(urls, "s4_app"), 4);
+    limiter = new PrismaRateLimiter(app);
+  });
+
+  afterAll(async () => {
+    await Promise.all(clients.map((client) => client.$disconnect()));
+  });
+
+  beforeEach(async () => {
+    await admin.$executeRaw`TRUNCATE rate_limit_counters`;
+  });
+
+  it("PrismaRateLimiter stores only key hashes; a request that fails afterwards still counts", async () => {
+    const hit = { scope: SCOPE, subject: IP, limit: 5, windowSeconds: WINDOW_SECONDS };
+
+    await expect(limiter.hit(hit)).resolves.toEqual({ allowed: true });
+
+    const stored = await readCounters(admin);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.keyHex).toBe(hex(sha256(`${SCOPE}|${IP}`)));
+    expect(stored[0]?.rowText).not.toContain(IP);
+    expect(stored[0]?.rowText).not.toContain(SCOPE);
+
+    // The request fails after the hit: its own transaction rolls back, the count stays.
+    const failure = new Error("request failed after the rate limit hit");
+    await expect(
+      app.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1`;
+        await limiter.hit(hit);
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
+
+    const after = await readCounters(admin);
+    expect(after).toHaveLength(1);
+    expect(after[0]?.hits).toBe(2);
+  });
+
+  it("allows up to the limit and refuses after; scopes and subjects are counted apart", async () => {
+    const hit = { scope: SCOPE, subject: IP, limit: 2, windowSeconds: WINDOW_SECONDS };
+
+    expect(await limiter.hit(hit)).toEqual({ allowed: true });
+    expect(await limiter.hit(hit)).toEqual({ allowed: true });
+    expect(await limiter.hit(hit)).toEqual({ allowed: false });
+    expect(await limiter.hit(hit)).toEqual({ allowed: false });
+
+    expect(await limiter.hit({ ...hit, subject: OTHER_IP })).toEqual({ allowed: true });
+    expect(await limiter.hit({ ...hit, scope: OTHER_SCOPE })).toEqual({ allowed: true });
+    expect(await readCounters(admin)).toHaveLength(3);
+  });
+
+  it("a database error is VF_DEPENDENCY_UNAVAILABLE, never allowed", async () => {
+    // A limit below 1 makes rate_limit_hit raise instead of allowing.
+    const raising = limiter.hit({
+      scope: SCOPE,
+      subject: IP,
+      limit: 0,
+      windowSeconds: WINDOW_SECONDS,
+    });
+    await expect(raising).rejects.toMatchObject({ code: "VF_DEPENDENCY_UNAVAILABLE" });
+
+    // Prisma reconnects after $disconnect, so only a refused port (1) is really down.
+    const unreachableUrl = new URL(requireUrl(urls, "s4_app"));
+    unreachableUrl.port = "1";
+    const unreachable = connect(unreachableUrl.toString(), 1);
+    const disconnected = new PrismaRateLimiter(unreachable).hit({
+      scope: SCOPE,
+      subject: IP,
+      limit: 5,
+      windowSeconds: WINDOW_SECONDS,
+    });
+    await expect(disconnected).rejects.toMatchObject({ code: "VF_DEPENDENCY_UNAVAILABLE" });
+  });
+});

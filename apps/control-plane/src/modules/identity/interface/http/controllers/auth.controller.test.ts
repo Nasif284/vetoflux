@@ -32,7 +32,12 @@ import { LockoutPolicy } from "../../../domain/services/lockout-policy.ts";
 import { DisplayName } from "../../../domain/value-objects/display-name.value-object.ts";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from "../cookies/refresh-token.cookie.ts";
+import {
+  REFRESH_COOKIE_MAX_AGE_SECONDS,
+  REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_PATH,
+} from "../../../../../shared/interface/http/cookies/refresh-token.cookie.ts";
+import { REFRESH_TOKEN_LIFETIME_DAYS } from "../../../domain/entities/refresh-token.entity.ts";
 import { AUTH_HTTP_OPTIONS, AuthController } from "./auth.controller.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -924,5 +929,12 @@ describe("AuthController metadata", () => {
     expect(token).toBeDefined();
     const refresh = await post("/auth/refresh", { cookie: token });
     expect(refresh.statusCode).toBe(200);
+  });
+});
+
+describe("refresh cookie lifetime", () => {
+  // Shared code cannot import the identity domain, so this pins the two lifetimes together.
+  it("the refresh cookie lives exactly as long as the refresh token", () => {
+    expect(REFRESH_COOKIE_MAX_AGE_SECONDS).toBe(REFRESH_TOKEN_LIFETIME_DAYS * 24 * 60 * 60);
   });
 });

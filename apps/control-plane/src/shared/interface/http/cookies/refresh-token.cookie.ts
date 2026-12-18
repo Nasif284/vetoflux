@@ -1,10 +1,9 @@
-import { REFRESH_TOKEN_LIFETIME_DAYS } from "../../../domain/entities/refresh-token.entity.ts";
-
 export const REFRESH_COOKIE_NAME = "__Secure-vf_rt";
 
 export const REFRESH_COOKIE_PATH = "/api/v1/auth";
 
-const MAX_AGE_SECONDS = REFRESH_TOKEN_LIFETIME_DAYS * 24 * 60 * 60;
+// Repeated from identity (shared cannot import it); an identity test pins it to the token's.
+export const REFRESH_COOKIE_MAX_AGE_SECONDS = 14 * 24 * 60 * 60;
 
 const ATTRIBUTES = {
   path: REFRESH_COOKIE_PATH,
@@ -31,7 +30,10 @@ export interface CookieRequest {
 }
 
 export function setRefreshCookie(reply: CookieReply, refreshToken: string): void {
-  reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, { ...ATTRIBUTES, maxAge: MAX_AGE_SECONDS });
+  reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, {
+    ...ATTRIBUTES,
+    maxAge: REFRESH_COOKIE_MAX_AGE_SECONDS,
+  });
 }
 
 export function readRefreshCookie(request: CookieRequest): string | null {

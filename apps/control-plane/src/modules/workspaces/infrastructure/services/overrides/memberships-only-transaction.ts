@@ -15,7 +15,13 @@ export class MembershipsOnlyTransaction implements WorkspacesTransaction {
   }
 
   asUser<T>(_userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T> {
-    return work({ memberships: this.#memberships });
+    return work({
+      memberships: this.#memberships,
+      myInvites: {
+        list: () => Promise.reject(unsupported()),
+        tokenHashFor: () => Promise.reject(unsupported()),
+      },
+    });
   }
 
   asWorkspace: WorkspacesTransaction["asWorkspace"] = () => Promise.reject(unsupported());
@@ -23,6 +29,12 @@ export class MembershipsOnlyTransaction implements WorkspacesTransaction {
   asNewWorkspace: WorkspacesTransaction["asNewWorkspace"] = () => Promise.reject(unsupported());
 
   asInviteToken: WorkspacesTransaction["asInviteToken"] = () => Promise.reject(unsupported());
+
+  asInviteTokenHolder: WorkspacesTransaction["asInviteTokenHolder"] = () =>
+    Promise.reject(unsupported());
+
+  withinInviteSignUp: WorkspacesTransaction["withinInviteSignUp"] = () =>
+    Promise.reject(unsupported());
 }
 
 function unsupported(): DomainError {

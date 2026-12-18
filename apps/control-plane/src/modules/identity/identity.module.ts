@@ -5,7 +5,11 @@ import {
   keyBytes,
   type ControlPlaneConfig,
 } from "../../shared/infrastructure/config/control-plane-config.ts";
-import { PRISMA_CLIENT } from "../../shared/infrastructure/prisma/prisma.module.ts";
+import {
+  PRISMA_CLIENT,
+  TRANSACTION_SCOPE,
+} from "../../shared/infrastructure/prisma/prisma.module.ts";
+import type { PrismaTransactionScope } from "../../shared/infrastructure/prisma/transaction-scope.ts";
 import type { IdentityLookupRepository } from "./application/ports/repositories/identity-lookup.repository.port.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
 import type { GoogleIdentity } from "./application/ports/services/google-identity.port.ts";
@@ -16,6 +20,16 @@ import type { OpaqueTokenFactory } from "./application/ports/services/opaque-tok
 import type { PasswordHasher } from "./application/ports/services/password-hasher.port.ts";
 import type { PkceGenerator } from "./application/ports/services/pkce-generator.port.ts";
 import type { SecretComparer } from "./application/ports/services/secret-comparer.port.ts";
+import { CheckAccountExistsUseCase } from "./application/use-cases/check-account-exists.use-case.ts";
+import {
+  CHECK_ACCOUNT_EXISTS,
+  type CheckAccountExists,
+} from "./application/ports/use-cases/check-account-exists.use-case.port.ts";
+import { RegisterInvitedUserUseCase } from "./application/use-cases/register-invited-user.use-case.ts";
+import {
+  REGISTER_INVITED_USER,
+  type RegisterInvitedUser,
+} from "./application/ports/use-cases/register-invited-user.use-case.port.ts";
 import { AuthenticateAccessTokenUseCase } from "./application/use-cases/authenticate-access-token.use-case.ts";
 import {
   AUTHENTICATE_ACCESS_TOKEN,
@@ -168,12 +182,17 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         prisma: PrismaClient,
         config: ControlPlaneConfig,
         ids: IdGenerator,
+        scope: PrismaTransactionScope,
       ): IdentityTransaction =>
-        new PrismaIdentityTransaction(prisma, {
-          emailPayloadKey: keyBytes(config, "EMAIL_PAYLOAD_KEY"),
-          newId: () => ids.newId(),
-        }),
-      inject: [PRISMA_CLIENT, CONFIG, ID_GENERATOR],
+        new PrismaIdentityTransaction(
+          prisma,
+          {
+            emailPayloadKey: keyBytes(config, "EMAIL_PAYLOAD_KEY"),
+            newId: () => ids.newId(),
+          },
+          scope,
+        ),
+      inject: [PRISMA_CLIENT, CONFIG, ID_GENERATOR, TRANSACTION_SCOPE],
     },
     {
       provide: AUTH_HTTP_OPTIONS,
@@ -237,6 +256,39 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         IDENTITY_TRANSACTION,
         PASSWORD_HASHER,
         OPAQUE_TOKENS,
+        ID_GENERATOR,
+        CLOCK,
+        ISSUE_SESSION,
+      ],
+    },
+    {
+      provide: CHECK_ACCOUNT_EXISTS,
+      useFactory: (lookup: IdentityLookupRepository): CheckAccountExists =>
+        new CheckAccountExistsUseCase({ lookup }),
+      inject: [IDENTITY_LOOKUP],
+    },
+    {
+      provide: REGISTER_INVITED_USER,
+      useFactory: (
+        transaction: IdentityTransaction,
+        lookup: IdentityLookupRepository,
+        passwords: PasswordHasher,
+        ids: IdGenerator,
+        clock: Clock,
+        issueSession: IssueSession,
+      ): RegisterInvitedUser =>
+        new RegisterInvitedUserUseCase({
+          transaction,
+          lookup,
+          passwords,
+          ids,
+          clock,
+          issueSession,
+        }),
+      inject: [
+        IDENTITY_TRANSACTION,
+        IDENTITY_LOOKUP,
+        PASSWORD_HASHER,
         ID_GENERATOR,
         CLOCK,
         ISSUE_SESSION,
@@ -354,7 +406,13 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
       inject: [AUTHENTICATE_ACCESS_TOKEN],
     },
   ],
-  exports: [AUTHENTICATE_ACCESS_TOKEN, GET_USER_PROFILE, IdentityRequestAuthenticator],
+  exports: [
+    AUTHENTICATE_ACCESS_TOKEN,
+    GET_USER_PROFILE,
+    CHECK_ACCOUNT_EXISTS,
+    REGISTER_INVITED_USER,
+    IdentityRequestAuthenticator,
+  ],
 })
 export class IdentityModule {
   static withOverrides(overrides: IdentityOverrides): DynamicModule {

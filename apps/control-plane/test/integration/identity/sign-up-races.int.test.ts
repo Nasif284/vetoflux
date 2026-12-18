@@ -14,6 +14,7 @@ import { RandomOpaqueTokenFactory } from "../../../src/shared/infrastructure/cry
 import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrastructure/repositories/prisma/prisma-identity-transaction.ts";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
+import { PrismaTransactionScope } from "../../../src/shared/infrastructure/prisma/transaction-scope.ts";
 
 const NOW = new Date();
 const MS_PER_MINUTE = 60_000;
@@ -92,10 +93,14 @@ describe("sign-up races with Postgres", () => {
   function buildStart(client: PrismaClient = app): StartSignUp {
     const ids = new SequentialIdGenerator();
     return new StartSignUpUseCase({
-      transaction: new PrismaIdentityTransaction(client, {
-        emailPayloadKey: PAYLOAD_KEY,
-        newId: () => ids.newId(),
-      }),
+      transaction: new PrismaIdentityTransaction(
+        client,
+        {
+          emailPayloadKey: PAYLOAD_KEY,
+          newId: () => ids.newId(),
+        },
+        new PrismaTransactionScope(client),
+      ),
       tokens: new FakeOpaqueTokenFactory(),
       ids,
       clock: new FixedClock(NOW),
@@ -111,10 +116,14 @@ describe("sign-up races with Postgres", () => {
     const ids = new SequentialIdGenerator();
     const clock = new FixedClock(NOW);
     return new CompleteSignUpUseCase({
-      transaction: new PrismaIdentityTransaction(app, {
-        emailPayloadKey: PAYLOAD_KEY,
-        newId: () => ids.newId(),
-      }),
+      transaction: new PrismaIdentityTransaction(
+        app,
+        {
+          emailPayloadKey: PAYLOAD_KEY,
+          newId: () => ids.newId(),
+        },
+        new PrismaTransactionScope(app),
+      ),
       passwords: new FakePasswordHasher(),
       tokens,
       ids,

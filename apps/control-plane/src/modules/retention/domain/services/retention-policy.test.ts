@@ -26,6 +26,12 @@ describe("RetentionPolicy", () => {
     expect(new RetentionPolicy().cutoffs(NOW).idempotencyKeysExpiredBefore).toEqual(NOW);
   });
 
+  it("cuts rate-limit windows off 1 day before now", () => {
+    expect(new RetentionPolicy().cutoffs(NOW).rateLimitWindowsStartedBefore).toEqual(
+      new Date("2026-12-09T12:00:00.000Z"),
+    );
+  });
+
   it("does not change the date it is given", () => {
     const now = new Date(NOW.getTime());
 

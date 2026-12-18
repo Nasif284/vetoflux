@@ -27,12 +27,17 @@ interface IdempotencyKeyRow {
   expiresAt: Date;
 }
 
+interface RateLimitWindowRow {
+  windowStart: Date;
+}
+
 export class InMemoryRetentionRepository implements RetentionRepository {
   readonly calls: RetentionCall[] = [];
   #signupRequests: SignupRequestRow[] = [];
   #invites: InviteRow[] = [];
   #emails: EmailRow[] = [];
   #idempotencyKeys: IdempotencyKeyRow[] = [];
+  #rateLimitWindows: RateLimitWindowRow[] = [];
   readonly #failures = new Map<Method, Error>();
 
   addSignupRequest(row: SignupRequestRow): void {
@@ -51,6 +56,10 @@ export class InMemoryRetentionRepository implements RetentionRepository {
     this.#idempotencyKeys.push(row);
   }
 
+  addRateLimitWindow(row: RateLimitWindowRow): void {
+    this.#rateLimitWindows.push(row);
+  }
+
   failWith(method: Method, error: Error): void {
     this.#failures.set(method, error);
   }
@@ -60,12 +69,14 @@ export class InMemoryRetentionRepository implements RetentionRepository {
     invites: number;
     emails: number;
     idempotencyKeys: number;
+    rateLimitCounters: number;
   } {
     return {
       signupRequests: this.#signupRequests.length,
       invites: this.#invites.length,
       emails: this.#emails.length,
       idempotencyKeys: this.#idempotencyKeys.length,
+      rateLimitCounters: this.#rateLimitWindows.length,
     };
   }
 
@@ -112,6 +123,14 @@ export class InMemoryRetentionRepository implements RetentionRepository {
     return this.#delete("deleteIdempotencyKeysExpiredBefore", cutoff, limit, () => {
       const [gone, kept] = take(this.#idempotencyKeys, limit, (r) => r.expiresAt < cutoff);
       this.#idempotencyKeys = kept;
+      return gone;
+    });
+  }
+
+  deleteRateLimitWindowsStartedBefore(cutoff: Date, limit: number): Promise<number> {
+    return this.#delete("deleteRateLimitWindowsStartedBefore", cutoff, limit, () => {
+      const [gone, kept] = take(this.#rateLimitWindows, limit, (r) => r.windowStart < cutoff);
+      this.#rateLimitWindows = kept;
       return gone;
     });
   }

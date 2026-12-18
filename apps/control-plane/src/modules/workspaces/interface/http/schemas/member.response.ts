@@ -1,5 +1,10 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
+export interface MemberInviterResponse {
+  userId: string;
+  displayName: string | null;
+}
+
 export interface MemberResponse {
   id: string;
   userId: string;
@@ -8,6 +13,20 @@ export interface MemberResponse {
   role: string;
   version: number;
   joinedAt: string;
+  invitedBy: MemberInviterResponse | null;
+}
+
+@ApiSchema({ name: "MemberInviterResponse" })
+export class MemberInviterResponseDoc implements MemberInviterResponse {
+  @ApiProperty({ type: String, pattern: "^usr_[0-9a-f]{32}$" })
+  userId!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Null once the inviter is no longer a member of this workspace.",
+  })
+  displayName!: string | null;
 }
 
 @ApiSchema({ name: "MemberResponse" })
@@ -32,4 +51,11 @@ export class MemberResponseDoc implements MemberResponse {
 
   @ApiProperty({ type: String, format: "date-time" })
   joinedAt!: string;
+
+  @ApiProperty({
+    type: MemberInviterResponseDoc,
+    nullable: true,
+    description: "Null for the member who created the workspace.",
+  })
+  invitedBy!: MemberInviterResponseDoc | null;
 }

@@ -6,4 +6,6 @@ export interface RetentionRepository {
   deleteEmailsFinishedBefore(cutoff: Date, limit: number): Promise<number>;
 
   deleteIdempotencyKeysExpiredBefore(cutoff: Date, limit: number): Promise<number>;
+
+  deleteRateLimitWindowsStartedBefore(cutoff: Date, limit: number): Promise<number>;
 }

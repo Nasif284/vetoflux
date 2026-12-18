@@ -1,4 +1,4 @@
-import { DomainError } from "@vetoflux/errors";
+import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
@@ -283,6 +283,87 @@ describe("Invite", () => {
 
       expect(invite.isAccepted()).toBe(true);
       expect(invite.acceptedBy?.equals(ADA)).toBe(true);
+    });
+  });
+
+  describe("assertUsableAt", () => {
+    it("refuses an accepted invite with VF_TOKEN_INVALID", () => {
+      const invite = openInvite();
+      invite.accept(acceptInput());
+      expectDomainError(() => {
+        invite.assertUsableAt(new Date(T0.getTime() + DAY_MS));
+      }, ErrorCodes.TOKEN_INVALID);
+    });
+
+    it("refuses an accepted invite that is not yet expired with VF_TOKEN_INVALID", () => {
+      const invite = openInvite();
+      invite.accept(acceptInput());
+      expectDomainError(() => {
+        invite.assertUsableAt(new Date(EXPIRES_AT.getTime() - 1));
+      }, ErrorCodes.TOKEN_INVALID);
+    });
+
+    it("reports an accepted and expired invite as VF_TOKEN_INVALID", () => {
+      const invite = openInvite();
+      invite.accept(acceptInput());
+      expectDomainError(() => {
+        invite.assertUsableAt(new Date(EXPIRES_AT.getTime() + DAY_MS));
+      }, ErrorCodes.TOKEN_INVALID);
+    });
+
+    it("refuses an expired invite with VF_INVITE_EXPIRED at exactly the expiry time", () => {
+      const invite = openInvite();
+      expectDomainError(() => {
+        invite.assertUsableAt(EXPIRES_AT);
+      }, ErrorCodes.INVITE_EXPIRED);
+    });
+
+    it("refuses an expired invite with VF_INVITE_EXPIRED after the expiry time", () => {
+      const invite = openInvite();
+      expectDomainError(() => {
+        invite.assertUsableAt(new Date(EXPIRES_AT.getTime() + DAY_MS));
+      }, ErrorCodes.INVITE_EXPIRED);
+    });
+
+    it("passes one millisecond before the expiry time", () => {
+      const invite = openInvite();
+      expect(() => {
+        invite.assertUsableAt(new Date(EXPIRES_AT.getTime() - 1));
+      }).not.toThrow();
+    });
+
+    it("changes nothing after a passing call, so a later accept still works", () => {
+      const invite = openInvite();
+      invite.assertUsableAt(new Date(T0.getTime() + DAY_MS));
+      expect(invite.isAccepted()).toBe(false);
+      expect(invite.acceptedAt).toBeNull();
+      expect(invite.acceptedBy).toBeNull();
+
+      invite.accept(acceptInput());
+
+      expect(invite.isAccepted()).toBe(true);
+      expect(invite.acceptedBy?.equals(ADA)).toBe(true);
+    });
+
+    it("changes nothing after a failing call, so a later accept still works", () => {
+      const invite = openInvite();
+      expectDomainError(() => {
+        invite.assertUsableAt(EXPIRES_AT);
+      }, ErrorCodes.INVITE_EXPIRED);
+      expect(invite.isAccepted()).toBe(false);
+      expect(invite.acceptedAt).toBeNull();
+      expect(invite.acceptedBy).toBeNull();
+
+      invite.accept(acceptInput());
+
+      expect(invite.isAccepted()).toBe(true);
+    });
+
+    it("does not check the email, so an open invite passes whoever calls", () => {
+      const invite = openInvite();
+      expect(() => {
+        invite.assertUsableAt(new Date(T0.getTime() + DAY_MS));
+      }).not.toThrow();
     });
   });
 

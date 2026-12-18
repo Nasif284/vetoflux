@@ -3,8 +3,11 @@ import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { CONFIG } from "../config/config.module.ts";
 import type { ControlPlaneConfig } from "../config/control-plane-config.ts";
 import { createPrismaClient } from "./prisma-client.ts";
+import { PrismaTransactionScope } from "./transaction-scope.ts";
 
 export const PRISMA_CLIENT = Symbol("PrismaClient");
+
+export const TRANSACTION_SCOPE = Symbol("TransactionScope");
 
 @Global()
 @Module({
@@ -15,8 +18,14 @@ export const PRISMA_CLIENT = Symbol("PrismaClient");
       useFactory: (config: ControlPlaneConfig): PrismaClient =>
         createPrismaClient(config.DATABASE_URL.reveal()),
     },
+    {
+      provide: TRANSACTION_SCOPE,
+      inject: [PRISMA_CLIENT],
+      useFactory: (prisma: PrismaClient): PrismaTransactionScope =>
+        new PrismaTransactionScope(prisma),
+    },
   ],
-  exports: [PRISMA_CLIENT],
+  exports: [PRISMA_CLIENT, TRANSACTION_SCOPE],
 })
 export class PrismaModule implements OnApplicationShutdown {
   readonly #prisma: PrismaClient;

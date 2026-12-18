@@ -144,6 +144,22 @@ describe("PrismaMemberProfileRepository", () => {
       expect(viewer?.joinedAt.getTime()).toBe(JOINED_AT.getTime());
     });
 
+    it("maps invitedBy: null for the creator, a name for a current member, and a null name for a former member", async () => {
+      await admin.$executeRaw`
+        UPDATE memberships SET invited_by = ${USER_A}::uuid WHERE id = ${MEMBERSHIP_A_VIEWER}::uuid`;
+      await admin.$executeRaw`
+        UPDATE memberships SET invited_by = ${USER_D}::uuid WHERE id = ${MEMBERSHIP_A_ADMIN}::uuid`;
+
+      const { items } = await listOf(memberOfA, WORKSPACE_A, 1, 50);
+
+      const byUser = (userId: string) => items.find((m) => m.userId.value === userId);
+      expect(byUser(USER_A)?.invitedBy).toBeNull();
+      expect(byUser(USER_C)?.invitedBy?.userId.value).toBe(USER_A);
+      expect(byUser(USER_C)?.invitedBy?.displayName).toBe("Alice Owner");
+      expect(byUser(USER_B)?.invitedBy?.userId.value).toBe(USER_D);
+      expect(byUser(USER_B)?.invitedBy?.displayName).toBeNull();
+    });
+
     it("respects page and limit, and counts every member on each page", async () => {
       const firstPage = await listOf(memberOfA, WORKSPACE_A, 1, 2);
       const secondPage = await listOf(memberOfA, WORKSPACE_A, 2, 2);

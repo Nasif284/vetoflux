@@ -1,3 +1,4 @@
+import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
 import {
   setSignupTokenHash,
@@ -7,10 +8,12 @@ import {
 import type {
   IdentityRepositories,
   IdentityTransaction,
+  InvitedUserRepositories,
   NewUserRepositories,
   SignupRepositories,
   SignupTokenRepositories,
 } from "../../../application/ports/services/identity-transaction.port.ts";
+import type { PrismaTransactionScope } from "../../../../../shared/infrastructure/prisma/transaction-scope.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { PrismaActionTokenRepository } from "../prisma-action-token.repository.ts";
@@ -29,10 +32,16 @@ export interface IdentityTransactionSettings {
 export class PrismaIdentityTransaction implements IdentityTransaction {
   readonly #prisma: PrismaClient;
   readonly #settings: IdentityTransactionSettings;
+  readonly #scope: PrismaTransactionScope;
 
-  constructor(prisma: PrismaClient, settings: IdentityTransactionSettings) {
+  constructor(
+    prisma: PrismaClient,
+    settings: IdentityTransactionSettings,
+    scope: PrismaTransactionScope,
+  ) {
     this.#prisma = prisma;
     this.#settings = settings;
+    this.#scope = scope;
   }
 
   asUser<T>(userId: UserId, work: (repositories: IdentityRepositories) => Promise<T>): Promise<T> {
@@ -74,6 +83,24 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
         signupRequests: new PrismaSignupRequestRepository(tx),
         lookups: new PrismaIdentityLookupRepository(tx),
       });
+    });
+  }
+
+  // Security: the scope is the one workspaces joins, so the account commits only with the invite.
+  asNewInvitedUser<T>(
+    userId: UserId,
+    work: (repositories: InvitedUserRepositories) => Promise<T>,
+  ): Promise<T> {
+    return this.#scope.run({ userId: userId.value }, async (tx) => {
+      const result = await work({
+        ...this.#userRepositories(tx),
+        lookups: new PrismaIdentityLookupRepository(tx),
+      });
+      // Security: a verified account commits only if workspaces confirmed it redeemed the invite.
+      if (!this.#scope.isConfirmed()) {
+        throw IdentityErrors.invitedUserScopeMismatch();
+      }
+      return result;
     });
   }
 

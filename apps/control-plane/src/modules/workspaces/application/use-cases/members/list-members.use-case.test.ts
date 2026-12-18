@@ -29,7 +29,13 @@ function setup() {
 
   function addMember(
     n: number,
-    options: { workspaceId?: WorkspaceId; userId?: UserId; role?: string; createdAt?: Date } = {},
+    options: {
+      workspaceId?: WorkspaceId;
+      userId?: UserId;
+      role?: string;
+      createdAt?: Date;
+      invitedBy?: UserId;
+    } = {},
   ): { userId: UserId; membershipId: MembershipId } {
     const userId = options.userId ?? UserId.create(uuidFor("0193a5e2", n));
     const membershipId = MembershipId.create(uuidFor("0193a5e1", n));
@@ -48,7 +54,7 @@ function setup() {
         workspaceId: options.workspaceId ?? WORKSPACE_ID,
         userId,
         role: Role.create(options.role ?? "viewer"),
-        invitedBy: null,
+        invitedBy: options.invitedBy ?? null,
         createdAt: options.createdAt ?? T0,
         updatedAt: T0,
         version: 1,
@@ -190,5 +196,29 @@ describe("ListMembers", () => {
 
     expect(result.items).toHaveLength(DEFAULT_LIMIT);
     expect(result.totalPages).toBe(2);
+  });
+
+  it("returns invitedBy null for the creator, a name for a current member, and a null name for a former member", async () => {
+    const { transaction, listMembers, addMember } = setup();
+    const former = UserId.create(uuidFor("0193a5e2", 99));
+    transaction.repositories.memberProfiles.addProfile({
+      userId: former,
+      email: EmailAddress.create("former@example.com"),
+      displayName: "Former Person",
+    });
+    const creator = addMember(1, { role: "owner" });
+    const invitedByCreator = addMember(2, { invitedBy: creator.userId });
+    const invitedByFormer = addMember(3, { invitedBy: former });
+
+    const result = await listMembers.execute({ workspaceId: WORKSPACE_ID, userId: CALLER_ID });
+
+    const byMembership = new Map(result.items.map((item) => [item.membershipId.value, item]));
+    expect(byMembership.get(creator.membershipId.value)?.invitedBy).toBeNull();
+    const current = byMembership.get(invitedByCreator.membershipId.value)?.invitedBy;
+    expect(current?.userId.equals(creator.userId)).toBe(true);
+    expect(current?.displayName).toBe("Member 1");
+    const gone = byMembership.get(invitedByFormer.membershipId.value)?.invitedBy;
+    expect(gone?.userId.equals(former)).toBe(true);
+    expect(gone?.displayName).toBeNull();
   });
 });

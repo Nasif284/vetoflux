@@ -39,6 +39,9 @@ export class PurgeExpiredRowsUseCase implements PurgeExpiredRows {
       idempotencyKeys: await deleteAll(batchSize, (limit) =>
         retention.deleteIdempotencyKeysExpiredBefore(cutoffs.idempotencyKeysExpiredBefore, limit),
       ),
+      rateLimitCounters: await deleteAll(batchSize, (limit) =>
+        retention.deleteRateLimitWindowsStartedBefore(cutoffs.rateLimitWindowsStartedBefore, limit),
+      ),
     };
   }
 }

@@ -47,6 +47,8 @@ function setup() {
         Promise.reject(new Error("StartSignUp must not open a sign-up token transaction")),
       asNewUser: () =>
         Promise.reject(new Error("StartSignUp must not open a new-user transaction")),
+      asNewInvitedUser: () =>
+        Promise.reject(new Error("StartSignUp must not open an invited-user transaction")),
       asSignup: (work) => {
         log.push("transaction.asSignup");
         return transaction.asSignup((repositories: SignupRepositories) =>

@@ -19,6 +19,13 @@ export function toMemberResponse(profile: MemberProfile): MemberResponse {
     role: profile.role.value,
     version: profile.version,
     joinedAt: profile.joinedAt.toISOString(),
+    invitedBy:
+      profile.invitedBy === null
+        ? null
+        : {
+            userId: toPublicUserId(profile.invitedBy.userId.value),
+            displayName: profile.invitedBy.displayName,
+          },
   };
 }
 

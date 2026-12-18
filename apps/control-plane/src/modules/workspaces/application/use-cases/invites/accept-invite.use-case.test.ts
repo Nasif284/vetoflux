@@ -20,6 +20,7 @@ import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-ob
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { AcceptInviteUseCase } from "./accept-invite.use-case.ts";
+import { RedeemInviteUseCase } from "./redeem-invite.use-case.ts";
 import type { AcceptInviteInput } from "../../ports/use-cases/invites/accept-invite.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -41,7 +42,13 @@ function setup() {
   const users = new InMemoryUserDirectory();
   const tokens = new FakeOpaqueTokenFactory();
   const ids = new SequentialIdGenerator();
-  const acceptInvite = new AcceptInviteUseCase({ transaction, users, tokens, ids, clock });
+  const acceptInvite = new AcceptInviteUseCase({
+    transaction,
+    users,
+    tokens,
+    clock,
+    redeemInvite: new RedeemInviteUseCase({ ids }),
+  });
 
   function addProfile(userId: UserId, email: string): void {
     users.add({ userId, email: EmailAddress.create(email), displayName: "Display Name" });

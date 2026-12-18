@@ -57,7 +57,12 @@ export class PurgeExpiredRowsJob {
       this.#logger.error({ error_code: errorCodeOf(error) }, "Clean-up run failed");
       return;
     }
-    const deleted = result.signupRequests + result.invites + result.emails + result.idempotencyKeys;
+    const deleted =
+      result.signupRequests +
+      result.invites +
+      result.emails +
+      result.idempotencyKeys +
+      result.rateLimitCounters;
     if (deleted > 0) {
       this.#logger.info({ ...result }, "Clean-up deleted expired rows");
     }

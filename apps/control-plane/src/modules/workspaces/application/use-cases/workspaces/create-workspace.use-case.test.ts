@@ -54,6 +54,14 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
         log.push("transaction.asInviteToken");
         return transaction.asInviteToken(userId, tokenHash, work);
       },
+      asInviteTokenHolder: (tokenHash, work) => {
+        log.push("transaction.asInviteTokenHolder");
+        return transaction.asInviteTokenHolder(tokenHash, work);
+      },
+      withinInviteSignUp: (userId, tokenHash, work) => {
+        log.push("transaction.withinInviteSignUp");
+        return transaction.withinInviteSignUp(userId, tokenHash, work);
+      },
       asNewWorkspace: (workspaceId, userId, work) => {
         log.push("transaction.asNewWorkspace");
         return transaction.asNewWorkspace(
@@ -84,6 +92,9 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
       asWorkspace: (scope, work) => transaction.asWorkspace(scope, work),
       asInviteToken: (userId, tokenHash, work) =>
         transaction.asInviteToken(userId, tokenHash, work),
+      asInviteTokenHolder: (tokenHash, work) => transaction.asInviteTokenHolder(tokenHash, work),
+      withinInviteSignUp: (userId, tokenHash, work) =>
+        transaction.withinInviteSignUp(userId, tokenHash, work),
       asNewWorkspace: (workspaceId, userId, work) =>
         transaction.asNewWorkspace(workspaceId, userId, (repositories) =>
           work({

@@ -121,3 +121,15 @@ model OutboxEvent {
 
   @@map("outbox_events")
 }
+
+// Fixed-window counters for the public invite routes. Only SHA-256(scope|subject) is kept (an IPv4
+// address can be recovered from it by brute force); s4_app reaches it only through rate_limit_hit.
+model RateLimitCounter {
+  keyHash     Bytes    @map("key_hash")
+  windowStart DateTime @map("window_start") @db.Timestamptz
+  hits        Int
+
+  @@id([keyHash, windowStart])
+  @@index([windowStart], map: "ix_rate_limit_counters__window_start")
+  @@map("rate_limit_counters")
+}

@@ -40,3 +40,15 @@ export function withWorkspace<T>(
     return work(tx);
   });
 }
+
+// Only the invite token holder's view: no app.user_id and no app.workspace_id.
+export function withInviteToken<T>(
+  prisma: PrismaClient,
+  tokenHash: Uint8Array,
+  work: (tx: TransactionClient) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await setInviteTokenHash(tx, tokenHash);
+    return work(tx);
+  });
+}

@@ -16,6 +16,7 @@ const NOTHING: PurgeExpiredRowsResult = {
   invites: 0,
   emails: 0,
   idempotencyKeys: 0,
+  rateLimitCounters: 0,
 };
 
 type Step = () => Promise<PurgeExpiredRowsResult>;
@@ -238,8 +239,14 @@ describe("PurgeExpiredRowsJob", () => {
       expect(destination.entries()).toHaveLength(0);
     });
 
-    it("logs one info line with the four counts when a run deleted something", async () => {
-      stub.returns({ signupRequests: 3, invites: 0, emails: 2, idempotencyKeys: 7 });
+    it("logs one info line with the five counts when a run deleted something", async () => {
+      stub.returns({
+        signupRequests: 3,
+        invites: 0,
+        emails: 2,
+        idempotencyKeys: 7,
+        rateLimitCounters: 5,
+      });
       job.start();
       await advance(0);
 
@@ -250,6 +257,7 @@ describe("PurgeExpiredRowsJob", () => {
         invites: 0,
         emails: 2,
         idempotencyKeys: 7,
+        rateLimitCounters: 5,
       });
     });
 

@@ -24,6 +24,7 @@ import {
   WorkspaceAccessGuard,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
 import { AcceptInviteUseCase } from "../../../application/use-cases/invites/accept-invite.use-case.ts";
+import { RedeemInviteUseCase } from "../../../application/use-cases/invites/redeem-invite.use-case.ts";
 import { ACCEPT_INVITE } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
@@ -104,7 +105,13 @@ async function setup() {
     providers: [
       {
         provide: ACCEPT_INVITE,
-        useValue: new AcceptInviteUseCase({ transaction, users, tokens, ids, clock }),
+        useValue: new AcceptInviteUseCase({
+          transaction,
+          users,
+          tokens,
+          clock,
+          redeemInvite: new RedeemInviteUseCase({ ids }),
+        }),
       },
       {
         provide: REQUEST_AUTHENTICATOR,

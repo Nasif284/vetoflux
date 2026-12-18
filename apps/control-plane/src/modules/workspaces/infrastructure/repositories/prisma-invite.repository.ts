@@ -69,6 +69,13 @@ export class PrismaInviteRepository implements InviteRepository {
     return row === null ? null : InviteMapper.toDomain(row);
   }
 
+  async findByHash(tokenHash: TokenHash): Promise<Invite | null> {
+    const row = await this.#tx.invite.findUnique({
+      where: { tokenHash: new Uint8Array(tokenHash.toBytes()) },
+    });
+    return row === null ? null : InviteMapper.toDomain(row);
+  }
+
   async save(invite: Invite): Promise<void> {
     const result = await this.#tx.invite.updateMany({
       where: { id: invite.id.value },

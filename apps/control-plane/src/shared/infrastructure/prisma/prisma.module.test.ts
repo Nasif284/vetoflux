@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { ConfigModule } from "../config/config.module.ts";
 import { loadControlPlaneConfig } from "../config/control-plane-config.ts";
-import { PRISMA_CLIENT, PrismaModule } from "./prisma.module.ts";
+import { PRISMA_CLIENT, PrismaModule, TRANSACTION_SCOPE } from "./prisma.module.ts";
+import { PrismaTransactionScope } from "./transaction-scope.ts";
 
 function aConfig(): ReturnType<typeof loadControlPlaneConfig> {
   return loadControlPlaneConfig({
@@ -43,5 +44,15 @@ describe("PrismaModule", () => {
     await moduleRef.close();
 
     expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("provides a PrismaTransactionScope under TRANSACTION_SCOPE", async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot(aConfig()), PrismaModule],
+    }).compile();
+
+    const scope = moduleRef.get<PrismaTransactionScope>(TRANSACTION_SCOPE, { strict: false });
+    expect(scope).toBeInstanceOf(PrismaTransactionScope);
+    await moduleRef.close();
   });
 });

@@ -62,6 +62,7 @@ export const WorkspacesErrors = {
       "A membership can only come from an invite accepted by the same user.",
     ),
 
+  // Security: one answer for unknown, malformed, another email's and used invites.
   inviteNotFound: () => new DomainError(ErrorCodes.NOT_FOUND, "Invite not found."),
 
   inviteRateLimited: () =>
@@ -75,6 +76,19 @@ export const WorkspacesErrors = {
 
   openInviteConflict: () =>
     new DomainError(ErrorCodes.CONFLICT, "This email already has an open invite."),
+
+  // Security: one message for the IP and the token buckets, so neither is told apart.
+  tooManyInviteAttempts: () =>
+    new DomainError(ErrorCodes.RATE_LIMITED, "Too many attempts. Try again later."),
+
+  rateLimiterUnavailable: (cause: unknown) =>
+    new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "Try again in a moment.", { cause }),
+
+  inviteSignUpOutsideTransaction: () =>
+    new DomainError(ErrorCodes.INTERNAL, "Invite sign-up ran outside its account transaction."),
+
+  inviteSignUpNotRedeemed: () =>
+    new DomainError(ErrorCodes.INTERNAL, "Invite sign-up ended without redeeming the invite."),
 
   inviteLinkInvalid: () =>
     new DomainError(ErrorCodes.TOKEN_INVALID, "This invite link is not valid."),

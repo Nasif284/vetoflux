@@ -12,6 +12,7 @@ import {
   seedEmail,
   seedIdempotencyKey,
   seedInvite,
+  seedRateLimitWindow,
   seedSignupRequest,
 } from "../retention-seed.ts";
 
@@ -258,6 +259,35 @@ describe("PrismaRetentionRepository (as s4_system)", () => {
 
       expect(deleted).toBe(0);
       expect(await idsOf(admin, "idempotency_keys")).toEqual([rowId(1)]);
+    });
+  });
+
+  describe("deleteRateLimitWindowsStartedBefore", () => {
+    it("rate-limit clean-up deletes only expired windows", async () => {
+      await seedRateLimitWindow(admin, 1, daysAgo(now, 2));
+      await seedRateLimitWindow(admin, 2, plus(daysAgo(now, 1), -60 * SECOND_MS));
+      await seedRateLimitWindow(admin, 3, hoursAgo(now, 23));
+      await seedRateLimitWindow(admin, 4, now);
+
+      const deleted = await repository.deleteRateLimitWindowsStartedBefore(daysAgo(now, 1), 10);
+
+      expect(deleted).toBe(2);
+      const remaining = await admin.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM rate_limit_counters`;
+      expect(remaining[0]?.n).toBe(2);
+    });
+
+    it("stops at the limit", async () => {
+      await seedRateLimitWindow(admin, 1, daysAgo(now, 2));
+      await seedRateLimitWindow(admin, 2, daysAgo(now, 3));
+      await seedRateLimitWindow(admin, 3, daysAgo(now, 4));
+
+      const deleted = await repository.deleteRateLimitWindowsStartedBefore(daysAgo(now, 1), 2);
+
+      expect(deleted).toBe(2);
+      const remaining = await admin.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM rate_limit_counters`;
+      expect(remaining[0]?.n).toBe(1);
     });
   });
 });

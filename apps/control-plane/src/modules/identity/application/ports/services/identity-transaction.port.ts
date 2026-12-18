@@ -32,6 +32,10 @@ export interface NewUserRepositories extends IdentityRepositories {
   lookups: IdentityLookupRepository;
 }
 
+export interface InvitedUserRepositories extends IdentityRepositories {
+  lookups: IdentityLookupRepository;
+}
+
 export interface IdentityTransaction {
   asUser<T>(userId: UserId, work: (repositories: IdentityRepositories) => Promise<T>): Promise<T>;
 
@@ -46,6 +50,12 @@ export interface IdentityTransaction {
     userId: UserId,
     tokenHash: TokenHash,
     work: (repositories: NewUserRepositories) => Promise<T>,
+  ): Promise<T>;
+
+  /** Opens the transaction scope that workspaces joins to redeem the invite (shared commit). */
+  asNewInvitedUser<T>(
+    userId: UserId,
+    work: (repositories: InvitedUserRepositories) => Promise<T>,
   ): Promise<T>;
 }
   
