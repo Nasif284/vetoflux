@@ -180,6 +180,15 @@ describe("EmailComposer content", () => {
     expect(text).toContain("7 days");
   });
 
+  it("tells an invitee not to forward the email and keeps the invite link", () => {
+    const payload = payloadFor("invite");
+    const { text } = new EmailComposer().compose(payload);
+    expect(text).toContain(
+      "Please do not forward this email: anyone with the link can create an account for this address.",
+    );
+    expect(text).toContain(payload.revealLink());
+  });
+
   it("tells a password reset user the 30 minute limit", () => {
     const { text } = new EmailComposer().compose(payloadFor("password_reset"));
     expect(text).toContain("30 minutes");
