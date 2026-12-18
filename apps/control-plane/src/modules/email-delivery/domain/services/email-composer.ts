@@ -1,18 +1,15 @@
 import type { EmailPayload } from "../value-objects/email-payload.value-object.ts";
 import { EmailTemplates } from "../../../../shared/domain/enums/email-template.enum.ts";
+import {
+  PLAIN_TEXT_NAME_MAX_LENGTH,
+  PlainTextName,
+} from "../../../../shared/domain/value-objects/plain-text-name.value-object.ts";
 
-export const EMAIL_NAME_MAX_LENGTH = 100;
+export const EMAIL_NAME_MAX_LENGTH = PLAIN_TEXT_NAME_MAX_LENGTH;
 
 export interface ComposedEmail {
   subject: string;
   text: string;
-}
-
-const UNSAFE_IN_NAME = /[\p{Cc}\p{Z}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]+/gu;
-
-function cleanName(raw: string): string {
-  const oneLine = raw.replace(UNSAFE_IN_NAME, " ").trim();
-  return Array.from(oneLine).slice(0, EMAIL_NAME_MAX_LENGTH).join("").trimEnd();
 }
 
 function lines(...parts: string[]): string {
@@ -29,8 +26,8 @@ export class EmailComposer {
           text: lines(
             "Hello,",
             "",
-            `${cleanName(payload.inviterName ?? "")} invited you to join the workspace:`,
-            cleanName(payload.workspaceName ?? ""),
+            `${PlainTextName.clean(payload.inviterName ?? "")} invited you to join the workspace:`,
+            PlainTextName.clean(payload.workspaceName ?? ""),
             "",
             "Open this link to accept the invite:",
             "",
