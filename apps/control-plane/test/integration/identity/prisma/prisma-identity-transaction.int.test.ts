@@ -11,6 +11,8 @@ import { UserId } from "../../../../src/shared/domain/value-objects/user-id.valu
 import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/repositories/prisma/prisma-identity-transaction.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
+import { PrismaTransactionScope } from "../../../../src/shared/infrastructure/prisma/transaction-scope.ts";
+import { ErrorCodes } from "@vetoflux/errors";
 import { newUuidV7 } from "../../../../src/shared/infrastructure/system/uuidv7.ts";
 
 const USER_A = "0190a1b2-0000-7000-8000-00000000000a";
@@ -95,11 +97,18 @@ describe("PrismaIdentityTransaction", () => {
     return client;
   }
 
-  function transactionOn(prisma: PrismaClient): PrismaIdentityTransaction {
-    return new PrismaIdentityTransaction(prisma, {
-      emailPayloadKey: PAYLOAD_KEY,
-      newId: newUuidV7,
-    });
+  function transactionOn(
+    prisma: PrismaClient,
+    scope: PrismaTransactionScope = new PrismaTransactionScope(prisma),
+  ): PrismaIdentityTransaction {
+    return new PrismaIdentityTransaction(
+      prisma,
+      {
+        emailPayloadKey: PAYLOAD_KEY,
+        newId: newUuidV7,
+      },
+      scope,
+    );
   }
 
   beforeAll(() => {
@@ -398,6 +407,66 @@ describe("PrismaIdentityTransaction", () => {
       expect(seen.otherUser).toBeNull();
       expect(after).toBeNull();
       expect(afterUser).toBeNull();
+    });
+  });
+
+  describe("invited sign-up mode", () => {
+    it("asNewInvitedUser sets app.user_id and opens a scope that workspaces can join", async () => {
+      const scope = new PrismaTransactionScope(app);
+      const user = newUser(USER_A, EMAIL_A);
+
+      const seen = await transactionOn(app, scope).asNewInvitedUser(
+        user.id,
+        async (repositories) => {
+          await repositories.users.add(user);
+          const joined = await scope.join(async (tx) => {
+            const settings = await tx.$queryRaw<{ user_id: string; txid: bigint }[]>`
+            SELECT current_setting('app.user_id') AS user_id, txid_current() AS txid`;
+            const rows = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id::text AS id FROM users WHERE id = ${USER_A}::uuid`;
+            return { settings: settings[0], rows };
+          });
+          const outer = await scope.join(
+            (tx) => tx.$queryRaw<{ txid: bigint }[]>`SELECT txid_current() AS txid`,
+          );
+          return { joined, outerTxid: outer[0]?.txid };
+        },
+      );
+
+      expect(seen.joined.settings?.user_id).toBe(USER_A);
+      expect(seen.joined.rows).toEqual([{ id: USER_A }]);
+      expect(seen.joined.settings?.txid).toBe(seen.outerTxid);
+      expect(await countRows(admin, "users")).toBe(1);
+    });
+
+    it("asNewInvitedUser leaves no user row when the work rejects after a join", async () => {
+      const scope = new PrismaTransactionScope(app);
+      const user = newUser(USER_A, EMAIL_A);
+      const failure = new Error("work failed");
+
+      const error = await rejectionOf(
+        transactionOn(app, scope).asNewInvitedUser(user.id, async (repositories) => {
+          await repositories.users.add(user);
+          await scope.join((tx) => tx.$queryRaw`SELECT 1`);
+          throw failure;
+        }),
+      );
+
+      expect(error).toBe(failure);
+      expect(await countRows(admin, "users")).toBe(0);
+    });
+
+    it("asNewInvitedUser refuses a second scope opened inside the first", async () => {
+      const scope = new PrismaTransactionScope(app);
+      const transaction = transactionOn(app, scope);
+
+      const error = await rejectionOf(
+        transaction.asNewInvitedUser(UserId.create(USER_A), () =>
+          transaction.asNewInvitedUser(UserId.create(USER_B), () => Promise.resolve()),
+        ),
+      );
+
+      expect(error).toMatchObject({ code: ErrorCodes.INTERNAL });
     });
   });
 });

@@ -6,6 +6,7 @@ import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infr
 import { PrismaEmailOutboxRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-email-outbox.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
+import { PrismaTransactionScope } from "../../../../src/shared/infrastructure/prisma/transaction-scope.ts";
 
 const USER_A = "0190a1b2-0000-7000-8000-00000000000a";
 const USER_B = "0190a1b2-0000-7000-8000-00000000000b";
@@ -203,17 +204,21 @@ describe("PrismaEmailOutboxRepository", () => {
 
     function transactionWith(ids: string[]): PrismaIdentityTransaction {
       let next = 0;
-      return new PrismaIdentityTransaction(app, {
-        emailPayloadKey: PAYLOAD_KEY,
-        newId: () => {
-          const id = ids[next];
-          next += 1;
-          if (id === undefined) {
-            throw new Error("test setup: more ids requested than prepared");
-          }
-          return id;
+      return new PrismaIdentityTransaction(
+        app,
+        {
+          emailPayloadKey: PAYLOAD_KEY,
+          newId: () => {
+            const id = ids[next];
+            next += 1;
+            if (id === undefined) {
+              throw new Error("test setup: more ids requested than prepared");
+            }
+            return id;
+          },
         },
-      });
+        new PrismaTransactionScope(app),
+      );
     }
 
     function byId(rows: StoredEmail[], id: string): StoredEmail {

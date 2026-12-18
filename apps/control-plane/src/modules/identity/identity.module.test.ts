@@ -10,6 +10,16 @@ import {
   type AuthenticateAccessToken,
 } from "./application/ports/use-cases/authenticate-access-token.use-case.port.ts";
 import { AuthenticateAccessTokenUseCase } from "./application/use-cases/authenticate-access-token.use-case.ts";
+import {
+  CHECK_ACCOUNT_EXISTS,
+  type CheckAccountExists,
+} from "./application/ports/use-cases/check-account-exists.use-case.port.ts";
+import { CheckAccountExistsUseCase } from "./application/use-cases/check-account-exists.use-case.ts";
+import {
+  REGISTER_INVITED_USER,
+  type RegisterInvitedUser,
+} from "./application/ports/use-cases/register-invited-user.use-case.port.ts";
+import { RegisterInvitedUserUseCase } from "./application/use-cases/register-invited-user.use-case.ts";
 import { COMPLETE_GOOGLE_SIGN_IN } from "./application/ports/use-cases/complete-google-sign-in.use-case.port.ts";
 import { CompleteGoogleSignInUseCase } from "./application/use-cases/complete-google-sign-in.use-case.ts";
 import { COMPLETE_SIGN_UP } from "./application/ports/use-cases/complete-sign-up.use-case.port.ts";
@@ -38,6 +48,8 @@ import { AuthController } from "./interface/http/controllers/auth.controller.ts"
 import { GoogleAuthController } from "./interface/http/controllers/google-auth.controller.ts";
 
 const EXPORTED_AUTHENTICATE = Symbol("ExportedAuthenticate");
+const EXPORTED_CHECK_ACCOUNT_EXISTS = Symbol("ExportedCheckAccountExists");
+const EXPORTED_REGISTER_INVITED_USER = Symbol("ExportedRegisterInvitedUser");
 const EXPORTED_AUTHENTICATOR_ADAPTER = Symbol("ExportedAuthenticatorAdapter");
 
 @Module({
@@ -47,6 +59,16 @@ const EXPORTED_AUTHENTICATOR_ADAPTER = Symbol("ExportedAuthenticatorAdapter");
       provide: EXPORTED_AUTHENTICATE,
       useFactory: (useCase: AuthenticateAccessToken) => useCase,
       inject: [AUTHENTICATE_ACCESS_TOKEN],
+    },
+    {
+      provide: EXPORTED_CHECK_ACCOUNT_EXISTS,
+      useFactory: (useCase: CheckAccountExists) => useCase,
+      inject: [CHECK_ACCOUNT_EXISTS],
+    },
+    {
+      provide: EXPORTED_REGISTER_INVITED_USER,
+      useFactory: (useCase: RegisterInvitedUser) => useCase,
+      inject: [REGISTER_INVITED_USER],
     },
     {
       provide: EXPORTED_AUTHENTICATOR_ADAPTER,
@@ -68,6 +90,8 @@ const USE_CASES = [
   ["StartGoogleSignIn", START_GOOGLE_SIGN_IN, StartGoogleSignInUseCase],
   ["CompleteGoogleSignIn", COMPLETE_GOOGLE_SIGN_IN, CompleteGoogleSignInUseCase],
   ["GetUserProfile", GET_USER_PROFILE, GetUserProfileUseCase],
+  ["CheckAccountExists", CHECK_ACCOUNT_EXISTS, CheckAccountExistsUseCase],
+  ["RegisterInvitedUser", REGISTER_INVITED_USER, RegisterInvitedUserUseCase],
 ] as const;
 
 const CONTROLLERS = [AuthController, GoogleAuthController] as const;
@@ -127,6 +151,11 @@ describe("IdentityModule", () => {
     expect(identityIndex.GET_USER_PROFILE).toBe(GET_USER_PROFILE);
   });
 
+  it("index.ts exports CheckAccountExists and RegisterInvitedUser tokens", () => {
+    expect(identityIndex.CHECK_ACCOUNT_EXISTS).toBe(CHECK_ACCOUNT_EXISTS);
+    expect(identityIndex.REGISTER_INVITED_USER).toBe(REGISTER_INVITED_USER);
+  });
+
   it("index.ts exports no use case class", () => {
     const exported = Object.keys(identityIndex);
     for (const [, , useCase] of USE_CASES) {
@@ -139,6 +168,18 @@ describe("IdentityModule", () => {
 
     expect(moduleRef.get(EXPORTED_AUTHENTICATE, { strict: false })).toBeInstanceOf(
       AuthenticateAccessTokenUseCase,
+    );
+    await moduleRef.close();
+  });
+
+  it("exports CheckAccountExists and RegisterInvitedUser to importing modules", async () => {
+    const moduleRef = await compile(ConsumerModule);
+
+    expect(moduleRef.get(EXPORTED_CHECK_ACCOUNT_EXISTS, { strict: false })).toBeInstanceOf(
+      CheckAccountExistsUseCase,
+    );
+    expect(moduleRef.get(EXPORTED_REGISTER_INVITED_USER, { strict: false })).toBeInstanceOf(
+      RegisterInvitedUserUseCase,
     );
     await moduleRef.close();
   });
