@@ -126,13 +126,17 @@ export class Invite {
     return now.getTime() >= this.#state.expiresAt.getTime();
   }
 
-  accept(input: AcceptInviteInput): void {
+  assertUsableAt(now: Date): void {
     if (this.isAccepted()) {
       throw WorkspacesErrors.inviteLinkInvalid();
     }
-    if (this.isExpiredAt(input.now)) {
+    if (this.isExpiredAt(now)) {
       throw WorkspacesErrors.inviteExpired();
     }
+  }
+
+  accept(input: AcceptInviteInput): void {
+    this.assertUsableAt(input.now);
     if (!this.#state.email.equals(input.userEmail)) {
       throw WorkspacesErrors.inviteForDifferentEmail();
     }
