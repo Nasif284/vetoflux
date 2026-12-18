@@ -1,6 +1,7 @@
 import type { components } from "../../../shared/api-client/schema.gen.ts";
 
 export type CompleteSignUpRequest = components["schemas"]["CompleteSignUpRequest"];
+export type InviteSignUpRequest = components["schemas"]["InviteSignUpRequest"];
 export type SessionResponse = components["schemas"]["SessionResponse"];
 export type SignInRequest = components["schemas"]["SignInRequest"];
 export type StartSignUpRequest = components["schemas"]["StartSignUpRequest"];

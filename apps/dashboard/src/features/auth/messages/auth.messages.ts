@@ -213,3 +213,38 @@ export function mapCompleteSignUpError(
 
   return { kind: "error", bannerError: defaultErrorCopy(error) };
 }
+
+export type InviteSignUpErrorResult =
+  | { readonly kind: "invalid" | "expired" | "conflict" }
+  | {
+      readonly kind: "error";
+      readonly fieldErrors?: Readonly<Record<string, string>>;
+      readonly bannerError?: DisplayError;
+    };
+
+export function mapInviteSignUpError(
+  error: unknown,
+  passwordLength: number,
+): InviteSignUpErrorResult {
+  const classified = classifyError(error);
+  if (classified.kind === "api") {
+    const apiError = classified.error;
+    if (apiError.status === 410 || apiError.code === "VF_INVITE_EXPIRED") {
+      return { kind: "expired" };
+    }
+    if (apiError.code === "VF_TOKEN_INVALID") {
+      return { kind: "invalid" };
+    }
+    if (apiError.code === "VF_CONFLICT") {
+      return { kind: "conflict" };
+    }
+  }
+  const fallback = mapCompleteSignUpError(error, passwordLength);
+  if (fallback.kind === "token-invalid") {
+    return { kind: "invalid" };
+  }
+  if (fallback.kind === "conflict") {
+    return { kind: "conflict" };
+  }
+  return fallback;
+}

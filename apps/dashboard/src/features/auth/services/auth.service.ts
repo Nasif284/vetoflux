@@ -2,12 +2,14 @@ import type { HttpClient } from "../../../shared/api-client/http-client.ts";
 import { cleanReturnPath } from "../../../shared/lib/return-path.ts";
 import type {
   CompleteSignUpRequest,
+  InviteSignUpRequest,
   SessionData,
   SessionResponse,
   SignInRequest,
   StartSignUpRequest,
 } from "../interfaces/auth.interfaces.ts";
 import type { CompleteSignUpFormValues } from "../validators/complete-sign-up.schema.ts";
+import type { InviteSignUpFormValues } from "../validators/invite-sign-up.schema.ts";
 import type { SignInFormValues } from "../validators/sign-in.schema.ts";
 import type { SignUpFormValues } from "../validators/sign-up.schema.ts";
 
@@ -60,6 +62,19 @@ export function createAuthService(http: HttpClient) {
         displayName: values.displayName.trim(),
       };
       const response = await http.request<SessionResponse>("/api/v1/auth/signup/complete", {
+        method: "POST",
+        body,
+      });
+      return toSessionData(response);
+    },
+
+    async inviteSignUp(token: string, values: InviteSignUpFormValues): Promise<SessionData> {
+      const body: InviteSignUpRequest = {
+        token,
+        password: values.password,
+        displayName: values.displayName.trim(),
+      };
+      const response = await http.request<SessionResponse>("/api/v1/auth/invite-signup", {
         method: "POST",
         body,
       });

@@ -12,9 +12,17 @@ import { signInSchema, type SignInFormValues } from "../validators/sign-in.schem
 
 export interface SignInFormProps {
   readonly onSignedIn: () => void;
+  readonly lockedEmail?: string;
+  readonly submitLabel?: string;
+  readonly isSubmitting?: boolean;
 }
 
-export function SignInForm({ onSignedIn }: SignInFormProps) {
+export function SignInForm({
+  onSignedIn,
+  lockedEmail,
+  submitLabel = "Sign in",
+  isSubmitting = false,
+}: SignInFormProps) {
   const {
     register,
     handleSubmit,
@@ -22,12 +30,13 @@ export function SignInForm({ onSignedIn }: SignInFormProps) {
     formState: { errors },
   } = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: lockedEmail ?? "", password: "" },
   });
 
   const [formError, setFormError] = useState<DisplayError | null>(null);
 
   const signInMutation = useSignIn();
+  const isBusy = signInMutation.isPending || isSubmitting;
   const emailField = register("email");
   const passwordField = register("password");
 
@@ -37,7 +46,9 @@ export function SignInForm({ onSignedIn }: SignInFormProps) {
       onSubmit={(event) => {
         void handleSubmit((values) => {
           setFormError(null);
-          signInMutation.mutate(values, {
+          const payload =
+            lockedEmail !== undefined ? { ...values, email: lockedEmail } : values;
+          signInMutation.mutate(payload, {
             onSuccess: () => {
               onSignedIn();
             },
@@ -78,12 +89,12 @@ export function SignInForm({ onSignedIn }: SignInFormProps) {
         onBlur={(event) => {
           void emailField.onBlur(event);
         }}
-        label="Work email"
+        label={lockedEmail !== undefined ? "Email · from the invite" : "Work email"}
         type="email"
         autoComplete="email"
         placeholder="name@company.com"
         error={errors.email?.message}
-        disabled={signInMutation.isPending}
+        disabled={lockedEmail !== undefined || isBusy}
       />
 
       <PasswordField
@@ -99,11 +110,11 @@ export function SignInForm({ onSignedIn }: SignInFormProps) {
         label="Password"
         autoComplete="current-password"
         error={errors.password?.message}
-        disabled={signInMutation.isPending}
+        disabled={isBusy}
       />
 
-      <Button type="submit" variant="primary" className="w-full" loading={signInMutation.isPending}>
-        Sign in
+      <Button type="submit" variant="primary" className="w-full" loading={isBusy}>
+        {submitLabel}
       </Button>
     </form>
   );

@@ -1,5 +1,9 @@
 export { BootFailed } from "./components/boot-failed.tsx";
+export { GoogleButton } from "./components/google-button.tsx";
+export { InviteSignUpForm } from "./components/invite-sign-up-form.tsx";
 export { SessionEndedBanner } from "./components/session-ended-banner.tsx";
+export { SignInForm } from "./components/sign-in-form.tsx";
+export { useGoogleSignIn } from "./hooks/use-google-sign-in.ts";
 export { useHttpClient } from "./hooks/use-http-client.ts";
 export { useSession } from "./hooks/use-session.ts";
 export { useSignOut } from "./hooks/use-sign-out.ts";
