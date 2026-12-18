@@ -154,7 +154,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       });
     }
 
-    it("s4_system's table privileges outside email_outbox are exactly DELETE on the three clean-up tables", async () => {
+    it("s4_system's table privileges outside email_outbox are exactly DELETE on the four clean-up tables", async () => {
       const rows = await admin.$queryRaw<{ table_name: string; privilege: string }[]>`
         SELECT c.relname::text AS table_name, p.privilege
         FROM pg_class c
@@ -176,6 +176,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       expect(rows).toEqual([
         { table_name: "idempotency_keys", privilege: "DELETE" },
         { table_name: "invites", privilege: "DELETE" },
+        { table_name: "rate_limit_counters", privilege: "DELETE" },
         { table_name: "signup_requests", privilege: "DELETE" },
       ]);
     });
@@ -200,6 +201,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
         { table_name: "invites", column_name: "accepted_at", privilege: "SELECT" },
         { table_name: "invites", column_name: "expires_at", privilege: "SELECT" },
         { table_name: "invites", column_name: "id", privilege: "SELECT" },
+        { table_name: "rate_limit_counters", column_name: "window_start", privilege: "SELECT" },
         { table_name: "signup_requests", column_name: "created_at", privilege: "SELECT" },
         { table_name: "signup_requests", column_name: "id", privilege: "SELECT" },
       ]);
