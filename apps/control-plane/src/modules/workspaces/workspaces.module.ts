@@ -1,3 +1,14 @@
+import {
+  ACCEPT_MY_INVITE,
+  type AcceptMyInvite,
+} from "./application/ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
+import {
+  LIST_MY_INVITES,
+  type ListMyInvites,
+} from "./application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
+import { AcceptMyInviteUseCase } from "./application/use-cases/my-invites/accept-my-invite.use-case.ts";
+import { ListMyInvitesUseCase } from "./application/use-cases/my-invites/list-my-invites.use-case.ts";
+import { MyInvitesController } from "./interface/http/controllers/my-invites.controller.ts";
 import { Module, type DynamicModule, type Provider, type Type } from "@nestjs/common";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { RandomOpaqueTokenFactory } from "../../shared/infrastructure/crypto/random-opaque-token-factory.ts";
@@ -119,6 +130,7 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     InvitesController,
     InviteAcceptanceController,
     MeController,
+    MyInvitesController,
   ],
   providers: [
     { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
@@ -271,6 +283,22 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       ): AcceptInvite =>
         new AcceptInviteUseCase({ transaction, users, tokens, clock, redeemInvite }),
       inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, OPAQUE_TOKENS, CLOCK, REDEEM_INVITE],
+    },
+    {
+      provide: LIST_MY_INVITES,
+      useFactory: (transaction: WorkspacesTransaction): ListMyInvites =>
+        new ListMyInvitesUseCase({ transaction }),
+      inject: [WORKSPACES_TRANSACTION],
+    },
+    {
+      provide: ACCEPT_MY_INVITE,
+      useFactory: (
+        transaction: WorkspacesTransaction,
+        users: UserDirectory,
+        clock: Clock,
+        redeemInvite: RedeemInvite,
+      ): AcceptMyInvite => new AcceptMyInviteUseCase({ transaction, users, clock, redeemInvite }),
+      inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, CLOCK, REDEEM_INVITE],
     },
   ],
   exports: [AUTHORIZE_WORKSPACE_ACTION, MembershipWorkspaceAuthorizer],

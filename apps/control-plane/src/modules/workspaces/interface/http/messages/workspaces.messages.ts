@@ -10,4 +10,5 @@ export const WorkspacesMessages = Object.freeze({
   INVITE_CREATED: "Invite created; the email is on its way.",
   INVITE_CANCELLED: "Invite cancelled.",
   INVITE_ACCEPTED: "Invite accepted.",
+  MY_INVITES_RETRIEVED: "Invites retrieved.",
 } as const);

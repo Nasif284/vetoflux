@@ -203,6 +203,21 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
   },
   {
     method: "get",
+    path: "/api/v1/me/invites",
+    auth: "bearer",
+    query: PAGE_QUERY,
+    success: { status: 200, schema: "MyInviteResponsePage" },
+    errors: [...SIGNED_IN, "VF_VALIDATION_FAILED"],
+  },
+  {
+    method: "post",
+    path: "/api/v1/me/invites/:inviteId/accept",
+    auth: "bearer",
+    success: { status: 200, schema: "AcceptInviteResponseEnvelope" },
+    errors: [...SIGNED_IN, "VF_NOT_FOUND", "VF_INVITE_EXPIRED"],
+  },
+  {
+    method: "get",
     path: "/healthz",
     auth: "none",
     success: { status: 200, schema: "LivenessResponse" },
