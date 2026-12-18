@@ -108,3 +108,32 @@ export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
     banner: defaultErrorCopy(error),
   };
 }
+
+export function mapMyInvitesLoadError(error: unknown): DisplayError {
+  return mapWorkspaceError(
+    error,
+    "Could not load your invites",
+    "Check your connection, then try again.",
+  );
+}
+
+export function mapAcceptMyInviteError(error: unknown): DisplayError {
+  const classified = classifyError(error);
+  if (classified.kind === "api") {
+    if (classified.error.status === 404 || classified.error.code === "VF_NOT_FOUND") {
+      return {
+        tone: "info",
+        title: "This invite is no longer available",
+        message: "The list has been updated.",
+      };
+    }
+    if (classified.error.status === 410 || classified.error.code === "VF_INVITE_EXPIRED") {
+      return {
+        tone: "info",
+        title: "This invite has expired",
+        message: "Ask the person who invited you to send a new one.",
+      };
+    }
+  }
+  return defaultErrorCopy(error);
+}

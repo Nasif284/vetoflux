@@ -6,7 +6,7 @@ import { useSession, useSignOut } from "../../auth/index.ts";
 import { mapSignOutError } from "../messages/workspaces.messages.ts";
 
 export interface OnboardingLayoutProps {
-  readonly step: 1 | 2;
+  readonly step?: 1 | 2;
   readonly children: ReactNode;
 }
 
@@ -21,15 +21,19 @@ export function OnboardingLayout({ step, children }: OnboardingLayoutProps) {
       <header className="flex w-full items-center gap-16 border-b border-border-default bg-bg-page px-32 py-16">
         <Logo variant="horizontal" size="md" />
         <div className="flex-1" />
-        <span className="text-small text-text-secondary">Step {step} of 2</span>
-        <div className="flex items-center gap-4" aria-hidden="true">
-          <span className="h-[4px] w-[28px] rounded-full bg-text-primary" />
-          <span
-            className={`h-[4px] w-[28px] rounded-full ${
-              step === 2 ? "bg-text-primary" : "bg-border-default"
-            }`}
-          />
-        </div>
+        {step !== undefined ? (
+          <>
+            <span className="text-small text-text-secondary">Step {step} of 2</span>
+            <div className="flex items-center gap-4" aria-hidden="true">
+              <span className="h-[4px] w-[28px] rounded-full bg-text-primary" />
+              <span
+                className={`h-[4px] w-[28px] rounded-full ${
+                  step === 2 ? "bg-text-primary" : "bg-border-default"
+                }`}
+              />
+            </div>
+          </>
+        ) : null}
         {email ? <span className="text-small text-text-secondary">{email}</span> : null}
         <Button
           variant="ghost"

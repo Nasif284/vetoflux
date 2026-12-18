@@ -3,17 +3,25 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
 import { useMe } from "../hooks/use-me.ts";
+import { useMyInvites } from "../hooks/use-my-invites.ts";
 import { mapWorkspacesLoadError } from "../messages/workspaces.messages.ts";
 
 export interface AppRedirectPageProps {
   readonly buildMembersPath: (slug: string) => string;
+  readonly joinWorkspacePath: string;
   readonly newWorkspacePath: string;
 }
 
-export function AppRedirectPage({ buildMembersPath, newWorkspacePath }: AppRedirectPageProps) {
+export function AppRedirectPage({
+  buildMembersPath,
+  joinWorkspacePath,
+  newWorkspacePath,
+}: AppRedirectPageProps) {
   const meQuery = useMe();
+  const hasNoWorkspaces = meQuery.data !== undefined && meQuery.data.workspaces.length === 0;
+  const myInvitesQuery = useMyInvites(1, hasNoWorkspaces);
 
-  if (meQuery.isPending) {
+  if (meQuery.isPending || (hasNoWorkspaces && myInvitesQuery.isPending)) {
     return (
       <div
         aria-label="Loading workspaces"
@@ -35,8 +43,17 @@ export function AppRedirectPage({ buildMembersPath, newWorkspacePath }: AppRedir
     );
   }
 
-  if (meQuery.isError) {
-    const loadError = mapWorkspacesLoadError(meQuery.error);
+  if (meQuery.isError || (hasNoWorkspaces && myInvitesQuery.isError)) {
+    const loadError = mapWorkspacesLoadError(
+      meQuery.isError ? meQuery.error : myInvitesQuery.error,
+    );
+    const handleRetry = () => {
+      if (meQuery.isError) {
+        void meQuery.refetch();
+      } else {
+        void myInvitesQuery.refetch();
+      }
+    };
     return (
       <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
         <header className="flex w-full items-center">
@@ -49,13 +66,7 @@ export function AppRedirectPage({ buildMembersPath, newWorkspacePath }: AppRedir
               title={loadError.title}
               message={loadError.message}
               action={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    void meQuery.refetch();
-                  }}
-                >
+                <Button variant="ghost" size="sm" onClick={handleRetry}>
                   Retry
                 </Button>
               }
@@ -72,6 +83,10 @@ export function AppRedirectPage({ buildMembersPath, newWorkspacePath }: AppRedir
   const firstWorkspace = meQuery.data.workspaces[0];
   if (firstWorkspace !== undefined) {
     return <Navigate to={buildMembersPath(firstWorkspace.slug)} replace />;
+  }
+
+  if (myInvitesQuery.data !== undefined && myInvitesQuery.data.items.length > 0) {
+    return <Navigate to={joinWorkspacePath} replace />;
   }
 
   return <Navigate to={newWorkspacePath} replace />;

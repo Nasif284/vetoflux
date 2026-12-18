@@ -7,6 +7,7 @@ import {
   AppRedirectPage,
   CreateWorkspacePage,
   InviteTeamPage,
+  JoinWorkspacePage,
   WorkspaceLayout,
 } from "../features/workspaces/index.ts";
 import { RequireAuth } from "./require-auth.tsx";
@@ -26,7 +27,18 @@ export function AppRouter() {
           element={
             <AppRedirectPage
               buildMembersPath={workspaceMembersPath}
+              joinWorkspacePath={ROUTES.joinWorkspace}
               newWorkspacePath={ROUTES.newWorkspace}
+            />
+          }
+        />
+        <Route
+          path={ROUTES.joinWorkspace}
+          element={
+            <JoinWorkspacePage
+              appPath={ROUTES.app}
+              newWorkspacePath={ROUTES.newWorkspace}
+              buildMembersPath={workspaceMembersPath}
             />
           }
         />

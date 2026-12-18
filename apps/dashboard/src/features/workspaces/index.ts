@@ -4,6 +4,7 @@ export { WorkspaceLayout } from "./components/workspace-layout.tsx";
 export { AppRedirectPage } from "./pages/app-redirect-page.tsx";
 export { CreateWorkspacePage } from "./pages/create-workspace-page.tsx";
 export { InviteTeamPage } from "./pages/invite-team-page.tsx";
+export { JoinWorkspacePage } from "./pages/join-workspace-page.tsx";
 export { workspacesQueryKeys } from "./hooks/query-keys.ts";
 export { CurrentWorkspaceContext, useCurrentWorkspace } from "./hooks/use-current-workspace.ts";
 export { useMe } from "./hooks/use-me.ts";

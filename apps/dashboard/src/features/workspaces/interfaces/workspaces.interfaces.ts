@@ -6,6 +6,10 @@ export type WorkspaceResponse = components["schemas"]["WorkspaceResponse"];
 export type CreateWorkspaceRequest = components["schemas"]["CreateWorkspaceRequest"];
 export type CreateInviteRequest = components["schemas"]["CreateInviteRequest"];
 export type InviteResponse = components["schemas"]["InviteResponse"];
+export type MyInviteResponse = components["schemas"]["MyInviteResponse"];
+export type MyInviteResponsePage = components["schemas"]["MyInviteResponsePage"];
+export type AcceptInviteResponse = components["schemas"]["AcceptInviteResponse"];
+export type PageMeta = components["schemas"]["PageMeta"];
 export type WorkspaceRole = MeWorkspaceResponse["role"];
 export type InviteRole = CreateInviteRequest["role"];
 
@@ -52,4 +56,17 @@ export interface MeUserSummary {
 export interface MeSummary {
   readonly user: MeUserSummary;
   readonly workspaces: readonly WorkspaceSummary[];
+}
+
+export interface MyInviteSummary {
+  readonly id: string;
+  readonly workspaceName: string;
+  readonly inviterDisplayName: string | null;
+  readonly role: InviteRole;
+  readonly expiresAt: string;
+}
+
+export interface MyInvitesPageData {
+  readonly items: readonly MyInviteSummary[];
+  readonly meta: PageMeta;
 }

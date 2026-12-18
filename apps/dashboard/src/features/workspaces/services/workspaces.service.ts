@@ -1,5 +1,6 @@
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
+  AcceptInviteResponse,
   CreateInviteInput,
   CreateInviteRequest,
   CreateWorkspaceInput,
@@ -7,9 +8,32 @@ import type {
   InviteResponse,
   MeResponse,
   MeSummary,
+  MyInviteResponse,
+  MyInviteResponsePage,
+  MyInvitesPageData,
+  MyInviteSummary,
   WorkspaceDetail,
   WorkspaceResponse,
 } from "../interfaces/workspaces.interfaces.ts";
+
+const INVITE_ID_PATTERN = /^inv_[0-9a-f-]{36}$/;
+
+export function toMyInviteSummary(invite: MyInviteResponse): MyInviteSummary {
+  return {
+    id: invite.id,
+    workspaceName: invite.workspaceName,
+    inviterDisplayName: invite.inviterDisplayName,
+    role: invite.role,
+    expiresAt: invite.expiresAt,
+  };
+}
+
+export function toMyInvitesPageData(page: MyInviteResponsePage): MyInvitesPageData {
+  return {
+    items: page.data.map(toMyInviteSummary),
+    meta: page.meta,
+  };
+}
 
 export function toMeSummary(response: MeResponse): MeSummary {
   return {
@@ -79,6 +103,21 @@ export function createWorkspacesService(http: HttpClient) {
         method: "POST",
         body,
         idempotencyKey,
+      });
+    },
+    async listMyInvites(page: number, signal?: AbortSignal): Promise<MyInvitesPageData> {
+      const response = await http.request<MyInviteResponsePage>(
+        `/api/v1/me/invites?page=${String(page)}&limit=50`,
+        { signal },
+      );
+      return toMyInvitesPageData(response);
+    },
+    async acceptMyInvite(inviteId: string): Promise<AcceptInviteResponse> {
+      if (!INVITE_ID_PATTERN.test(inviteId)) {
+        throw new Error("Invalid invite id");
+      }
+      return http.request<AcceptInviteResponse>(`/api/v1/me/invites/${inviteId}/accept`, {
+        method: "POST",
       });
     },
   };
