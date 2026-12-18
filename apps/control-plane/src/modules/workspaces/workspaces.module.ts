@@ -1,4 +1,16 @@
 import {
+  SIGN_UP_WITH_INVITE,
+  type SignUpWithInvite,
+} from "./application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
+import type { InvitedAccounts } from "./application/ports/services/invited-accounts.port.ts";
+import { SignUpWithInviteUseCase } from "./application/use-cases/invites/sign-up-with-invite.use-case.ts";
+import { IdentityInvitedAccounts } from "./infrastructure/services/identity/identity-invited-accounts.ts";
+import {
+  INVITE_SIGN_UP_HTTP_OPTIONS,
+  InviteSignUpController,
+  type InviteSignUpHttpOptions,
+} from "./interface/http/controllers/invite-sign-up.controller.ts";
+import {
   PREVIEW_INVITE,
   type PreviewInvite,
 } from "./application/ports/use-cases/invites/preview-invite.use-case.port.ts";
@@ -42,6 +54,8 @@ import {
   type CheckAccountExists,
   GET_USER_PROFILE,
   type GetUserProfile,
+  REGISTER_INVITED_USER,
+  type RegisterInvitedUser,
 } from "../identity/index.ts";
 import type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
@@ -135,6 +149,8 @@ const INVITE_LIMIT_PER_HOUR = 20;
 const WORKSPACES_PER_USER = 10;
 // See docs/specs/s4-invite-onboarding.md §12 Q4 for these numbers.
 const INVITE_PREVIEW_PER_IP: RateLimitSetting = { limit: 30, windowSeconds: 10 * 60 };
+const INVITE_SIGN_UP_PER_IP: RateLimitSetting = { limit: 20, windowSeconds: 60 * 60 };
+const INVITE_SIGN_UP_PER_TOKEN: RateLimitSetting = { limit: 10, windowSeconds: 60 * 60 };
 
 const CLOCK = Symbol("Clock");
 const ID_GENERATOR = Symbol("IdGenerator");
@@ -142,6 +158,7 @@ const OPAQUE_TOKENS = Symbol("OpaqueTokenFactory");
 const USER_DIRECTORY = Symbol("UserDirectory");
 const ACCOUNT_DIRECTORY = Symbol("AccountDirectory");
 const RATE_LIMITER = Symbol("RateLimiter");
+const INVITED_ACCOUNTS = Symbol("InvitedAccounts");
 const WORKSPACES_TRANSACTION = Symbol("WorkspacesTransaction");
 const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
 
@@ -154,6 +171,7 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     MeController,
     MyInvitesController,
     InvitePreviewController,
+    InviteSignUpController,
   ],
   providers: [
     { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
@@ -173,6 +191,17 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       useFactory: (checkAccountExists: CheckAccountExists): AccountDirectory =>
         new IdentityAccountDirectory({ checkAccountExists }),
       inject: [CHECK_ACCOUNT_EXISTS],
+    },
+    {
+      provide: INVITED_ACCOUNTS,
+      useFactory: (registerInvitedUser: RegisterInvitedUser): InvitedAccounts =>
+        new IdentityInvitedAccounts({ registerInvitedUser }),
+      inject: [REGISTER_INVITED_USER],
+    },
+    {
+      provide: INVITE_SIGN_UP_HTTP_OPTIONS,
+      useFactory: (clock: Clock): InviteSignUpHttpOptions => ({ clock }),
+      inject: [CLOCK],
     },
     {
       provide: RATE_LIMITER,
@@ -360,6 +389,37 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
         OPAQUE_TOKENS,
         RATE_LIMITER,
         CLOCK,
+      ],
+    },
+    {
+      provide: SIGN_UP_WITH_INVITE,
+      useFactory: (
+        transaction: WorkspacesTransaction,
+        accounts: InvitedAccounts,
+        tokens: OpaqueTokenFactory,
+        rateLimiter: RateLimiter,
+        clock: Clock,
+        redeemInvite: RedeemInvite,
+      ): SignUpWithInvite =>
+        new SignUpWithInviteUseCase({
+          transaction,
+          accounts,
+          tokens,
+          rateLimiter,
+          clock,
+          redeemInvite,
+          settings: {
+            signUpPerIp: INVITE_SIGN_UP_PER_IP,
+            signUpPerToken: INVITE_SIGN_UP_PER_TOKEN,
+          },
+        }),
+      inject: [
+        WORKSPACES_TRANSACTION,
+        INVITED_ACCOUNTS,
+        OPAQUE_TOKENS,
+        RATE_LIMITER,
+        CLOCK,
+        REDEEM_INVITE,
       ],
     },
   ],

@@ -23,6 +23,9 @@ import { MyInvitesController } from "./interface/http/controllers/my-invites.con
 import { PREVIEW_INVITE } from "./application/ports/use-cases/invites/preview-invite.use-case.port.ts";
 import { PreviewInviteUseCase } from "./application/use-cases/invites/preview-invite.use-case.ts";
 import { InvitePreviewController } from "./interface/http/controllers/invite-preview.controller.ts";
+import { SIGN_UP_WITH_INVITE } from "./application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
+import { SignUpWithInviteUseCase } from "./application/use-cases/invites/sign-up-with-invite.use-case.ts";
+import { InviteSignUpController } from "./interface/http/controllers/invite-sign-up.controller.ts";
 import { AcceptInviteUseCase } from "./application/use-cases/invites/accept-invite.use-case.ts";
 import { CANCEL_INVITE } from "./application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
 import { CancelInviteUseCase } from "./application/use-cases/invites/cancel-invite.use-case.ts";
@@ -108,6 +111,7 @@ const USE_CASES = [
   ["ListMyInvites", LIST_MY_INVITES, ListMyInvitesUseCase],
   ["AcceptMyInvite", ACCEPT_MY_INVITE, AcceptMyInviteUseCase],
   ["PreviewInvite", PREVIEW_INVITE, PreviewInviteUseCase],
+  ["SignUpWithInvite", SIGN_UP_WITH_INVITE, SignUpWithInviteUseCase],
   ["AuthorizeWorkspaceAction", AUTHORIZE_WORKSPACE_ACTION, AuthorizeWorkspaceActionUseCase],
 ] as const;
 
@@ -119,6 +123,7 @@ const CONTROLLERS = [
   MeController,
   MyInvitesController,
   InvitePreviewController,
+  InviteSignUpController,
 ] as const;
 
 const SHARED_IMPORTS = [ConfigModule.forRoot(aConfig().build()), PrismaModule];

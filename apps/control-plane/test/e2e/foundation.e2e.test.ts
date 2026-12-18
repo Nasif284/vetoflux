@@ -564,6 +564,7 @@ describe("foundation e2e", () => {
         "GET /auth/google/start",
         "GET /healthz",
         "GET /readyz",
+        "POST /auth/invite-signup",
         "POST /auth/login",
         "POST /auth/logout",
         "POST /auth/refresh",

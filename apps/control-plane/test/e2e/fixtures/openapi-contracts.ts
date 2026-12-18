@@ -38,6 +38,21 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
   },
   {
     method: "post",
+    path: "/api/v1/auth/invite-signup",
+    auth: "none",
+    body: "InviteSignUpRequest",
+    success: { status: 201, schema: "SessionResponseEnvelope" },
+    errors: [
+      "VF_VALIDATION_FAILED",
+      "VF_PAYLOAD_TOO_LARGE",
+      "VF_TOKEN_INVALID",
+      "VF_INVITE_EXPIRED",
+      "VF_CONFLICT",
+      "VF_RATE_LIMITED",
+    ],
+  },
+  {
+    method: "post",
     path: "/api/v1/auth/login",
     auth: "none",
     body: "SignInRequest",
