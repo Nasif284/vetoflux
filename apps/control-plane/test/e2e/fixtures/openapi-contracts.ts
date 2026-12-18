@@ -202,6 +202,20 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     ],
   },
   {
+    method: "post",
+    path: "/api/v1/invites/preview",
+    auth: "none",
+    body: "PreviewInviteRequest",
+    success: { status: 200, schema: "InvitePreviewResponseEnvelope" },
+    errors: [
+      "VF_VALIDATION_FAILED",
+      "VF_PAYLOAD_TOO_LARGE",
+      "VF_TOKEN_INVALID",
+      "VF_INVITE_EXPIRED",
+      "VF_RATE_LIMITED",
+    ],
+  },
+  {
     method: "get",
     path: "/api/v1/me/invites",
     auth: "bearer",

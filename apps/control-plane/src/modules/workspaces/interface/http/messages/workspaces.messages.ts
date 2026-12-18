@@ -11,4 +11,5 @@ export const WorkspacesMessages = Object.freeze({
   INVITE_CANCELLED: "Invite cancelled.",
   INVITE_ACCEPTED: "Invite accepted.",
   MY_INVITES_RETRIEVED: "Invites retrieved.",
+  INVITE_PREVIEWED: "Invite found.",
 } as const);

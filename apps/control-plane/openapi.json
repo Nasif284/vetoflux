@@ -257,6 +257,69 @@
         ],
         "type": "object"
       },
+      "InvitePreviewResponse": {
+        "properties": {
+          "accountExists": {
+            "description": "True when the invite's email already has an account: sign in, then accept.",
+            "type": "boolean"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "inviterDisplayName": {
+            "description": "Null when the inviter's account is gone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "approver",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "workspaceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceName",
+          "inviterDisplayName",
+          "email",
+          "role",
+          "expiresAt",
+          "accountExists"
+        ],
+        "type": "object"
+      },
+      "InvitePreviewResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InvitePreviewResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "InviteResponse": {
         "properties": {
           "createdAt": {
@@ -720,6 +783,19 @@
           "limit",
           "totalItems",
           "totalPages"
+        ],
+        "type": "object"
+      },
+      "PreviewInviteRequest": {
+        "properties": {
+          "token": {
+            "description": "From the `#token=` fragment of the invite link.",
+            "maxLength": 43,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
         ],
         "type": "object"
       },
@@ -1592,6 +1668,87 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "invites"
+        ]
+      }
+    },
+    "/api/v1/invites/preview": {
+      "post": {
+        "operationId": "InvitePreviewController_preview",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewInviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreviewResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED, VF_TOKEN_INVALID"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INVITE_EXPIRED"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_PAYLOAD_TOO_LARGE"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
         "tags": [
           "invites"
         ]

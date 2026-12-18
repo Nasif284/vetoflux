@@ -1,4 +1,17 @@
 import {
+  PREVIEW_INVITE,
+  type PreviewInvite,
+} from "./application/ports/use-cases/invites/preview-invite.use-case.port.ts";
+import type { AccountDirectory } from "./application/ports/services/account-directory.port.ts";
+import type {
+  RateLimiter,
+  RateLimitSetting,
+} from "./application/ports/services/rate-limiter.port.ts";
+import { PreviewInviteUseCase } from "./application/use-cases/invites/preview-invite.use-case.ts";
+import { IdentityAccountDirectory } from "./infrastructure/services/identity/identity-account-directory.ts";
+import { PrismaRateLimiter } from "./infrastructure/services/prisma/prisma-rate-limiter.ts";
+import { InvitePreviewController } from "./interface/http/controllers/invite-preview.controller.ts";
+import {
   ACCEPT_MY_INVITE,
   type AcceptMyInvite,
 } from "./application/ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
@@ -24,7 +37,12 @@ import {
 import type { PrismaTransactionScope } from "../../shared/infrastructure/prisma/transaction-scope.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
-import { GET_USER_PROFILE, type GetUserProfile } from "../identity/index.ts";
+import {
+  CHECK_ACCOUNT_EXISTS,
+  type CheckAccountExists,
+  GET_USER_PROFILE,
+  type GetUserProfile,
+} from "../identity/index.ts";
 import type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
 import type { IdGenerator } from "./application/ports/services/id-generator.port.ts";
@@ -115,11 +133,15 @@ export interface WorkspacesModuleOptions {
 const INVITE_PATH = "/invite";
 const INVITE_LIMIT_PER_HOUR = 20;
 const WORKSPACES_PER_USER = 10;
+// See docs/specs/s4-invite-onboarding.md §12 Q4 for these numbers.
+const INVITE_PREVIEW_PER_IP: RateLimitSetting = { limit: 30, windowSeconds: 10 * 60 };
 
 const CLOCK = Symbol("Clock");
 const ID_GENERATOR = Symbol("IdGenerator");
 const OPAQUE_TOKENS = Symbol("OpaqueTokenFactory");
 const USER_DIRECTORY = Symbol("UserDirectory");
+const ACCOUNT_DIRECTORY = Symbol("AccountDirectory");
+const RATE_LIMITER = Symbol("RateLimiter");
 const WORKSPACES_TRANSACTION = Symbol("WorkspacesTransaction");
 const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
 
@@ -131,6 +153,7 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     InviteAcceptanceController,
     MeController,
     MyInvitesController,
+    InvitePreviewController,
   ],
   providers: [
     { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
@@ -144,6 +167,17 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       useFactory: (getUserProfile: GetUserProfile): UserDirectory =>
         new IdentityUserDirectory({ getUserProfile }),
       inject: [GET_USER_PROFILE],
+    },
+    {
+      provide: ACCOUNT_DIRECTORY,
+      useFactory: (checkAccountExists: CheckAccountExists): AccountDirectory =>
+        new IdentityAccountDirectory({ checkAccountExists }),
+      inject: [CHECK_ACCOUNT_EXISTS],
+    },
+    {
+      provide: RATE_LIMITER,
+      useFactory: (prisma: PrismaClient): RateLimiter => new PrismaRateLimiter(prisma),
+      inject: [PRISMA_CLIENT],
     },
     {
       provide: WORKSPACES_TRANSACTION,
@@ -299,6 +333,34 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
         redeemInvite: RedeemInvite,
       ): AcceptMyInvite => new AcceptMyInviteUseCase({ transaction, users, clock, redeemInvite }),
       inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, CLOCK, REDEEM_INVITE],
+    },
+    {
+      provide: PREVIEW_INVITE,
+      useFactory: (
+        transaction: WorkspacesTransaction,
+        users: UserDirectory,
+        accounts: AccountDirectory,
+        tokens: OpaqueTokenFactory,
+        rateLimiter: RateLimiter,
+        clock: Clock,
+      ): PreviewInvite =>
+        new PreviewInviteUseCase({
+          transaction,
+          users,
+          accounts,
+          tokens,
+          rateLimiter,
+          clock,
+          settings: { previewPerIp: INVITE_PREVIEW_PER_IP },
+        }),
+      inject: [
+        WORKSPACES_TRANSACTION,
+        USER_DIRECTORY,
+        ACCOUNT_DIRECTORY,
+        OPAQUE_TOKENS,
+        RATE_LIMITER,
+        CLOCK,
+      ],
     },
   ],
   exports: [AUTHORIZE_WORKSPACE_ACTION, MembershipWorkspaceAuthorizer],

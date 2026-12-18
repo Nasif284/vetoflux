@@ -556,7 +556,7 @@ describe("foundation e2e", () => {
       expectApiError(denied, { status: 403, code: "VF_FORBIDDEN" });
     });
 
-    it("the public routes are exactly health plus the spec's sign-in routes", async () => {
+    it("the public routes are exactly health, the sign-in routes, invite-signup and invite preview", async () => {
       const app = await start(builder());
 
       expect(listPublicRoutes(app)).toEqual([
@@ -569,6 +569,7 @@ describe("foundation e2e", () => {
         "POST /auth/refresh",
         "POST /auth/signup/complete",
         "POST /auth/signup/start",
+        "POST /invites/preview",
       ]);
     });
 
