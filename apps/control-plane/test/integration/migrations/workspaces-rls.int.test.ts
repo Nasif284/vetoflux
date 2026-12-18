@@ -856,6 +856,8 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       expect(Object.keys(first ?? {}).sort()).toEqual([
         "display_name",
         "email",
+        "invited_by",
+        "inviter_display_name",
         "joined_at",
         "membership_id",
         "role",
