@@ -6,8 +6,7 @@ import type {
 } from "../../../application/ports/services/rate-limiter.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
-// Security: runs on the pool (its own autocommit statement), never inside a request's transaction,
-// so a request that fails afterwards still counts. Only the key's SHA-256 reaches the database.
+// Security: autocommits outside any request transaction, so a failed request still counts.
 export class PrismaRateLimiter implements RateLimiter {
   readonly #prisma: PrismaClient;
 

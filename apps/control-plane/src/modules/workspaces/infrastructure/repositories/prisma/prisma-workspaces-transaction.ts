@@ -119,8 +119,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
     );
   }
 
-  // Security: joins the account's open transaction (never opens one) and refuses to return unless
-  // the invite is accepted by that user, so the account can commit only with a redeemed invite.
+  // Security: joins the account's transaction and returns only once that user accepted the invite.
   withinInviteSignUp<T>(
     userId: UserId,
     tokenHash: TokenHash,

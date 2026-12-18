@@ -256,6 +256,24 @@ describe("SignUpWithInvite", () => {
     expect(byToken.store.snapshot()).toEqual(beforeToken);
   });
 
+  it("fails closed with VF_DEPENDENCY_UNAVAILABLE when the rate limiter is down, and creates nothing", async () => {
+    const { store, transaction, tokens, accounts, rateLimiter, arrange, failureOf, requestFor } =
+      setup();
+    const { token } = arrange();
+    rateLimiter.failWith(WorkspacesErrors.rateLimiterUnavailable(new Error("database down")));
+    const before = store.snapshot();
+
+    const error = await failureOf(requestFor(token));
+
+    expect(error.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
+    expect(tokens.hashed).toEqual([]);
+    expect(transaction.inviteTokenHoldersSeen).toEqual([]);
+    expect(transaction.inviteSignUpsSeen).toEqual([]);
+    expect(accounts.calls).toBe(0);
+    expect(accounts.accounts).toEqual([]);
+    expect(store.snapshot()).toEqual(before);
+  });
+
   it("fails with VF_TOKEN_INVALID for an unknown, used or cancelled token and never registers an account", async () => {
     const {
       store,

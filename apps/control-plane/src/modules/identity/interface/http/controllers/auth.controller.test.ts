@@ -933,8 +933,7 @@ describe("AuthController metadata", () => {
 });
 
 describe("refresh cookie lifetime", () => {
-  // The cookie must not outlive or die before the token. Shared code cannot import the identity
-  // domain, so this test pins the two lifetimes together.
+  // Shared code cannot import the identity domain, so this pins the two lifetimes together.
   it("the refresh cookie lives exactly as long as the refresh token", () => {
     expect(REFRESH_COOKIE_MAX_AGE_SECONDS).toBe(REFRESH_TOKEN_LIFETIME_DAYS * 24 * 60 * 60);
   });

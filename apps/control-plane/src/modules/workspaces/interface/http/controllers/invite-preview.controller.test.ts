@@ -312,6 +312,5 @@ describe("POST /invites/preview", () => {
     expect(response.body).not.toContain("Acme");
   });
 
-  // "responds with Cache-Control: no-store" is not tested here: this module does not register the
-  // security-headers hook, so that check belongs to the e2e test.
+  // Cache-Control: no-store is an e2e check: this module lacks the security-headers hook.
 });

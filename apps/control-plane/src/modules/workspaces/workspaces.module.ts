@@ -1,39 +1,3 @@
-import {
-  SIGN_UP_WITH_INVITE,
-  type SignUpWithInvite,
-} from "./application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
-import type { InvitedAccounts } from "./application/ports/services/invited-accounts.port.ts";
-import { SignUpWithInviteUseCase } from "./application/use-cases/invites/sign-up-with-invite.use-case.ts";
-import { IdentityInvitedAccounts } from "./infrastructure/services/identity/identity-invited-accounts.ts";
-import {
-  INVITE_SIGN_UP_HTTP_OPTIONS,
-  InviteSignUpController,
-  type InviteSignUpHttpOptions,
-} from "./interface/http/controllers/invite-sign-up.controller.ts";
-import {
-  PREVIEW_INVITE,
-  type PreviewInvite,
-} from "./application/ports/use-cases/invites/preview-invite.use-case.port.ts";
-import type { AccountDirectory } from "./application/ports/services/account-directory.port.ts";
-import type {
-  RateLimiter,
-  RateLimitSetting,
-} from "./application/ports/services/rate-limiter.port.ts";
-import { PreviewInviteUseCase } from "./application/use-cases/invites/preview-invite.use-case.ts";
-import { IdentityAccountDirectory } from "./infrastructure/services/identity/identity-account-directory.ts";
-import { PrismaRateLimiter } from "./infrastructure/services/prisma/prisma-rate-limiter.ts";
-import { InvitePreviewController } from "./interface/http/controllers/invite-preview.controller.ts";
-import {
-  ACCEPT_MY_INVITE,
-  type AcceptMyInvite,
-} from "./application/ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
-import {
-  LIST_MY_INVITES,
-  type ListMyInvites,
-} from "./application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
-import { AcceptMyInviteUseCase } from "./application/use-cases/my-invites/accept-my-invite.use-case.ts";
-import { ListMyInvitesUseCase } from "./application/use-cases/my-invites/list-my-invites.use-case.ts";
-import { MyInvitesController } from "./interface/http/controllers/my-invites.controller.ts";
 import { Module, type DynamicModule, type Provider, type Type } from "@nestjs/common";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { RandomOpaqueTokenFactory } from "../../shared/infrastructure/crypto/random-opaque-token-factory.ts";
@@ -58,9 +22,15 @@ import {
   type RegisterInvitedUser,
 } from "../identity/index.ts";
 import type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
+import type { AccountDirectory } from "./application/ports/services/account-directory.port.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
 import type { IdGenerator } from "./application/ports/services/id-generator.port.ts";
+import type { InvitedAccounts } from "./application/ports/services/invited-accounts.port.ts";
 import type { OpaqueTokenFactory } from "./application/ports/services/opaque-token-factory.port.ts";
+import type {
+  RateLimiter,
+  RateLimitSetting,
+} from "./application/ports/services/rate-limiter.port.ts";
 import type { UserDirectory } from "./application/ports/services/user-directory.port.ts";
 import type { WorkspacesTransaction } from "./application/ports/services/workspaces-transaction.port.ts";
 import { AuthorizeWorkspaceActionUseCase } from "./application/use-cases/authorize-workspace-action.use-case.ts";
@@ -73,11 +43,6 @@ import {
   ACCEPT_INVITE,
   type AcceptInvite,
 } from "./application/ports/use-cases/invites/accept-invite.use-case.port.ts";
-import { RedeemInviteUseCase } from "./application/use-cases/invites/redeem-invite.use-case.ts";
-import {
-  REDEEM_INVITE,
-  type RedeemInvite,
-} from "./application/ports/use-cases/invites/redeem-invite.use-case.port.ts";
 import { CancelInviteUseCase } from "./application/use-cases/invites/cancel-invite.use-case.ts";
 import {
   CANCEL_INVITE,
@@ -93,6 +58,21 @@ import {
   LIST_INVITES,
   type ListInvites,
 } from "./application/ports/use-cases/invites/list-invites.use-case.port.ts";
+import { PreviewInviteUseCase } from "./application/use-cases/invites/preview-invite.use-case.ts";
+import {
+  PREVIEW_INVITE,
+  type PreviewInvite,
+} from "./application/ports/use-cases/invites/preview-invite.use-case.port.ts";
+import { RedeemInviteUseCase } from "./application/use-cases/invites/redeem-invite.use-case.ts";
+import {
+  REDEEM_INVITE,
+  type RedeemInvite,
+} from "./application/ports/use-cases/invites/redeem-invite.use-case.port.ts";
+import { SignUpWithInviteUseCase } from "./application/use-cases/invites/sign-up-with-invite.use-case.ts";
+import {
+  SIGN_UP_WITH_INVITE,
+  type SignUpWithInvite,
+} from "./application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
 import { ChangeMemberRoleUseCase } from "./application/use-cases/members/change-member-role.use-case.ts";
 import {
   CHANGE_MEMBER_ROLE,
@@ -108,6 +88,16 @@ import {
   REMOVE_MEMBER,
   type RemoveMember,
 } from "./application/ports/use-cases/members/remove-member.use-case.port.ts";
+import { AcceptMyInviteUseCase } from "./application/use-cases/my-invites/accept-my-invite.use-case.ts";
+import {
+  ACCEPT_MY_INVITE,
+  type AcceptMyInvite,
+} from "./application/ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
+import { ListMyInvitesUseCase } from "./application/use-cases/my-invites/list-my-invites.use-case.ts";
+import {
+  LIST_MY_INVITES,
+  type ListMyInvites,
+} from "./application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
 import { CreateWorkspaceUseCase } from "./application/use-cases/workspaces/create-workspace.use-case.ts";
 import {
   CREATE_WORKSPACE,
@@ -129,13 +119,23 @@ import {
   type ListMyWorkspaces,
 } from "./application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import { RolePermissions } from "./domain/services/role-permissions.ts";
+import { IdentityAccountDirectory } from "./infrastructure/services/identity/identity-account-directory.ts";
+import { IdentityInvitedAccounts } from "./infrastructure/services/identity/identity-invited-accounts.ts";
 import { IdentityUserDirectory } from "./infrastructure/services/identity/identity-user-directory.ts";
 import { MembershipsOnlyTransaction } from "./infrastructure/services/overrides/memberships-only-transaction.ts";
+import { PrismaRateLimiter } from "./infrastructure/services/prisma/prisma-rate-limiter.ts";
 import { PrismaWorkspacesTransaction } from "./infrastructure/repositories/prisma/prisma-workspaces-transaction.ts";
 import { InviteAcceptanceController } from "./interface/http/controllers/invite-acceptance.controller.ts";
+import { InvitePreviewController } from "./interface/http/controllers/invite-preview.controller.ts";
+import {
+  INVITE_SIGN_UP_HTTP_OPTIONS,
+  InviteSignUpController,
+  type InviteSignUpHttpOptions,
+} from "./interface/http/controllers/invite-sign-up.controller.ts";
 import { InvitesController } from "./interface/http/controllers/invites.controller.ts";
 import { MeController } from "./interface/http/controllers/me.controller.ts";
 import { MembersController } from "./interface/http/controllers/members.controller.ts";
+import { MyInvitesController } from "./interface/http/controllers/my-invites.controller.ts";
 import { WorkspacesController } from "./interface/http/controllers/workspaces.controller.ts";
 import { MembershipWorkspaceAuthorizer } from "./interface/http/guards/membership-workspace-authorizer.ts";
 

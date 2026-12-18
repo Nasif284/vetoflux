@@ -33,7 +33,7 @@ export class EmailComposer {
             "",
             link,
             "",
-            "The link is valid for 7 days and works only for this email address.",
+            "The link is valid for 7 days and joins the workspace with this email address.",
             "Please do not forward this email: anyone with the link can create an account for this address.",
             "If you did not expect this invite, you can ignore this email.",
           ),

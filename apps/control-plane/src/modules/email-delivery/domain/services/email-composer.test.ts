@@ -189,6 +189,14 @@ describe("EmailComposer content", () => {
     expect(text).toContain(payload.revealLink());
   });
 
+  it("the invite email does not claim the link works only for the invited address", () => {
+    const { text } = new EmailComposer().compose(payloadFor("invite"));
+    expect(text).not.toContain("works only for this email address");
+    expect(text).toContain(
+      "The link is valid for 7 days and joins the workspace with this email address.",
+    );
+  });
+
   it("tells a password reset user the 30 minute limit", () => {
     const { text } = new EmailComposer().compose(payloadFor("password_reset"));
     expect(text).toContain("30 minutes");
