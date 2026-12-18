@@ -9,15 +9,20 @@ type CreateWorkspaceRequest = components["schemas"]["CreateWorkspaceRequest"];
 type ErrorCode = components["schemas"]["ErrorBody"]["code"];
 type ErrorDetail = components["schemas"]["ErrorDetailResponse"];
 type ErrorResponse = components["schemas"]["ErrorResponse"];
+type InvitePreviewResponseEnvelope = components["schemas"]["InvitePreviewResponseEnvelope"];
 type InviteResponse = components["schemas"]["InviteResponse"];
 type InviteResponseEnvelope = components["schemas"]["InviteResponseEnvelope"];
 type InviteResponsePage = components["schemas"]["InviteResponsePage"];
+type InviteSignUpRequest = components["schemas"]["InviteSignUpRequest"];
 type MeResponseEnvelope = components["schemas"]["MeResponseEnvelope"];
 type MeWorkspace = components["schemas"]["MeWorkspace"];
+type MemberInviterResponse = components["schemas"]["MemberInviterResponse"];
 type MemberResponse = components["schemas"]["MemberResponse"];
 type MemberResponsePage = components["schemas"]["MemberResponsePage"];
 type MemberRoleResponseEnvelope = components["schemas"]["MemberRoleResponseEnvelope"];
 type MessageResponse = components["schemas"]["MessageResponse"];
+type MyInviteResponse = components["schemas"]["MyInviteResponse"];
+type MyInviteResponsePage = components["schemas"]["MyInviteResponsePage"];
 type SessionResponse = components["schemas"]["SessionResponse"];
 type SessionResponseEnvelope = components["schemas"]["SessionResponseEnvelope"];
 type SignInRequest = components["schemas"]["SignInRequest"];
@@ -71,6 +76,7 @@ export interface FakeMemberRecord {
   role: WorkspaceRole;
   version: number;
   readonly joinedAt: string;
+  readonly invitedBy: MemberInviterResponse | null;
 }
 
 export interface FakeInviteRecord {
@@ -100,6 +106,7 @@ export interface SeedMemberOptions {
   readonly id?: string;
   readonly joinedAt?: string;
   readonly version?: number;
+  readonly invitedBy?: MemberInviterResponse | null;
 }
 
 export interface SeedInviteOptions {
@@ -347,6 +354,7 @@ export class FakeApiServer {
       role,
       version: options.version ?? 1,
       joinedAt: options.joinedAt ?? new Date(Date.UTC(2026, 11, 10, 0, members.length)).toISOString(),
+      invitedBy: options.invitedBy ?? null,
     };
     members.push(member);
     this.#membersByWorkspace.set(workspaceId, members);
@@ -487,6 +495,9 @@ export class FakeApiServer {
     if (method === "POST" && url.pathname === "/api/v1/auth/signup/complete") {
       return this.#handleCompleteSignUp(body);
     }
+    if (method === "POST" && url.pathname === "/api/v1/auth/invite-signup") {
+      return this.#handleInviteSignUp(body);
+    }
     if (method === "POST" && url.pathname === "/api/v1/auth/login") {
       return this.#handleLogin(body);
     }
@@ -499,8 +510,18 @@ export class FakeApiServer {
     if (method === "GET" && url.pathname === "/api/v1/me") {
       return this.#handleMe(authorization);
     }
+    if (method === "GET" && url.pathname === "/api/v1/me/invites") {
+      return this.#handleListMyInvites(authorization, url.searchParams);
+    }
+    const myInviteAcceptMatch = /^\/api\/v1\/me\/invites\/([^/]+)\/accept$/.exec(url.pathname);
+    if (myInviteAcceptMatch !== null && method === "POST") {
+      return this.#handleAcceptMyInvite(authorization, myInviteAcceptMatch[1] ?? "");
+    }
     if (method === "POST" && url.pathname === "/api/v1/workspaces") {
       return this.#handleCreateWorkspace(authorization, idempotencyKey, body);
+    }
+    if (method === "POST" && url.pathname === "/api/v1/invites/preview") {
+      return this.#handlePreviewInvite(body);
     }
     if (method === "POST" && url.pathname === "/api/v1/invites/accept") {
       return this.#handleAcceptInvite(authorization, body);
@@ -952,6 +973,7 @@ export class FakeApiServer {
       role: m.role,
       version: m.version,
       joinedAt: m.joinedAt,
+      invitedBy: m.invitedBy,
     }));
 
     const envelope: MemberResponsePage = {
@@ -1323,7 +1345,9 @@ export class FakeApiServer {
     }
 
     matched.accepted = true;
-    this.seedMember(matched.workspaceId, auth, matched.role);
+    this.seedMember(matched.workspaceId, auth, matched.role, {
+      invitedBy: this.#inviterForUser(matched.createdBy),
+    });
     const envelope: AcceptInviteResponseEnvelope = {
       statusCode: 200,
       message: "OK",
@@ -1386,6 +1410,249 @@ export class FakeApiServer {
       headers["Retry-After"] = String(retryAfterSeconds);
     }
     return new Response(JSON.stringify(payload), { status, headers });
+  }
+
+  #inviterForUser(userId: string): MemberInviterResponse {
+    const inviter = this.#usersById.get(userId);
+    return {
+      userId,
+      displayName: inviter !== undefined ? inviter.display_name : null,
+    };
+  }
+
+  #findInviteByToken(token: string): FakeInviteRecord | undefined {
+    for (const invites of this.#invitesByWorkspace.values()) {
+      const found = invites.find((inv) => inv.token === token);
+      if (found !== undefined) {
+        return found;
+      }
+    }
+    return undefined;
+  }
+
+  #handlePreviewInvite(body: BodyInit | null | undefined): Response {
+    if (this.#rateLimitSeconds !== null) {
+      const retryAfter = this.#rateLimitSeconds;
+      this.#rateLimitSeconds = null;
+      return this.#errorJson(429, "VF_RATE_LIMITED", `req_${this.#nextSeq()}`, [], retryAfter);
+    }
+
+    const parsed = parseJsonBody(body);
+    if (
+      !isRecord(parsed) ||
+      typeof parsed["token"] !== "string" ||
+      parsed["token"].length === 0 ||
+      parsed["token"].length > 43
+    ) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, [
+        { field: "token", rule: "length" },
+      ]);
+    }
+
+    const matched = this.#findInviteByToken(parsed["token"]);
+    if (matched === undefined || matched.cancelled || matched.accepted) {
+      return this.#errorJson(400, "VF_TOKEN_INVALID", `req_${this.#nextSeq()}`);
+    }
+    if (matched.expired || Date.now() >= Date.parse(matched.expiresAt)) {
+      return this.#errorJson(410, "VF_INVITE_EXPIRED", `req_${this.#nextSeq()}`);
+    }
+
+    const ws = this.#workspacesById.get(matched.workspaceId);
+    const inviter = this.#usersById.get(matched.createdBy);
+    const accountExists = this.#usersByEmail.has(matched.email);
+    const envelope: InvitePreviewResponseEnvelope = {
+      statusCode: 200,
+      message: "OK",
+      data: {
+        workspaceName: ws?.name ?? "",
+        inviterDisplayName: inviter !== undefined ? inviter.display_name : null,
+        email: matched.email,
+        role: matched.role,
+        expiresAt: matched.expiresAt,
+        accountExists,
+      },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleInviteSignUp(body: BodyInit | null | undefined): Response {
+    if (this.#rateLimitSeconds !== null) {
+      const retryAfter = this.#rateLimitSeconds;
+      this.#rateLimitSeconds = null;
+      return this.#errorJson(429, "VF_RATE_LIMITED", `req_${this.#nextSeq()}`, [], retryAfter);
+    }
+
+    const parsed = parseJsonBody(body);
+    if (
+      !isRecord(parsed) ||
+      typeof parsed["token"] !== "string" ||
+      typeof parsed["displayName"] !== "string" ||
+      typeof parsed["password"] !== "string"
+    ) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+
+    const payload: InviteSignUpRequest = {
+      token: parsed["token"],
+      displayName: parsed["displayName"],
+      password: parsed["password"],
+    };
+
+    if (payload.token.length === 0 || payload.token.length > 43) {
+      return this.#errorJson(400, "VF_TOKEN_INVALID", `req_${this.#nextSeq()}`);
+    }
+
+    const matched = this.#findInviteByToken(payload.token);
+    if (matched === undefined || matched.cancelled || matched.accepted) {
+      return this.#errorJson(400, "VF_TOKEN_INVALID", `req_${this.#nextSeq()}`);
+    }
+    if (matched.expired || Date.now() >= Date.parse(matched.expiresAt)) {
+      return this.#errorJson(410, "VF_INVITE_EXPIRED", `req_${this.#nextSeq()}`);
+    }
+
+    const trimmedName = payload.displayName.trim();
+    if (trimmedName.length === 0 || trimmedName.length > 100) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, [
+        { field: "displayName", rule: "length" },
+      ]);
+    }
+    if (payload.password.length < 12 || payload.password.length > 128) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, [
+        { field: "password", rule: "length" },
+      ]);
+    }
+
+    if (this.#usersByEmail.has(matched.email)) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+
+    const user = this.seedUser({
+      email: matched.email,
+      display_name: trimmedName,
+      password: payload.password,
+    });
+    matched.accepted = true;
+    this.seedMember(matched.workspaceId, user, matched.role, {
+      invitedBy: this.#inviterForUser(matched.createdBy),
+    });
+
+    const session = this.#issueSession(user);
+    const envelope: SessionResponseEnvelope = {
+      statusCode: 201,
+      message: "Created",
+      data: session,
+    };
+    return this.#json(201, envelope);
+  }
+
+  #handleListMyInvites(authorization: string | null, searchParams: URLSearchParams): Response {
+    const auth = this.#authenticate(authorization);
+    if (auth instanceof Response) {
+      return auth;
+    }
+
+    const page = Number(searchParams.get("page") ?? "1");
+    const limit = Number(searchParams.get("limit") ?? "50");
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      page > 10000 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    ) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+
+    const nowMs = Date.now();
+    const openInvites: FakeInviteRecord[] = [];
+    for (const invites of this.#invitesByWorkspace.values()) {
+      for (const inv of invites) {
+        const ws = this.#workspacesById.get(inv.workspaceId);
+        if (
+          inv.email === auth.email &&
+          !inv.accepted &&
+          !inv.cancelled &&
+          !inv.expired &&
+          nowMs < Date.parse(inv.expiresAt) &&
+          ws?.status === "active"
+        ) {
+          openInvites.push(inv);
+        }
+      }
+    }
+    openInvites.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+
+    const totalItems = openInvites.length;
+    const totalPages = Math.ceil(totalItems / limit);
+    const start = (page - 1) * limit;
+    const slice: MyInviteResponse[] = openInvites.slice(start, start + limit).map((inv) => {
+      const ws = this.#workspacesById.get(inv.workspaceId);
+      const inviter = this.#usersById.get(inv.createdBy);
+      return {
+        id: inv.id,
+        workspaceName: ws?.name ?? "",
+        inviterDisplayName: inviter !== undefined ? inviter.display_name : null,
+        role: inv.role,
+        expiresAt: inv.expiresAt,
+      };
+    });
+
+    const envelope: MyInviteResponsePage = {
+      statusCode: 200,
+      message: "OK",
+      data: slice,
+      meta: { page, limit, totalItems, totalPages },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleAcceptMyInvite(authorization: string | null, inviteId: string): Response {
+    const auth = this.#authenticate(authorization);
+    if (auth instanceof Response) {
+      return auth;
+    }
+
+    if (!INVITE_ID_PATTERN.test(inviteId)) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+
+    let matched: FakeInviteRecord | undefined;
+    for (const invites of this.#invitesByWorkspace.values()) {
+      const found = invites.find((inv) => inv.id === inviteId);
+      if (found !== undefined) {
+        matched = found;
+        break;
+      }
+    }
+
+    if (
+      matched === undefined ||
+      matched.cancelled ||
+      matched.accepted ||
+      matched.email !== auth.email
+    ) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+
+    if (matched.expired || Date.now() >= Date.parse(matched.expiresAt)) {
+      return this.#errorJson(410, "VF_INVITE_EXPIRED", `req_${this.#nextSeq()}`);
+    }
+
+    matched.accepted = true;
+    this.seedMember(matched.workspaceId, auth, matched.role, {
+      invitedBy: this.#inviterForUser(matched.createdBy),
+    });
+
+    const envelope: AcceptInviteResponseEnvelope = {
+      statusCode: 200,
+      message: "OK",
+      data: {
+        workspaceId: matched.workspaceId,
+        role: matched.role,
+      },
+    };
+    return this.#json(200, envelope);
   }
 
   #nextSeq(): string {

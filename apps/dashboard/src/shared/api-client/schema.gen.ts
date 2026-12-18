@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/invite-signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InviteSignUpController_signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -132,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invites/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InvitePreviewController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -142,6 +174,38 @@ export interface paths {
         get: operations["MeController_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MyInvitesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/invites/{inviteId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MyInvitesController_accept"];
         delete?: never;
         options?: never;
         head?: never;
@@ -343,6 +407,25 @@ export interface components {
             /** @description The HTTP status, repeated in the body. */
             statusCode: number;
         };
+        InvitePreviewResponse: {
+            /** @description True when the invite's email already has an account: sign in, then accept. */
+            accountExists: boolean;
+            /** Format: email */
+            email: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Null when the inviter's account is gone. */
+            inviterDisplayName: string | null;
+            /** @enum {string} */
+            role: "admin" | "approver" | "viewer";
+            workspaceName: string;
+        };
+        InvitePreviewResponseEnvelope: {
+            data: components["schemas"]["InvitePreviewResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
         InviteResponse: {
             /** Format: date-time */
             createdAt: string;
@@ -368,6 +451,13 @@ export interface components {
             meta: components["schemas"]["PageMeta"];
             /** @description The HTTP status, repeated in the body. */
             statusCode: number;
+        };
+        InviteSignUpRequest: {
+            displayName: string;
+            /** Format: password */
+            password: string;
+            /** @description From the `#token=` fragment of the invite link. */
+            token: string;
         };
         LivenessResponse: {
             /** @enum {string} */
@@ -396,11 +486,18 @@ export interface components {
             role: "owner" | "admin" | "approver" | "viewer";
             slug: string;
         };
+        MemberInviterResponse: {
+            /** @description Null once the inviter is no longer a member of this workspace. */
+            displayName: string | null;
+            userId: string;
+        };
         MemberResponse: {
             displayName: string;
             /** Format: email */
             email: string;
             id: string;
+            /** @description Null for the member who created the workspace. */
+            invitedBy: components["schemas"]["MemberInviterResponse"] | null;
             /** Format: date-time */
             joinedAt: string;
             /** @enum {string} */
@@ -435,11 +532,32 @@ export interface components {
             /** @description The HTTP status, repeated in the body. */
             statusCode: number;
         };
+        MyInviteResponse: {
+            /** Format: date-time */
+            expiresAt: string;
+            id: string;
+            /** @description Null when the inviter's account is gone. */
+            inviterDisplayName: string | null;
+            /** @enum {string} */
+            role: "admin" | "approver" | "viewer";
+            workspaceName: string;
+        };
+        MyInviteResponsePage: {
+            data: components["schemas"]["MyInviteResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
         PageMeta: {
             limit: number;
             page: number;
             totalItems: number;
             totalPages: number;
+        };
+        PreviewInviteRequest: {
+            /** @description From the `#token=` fragment of the invite link. */
+            token: string;
         };
         ReadinessResponse: {
             /** @description Check name → status. */
@@ -584,6 +702,84 @@ export interface operations {
             };
             /** @description VF_VALIDATION_FAILED */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InviteSignUpController_signUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteSignUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Creates the account, accepts the invite and sets the refresh cookie. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED, VF_TOKEN_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INVITE_EXPIRED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_RATE_LIMITED */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -962,6 +1158,74 @@ export interface operations {
             };
         };
     };
+    InvitePreviewController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInviteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreviewResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED, VF_TOKEN_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INVITE_EXPIRED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     MeController_get: {
         parameters: {
             query?: never;
@@ -981,6 +1245,114 @@ export interface operations {
             };
             /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MyInvitesController_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
+                /** @description Page size, 1–100; default 50. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyInviteResponsePage"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MyInvitesController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptInviteResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INVITE_EXPIRED */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
