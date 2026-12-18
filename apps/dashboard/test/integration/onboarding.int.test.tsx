@@ -206,3 +206,281 @@ describe("onboarding: 2.1 Create workspace", () => {
     });
   });
 });
+
+function getEmailInput(inputs: readonly HTMLElement[], index: number): HTMLElement {
+  const el = inputs[index];
+  if (el === undefined) {
+    throw new Error(`Expected email input at index ${String(index)}`);
+  }
+  return el;
+}
+
+describe("onboarding: 2.2 Invite your team", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("W18: 2.2 starts with one Viewer row; Add another adds one; X removes one; duplicate emails are refused before sending", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const user = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(user);
+
+    const app = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    expect(await screen.findByRole("heading", { name: /invite your team/i })).toBeInTheDocument();
+
+    const emailInputs1 = screen.getAllByLabelText(/^email$/i);
+    const roleSelects1 = screen.getAllByLabelText<HTMLSelectElement>(/^role$/i);
+    expect(emailInputs1).toHaveLength(1);
+    expect(roleSelects1[0]?.value).toBe("viewer");
+
+    await app.user.click(screen.getByRole("button", { name: /add another/i }));
+    expect(screen.getAllByLabelText(/^email$/i)).toHaveLength(2);
+
+    const removeButtons = screen.getAllByRole("button", { name: /remove/i });
+    const firstRemove = removeButtons[0];
+    if (firstRemove !== undefined) {
+      await app.user.click(firstRemove);
+    }
+    expect(screen.getAllByLabelText(/^email$/i)).toHaveLength(1);
+
+    await app.user.click(screen.getByRole("button", { name: /add another/i }));
+    const emailInputs2 = screen.getAllByLabelText(/^email$/i);
+    await app.user.type(getEmailInput(emailInputs2, 0), "priya@acmepay.in");
+    await app.user.type(getEmailInput(emailInputs2, 1), "PRIYA@acmepay.in");
+
+    await app.user.click(screen.getByRole("button", { name: /send/i }));
+    expect(await screen.findByText(/this email is already in the list\./i)).toBeInTheDocument();
+    expect(server.requestCount("POST", `/api/v1/workspaces/${WS_ACME_ID}/invites`)).toBe(0);
+  });
+
+  it("W19: 2.2 partial failure: sent rows leave; failed row stays with conflict message; banner and buttons update", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const existingMember = server.seedUser({
+      email: "priya@acmepay.in",
+      display_name: "Priya Nair",
+    });
+    server.seedMember(WS_ACME_ID, existingMember, "viewer");
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    await screen.findByRole("heading", { name: /invite your team/i });
+
+    await app.user.click(screen.getByRole("button", { name: /add another/i }));
+    const emails = screen.getAllByLabelText(/^email$/i);
+    await app.user.type(getEmailInput(emails, 0), "rahul@acmepay.in");
+    await app.user.type(getEmailInput(emails, 1), "priya@acmepay.in");
+
+    await app.user.click(screen.getByRole("button", { name: /send/i }));
+
+    expect(await screen.findByText(/1 invite sent/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 couldn’t be sent/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/already a member, or already has an open invite\./i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/^email$/i)).toHaveLength(1);
+    expect(screen.getByLabelText(/^email$/i)).toHaveValue("priya@acmepay.in");
+    expect(screen.getByRole("button", { name: /send 1 invite/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue without it/i })).toBeInTheDocument();
+  });
+
+  it("W20: 2.2 a 429 in the middle sends no further POST, shows 'Too many requests', and keeps unsent rows", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(owner);
+
+    let invitePostCount = 0;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+      if (url.endsWith(`/api/v1/workspaces/${WS_ACME_ID}/invites`) && method === "POST") {
+        invitePostCount += 1;
+        if (invitePostCount === 2) {
+          return new Response(
+            JSON.stringify({
+              statusCode: 429,
+              message: "Rate limited",
+              error: {
+                code: "VF_RATE_LIMITED",
+                ruleId: null,
+                requestId: "req_429_w20",
+                retryable: true,
+                details: [],
+              },
+            }),
+            { status: 429, headers: { "content-type": "application/json" } },
+          );
+        }
+      }
+      return server.fetch(input, init);
+    });
+
+    const app = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    await screen.findByRole("heading", { name: /invite your team/i });
+
+    await app.user.click(screen.getByRole("button", { name: /add another/i }));
+    await app.user.click(screen.getByRole("button", { name: /add another/i }));
+    const emails = screen.getAllByLabelText(/^email$/i);
+    await app.user.type(getEmailInput(emails, 0), "one@acmepay.in");
+    await app.user.type(getEmailInput(emails, 1), "two@acmepay.in");
+    await app.user.type(getEmailInput(emails, 2), "three@acmepay.in");
+
+    await app.user.click(screen.getByRole("button", { name: /send/i }));
+
+    expect(await screen.findByText(/too many requests/i)).toBeInTheDocument();
+    expect(invitePostCount).toBe(2);
+    expect(screen.getAllByLabelText(/^email$/i)).toHaveLength(2);
+  });
+
+  it("W21: 2.2 sends one POST per row in order with unique keys; double click sends no duplicates; unchanged retry reuses key", async () => {
+    const server = new FakeApiServer({ delayMs: 80 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    await screen.findByRole("heading", { name: /invite your team/i });
+
+    await app.user.click(screen.getByRole("button", { name: /add another/i }));
+    const emails = screen.getAllByLabelText(/^email$/i);
+    await app.user.type(getEmailInput(emails, 0), "rahul@acmepay.in");
+    await app.user.type(getEmailInput(emails, 1), "meera@acmepay.in");
+
+    server.setUnreachable(true);
+    const sendBtn = screen.getByRole("button", { name: /send/i });
+    await app.user.dblClick(sendBtn);
+
+    expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
+    const firstBatch = server.requests.filter(
+      (req) => req.method === "POST" && req.path === `/api/v1/workspaces/${WS_ACME_ID}/invites`,
+    );
+    expect(firstBatch).toHaveLength(1);
+    const firstRowKey = firstBatch[0]?.idempotencyKey;
+    expect(firstRowKey).toBeTruthy();
+
+    server.setUnreachable(false);
+    await app.user.click(screen.getByRole("button", { name: /send/i }));
+
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    const allInvitePosts = server.requests.filter(
+      (req) => req.method === "POST" && req.path === `/api/v1/workspaces/${WS_ACME_ID}/invites`,
+    );
+    expect(allInvitePosts).toHaveLength(3);
+    expect(allInvitePosts[1]?.idempotencyKey).toBe(firstRowKey);
+    expect(allInvitePosts[2]?.idempotencyKey).not.toBe(firstRowKey);
+  });
+
+  it("W22: 2.2 'Skip for now' goes to /w/<slug>/settings/members and sends no invite", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    await screen.findByRole("heading", { name: /invite your team/i });
+
+    await app.user.click(screen.getByRole("button", { name: /skip for now/i }));
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(server.requestCount("POST", `/api/v1/workspaces/${WS_ACME_ID}/invites`)).toBe(0);
+  });
+
+  it("W23: 2.2 with every row sent goes to /w/<slug>/settings/members", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    await screen.findByRole("heading", { name: /invite your team/i });
+
+    await app.user.type(screen.getByLabelText(/^email$/i), "rahul@acmepay.in");
+    await app.user.click(screen.getByRole("button", { name: /send/i }));
+
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(server.requestCount("POST", `/api/v1/workspaces/${WS_ACME_ID}/invites`)).toBe(1);
+  });
+
+  it("W24: 2.2 has no Back button; /new/<slug>/invite for slug not in /me shows 'Workspace not available' and sends no request", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedWorkspace({ id: WS_LABS_ID, slug: "other-ws", name: "Other" });
+    server.seedSession(owner);
+
+    const app1 = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    await screen.findByRole("heading", { name: /invite your team/i });
+    expect(screen.queryByRole("button", { name: /back/i })).not.toBeInTheDocument();
+    app1.unmount();
+
+    renderApp({ initialEntries: ["/new/other-ws/invite"] });
+    expect(await screen.findByText(/workspace not available/i)).toBeInTheDocument();
+    expect(server.requestCount("GET", `/api/v1/workspaces/${WS_LABS_ID}`)).toBe(0);
+  });
+
+  it("W25: Create workspace from switcher runs 2.1 then 2.2 and lands in the new workspace, which the switcher lists", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(owner);
+
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+    await screen.findByRole("heading", { name: /^members$/i });
+
+    await app.user.click(screen.getByRole("button", { name: /acme pay/i }));
+    await app.user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
+
+    await app.user.type(await screen.findByLabelText(/workspace name/i), "Acme Labs");
+    await app.user.click(screen.getByRole("button", { name: /create workspace/i }));
+
+    await screen.findByRole("heading", { name: /invite your team/i });
+    await app.user.click(screen.getByRole("button", { name: /skip for now/i }));
+
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    const switcher = screen.getByRole("button", { name: /acme labs/i });
+    await app.user.click(switcher);
+    expect(await screen.findByRole("menuitem", { name: /acme pay/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /acme labs/i })).toBeInTheDocument();
+  });
+});

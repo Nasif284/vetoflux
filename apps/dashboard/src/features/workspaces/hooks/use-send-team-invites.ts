@@ -1,0 +1,92 @@
+import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import {
+  createIdempotencyKeyTracker,
+  type IdempotencyKeyTracker,
+} from "../../../shared/lib/idempotency-key.ts";
+import type { InviteRole } from "../interfaces/workspaces.interfaces.ts";
+import { mapCreateInviteError } from "../messages/workspaces.messages.ts";
+import { workspacesQueryKeys } from "./query-keys.ts";
+import { useWorkspacesService } from "./use-workspaces-service.ts";
+
+export interface TeamInviteDraftRow {
+  readonly id: string;
+  readonly email: string;
+  readonly role: InviteRole;
+  readonly error?: string;
+}
+
+export interface SendTeamInvitesResult {
+  readonly sentIds: ReadonlySet<string>;
+  readonly rowErrors: ReadonlyMap<string, string>;
+  readonly bannerError: DisplayError | null;
+  readonly rateLimited: boolean;
+}
+
+export function useSendTeamInvites(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const workspacesService = useWorkspacesService();
+  const [isSending, setIsSending] = useState(false);
+  const trackersRef = useRef(new Map<string, IdempotencyKeyTracker>());
+
+  async function sendRows(rows: readonly TeamInviteDraftRow[]): Promise<SendTeamInvitesResult> {
+    setIsSending(true);
+    const sentIds = new Set<string>();
+    const rowErrors = new Map<string, string>();
+    let bannerError: DisplayError | null = null;
+    let rateLimited = false;
+
+    try {
+      for (const row of rows) {
+        const trimmedEmail = row.email.trim();
+        if (trimmedEmail.length === 0) {
+          continue;
+        }
+        let tracker = trackersRef.current.get(row.id);
+        if (tracker === undefined) {
+          tracker = createIdempotencyKeyTracker();
+          trackersRef.current.set(row.id, tracker);
+        }
+        const idempotencyKey = tracker.keyFor({
+          email: trimmedEmail.toLowerCase(),
+          role: row.role,
+        });
+
+        try {
+          await workspacesService.createInvite(
+            workspaceId,
+            { email: trimmedEmail, role: row.role },
+            idempotencyKey,
+          );
+          sentIds.add(row.id);
+          trackersRef.current.delete(row.id);
+        } catch (error) {
+          const mapped = mapCreateInviteError(error);
+          if (mapped.kind === "row") {
+            rowErrors.set(row.id, mapped.message);
+          } else if (mapped.kind === "rate-limit") {
+            bannerError = mapped.banner;
+            rateLimited = true;
+            break;
+          } else {
+            bannerError = mapped.banner;
+            break;
+          }
+        }
+      }
+
+      if (sentIds.size > 0) {
+        await queryClient.invalidateQueries({
+          queryKey: workspacesQueryKeys.scope(workspaceId),
+        });
+      }
+    } finally {
+      setIsSending(false);
+    }
+
+    return { sentIds, rowErrors, bannerError, rateLimited };
+  }
+
+  return { isSending, sendRows };
+}

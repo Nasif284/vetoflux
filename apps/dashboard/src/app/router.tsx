@@ -39,7 +39,12 @@ export function AppRouter() {
             />
           }
         />
-        <Route path={ROUTES.inviteTeam} element={<InviteTeamPage />} />
+        <Route
+          path={ROUTES.inviteTeam}
+          element={
+            <InviteTeamPage buildMembersPath={workspaceMembersPath} appPath={ROUTES.app} />
+          }
+        />
         <Route
           path={ROUTES.workspace}
           element={

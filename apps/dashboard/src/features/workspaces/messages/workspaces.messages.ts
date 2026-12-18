@@ -63,3 +63,40 @@ export function mapCreateWorkspaceError(error: unknown): CreateWorkspaceErrorRes
     error: defaultErrorCopy(error),
   };
 }
+
+export type CreateInviteErrorResult =
+  | { readonly kind: "row"; readonly message: string }
+  | { readonly kind: "rate-limit"; readonly banner: DisplayError }
+  | { readonly kind: "banner"; readonly banner: DisplayError };
+
+export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
+  const classified = classifyError(error);
+  if (classified.kind === "api") {
+    if (classified.error.code === "VF_CONFLICT") {
+      return {
+        kind: "row",
+        message: "Already a member, or already has an open invite.",
+      };
+    }
+    if (classified.error.code === "VF_VALIDATION_FAILED") {
+      return {
+        kind: "row",
+        message: "Enter a valid email address.",
+      };
+    }
+    if (classified.error.code === "VF_RATE_LIMITED") {
+      return {
+        kind: "rate-limit",
+        banner: {
+          tone: "blocked",
+          title: "Too many requests",
+          message: "Wait a few minutes, then try again.",
+        },
+      };
+    }
+  }
+  return {
+    kind: "banner",
+    banner: defaultErrorCopy(error),
+  };
+}

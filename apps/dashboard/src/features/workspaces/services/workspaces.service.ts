@@ -1,7 +1,10 @@
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
+  CreateInviteInput,
+  CreateInviteRequest,
   CreateWorkspaceInput,
   CreateWorkspaceRequest,
+  InviteResponse,
   MeResponse,
   MeSummary,
   WorkspaceDetail,
@@ -62,6 +65,21 @@ export function createWorkspacesService(http: HttpClient) {
         idempotencyKey,
       });
       return toWorkspaceDetail(response);
+    },
+    async createInvite(
+      workspaceId: string,
+      input: CreateInviteInput,
+      idempotencyKey: string,
+    ): Promise<InviteResponse> {
+      const body: CreateInviteRequest = {
+        email: input.email.trim(),
+        role: input.role,
+      };
+      return http.request<InviteResponse>(`/api/v1/workspaces/${workspaceId}/invites`, {
+        method: "POST",
+        body,
+        idempotencyKey,
+      });
     },
   };
 }

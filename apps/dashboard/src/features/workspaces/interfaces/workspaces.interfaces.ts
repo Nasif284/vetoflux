@@ -4,13 +4,20 @@ export type MeResponse = components["schemas"]["MeResponse"];
 export type MeWorkspaceResponse = components["schemas"]["MeWorkspace"];
 export type WorkspaceResponse = components["schemas"]["WorkspaceResponse"];
 export type CreateWorkspaceRequest = components["schemas"]["CreateWorkspaceRequest"];
+export type CreateInviteRequest = components["schemas"]["CreateInviteRequest"];
+export type InviteResponse = components["schemas"]["InviteResponse"];
 export type WorkspaceRole = MeWorkspaceResponse["role"];
-export type InviteRole = components["schemas"]["CreateInviteRequest"]["role"];
+export type InviteRole = CreateInviteRequest["role"];
 
 export interface CreateWorkspaceInput {
   readonly name: string;
   readonly slug: string;
   readonly timeZone: string;
+}
+
+export interface CreateInviteInput {
+  readonly email: string;
+  readonly role: InviteRole;
 }
 
 export interface WorkspaceSummary {
