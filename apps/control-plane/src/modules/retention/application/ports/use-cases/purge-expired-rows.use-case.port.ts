@@ -7,6 +7,7 @@ export interface PurgeExpiredRowsResult {
   invites: number;
   emails: number;
   idempotencyKeys: number;
+  rateLimitCounters: number;
 }
 
 export interface PurgeExpiredRows {

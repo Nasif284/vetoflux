@@ -36,7 +36,8 @@ export async function idsOf(db: PrismaClient, table: string): Promise<string[]> 
 
 export async function resetRetentionTables(admin: PrismaClient): Promise<void> {
   await admin.$executeRaw`
-    TRUNCATE invites, signup_requests, idempotency_keys, email_outbox, workspaces, users CASCADE`;
+    TRUNCATE invites, signup_requests, idempotency_keys, email_outbox, rate_limit_counters,
+      workspaces, users CASCADE`;
   await admin.$executeRaw`
     INSERT INTO users (id, email, display_name, security_stamp, email_verified_at, updated_at, version)
     VALUES (${USER_ID}::uuid, 'alice@example.com'::citext, 'Alice', 'stamp', now(), now(), 1)`;
@@ -94,4 +95,11 @@ export function seedIdempotencyKey(admin: PrismaClient, id: string, expiresAt: D
     INSERT INTO idempotency_keys (id, user_id, scope, key, request_hash, created_at, expires_at)
     VALUES (${id}::uuid, ${USER_ID}::uuid, 'create_workspace', ${`key-${id}`},
             decode(repeat('00', 32), 'hex'), ${createdAt}::timestamptz, ${expiresAt}::timestamptz)`;
+}
+
+export function seedRateLimitWindow(admin: PrismaClient, n: number, windowStart: Date) {
+  // key_hash must be exactly 32 bytes; hits must be at least 1 (table CHECK constraints).
+  return admin.$executeRaw`
+    INSERT INTO rate_limit_counters (key_hash, window_start, hits)
+    VALUES (sha256(${`rate-limit-${String(n)}`}::bytea), ${windowStart}::timestamptz, 1)`;
 }

@@ -154,6 +154,18 @@ describe("PurgeExpiredRows", () => {
       expect(retention.remaining().idempotencyKeys).toBe(2);
     });
 
+    it("deletes rate-limit windows started before the cutoff and keeps one exactly at it", async () => {
+      const { retention, useCase } = setup();
+      retention.addRateLimitWindow({ windowStart: before(CUTOFFS.rateLimitWindowsStartedBefore) });
+      retention.addRateLimitWindow({ windowStart: CUTOFFS.rateLimitWindowsStartedBefore });
+      retention.addRateLimitWindow({ windowStart: after(CUTOFFS.rateLimitWindowsStartedBefore) });
+
+      const result = await useCase.execute({ batchSize: 100 });
+
+      expect(result.rateLimitCounters).toBe(1);
+      expect(retention.remaining().rateLimitCounters).toBe(2);
+    });
+
     it("returns zero for every table when nothing is old enough", async () => {
       const { useCase } = setup();
 
@@ -162,6 +174,7 @@ describe("PurgeExpiredRows", () => {
         invites: 0,
         emails: 0,
         idempotencyKeys: 0,
+        rateLimitCounters: 0,
       });
     });
 
@@ -186,12 +199,18 @@ describe("PurgeExpiredRows", () => {
       for (let i = 0; i < 4; i += 1) {
         retention.addIdempotencyKey({ expiresAt: before(NOW, DAY_MS) });
       }
+      for (let i = 0; i < 6; i += 1) {
+        retention.addRateLimitWindow({
+          windowStart: before(CUTOFFS.rateLimitWindowsStartedBefore, DAY_MS),
+        });
+      }
 
       await expect(useCase.execute({ batchSize: 100 })).resolves.toEqual({
         signupRequests: 3,
         invites: 2,
         emails: 1,
         idempotencyKeys: 4,
+        rateLimitCounters: 6,
       });
     });
   });
@@ -213,6 +232,9 @@ describe("PurgeExpiredRows", () => {
       );
       expect(retention.callsTo("deleteIdempotencyKeysExpiredBefore")[0]?.cutoff).toEqual(
         CUTOFFS.idempotencyKeysExpiredBefore,
+      );
+      expect(retention.callsTo("deleteRateLimitWindowsStartedBefore")[0]?.cutoff).toEqual(
+        CUTOFFS.rateLimitWindowsStartedBefore,
       );
     });
 
@@ -236,7 +258,7 @@ describe("PurgeExpiredRows", () => {
       const cutoffs = new Set(
         retention.calls.map((call) => `${call.method}:${call.cutoff.toISOString()}`),
       );
-      expect(cutoffs.size).toBe(4);
+      expect(cutoffs.size).toBe(5);
     });
   });
 
@@ -246,7 +268,7 @@ describe("PurgeExpiredRows", () => {
 
       await useCase.execute({ batchSize: 250 });
 
-      expect(retention.calls).toHaveLength(4);
+      expect(retention.calls).toHaveLength(5);
       expect(retention.calls.every((call) => call.limit === 250)).toBe(true);
     });
 
@@ -275,6 +297,21 @@ describe("PurgeExpiredRows", () => {
 
       expect(retention.callsTo("deleteIdempotencyKeysExpiredBefore")).toHaveLength(3);
       expect(result.idempotencyKeys).toBe(4);
+    });
+
+    it("drains rate-limit windows in batches", async () => {
+      const { retention, useCase } = setup();
+      for (let i = 0; i < 5; i += 1) {
+        retention.addRateLimitWindow({
+          windowStart: before(CUTOFFS.rateLimitWindowsStartedBefore, DAY_MS),
+        });
+      }
+
+      const result = await useCase.execute({ batchSize: 2 });
+
+      expect(retention.callsTo("deleteRateLimitWindowsStartedBefore")).toHaveLength(3);
+      expect(result.rateLimitCounters).toBe(5);
+      expect(retention.remaining().rateLimitCounters).toBe(0);
     });
 
     it("makes a single call for a table when the first call deletes fewer than the batch size", async () => {
@@ -309,6 +346,7 @@ describe("PurgeExpiredRows", () => {
         invites: 0,
         emails: 0,
         idempotencyKeys: 0,
+        rateLimitCounters: 0,
       });
     });
   });
@@ -361,6 +399,7 @@ describe("PurgeExpiredRows", () => {
       expect(retention.callsTo("deleteInvitesFinishedBefore")).toHaveLength(1);
       expect(retention.callsTo("deleteEmailsFinishedBefore")).toHaveLength(0);
       expect(retention.callsTo("deleteIdempotencyKeysExpiredBefore")).toHaveLength(0);
+      expect(retention.callsTo("deleteRateLimitWindowsStartedBefore")).toHaveLength(0);
     });
   });
 });

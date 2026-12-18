@@ -1,6 +1,7 @@
 const SIGNUP_REQUEST_RETENTION_DAYS = 90;
 const INVITE_RETENTION_DAYS = 30;
 const EMAIL_RETENTION_DAYS = 30;
+const RATE_LIMIT_WINDOW_RETENTION_DAYS = 1;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export interface RetentionCutoffs {
@@ -8,6 +9,7 @@ export interface RetentionCutoffs {
   invitesFinishedBefore: Date;
   emailsFinishedBefore: Date;
   idempotencyKeysExpiredBefore: Date;
+  rateLimitWindowsStartedBefore: Date;
 }
 
 export class RetentionPolicy {
@@ -17,6 +19,7 @@ export class RetentionPolicy {
       invitesFinishedBefore: daysBefore(now, INVITE_RETENTION_DAYS),
       emailsFinishedBefore: daysBefore(now, EMAIL_RETENTION_DAYS),
       idempotencyKeysExpiredBefore: new Date(now.getTime()),
+      rateLimitWindowsStartedBefore: daysBefore(now, RATE_LIMIT_WINDOW_RETENTION_DAYS),
     };
   }
 }

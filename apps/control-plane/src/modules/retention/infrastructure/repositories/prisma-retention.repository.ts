@@ -41,4 +41,14 @@ export class PrismaRetentionRepository implements RetentionRepository {
         WHERE expires_at < ${cutoff}::timestamptz
         LIMIT ${limit}::int)`;
   }
+
+  // s4_system may read only window_start, so a batch is whole windows: a window can pass `limit`.
+  deleteRateLimitWindowsStartedBefore(cutoff: Date, limit: number): Promise<number> {
+    return this.#prisma.$executeRaw`
+      DELETE FROM rate_limit_counters WHERE window_start IN (
+        SELECT DISTINCT window_start FROM rate_limit_counters
+        WHERE window_start < ${cutoff}::timestamptz
+        ORDER BY window_start
+        LIMIT ${limit}::int)`;
+  }
 }
