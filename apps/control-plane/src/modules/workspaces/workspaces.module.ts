@@ -6,7 +6,11 @@ import {
   keyBytes,
   type ControlPlaneConfig,
 } from "../../shared/infrastructure/config/control-plane-config.ts";
-import { PRISMA_CLIENT } from "../../shared/infrastructure/prisma/prisma.module.ts";
+import {
+  PRISMA_CLIENT,
+  TRANSACTION_SCOPE,
+} from "../../shared/infrastructure/prisma/prisma.module.ts";
+import type { PrismaTransactionScope } from "../../shared/infrastructure/prisma/transaction-scope.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
 import { GET_USER_PROFILE, type GetUserProfile } from "../identity/index.ts";
@@ -135,12 +139,17 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
         prisma: PrismaClient,
         config: ControlPlaneConfig,
         ids: IdGenerator,
+        scope: PrismaTransactionScope,
       ): WorkspacesTransaction =>
-        new PrismaWorkspacesTransaction(prisma, {
-          emailPayloadKey: keyBytes(config, "EMAIL_PAYLOAD_KEY"),
-          newId: () => ids.newId(),
-        }),
-      inject: [PRISMA_CLIENT, CONFIG, ID_GENERATOR],
+        new PrismaWorkspacesTransaction(
+          prisma,
+          {
+            emailPayloadKey: keyBytes(config, "EMAIL_PAYLOAD_KEY"),
+            newId: () => ids.newId(),
+          },
+          scope,
+        ),
+      inject: [PRISMA_CLIENT, CONFIG, ID_GENERATOR, TRANSACTION_SCOPE],
     },
     {
       provide: AUTHORIZER_TRANSACTION,

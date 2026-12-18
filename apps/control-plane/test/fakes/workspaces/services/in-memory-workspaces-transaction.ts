@@ -1,3 +1,4 @@
+import { SharedErrors } from "../../../../src/shared/domain/errors/shared.errors.ts";
 import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 import type {
   InviteTokenHolderRepositories,
@@ -112,7 +113,10 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     work: (repositories: InviteTokenRepositories) => Promise<T>,
   ): Promise<T> {
     this.inviteSignUpsSeen.push([userId, tokenHash]);
-    if (this.#inviteSignUpScope?.equals(userId) !== true) {
+    if (this.#inviteSignUpScope === null) {
+      return Promise.reject(SharedErrors.noOpenTransactionScope());
+    }
+    if (!this.#inviteSignUpScope.equals(userId)) {
       return Promise.reject(WorkspacesErrors.inviteSignUpOutsideTransaction());
     }
     return this.#run(async (repositories) => {

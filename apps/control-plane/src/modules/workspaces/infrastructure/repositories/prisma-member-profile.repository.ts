@@ -19,6 +19,8 @@ interface MemberProfileRow {
   joinedAt: Date;
   email: string;
   displayName: string;
+  invitedBy: string | null;
+  inviterDisplayName: string | null;
 }
 
 function toMemberProfile(row: MemberProfileRow): MemberProfile {
@@ -31,8 +33,10 @@ function toMemberProfile(row: MemberProfileRow): MemberProfile {
       role: Role.create(row.role),
       version: row.version,
       joinedAt: row.joinedAt,
-      // TODO(docs/specs/s4-invite-onboarding.md §3.5): read the inviter columns.
-      invitedBy: null,
+      invitedBy:
+        row.invitedBy === null
+          ? null
+          : { userId: UserId.create(row.invitedBy), displayName: row.inviterDisplayName },
     };
   } catch (error) {
     throw new Error("A stored member profile is not valid.", { cause: error });
@@ -49,7 +53,8 @@ export class PrismaMemberProfileRepository implements MemberProfileRepository {
   async list(workspaceId: WorkspaceId, pagination: Pagination): Promise<MemberProfilesPage> {
     const rows = await this.#tx.$queryRaw<MemberProfileRow[]>`
       SELECT membership_id::text AS "membershipId", user_id::text AS "userId", role, version,
-             joined_at AS "joinedAt", email::text AS email, display_name AS "displayName"
+             joined_at AS "joinedAt", email::text AS email, display_name AS "displayName",
+             invited_by::text AS "invitedBy", inviter_display_name AS "inviterDisplayName"
       FROM workspaces_member_profiles(${workspaceId.value}::uuid)
       ORDER BY membership_id
       LIMIT ${pagination.limit} OFFSET ${pagination.offset}`;

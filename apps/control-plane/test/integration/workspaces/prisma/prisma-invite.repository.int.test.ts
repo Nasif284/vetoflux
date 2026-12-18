@@ -439,6 +439,41 @@ describe("PrismaInviteRepository", () => {
     });
   });
 
+  describe("findByHash", () => {
+    const hash = (fill: number): TokenHash => TokenHash.create(hashBytes(fill));
+
+    it("findByHash finds an accepted invite too, without a lock, and only the one whose hash is set", async () => {
+      await seedInvite(admin, rowId(1), WORKSPACE_A, "bob@example.com", 1, {
+        acceptedAt: new Date(),
+      });
+      await seedInvite(admin, rowId(2), WORKSPACE_A, "carol@example.com", 2);
+      const locked = newGate();
+      const release = newGate();
+
+      const holder = withToken(USER_C, 2, async (tx) => {
+        await new PrismaInviteRepository(tx).findByHashForUpdate(hash(2));
+        locked.open();
+        await release.opened;
+      });
+      await locked.opened;
+      const whileLocked = await withToken(USER_C, 2, (tx) =>
+        new PrismaInviteRepository(tx).findByHash(hash(2)),
+      );
+      release.open();
+      await holder;
+      const accepted = await withToken(USER_B, 1, (tx) =>
+        new PrismaInviteRepository(tx).findByHash(hash(1)),
+      );
+      const otherHash = await withToken(USER_B, 1, (tx) =>
+        new PrismaInviteRepository(tx).findByHash(hash(2)),
+      );
+
+      expect(requireInvite(accepted).isAccepted()).toBe(true);
+      expect(requireInvite(whileLocked).id.value).toBe(rowId(2));
+      expect(otherHash).toBeNull();
+    });
+  });
+
   describe("save", () => {
     it("writes accepted_at and accepted_by after the membership is added, and changes nothing else", async () => {
       await seedInvite(admin, rowId(1), WORKSPACE_A, "bob@example.com", 1);
