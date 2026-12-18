@@ -20,6 +20,9 @@ export interface InviteRepository {
 
   findByHashForUpdate(tokenHash: TokenHash): Promise<Invite | null>;
 
+  /** No lock; finds accepted invites too. */
+  findByHash(tokenHash: TokenHash): Promise<Invite | null>;
+
   save(invite: Invite): Promise<void>;
 
   listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<InvitesPage>;

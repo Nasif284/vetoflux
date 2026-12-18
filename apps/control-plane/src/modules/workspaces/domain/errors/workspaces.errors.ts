@@ -62,6 +62,7 @@ export const WorkspacesErrors = {
       "A membership can only come from an invite accepted by the same user.",
     ),
 
+  // Security: one answer for unknown, malformed, another email's and used invites.
   inviteNotFound: () => new DomainError(ErrorCodes.NOT_FOUND, "Invite not found."),
 
   inviteRateLimited: () =>

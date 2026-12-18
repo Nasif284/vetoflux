@@ -52,6 +52,10 @@ export class InMemoryInviteRepository implements InviteRepository {
     );
   }
 
+  findByHash(tokenHash: TokenHash): Promise<Invite | null> {
+    return this.findByHashForUpdate(tokenHash);
+  }
+
   findByHashForUpdate(tokenHash: TokenHash): Promise<Invite | null> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
