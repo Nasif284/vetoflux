@@ -154,12 +154,12 @@ export function PendingInvitesSection({
                 <TableRow key={invite.id}>
                   <TableCell>{invite.email}</TableCell>
                   <TableCell type="custom">
-                    <Badge tone="neutral" label={ROLE_LABELS[invite.role]} />
+                    <Badge tone="neutral" label={ROLE_LABELS[invite.role]} showDot={false} />
                   </TableCell>
                   <TableCell type="custom">
                     <div className="flex items-center gap-8">
                       <span className="text-body text-text-secondary">{sent.text}</span>
-                      {sent.isExpired ? <Badge tone="held" label="Expired" /> : null}
+                      {sent.isExpired ? <Badge tone="held" label="Expired" showDot={false} /> : null}
                     </div>
                   </TableCell>
                   <TableCell type="custom">

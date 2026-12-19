@@ -56,7 +56,7 @@ export function InviteSummary({ preview, mode }: InviteSummaryProps) {
         <p className="text-body text-text-secondary">{subtitle}</p>
       </div>
       <div className="flex items-center gap-8">
-        <Badge tone="neutral" label={ROLE_LABELS[preview.role]} />
+        <Badge tone="neutral" label={ROLE_LABELS[preview.role]} showDot={false} />
         <span className="text-small text-text-secondary">
           {INVITE_ROLE_DESCRIPTIONS[preview.role]}
         </span>
