@@ -181,7 +181,7 @@ describe("onboarding: 2.1 Create workspace", () => {
     expect(screen.getByRole("button", { name: /acme pay/i })).toBeInTheDocument();
   });
 
-  it("W27: Sign out from 2.1 top bar signs out; a 503 shows 'Sign-out didn't finish' without leaving 2.1", async () => {
+  it("W27: \"Sign out\" in the onboarding top bar signs out from 2.1 and 2.2", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -363,7 +363,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     expect(screen.getAllByLabelText(/^email$/i)).toHaveLength(2);
   });
 
-  it("W21: 2.2 sends one POST per row in order with unique keys, puts row errors on network/API failure without stopping, and reuses keys on retry", async () => {
+  it("W21: 2.2 sends one POST per row in order, each with its own key; a double click sends no duplicates; resending an unchanged failed row reuses its key", async () => {
     const server = new FakeApiServer({ delayMs: 80 });
     vi.stubGlobal("fetch", server.fetch);
 

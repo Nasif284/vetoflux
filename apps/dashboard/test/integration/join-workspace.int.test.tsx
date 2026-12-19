@@ -11,7 +11,7 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     vi.unstubAllGlobals();
   });
 
-  it("W48: after sign-in and on /app, a user with no workspace and an open invite goes to /join; with no invite, to /new", async () => {
+  it("W48: after sign-in, after P33 sign-up and on /app, a user with no workspace and an open invite goes to /join; with no invite, to /new", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 

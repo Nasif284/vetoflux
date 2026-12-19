@@ -121,7 +121,7 @@ describe("P03 Accept invite (/invite)", () => {
     ).toHaveLength(1);
   });
 
-  it("W58: removes #token before preview and after failure, and never leaks token", async () => {
+  it("W58: removes #token before the preview request; sends exactly one preview per load (StrictMode on); the token is never in any URL, the document, a query key, the query or mutation cache, localStorage, sessionStorage or document.cookie, after success and after failure", async () => {
     const storageSetSpy = vi.spyOn(Storage.prototype, "setItem");
     const cookieSetSpy = vi.spyOn(Document.prototype, "cookie", "set");
     const server = new FakeApiServer({ delayMs: 10 });
@@ -205,7 +205,7 @@ describe("P03 Accept invite (/invite)", () => {
     }
   });
 
-  it("W59: sends one preview under StrictMode and sends no accept or invite-signup on load", async () => {
+  it("W59: opening the link sends no accept and no invite sign-up; only the buttons do", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 

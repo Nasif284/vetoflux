@@ -11,7 +11,7 @@ describe("workspace access, shell, and switcher", () => {
     vi.unstubAllGlobals();
   });
 
-  it("W5: switching from A to B never shows A's members on B's page and removes A's cache keys", async () => {
+  it("W5: switching from A to B never shows A's members on B's page; afterwards the cache holds no key under [\"w\", <A's id>]", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     let releaseLabsMembers: () => void = () => {};
     let holdLabsMembers = false;
@@ -110,7 +110,7 @@ describe("workspace access, shell, and switcher", () => {
     expect(screen.queryByText(/acme pay/i)).not.toBeInTheDocument();
   });
 
-  it("W12: switcher lists /me workspaces with current marked, keeps /settings/members, goes to /new?from=..., and works with keyboard", async () => {
+  it("W12: the switcher lists /me workspaces with the current one marked; choosing another keeps /settings/members; \"Create workspace\" goes to /new?from=<current slug>; keyboard alone works", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
