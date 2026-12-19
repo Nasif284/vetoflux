@@ -65,6 +65,9 @@ export function InviteTeammateDialog({
       onClose={onClose}
       title="Invite a teammate"
       description="They get an email with a link that works for 7 days"
+      showCloseButton
+      headerDivider
+      className="max-w-[500px] bg-bg-page"
       footer={
         <>
           <Button variant="secondary" disabled={isPending} onClick={onClose}>
@@ -113,21 +116,24 @@ export function InviteTeammateDialog({
 
         <div className="flex flex-col gap-8">
           <span className="text-small-medium text-text-primary">Role</span>
-          <div className="flex flex-col gap-10">
+          <div className="flex flex-col gap-8">
             {INVITE_ROLE_VALUES.map((optionRole) => (
-              <Radio
-                key={optionRole}
-                id={`${formId}-role-${optionRole}`}
-                name="invite-role"
-                value={optionRole}
-                label={ROLE_LABELS[optionRole]}
-                description={INVITE_ROLE_DESCRIPTIONS[optionRole]}
-                checked={role === optionRole}
-                disabled={isPending}
-                onChange={() => {
-                  setRole(optionRole);
-                }}
-              />
+              <div key={optionRole} className="flex items-baseline gap-8">
+                <Radio
+                  id={`${formId}-role-${optionRole}`}
+                  name="invite-role"
+                  value={optionRole}
+                  label={ROLE_LABELS[optionRole]}
+                  checked={role === optionRole}
+                  disabled={isPending}
+                  onChange={() => {
+                    setRole(optionRole);
+                  }}
+                />
+                <span className="flex-1 text-small text-text-tertiary">
+                  {INVITE_ROLE_DESCRIPTIONS[optionRole]}
+                </span>
+              </div>
             ))}
           </div>
           {fieldError?.field === "role" ? (
