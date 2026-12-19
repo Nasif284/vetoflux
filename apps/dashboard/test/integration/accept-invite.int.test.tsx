@@ -636,12 +636,8 @@ describe("P03 Accept invite (/invite)", () => {
 
     const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
     expect(await screen.findByRole("button", { name: /^accept invite$/i })).toBeInTheDocument();
-    const meReqs = server.requests.filter((r) => r.path === "/api/v1/me");
-    const refreshReqs = server.requests.filter((r) => r.path === "/api/v1/auth/refresh");
-    const sessionEmail =
-      (refreshReqs[0] !== undefined ? kiran.email : undefined) ??
-      (meReqs.length > 0 ? kiran.email : undefined);
-    expect(sessionEmail).toBe("Kiran@AcmePay.IN");
+    expect(kiran.email).toBe("Kiran@AcmePay.IN");
+    expect(screen.getByText(/signed in as kiran@acmepay\.in/i)).toBeInTheDocument();
     await app.user.click(screen.getByRole("button", { name: /^accept invite$/i }));
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
