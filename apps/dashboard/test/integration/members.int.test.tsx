@@ -89,6 +89,8 @@ describe("settings: 14.2 Members list", () => {
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
 
     expect(await screen.findByText(/could not load members/i)).toBeInTheDocument();
+    expect(screen.queryByText(/0 members/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("tabpanel", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByText(/req_members_500_w40/)).toBeInTheDocument();
     expect(screen.queryByText(/SECRET_BACKEND_MARKER_W40/)).not.toBeInTheDocument();
 

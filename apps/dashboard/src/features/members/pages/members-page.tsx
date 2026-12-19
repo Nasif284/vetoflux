@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
@@ -164,6 +164,8 @@ export function MembersPage() {
         };
 
   const membersCount = membersQuery.data?.meta.totalItems ?? membersQuery.data?.items.length ?? 0;
+  const membersTabId = useId();
+  const membersPanelId = useId();
 
   return (
     <div className="flex flex-col gap-24">
@@ -176,39 +178,59 @@ export function MembersPage() {
         </div>
 
         <div className="flex items-center border-b border-border-default" role="tablist">
-          <span
+          <button
+            type="button"
+            id={membersTabId}
             role="tab"
             aria-selected="true"
-            className="border-b-2 border-text-primary pb-8 text-body-medium text-text-primary"
+            aria-controls={membersPanelId}
+            className="border-b-2 border-text-primary pb-8 text-body-medium text-text-primary cursor-pointer"
           >
             Members
-          </span>
+          </button>
         </div>
       </div>
 
-      <div className="flex items-start justify-between gap-16">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-heading-3 text-text-primary">
-            {membersCount} {membersCount === 1 ? "member" : "members"}
-          </h2>
-          <p className="text-small text-text-secondary">
-            Roles apply to the whole workspace. There is always at least one owner.
-          </p>
-        </div>
-        {canManage ? (
-          <Button
-            variant="primary"
-            icon={<IconPlus size={16} />}
-            onClick={() => {
-              setInviteDialogError(null);
-              setInviteFieldError(null);
-              setInviteDialogOpen(true);
-            }}
-          >
-            Invite teammate
-          </Button>
+      <div
+        id={membersPanelId}
+        role="tabpanel"
+        aria-labelledby={membersTabId}
+        className="flex flex-col gap-24"
+      >
+        {!membersQuery.isError || canManage ? (
+          <div className="flex items-start justify-between gap-16">
+            {membersQuery.isPending ? (
+              <div className="flex flex-col gap-6" aria-hidden="true">
+                <div className="h-[20px] w-[104px] animate-pulse rounded-sm bg-bg-subtle" />
+                <div className="h-[14px] w-[280px] animate-pulse rounded-sm bg-bg-subtle" />
+              </div>
+            ) : membersQuery.isError ? (
+              <div />
+            ) : (
+              <div className="flex flex-col gap-2">
+                <h2 className="text-heading-3 text-text-primary">
+                  {membersCount} {membersCount === 1 ? "member" : "members"}
+                </h2>
+                <p className="text-small text-text-secondary">
+                  Roles apply to the whole workspace. There is always at least one owner.
+                </p>
+              </div>
+            )}
+            {canManage ? (
+              <Button
+                variant="primary"
+                icon={<IconPlus size={16} />}
+                onClick={() => {
+                  setInviteDialogError(null);
+                  setInviteFieldError(null);
+                  setInviteDialogOpen(true);
+                }}
+              >
+                Invite teammate
+              </Button>
+            ) : null}
+          </div>
         ) : null}
-      </div>
 
       {membersQuery.isPending ? (
         <div aria-label="Loading members">
@@ -279,6 +301,7 @@ export function MembersPage() {
           }}
         />
       )}
+      </div>
 
       <ChangeRoleDialog
         pending={resolvedPendingRoleChange}
