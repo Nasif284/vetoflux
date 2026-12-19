@@ -8,7 +8,7 @@ import type { WorkspaceRole, WorkspaceSummary } from "../interfaces/workspaces.i
 export interface WorkspaceSwitcherMenuProps {
   readonly currentName: string;
   readonly currentSlug: string;
-  readonly currentRole: WorkspaceRole;
+  readonly currentRole?: WorkspaceRole;
   readonly workspaces: readonly WorkspaceSummary[];
   readonly onSelectWorkspace: (slug: string) => void;
   readonly onCreateWorkspace: () => void;
@@ -58,7 +58,11 @@ export function WorkspaceSwitcherMenu({
       <div ref={triggerRef}>
         <WorkspaceSwitcher
           name={currentName}
-          subtitle={`${currentSlug} · ${ROLE_LABELS[currentRole]}`}
+          subtitle={
+            currentSlug.length > 0 && currentRole !== undefined
+              ? `${currentSlug} · ${ROLE_LABELS[currentRole]}`
+              : "Switch workspace"
+          }
           expanded={open}
           onClick={() => {
             setOpen((prev) => !prev);

@@ -54,6 +54,31 @@ export function WorkspaceLayout({
     );
   }
 
+  if (resolution.status === "unavailable" && meQuery.data !== undefined) {
+    return (
+      <WorkspaceShell
+        workspace={null}
+        workspaces={meQuery.data.workspaces}
+        user={meQuery.data.user}
+        onSelectWorkspace={(nextSlug) => {
+          void navigate(buildMembersPath(nextSlug));
+        }}
+        onCreateWorkspace={() => {
+          void navigate(buildNewWorkspacePath(slug ?? ""));
+        }}
+        onNavigateMembers={() => {
+          void navigate(appPath);
+        }}
+      >
+        <WorkspaceUnavailable
+          onGoHome={() => {
+            void navigate(appPath, { replace: true });
+          }}
+        />
+      </WorkspaceShell>
+    );
+  }
+
   if (resolution.status === "unavailable") {
     return (
       <WorkspaceUnavailable

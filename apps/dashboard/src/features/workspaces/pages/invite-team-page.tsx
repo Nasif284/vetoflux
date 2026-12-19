@@ -5,9 +5,10 @@ import { Logo } from "../../../shared/ui/logo.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { InviteTeamForm } from "../components/invite-team-form.tsx";
 import { OnboardingLayout } from "../components/onboarding-layout.tsx";
+import { WorkspaceUnavailable } from "../components/workspace-unavailable.tsx";
 import { canManageMembers } from "../constants/role-permissions.ts";
 import { useWorkspaceBySlug } from "../hooks/use-workspace-by-slug.ts";
-import { mapWorkspacesLoadError } from "../messages/workspaces.messages.ts";
+import { mapWorkspaceLoadError } from "../messages/workspaces.messages.ts";
 
 export interface InviteTeamPageProps {
   readonly buildMembersPath: (slug: string) => string;
@@ -28,7 +29,7 @@ export function InviteTeamPage({ buildMembersPath, appPath }: InviteTeamPageProp
   }
 
   if (resolution.status === "error") {
-    const loadError = mapWorkspacesLoadError(resolution.error);
+    const loadError = mapWorkspaceLoadError(resolution.error);
     return (
       <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
         <header className="flex w-full items-center">
@@ -57,30 +58,13 @@ export function InviteTeamPage({ buildMembersPath, appPath }: InviteTeamPageProp
 
   if (resolution.status === "unavailable" || !canManageMembers(resolution.workspace.myRole)) {
     return (
-      <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
-        <header className="flex w-full items-center">
-          <Logo variant="horizontal" size="md" />
-        </header>
-        <main className="flex flex-1 items-center justify-center py-32">
-          <div className="flex w-full max-w-[380px] flex-col gap-16">
-            <h1 className="text-heading-1 text-text-primary">Workspace not available</h1>
-            <p className="text-body text-text-secondary">
-              It doesn’t exist, or you don’t have access to it.
-            </p>
-            <Button
-              variant="primary"
-              onClick={() => {
-                void navigate(appPath);
-              }}
-            >
-              Go to Vetoflux
-            </Button>
-          </div>
-        </main>
-        <footer className="flex w-full items-center">
-          <p className="text-small text-text-tertiary">© 2026 Vetoflux</p>
-        </footer>
-      </div>
+      <OnboardingLayout>
+        <WorkspaceUnavailable
+          onGoHome={() => {
+            void navigate(appPath);
+          }}
+        />
+      </OnboardingLayout>
     );
   }
 

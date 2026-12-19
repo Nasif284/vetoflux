@@ -13,7 +13,7 @@ import { mapSignOutError } from "../messages/workspaces.messages.ts";
 export interface AccountMenuProps {
   readonly displayName: string;
   readonly email: string;
-  readonly role: WorkspaceRole;
+  readonly role?: WorkspaceRole;
 }
 
 function getInitials(displayName: string, email: string): string {
@@ -93,7 +93,7 @@ export function AccountMenu({ displayName, email, role }: AccountMenuProps) {
         <span className="flex min-w-0 flex-1 flex-col items-start">
           <span className="w-full truncate text-body-medium text-text-primary">{displayName}</span>
           <span className="w-full truncate text-small text-text-secondary">
-            {ROLE_LABELS[role]} · {email}
+            {role !== undefined ? `${ROLE_LABELS[role]} · ${email}` : email}
           </span>
         </span>
         <IconChevronsUpDown size={16} className="shrink-0 text-text-secondary" />

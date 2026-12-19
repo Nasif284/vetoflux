@@ -13,7 +13,7 @@ import { AccountMenu } from "./account-menu.tsx";
 import { WorkspaceSwitcherMenu } from "./workspace-switcher-menu.tsx";
 
 export interface WorkspaceShellProps {
-  readonly workspace: CurrentWorkspace;
+  readonly workspace: CurrentWorkspace | null;
   readonly workspaces: readonly WorkspaceSummary[];
   readonly user: MeUserSummary;
   readonly onSelectWorkspace: (slug: string) => void;
@@ -40,9 +40,9 @@ export function WorkspaceShell({
               <Logo variant="horizontal" size="md" />
             </div>
             <WorkspaceSwitcherMenu
-              currentName={workspace.name}
-              currentSlug={workspace.slug}
-              currentRole={workspace.myRole}
+              currentName={workspace?.name ?? "Select workspace"}
+              currentSlug={workspace?.slug ?? ""}
+              currentRole={workspace?.myRole}
               workspaces={workspaces}
               onSelectWorkspace={onSelectWorkspace}
               onCreateWorkspace={onCreateWorkspace}
@@ -52,16 +52,18 @@ export function WorkspaceShell({
         }
       >
         <div className="flex-1" />
-        <SidebarItem
-          label="Settings"
-          icon={<IconSettings size={16} />}
-          active
-          onClick={onNavigateMembers}
-        />
+        {workspace !== null ? (
+          <SidebarItem
+            label="Settings"
+            icon={<IconSettings size={16} />}
+            active
+            onClick={onNavigateMembers}
+          />
+        ) : null}
         <AccountMenu
           displayName={user.displayName}
           email={user.email}
-          role={workspace.myRole}
+          role={workspace?.myRole}
         />
       </AppSidebar>
       <div className="flex min-w-0 flex-1 flex-col">
