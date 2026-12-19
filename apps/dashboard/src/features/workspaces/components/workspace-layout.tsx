@@ -15,7 +15,7 @@ import { WorkspaceUnavailable } from "./workspace-unavailable.tsx";
 export interface WorkspaceLayoutProps {
   readonly appPath: string;
   readonly buildMembersPath: (slug: string) => string;
-  readonly buildNewWorkspacePath: (slug: string) => string;
+  readonly buildNewWorkspacePath: (slug?: string) => string;
 }
 
 export function WorkspaceLayout({
@@ -71,7 +71,7 @@ export function WorkspaceLayout({
           void navigate(buildMembersPath(nextSlug));
         }}
         onCreateWorkspace={() => {
-          void navigate(buildNewWorkspacePath(slug ?? ""));
+          void navigate(buildNewWorkspacePath());
         }}
         onNavigateMembers={() => {
           void navigate(appPath);

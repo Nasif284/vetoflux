@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
 import { CreateWorkspaceForm } from "../components/create-workspace-form.tsx";
 import { OnboardingLayout } from "../components/onboarding-layout.tsx";
@@ -17,7 +16,6 @@ export function CreateWorkspacePage({
 }: CreateWorkspacePageProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const queryClient = useQueryClient();
   const meQuery = useMe();
 
   const workspaces = meQuery.data?.workspaces ?? [];
@@ -32,9 +30,6 @@ export function CreateWorkspacePage({
     <OnboardingLayout step={1}>
       <CreateWorkspaceForm
         onCreated={(workspace) => {
-          queryClient.removeQueries({
-            predicate: (query) => query.queryKey[0] === "w" && query.queryKey[1] !== workspace.id,
-          });
           void navigate(buildInviteTeamPath(workspace.slug));
         }}
         onCancel={

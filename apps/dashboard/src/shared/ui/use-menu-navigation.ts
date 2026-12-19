@@ -11,7 +11,8 @@ export function useMenuNavigation(
       return;
     }
 
-    const firstItem = containerRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
+    const container = containerRef.current;
+    const firstItem = container?.querySelector<HTMLElement>('[role="menuitem"]');
     firstItem?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -27,7 +28,7 @@ export function useMenuNavigation(
       }
 
       const items = Array.from(
-        containerRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+        container?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
       );
       if (items.length === 0) {
         return;
@@ -50,18 +51,18 @@ export function useMenuNavigation(
 
     const handleMouseDown = (event: MouseEvent) => {
       if (
-        containerRef.current !== null &&
+        container !== null &&
         event.target instanceof Node &&
-        !containerRef.current.contains(event.target)
+        !container.contains(event.target)
       ) {
         onClose();
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
+    container?.addEventListener("keydown", handleKeyDown);
     document.addEventListener("mousedown", handleMouseDown);
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
+      container?.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("mousedown", handleMouseDown);
     };
   }, [open, containerRef, onClose, onReturnFocus]);

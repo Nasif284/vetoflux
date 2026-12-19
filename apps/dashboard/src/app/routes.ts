@@ -12,7 +12,10 @@ export const ROUTES = {
   acceptInvite: "/invite",
 } as const;
 
-export function newWorkspaceFromPath(slug: string): string {
+export function newWorkspaceFromPath(slug?: string): string {
+  if (slug === undefined || slug === "") {
+    return ROUTES.newWorkspace;
+  }
   return `${ROUTES.newWorkspace}?from=${encodeURIComponent(slug)}`;
 }
 

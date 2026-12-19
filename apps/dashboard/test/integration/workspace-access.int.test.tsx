@@ -60,6 +60,15 @@ describe("workspace access, shell, and switcher", () => {
       expect(app.queryClient.getQueryData(["w", WS_LABS_ID, "workspace"])).toBeDefined();
     });
     expect(app.queryClient.getQueryCache().findAll({ queryKey: ["w", WS_ACME_ID] })).toHaveLength(0);
+
+    // A -> /new -> B also removes B's previous scope from cache on workspace creation
+    await app.user.click(screen.getByRole("button", { name: /acme labs/i }));
+    await app.user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
+    await app.user.type(await screen.findByLabelText(/workspace name/i), "Beta Pay");
+    await app.user.click(screen.getByRole("button", { name: /create workspace/i }));
+    await app.user.click(await screen.findByRole("button", { name: /skip for now/i }));
+    expect(await screen.findByRole("button", { name: /beta pay/i })).toBeInTheDocument();
+    expect(app.queryClient.getQueryCache().findAll({ queryKey: ["w", WS_LABS_ID] })).toHaveLength(0);
   });
 
   it("W6: signing out and in as another user shows none of the first user's workspaces and clears cache", async () => {

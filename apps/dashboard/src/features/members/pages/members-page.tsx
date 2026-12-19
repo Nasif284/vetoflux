@@ -93,6 +93,11 @@ export function MembersPage() {
   }
 
   function handleConfirmRoleChange(pending: PendingRoleChange): void {
+    if (pending.member.role === pending.nextRole) {
+      setDialogError(null);
+      setPendingRoleChange(null);
+      return;
+    }
     setDialogError(null);
     changeRoleMutation.mutate(
       {

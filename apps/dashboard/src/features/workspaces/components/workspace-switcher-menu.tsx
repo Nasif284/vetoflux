@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import { IconCheck } from "../../../shared/ui/icons/check.tsx";
 import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
+import { useMenuNavigation } from "../../../shared/ui/use-menu-navigation.ts";
 import { WorkspaceSwitcher } from "../../../shared/ui/workspace-switcher.tsx";
 import { ROLE_LABELS } from "../constants/roles.ts";
-import { useMenuNavigation } from "../hooks/use-menu-navigation.ts";
 import type { WorkspaceRole, WorkspaceSummary } from "../interfaces/workspaces.interfaces.ts";
 
 export interface WorkspaceSwitcherMenuProps {

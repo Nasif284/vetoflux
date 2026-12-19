@@ -253,6 +253,27 @@ describe("settings: 14.2 Members list", () => {
     expect(patchReqs).toHaveLength(2);
     expect(patchReqs[0]?.body).toMatchObject({ role: "admin", version: 1 });
     expect(patchReqs[1]?.body).toMatchObject({ role: "admin", version: 2 });
+
+    // After conflict, if refetched role already equals chosen role, pressing Change role closes without a PATCH
+    await app.user.selectOptions(meeraSelect, "viewer");
+    meeraMember.role = "viewer";
+    meeraMember.version = 4;
+    await app.user.click(await screen.findByRole("button", { name: /change role/i }));
+    expect(await screen.findByText(/this member just changed/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(meeraSelect.value).toBe("viewer");
+    });
+
+    const patchCountBefore = server.requests.filter(
+      (r) => r.method === "PATCH" && r.path.includes("/members/"),
+    ).length;
+    await app.user.click(screen.getByRole("button", { name: /change role/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(
+      server.requests.filter((r) => r.method === "PATCH" && r.path.includes("/members/")),
+    ).toHaveLength(patchCountBefore);
   });
 
   it("W35: VF_LAST_OWNER on remove shows 'A workspace needs an owner' and the member stays", async () => {

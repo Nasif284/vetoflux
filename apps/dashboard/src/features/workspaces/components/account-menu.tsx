@@ -5,9 +5,9 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconLogout } from "../../../shared/ui/icons/logout.tsx";
 import { Menu, MenuItem } from "../../../shared/ui/menu.tsx";
+import { useMenuNavigation } from "../../../shared/ui/use-menu-navigation.ts";
 import { useSignOut } from "../../auth/index.ts";
 import { ROLE_LABELS } from "../constants/roles.ts";
-import { useMenuNavigation } from "../hooks/use-menu-navigation.ts";
 import type { WorkspaceRole } from "../interfaces/workspaces.interfaces.ts";
 import { mapSignOutError } from "../messages/workspaces.messages.ts";
 
