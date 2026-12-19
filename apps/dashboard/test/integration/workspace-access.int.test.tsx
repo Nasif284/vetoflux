@@ -23,16 +23,22 @@ describe("workspace access, shell, and switcher", () => {
         { id: WS_LABS_ID, slug: "acme-labs", name: "Acme Labs", role: "viewer" },
       ],
     });
+    const aliceA = server.seedUser({ email: "alice-a@acmepay.in", display_name: "Alice A" });
+    const bobB = server.seedUser({ email: "bob-b@acmelabs.in", display_name: "Bob B" });
+    server.seedMember(WS_ACME_ID, aliceA, "viewer");
+    server.seedMember(WS_LABS_ID, bobB, "viewer");
     server.seedSession(user);
 
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByText("Alice A")).toBeInTheDocument();
     expect(app.queryClient.getQueryData(["w", WS_ACME_ID, "workspace"])).toBeDefined();
 
     await app.user.click(screen.getByRole("button", { name: /acme pay/i }));
     await app.user.click(await screen.findByRole("menuitem", { name: /acme labs/i }));
 
+    expect(await screen.findByText("Bob B")).toBeInTheDocument();
+    expect(screen.queryByText("Alice A")).not.toBeInTheDocument();
     await waitFor(() => {
       expect(app.queryClient.getQueryData(["w", WS_LABS_ID, "workspace"])).toBeDefined();
     });
@@ -74,9 +80,7 @@ describe("workspace access, shell, and switcher", () => {
     await app.user.type(screen.getByLabelText(/^password$/i), "bob-password-1234");
     await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    await waitFor(() => {
-      expect(screen.queryByRole("heading", { name: /welcome back/i })).not.toBeInTheDocument();
-    });
+    expect(await screen.findByText(/bob verma/i)).toBeInTheDocument();
     expect(screen.queryByText(/acme pay/i)).not.toBeInTheDocument();
   });
 

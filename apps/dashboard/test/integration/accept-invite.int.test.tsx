@@ -121,7 +121,7 @@ describe("P03 Accept invite (/invite)", () => {
     ).toHaveLength(1);
   });
 
-  it("W58 & W59: removes #token, sends one preview under StrictMode, sends no accept/signup on load, and never leaks token", async () => {
+  it("W58: removes #token before preview and after failure, and never leaks token", async () => {
     const storageSetSpy = vi.spyOn(Storage.prototype, "setItem");
     const cookieSetSpy = vi.spyOn(Document.prototype, "cookie", "set");
     const server = new FakeApiServer({ delayMs: 10 });
@@ -144,15 +144,13 @@ describe("P03 Accept invite (/invite)", () => {
     try {
       const queryClient = createTestQueryClient();
       render(
-        <StrictMode>
-          <QueryClientProvider client={queryClient}>
-            <App
-              initialEntries={[`/invite#token=${token}`]}
-              apiBaseUrl="http://localhost:3000"
-              queryClient={queryClient}
-            />
-          </QueryClientProvider>
-        </StrictMode>,
+        <QueryClientProvider client={queryClient}>
+          <App
+            initialEntries={[`/invite#token=${token}`]}
+            apiBaseUrl="http://localhost:3000"
+            queryClient={queryClient}
+          />
+        </QueryClientProvider>,
       );
 
       expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
@@ -160,8 +158,6 @@ describe("P03 Accept invite (/invite)", () => {
       expect(previewReqs).toHaveLength(1);
       expect(previewReqs[0]?.windowHash).toBe("");
       expect(window.location.hash).toBe("");
-      expect(server.requests.filter((r) => r.path === "/api/v1/invites/accept")).toHaveLength(0);
-      expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(0);
 
       await waitFor(() => {
         assertTokenNotLeaked(token, queryClient);
@@ -169,7 +165,6 @@ describe("P03 Accept invite (/invite)", () => {
       expect(storageSetSpy).not.toHaveBeenCalled();
       expect(cookieSetSpy).not.toHaveBeenCalled();
 
-      // After-failure case: #token is still stripped before preview even when preview fails.
       cleanup();
       const failToken = "invtok_fail_w58";
       server.seedInvite(WS_ACME_ID, {
@@ -206,8 +201,46 @@ describe("P03 Accept invite (/invite)", () => {
     }
   });
 
-  it("W60, W61, W62: 1.11 shows locked email & role, validates client-side, and recovers from preview network error", async () => {
+  it("W59: sends one preview under StrictMode and sends no accept or invite-signup on load", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const token = "invtok_strict_w59";
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token,
+    });
+
+    const queryClient = createTestQueryClient();
+    render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <App
+            initialEntries={[`/invite#token=${token}`]}
+            apiBaseUrl="http://localhost:3000"
+            queryClient={queryClient}
+          />
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+
+    expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
+    expect(server.requests.filter((r) => r.path === "/api/v1/invites/preview")).toHaveLength(1);
+    expect(server.requests.filter((r) => r.path === "/api/v1/invites/accept")).toHaveLength(0);
+    expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(0);
+  });
+
+  it("W60: 1.11 shows workspace, inviter, role, and locked email from preview", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
     const owner = server.seedUser({
       email: "arjun@acmepay.in",
       display_name: "Arjun Menon",
@@ -218,6 +251,57 @@ describe("P03 Accept invite (/invite)", () => {
       role: "approver",
       createdBy: owner.id,
       token: "invtok_new_w60",
+    });
+
+    renderApp({ initialEntries: ["/invite#token=invtok_new_w60"] });
+    expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
+    expect(screen.getByText(/arjun menon invited kiran@acmepay\.in as an approver/i)).toBeInTheDocument();
+    const emailInput = screen.getByLabelText(/email · from the invite/i);
+    expect(emailInput).toHaveValue("kiran@acmepay.in");
+    expect(emailInput).toBeDisabled();
+  });
+
+  it("W61: 1.11 validates empty name, short password, and mismatched confirm without sending", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token: "invtok_new_w61",
+    });
+
+    const app = renderApp({ initialEntries: ["/invite#token=invtok_new_w61"] });
+    await screen.findByRole("heading", { name: /join acme pay/i });
+
+    await app.user.type(screen.getByLabelText(/^password$/i), "short");
+    await app.user.type(screen.getByLabelText(/confirm password/i), "different");
+    await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
+
+    expect(await screen.findByText(/enter your name/i)).toBeInTheDocument();
+    expect(screen.getByText(/use at least 12 characters/i)).toBeInTheDocument();
+    expect(screen.getByText(/passwords don't match/i)).toBeInTheDocument();
+    expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(0);
+  });
+
+  it("W62: preview network error shows 'Can't reach Vetoflux' and Try again recovers", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token: "invtok_new_w62",
     });
 
     let failFirstPreview = true;
@@ -231,28 +315,14 @@ describe("P03 Accept invite (/invite)", () => {
       return server.fetch(input, init);
     });
 
-    const app = renderApp({ initialEntries: ["/invite#token=invtok_new_w60"] });
+    const app = renderApp({ initialEntries: ["/invite#token=invtok_new_w62"] });
     expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
 
     await app.user.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
-    expect(screen.getByText(/arjun menon invited kiran@acmepay\.in as an approver/i)).toBeInTheDocument();
-    const emailInput = screen.getByLabelText(/email · from the invite/i);
-    expect(emailInput).toHaveValue("kiran@acmepay.in");
-    expect(emailInput).toBeDisabled();
-
-    // W61: empty name, short password, mismatched confirm
-    await app.user.type(screen.getByLabelText(/^password$/i), "short");
-    await app.user.type(screen.getByLabelText(/confirm password/i), "different");
-    await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
-
-    expect(await screen.findByText(/enter your name/i)).toBeInTheDocument();
-    expect(screen.getByText(/use at least 12 characters/i)).toBeInTheDocument();
-    expect(screen.getByText(/passwords don't match/i)).toBeInTheDocument();
-    expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(0);
   });
 
-  it("W63 & W64: 'Create account and join' signs in, lands on Members with switcher, and clears password/token from mutation cache", async () => {
+  it("W63: 'Create account and join' sends { token, displayName, password }, signs in, and lands on Members", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -262,6 +332,44 @@ describe("P03 Accept invite (/invite)", () => {
       workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
     });
     const token = "invtok_signup_w63";
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token,
+    });
+
+    const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
+    expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
+
+    const secretPw = "super-secret-password-w63";
+    await app.user.type(screen.getByLabelText(/your name/i), "Kiran Rao");
+    await app.user.type(screen.getByLabelText(/^password$/i), secretPw);
+    await app.user.type(screen.getByLabelText(/confirm password/i), secretPw);
+    await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
+
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /acme pay/i })).toBeInTheDocument();
+
+    const signupReqs = server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup");
+    expect(signupReqs).toHaveLength(1);
+    expect(Object.keys(signupReqs[0]?.body as Record<string, unknown>).sort()).toEqual([
+      "displayName",
+      "password",
+      "token",
+    ]);
+  });
+
+  it("W64: clears password and token from mutation cache after failed and succeeded invite sign-up", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const token = "invtok_signup_w64";
     server.seedInvite(WS_ACME_ID, {
       email: "kiran@acmepay.in",
       role: "approver",
@@ -290,7 +398,7 @@ describe("P03 Accept invite (/invite)", () => {
       expect(failMutationJson).not.toContain(token);
     });
 
-    const secretPw = "super-secret-password-w63";
+    const secretPw = "super-secret-password-w64";
     await app.user.clear(screen.getByLabelText(/^password$/i));
     await app.user.clear(screen.getByLabelText(/confirm password/i));
     await app.user.type(screen.getByLabelText(/^password$/i), secretPw);
@@ -298,17 +406,6 @@ describe("P03 Accept invite (/invite)", () => {
     await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
 
     expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /acme pay/i })).toBeInTheDocument();
-
-    const signupReqs = server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup");
-    expect(signupReqs.length).toBeGreaterThanOrEqual(2);
-    const lastSignupReq = signupReqs[signupReqs.length - 1];
-    expect(Object.keys(lastSignupReq?.body as Record<string, unknown>).sort()).toEqual([
-      "displayName",
-      "password",
-      "token",
-    ]);
-
     await waitFor(() => {
       const mutationJson = JSON.stringify(
         app.queryClient.getMutationCache().getAll().map((m) => [m.state.variables, m.state.data]),
@@ -372,7 +469,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(await screen.findByText(/this invite link isn't valid/i)).toBeInTheDocument();
   });
 
-  it("W66 & W67: 1.11a shows locked email, wrong password message, 'Sign in and join' accepts and lands; Google button has returnTo=/app without token", async () => {
+  it("W66: 1.11a shows locked email, wrong password message, and 'Sign in and join' accepts and lands", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -397,7 +494,45 @@ describe("P03 Accept invite (/invite)", () => {
     const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
     expect(await screen.findByRole("button", { name: /sign in and join/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/email · from the invite/i)).toBeDisabled();
-    expect(screen.getByRole("button", { name: /continue with google/i })).toBeInTheDocument();
+
+    await app.user.type(screen.getByLabelText(/^password$/i), "wrong-password-123");
+    await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
+    expect(await screen.findByText(/email or password is wrong/i)).toBeInTheDocument();
+
+    await app.user.clear(screen.getByLabelText(/^password$/i));
+    await app.user.type(screen.getByLabelText(/^password$/i), "correct-password-123");
+    await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
+
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    const loginReqs = server.requests.filter((r) => r.path === "/api/v1/auth/login");
+    expect(loginReqs.length).toBeGreaterThanOrEqual(2);
+    expect(loginReqs[loginReqs.length - 1]?.body).toMatchObject({ email: "kiran@acmepay.in" });
+  });
+
+  it("W67: Google button has returnTo=/app without token and arriving at /app with open invite sees 2.0", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedUser({
+      email: "kiran@acmepay.in",
+      display_name: "Kiran Rao",
+      password: "correct-password-123",
+    });
+    const token = "invtok_existing_w67";
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token,
+    });
+
+    const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
+    expect(await screen.findByRole("button", { name: /continue with google/i })).toBeInTheDocument();
 
     const assignSpy = vi.fn();
     const originalLocation = window.location;
@@ -422,21 +557,6 @@ describe("P03 Accept invite (/invite)", () => {
       });
     }
 
-    await app.user.type(screen.getByLabelText(/^password$/i), "wrong-password-123");
-    await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
-    expect(await screen.findByText(/email or password is wrong/i)).toBeInTheDocument();
-
-    await app.user.clear(screen.getByLabelText(/^password$/i));
-    await app.user.type(screen.getByLabelText(/^password$/i), "correct-password-123");
-    await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
-
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
-
-    const loginReqs = server.requests.filter((r) => r.path === "/api/v1/auth/login");
-    expect(loginReqs.length).toBeGreaterThanOrEqual(2);
-    expect(loginReqs[loginReqs.length - 1]?.body).toMatchObject({ email: "kiran@acmepay.in" });
-
-    // Second half of W67: an existing user arriving at /app after Google sign-in with an open invite sees 2.0 Join a workspace.
     cleanup();
     const googleUser = server.seedUser({
       email: "meera@acmepay.in",
@@ -449,14 +569,52 @@ describe("P03 Accept invite (/invite)", () => {
       token: "invtok_google_w67",
     });
     server.seedSession(googleUser);
-    renderApp({
-      initialEntries: ["/app"],
-    });
+    renderApp({ initialEntries: ["/app"] });
     expect(await screen.findByRole("heading", { name: /you've been invited/i })).toBeInTheDocument();
     expect(screen.getByText("Acme Pay")).toBeInTheDocument();
   });
 
-  it("W68 & W69: signed in as invited email (any case) shows 1.11b, Accept lands on workspace; 'Sign out' switches to 1.11/1.11a keeping token", async () => {
+  it("W68: signed in as invited email (mixed case) shows 1.11b, Accept lands on workspace, including already-a-member (200)", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const kiran = server.seedUser({
+      email: "Kiran@AcmePay.IN",
+      display_name: "Kiran Rao",
+    });
+    const token = "invtok_signedin_w68";
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token,
+    });
+    server.seedSession(kiran);
+
+    const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
+    await app.user.click(await screen.findByRole("button", { name: /^accept invite$/i }));
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+
+    // Already a member (200): another open invite for the same workspace still lands cleanly
+    cleanup();
+    const tokenAlready = "invtok_already_w68";
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token: tokenAlready,
+    });
+    const app2 = renderApp({ initialEntries: [`/invite#token=${tokenAlready}`] });
+    await app2.user.click(await screen.findByRole("button", { name: /^accept invite$/i }));
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+  });
+
+  it("W69: 'Sign out' on 1.11b switches to 1.11/1.11a keeping token", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -470,7 +628,7 @@ describe("P03 Accept invite (/invite)", () => {
       display_name: "Kiran Rao",
       password: "correct-password-123",
     });
-    const token = "invtok_signedin_w68";
+    const token = "invtok_signedin_w69";
     server.seedInvite(WS_ACME_ID, {
       email: "kiran@acmepay.in",
       role: "approver",
@@ -482,7 +640,6 @@ describe("P03 Accept invite (/invite)", () => {
     const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
     expect(await screen.findByRole("button", { name: /^accept invite$/i })).toBeInTheDocument();
 
-    // W69: Not kiran? Sign out -> stays on /invite with token kept -> shows 1.11a -> Sign in and join works
     await app.user.click(screen.getByRole("button", { name: /sign out/i }));
     expect(await screen.findByRole("button", { name: /sign in and join/i })).toBeInTheDocument();
 
@@ -491,8 +648,10 @@ describe("P03 Accept invite (/invite)", () => {
     expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
   });
 
-  it("W70 & W71: signed in with different email shows 1.11c naming both emails; network error on accept shows 'Can't reach Vetoflux' and retry succeeds", async () => {
+  it("W70: signed in with different email shows 1.11c naming both emails, 403 on accept shows 1.11c, and Sign out -> Sign in and join lands", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+
     const owner = server.seedUser({
       email: "arjun@acmepay.in",
       display_name: "Arjun Menon",
@@ -516,34 +675,77 @@ describe("P03 Accept invite (/invite)", () => {
     });
     server.seedSession(other);
 
+    const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
+    expect(await screen.findByText(/this invite is for a different email/i)).toBeInTheDocument();
+    expect(screen.getByText(/kiran@acmepay\.in.*kiran\.personal@gmail\.com/i)).toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("button", { name: /^sign out$/i }));
+    expect(await screen.findByRole("button", { name: /sign in and join/i })).toBeInTheDocument();
+
+    await app.user.type(screen.getByLabelText(/^password$/i), "correct-password-123");
+    await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+
+    // Also: 403 VF_FORBIDDEN on accept from 1.11b switches to 1.11c
+    cleanup();
+    const token403 = "invtok_403_w70";
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "viewer",
+      createdBy: owner.id,
+      token: token403,
+    });
+    server.seedSession(kiran);
+    const app403 = renderApp({ initialEntries: [`/invite#token=${token403}`] });
+    await screen.findByRole("button", { name: /^accept invite$/i });
+    server.failNextWith(403, "VF_FORBIDDEN", "req_forb_w70");
+    await app403.user.click(screen.getByRole("button", { name: /^accept invite$/i }));
+    expect(await screen.findByText(/this invite is for a different email/i)).toBeInTheDocument();
+  });
+
+  it("W71: network error on accept shows 'Can't reach Vetoflux', retry succeeds, and counts accept requests", async () => {
+    const server = new FakeApiServer({ delayMs: 10 });
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      display_name: "Arjun Menon",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    const kiran = server.seedUser({
+      email: "kiran@acmepay.in",
+      display_name: "Kiran Rao",
+    });
+    const token = "invtok_network_w71";
+    server.seedInvite(WS_ACME_ID, {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token,
+    });
+    server.seedSession(kiran);
+
     let failFirstAccept = true;
+    let acceptAttempts = 0;
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url =
         typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.endsWith("/api/v1/invites/accept") && failFirstAccept) {
-        failFirstAccept = false;
-        throw new TypeError("Failed to fetch");
+      if (url.endsWith("/api/v1/invites/accept")) {
+        acceptAttempts += 1;
+        if (failFirstAccept) {
+          failFirstAccept = false;
+          throw new TypeError("Failed to fetch");
+        }
       }
       return server.fetch(input, init);
     });
 
     const user = userEvent.setup();
-    const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
-    expect(await screen.findByText(/this invite is for a different email/i)).toBeInTheDocument();
-    expect(screen.getByText(/kiran@acmepay\.in.*kiran\.personal@gmail\.com/i)).toBeInTheDocument();
-
-    // Sign out on 1.11c -> shows 1.11a -> sign in as kiran -> first accept fails with network -> retry succeeds
-    await user.click(screen.getByRole("button", { name: /^sign out$/i }));
-    expect(await screen.findByRole("button", { name: /sign in and join/i })).toBeInTheDocument();
-
-    // Directly test 1.11b accept network failure + retry using a fresh session for kiran
-    app.unmount();
-    server.seedSession(kiran);
     renderApp({ initialEntries: [`/invite#token=${token}`] });
     await user.click(await screen.findByRole("button", { name: /^accept invite$/i }));
     expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^accept invite$/i }));
     expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(acceptAttempts).toBe(2);
+    expect(server.requests.filter((r) => r.path === "/api/v1/invites/accept")).toHaveLength(1);
   });
 });

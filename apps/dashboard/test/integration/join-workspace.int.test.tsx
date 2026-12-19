@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
 import { renderApp } from "../support/render-app.tsx";
@@ -41,6 +41,7 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     signInApp.unmount();
 
     // User with no workspace and no open invite goes to /new
+    cleanup();
     const solo = server.seedUser({
       email: "solo@acmepay.in",
       display_name: "Solo User",
@@ -48,6 +49,38 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     server.seedSession(solo);
     renderApp({ initialEntries: ["/app"] });
     expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
+
+    // After P33 sign-up -> /app -> /join when user has an open invite
+    cleanup();
+    server.clearRefreshCookie();
+    server.seedInvite(WS_ACME_ID, {
+      email: "newbie@acmepay.in",
+      role: "viewer",
+      createdBy: owner.id,
+    });
+    const signUpStart = renderApp({ initialEntries: ["/signup"] });
+    await signUpStart.user.type(
+      await signUpStart.findByLabelText(/work email/i),
+      "newbie@acmepay.in",
+    );
+    await signUpStart.user.click(signUpStart.getByRole("button", { name: /continue with email/i }));
+    await waitFor(() => {
+      expect(server.inbox.length).toBeGreaterThanOrEqual(1);
+    });
+    const signupToken = server.inbox[server.inbox.length - 1]?.token ?? "";
+    cleanup();
+    const completeApp = renderApp({ initialEntries: [`/signup/complete#token=${signupToken}`] });
+    await completeApp.user.type(
+      await completeApp.findByLabelText(/your name/i),
+      "Newbie User",
+    );
+    await completeApp.user.type(completeApp.getByLabelText(/^password$/i), "newbie-password-123");
+    await completeApp.user.type(
+      completeApp.getByLabelText(/confirm password/i),
+      "newbie-password-123",
+    );
+    await completeApp.user.click(completeApp.getByRole("button", { name: /create account/i }));
+    expect(await screen.findByRole("heading", { name: /you.?ve been invited/i })).toBeInTheDocument();
   });
 
   it("W49: 2.0 lists each invite with workspace name, '<inviter> invited you as <role> · expires <date>', and omits inviter when null", async () => {
@@ -134,7 +167,9 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
       display_name: "Arjun Menon",
       workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
     });
+    const WS_THIRD_ID = "ws_00000000-0000-4000-8000-000000000003";
     server.seedWorkspace({ id: WS_LABS_ID, slug: "acme-labs", name: "Acme Labs" });
+    server.seedWorkspace({ id: WS_THIRD_ID, slug: "acme-three", name: "Acme Three" });
     const kiran = server.seedUser({
       email: "kiran@acmepay.in",
       display_name: "Kiran Rao",
@@ -145,6 +180,11 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
       createdBy: owner.id,
     });
     const inv2 = server.seedInvite(WS_LABS_ID, {
+      email: "kiran@acmepay.in",
+      role: "viewer",
+      createdBy: owner.id,
+    });
+    const inv3 = server.seedInvite(WS_THIRD_ID, {
       email: "kiran@acmepay.in",
       role: "viewer",
       createdBy: owner.id,
@@ -162,9 +202,17 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
       expect(screen.queryByText("Acme Pay")).not.toBeInTheDocument();
     });
 
-    // Cancel inv2 on the server meanwhile -> 404, list becomes empty -> goes to /new
+    // Cancel inv2 on the server meanwhile -> 404 shows 'This invite is no longer available'
     inv2.cancelled = true;
     await app.user.click(screen.getByRole("button", { name: /accept acme labs/i }));
+    expect(await screen.findByText(/this invite is no longer available/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText("Acme Labs")).not.toBeInTheDocument();
+    });
+
+    // Cancel inv3 -> 404, list becomes empty -> goes to /new
+    inv3.cancelled = true;
+    await app.user.click(screen.getByRole("button", { name: /accept acme three/i }));
     expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
   });
 

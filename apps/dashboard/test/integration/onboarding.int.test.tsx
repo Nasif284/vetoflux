@@ -204,6 +204,19 @@ describe("onboarding: 2.1 Create workspace", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
     });
+
+    // Sign out from 2.2 top bar as well
+    cleanup();
+    const ownerWithWs = server.seedUser({
+      email: "owner22@acmepay.in",
+      display_name: "Owner Two",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
+    server.seedSession(ownerWithWs);
+    const app22 = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    await screen.findByRole("heading", { name: /invite your team/i });
+    await app22.user.click(screen.getByRole("button", { name: /sign out/i }));
+    expect(await screen.findByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
   });
 });
 
