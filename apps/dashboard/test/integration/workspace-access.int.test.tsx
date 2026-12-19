@@ -74,7 +74,7 @@ describe("workspace access, shell, and switcher", () => {
     expect(app.queryClient.getQueryCache().findAll({ queryKey: ["w", WS_LABS_ID] })).toHaveLength(0);
   });
 
-  it("W6: signing out and in as another user shows none of the first user's workspaces and clears cache", async () => {
+  it("W6: signing out and in as another user shows none of the first user's workspaces or members, and the cache held none of them after sign-out", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -174,7 +174,7 @@ describe("workspace access, shell, and switcher", () => {
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
-  it("W10: /app with a workspace goes to the first one in /me; with none goes to /new", async () => {
+  it("W10: /app with a workspace goes to the first one in /me; with none (and, after Gate D, no invites) goes to /new", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -250,7 +250,7 @@ describe("workspace access, shell, and switcher", () => {
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
-  it("W1: malformed slugs show 'Workspace not available' and send no workspace request", async () => {
+  it("W1: a malformed slug (/w/AB, /w/a_b, /w/ab, 41 characters, /w/acme%2F..) shows \"Workspace not available\" and sends no request other than /me", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -274,7 +274,7 @@ describe("workspace access, shell, and switcher", () => {
     }
   });
 
-  it("W2: a well-formed slug not in /me shows 'Workspace not available' and sends no /workspaces request", async () => {
+  it("W2: a well-formed slug not in the user's /me (another tenant's real slug in the fake) shows the same view and sends no request to /workspaces/…", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -335,7 +335,7 @@ describe("workspace access, shell, and switcher", () => {
     }
   });
 
-  it("W4: 403 and 404 on GET /workspaces/{id} show 'Workspace not available' with no slug or server text", async () => {
+  it("W4: a 403 and a 404 on GET /workspaces/{id} show exactly the W2 view, with no slug or server text", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     const user = server.seedUser({
       email: "arjun@acmepay.in",
@@ -375,7 +375,7 @@ describe("workspace access, shell, and switcher", () => {
     }
   });
 
-  it("W7: a member removed while on 14.2 gets 403 on next action, /me drops workspace, and page shows 'Workspace not available'", async () => {
+  it("W7: a member removed while on 14.2: their next action gets 403, /me drops the workspace, and the page shows \"Workspace not available\"", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 

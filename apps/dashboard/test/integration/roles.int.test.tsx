@@ -10,7 +10,7 @@ describe("settings: role-based UI", () => {
     vi.unstubAllGlobals();
   });
 
-  it("W29: an admin sees plain text on owner rows and is never offered Owner", async () => {
+  it("W29: an admin sees plain text and no Remove on owner rows and is never offered Owner", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -42,7 +42,7 @@ describe("settings: role-based UI", () => {
     expect(optionValues).toEqual(["admin", "approver", "viewer"]);
   });
 
-  it("W30: an owner is offered all four roles; on their own row everyone sees plain text", async () => {
+  it("W30: an owner is offered all four roles; on their own row everyone sees plain text and no Remove", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -106,7 +106,7 @@ describe("settings: role-based UI", () => {
     });
   });
 
-  it("W28: a viewer and an approver see plain role text, no Remove, no Invite teammate, no Pending invites, and never call GET /invites", async () => {
+  it("W28: a viewer and an approver see plain role text, no Remove, no \"Invite teammate\", no Pending invites, and the app never calls GET /invites", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 

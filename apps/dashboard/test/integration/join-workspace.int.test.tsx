@@ -82,7 +82,7 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     expect(await screen.findByRole("heading", { name: /you.?ve been invited/i })).toBeInTheDocument();
   });
 
-  it("W49: 2.0 lists each invite with workspace name, '<inviter> invited you as <role> · expires <date>', and omits inviter when null", async () => {
+  it("W49: 2.0 lists each invite with workspace name, \"<inviter> invited you as <role> · expires <date>\", and the line without the inviter when it is null", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -119,7 +119,7 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     expect(screen.getByText(/^invited as a viewer · expires 2 dec$/i)).toBeInTheDocument();
   });
 
-  it("W50: Accept sends one POST /me/invites/{id}/accept, refreshes /me, and lands on the workspace's Members page", async () => {
+  it("W50: Accept sends one POST /me/invites/{id}/accept, refreshes /me and lands on the workspace's Members page", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -193,7 +193,7 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     }
   });
 
-  it("W51: 404 on accept shows 'This invite is no longer available' and redirects to /new when empty; 410 shows 'This invite has expired'", async () => {
+  it("W51: a 404 on accept (gone, or another email's) shows \"This invite is no longer available\" and refreshes the list; when it is then empty, the user goes to /new; a 410 shows \"This invite has expired\" and refreshes", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -248,7 +248,7 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
   });
 
-  it("W52: 'Create my own workspace' goes to /new; 'Sign out' in the top bar signs out", async () => {
+  it("W52: \"Create my own workspace\" goes to /new; \"Sign out\" in the top bar signs out", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 

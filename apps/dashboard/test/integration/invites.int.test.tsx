@@ -11,7 +11,7 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     vi.unstubAllGlobals();
   });
 
-  it("W42: 14.3 offers only Admin, Approver, Viewer (Viewer default), shows owner note, and refuses malformed or 255-char email", async () => {
+  it("W42: 14.3 offers only Admin, Approver and Viewer (Viewer chosen), shows the owner note, and refuses a malformed or 255-character email before sending", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -50,7 +50,7 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     expect(server.requests.filter((r) => r.method === "POST" && r.path.includes("/invites"))).toHaveLength(0);
   });
 
-  it("W43: 14.3: VF_CONFLICT shows 'Can't invite this email'; VF_RATE_LIMITED shows 'Too many requests'", async () => {
+  it("W43: 14.3: VF_CONFLICT shows \"Can't invite this email\"; VF_RATE_LIMITED shows \"Too many requests\"", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -78,7 +78,7 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     expect(await screen.findByText(/too many requests/i)).toBeInTheDocument();
   });
 
-  it("W44: 14.3: Retry after a network error sends the same Idempotency-Key; a changed email sends a new one", async () => {
+  it("W44: 14.3: Retry after a network error sends the same key; a changed email sends a new one", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     const owner = server.seedUser({
       email: "arjun@acmepay.in",
@@ -139,7 +139,7 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     });
   });
 
-  it("W45: a successful invite closes the dialog and appears in Pending invites as 'Today <time> · expires in 7 days'", async () => {
+  it("W45: a successful invite closes the dialog and appears in Pending invites as \"Today <time> · expires in 7 days\" (fake clock)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-12-18T11:20:00Z"));
 
@@ -169,7 +169,7 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     expect(screen.getByText(/today \d{2}:\d{2} · expires in 7 days/i)).toBeInTheDocument();
   });
 
-  it("W46: cancel invite asks for confirmation; VF_CONFLICT shows 'This invite was already accepted' and refreshes both lists", async () => {
+  it("W46: cancel invite asks for confirmation; VF_CONFLICT shows \"This invite was already accepted\" and refreshes both lists", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -211,7 +211,7 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     });
   });
 
-  it("W47: an expired invite shows 'Expired' and can be cancelled", async () => {
+  it("W47: an expired invite shows \"Expired\" and can be cancelled", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 

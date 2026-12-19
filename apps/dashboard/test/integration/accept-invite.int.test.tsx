@@ -27,7 +27,7 @@ describe("P03 Accept invite (/invite)", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("W55: no token or malformed token shows 1.15 and sends no request", async () => {
+  it("W55: no token, or one that is not 1–43 URL-safe characters, shows 1.15 and sends no request", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -42,7 +42,7 @@ describe("P03 Accept invite (/invite)", () => {
     badTok.unmount();
   });
 
-  it("W56: preview 400 VF_TOKEN_INVALID shows 1.15; 410 shows 1.14; both offer 'Go to Vetoflux'", async () => {
+  it("W56: a preview answered 400 VF_TOKEN_INVALID shows 1.15; 410 shows 1.14; both offer \"Go to Vetoflux\"", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -70,7 +70,7 @@ describe("P03 Accept invite (/invite)", () => {
     app2.unmount();
   });
 
-  it("W57: preview 429 shows 'Too many requests'; 'Try again' sends exactly one more preview", async () => {
+  it("W57: a preview answered 429 shows \"Too many requests\"; \"Try again\" sends exactly one more preview", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     const owner = server.seedUser({
       email: "arjun@acmepay.in",
@@ -250,7 +250,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(1);
   });
 
-  it("W60: 1.11 shows workspace, inviter, role, and locked email from preview", async () => {
+  it("W60: signed out with accountExists: false shows 1.11: workspace, inviter line, role badge, the email locked", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -274,7 +274,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(emailInput).toBeDisabled();
   });
 
-  it("W61: 1.11 validates empty name, short password, and mismatched confirm without sending", async () => {
+  it("W61: 1.11 refuses an empty name, a password under 12 characters and a mismatched confirm before sending", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -303,7 +303,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(0);
   });
 
-  it("W62: preview network error shows 'Can't reach Vetoflux' and Try again recovers", async () => {
+  it("W62: 1.11 network failure on the preview shows \"Can't reach Vetoflux\" and Try again recovers", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     const owner = server.seedUser({
       email: "arjun@acmepay.in",
@@ -335,7 +335,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
   });
 
-  it("W63: 'Create account and join' sends { token, displayName, password }, signs in, and lands on Members", async () => {
+  it("W63: \"Create account and join\" sends { token, displayName, password } (no email), signs in, and lands on the workspace's Members page; the switcher lists it", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -373,7 +373,7 @@ describe("P03 Accept invite (/invite)", () => {
     ]);
   });
 
-  it("W64: clears password and token from mutation cache after failed and succeeded invite sign-up", async () => {
+  it("W64: after a failed and after a successful invite sign-up, the mutation cache holds no password and no token", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -430,7 +430,7 @@ describe("P03 Accept invite (/invite)", () => {
     });
   });
 
-  it("W65: invite sign-up 409 switches to 1.11a with 'You already have an account'; 410 shows 1.14; 400 shows 1.15; 429 shows 'Too many requests'", async () => {
+  it("W65: invite sign-up 409 switches to 1.11a with \"You already have an account\"; 410 shows 1.14; 400 shows 1.15; 429 shows \"Too many requests\"", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -484,7 +484,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(await screen.findByText(/this invite link isn't valid/i)).toBeInTheDocument();
   });
 
-  it("W66: 1.11a shows locked email, wrong password message, and 'Sign in and join' accepts and lands", async () => {
+  it("W66: signed out with accountExists: true shows 1.11a with the email locked; a wrong password shows P01's message; \"Sign in and join\" signs in with the invited email, accepts, and lands on the workspace", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -524,7 +524,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(loginReqs[loginReqs.length - 1]?.body).toMatchObject({ email: "kiran@acmepay.in" });
   });
 
-  it("W67: Google button has returnTo=/app without token and arriving at /app with open invite sees 2.0", async () => {
+  it("W67: \"Continue with Google\" on 1.11 and 1.11a goes to /auth/google/start with returnTo=/app, and the URL contains no token; a session that then arrives at /app with the invite in /me/invites sees 2.0 listing it", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -621,7 +621,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(screen.getByText("Acme Pay")).toBeInTheDocument();
   });
 
-  it("W68: signed in as invited email (mixed case) shows 1.11b, Accept lands on workspace, including already-a-member (200)", async () => {
+  it("W68: signed in with the invited email (any letter case) shows 1.11b; \"Accept invite\" lands on the workspace; already a member (200, existing role) also lands there", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -663,7 +663,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
-  it("W69: 'Sign out' on 1.11b switches to 1.11/1.11a keeping token", async () => {
+  it("W69: \"Not <email>? Sign out\" on 1.11b shows 1.11 or 1.11a with the token kept, and accepting then works as the invited user", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -697,7 +697,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
-  it("W70: signed in with different email shows 1.11c naming both emails, 403 on accept shows 1.11c, and Sign out -> Sign in and join lands", async () => {
+  it("W70: signed in with another email shows 1.11c naming both emails; a 403 on accept from 1.11b also shows 1.11c; after \"Sign out\" the invited user can sign in and join on the same page", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -751,7 +751,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(await screen.findByText(/this invite is for a different email/i)).toBeInTheDocument();
   });
 
-  it("W71: network error on accept shows 'Can't reach Vetoflux', retry succeeds, and counts accept requests", async () => {
+  it("W71: a network failure on accept shows \"Can't reach Vetoflux\"; pressing again sends the token once more and succeeds", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     const owner = server.seedUser({
       email: "arjun@acmepay.in",

@@ -11,7 +11,7 @@ describe("onboarding: 2.1 Create workspace", () => {
     vi.unstubAllGlobals();
   });
 
-  it("W13: 2.1 refuses empty name and 2-char or uppercase slug before sending; VF_CONFLICT shows 'This URL is taken. Try another.' under slug and focuses it", async () => {
+  it("W13: 2.1 refuses an empty name and a 2-character or upper-case slug before sending; VF_CONFLICT shows \"This URL is taken. Try another.\" under the slug and focuses it", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -48,7 +48,7 @@ describe("onboarding: 2.1 Create workspace", () => {
     expect(slugInput).toHaveFocus();
   });
 
-  it("W14: 2.1 VF_RATE_LIMITED shows Blocked banner 'Too many requests' / 'Wait a few minutes, then try again.'", async () => {
+  it("W14: 2.1: VF_RATE_LIMITED shows the Blocked banner \"Too many requests\" / \"Wait a few minutes, then try again.\" at the top of the card", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -64,7 +64,7 @@ describe("onboarding: 2.1 Create workspace", () => {
     expect(screen.getByText(/wait a few minutes, then try again\./i)).toBeInTheDocument();
   });
 
-  it("W15: 2.1 fills slug from name until edited, shows URL in help text, and defaults time zone to browser's", async () => {
+  it("W15: 2.1 fills the slug from the name until edited, shows the URL in the help text, and defaults the time zone to the browser's", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -90,7 +90,7 @@ describe("onboarding: 2.1 Create workspace", () => {
     expect(slugInput).toHaveValue("custom-slug");
   });
 
-  it("W16: 2.1 double click sends one request; Retry after network error reuses the Idempotency-Key", async () => {
+  it("W16: 2.1: a double click on Create sends one request; Retry after a network error reuses the key", async () => {
     const server = new FakeApiServer({ delayMs: 200 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -146,7 +146,7 @@ describe("onboarding: 2.1 Create workspace", () => {
     );
   });
 
-  it("W26: 2.1 opened from switcher shows Cancel and returns to ?from= or first workspace; user with no workspace never sees Cancel", async () => {
+  it("W26: 2.1 shows \"Cancel\" only when the user has a workspace; Cancel returns to the from workspace; a from slug not in /me (or malformed) falls back to the first workspace", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -232,7 +232,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     vi.unstubAllGlobals();
   });
 
-  it("W18: 2.2 starts with one Viewer row; Add another adds one; X removes one; duplicate emails are refused before sending", async () => {
+  it("W18: 2.2 starts with one Viewer row; \"Add another\" adds one; × removes one; duplicate emails are refused before sending", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -271,7 +271,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     expect(server.requestCount("POST", `/api/v1/workspaces/${WS_ACME_ID}/invites`)).toBe(0);
   });
 
-  it("W19: 2.2 partial failure: sent rows leave; failed row stays with conflict message; banner and buttons update", async () => {
+  it("W19: 2.2 partial failure: sent rows leave; the failed row stays with \"Already a member, or already has an open invite.\"; the banner says \"N invites sent\" / \"M couldn't be sent…\"; the buttons read \"Send M invite(s)\" and \"Continue without it\"", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -308,7 +308,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     expect(screen.getByRole("button", { name: /continue without it/i })).toBeInTheDocument();
   });
 
-  it("W20: 2.2 a 429 in the middle sends no further POST, shows 'Too many requests', and keeps unsent rows", async () => {
+  it("W20: 2.2: a 429 in the middle sends no further POST, shows \"Too many requests\", keeps the unsent rows", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     const owner = server.seedUser({
       email: "arjun@acmepay.in",
@@ -445,7 +445,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     });
   });
 
-  it("W22: 2.2 'Skip for now' goes to /w/<slug>/settings/members and sends no invite", async () => {
+  it("W22: 2.2 \"Skip for now\" goes to /w/<slug>/settings/members and sends no invite", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -507,7 +507,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     expect(server.requestCount("GET", `/api/v1/workspaces/${WS_LABS_ID}`)).toBe(0);
   });
 
-  it("W25: Create workspace from switcher runs 2.1 then 2.2 and lands in the new workspace, which the switcher lists", async () => {
+  it("W25: \"Create workspace\" from the switcher runs 2.1 then 2.2 and lands in the new workspace, which the switcher lists", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 

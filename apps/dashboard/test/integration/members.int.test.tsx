@@ -10,7 +10,7 @@ describe("settings: 14.2 Members list", () => {
     vi.unstubAllGlobals();
   });
 
-  it("W39: lists members, pages with ?page=, and clamps ?page=0, ?page=abc, ?page=99999 to page 1 without sending them", async () => {
+  it("W39: the list pages with ?page=; ?page=0, ?page=abc, ?page=99999 load page 1 and are not sent", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -42,7 +42,7 @@ describe("settings: 14.2 Members list", () => {
     }
   });
 
-  it("W40: members list 500 shows 'Could not load members' with request id; network failure shows connection message; Retry loads it", async () => {
+  it("W40: a members list failure shows \"Could not load members\" with the request id; a network failure shows the connection message; Retry loads it", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     const owner = server.seedUser({
       email: "arjun@acmepay.in",
@@ -111,7 +111,7 @@ describe("settings: 14.2 Members list", () => {
     expect(await screen.findByText(/arjun menon \(you\)/i)).toBeInTheDocument();
   });
 
-  it("W41: never shows the server's error message in the document", async () => {
+  it("W41: never shows the server's message: a VF_LAST_OWNER whose message is a marker shows the §4.8 copy and the marker is nowhere in the document", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     const owner = server.seedUser({
       email: "arjun@acmepay.in",
@@ -147,7 +147,7 @@ describe("settings: 14.2 Members list", () => {
     expect(screen.queryByText(/DO_NOT_LEAK_SERVER_MESSAGE_W41/)).not.toBeInTheDocument();
   });
 
-  it("W33: picking a role opens confirm; Cancel restores select and sends nothing; Confirm sends { role, version } and shows new role", async () => {
+  it("W33: picking a role opens the confirm; Cancel restores the select and sends nothing; Confirm sends { role, version } and the row shows the new role", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -188,7 +188,7 @@ describe("settings: 14.2 Members list", () => {
     ).toBe(1);
   });
 
-  it("W34: VF_LAST_OWNER on change role shows 'A workspace needs an owner' and keeps the old role", async () => {
+  it("W34: VF_LAST_OWNER on change role shows \"A workspace needs an owner\" and the row keeps the old role", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -215,7 +215,7 @@ describe("settings: 14.2 Members list", () => {
     expect(meeraSelect.value).toBe("owner");
   });
 
-  it("W36: VF_VERSION_CONFLICT shows 'This member just changed', refetches, and next confirm sends new version", async () => {
+  it("W36: VF_VERSION_CONFLICT shows \"This member just changed\", refetches, and the next confirm sends the new version", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -280,7 +280,7 @@ describe("settings: 14.2 Members list", () => {
     ).toHaveLength(patchCountBefore + 1);
   });
 
-  it("W35: VF_LAST_OWNER on remove shows 'A workspace needs an owner' and the member stays", async () => {
+  it("W35: VF_LAST_OWNER on remove shows \"A workspace needs an owner\" and the member stays", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -306,7 +306,7 @@ describe("settings: 14.2 Members list", () => {
     expect(screen.getByText(/^priya@acmepay\.in$/i)).toBeInTheDocument();
   });
 
-  it("W37: removing a member already removed (404) shows 'This member is no longer in the workspace' and refreshes the list", async () => {
+  it("W37: removing a member already removed (404) shows \"This member is no longer in the workspace\" and the list refreshes", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -338,7 +338,7 @@ describe("settings: 14.2 Members list", () => {
     });
   });
 
-  it("W38: remove asks for confirmation naming member and workspace; Cancel sends nothing; confirming sends one DELETE and row disappears", async () => {
+  it("W38: remove asks for confirmation naming the member and workspace; Cancel sends nothing; confirming sends one DELETE and the row disappears", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -374,7 +374,7 @@ describe("settings: 14.2 Members list", () => {
     expect(server.requests.filter((r) => r.method === "DELETE")).toHaveLength(1);
   });
 
-  it("W32: Joined shows '<date> · invited by <name>', '… · invited by a former member' for null name, and '… · created the workspace' for no inviter", async () => {
+  it("W32: (after Gate D) Joined shows \"<date> · invited by <name>\", \"… · invited by a former member\" for a null name, and \"… · created the workspace\" for no inviter", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
