@@ -171,13 +171,13 @@ describe("onboarding: 2.1 Create workspace", () => {
     const app2 = renderApp({ initialEntries: ["/new?from=acme-labs"] });
     const cancelBtn = await screen.findByRole("button", { name: /cancel/i });
     await app2.user.click(cancelBtn);
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /acme labs/i })).toBeInTheDocument();
     app2.unmount();
 
     const app3 = renderApp({ initialEntries: ["/new?from=not-mine"] });
     await app3.user.click(await screen.findByRole("button", { name: /cancel/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /acme pay/i })).toBeInTheDocument();
   });
 
@@ -400,7 +400,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     server.setUnreachable(false);
     await app.user.click(screen.getByRole("button", { name: /send/i }));
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     const allInvitePosts = server.requests.filter(
       (req) => req.method === "POST" && req.path === `/api/v1/workspaces/${WS_ACME_ID}/invites`,
     );
@@ -440,7 +440,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     await screen.findByRole("heading", { name: /invite your team/i });
 
     await app.user.click(screen.getByRole("button", { name: /skip for now/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(server.requestCount("POST", `/api/v1/workspaces/${WS_ACME_ID}/invites`)).toBe(0);
   });
 
@@ -461,7 +461,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     await app.user.type(screen.getByLabelText(/^email$/i), "rahul@acmepay.in");
     await app.user.click(screen.getByRole("button", { name: /send/i }));
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(server.requestCount("POST", `/api/v1/workspaces/${WS_ACME_ID}/invites`)).toBe(1);
   });
 
@@ -499,7 +499,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     server.seedSession(owner);
 
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
-    await screen.findByRole("heading", { name: /^members$/i });
+    await screen.findByRole("tab", { name: /^members$/i });
 
     await app.user.click(screen.getByRole("button", { name: /acme pay/i }));
     await app.user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
@@ -510,7 +510,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     await screen.findByRole("heading", { name: /invite your team/i });
     await app.user.click(screen.getByRole("button", { name: /skip for now/i }));
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     const switcher = screen.getByRole("button", { name: /acme labs/i });
     await app.user.click(switcher);
     expect(await screen.findByRole("menuitem", { name: /acme pay/i })).toBeInTheDocument();

@@ -2,7 +2,6 @@ import { useNavigate, useParams } from "react-router";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
-import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { InviteTeamForm } from "../components/invite-team-form.tsx";
 import { OnboardingLayout } from "../components/onboarding-layout.tsx";
 import { WorkspaceUnavailable } from "../components/workspace-unavailable.tsx";
@@ -22,9 +21,14 @@ export function InviteTeamPage({ buildMembersPath, appPath }: InviteTeamPageProp
 
   if (resolution.status === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg-page">
-        <Spinner size="md" />
-      </div>
+      <OnboardingLayout step={2}>
+        <div className="flex flex-col gap-16" aria-label="Loading workspace">
+          <div className="h-[24px] w-[180px] animate-pulse rounded-sm bg-bg-subtle" />
+          <div className="h-[14px] w-[280px] animate-pulse rounded-sm bg-bg-subtle" />
+          <div className="h-[40px] w-full animate-pulse rounded-md bg-bg-subtle" />
+          <div className="h-[40px] w-full animate-pulse rounded-md bg-bg-subtle" />
+        </div>
+      </OnboardingLayout>
     );
   }
 

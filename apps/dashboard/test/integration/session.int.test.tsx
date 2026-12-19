@@ -217,7 +217,7 @@ describe("session lifecycle", () => {
 
     renderApp({ initialEntries: ["/app"] });
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByText(/arjun@acmepay\.in/)).toBeInTheDocument();
     expect(await screen.findByText("Acme Pay")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /arjun menon/i })).toBeInTheDocument();

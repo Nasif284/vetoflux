@@ -144,7 +144,7 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
 
     await app.user.click(await screen.findByRole("button", { name: /accept acme pay/i }));
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
     const acceptReqs = server.requests.filter(
       (r) => r.method === "POST" && r.path === `/api/v1/me/invites/${invite.id}/accept`,
@@ -264,7 +264,7 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
 
     renderApp({ initialEntries: ["/join"] });
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
   it("W54: /app: /me/invites failing shows 'Could not load workspaces' with Retry", async () => {

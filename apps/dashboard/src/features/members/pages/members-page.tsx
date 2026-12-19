@@ -163,13 +163,36 @@ export function MembersPage() {
             pendingRoleChange.member,
         };
 
+  const membersCount = membersQuery.data?.meta.totalItems ?? membersQuery.data?.items.length ?? 0;
+
   return (
     <div className="flex flex-col gap-24">
-      <div className="flex items-start justify-between gap-16">
+      <div className="flex flex-col gap-16">
         <div className="flex flex-col gap-4">
-          <h1 className="text-heading-1 text-text-primary">Members</h1>
+          <h1 className="text-heading-1 text-text-primary">Settings</h1>
           <p className="text-body text-text-secondary">
             {workspace.name} workspace · changes apply to everyone in it
+          </p>
+        </div>
+
+        <div className="flex items-center border-b border-border-default" role="tablist">
+          <span
+            role="tab"
+            aria-selected="true"
+            className="border-b-2 border-text-primary pb-8 text-body-medium text-text-primary"
+          >
+            Members
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-start justify-between gap-16">
+        <div className="flex flex-col gap-2">
+          <h2 className="text-heading-3 text-text-primary">
+            {membersCount} {membersCount === 1 ? "member" : "members"}
+          </h2>
+          <p className="text-small text-text-secondary">
+            Roles apply to the whole workspace. There is always at least one owner.
           </p>
         </div>
         {canManage ? (

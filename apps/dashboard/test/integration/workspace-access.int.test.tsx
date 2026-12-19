@@ -65,7 +65,7 @@ describe("workspace access, shell, and switcher", () => {
 
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByText(/alice rao/i)).toBeInTheDocument();
 
     await app.user.click(screen.getByRole("button", { name: /alice rao/i }));
@@ -100,7 +100,7 @@ describe("workspace access, shell, and switcher", () => {
 
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
     const switcherButton = screen.getByRole("button", { name: /acme pay/i });
     switcherButton.focus();
@@ -127,7 +127,7 @@ describe("workspace access, shell, and switcher", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /acme labs/i })).toBeInTheDocument();
     });
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
     // Verify AccountMenu also supports Escape returning focus to trigger
     const accountTrigger = screen.getByRole("button", { name: /arjun menon/i });
@@ -144,7 +144,7 @@ describe("workspace access, shell, and switcher", () => {
     // ?from=acme-labs enables Cancel to return to /w/acme-labs/settings/members
     await app.user.click(screen.getByRole("button", { name: /cancel/i }));
     expect(await screen.findByRole("button", { name: /acme labs/i })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
   it("W10: /app with a workspace goes to the first one in /me; with none goes to /new", async () => {
@@ -162,7 +162,7 @@ describe("workspace access, shell, and switcher", () => {
     server.seedSession(withWs);
 
     const app1 = renderApp({ initialEntries: ["/app"] });
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /acme pay/i })).toBeInTheDocument();
     app1.unmount();
 
@@ -220,7 +220,7 @@ describe("workspace access, shell, and switcher", () => {
     expect(screen.getByText(/req_me_500_w11/)).toBeInTheDocument();
 
     await app.user.click(screen.getByRole("button", { name: /retry/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
   it("W1: malformed slugs show 'Workspace not available' and send no workspace request", async () => {
@@ -266,7 +266,7 @@ describe("workspace access, shell, and switcher", () => {
     expect(server.requests.filter((r) => r.path.includes("/workspaces"))).toHaveLength(0);
 
     await app.user.click(screen.getByRole("button", { name: /go to vetoflux/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
   it("W3: every workspace API request uses the ws_ id from /me; no request path contains the slug", async () => {
@@ -281,7 +281,7 @@ describe("workspace access, shell, and switcher", () => {
     server.seedSession(user);
 
     renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
     const workspaceReqs = server.requests.filter((r) => r.path.startsWith("/api/v1/workspaces/"));
     expect(workspaceReqs.length).toBeGreaterThanOrEqual(2);
@@ -383,7 +383,7 @@ describe("workspace access, shell, and switcher", () => {
     await app.user.type(screen.getByLabelText(/^password$/i), "secret-password-123");
     await app.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
   });
 
@@ -400,7 +400,7 @@ describe("workspace access, shell, and switcher", () => {
 
     renderApp({ initialEntries: ["/w/acme-pay"] });
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
   });
 });

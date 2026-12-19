@@ -4,7 +4,6 @@ import { Outlet, useNavigate, useParams } from "react-router";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
-import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { workspacesQueryKeys } from "../hooks/query-keys.ts";
 import { CurrentWorkspaceContext } from "../hooks/use-current-workspace.ts";
 import { useMe } from "../hooks/use-me.ts";
@@ -48,8 +47,16 @@ export function WorkspaceLayout({
 
   if (resolution.status === "loading" || meQuery.isPending) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg-page">
-        <Spinner size="md" />
+      <div className="flex min-h-screen w-full bg-bg-page" aria-label="Loading workspace">
+        <aside className="flex w-sidebar shrink-0 flex-col gap-16 border-r border-border-default bg-bg-subtle p-16">
+          <div className="h-[24px] w-[112px] animate-pulse rounded-sm bg-bg-muted" />
+          <div className="h-[44px] w-full animate-pulse rounded-md bg-bg-muted" />
+        </aside>
+        <div className="flex flex-1 flex-col gap-24 p-32">
+          <div className="h-[24px] w-[160px] animate-pulse rounded-sm bg-bg-subtle" />
+          <div className="h-[16px] w-[280px] animate-pulse rounded-sm bg-bg-subtle" />
+          <div className="h-[180px] w-full animate-pulse rounded-md bg-bg-subtle" />
+        </div>
       </div>
     );
   }

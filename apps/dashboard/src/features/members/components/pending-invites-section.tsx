@@ -131,8 +131,8 @@ export function PendingInvitesSection({
           }
         />
       ) : data === undefined || data.items.length === 0 ? (
-        <div className="rounded-md border border-border-default bg-bg-surface px-16 py-14">
-          <p className="text-body text-text-tertiary">No pending invites</p>
+        <div className="flex min-h-[48px] items-center rounded-md border border-border-default bg-bg-page px-16 py-12">
+          <p className="text-small text-text-secondary">No pending invites</p>
         </div>
       ) : (
         <div className="flex flex-col gap-12">

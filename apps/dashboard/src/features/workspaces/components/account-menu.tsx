@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from "react";
 import { Avatar } from "../../../shared/ui/avatar.tsx";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
-import { IconChevronsUpDown } from "../../../shared/ui/icons/chevrons-up-down.tsx";
 import { IconLogout } from "../../../shared/ui/icons/logout.tsx";
 import { Menu, MenuItem } from "../../../shared/ui/menu.tsx";
 import { useSignOut } from "../../auth/index.ts";
@@ -78,12 +77,15 @@ export function AccountMenu({ displayName, email, role }: AccountMenuProps) {
       >
         <Avatar size="md" initials={getInitials(displayName, email)} />
         <span className="flex min-w-0 flex-1 flex-col items-start">
-          <span className="w-full truncate text-body-medium text-text-primary">{displayName}</span>
-          <span className="w-full truncate text-small text-text-secondary">
-            {role !== undefined ? `${ROLE_LABELS[role]} · ${email}` : email}
-          </span>
+          <span className="w-full text-body-medium text-text-primary">{displayName}</span>
+          {role !== undefined ? (
+            <span className="w-full text-small text-text-secondary">{ROLE_LABELS[role]} ·</span>
+          ) : null}
+          <span className="w-full break-all text-small text-text-secondary">{email}</span>
         </span>
-        <IconChevronsUpDown size={16} className="shrink-0 text-text-secondary" />
+        <span aria-hidden="true" className="shrink-0 text-body text-text-secondary">
+          ⋯
+        </span>
       </button>
       {open ? (
         <div className="absolute bottom-full left-0 z-40 mb-4 w-full">

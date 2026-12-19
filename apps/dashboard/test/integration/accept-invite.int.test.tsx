@@ -348,7 +348,7 @@ describe("P03 Accept invite (/invite)", () => {
     await app.user.type(screen.getByLabelText(/confirm password/i), secretPw);
     await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /acme pay/i })).toBeInTheDocument();
 
     const signupReqs = server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup");
@@ -405,7 +405,7 @@ describe("P03 Accept invite (/invite)", () => {
     await app.user.type(screen.getByLabelText(/confirm password/i), secretPw);
     await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     await waitFor(() => {
       const mutationJson = JSON.stringify(
         app.queryClient.getMutationCache().getAll().map((m) => [m.state.variables, m.state.data]),
@@ -503,7 +503,7 @@ describe("P03 Accept invite (/invite)", () => {
     await app.user.type(screen.getByLabelText(/^password$/i), "correct-password-123");
     await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     const loginReqs = server.requests.filter((r) => r.path === "/api/v1/auth/login");
     expect(loginReqs.length).toBeGreaterThanOrEqual(2);
     expect(loginReqs[loginReqs.length - 1]?.body).toMatchObject({ email: "kiran@acmepay.in" });
@@ -598,7 +598,7 @@ describe("P03 Accept invite (/invite)", () => {
 
     const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
     await app.user.click(await screen.findByRole("button", { name: /^accept invite$/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
     // Already a member (200): another open invite for the same workspace still lands cleanly
     cleanup();
@@ -611,7 +611,7 @@ describe("P03 Accept invite (/invite)", () => {
     });
     const app2 = renderApp({ initialEntries: [`/invite#token=${tokenAlready}`] });
     await app2.user.click(await screen.findByRole("button", { name: /^accept invite$/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
   it("W69: 'Sign out' on 1.11b switches to 1.11/1.11a keeping token", async () => {
@@ -645,7 +645,7 @@ describe("P03 Accept invite (/invite)", () => {
 
     await app.user.type(screen.getByLabelText(/^password$/i), "correct-password-123");
     await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
   });
 
   it("W70: signed in with different email shows 1.11c naming both emails, 403 on accept shows 1.11c, and Sign out -> Sign in and join lands", async () => {
@@ -684,7 +684,7 @@ describe("P03 Accept invite (/invite)", () => {
 
     await app.user.type(screen.getByLabelText(/^password$/i), "correct-password-123");
     await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
     // Also: 403 VF_FORBIDDEN on accept from 1.11b switches to 1.11c
     cleanup();
@@ -744,7 +744,7 @@ describe("P03 Accept invite (/invite)", () => {
     expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^accept invite$/i }));
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(acceptAttempts).toBe(2);
     expect(server.requests.filter((r) => r.path === "/api/v1/invites/accept")).toHaveLength(1);
   });

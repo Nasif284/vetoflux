@@ -33,17 +33,6 @@ export function MembersTable({
 
   return (
     <div className="flex flex-col gap-12">
-      <div className="flex items-center justify-between gap-12">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-heading-3 text-text-primary">
-            {meta.totalItems} {meta.totalItems === 1 ? "member" : "members"}
-          </h2>
-          <p className="text-small text-text-secondary">
-            Roles apply to the whole workspace. There is always at least one owner.
-          </p>
-        </div>
-      </div>
-
       <Table>
         <TableHead>
           <TableRow>

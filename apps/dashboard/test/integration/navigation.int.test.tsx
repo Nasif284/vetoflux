@@ -65,7 +65,7 @@ describe("navigation and system pages", () => {
 
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
 
-    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(app.queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
 
     await app.user.click(screen.getByRole("button", { name: /arjun menon/i }));
