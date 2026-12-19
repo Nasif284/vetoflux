@@ -132,6 +132,16 @@ export function MembersPage() {
     });
   }
 
+  const resolvedPendingRoleChange: PendingRoleChange | null =
+    pendingRoleChange === null
+      ? null
+      : {
+          ...pendingRoleChange,
+          member:
+            membersQuery.data?.items.find((item) => item.id === pendingRoleChange.member.id) ??
+            pendingRoleChange.member,
+        };
+
   return (
     <div className="flex flex-col gap-24">
       <div className="flex items-start justify-between gap-16">
@@ -226,7 +236,7 @@ export function MembersPage() {
       )}
 
       <ChangeRoleDialog
-        pending={pendingRoleChange}
+        pending={resolvedPendingRoleChange}
         isPending={changeRoleMutation.isPending}
         error={dialogError}
         onCancel={() => {
