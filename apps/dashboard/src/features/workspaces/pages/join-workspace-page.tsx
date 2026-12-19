@@ -5,6 +5,7 @@ import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Pagination } from "../../../shared/ui/pagination.tsx";
+import { parseListPage } from "../../../shared/validators/list-page.schema.ts";
 import { OnboardingLayout } from "../components/onboarding-layout.tsx";
 import { PendingInviteRow } from "../components/pending-invite-row.tsx";
 import { workspacesQueryKeys } from "../hooks/query-keys.ts";
@@ -24,14 +25,6 @@ export interface JoinWorkspacePageProps {
   readonly buildMembersPath: (slug: string) => string;
 }
 
-function parsePageParam(raw: string | null): number {
-  if (raw === null || !/^\d+$/.test(raw)) {
-    return 1;
-  }
-  const parsed = Number.parseInt(raw, 10);
-  return parsed >= 1 ? parsed : 1;
-}
-
 export function JoinWorkspacePage({
   appPath,
   newWorkspacePath,
@@ -40,19 +33,22 @@ export function JoinWorkspacePage({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const page = parsePageParam(searchParams.get("page"));
+  const page = parseListPage(searchParams.get("page"));
   const meQuery = useMe();
   const hasWorkspaces = meQuery.data !== undefined && meQuery.data.workspaces.length > 0;
   const myInvitesQuery = useMyInvites(page, meQuery.data !== undefined && !hasWorkspaces);
   const acceptMutation = useAcceptMyInvite();
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [acceptBanner, setAcceptBanner] = useState<DisplayError | null>(null);
+  const isAcceptActiveOrDone =
+    acceptingId !== null || acceptMutation.isPending || acceptMutation.isSuccess;
 
-  if (hasWorkspaces) {
+  if (hasWorkspaces && !isAcceptActiveOrDone) {
     return <Navigate to={appPath} replace />;
   }
 
   if (
+    !isAcceptActiveOrDone &&
     !meQuery.isPending &&
     !meQuery.isError &&
     !myInvitesQuery.isPending &&

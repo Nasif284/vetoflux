@@ -143,6 +143,9 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
 
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
+    expect(
+      server.requests.filter((r) => r.method === "GET" && r.path === "/api/v1/me"),
+    ).toHaveLength(2);
     const acceptReqs = server.requests.filter(
       (r) => r.method === "POST" && r.path === `/api/v1/me/invites/${invite.id}/accept`,
     );
