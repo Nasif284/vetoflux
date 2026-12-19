@@ -32,6 +32,7 @@ function mapMemberMutationError(error: unknown, lastOwnerMessage?: string): Disp
       return {
         tone: "blocked",
         title: "Your role doesn't allow this",
+        message: "Your role may have changed. The page now shows what you can do.",
       };
     }
     if (classified.error.code === "VF_LAST_OWNER") {
@@ -45,12 +46,14 @@ function mapMemberMutationError(error: unknown, lastOwnerMessage?: string): Disp
       return {
         tone: "held",
         title: "This member just changed",
+        message: "Someone else changed this member. Check their current role and try again.",
       };
     }
     if (classified.error.status === 404 || classified.error.code === "VF_NOT_FOUND") {
       return {
-        tone: "held",
+        tone: "info",
         title: "This member is no longer in the workspace",
+        message: "The list has been updated.",
       };
     }
   }
@@ -69,31 +72,54 @@ export function mapInvitesLoadError(error: unknown): DisplayError {
   return mapMembersLoadFailure(error, "Could not load pending invites");
 }
 
-export function mapCreateInviteError(error: unknown): DisplayError {
+export type CreateInviteErrorResult =
+  | { readonly kind: "field"; readonly field: "email" | "role"; readonly message: string }
+  | { readonly kind: "banner"; readonly banner: DisplayError };
+
+export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
   const classified = classifyError(error);
   if (classified.kind === "api") {
     if (classified.error.code === "VF_CONFLICT") {
       return {
-        tone: "blocked",
-        title: "Can't invite this email",
-        message: "Already a member, or already has an open invite.",
+        kind: "banner",
+        banner: {
+          tone: "blocked",
+          title: "Can't invite this email",
+          message: "Already a member, or already has an open invite.",
+        },
       };
+    }
+    if (classified.error.code === "VF_VALIDATION_FAILED") {
+      const isRoleError = classified.error.details.some((detail) => detail.field === "role");
+      return isRoleError
+        ? { kind: "field", field: "role", message: "Pick a role." }
+        : { kind: "field", field: "email", message: "Enter a valid email address." };
     }
     if (classified.error.code === "VF_RATE_LIMITED") {
       return {
-        tone: "held",
-        title: "Too many requests",
-        message: "Wait a few minutes, then try again.",
+        kind: "banner",
+        banner: {
+          tone: "held",
+          title: "Too many requests",
+          message: "Wait a few minutes, then try again.",
+        },
       };
     }
     if (classified.error.status === 403 || classified.error.code === "VF_FORBIDDEN") {
       return {
-        tone: "blocked",
-        title: "Your role doesn't allow this",
+        kind: "banner",
+        banner: {
+          tone: "blocked",
+          title: "Your role doesn't allow this",
+          message: "Your role may have changed. The page now shows what you can do.",
+        },
       };
     }
   }
-  return defaultErrorCopy(error);
+  return {
+    kind: "banner",
+    banner: defaultErrorCopy(error),
+  };
 }
 
 export function mapCancelInviteError(error: unknown): DisplayError {
@@ -108,14 +134,16 @@ export function mapCancelInviteError(error: unknown): DisplayError {
     }
     if (classified.error.status === 404 || classified.error.code === "VF_NOT_FOUND") {
       return {
-        tone: "held",
-        title: "This invite is no longer pending",
+        tone: "info",
+        title: "This invite was already cancelled",
+        message: "The list has been updated.",
       };
     }
     if (classified.error.status === 403 || classified.error.code === "VF_FORBIDDEN") {
       return {
         tone: "blocked",
         title: "Your role doesn't allow this",
+        message: "Your role may have changed. The page now shows what you can do.",
       };
     }
   }

@@ -207,6 +207,7 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     await app.user.click(screen.getByRole("button", { name: /^cancel invite$/i }));
 
     expect(await screen.findByText(/this invite was already accepted/i)).toBeInTheDocument();
+    expect(screen.getByText(/the person is now a member\./i)).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText("Kiran Rao")).toBeInTheDocument();
       expect(screen.getByText(/no pending invites/i)).toBeInTheDocument();

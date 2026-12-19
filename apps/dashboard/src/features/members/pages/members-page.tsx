@@ -19,7 +19,10 @@ import {
   ChangeRoleDialog,
   type PendingRoleChange,
 } from "../components/change-role-dialog.tsx";
-import { InviteTeammateDialog } from "../components/invite-teammate-dialog.tsx";
+import {
+  InviteTeammateDialog,
+  type InviteFieldError,
+} from "../components/invite-teammate-dialog.tsx";
 import { MembersTable } from "../components/members-table.tsx";
 import { PendingInvitesSection } from "../components/pending-invites-section.tsx";
 import { RemoveMemberDialog } from "../components/remove-member-dialog.tsx";
@@ -62,6 +65,7 @@ export function MembersPage() {
   const [removeDialogError, setRemoveDialogError] = useState<DisplayError | null>(null);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [inviteDialogError, setInviteDialogError] = useState<DisplayError | null>(null);
+  const [inviteFieldError, setInviteFieldError] = useState<InviteFieldError | null>(null);
   const [pendingCancelInvite, setPendingCancelInvite] = useState<InviteSummary | null>(null);
   const [cancelInviteError, setCancelInviteError] = useState<DisplayError | null>(null);
 
@@ -110,12 +114,18 @@ export function MembersPage() {
 
   function handleCreateInvite(input: CreateMemberInviteInput): void {
     setInviteDialogError(null);
+    setInviteFieldError(null);
     createInviteMutation.mutate(input, {
       onSuccess: () => {
         setInviteDialogOpen(false);
       },
       onError: (error) => {
-        setInviteDialogError(mapCreateInviteError(error));
+        const mapped = mapCreateInviteError(error);
+        if (mapped.kind === "field") {
+          setInviteFieldError({ field: mapped.field, message: mapped.message });
+        } else {
+          setInviteDialogError(mapped.banner);
+        }
       },
     });
   }
@@ -157,6 +167,7 @@ export function MembersPage() {
             icon={<IconPlus size={16} />}
             onClick={() => {
               setInviteDialogError(null);
+              setInviteFieldError(null);
               setInviteDialogOpen(true);
             }}
           >
@@ -278,8 +289,10 @@ export function MembersPage() {
         <InviteTeammateDialog
           isPending={createInviteMutation.isPending}
           submitError={inviteDialogError}
+          fieldError={inviteFieldError}
           onClose={() => {
             setInviteDialogError(null);
+            setInviteFieldError(null);
             setInviteDialogOpen(false);
           }}
           onSubmit={handleCreateInvite}

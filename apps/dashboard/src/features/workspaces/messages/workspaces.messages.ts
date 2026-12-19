@@ -55,6 +55,33 @@ export function mapCreateWorkspaceError(error: unknown): CreateWorkspaceErrorRes
         message: "This URL is taken. Try another.",
       };
     }
+    if (classified.error.code === "VF_VALIDATION_FAILED") {
+      const detail = classified.error.details[0];
+      if (detail?.field === "name") {
+        return {
+          kind: "field",
+          field: "name",
+          message:
+            detail.rule === "maxLength"
+              ? "Use at most 100 characters."
+              : "Enter a workspace name.",
+        };
+      }
+      if (detail?.field === "slug") {
+        return {
+          kind: "field",
+          field: "slug",
+          message: "Use 3 to 40 lowercase letters, numbers or dashes.",
+        };
+      }
+      if (detail?.field === "timeZone") {
+        return {
+          kind: "field",
+          field: "timeZone",
+          message: "Pick a time zone from the list.",
+        };
+      }
+    }
     if (classified.error.code === "VF_RATE_LIMITED") {
       return {
         kind: "banner",
@@ -109,7 +136,7 @@ export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
         banner: {
           tone: "blocked",
           title: "Your role doesn't allow this",
-          message: "Ask a workspace owner or admin to send invites.",
+          message: "Your role may have changed. The page now shows what you can do.",
         },
       };
     }

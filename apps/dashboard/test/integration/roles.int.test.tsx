@@ -99,6 +99,9 @@ describe("settings: role-based UI", () => {
     await app.user.click(await screen.findByRole("button", { name: /change role/i }));
 
     expect(await screen.findByText(/your role doesn't allow this/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/your role may have changed\. the page now shows what you can do\./i),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByLabelText(/role for meera nair/i)).not.toBeInTheDocument();
     });

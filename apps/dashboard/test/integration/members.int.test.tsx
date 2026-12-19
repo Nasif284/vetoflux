@@ -231,6 +231,11 @@ describe("settings: 14.2 Members list", () => {
     await app.user.click(await screen.findByRole("button", { name: /change role/i }));
 
     expect(await screen.findByText(/this member just changed/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /someone else changed this member\. check their current role and try again\./i,
+      ),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(meeraSelect.value).toBe("approver");
     });
@@ -303,6 +308,7 @@ describe("settings: 14.2 Members list", () => {
     expect(
       await screen.findByText(/this member is no longer in the workspace/i),
     ).toBeInTheDocument();
+    expect(screen.getByText(/the list has been updated\./i)).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByText(/^meera@acmepay\.in$/i)).not.toBeInTheDocument();
     });

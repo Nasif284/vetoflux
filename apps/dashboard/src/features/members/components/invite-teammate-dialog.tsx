@@ -16,9 +16,15 @@ const INVITE_ROLE_DESCRIPTIONS: Record<InviteRole, string> = {
   viewer: "Reads everything; can export the audit log",
 };
 
+export interface InviteFieldError {
+  readonly field: "email" | "role";
+  readonly message: string;
+}
+
 export interface InviteTeammateDialogProps {
   readonly isPending: boolean;
   readonly submitError: DisplayError | null;
+  readonly fieldError?: InviteFieldError | null;
   readonly onClose: () => void;
   readonly onSubmit: (input: CreateMemberInviteInput) => void;
 }
@@ -26,6 +32,7 @@ export interface InviteTeammateDialogProps {
 export function InviteTeammateDialog({
   isPending,
   submitError,
+  fieldError = null,
   onClose,
   onSubmit,
 }: InviteTeammateDialogProps) {
@@ -96,7 +103,7 @@ export function InviteTeammateDialog({
           type="email"
           value={email}
           disabled={isPending}
-          error={emailError ?? undefined}
+          error={emailError ?? (fieldError?.field === "email" ? fieldError.message : undefined)}
           onChange={(event) => {
             setEmail(event.target.value);
             if (emailError !== null) {
@@ -124,6 +131,11 @@ export function InviteTeammateDialog({
               />
             ))}
           </div>
+          {fieldError?.field === "role" ? (
+            <p className="text-small text-status-blocked" role="alert">
+              {fieldError.message}
+            </p>
+          ) : null}
           <p className="text-small text-text-tertiary">
             Owner can&apos;t be given by invite; change a member&apos;s role later instead.
           </p>
