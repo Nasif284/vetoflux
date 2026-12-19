@@ -139,10 +139,10 @@ export function PendingInvitesSection({
           <Table>
           <TableHead>
             <TableRow>
-              <TableHeaderCell>Email</TableHeaderCell>
-              <TableHeaderCell>Role</TableHeaderCell>
-              <TableHeaderCell>Sent</TableHeaderCell>
-              <TableHeaderCell>
+              <TableHeaderCell className="w-[380px]">Email</TableHeaderCell>
+              <TableHeaderCell className="w-[200px]">Role</TableHeaderCell>
+              <TableHeaderCell className="w-[276px]">Sent</TableHeaderCell>
+              <TableHeaderCell className="w-[276px]">
                 <span className="sr-only">Actions</span>
               </TableHeaderCell>
             </TableRow>

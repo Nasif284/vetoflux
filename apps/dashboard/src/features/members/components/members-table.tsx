@@ -36,10 +36,10 @@ export function MembersTable({
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell className="w-[360px]">Person</TableHeaderCell>
-            <TableHeaderCell className="w-[180px]">Role</TableHeaderCell>
-            <TableHeaderCell>Joined</TableHeaderCell>
-            <TableHeaderCell className="w-[100px]">
+            <TableHeaderCell className="w-[380px]">Person</TableHeaderCell>
+            <TableHeaderCell className="w-[200px]">Role</TableHeaderCell>
+            <TableHeaderCell className="w-[276px]">Joined</TableHeaderCell>
+            <TableHeaderCell className="w-[276px]">
               <span className="sr-only">Actions</span>
             </TableHeaderCell>
           </TableRow>

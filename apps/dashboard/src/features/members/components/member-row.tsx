@@ -43,7 +43,7 @@ export function MemberRow({ member, myRole, isYou, onSelectRole, onRemoveMember 
 
   return (
     <TableRow>
-      <TableCell type="custom">
+      <TableCell type="custom" className="py-12">
         <div className="flex items-center gap-8">
           <Avatar size="md" initials={getInitials(member.displayName, member.email)} />
           <div className="flex min-w-0 flex-col gap-2">
@@ -55,7 +55,7 @@ export function MemberRow({ member, myRole, isYou, onSelectRole, onRemoveMember 
           </div>
         </div>
       </TableCell>
-      <TableCell type="custom">
+      <TableCell type="custom" className="py-12">
         <MemberRoleSelect
           member={member}
           myRole={myRole}
@@ -63,8 +63,8 @@ export function MemberRow({ member, myRole, isYou, onSelectRole, onRemoveMember 
           onSelectRole={onSelectRole}
         />
       </TableCell>
-      <TableCell type="muted">{formatJoinedSummary(member)}</TableCell>
-      <TableCell type="custom">
+      <TableCell type="muted" className="py-12">{formatJoinedSummary(member)}</TableCell>
+      <TableCell type="custom" className="py-12">
         {showRemove ? (
           <Button
             variant="ghost"

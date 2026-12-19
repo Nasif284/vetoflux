@@ -41,7 +41,6 @@ export function MemberRoleSelect({
     <Select
       id={`member-role-${member.id}`}
       ariaLabel={`Role for ${member.displayName}`}
-      size="sm"
       value={member.role}
       disabled={disabled}
       options={options}
