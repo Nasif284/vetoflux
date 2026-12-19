@@ -112,16 +112,35 @@ describe("workspace access, shell, and switcher", () => {
 
     await app.user.keyboard("{Escape}");
     expect(screen.queryByRole("menuitem", { name: /acme labs/i })).not.toBeInTheDocument();
+    expect(switcherButton).toHaveFocus();
 
-    await app.user.click(switcherButton);
-    await app.user.click(await screen.findByRole("menuitem", { name: /acme labs/i }));
+    await app.user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /acme labs/i });
+    await app.user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: /acme labs/i })).toHaveFocus();
+    await app.user.keyboard("{Enter}");
+
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /acme labs/i })).toBeInTheDocument();
     });
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+
+    // Verify AccountMenu also supports Escape returning focus to trigger
+    const accountTrigger = screen.getByRole("button", { name: /arjun menon/i });
+    accountTrigger.focus();
+    await app.user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /sign out/i });
+    await app.user.keyboard("{Escape}");
+    expect(screen.queryByRole("menuitem", { name: /sign out/i })).not.toBeInTheDocument();
+    expect(accountTrigger).toHaveFocus();
 
     await app.user.click(screen.getByRole("button", { name: /acme labs/i }));
     await app.user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
     expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
+    // ?from=acme-labs enables Cancel to return to /w/acme-labs/settings/members
+    await app.user.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(await screen.findByRole("button", { name: /acme labs/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
   });
 
   it("W10: /app with a workspace goes to the first one in /me; with none goes to /new", async () => {

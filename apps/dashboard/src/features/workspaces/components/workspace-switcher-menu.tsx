@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { IconCheck } from "../../../shared/ui/icons/check.tsx";
 import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
 import { WorkspaceSwitcher } from "../../../shared/ui/workspace-switcher.tsx";
 import { ROLE_LABELS } from "../constants/roles.ts";
+import { useMenuNavigation } from "../hooks/use-menu-navigation.ts";
 import type { WorkspaceRole, WorkspaceSummary } from "../interfaces/workspaces.interfaces.ts";
 
 export interface WorkspaceSwitcherMenuProps {
@@ -26,32 +27,15 @@ export function WorkspaceSwitcherMenu({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.querySelector("button")?.focus();
-      }
-    };
-    const handleMouseDown = (event: MouseEvent) => {
-      if (
-        containerRef.current !== null &&
-        event.target instanceof Node &&
-        !containerRef.current.contains(event.target)
-      ) {
-        setOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handleMouseDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("mousedown", handleMouseDown);
-    };
-  }, [open]);
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+  }, []);
+
+  const returnFocus = useCallback(() => {
+    triggerRef.current?.querySelector("button")?.focus();
+  }, []);
+
+  useMenuNavigation(open, containerRef, closeMenu, returnFocus);
 
   return (
     <div ref={containerRef} className="relative w-full">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Avatar } from "../../../shared/ui/avatar.tsx";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -7,6 +7,7 @@ import { IconLogout } from "../../../shared/ui/icons/logout.tsx";
 import { Menu, MenuItem } from "../../../shared/ui/menu.tsx";
 import { useSignOut } from "../../auth/index.ts";
 import { ROLE_LABELS } from "../constants/roles.ts";
+import { useMenuNavigation } from "../hooks/use-menu-navigation.ts";
 import type { WorkspaceRole } from "../interfaces/workspaces.interfaces.ts";
 import { mapSignOutError } from "../messages/workspaces.messages.ts";
 
@@ -28,34 +29,19 @@ function getInitials(displayName: string, email: string): string {
 export function AccountMenu({ displayName, email, role }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const signOutMutation = useSignOut();
   const signOutError = signOutMutation.isError ? mapSignOutError(signOutMutation.error) : null;
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-    const handleMouseDown = (event: MouseEvent) => {
-      if (
-        containerRef.current !== null &&
-        event.target instanceof Node &&
-        !containerRef.current.contains(event.target)
-      ) {
-        setOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handleMouseDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("mousedown", handleMouseDown);
-    };
-  }, [open]);
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+  }, []);
+
+  const returnFocus = useCallback(() => {
+    triggerRef.current?.focus();
+  }, []);
+
+  useMenuNavigation(open, containerRef, closeMenu, returnFocus);
 
   return (
     <div ref={containerRef} className="relative w-full border-t border-border-default pt-8">
@@ -81,6 +67,7 @@ export function AccountMenu({ displayName, email, role }: AccountMenuProps) {
         </div>
       ) : null}
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
