@@ -47,12 +47,10 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
           ? AbortSignal.any([options.signal, timeoutSignal])
           : timeoutSignal;
 
-      const headers: Record<string, string | null> = {
+      const headers: Record<string, string> = {
         ...(options.idempotencyKey !== undefined
           ? { "Idempotency-Key": options.idempotencyKey }
           : {}),
-        // Prevent Axios from sending application/x-www-form-urlencoded on bodyless requests.
-        ...(options.body === undefined ? { "Content-Type": null } : {}),
       };
 
       const response = await instance.request<unknown>({
@@ -69,6 +67,7 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
 
       if (isRecord(response.data) && "data" in response.data) {
         if ("meta" in response.data) {
+          // Keep the full envelope for paginated responses ({ data, meta }).
           return response.data as TResponse;
         }
         // Response types come from openapi.json, which the backend's tests check against real responses.

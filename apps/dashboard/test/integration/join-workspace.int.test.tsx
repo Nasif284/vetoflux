@@ -113,11 +113,16 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
 
     expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
-    expect(
-      server.requests.filter(
-        (r) => r.method === "POST" && r.path === `/api/v1/me/invites/${invite.id}/accept`,
-      ),
-    ).toHaveLength(1);
+    const acceptReqs = server.requests.filter(
+      (r) => r.method === "POST" && r.path === `/api/v1/me/invites/${invite.id}/accept`,
+    );
+    expect(acceptReqs).toHaveLength(1);
+    expect(acceptReqs[0]?.contentType).toBeNull();
+    const refreshReqs = server.requests.filter(
+      (r) => r.method === "POST" && r.path === "/api/v1/auth/refresh",
+    );
+    expect(refreshReqs.length).toBeGreaterThanOrEqual(1);
+    expect(refreshReqs[0]?.contentType).toBeNull();
   });
 
   it("W51: 404 on accept shows 'This invite is no longer available' and redirects to /new when empty; 410 shows 'This invite has expired'", async () => {
@@ -191,6 +196,11 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     const app2 = renderApp({ initialEntries: ["/join"] });
     await app2.user.click(await screen.findByRole("button", { name: /^sign out$/i }));
     expect(await screen.findByRole("button", { name: /^sign in$/i })).toBeInTheDocument();
+    const logoutReqs = server.requests.filter(
+      (r) => r.method === "POST" && r.path === "/api/v1/auth/logout",
+    );
+    expect(logoutReqs).toHaveLength(1);
+    expect(logoutReqs[0]?.contentType).toBeNull();
   });
 
   it("W53: /join for a user who has a workspace redirects to /app", async () => {

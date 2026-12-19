@@ -496,6 +496,10 @@ export class FakeApiServer {
       );
     }
 
+    if (method === "POST" && body === undefined && contentType !== null) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+
     if (body !== undefined && body !== null) {
       if (contentType === null || !contentType.toLowerCase().includes("application/json")) {
         return this.#errorJson(415, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
