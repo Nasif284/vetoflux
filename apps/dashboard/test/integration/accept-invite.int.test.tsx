@@ -239,6 +239,15 @@ describe("P03 Accept invite (/invite)", () => {
     expect(server.requests.filter((r) => r.path === "/api/v1/invites/preview")).toHaveLength(1);
     expect(server.requests.filter((r) => r.path === "/api/v1/invites/accept")).toHaveLength(0);
     expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(0);
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/your name/i), "Kiran Rao");
+    await user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery");
+    await user.type(screen.getByLabelText(/confirm password/i), "correct-horse-battery");
+    await user.click(screen.getByRole("button", { name: /create account and join/i }));
+
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
+    expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(1);
   });
 
   it("W60: 1.11 shows workspace, inviter, role, and locked email from preview", async () => {
