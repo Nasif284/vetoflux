@@ -15,10 +15,7 @@ import {
 import { useSession } from "../../auth/index.ts";
 import { canManageMembers, useCurrentWorkspace } from "../../workspaces/index.ts";
 import { CancelInviteDialog } from "../components/cancel-invite-dialog.tsx";
-import {
-  ChangeRoleDialog,
-  type PendingRoleChange,
-} from "../components/change-role-dialog.tsx";
+import { ChangeRoleDialog, type PendingRoleChange } from "../components/change-role-dialog.tsx";
 import {
   InviteTeammateDialog,
   type InviteFieldError,
@@ -45,7 +42,7 @@ import {
   mapMembersLoadError,
   mapRemoveMemberError,
 } from "../messages/members.messages.ts";
-import { parseListPage } from "../validators/list-page.schema.ts";
+import { parseListPage } from "../../../shared/validators/list-page.schema.ts";
 
 export function MembersPage() {
   const workspace = useCurrentWorkspace();
@@ -243,75 +240,92 @@ export function MembersPage() {
           </div>
         ) : null}
 
-      {membersQuery.isPending ? (
-        <div aria-label="Loading members">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Person</TableHeaderCell>
-                <TableHeaderCell>Role</TableHeaderCell>
-                <TableHeaderCell>Joined</TableHeaderCell>
-                <TableHeaderCell>{null}</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {[0, 1, 2, 3].map((row) => (
-                <TableRow key={row}>
-                  <TableCell>
-                    <div className="h-[12px] w-[140px] animate-pulse rounded-sm bg-bg-subtle" />
-                  </TableCell>
-                  <TableCell>
-                    <div className="h-[12px] w-[80px] animate-pulse rounded-sm bg-bg-subtle" />
-                  </TableCell>
-                  <TableCell>
-                    <div className="h-[12px] w-[96px] animate-pulse rounded-sm bg-bg-subtle" />
-                  </TableCell>
-                  <TableCell>
-                    <div className="h-[12px] w-[48px] animate-pulse rounded-sm bg-bg-subtle" />
-                  </TableCell>
+        {membersQuery.isPending ? (
+          <div aria-label="Loading members">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Person</TableHeaderCell>
+                  <TableHeaderCell>Role</TableHeaderCell>
+                  <TableHeaderCell>Joined</TableHeaderCell>
+                  <TableHeaderCell>{null}</TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : membersQuery.isError ? (
-        (() => {
-          const loadError = mapMembersLoadError(membersQuery.error);
-          return (
-            <Banner
-              tone={loadError.tone}
-              title={loadError.title}
-              message={loadError.message}
-              action={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    void membersQuery.refetch();
-                  }}
-                >
-                  Retry
-                </Button>
-              }
-            />
-          );
-        })()
-      ) : (
-        <MembersTable
-          data={membersQuery.data}
-          myRole={workspace.myRole}
-          currentUserId={currentUserId}
-          onPageChange={handlePageChange}
-          onSelectRole={(member, nextRole) => {
-            setDialogError(null);
-            setPendingRoleChange({ member, nextRole });
-          }}
-          onRemoveMember={(member) => {
-            setRemoveDialogError(null);
-            setPendingRemoveMember(member);
-          }}
-        />
-      )}
+              </TableHead>
+              <TableBody>
+                {[0, 1, 2, 3].map((row) => (
+                  <TableRow key={row}>
+                    <TableCell>
+                      <div className="h-[12px] w-[140px] animate-pulse rounded-sm bg-bg-subtle" />
+                    </TableCell>
+                    <TableCell>
+                      <div className="h-[12px] w-[80px] animate-pulse rounded-sm bg-bg-subtle" />
+                    </TableCell>
+                    <TableCell>
+                      <div className="h-[12px] w-[96px] animate-pulse rounded-sm bg-bg-subtle" />
+                    </TableCell>
+                    <TableCell>
+                      <div className="h-[12px] w-[48px] animate-pulse rounded-sm bg-bg-subtle" />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : membersQuery.isError ? (
+          (() => {
+            const loadError = mapMembersLoadError(membersQuery.error);
+            return (
+              <Banner
+                tone={loadError.tone}
+                title={loadError.title}
+                message={loadError.message}
+                action={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      void membersQuery.refetch();
+                    }}
+                  >
+                    Retry
+                  </Button>
+                }
+              />
+            );
+          })()
+        ) : (
+          <MembersTable
+            data={membersQuery.data}
+            myRole={workspace.myRole}
+            currentUserId={currentUserId}
+            onPageChange={handlePageChange}
+            onSelectRole={(member, nextRole) => {
+              setDialogError(null);
+              setPendingRoleChange({ member, nextRole });
+            }}
+            onRemoveMember={(member) => {
+              setRemoveDialogError(null);
+              setPendingRemoveMember(member);
+            }}
+          />
+        )}
+
+        {canManage ? (
+          <PendingInvitesSection
+            isPending={invitesQuery.isPending}
+            isError={invitesQuery.isError}
+            error={invitesQuery.isError ? mapInvitesLoadError(invitesQuery.error) : null}
+            data={invitesQuery.data}
+            onPageChange={handleInvitesPageChange}
+            onRetry={() => {
+              void invitesQuery.refetch();
+            }}
+            onCancelInvite={(invite) => {
+              setCancelInviteError(null);
+              setPendingCancelInvite(invite);
+            }}
+          />
+        ) : null}
       </div>
 
       <ChangeRoleDialog
@@ -336,23 +350,6 @@ export function MembersPage() {
         }}
         onConfirm={handleConfirmRemoveMember}
       />
-
-      {canManage ? (
-        <PendingInvitesSection
-          isPending={invitesQuery.isPending}
-          isError={invitesQuery.isError}
-          error={invitesQuery.isError ? mapInvitesLoadError(invitesQuery.error) : null}
-          data={invitesQuery.data}
-          onPageChange={handleInvitesPageChange}
-          onRetry={() => {
-            void invitesQuery.refetch();
-          }}
-          onCancelInvite={(invite) => {
-            setCancelInviteError(null);
-            setPendingCancelInvite(invite);
-          }}
-        />
-      ) : null}
 
       {inviteDialogOpen ? (
         <InviteTeammateDialog

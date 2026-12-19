@@ -55,6 +55,7 @@ describe("workspace access, shell, and switcher", () => {
     expect(screen.queryByText("Alice A")).not.toBeInTheDocument();
     expect(screen.queryByText("Bob B")).not.toBeInTheDocument();
 
+    holdLabsMembers = false;
     releaseLabsMembers();
     expect(await screen.findByText("Bob B")).toBeInTheDocument();
     expect(screen.queryByText("Alice A")).not.toBeInTheDocument();
