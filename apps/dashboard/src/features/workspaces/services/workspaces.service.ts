@@ -30,7 +30,9 @@ export function toMyInviteSummary(invite: MyInviteResponse): MyInviteSummary {
 
 export function toMyInvitesPageData(page: MyInviteResponsePage): MyInvitesPageData {
   return {
-    items: page.data.map(toMyInviteSummary),
+    items: page.data
+      .filter((invite) => INVITE_ID_PATTERN.test(invite.id))
+      .map(toMyInviteSummary),
     meta: page.meta,
   };
 }
@@ -113,9 +115,6 @@ export function createWorkspacesService(http: HttpClient) {
       return toMyInvitesPageData(response);
     },
     async acceptMyInvite(inviteId: string): Promise<AcceptInviteResponse> {
-      if (!INVITE_ID_PATTERN.test(inviteId)) {
-        throw new Error("Invalid invite id");
-      }
       return http.request<AcceptInviteResponse>(`/api/v1/me/invites/${inviteId}/accept`, {
         method: "POST",
       });

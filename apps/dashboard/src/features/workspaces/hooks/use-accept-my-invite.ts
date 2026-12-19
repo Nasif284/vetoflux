@@ -9,9 +9,11 @@ export function useAcceptMyInvite() {
 
   return useMutation({
     mutationFn: (inviteId: string) => workspacesService.acceptMyInvite(inviteId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: workspacesQueryKeys.myInvitesAll });
-      void queryClient.invalidateQueries({ queryKey: workspacesQueryKeys.me });
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: workspacesQueryKeys.myInvitesAll }),
+        queryClient.refetchQueries({ queryKey: workspacesQueryKeys.me }),
+      ]);
     },
     onError: (error) => {
       const classified = classifyError(error);

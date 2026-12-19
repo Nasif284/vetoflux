@@ -1,21 +1,35 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
+import { Pagination } from "../../../shared/ui/pagination.tsx";
 import { OnboardingLayout } from "../components/onboarding-layout.tsx";
 import { PendingInviteRow } from "../components/pending-invite-row.tsx";
+import { workspacesQueryKeys } from "../hooks/query-keys.ts";
 import { useAcceptMyInvite } from "../hooks/use-accept-my-invite.ts";
 import { useMe } from "../hooks/use-me.ts";
 import { useMyInvites } from "../hooks/use-my-invites.ts";
-import { useWorkspacesService } from "../hooks/use-workspaces-service.ts";
-import type { MyInviteSummary } from "../interfaces/workspaces.interfaces.ts";
-import { mapAcceptMyInviteError, mapMyInvitesLoadError } from "../messages/workspaces.messages.ts";
+import type { MeSummary, MyInviteSummary } from "../interfaces/workspaces.interfaces.ts";
+import {
+  mapAcceptMyInviteError,
+  mapMyInvitesLoadError,
+  mapWorkspacesLoadError,
+} from "../messages/workspaces.messages.ts";
 
 export interface JoinWorkspacePageProps {
   readonly appPath: string;
   readonly newWorkspacePath: string;
   readonly buildMembersPath: (slug: string) => string;
+}
+
+function parsePageParam(raw: string | null): number {
+  if (raw === null || !/^\d+$/.test(raw)) {
+    return 1;
+  }
+  const parsed = Number.parseInt(raw, 10);
+  return parsed >= 1 ? parsed : 1;
 }
 
 export function JoinWorkspacePage({
@@ -24,10 +38,12 @@ export function JoinWorkspacePage({
   buildMembersPath,
 }: JoinWorkspacePageProps) {
   const navigate = useNavigate();
-  const workspacesService = useWorkspacesService();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const page = parsePageParam(searchParams.get("page"));
   const meQuery = useMe();
   const hasWorkspaces = meQuery.data !== undefined && meQuery.data.workspaces.length > 0;
-  const myInvitesQuery = useMyInvites(1, meQuery.data !== undefined && !hasWorkspaces);
+  const myInvitesQuery = useMyInvites(page, meQuery.data !== undefined && !hasWorkspaces);
   const acceptMutation = useAcceptMyInvite();
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [acceptBanner, setAcceptBanner] = useState<DisplayError | null>(null);
@@ -36,8 +52,25 @@ export function JoinWorkspacePage({
     return <Navigate to={appPath} replace />;
   }
 
-  if (!myInvitesQuery.isPending && !myInvitesQuery.isError && myInvitesQuery.data.items.length === 0) {
+  if (
+    !meQuery.isPending &&
+    !meQuery.isError &&
+    !myInvitesQuery.isPending &&
+    !myInvitesQuery.isError &&
+    myInvitesQuery.data.items.length === 0 &&
+    page === 1
+  ) {
     return <Navigate to={newWorkspacePath} replace />;
+  }
+
+  function handlePageChange(nextPage: number): void {
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextPage <= 1) {
+      nextParams.delete("page");
+    } else {
+      nextParams.set("page", String(nextPage));
+    }
+    setSearchParams(nextParams);
   }
 
   async function handleAccept(invite: MyInviteSummary): Promise<void> {
@@ -45,8 +78,8 @@ export function JoinWorkspacePage({
     setAcceptingId(invite.id);
     try {
       const accepted = await acceptMutation.mutateAsync(invite.id);
-      const freshMe = await workspacesService.fetchMe();
-      const matched = freshMe.workspaces.find((ws) => ws.id === accepted.workspaceId);
+      const freshMe = queryClient.getQueryData<MeSummary>(workspacesQueryKeys.me);
+      const matched = freshMe?.workspaces.find((ws) => ws.id === accepted.workspaceId);
       if (matched !== undefined) {
         void navigate(buildMembersPath(matched.slug), { replace: true });
       } else {
@@ -77,7 +110,41 @@ export function JoinWorkspacePage({
           />
         ) : null}
 
-        {meQuery.isPending || myInvitesQuery.isPending ? (
+        {meQuery.isPending ? (
+          <div className="flex flex-col gap-12" aria-label="Loading invites">
+            {[0, 1].map((row) => (
+              <div
+                key={row}
+                className="flex flex-col gap-8 rounded-lg border border-border-default bg-bg-page px-16 py-14"
+              >
+                <div className="h-[12px] w-[120px] animate-pulse rounded-sm bg-bg-subtle" />
+                <div className="h-[12px] w-[240px] animate-pulse rounded-sm bg-bg-subtle" />
+              </div>
+            ))}
+          </div>
+        ) : meQuery.isError ? (
+          (() => {
+            const loadError = mapWorkspacesLoadError(meQuery.error);
+            return (
+              <Banner
+                tone={loadError.tone}
+                title={loadError.title}
+                message={loadError.message}
+                action={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      void meQuery.refetch();
+                    }}
+                  >
+                    Retry
+                  </Button>
+                }
+              />
+            );
+          })()
+        ) : myInvitesQuery.isPending ? (
           <div className="flex flex-col gap-12" aria-label="Loading invites">
             {[0, 1].map((row) => (
               <div
@@ -124,6 +191,26 @@ export function JoinWorkspacePage({
                 }}
               />
             ))}
+            {myInvitesQuery.data.meta.totalPages > 1 ? (
+              <Pagination
+                summary={`Showing ${String(
+                  (myInvitesQuery.data.meta.page - 1) * myInvitesQuery.data.meta.limit + 1,
+                )}–${String(
+                  Math.min(
+                    myInvitesQuery.data.meta.page * myInvitesQuery.data.meta.limit,
+                    myInvitesQuery.data.meta.totalItems,
+                  ),
+                )} of ${String(myInvitesQuery.data.meta.totalItems)}`}
+                hasPrevious={myInvitesQuery.data.meta.page > 1}
+                hasNext={myInvitesQuery.data.meta.page < myInvitesQuery.data.meta.totalPages}
+                onPrevious={() => {
+                  handlePageChange(myInvitesQuery.data.meta.page - 1);
+                }}
+                onNext={() => {
+                  handlePageChange(myInvitesQuery.data.meta.page + 1);
+                }}
+              />
+            ) : null}
           </div>
         )}
 
