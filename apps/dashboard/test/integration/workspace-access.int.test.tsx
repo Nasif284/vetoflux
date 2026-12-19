@@ -13,7 +13,18 @@ describe("workspace access, shell, and switcher", () => {
 
   it("W5: switching from A to B never shows A's members on B's page and removes A's cache keys", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
-    vi.stubGlobal("fetch", server.fetch);
+    let releaseLabsMembers: () => void = () => {};
+    let holdLabsMembers = false;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (holdLabsMembers && url.includes(`/api/v1/workspaces/${WS_LABS_ID}/members`)) {
+        await new Promise<void>((resolve) => {
+          releaseLabsMembers = resolve;
+        });
+      }
+      return server.fetch(input, init);
+    });
 
     const user = server.seedUser({
       email: "arjun@acmepay.in",
@@ -34,9 +45,15 @@ describe("workspace access, shell, and switcher", () => {
     expect(await screen.findByText("Alice A")).toBeInTheDocument();
     expect(app.queryClient.getQueryData(["w", WS_ACME_ID, "workspace"])).toBeDefined();
 
+    holdLabsMembers = true;
     await app.user.click(screen.getByRole("button", { name: /acme pay/i }));
     await app.user.click(await screen.findByRole("menuitem", { name: /acme labs/i }));
 
+    expect(await screen.findByRole("button", { name: /acme labs/i })).toBeInTheDocument();
+    expect(screen.queryByText("Alice A")).not.toBeInTheDocument();
+    expect(screen.queryByText("Bob B")).not.toBeInTheDocument();
+
+    releaseLabsMembers();
     expect(await screen.findByText("Bob B")).toBeInTheDocument();
     expect(screen.queryByText("Alice A")).not.toBeInTheDocument();
     await waitFor(() => {
