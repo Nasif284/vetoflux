@@ -600,7 +600,6 @@ describe("P03 Accept invite (/invite)", () => {
     await app.user.click(await screen.findByRole("button", { name: /^accept invite$/i }));
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
-    // Already a member (200): another open invite for the same workspace still lands cleanly
     cleanup();
     const tokenAlready = "invtok_already_w68";
     server.seedInvite(WS_ACME_ID, {
@@ -686,7 +685,6 @@ describe("P03 Accept invite (/invite)", () => {
     await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
-    // Also: 403 VF_FORBIDDEN on accept from 1.11b switches to 1.11c
     cleanup();
     const token403 = "invtok_403_w70";
     server.seedInvite(WS_ACME_ID, {

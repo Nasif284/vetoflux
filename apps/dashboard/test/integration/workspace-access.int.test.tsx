@@ -129,7 +129,6 @@ describe("workspace access, shell, and switcher", () => {
     });
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
-    // Verify AccountMenu also supports Escape returning focus to trigger
     const accountTrigger = screen.getByRole("button", { name: /arjun menon/i });
     accountTrigger.focus();
     await app.user.keyboard("{Enter}");
@@ -141,7 +140,6 @@ describe("workspace access, shell, and switcher", () => {
     await app.user.click(screen.getByRole("button", { name: /acme labs/i }));
     await app.user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
     expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
-    // ?from=acme-labs enables Cancel to return to /w/acme-labs/settings/members
     await app.user.click(screen.getByRole("button", { name: /cancel/i }));
     expect(await screen.findByRole("button", { name: /acme labs/i })).toBeInTheDocument();
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
@@ -355,7 +353,6 @@ describe("workspace access, shell, and switcher", () => {
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
     const meeraSelect = await screen.findByLabelText<HTMLSelectElement>(/role for meera nair/i);
 
-    // Remove Rahul from the workspace on the server
     server.removeMember(WS_ACME_ID, rahulMember.id);
 
     await app.user.selectOptions(meeraSelect, "approver");

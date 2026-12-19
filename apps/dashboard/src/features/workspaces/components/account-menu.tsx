@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { getInitials } from "../../../shared/lib/initials.ts";
 import { Avatar } from "../../../shared/ui/avatar.tsx";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -14,15 +15,6 @@ export interface AccountMenuProps {
   readonly displayName: string;
   readonly email: string;
   readonly role?: WorkspaceRole;
-}
-
-function getInitials(displayName: string, email: string): string {
-  const source = displayName.trim() || email.trim();
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0]?.charAt(0) ?? ""}${parts[1]?.charAt(0) ?? ""}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase() || "U";
 }
 
 export function AccountMenu({ displayName, email, role }: AccountMenuProps) {

@@ -1,12 +1,6 @@
 import { Badge } from "../../../shared/ui/badge.tsx";
-import { ROLE_LABELS } from "../../workspaces/index.ts";
+import { INVITE_ROLE_DESCRIPTIONS, ROLE_LABELS, Roles } from "../../workspaces/index.ts";
 import type { InvitePreviewSummary, InviteRole } from "../interfaces/accept-invite.interfaces.ts";
-
-const ROLE_DESCRIPTIONS: Record<InviteRole, string> = {
-  admin: "Agents, upstreams, rules, settings and members",
-  approver: "Decides approvals in the groups they're added to",
-  viewer: "Reads everything; can export the audit log",
-};
 
 const EXPIRES_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -14,7 +8,7 @@ const EXPIRES_FORMATTER = new Intl.DateTimeFormat("en-GB", {
 });
 
 function formatRolePhrase(role: InviteRole): string {
-  const article = role === "admin" || role === "approver" ? "an" : "a";
+  const article = role === Roles.ADMIN || role === Roles.APPROVER ? "an" : "a";
   return `${article} ${ROLE_LABELS[role]}`;
 }
 
@@ -63,7 +57,9 @@ export function InviteSummary({ preview, mode }: InviteSummaryProps) {
       </div>
       <div className="flex items-center gap-8">
         <Badge tone="neutral" label={ROLE_LABELS[preview.role]} />
-        <span className="text-small text-text-secondary">{ROLE_DESCRIPTIONS[preview.role]}</span>
+        <span className="text-small text-text-secondary">
+          {INVITE_ROLE_DESCRIPTIONS[preview.role]}
+        </span>
       </div>
     </div>
   );

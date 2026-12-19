@@ -205,7 +205,6 @@ describe("onboarding: 2.1 Create workspace", () => {
       expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
     });
 
-    // Sign out from 2.2 top bar as well
     cleanup();
     const ownerWithWs = server.seedUser({
       email: "owner22@acmepay.in",
@@ -408,7 +407,6 @@ describe("onboarding: 2.2 Invite your team", () => {
     expect(allInvitePosts[2]?.idempotencyKey).toBe(row1Key);
     expect(allInvitePosts[3]?.idempotencyKey).toBe(row2Key);
 
-    // Also verify VF_VALIDATION_FAILED on role and VF_FORBIDDEN handling.
     cleanup();
     const app2 = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
     await screen.findByRole("heading", { name: /invite your team/i });

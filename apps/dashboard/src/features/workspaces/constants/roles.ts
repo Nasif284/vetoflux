@@ -26,3 +26,9 @@ export const ROLE_LABELS: Record<WorkspaceRole, string> = {
   approver: "Approver",
   viewer: "Viewer",
 };
+
+export const INVITE_ROLE_DESCRIPTIONS: Record<InviteRole, string> = {
+  admin: "Agents, upstreams, rules, settings and members",
+  approver: "Decides approvals in the groups they're added to",
+  viewer: "Reads everything; can export the audit log",
+};

@@ -31,7 +31,6 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
       createdBy: owner.id,
     });
 
-    // Sign in -> lands on /app -> redirects to /join
     const signInApp = renderApp({ initialEntries: ["/login"] });
     await signInApp.user.type(await signInApp.findByLabelText(/work email/i), "kiran@acmepay.in");
     await signInApp.user.type(signInApp.getByLabelText(/^password$/i), "secret-password-123");
@@ -40,7 +39,6 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     expect(await screen.findByRole("heading", { name: /you.?ve been invited/i })).toBeInTheDocument();
     signInApp.unmount();
 
-    // User with no workspace and no open invite goes to /new
     cleanup();
     const solo = server.seedUser({
       email: "solo@acmepay.in",
@@ -50,7 +48,6 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     renderApp({ initialEntries: ["/app"] });
     expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
 
-    // After P33 sign-up -> /app -> /join when user has an open invite
     cleanup();
     server.clearRefreshCookie();
     server.seedInvite(WS_ACME_ID, {
@@ -194,7 +191,6 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     const app = renderApp({ initialEntries: ["/join"] });
     expect(await screen.findByText("Acme Pay")).toBeInTheDocument();
 
-    // Expire inv1 on the server meanwhile -> 410
     server.expireInvite(inv1.id);
     await app.user.click(screen.getByRole("button", { name: /accept acme pay/i }));
     expect(await screen.findByText(/this invite has expired/i)).toBeInTheDocument();
@@ -202,7 +198,6 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
       expect(screen.queryByText("Acme Pay")).not.toBeInTheDocument();
     });
 
-    // Cancel inv2 on the server meanwhile -> 404 shows 'This invite is no longer available'
     inv2.cancelled = true;
     await app.user.click(screen.getByRole("button", { name: /accept acme labs/i }));
     expect(await screen.findByText(/this invite is no longer available/i)).toBeInTheDocument();
@@ -210,7 +205,6 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
       expect(screen.queryByText("Acme Labs")).not.toBeInTheDocument();
     });
 
-    // Cancel inv3 -> 404, list becomes empty -> goes to /new
     inv3.cancelled = true;
     await app.user.click(screen.getByRole("button", { name: /accept acme three/i }));
     expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
@@ -240,7 +234,6 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     await app.user.click(await screen.findByRole("button", { name: /create my own workspace/i }));
     expect(await screen.findByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
 
-    // Visit /join again and sign out from top bar
     const app2 = renderApp({ initialEntries: ["/join"] });
     await app2.user.click(await screen.findByRole("button", { name: /^sign out$/i }));
     expect(await screen.findByRole("button", { name: /^sign in$/i })).toBeInTheDocument();

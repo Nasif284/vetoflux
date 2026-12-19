@@ -117,7 +117,6 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
 
     expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
 
-    // Retry same email -> succeeds and sends an Idempotency-Key
     await app.user.click(screen.getByRole("button", { name: /^send invite$/i }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -128,7 +127,6 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     expect(firstKey).toBeTruthy();
     expect(retryKey).toBe(firstKey);
 
-    // Open dialog again with a different email -> sends a new Idempotency-Key
     await app.user.click(screen.getByRole("button", { name: /invite teammate/i }));
     await app.user.type(screen.getByLabelText(/^email$/i), "neha@acmepay.in");
     await app.user.click(screen.getByRole("button", { name: /^send invite$/i }));
@@ -200,7 +198,6 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
       await screen.findByText(/cancel the invite to kiran@acmepay\.in\?/i),
     ).toBeInTheDocument();
 
-    // Accept the invite on the server meanwhile so DELETE returns VF_CONFLICT
     invite.accepted = true;
     server.seedMember(WS_ACME_ID, kiran, "approver");
 

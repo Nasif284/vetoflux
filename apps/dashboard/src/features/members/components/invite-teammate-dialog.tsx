@@ -6,15 +6,14 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { Dialog } from "../../../shared/ui/dialog.tsx";
 import { Radio } from "../../../shared/ui/radio.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
-import { INVITE_ROLE_VALUES, ROLE_LABELS } from "../../workspaces/index.ts";
+import {
+  INVITE_ROLE_DESCRIPTIONS,
+  INVITE_ROLE_VALUES,
+  ROLE_LABELS,
+  Roles,
+} from "../../workspaces/index.ts";
 import type { CreateMemberInviteInput, InviteRole } from "../interfaces/members.interfaces.ts";
 import { inviteTeammateSchema } from "../validators/invite-teammate.schema.ts";
-
-const INVITE_ROLE_DESCRIPTIONS: Record<InviteRole, string> = {
-  admin: "Agents, upstreams, rules, settings and members",
-  approver: "Decides approvals in the groups they're added to",
-  viewer: "Reads everything; can export the audit log",
-};
 
 export interface InviteFieldError {
   readonly field: "email" | "role";
@@ -39,7 +38,7 @@ export function InviteTeammateDialog({
   const formId = useId();
   const emailId = useId();
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<InviteRole>("viewer");
+  const [role, setRole] = useState<InviteRole>(Roles.VIEWER);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [keyTracker] = useState(() => createIdempotencyKeyTracker());
 

@@ -92,7 +92,6 @@ describe("settings: role-based UI", () => {
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
     const meeraSelect = await screen.findByLabelText<HTMLSelectElement>(/role for meera nair/i);
 
-    // Demote rahul on the server meanwhile so PATCH returns 403 and re-reading /workspaces/{id} returns viewer
     rahulMember.role = "viewer";
 
     await app.user.selectOptions(meeraSelect, "approver");

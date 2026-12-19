@@ -105,7 +105,7 @@ describe("P33 Create your account", () => {
     expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");
   });
 
-  it("full sign-up: /signup -> email -> link from the fake inbox -> create account -> home page", async () => {
+  it("full sign-up: /signup -> email -> link from the fake inbox -> create account -> create workspace", async () => {
     const signUpApp = renderApp({ initialEntries: ["/signup"] });
     await signUpApp.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
     await signUpApp.user.click(screen.getByRole("button", { name: /continue with email/i }));

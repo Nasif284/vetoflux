@@ -223,7 +223,6 @@ describe("settings: 14.2 Members list", () => {
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
     const meeraSelect = await screen.findByLabelText<HTMLSelectElement>(/role for meera nair/i);
 
-    // Bump version on the server meanwhile
     meeraMember.role = "approver";
     meeraMember.version = 2;
 
@@ -240,7 +239,6 @@ describe("settings: 14.2 Members list", () => {
       expect(meeraSelect.value).toBe("approver");
     });
 
-    // Press "Change role" again in the same dialog after refetch; it must send version 2.
     await app.user.click(screen.getByRole("button", { name: /change role/i }));
 
     await waitFor(() => {
@@ -300,7 +298,6 @@ describe("settings: 14.2 Members list", () => {
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
     await app.user.click(await screen.findByRole("button", { name: /^remove meera nair$/i }));
 
-    // Remove Meera on the server meanwhile
     server.removeMember(WS_ACME_ID, meeraMember.id);
 
     await app.user.click(await screen.findByRole("button", { name: /^remove member$/i }));

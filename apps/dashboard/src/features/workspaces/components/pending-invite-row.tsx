@@ -1,5 +1,5 @@
 import { Button } from "../../../shared/ui/button.tsx";
-import { ROLE_LABELS } from "../constants/roles.ts";
+import { ROLE_LABELS, Roles } from "../constants/roles.ts";
 import type { InviteRole, MyInviteSummary } from "../interfaces/workspaces.interfaces.ts";
 
 const EXPIRES_FORMATTER = new Intl.DateTimeFormat("en-GB", {
@@ -9,7 +9,7 @@ const EXPIRES_FORMATTER = new Intl.DateTimeFormat("en-GB", {
 
 function formatRoleWithArticle(role: InviteRole): string {
   const label = ROLE_LABELS[role];
-  const article = role === "admin" || role === "approver" ? "an" : "a";
+  const article = role === Roles.ADMIN || role === Roles.APPROVER ? "an" : "a";
   return `${article} ${label}`;
 }
 
