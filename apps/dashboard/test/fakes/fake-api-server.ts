@@ -289,7 +289,7 @@ export class FakeApiServer {
     const normalizedEmail = options.email.toLowerCase();
     const record: FakeUserRecord = {
       id: options.id ?? `usr_${this.#nextSeq()}`,
-      email: normalizedEmail,
+      email: options.email,
       display_name: options.display_name ?? "Ada Lovelace",
       password: options.password ?? "correct-horse-battery-staple",
       email_verified_at: "2026-12-10T00:00:00.000Z",
@@ -1219,7 +1219,7 @@ export class FakeApiServer {
     };
 
     const members = this.#membersByWorkspace.get(workspaceId) ?? [];
-    if (members.some((m) => m.email === payload.email)) {
+    if (members.some((m) => m.email.toLowerCase() === payload.email)) {
       return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
     }
 
@@ -1343,7 +1343,7 @@ export class FakeApiServer {
       return this.#errorJson(410, "VF_INVITE_EXPIRED", `req_${this.#nextSeq()}`);
     }
 
-    if (matched.email !== auth.email) {
+    if (matched.email !== auth.email.toLowerCase()) {
       return this.#errorJson(403, "VF_FORBIDDEN", `req_${this.#nextSeq()}`);
     }
 
@@ -1587,7 +1587,7 @@ export class FakeApiServer {
       for (const inv of invites) {
         const ws = this.#workspacesById.get(inv.workspaceId);
         if (
-          inv.email === auth.email &&
+          inv.email === auth.email.toLowerCase() &&
           !inv.accepted &&
           !inv.cancelled &&
           !inv.expired &&
@@ -1647,7 +1647,7 @@ export class FakeApiServer {
       matched === undefined ||
       matched.cancelled ||
       matched.accepted ||
-      matched.email !== auth.email
+      matched.email !== auth.email.toLowerCase()
     ) {
       return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
     }

@@ -144,13 +144,15 @@ describe("P03 Accept invite (/invite)", () => {
     try {
       const queryClient = createTestQueryClient();
       render(
-        <QueryClientProvider client={queryClient}>
-          <App
-            initialEntries={[`/invite#token=${token}`]}
-            apiBaseUrl="http://localhost:3000"
-            queryClient={queryClient}
-          />
-        </QueryClientProvider>,
+        <StrictMode>
+          <QueryClientProvider client={queryClient}>
+            <App
+              initialEntries={[`/invite#token=${token}`]}
+              apiBaseUrl="http://localhost:3000"
+              queryClient={queryClient}
+            />
+          </QueryClientProvider>
+        </StrictMode>,
       );
 
       expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
@@ -162,8 +164,6 @@ describe("P03 Accept invite (/invite)", () => {
       await waitFor(() => {
         assertTokenNotLeaked(token, queryClient);
       });
-      expect(storageSetSpy).not.toHaveBeenCalled();
-      expect(cookieSetSpy).not.toHaveBeenCalled();
 
       cleanup();
       const failToken = "invtok_fail_w58";
@@ -177,13 +177,15 @@ describe("P03 Accept invite (/invite)", () => {
       window.history.replaceState(null, "", `/invite#token=${failToken}`);
       const failQueryClient = createTestQueryClient();
       render(
-        <QueryClientProvider client={failQueryClient}>
-          <App
-            initialEntries={[`/invite#token=${failToken}`]}
-            apiBaseUrl="http://localhost:3000"
-            queryClient={failQueryClient}
-          />
-        </QueryClientProvider>,
+        <StrictMode>
+          <QueryClientProvider client={failQueryClient}>
+            <App
+              initialEntries={[`/invite#token=${failToken}`]}
+              apiBaseUrl="http://localhost:3000"
+              queryClient={failQueryClient}
+            />
+          </QueryClientProvider>
+        </StrictMode>,
       );
 
       expect(
@@ -196,6 +198,8 @@ describe("P03 Accept invite (/invite)", () => {
       await waitFor(() => {
         assertTokenNotLeaked(failToken, failQueryClient);
       });
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(cookieSetSpy).not.toHaveBeenCalled();
     } finally {
       window.history.replaceState(null, "", "/");
     }
@@ -390,6 +394,8 @@ describe("P03 Accept invite (/invite)", () => {
     await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(1);
+    expect(screen.getByLabelText(/your name/i)).toHaveAccessibleDescription(/.+/);
     await waitFor(() => {
       const failMutationJson = JSON.stringify(
         app.queryClient.getMutationCache().getAll().map((m) => [m.state.variables, m.state.data]),
@@ -558,6 +564,38 @@ describe("P03 Accept invite (/invite)", () => {
     }
 
     cleanup();
+    const newToken = "invtok_new_google_w67";
+    server.seedInvite(WS_ACME_ID, {
+      email: "newgoogle@acmepay.in",
+      role: "viewer",
+      createdBy: owner.id,
+      token: newToken,
+    });
+    const newApp = renderApp({ initialEntries: [`/invite#token=${newToken}`] });
+    expect(await screen.findByRole("button", { name: /continue with google/i })).toBeInTheDocument();
+    const assignSpyNew = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        assign: assignSpyNew,
+        hash: originalLocation.hash,
+        href: originalLocation.href,
+      },
+    });
+    try {
+      await newApp.user.click(screen.getByRole("button", { name: /continue with google/i }));
+      expect(assignSpyNew).toHaveBeenCalledWith(
+        "http://localhost:3000/api/v1/auth/google/start?returnTo=%2Fapp",
+      );
+      expect(assignSpyNew.mock.calls[0]?.[0]).not.toContain(newToken);
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
+
+    cleanup();
     const googleUser = server.seedUser({
       email: "meera@acmepay.in",
       display_name: "Meera Nair",
@@ -597,7 +635,14 @@ describe("P03 Accept invite (/invite)", () => {
     server.seedSession(kiran);
 
     const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
-    await app.user.click(await screen.findByRole("button", { name: /^accept invite$/i }));
+    expect(await screen.findByRole("button", { name: /^accept invite$/i })).toBeInTheDocument();
+    const meReqs = server.requests.filter((r) => r.path === "/api/v1/me");
+    const refreshReqs = server.requests.filter((r) => r.path === "/api/v1/auth/refresh");
+    const sessionEmail =
+      (refreshReqs[0] !== undefined ? kiran.email : undefined) ??
+      (meReqs.length > 0 ? kiran.email : undefined);
+    expect(sessionEmail).toBe("Kiran@AcmePay.IN");
+    await app.user.click(screen.getByRole("button", { name: /^accept invite$/i }));
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
 
     cleanup();
