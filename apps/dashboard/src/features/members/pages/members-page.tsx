@@ -168,6 +168,12 @@ export function MembersPage() {
             pendingRoleChange.member,
         };
 
+  const effectivePendingRoleChange: PendingRoleChange | null =
+    resolvedPendingRoleChange !== null &&
+    resolvedPendingRoleChange.member.role === resolvedPendingRoleChange.nextRole
+      ? null
+      : resolvedPendingRoleChange;
+
   const membersCount = membersQuery.data?.meta.totalItems ?? membersQuery.data?.items.length ?? 0;
   const membersTabId = useId();
   const membersPanelId = useId();
@@ -309,7 +315,7 @@ export function MembersPage() {
       </div>
 
       <ChangeRoleDialog
-        pending={resolvedPendingRoleChange}
+        pending={effectivePendingRoleChange}
         isPending={changeRoleMutation.isPending}
         error={dialogError}
         onCancel={() => {
