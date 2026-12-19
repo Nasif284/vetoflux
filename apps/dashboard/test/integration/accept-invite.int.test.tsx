@@ -395,7 +395,7 @@ describe("P03 Accept invite (/invite)", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(1);
-    expect(screen.getByLabelText(/your name/i)).toHaveAccessibleDescription(/.+/);
+    expect(screen.getByLabelText(/your name/i)).toHaveAccessibleDescription("Enter your name.");
     await waitFor(() => {
       const failMutationJson = JSON.stringify(
         app.queryClient.getMutationCache().getAll().map((m) => [m.state.variables, m.state.data]),
