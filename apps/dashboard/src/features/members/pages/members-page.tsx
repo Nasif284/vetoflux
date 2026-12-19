@@ -174,7 +174,7 @@ export function MembersPage() {
 
   return (
     <div className="flex flex-col gap-24">
-      <div className="flex flex-col gap-16">
+      <div className="flex flex-col gap-24">
         <div className="flex flex-col gap-4">
           <h1 className="text-heading-1 text-text-primary">Settings</h1>
           <p className="text-body text-text-secondary">
