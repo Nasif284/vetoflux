@@ -52,9 +52,10 @@ export function MembersPage() {
   const { state } = useSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parseListPage(searchParams.get("page"));
+  const invitesPage = parseListPage(searchParams.get("invitesPage"));
   const canManage = canManageMembers(workspace.myRole);
   const membersQuery = useMembers(workspace.workspaceId, page);
-  const invitesQuery = useInvites(workspace.workspaceId, 1, canManage);
+  const invitesQuery = useInvites(workspace.workspaceId, invitesPage, canManage);
   const changeRoleMutation = useChangeMemberRole(workspace.workspaceId);
   const removeMemberMutation = useRemoveMember(workspace.workspaceId);
   const createInviteMutation = useCreateInvite(workspace.workspaceId);
@@ -77,6 +78,16 @@ export function MembersPage() {
       nextParams.delete("page");
     } else {
       nextParams.set("page", String(nextPage));
+    }
+    setSearchParams(nextParams);
+  }
+
+  function handleInvitesPageChange(nextPage: number): void {
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextPage <= 1) {
+      nextParams.delete("invitesPage");
+    } else {
+      nextParams.set("invitesPage", String(nextPage));
     }
     setSearchParams(nextParams);
   }
@@ -275,6 +286,7 @@ export function MembersPage() {
           isError={invitesQuery.isError}
           error={invitesQuery.isError ? mapInvitesLoadError(invitesQuery.error) : null}
           data={invitesQuery.data}
+          onPageChange={handleInvitesPageChange}
           onRetry={() => {
             void invitesQuery.refetch();
           }}

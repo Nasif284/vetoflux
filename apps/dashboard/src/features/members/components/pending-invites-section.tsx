@@ -2,6 +2,7 @@ import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { Badge } from "../../../shared/ui/badge.tsx";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
+import { Pagination } from "../../../shared/ui/pagination.tsx";
 import {
   Table,
   TableBody,
@@ -18,6 +19,7 @@ export interface PendingInvitesSectionProps {
   readonly isError: boolean;
   readonly error: DisplayError | null;
   readonly data: InvitesPageData | undefined;
+  readonly onPageChange: (nextPage: number) => void;
   readonly onRetry: () => void;
   readonly onCancelInvite: (invite: InviteSummary) => void;
 }
@@ -75,6 +77,7 @@ export function PendingInvitesSection({
   isError,
   error,
   data,
+  onPageChange,
   onRetry,
   onCancelInvite,
 }: PendingInvitesSectionProps) {
@@ -132,7 +135,8 @@ export function PendingInvitesSection({
           <p className="text-body text-text-tertiary">No pending invites</p>
         </div>
       ) : (
-        <Table>
+        <div className="flex flex-col gap-12">
+          <Table>
           <TableHead>
             <TableRow>
               <TableHeaderCell>Email</TableHeaderCell>
@@ -175,6 +179,24 @@ export function PendingInvitesSection({
             })}
           </TableBody>
         </Table>
+        {data.meta.totalPages > 1 ? (
+          <Pagination
+            summary={`Showing ${String(
+              (data.meta.page - 1) * data.meta.limit + 1,
+            )}–${String(
+              Math.min(data.meta.page * data.meta.limit, data.meta.totalItems),
+            )} of ${String(data.meta.totalItems)}`}
+            hasPrevious={data.meta.page > 1}
+            hasNext={data.meta.page < data.meta.totalPages}
+            onPrevious={() => {
+              onPageChange(data.meta.page - 1);
+            }}
+            onNext={() => {
+              onPageChange(data.meta.page + 1);
+            }}
+          />
+        ) : null}
+        </div>
       )}
     </section>
   );

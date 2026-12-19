@@ -102,7 +102,7 @@ export function createMembersService(http: HttpClient) {
       signal?: AbortSignal,
     ): Promise<InvitesPageData> {
       const response = await http.request<InviteResponsePage>(
-        `/api/v1/workspaces/${workspaceId}/invites?page=${String(page)}&limit=50`,
+        `/api/v1/workspaces/${workspaceId}/invites?status=open&page=${String(page)}&limit=50`,
         { signal },
       );
       return toInvitesPageData(response);
