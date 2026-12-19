@@ -205,50 +205,41 @@ export function MembersPage() {
         aria-labelledby={membersTabId}
         className="flex flex-col gap-24"
       >
-        {!membersQuery.isError || canManage ? (
-          <div className="flex items-start justify-between gap-16">
-            {membersQuery.isPending ? (
-              <div className="flex flex-col gap-6" aria-hidden="true">
-                <div className="h-[20px] w-[104px] animate-pulse rounded-sm bg-bg-subtle" />
-                <div className="h-[14px] w-[280px] animate-pulse rounded-sm bg-bg-subtle" />
-              </div>
-            ) : membersQuery.isError ? (
-              <div />
-            ) : (
-              <div className="flex flex-col gap-2">
-                <h2 className="text-heading-3 text-text-primary">
-                  {membersCount} {membersCount === 1 ? "member" : "members"}
-                </h2>
-                <p className="text-small text-text-secondary">
-                  Roles apply to the whole workspace. There is always at least one owner.
-                </p>
-              </div>
-            )}
-            {canManage ? (
-              <Button
-                variant="primary"
-                icon={<IconPlus size={16} />}
-                onClick={() => {
-                  setInviteDialogError(null);
-                  setInviteFieldError(null);
-                  setInviteDialogOpen(true);
-                }}
-              >
-                Invite teammate
-              </Button>
-            ) : null}
+        <div className="flex items-start justify-between gap-16">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-heading-3 text-text-primary">
+              {membersQuery.isPending || membersQuery.isError
+                ? "Members"
+                : `${String(membersCount)} ${membersCount === 1 ? "member" : "members"}`}
+            </h2>
+            <p className="text-small text-text-secondary">
+              Roles apply to the whole workspace. There is always at least one owner.
+            </p>
           </div>
-        ) : null}
+          {canManage ? (
+            <Button
+              variant="primary"
+              icon={<IconPlus size={16} />}
+              onClick={() => {
+                setInviteDialogError(null);
+                setInviteFieldError(null);
+                setInviteDialogOpen(true);
+              }}
+            >
+              Invite teammate
+            </Button>
+          ) : null}
+        </div>
 
         {membersQuery.isPending ? (
           <div aria-label="Loading members">
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>Person</TableHeaderCell>
-                  <TableHeaderCell>Role</TableHeaderCell>
-                  <TableHeaderCell>Joined</TableHeaderCell>
-                  <TableHeaderCell>{null}</TableHeaderCell>
+                  <TableHeaderCell className="w-[380px]">Person</TableHeaderCell>
+                  <TableHeaderCell className="w-[200px]">Role</TableHeaderCell>
+                  <TableHeaderCell className="w-[276px]">Joined</TableHeaderCell>
+                  <TableHeaderCell className="w-[276px]">{null}</TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
