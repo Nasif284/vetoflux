@@ -52,12 +52,17 @@ describe("settings: 14.2 Members list", () => {
     server.seedSession(owner);
 
     let callCount = 0;
+    let releaseFirstMembers!: () => void;
+    const firstMembersGate = new Promise<void>((resolve) => {
+      releaseFirstMembers = resolve;
+    });
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url =
         typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes(`/api/v1/workspaces/${WS_ACME_ID}/members`)) {
         callCount += 1;
         if (callCount === 1) {
+          await firstMembersGate;
           return new Response(
             JSON.stringify({
               statusCode: 500,
@@ -87,6 +92,10 @@ describe("settings: 14.2 Members list", () => {
     });
 
     const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
+
+    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/0 members/i)).not.toBeInTheDocument();
+    releaseFirstMembers();
 
     expect(await screen.findByText(/could not load members/i)).toBeInTheDocument();
     expect(screen.queryByText(/0 members/i)).not.toBeInTheDocument();

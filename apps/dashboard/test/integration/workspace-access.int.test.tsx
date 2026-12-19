@@ -1,7 +1,9 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../../src/app/app.tsx";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
-import { renderApp } from "../support/render-app.tsx";
+import { createTestQueryClient, renderApp } from "../support/render-app.tsx";
 
 const WS_ACME_ID = "ws_00000000-0000-4000-8000-000000000001";
 const WS_LABS_ID = "ws_00000000-0000-4000-8000-000000000002";
@@ -291,6 +293,23 @@ describe("workspace access, shell, and switcher", () => {
 
     await app.user.click(screen.getByRole("button", { name: /go to vetoflux/i }));
     expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
+
+    cleanup();
+    window.history.replaceState(null, "", "/w/other-co/settings/members");
+    try {
+      const user = userEvent.setup();
+      render(<App apiBaseUrl="http://localhost:3000" queryClient={createTestQueryClient()} />);
+      expect(await screen.findByText(/workspace not available/i)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /select workspace/i }));
+      await user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
+      expect(
+        await screen.findByRole("heading", { name: /create your workspace/i }),
+      ).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/new");
+      expect(window.location.search).toBe("");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("W3: every workspace API request uses the ws_ id from /me; no request path contains the slug", async () => {
