@@ -75,7 +75,7 @@ export function mapCreateWorkspaceError(error: unknown): CreateWorkspaceErrorRes
 export type CreateInviteErrorResult =
   | { readonly kind: "row"; readonly message: string }
   | { readonly kind: "rate-limit"; readonly banner: DisplayError }
-  | { readonly kind: "banner"; readonly banner: DisplayError };
+  | { readonly kind: "forbidden"; readonly banner: DisplayError };
 
 export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
   const classified = classifyError(error);
@@ -87,25 +87,36 @@ export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
       };
     }
     if (classified.error.code === "VF_VALIDATION_FAILED") {
+      const isRoleError = classified.error.details.some((detail) => detail.field === "role");
       return {
         kind: "row",
-        message: "Enter a valid email address.",
+        message: isRoleError ? "Pick a role." : "Enter a valid email address.",
       };
     }
     if (classified.error.code === "VF_RATE_LIMITED") {
       return {
         kind: "rate-limit",
         banner: {
-          tone: "blocked",
+          tone: "held",
           title: "Too many requests",
-          message: "Wait a few minutes, then try again.",
+          message: "Wait a few minutes, then send the rest.",
+        },
+      };
+    }
+    if (classified.error.code === "VF_FORBIDDEN") {
+      return {
+        kind: "forbidden",
+        banner: {
+          tone: "blocked",
+          title: "Your role doesn't allow this",
+          message: "Ask a workspace owner or admin to send invites.",
         },
       };
     }
   }
   return {
-    kind: "banner",
-    banner: defaultErrorCopy(error),
+    kind: "row",
+    message: "Couldn't send this invite. Try again.",
   };
 }
 

@@ -36,6 +36,7 @@ export function useSendTeamInvites(workspaceId: string) {
     const rowErrors = new Map<string, string>();
     let bannerError: DisplayError | null = null;
     let rateLimited = false;
+    let forbidden = false;
 
     try {
       for (const row of rows) {
@@ -71,14 +72,20 @@ export function useSendTeamInvites(workspaceId: string) {
             break;
           } else {
             bannerError = mapped.banner;
+            forbidden = true;
             break;
           }
         }
       }
 
-      if (sentIds.size > 0) {
+      if (sentIds.size > 0 || forbidden) {
         await queryClient.invalidateQueries({
           queryKey: workspacesQueryKeys.scope(workspaceId),
+        });
+      }
+      if (forbidden) {
+        await queryClient.invalidateQueries({
+          queryKey: workspacesQueryKeys.me,
         });
       }
     } finally {

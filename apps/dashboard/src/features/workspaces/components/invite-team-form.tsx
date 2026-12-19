@@ -132,6 +132,13 @@ export function InviteTeamForm({ workspaceId, onDone }: InviteTeamFormProps) {
           title: `${String(nextSentTotal)} ${nextSentTotal === 1 ? "invite" : "invites"} sent`,
           message: `${String(failedCount)} couldn’t be sent. Fix it or remove it, then send again.`,
         });
+      } else {
+        const failedCount = remainingRows.length;
+        setBanner({
+          tone: "blocked",
+          title: "No invites sent",
+          message: `${String(failedCount)} couldn’t be sent. Fix it or remove it, then send again.`,
+        });
       }
     } finally {
       submittingRef.current = false;

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
 import { renderApp } from "../support/render-app.tsx";
@@ -349,7 +349,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     expect(screen.getAllByLabelText(/^email$/i)).toHaveLength(2);
   });
 
-  it("W21: 2.2 sends one POST per row in order with unique keys; double click sends no duplicates; unchanged retry reuses key", async () => {
+  it("W21: 2.2 sends one POST per row in order with unique keys, puts row errors on network/API failure without stopping, and reuses keys on retry", async () => {
     const server = new FakeApiServer({ delayMs: 80 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -372,13 +372,17 @@ describe("onboarding: 2.2 Invite your team", () => {
     const sendBtn = screen.getByRole("button", { name: /send/i });
     await app.user.dblClick(sendBtn);
 
-    expect(await screen.findByText(/can't reach vetoflux/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no invites sent/i)).toBeInTheDocument();
+    expect(await screen.findAllByText(/couldn't send this invite\. try again\./i)).toHaveLength(2);
     const firstBatch = server.requests.filter(
       (req) => req.method === "POST" && req.path === `/api/v1/workspaces/${WS_ACME_ID}/invites`,
     );
-    expect(firstBatch).toHaveLength(1);
-    const firstRowKey = firstBatch[0]?.idempotencyKey;
-    expect(firstRowKey).toBeTruthy();
+    expect(firstBatch).toHaveLength(2);
+    const row1Key = firstBatch[0]?.idempotencyKey;
+    const row2Key = firstBatch[1]?.idempotencyKey;
+    expect(row1Key).toBeTruthy();
+    expect(row2Key).toBeTruthy();
+    expect(row1Key).not.toBe(row2Key);
 
     server.setUnreachable(false);
     await app.user.click(screen.getByRole("button", { name: /send/i }));
@@ -387,9 +391,25 @@ describe("onboarding: 2.2 Invite your team", () => {
     const allInvitePosts = server.requests.filter(
       (req) => req.method === "POST" && req.path === `/api/v1/workspaces/${WS_ACME_ID}/invites`,
     );
-    expect(allInvitePosts).toHaveLength(3);
-    expect(allInvitePosts[1]?.idempotencyKey).toBe(firstRowKey);
-    expect(allInvitePosts[2]?.idempotencyKey).not.toBe(firstRowKey);
+    expect(allInvitePosts).toHaveLength(4);
+    expect(allInvitePosts[2]?.idempotencyKey).toBe(row1Key);
+    expect(allInvitePosts[3]?.idempotencyKey).toBe(row2Key);
+
+    // Also verify VF_VALIDATION_FAILED on role and VF_FORBIDDEN handling.
+    cleanup();
+    const app2 = renderApp({ initialEntries: ["/new/acme-pay/invite"] });
+    await screen.findByRole("heading", { name: /invite your team/i });
+    const emails2 = screen.getAllByLabelText(/^email$/i);
+    await app2.user.type(getEmailInput(emails2, 0), "rolefail@acmepay.in");
+    server.failNextWith(400, "VF_VALIDATION_FAILED", "req_role_w21", undefined, [
+      { field: "role", rule: "enum" },
+    ]);
+    await app2.user.click(screen.getByRole("button", { name: /send/i }));
+    expect(await screen.findByText(/pick a role\./i)).toBeInTheDocument();
+
+    server.failNextWith(403, "VF_FORBIDDEN", "req_forb_w21");
+    await app2.user.click(screen.getByRole("button", { name: /send/i }));
+    expect(await screen.findByText(/your role doesn't allow this/i)).toBeInTheDocument();
   });
 
   it("W22: 2.2 'Skip for now' goes to /w/<slug>/settings/members and sends no invite", async () => {
