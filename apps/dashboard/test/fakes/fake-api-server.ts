@@ -126,6 +126,8 @@ export interface RecordedRequest {
   readonly authorization: string | null;
   readonly contentType: string | null;
   readonly idempotencyKey: string | null;
+  readonly body: unknown;
+  readonly windowHash: string | null;
 }
 
 export interface FakeInboxMessage {
@@ -456,6 +458,15 @@ export class FakeApiServer {
       ...(body !== undefined ? { body } : {}),
     };
 
+    let parsedBody: unknown = undefined;
+    if (typeof body === "string" && body.length > 0) {
+      try {
+        parsedBody = JSON.parse(body) as unknown;
+      } catch {
+        parsedBody = body;
+      }
+    }
+
     this.#requests.push({
       method,
       path: url.pathname,
@@ -463,6 +474,8 @@ export class FakeApiServer {
       authorization,
       contentType,
       idempotencyKey,
+      body: parsedBody,
+      windowHash: typeof window !== "undefined" ? window.location.hash : null,
     });
 
     await sleep(this.#delayMs);

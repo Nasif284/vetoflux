@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/app/app.tsx";
@@ -140,29 +140,70 @@ describe("P03 Accept invite (/invite)", () => {
       token,
     });
 
-    const queryClient = createTestQueryClient();
-    render(
-      <StrictMode>
-        <QueryClientProvider client={queryClient}>
+    window.history.replaceState(null, "", `/invite#token=${token}`);
+    try {
+      const queryClient = createTestQueryClient();
+      render(
+        <StrictMode>
+          <QueryClientProvider client={queryClient}>
+            <App
+              initialEntries={[`/invite#token=${token}`]}
+              apiBaseUrl="http://localhost:3000"
+              queryClient={queryClient}
+            />
+          </QueryClientProvider>
+        </StrictMode>,
+      );
+
+      expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
+      const previewReqs = server.requests.filter((r) => r.path === "/api/v1/invites/preview");
+      expect(previewReqs).toHaveLength(1);
+      expect(previewReqs[0]?.windowHash).toBe("");
+      expect(window.location.hash).toBe("");
+      expect(server.requests.filter((r) => r.path === "/api/v1/invites/accept")).toHaveLength(0);
+      expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(0);
+
+      await waitFor(() => {
+        assertTokenNotLeaked(token, queryClient);
+      });
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(cookieSetSpy).not.toHaveBeenCalled();
+
+      // After-failure case: #token is still stripped before preview even when preview fails.
+      cleanup();
+      const failToken = "invtok_fail_w58";
+      server.seedInvite(WS_ACME_ID, {
+        email: "kiran@acmepay.in",
+        role: "approver",
+        createdBy: owner.id,
+        token: failToken,
+        expired: true,
+      });
+      window.history.replaceState(null, "", `/invite#token=${failToken}`);
+      const failQueryClient = createTestQueryClient();
+      render(
+        <QueryClientProvider client={failQueryClient}>
           <App
-            initialEntries={[`/invite#token=${token}`]}
+            initialEntries={[`/invite#token=${failToken}`]}
             apiBaseUrl="http://localhost:3000"
-            queryClient={queryClient}
+            queryClient={failQueryClient}
           />
-        </QueryClientProvider>
-      </StrictMode>,
-    );
+        </QueryClientProvider>,
+      );
 
-    expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
-    expect(server.requests.filter((r) => r.path === "/api/v1/invites/preview")).toHaveLength(1);
-    expect(server.requests.filter((r) => r.path === "/api/v1/invites/accept")).toHaveLength(0);
-    expect(server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup")).toHaveLength(0);
-
-    await waitFor(() => {
-      assertTokenNotLeaked(token, queryClient);
-    });
-    expect(storageSetSpy).not.toHaveBeenCalled();
-    expect(cookieSetSpy).not.toHaveBeenCalled();
+      expect(
+        await screen.findByRole("heading", { name: /this invite has expired/i }),
+      ).toBeInTheDocument();
+      const allPreviewReqs = server.requests.filter((r) => r.path === "/api/v1/invites/preview");
+      expect(allPreviewReqs).toHaveLength(2);
+      expect(allPreviewReqs[1]?.windowHash).toBe("");
+      expect(window.location.hash).toBe("");
+      await waitFor(() => {
+        assertTokenNotLeaked(failToken, failQueryClient);
+      });
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("W60, W61, W62: 1.11 shows locked email & role, validates client-side, and recovers from preview network error", async () => {
@@ -231,14 +272,42 @@ describe("P03 Accept invite (/invite)", () => {
     const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
     expect(await screen.findByRole("heading", { name: /join acme pay/i })).toBeInTheDocument();
 
-    const secretPw = "super-secret-password-w63";
+    const secretPwFail = "super-secret-fail-w64";
+    server.failNextWith(400, "VF_VALIDATION_FAILED", "req-w64-fail", undefined, [
+      { field: "displayName", rule: "length" },
+    ]);
     await app.user.type(screen.getByLabelText(/your name/i), "Kiran Rao");
+    await app.user.type(screen.getByLabelText(/^password$/i), secretPwFail);
+    await app.user.type(screen.getByLabelText(/confirm password/i), secretPwFail);
+    await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => {
+      const failMutationJson = JSON.stringify(
+        app.queryClient.getMutationCache().getAll().map((m) => [m.state.variables, m.state.data]),
+      );
+      expect(failMutationJson).not.toContain(secretPwFail);
+      expect(failMutationJson).not.toContain(token);
+    });
+
+    const secretPw = "super-secret-password-w63";
+    await app.user.clear(screen.getByLabelText(/^password$/i));
+    await app.user.clear(screen.getByLabelText(/confirm password/i));
     await app.user.type(screen.getByLabelText(/^password$/i), secretPw);
     await app.user.type(screen.getByLabelText(/confirm password/i), secretPw);
     await app.user.click(screen.getByRole("button", { name: /create account and join/i }));
 
     expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /acme pay/i })).toBeInTheDocument();
+
+    const signupReqs = server.requests.filter((r) => r.path === "/api/v1/auth/invite-signup");
+    expect(signupReqs.length).toBeGreaterThanOrEqual(2);
+    const lastSignupReq = signupReqs[signupReqs.length - 1];
+    expect(Object.keys(lastSignupReq?.body as Record<string, unknown>).sort()).toEqual([
+      "displayName",
+      "password",
+      "token",
+    ]);
 
     await waitFor(() => {
       const mutationJson = JSON.stringify(
@@ -330,6 +399,29 @@ describe("P03 Accept invite (/invite)", () => {
     expect(screen.getByLabelText(/email · from the invite/i)).toBeDisabled();
     expect(screen.getByRole("button", { name: /continue with google/i })).toBeInTheDocument();
 
+    const assignSpy = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        assign: assignSpy,
+        hash: originalLocation.hash,
+        href: originalLocation.href,
+      },
+    });
+    try {
+      await app.user.click(screen.getByRole("button", { name: /continue with google/i }));
+      expect(assignSpy).toHaveBeenCalledWith(
+        "http://localhost:3000/api/v1/auth/google/start?returnTo=%2Fapp",
+      );
+      expect(assignSpy.mock.calls[0]?.[0]).not.toContain(token);
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
+
     await app.user.type(screen.getByLabelText(/^password$/i), "wrong-password-123");
     await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
     expect(await screen.findByText(/email or password is wrong/i)).toBeInTheDocument();
@@ -339,6 +431,29 @@ describe("P03 Accept invite (/invite)", () => {
     await app.user.click(screen.getByRole("button", { name: /sign in and join/i }));
 
     expect(await screen.findByRole("heading", { name: /^members$/i })).toBeInTheDocument();
+
+    const loginReqs = server.requests.filter((r) => r.path === "/api/v1/auth/login");
+    expect(loginReqs.length).toBeGreaterThanOrEqual(2);
+    expect(loginReqs[loginReqs.length - 1]?.body).toMatchObject({ email: "kiran@acmepay.in" });
+
+    // Second half of W67: an existing user arriving at /app after Google sign-in with an open invite sees 2.0 Join a workspace.
+    cleanup();
+    const googleUser = server.seedUser({
+      email: "meera@acmepay.in",
+      display_name: "Meera Nair",
+    });
+    server.seedInvite(WS_ACME_ID, {
+      email: "meera@acmepay.in",
+      role: "viewer",
+      createdBy: owner.id,
+      token: "invtok_google_w67",
+    });
+    server.seedSession(googleUser);
+    renderApp({
+      initialEntries: ["/app"],
+    });
+    expect(await screen.findByRole("heading", { name: /you've been invited/i })).toBeInTheDocument();
+    expect(screen.getByText("Acme Pay")).toBeInTheDocument();
   });
 
   it("W68 & W69: signed in as invited email (any case) shows 1.11b, Accept lands on workspace; 'Sign out' switches to 1.11/1.11a keeping token", async () => {
