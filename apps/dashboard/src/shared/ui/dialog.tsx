@@ -42,13 +42,14 @@ export function Dialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-16">
+    <div className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto px-16 pb-16">
+      <div aria-hidden="true" className="h-[140px] w-full shrink-0" />
       <button
         type="button"
         aria-label="Close dialog"
         tabIndex={-1}
         onClick={onClose}
-        className="fixed inset-0 bg-bg-inverse/40 cursor-default"
+        className="fixed inset-0 bg-bg-inverse/32 cursor-default"
       />
       <div
         role="dialog"
