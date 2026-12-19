@@ -298,7 +298,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     await app.user.click(screen.getByRole("button", { name: /send/i }));
 
     expect(await screen.findByText(/1 invite sent/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 couldn’t be sent/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 couldn't be sent/i)).toBeInTheDocument();
     expect(
       screen.getByText(/already a member, or already has an open invite\./i),
     ).toBeInTheDocument();
@@ -357,6 +357,8 @@ describe("onboarding: 2.2 Invite your team", () => {
     await app.user.click(screen.getByRole("button", { name: /send/i }));
 
     expect(await screen.findByText(/too many requests/i)).toBeInTheDocument();
+    expect(screen.getByText(/wait a few minutes, then send the rest\./i)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveClass("bg-status-held-bg");
     expect(invitePostCount).toBe(2);
     expect(screen.getAllByLabelText(/^email$/i)).toHaveLength(2);
   });
@@ -384,7 +386,8 @@ describe("onboarding: 2.2 Invite your team", () => {
     const sendBtn = screen.getByRole("button", { name: /send/i });
     await app.user.dblClick(sendBtn);
 
-    expect(await screen.findByText(/no invites sent/i)).toBeInTheDocument();
+    const noInvitesTitle = await screen.findByText(/no invites sent/i);
+    expect(noInvitesTitle.closest('[role="alert"]')).toHaveClass("bg-status-held-bg");
     expect(await screen.findAllByText(/couldn't send this invite\. try again\./i)).toHaveLength(2);
     const firstBatch = server.requests.filter(
       (req) => req.method === "POST" && req.path === `/api/v1/workspaces/${WS_ACME_ID}/invites`,
@@ -417,10 +420,29 @@ describe("onboarding: 2.2 Invite your team", () => {
     ]);
     await app2.user.click(screen.getByRole("button", { name: /send/i }));
     expect(await screen.findByText(/pick a role\./i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^role$/i)).toHaveAccessibleDescription(/pick a role\./i);
 
+    await app2.user.click(screen.getByRole("button", { name: /add another/i }));
+    const emailsAfterAdd = screen.getAllByLabelText(/^email$/i);
+    await app2.user.type(getEmailInput(emailsAfterAdd, 1), "second@acmepay.in");
+
+    const reqCountBefore403 = server.requests.length;
     server.failNextWith(403, "VF_FORBIDDEN", "req_forb_w21");
     await app2.user.click(screen.getByRole("button", { name: /send/i }));
     expect(await screen.findByText(/your role doesn't allow this/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      const after403 = server.requests.slice(reqCountBefore403);
+      expect(
+        after403.filter(
+          (r) => r.method === "POST" && r.path === `/api/v1/workspaces/${WS_ACME_ID}/invites`,
+        ),
+      ).toHaveLength(1);
+      expect(
+        after403.some((r) => r.method === "GET" && r.path === `/api/v1/workspaces/${WS_ACME_ID}`),
+      ).toBe(true);
+      expect(after403.some((r) => r.method === "GET" && r.path === "/api/v1/me")).toBe(true);
+    });
   });
 
   it("W22: 2.2 'Skip for now' goes to /w/<slug>/settings/members and sends no invite", async () => {

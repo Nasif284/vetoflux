@@ -64,13 +64,13 @@ export function InviteTeamForm({ workspaceId, onDone }: InviteTeamFormProps) {
 
   function handleChangeEmail(id: string, email: string): void {
     setRows((prev) =>
-      prev.map((row) => (row.id === id ? { ...row, email, error: undefined } : row)),
+      prev.map((row) => (row.id === id ? { ...row, email, emailError: undefined } : row)),
     );
   }
 
   function handleChangeRole(id: string, role: InviteRole): void {
     setRows((prev) =>
-      prev.map((row) => (row.id === id ? { ...row, role, error: undefined } : row)),
+      prev.map((row) => (row.id === id ? { ...row, role, roleError: undefined } : row)),
     );
   }
 
@@ -92,7 +92,11 @@ export function InviteTeamForm({ workspaceId, onDone }: InviteTeamFormProps) {
     const validationErrors = validateInviteRowEmails(rows);
     if (validationErrors.size > 0) {
       setRows((prev) =>
-        prev.map((row) => ({ ...row, error: validationErrors.get(row.id) })),
+        prev.map((row) => ({
+          ...row,
+          emailError: validationErrors.get(row.id),
+          roleError: undefined,
+        })),
       );
       return;
     }
@@ -110,10 +114,14 @@ export function InviteTeamForm({ workspaceId, onDone }: InviteTeamFormProps) {
       const nextSentTotal = sentTotal + result.sentIds.size;
       const remainingRows = rows
         .filter((row) => row.email.trim().length > 0 && !result.sentIds.has(row.id))
-        .map((row) => ({
-          ...row,
-          error: result.rowErrors.get(row.id),
-        }));
+        .map((row) => {
+          const rowError = result.rowErrors.get(row.id);
+          return {
+            ...row,
+            emailError: rowError?.field === "email" ? rowError.message : undefined,
+            roleError: rowError?.field === "role" ? rowError.message : undefined,
+          };
+        });
 
       if (remainingRows.length === 0) {
         onDone();
@@ -130,14 +138,14 @@ export function InviteTeamForm({ workspaceId, onDone }: InviteTeamFormProps) {
         setBanner({
           tone: "held",
           title: `${String(nextSentTotal)} ${nextSentTotal === 1 ? "invite" : "invites"} sent`,
-          message: `${String(failedCount)} couldn’t be sent. Fix it or remove it, then send again.`,
+          message: `${String(failedCount)} couldn't be sent. Fix it or remove it, then send again.`,
         });
       } else {
         const failedCount = remainingRows.length;
         setBanner({
-          tone: "blocked",
+          tone: "held",
           title: "No invites sent",
-          message: `${String(failedCount)} couldn’t be sent. Fix it or remove it, then send again.`,
+          message: `${String(failedCount)} couldn't be sent. Fix it or remove it, then send again.`,
         });
       }
     } finally {

@@ -14,12 +14,18 @@ export interface TeamInviteDraftRow {
   readonly id: string;
   readonly email: string;
   readonly role: InviteRole;
-  readonly error?: string;
+  readonly emailError?: string;
+  readonly roleError?: string;
+}
+
+export interface TeamInviteRowError {
+  readonly field: "email" | "role";
+  readonly message: string;
 }
 
 export interface SendTeamInvitesResult {
   readonly sentIds: ReadonlySet<string>;
-  readonly rowErrors: ReadonlyMap<string, string>;
+  readonly rowErrors: ReadonlyMap<string, TeamInviteRowError>;
   readonly bannerError: DisplayError | null;
   readonly rateLimited: boolean;
 }
@@ -33,7 +39,7 @@ export function useSendTeamInvites(workspaceId: string) {
   async function sendRows(rows: readonly TeamInviteDraftRow[]): Promise<SendTeamInvitesResult> {
     setIsSending(true);
     const sentIds = new Set<string>();
-    const rowErrors = new Map<string, string>();
+    const rowErrors = new Map<string, TeamInviteRowError>();
     let bannerError: DisplayError | null = null;
     let rateLimited = false;
     let forbidden = false;
@@ -65,7 +71,7 @@ export function useSendTeamInvites(workspaceId: string) {
         } catch (error) {
           const mapped = mapCreateInviteError(error);
           if (mapped.kind === "row") {
-            rowErrors.set(row.id, mapped.message);
+            rowErrors.set(row.id, { field: mapped.field, message: mapped.message });
           } else if (mapped.kind === "rate-limit") {
             bannerError = mapped.banner;
             rateLimited = true;

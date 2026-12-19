@@ -100,7 +100,7 @@ export function mapCreateWorkspaceError(error: unknown): CreateWorkspaceErrorRes
 }
 
 export type CreateInviteErrorResult =
-  | { readonly kind: "row"; readonly message: string }
+  | { readonly kind: "row"; readonly field: "email" | "role"; readonly message: string }
   | { readonly kind: "rate-limit"; readonly banner: DisplayError }
   | { readonly kind: "forbidden"; readonly banner: DisplayError };
 
@@ -110,15 +110,15 @@ export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
     if (classified.error.code === "VF_CONFLICT") {
       return {
         kind: "row",
+        field: "email",
         message: "Already a member, or already has an open invite.",
       };
     }
     if (classified.error.code === "VF_VALIDATION_FAILED") {
       const isRoleError = classified.error.details.some((detail) => detail.field === "role");
-      return {
-        kind: "row",
-        message: isRoleError ? "Pick a role." : "Enter a valid email address.",
-      };
+      return isRoleError
+        ? { kind: "row", field: "role", message: "Pick a role." }
+        : { kind: "row", field: "email", message: "Enter a valid email address." };
     }
     if (classified.error.code === "VF_RATE_LIMITED") {
       return {
@@ -143,6 +143,7 @@ export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
   }
   return {
     kind: "row",
+    field: "email",
     message: "Couldn't send this invite. Try again.",
   };
 }

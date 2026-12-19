@@ -39,7 +39,7 @@ export function InviteTeamRow({
           placeholder="teammate@company.com"
           value={row.email}
           disabled={disabled}
-          error={row.error}
+          error={row.emailError}
           onChange={(event) => {
             onChangeEmail(row.id, event.target.value);
           }}
@@ -51,6 +51,7 @@ export function InviteTeamRow({
           label="Role"
           value={row.role}
           disabled={disabled}
+          error={row.roleError}
           options={ROLE_OPTIONS}
           onChange={(event) => {
             const next = event.target.value;
