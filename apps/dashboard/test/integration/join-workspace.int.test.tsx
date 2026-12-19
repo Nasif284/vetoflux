@@ -1,7 +1,9 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../../src/app/app.tsx";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
-import { renderApp } from "../support/render-app.tsx";
+import { createTestQueryClient, renderApp } from "../support/render-app.tsx";
 
 const WS_ACME_ID = "ws_00000000-0000-4000-8000-000000000001";
 const WS_LABS_ID = "ws_00000000-0000-4000-8000-000000000002";
@@ -137,25 +139,58 @@ describe("onboarding: /app with pending invites and 2.0 Join a workspace", () =>
     });
     server.seedSession(kiran);
 
-    const app = renderApp({ initialEntries: ["/join"] });
+    const visitedPaths: string[] = [];
+    const origPushState = window.history.pushState.bind(window.history);
+    const origReplaceState = window.history.replaceState.bind(window.history);
+    const pushSpy = vi.spyOn(window.history, "pushState").mockImplementation((data, unused, url) => {
+      if (typeof url === "string") visitedPaths.push(url);
+      origPushState(data, unused, url);
+    });
+    const replaceSpy = vi
+      .spyOn(window.history, "replaceState")
+      .mockImplementation((data, unused, url) => {
+        if (typeof url === "string") visitedPaths.push(url);
+        origReplaceState(data, unused, url);
+      });
+    origReplaceState(null, "", "/join");
 
-    await app.user.click(await screen.findByRole("button", { name: /accept acme pay/i }));
+    let sawAppLoadingView = false;
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[aria-label="Loading workspaces"]') !== null) {
+        sawAppLoadingView = true;
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
 
-    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
-    expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
-    expect(
-      server.requests.filter((r) => r.method === "GET" && r.path === "/api/v1/me"),
-    ).toHaveLength(2);
-    const acceptReqs = server.requests.filter(
-      (r) => r.method === "POST" && r.path === `/api/v1/me/invites/${invite.id}/accept`,
-    );
-    expect(acceptReqs).toHaveLength(1);
-    expect(acceptReqs[0]?.contentType).toBeNull();
-    const refreshReqs = server.requests.filter(
-      (r) => r.method === "POST" && r.path === "/api/v1/auth/refresh",
-    );
-    expect(refreshReqs.length).toBeGreaterThanOrEqual(1);
-    expect(refreshReqs[0]?.contentType).toBeNull();
+    try {
+      const user = userEvent.setup();
+      render(<App apiBaseUrl="http://localhost:3000" queryClient={createTestQueryClient()} />);
+
+      await user.click(await screen.findByRole("button", { name: /accept acme pay/i }));
+
+      expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
+      expect(screen.getByText(/acme pay workspace/i)).toBeInTheDocument();
+      expect(visitedPaths.some((p) => p === "/app" || p.startsWith("/app?"))).toBe(false);
+      expect(sawAppLoadingView).toBe(false);
+      expect(
+        server.requests.filter((r) => r.method === "GET" && r.path === "/api/v1/me"),
+      ).toHaveLength(2);
+      const acceptReqs = server.requests.filter(
+        (r) => r.method === "POST" && r.path === `/api/v1/me/invites/${invite.id}/accept`,
+      );
+      expect(acceptReqs).toHaveLength(1);
+      expect(acceptReqs[0]?.contentType).toBeNull();
+      const refreshReqs = server.requests.filter(
+        (r) => r.method === "POST" && r.path === "/api/v1/auth/refresh",
+      );
+      expect(refreshReqs.length).toBeGreaterThanOrEqual(1);
+      expect(refreshReqs[0]?.contentType).toBeNull();
+    } finally {
+      observer.disconnect();
+      pushSpy.mockRestore();
+      replaceSpy.mockRestore();
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("W51: 404 on accept shows 'This invite is no longer available' and redirects to /new when empty; 410 shows 'This invite has expired'", async () => {
