@@ -1,24 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { consumeFragmentToken } from "../../../shared/lib/fragment-token.ts";
 import { AuthLayout } from "../../../shared/ui/auth-layout.tsx";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
-import { IconAlert } from "../../../shared/ui/icons/alert.tsx";
-import {
-  GoogleButton,
-  InviteSignUpForm,
-  SignInForm,
-  useSession,
-  useSignOut,
-} from "../../auth/index.ts";
-import { useWorkspacesService, workspacesQueryKeys } from "../../workspaces/index.ts";
-import { InviteProblem } from "../components/invite-problem.tsx";
-import { InviteSummary } from "../components/invite-summary.tsx";
+import { useSession, useSignOut } from "../../auth/index.ts";
+import { mapSignOutError } from "../../workspaces/index.ts";
+import { AcceptInviteHasAccount } from "../components/accept-invite-has-account.tsx";
+import { AcceptInviteNewAccount } from "../components/accept-invite-new-account.tsx";
+import { AcceptInviteSignedIn } from "../components/accept-invite-signed-in.tsx";
+import { AcceptInviteWrongEmail } from "../components/accept-invite-wrong-email.tsx";
+import { InviteLinkProblem } from "../components/invite-link-problem.tsx";
 import { useAcceptInvite } from "../hooks/use-accept-invite.ts";
 import { usePreviewInvite } from "../hooks/use-preview-invite.ts";
+import { useRefreshMe } from "../hooks/use-refresh-me.ts";
 import type { InvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
 import { mapAcceptInviteError, mapPreviewInviteError } from "../messages/accept-invite.messages.ts";
 import { inviteTokenSchema } from "../validators/invite-token.schema.ts";
@@ -38,8 +34,7 @@ export function AcceptInvitePage({
 }: AcceptInvitePageProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const workspacesService = useWorkspacesService();
+  const refreshMe = useRefreshMe();
   const { state: sessionState, boot } = useSession();
   const signOutMutation = useSignOut();
   const previewMutation = usePreviewInvite();
@@ -90,36 +85,25 @@ export function AcceptInvitePage({
     }
     startedPreviewRef.current = true;
     runPreview(token);
-    // Intentionally run once per mount (StrictMode guarded via startedPreviewRef).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- preview runs once per mount (StrictMode guarded via startedPreviewRef)
   }, [token]);
 
   async function navigateToWorkspace(workspaceId: string): Promise<void> {
-    try {
-      const freshMe = await workspacesService.fetchMe();
-      queryClient.setQueryData(workspacesQueryKeys.me, freshMe);
-      const matched = freshMe.workspaces.find((ws) => ws.id === workspaceId);
-      if (matched !== undefined) {
-        void navigate(buildMembersPath(matched.slug), { replace: true });
-        return;
-      }
-    } catch {
-      // Fallback to /app if /me fetch fails transiently
+    const freshMe = await refreshMe();
+    const matched = freshMe?.workspaces.find((ws) => ws.id === workspaceId);
+    if (matched !== undefined) {
+      void navigate(buildMembersPath(matched.slug), { replace: true });
+      return;
     }
     void navigate(appPath, { replace: true });
   }
 
   async function navigateAfterInviteSignUp(): Promise<void> {
-    try {
-      const freshMe = await workspacesService.fetchMe();
-      queryClient.setQueryData(workspacesQueryKeys.me, freshMe);
-      const first = freshMe.workspaces[0];
-      if (first !== undefined) {
-        void navigate(buildMembersPath(first.slug), { replace: true });
-        return;
-      }
-    } catch {
-      // Fallback to /app
+    const freshMe = await refreshMe();
+    const first = freshMe?.workspaces[0];
+    if (first !== undefined) {
+      void navigate(buildMembersPath(first.slug), { replace: true });
+      return;
     }
     void navigate(appPath, { replace: true });
   }
@@ -151,7 +135,7 @@ export function AcceptInvitePage({
   if (problem === "invalid" || problem === "expired") {
     return (
       <AuthLayout>
-        <InviteProblem kind={problem} onGoHome={goHome} />
+        <InviteLinkProblem kind={problem} onGoHome={goHome} />
       </AuthLayout>
     );
   }
@@ -200,6 +184,8 @@ export function AcceptInvitePage({
     );
   }
 
+  const signOutError = signOutMutation.isError ? mapSignOutError(signOutMutation.error) : null;
+
   if (sessionState.status === "authenticated") {
     const sessionEmail = sessionState.session.user.email;
     const isMatchingEmail =
@@ -208,72 +194,33 @@ export function AcceptInvitePage({
     if (problem === "wrong-email" || !isMatchingEmail) {
       return (
         <AuthLayout>
-          <div className="flex flex-col gap-20">
-            <div className="flex h-[48px] w-[48px] items-center justify-center rounded-lg bg-status-held-bg text-status-held">
-              <IconAlert size={22} />
-            </div>
-            <div className="flex flex-col gap-8">
-              <h1 className="text-heading-1 text-text-primary">
-                This invite is for a different email
-              </h1>
-              <p className="text-body text-text-secondary">
-                This invite to {preview.workspaceName} is for {preview.email}, but you&apos;re
-                signed in as {sessionEmail}. Sign out, then sign in with {preview.email}.
-              </p>
-            </div>
-            <Button
-              variant="primary"
-              className="w-full"
-              loading={signOutMutation.isPending}
-              onClick={() => {
-                setProblem(null);
-                signOutMutation.mutate();
-              }}
-            >
-              Sign out
-            </Button>
-          </div>
+          <AcceptInviteWrongEmail
+            preview={preview}
+            sessionEmail={sessionEmail}
+            isSigningOut={signOutMutation.isPending}
+            signOutError={signOutError}
+            onSignOut={() => {
+              setProblem(null);
+              signOutMutation.mutate();
+            }}
+          />
         </AuthLayout>
       );
     }
 
     return (
       <AuthLayout>
-        <div className="flex flex-col gap-20">
-          <InviteSummary preview={preview} mode="signed-in" />
-
-          {acceptBanner !== null ? (
-            <Banner
-              tone={acceptBanner.tone}
-              title={acceptBanner.title}
-              message={acceptBanner.message}
-              role="alert"
-            />
-          ) : null}
-
-          <Button
-            variant="primary"
-            className="w-full"
-            loading={acceptMutation.isPending}
-            onClick={handleAccept}
-          >
-            Accept invite
-          </Button>
-
-          <div className="flex items-center justify-center gap-4 text-small text-text-secondary">
-            <span>Not {preview.email}?</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={signOutMutation.isPending || acceptMutation.isPending}
-              onClick={() => {
-                signOutMutation.mutate();
-              }}
-            >
-              Sign out
-            </Button>
-          </div>
-        </div>
+        <AcceptInviteSignedIn
+          preview={preview}
+          acceptBanner={acceptBanner}
+          signOutError={signOutError}
+          isAccepting={acceptMutation.isPending}
+          isSigningOut={signOutMutation.isPending}
+          onAccept={handleAccept}
+          onSignOut={() => {
+            signOutMutation.mutate();
+          }}
+        />
       </AuthLayout>
     );
   }
@@ -283,41 +230,14 @@ export function AcceptInvitePage({
   if (showExistingAccount) {
     return (
       <AuthLayout>
-        <div className="flex flex-col gap-20">
-          <InviteSummary preview={preview} mode="has-account" />
-
-          {alreadyHasAccountOverride ? (
-            <Banner
-              tone="info"
-              title="You already have an account"
-              message={`Sign in to join ${preview.workspaceName}.`}
-            />
-          ) : null}
-
-          {acceptBanner !== null ? (
-            <Banner
-              tone={acceptBanner.tone}
-              title={acceptBanner.title}
-              message={acceptBanner.message}
-              role="alert"
-            />
-          ) : null}
-
-          <GoogleButton returnTo={appPath} disabled={acceptMutation.isPending} />
-
-          <div className="flex items-center gap-12">
-            <div className="h-[1px] flex-1 bg-border-default" />
-            <span className="text-small text-text-tertiary">or with email</span>
-            <div className="h-[1px] flex-1 bg-border-default" />
-          </div>
-
-          <SignInForm
-            lockedEmail={preview.email}
-            submitLabel="Sign in and join"
-            isSubmitting={acceptMutation.isPending}
-            onSignedIn={handleAccept}
-          />
-        </div>
+        <AcceptInviteHasAccount
+          preview={preview}
+          appPath={appPath}
+          showAlreadyHasAccountBanner={alreadyHasAccountOverride}
+          acceptBanner={acceptBanner}
+          isAccepting={acceptMutation.isPending}
+          onSignedIn={handleAccept}
+        />
       </AuthLayout>
     );
   }
@@ -333,32 +253,21 @@ export function AcceptInvitePage({
         </>
       }
     >
-      <div className="flex flex-col gap-20">
-        <InviteSummary preview={preview} mode="new-account" />
-
-        <GoogleButton returnTo={appPath} />
-
-        <div className="flex items-center gap-12">
-          <div className="h-[1px] flex-1 bg-border-default" />
-          <span className="text-small text-text-tertiary">or with email</span>
-          <div className="h-[1px] flex-1 bg-border-default" />
-        </div>
-
-        <InviteSignUpForm
-          token={token}
-          email={preview.email}
-          onSignedUp={() => {
-            void navigateAfterInviteSignUp();
-          }}
-          onProblem={(kind) => {
-            if (kind === "conflict") {
-              setAlreadyHasAccountOverride(true);
-              return;
-            }
-            setProblem(kind);
-          }}
-        />
-      </div>
+      <AcceptInviteNewAccount
+        token={token}
+        preview={preview}
+        appPath={appPath}
+        onSignedUp={() => {
+          void navigateAfterInviteSignUp();
+        }}
+        onProblem={(kind) => {
+          if (kind === "conflict") {
+            setAlreadyHasAccountOverride(true);
+            return;
+          }
+          setProblem(kind);
+        }}
+      />
     </AuthLayout>
   );
 }
