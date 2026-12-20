@@ -228,7 +228,13 @@ export function InviteTeamForm({ workspaceId, onDone }: InviteTeamFormProps) {
         <Button variant="ghost" disabled={isSending} onClick={onDone}>
           {sentTotal > 0 ? "Continue without it" : "Skip for now"}
         </Button>
-        <Button type="submit" variant="primary" disabled={isSending} loading={isSending}>
+        <Button
+          type="submit"
+          variant="primary"
+          icon={<IconPlus size={16} />}
+          disabled={isSending}
+          loading={isSending}
+        >
           {sendLabel}
         </Button>
       </div>

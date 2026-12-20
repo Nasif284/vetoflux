@@ -43,7 +43,7 @@ export function PendingInviteRow({
   const subtitle = expiry !== "" ? `${inviteLine} · expires ${expiry}` : inviteLine;
 
   return (
-    <div className="flex items-center justify-between gap-16 rounded-lg border border-border-default bg-bg-page px-16 py-12">
+    <div className="flex min-h-[72px] items-center justify-between gap-16 rounded-lg border border-border-default bg-bg-page px-16 py-16">
       <div className="flex min-w-0 flex-col gap-2">
         <span className="truncate text-body-medium text-text-primary">{invite.workspaceName}</span>
         <span className="truncate text-small text-text-secondary">{subtitle}</span>
