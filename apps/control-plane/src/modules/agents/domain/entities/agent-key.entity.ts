@@ -52,13 +52,19 @@ export class AgentKey {
     this.#state = state;
   }
 
-  static issue(input: IssueAgentKeyInput): AgentKey {
-    if (input.expiresAt !== null) {
-      const lifetime = input.expiresAt.getTime() - input.now.getTime();
-      if (lifetime <= 0 || lifetime > MAX_LIFETIME_MS) {
-        throw AgentsErrors.keyExpiryInvalid();
-      }
+  /** Throws unless `expiresAt` is null, or after `now` and at most 365 days ahead. */
+  static assertValidExpiry(expiresAt: Date | null, now: Date): void {
+    if (expiresAt === null) {
+      return;
     }
+    const lifetime = expiresAt.getTime() - now.getTime();
+    if (lifetime <= 0 || lifetime > MAX_LIFETIME_MS) {
+      throw AgentsErrors.keyExpiryInvalid();
+    }
+  }
+
+  static issue(input: IssueAgentKeyInput): AgentKey {
+    AgentKey.assertValidExpiry(input.expiresAt, input.now);
     if (input.prefix.mode !== input.mode) {
       throw AgentsErrors.keyMaterialInvalid();
     }
