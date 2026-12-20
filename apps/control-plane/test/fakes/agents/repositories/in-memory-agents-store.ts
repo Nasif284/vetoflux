@@ -2,6 +2,7 @@ import type { ConfigChange } from "../../../../src/modules/agents/application/po
 import type { AgentGrant } from "../../../../src/modules/agents/domain/entities/agent-grant.entity.ts";
 import { AgentKey } from "../../../../src/modules/agents/domain/entities/agent-key.entity.ts";
 import { Agent } from "../../../../src/modules/agents/domain/entities/agent.entity.ts";
+import type { GrantableUpstreamKind } from "../../../../src/modules/agents/domain/enums/grantable-upstream-kind.enum.ts";
 import type { AgentKeyHash } from "../../../../src/modules/agents/domain/value-objects/agent-key-hash.value-object.ts";
 
 export interface StoredAgentKey {
@@ -12,6 +13,15 @@ export interface StoredAgentKey {
 export interface StoredAgentGrant {
   grant: AgentGrant;
   upstreamName: string;
+}
+
+/** An upstream as the agents module sees it through the cross-module lock function. */
+export interface StoredGrantableUpstream {
+  workspaceId: string;
+  id: string;
+  kind: GrantableUpstreamKind;
+  name: string;
+  archived: boolean;
 }
 
 export interface AgentsStoreSnapshot {
@@ -63,6 +73,8 @@ export class InMemoryAgentsStore {
   keys: StoredAgentKey[] = [];
   grants: StoredAgentGrant[] = [];
   configChanges: ConfigChange[] = [];
+  // Seed data owned by the upstreams module: never rolled back and not counted by isEmpty.
+  upstreams: StoredGrantableUpstream[] = [];
 
   snapshot(): AgentsStoreSnapshot {
     return {

@@ -7,6 +7,7 @@ import type {
 } from "../ports/use-cases/get-agent.use-case.port.ts";
 import { toAgentSummary } from "./agent-summary.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
+import { toGrantSummary } from "./grant-summary.ts";
 
 export class GetAgentUseCase implements GetAgent {
   readonly #transaction: AgentsTransaction;
@@ -27,16 +28,7 @@ export class GetAgentUseCase implements GetAgent {
       const grants = await repositories.grants.listByAgentWithUpstreamNames(agentId);
       return {
         ...toAgentSummary(agent),
-        grants: grants.map(({ grant, upstreamName }) => ({
-          upstreamId: grant.upstreamId.value,
-          upstreamName,
-          toolScope: grant.toolScope,
-          allowedToolNames: [...grant.allowedToolNames.values],
-          allowedModels: [...grant.allowedModels],
-          maxOutputTokens: grant.maxOutputTokens,
-          createdAt: grant.createdAt,
-          updatedAt: grant.updatedAt,
-        })),
+        grants: grants.map(({ grant, upstreamName }) => toGrantSummary(grant, upstreamName)),
       };
     });
   }

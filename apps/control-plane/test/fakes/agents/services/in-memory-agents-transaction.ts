@@ -9,6 +9,7 @@ import { InMemoryAgentKeyRepository } from "../repositories/in-memory-agent-key.
 import { InMemoryAgentRepository } from "../repositories/in-memory-agent.repository.ts";
 import type { InMemoryAgentsStore } from "../repositories/in-memory-agents-store.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
+import { InMemoryGrantableUpstreamRepository } from "../repositories/in-memory-grantable-upstream.repository.ts";
 
 export class InMemoryAgentsTransaction implements AgentsTransaction {
   readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
@@ -17,6 +18,7 @@ export class InMemoryAgentsTransaction implements AgentsTransaction {
     agents: InMemoryAgentRepository;
     keys: InMemoryAgentKeyRepository;
     grants: InMemoryAgentGrantRepository;
+    upstreams: InMemoryGrantableUpstreamRepository;
     configChanges: InMemoryConfigChangeOutboxRepository;
   };
 
@@ -28,6 +30,7 @@ export class InMemoryAgentsTransaction implements AgentsTransaction {
       agents: new InMemoryAgentRepository(store),
       keys: new InMemoryAgentKeyRepository(store),
       grants: new InMemoryAgentGrantRepository(store),
+      upstreams: new InMemoryGrantableUpstreamRepository(store),
       configChanges: new InMemoryConfigChangeOutboxRepository(store),
     };
   }

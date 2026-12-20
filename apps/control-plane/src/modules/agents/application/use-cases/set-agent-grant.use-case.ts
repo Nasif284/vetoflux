@@ -1,0 +1,96 @@
+import { AgentGrant } from "../../domain/entities/agent-grant.entity.ts";
+import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
+import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
+import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
+import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { Clock } from "../ports/services/clock.port.ts";
+import type { IdGenerator } from "../ports/services/id-generator.port.ts";
+import type {
+  SetAgentGrant,
+  SetAgentGrantInput,
+  SetAgentGrantResult,
+} from "../ports/use-cases/set-agent-grant.use-case.port.ts";
+import { checkedAgentId } from "./checked-agent-id.ts";
+import { checkedUpstreamId } from "./checked-upstream-id.ts";
+import { toGrantSummary } from "./grant-summary.ts";
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+function changedFieldsOf(before: AgentGrant, after: AgentGrant): string[] {
+  const changed: string[] = [];
+  if (before.toolScope !== after.toolScope) changed.push("toolScope");
+  if (!sameList(before.allowedToolNames.values, after.allowedToolNames.values)) {
+    changed.push("allowedToolNames");
+  }
+  if (!sameList(before.allowedModels, after.allowedModels)) changed.push("allowedModels");
+  if (before.maxOutputTokens !== after.maxOutputTokens) changed.push("maxOutputTokens");
+  return changed;
+}
+
+export class SetAgentGrantUseCase implements SetAgentGrant {
+  readonly #transaction: AgentsTransaction;
+  readonly #ids: IdGenerator;
+  readonly #clock: Clock;
+
+  constructor(deps: { transaction: AgentsTransaction; ids: IdGenerator; clock: Clock }) {
+    this.#transaction = deps.transaction;
+    this.#ids = deps.ids;
+    this.#clock = deps.clock;
+  }
+
+  async execute(input: SetAgentGrantInput): Promise<SetAgentGrantResult> {
+    const agentId = checkedAgentId(input.agentId);
+    const upstreamId = checkedUpstreamId(input.upstreamId, AgentsErrors.upstreamNotFound);
+    const { workspaceId, userId } = input;
+
+    return this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
+      // Security: locked first, so the upstream cannot be archived before this grant commits.
+      const upstream = await repositories.upstreams.lockForGrant(workspaceId, upstreamId);
+      if (upstream === null) {
+        throw AgentsErrors.upstreamNotFound();
+      }
+      const agent = await repositories.agents.findById(workspaceId, agentId);
+      if (agent === null) {
+        throw AgentsErrors.agentNotFound();
+      }
+      if (agent.isArchived()) {
+        throw AgentsErrors.agentArchived();
+      }
+      const previous = await repositories.grants.findFor(agentId, upstreamId);
+      const now = this.#clock.now();
+      const requested = AgentGrant.set({
+        id: previous?.id ?? this.#ids.newId(),
+        workspaceId,
+        agentId,
+        upstreamId,
+        upstreamKind: upstream.kind,
+        toolScope: input.toolScope,
+        allowedToolNames: input.allowedToolNames ?? [],
+        allowedModels: input.allowedModels ?? [],
+        maxOutputTokens: input.maxOutputTokens ?? null,
+        actor: userId,
+        now,
+      });
+      const changedFields = previous === null ? [] : changedFieldsOf(previous, requested);
+      if (previous !== null && changedFields.length === 0) {
+        return toGrantSummary(previous, upstream.name);
+      }
+      const stored = await repositories.grants.upsert(requested);
+      await repositories.configChanges.record({
+        workspaceId,
+        eventType: ConfigChangeEventTypes.GRANT_SET,
+        entityType: ConfigChangeEntityTypes.AGENT_GRANT,
+        entityId: stored.id,
+        entityNameAtEvent: agent.name.value,
+        actorUserId: userId,
+        actorIp: input.ip,
+        changedFields,
+        summary: "Agent grant set.",
+        occurredAt: now,
+      });
+      return toGrantSummary(stored, upstream.name);
+    });
+  }
+}
