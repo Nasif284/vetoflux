@@ -237,6 +237,14 @@ describe("the real catalog.yaml", () => {
     },
   );
 
+  it("catalog defines VF_KEY_LIMIT with HTTP 409, no JSON-RPC code and retryable false", () => {
+    const found = entries.find((item) => item.code === "VF_KEY_LIMIT");
+    expect(found).toBeDefined();
+    expect(found?.httpStatus).toBe(409);
+    expect(found?.jsonRpcCode).toBeNull();
+    expect(found?.retryable).toBe(false);
+  });
+
   it("catalog defines VF_ACCOUNT_LOCKED with HTTP 423, no JSON-RPC code and retryable false", () => {
     const found = entries.find((item) => item.code === "VF_ACCOUNT_LOCKED");
     expect(found).toBeDefined();
