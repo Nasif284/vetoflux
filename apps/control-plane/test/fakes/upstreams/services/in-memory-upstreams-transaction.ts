@@ -1,0 +1,48 @@
+import type {
+  UpstreamRepositories,
+  UpstreamsTransaction,
+} from "../../../../src/modules/upstreams/application/ports/services/upstreams-transaction.port.ts";
+import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
+import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
+import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
+import { InMemoryUpstreamCredentialRepository } from "../repositories/in-memory-upstream-credential.repository.ts";
+import { InMemoryUpstreamRepository } from "../repositories/in-memory-upstream.repository.ts";
+import type { InMemoryUpstreamsStore } from "../repositories/in-memory-upstreams-store.ts";
+
+export class InMemoryUpstreamsTransaction implements UpstreamsTransaction {
+  readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
+  readonly #store: InMemoryUpstreamsStore;
+  readonly repositories: {
+    upstreams: InMemoryUpstreamRepository;
+    credentials: InMemoryUpstreamCredentialRepository;
+    configChanges: InMemoryConfigChangeOutboxRepository;
+  };
+
+  isOpen = false;
+
+  constructor(store: InMemoryUpstreamsStore) {
+    this.#store = store;
+    this.repositories = {
+      upstreams: new InMemoryUpstreamRepository(store),
+      credentials: new InMemoryUpstreamCredentialRepository(store),
+      configChanges: new InMemoryConfigChangeOutboxRepository(store),
+    };
+  }
+
+  async asWorkspace<T>(
+    scope: { workspaceId: WorkspaceId; userId: UserId },
+    work: (repositories: UpstreamRepositories) => Promise<T>,
+  ): Promise<T> {
+    this.workspacesSeen.push({ ...scope });
+    const before = this.#store.snapshot();
+    this.isOpen = true;
+    try {
+      return await work(this.repositories);
+    } catch (error) {
+      this.#store.restore(before);
+      throw error;
+    } finally {
+      this.isOpen = false;
+    }
+  }
+}
