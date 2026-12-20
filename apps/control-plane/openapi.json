@@ -171,6 +171,7 @@
               "VF_VERSION_CONFLICT",
               "VF_CONFLICT",
               "VF_IN_USE",
+              "VF_KEY_LIMIT",
               "VF_LAST_OWNER",
               "VF_INVITE_EXPIRED",
               "VF_PAYLOAD_TOO_LARGE",
