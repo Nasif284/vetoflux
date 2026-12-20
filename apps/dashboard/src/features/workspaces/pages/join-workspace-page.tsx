@@ -111,10 +111,10 @@ export function JoinWorkspacePage({
             {[0, 1].map((row) => (
               <div
                 key={row}
-                className="flex flex-col gap-8 rounded-lg border border-border-default bg-bg-page px-16 py-14"
+                className="flex min-h-[72px] flex-col justify-center gap-8 rounded-lg border border-border-default bg-bg-page px-16 py-16"
               >
-                <div className="h-[12px] w-[120px] animate-pulse rounded-sm bg-bg-subtle" />
-                <div className="h-[12px] w-[240px] animate-pulse rounded-sm bg-bg-subtle" />
+                <div className="h-[16px] w-[180px] animate-pulse rounded-sm bg-bg-muted" />
+                <div className="h-[14px] w-[300px] animate-pulse rounded-sm bg-bg-muted" />
               </div>
             ))}
           </div>
@@ -145,10 +145,10 @@ export function JoinWorkspacePage({
             {[0, 1].map((row) => (
               <div
                 key={row}
-                className="flex flex-col gap-8 rounded-lg border border-border-default bg-bg-page px-16 py-14"
+                className="flex min-h-[72px] flex-col justify-center gap-8 rounded-lg border border-border-default bg-bg-page px-16 py-16"
               >
-                <div className="h-[12px] w-[120px] animate-pulse rounded-sm bg-bg-subtle" />
-                <div className="h-[12px] w-[240px] animate-pulse rounded-sm bg-bg-subtle" />
+                <div className="h-[16px] w-[180px] animate-pulse rounded-sm bg-bg-muted" />
+                <div className="h-[14px] w-[300px] animate-pulse rounded-sm bg-bg-muted" />
               </div>
             ))}
           </div>

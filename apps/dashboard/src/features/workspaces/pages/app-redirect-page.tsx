@@ -32,8 +32,8 @@ export function AppRedirectPage({
         </header>
         <main className="flex flex-1 items-center justify-center py-32">
           <div className="flex flex-col gap-10">
-            <div className="h-[12px] w-[180px] animate-pulse rounded-sm bg-bg-subtle" />
-            <div className="h-[12px] w-[130px] animate-pulse rounded-sm bg-bg-subtle" />
+            <div className="h-[14px] w-[240px] animate-pulse rounded-sm bg-bg-muted" />
+            <div className="h-[14px] w-[180px] animate-pulse rounded-sm bg-bg-muted" />
           </div>
         </main>
         <footer className="flex w-full items-center">

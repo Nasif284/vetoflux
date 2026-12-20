@@ -174,11 +174,11 @@ export function AcceptInvitePage({
     return (
       <AuthLayout>
         <div className="flex flex-col gap-12" aria-label="Loading invite">
-          <div className="h-[20px] w-[160px] animate-pulse rounded-sm bg-bg-subtle" />
-          <div className="h-[12px] w-[280px] animate-pulse rounded-sm bg-bg-subtle" />
-          <div className="h-[12px] w-[220px] animate-pulse rounded-sm bg-bg-subtle" />
-          <div className="h-[36px] w-full animate-pulse rounded-md bg-bg-subtle" />
-          <div className="h-[36px] w-full animate-pulse rounded-md bg-bg-subtle" />
+          <div className="h-[24px] w-[220px] animate-pulse rounded-sm bg-bg-muted" />
+          <div className="h-[14px] w-full animate-pulse rounded-sm bg-bg-muted" />
+          <div className="h-[14px] w-[280px] animate-pulse rounded-sm bg-bg-muted" />
+          <div className="h-[40px] w-full animate-pulse rounded-md bg-bg-muted" />
+          <div className="h-[40px] w-full animate-pulse rounded-md bg-bg-muted" />
         </div>
       </AuthLayout>
     );
