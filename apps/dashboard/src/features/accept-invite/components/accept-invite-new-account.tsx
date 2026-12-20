@@ -18,7 +18,7 @@ export function AcceptInviteNewAccount({
   onProblem,
 }: AcceptInviteNewAccountProps) {
   return (
-    <div className="flex flex-col gap-20">
+    <div className="flex flex-col gap-20 pb-16">
       <InviteSummary preview={preview} mode="new-account" />
 
       <GoogleButton returnTo={appPath} />

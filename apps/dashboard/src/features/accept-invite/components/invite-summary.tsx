@@ -50,11 +50,9 @@ export function InviteSummary({ preview, mode }: InviteSummaryProps) {
   }
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-col gap-8">
-        <h1 className="text-heading-1 text-text-primary">Join {preview.workspaceName}</h1>
-        <p className="text-body text-text-secondary">{subtitle}</p>
-      </div>
+    <div className="flex flex-col gap-8">
+      <h1 className="text-heading-1 text-text-primary">Join {preview.workspaceName}</h1>
+      <p className="text-body text-text-secondary">{subtitle}</p>
       <div className="flex items-center gap-8">
         <Badge tone="neutral" label={ROLE_LABELS[preview.role]} showDot={false} />
         <span className="text-small text-text-secondary">
