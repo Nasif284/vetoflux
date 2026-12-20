@@ -1,0 +1,92 @@
+import { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
+import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
+import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
+import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
+import { AuthHeaderName } from "../../domain/value-objects/auth-header-name.value-object.ts";
+import type { Clock } from "../ports/services/clock.port.ts";
+import type { CredentialSealer } from "../ports/services/credential-sealer.port.ts";
+import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type {
+  RotateUpstreamCredential,
+  RotateUpstreamCredentialInput,
+  RotateUpstreamCredentialResult,
+} from "../ports/use-cases/rotate-upstream-credential.use-case.port.ts";
+import { checkedUpstreamId } from "./checked-upstream-id.ts";
+import { credentialFromInput } from "./credential-from-input.ts";
+import { sealCredential } from "./seal-credential.ts";
+import { toUpstreamSummary } from "./upstream-summary.ts";
+
+export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential {
+  readonly #transaction: UpstreamsTransaction;
+  readonly #sealer: CredentialSealer;
+  readonly #clock: Clock;
+
+  constructor(deps: { transaction: UpstreamsTransaction; sealer: CredentialSealer; clock: Clock }) {
+    this.#transaction = deps.transaction;
+    this.#sealer = deps.sealer;
+    this.#clock = deps.clock;
+  }
+
+  async execute(input: RotateUpstreamCredentialInput): Promise<RotateUpstreamCredentialResult> {
+    const upstreamId = checkedUpstreamId(input.upstreamId);
+    const authHeaderName =
+      input.authHeaderName === undefined ? null : AuthHeaderName.create(input.authHeaderName);
+    const credential = credentialFromInput(input.authType, input.credential);
+    const change = { authType: input.authType, authHeaderName, credential };
+    const { workspaceId, userId } = input;
+    const scope = { workspaceId, userId };
+    const now = this.#clock.now();
+
+    // The version is part of the sealed binding, so it must be read before sealing.
+    const latestBefore = await this.#transaction.asWorkspace(scope, async (repositories) => {
+      const upstream = await repositories.upstreams.findById(workspaceId, upstreamId);
+      if (upstream === null) {
+        throw UpstreamsErrors.upstreamNotFound();
+      }
+      // Checked on this read copy, so nothing is sealed for a change the entity refuses.
+      upstream.changeAuth(change, userId, now);
+      return repositories.credentials.latestFor(upstreamId);
+    });
+
+    const sealed =
+      credential === null
+        ? null
+        : await sealCredential(this.#sealer, credential, {
+            workspaceId,
+            upstreamId,
+            version: CredentialVersion.nextNumber(latestBefore),
+            now,
+          });
+
+    return this.#transaction.asWorkspace(scope, async (repositories) => {
+      const upstream = await repositories.upstreams.findForUpdate(workspaceId, upstreamId);
+      if (upstream === null) {
+        throw UpstreamsErrors.upstreamNotFound();
+      }
+      const latest = await repositories.credentials.latestFor(upstreamId);
+      // A parallel rotation won between the read and this lock: our sealed version is taken.
+      if (latest?.version !== latestBefore?.version) {
+        throw UpstreamsErrors.versionConflict();
+      }
+      upstream.changeAuth(change, userId, now);
+      await repositories.credentials.retireCurrent(upstreamId);
+      if (sealed !== null) {
+        await repositories.credentials.insert(sealed);
+      }
+      await repositories.upstreams.update(upstream);
+      await repositories.configChanges.record({
+        workspaceId,
+        eventType: ConfigChangeEventTypes.CREDENTIAL_ROTATED,
+        entityType: ConfigChangeEntityTypes.UPSTREAM_CREDENTIAL,
+        entityId: upstream.id.value,
+        entityNameAtEvent: upstream.name.value,
+        actorUserId: userId,
+        actorIp: input.ip,
+        changedFields: [],
+        summary: "Upstream credential rotated.",
+        occurredAt: now,
+      });
+      return toUpstreamSummary(upstream, sealed?.metadata ?? null);
+    });
+  }
+}

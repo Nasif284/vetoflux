@@ -14,6 +14,7 @@ export class RecordingCredentialSealer implements CredentialSealer {
   readonly sealedWhileTransactionOpen: boolean[] = [];
   #failing = false;
   #isTransactionOpen: () => boolean = () => false;
+  #duringSeal: (() => Promise<void>) | null = null;
 
   failNextSeals(): void {
     this.#failing = true;
@@ -23,18 +24,28 @@ export class RecordingCredentialSealer implements CredentialSealer {
     this.#isTransactionOpen = isOpen;
   }
 
-  seal(_credential: UpstreamCredential, binding: CredentialBinding): Promise<SealedCredential> {
+  /** Runs `action` once, inside the next seal call: a parallel writer that wins the race. */
+  duringNextSeal(action: () => Promise<void>): void {
+    this.#duringSeal = action;
+  }
+
+  async seal(_credential: UpstreamCredential, binding: CredentialBinding): Promise<SealedCredential> {
     this.sealedWhileTransactionOpen.push(this.#isTransactionOpen());
     if (this.#failing) {
-      return Promise.reject(UpstreamsErrors.sealFailed());
+      throw UpstreamsErrors.sealFailed();
+    }
+    const action = this.#duringSeal;
+    this.#duringSeal = null;
+    if (action !== null) {
+      await action();
     }
     this.bindings.push(binding);
     const counter = this.bindings.length;
-    return Promise.resolve({
+    return {
       ciphertext: new Uint8Array(32).fill(counter),
       nonce: new Uint8Array(12).fill(counter),
       wrappedDek: new Uint8Array(60).fill(counter),
       kekId: RECORDING_KEK_ID,
-    });
+    };
   }
 }

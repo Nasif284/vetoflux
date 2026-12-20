@@ -6,6 +6,7 @@ import type { UserId } from "../../../../src/shared/domain/value-objects/user-id
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
 import { InMemoryUpstreamCredentialRepository } from "../repositories/in-memory-upstream-credential.repository.ts";
+import { InMemoryUpstreamGrantRepository } from "../repositories/in-memory-upstream-grant.repository.ts";
 import { InMemoryUpstreamRepository } from "../repositories/in-memory-upstream.repository.ts";
 import type { InMemoryUpstreamsStore } from "../repositories/in-memory-upstreams-store.ts";
 
@@ -15,6 +16,7 @@ export class InMemoryUpstreamsTransaction implements UpstreamsTransaction {
   readonly repositories: {
     upstreams: InMemoryUpstreamRepository;
     credentials: InMemoryUpstreamCredentialRepository;
+    grants: InMemoryUpstreamGrantRepository;
     configChanges: InMemoryConfigChangeOutboxRepository;
   };
 
@@ -25,6 +27,7 @@ export class InMemoryUpstreamsTransaction implements UpstreamsTransaction {
     this.repositories = {
       upstreams: new InMemoryUpstreamRepository(store),
       credentials: new InMemoryUpstreamCredentialRepository(store),
+      grants: new InMemoryUpstreamGrantRepository(store),
       configChanges: new InMemoryConfigChangeOutboxRepository(store),
     };
   }
