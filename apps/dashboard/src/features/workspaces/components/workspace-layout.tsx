@@ -98,24 +98,45 @@ export function WorkspaceLayout({
 
   if (resolution.status === "error") {
     const loadError = mapWorkspaceLoadError(resolution.error);
+    const errorBanner = (
+      <Banner
+        tone={loadError.tone}
+        title={loadError.title}
+        message={loadError.message}
+        action={
+          <Button variant="ghost" size="sm" onClick={resolution.retry}>
+            Retry
+          </Button>
+        }
+      />
+    );
+    if (meQuery.data !== undefined) {
+      return (
+        <WorkspaceShell
+          workspace={null}
+          workspaces={meQuery.data.workspaces}
+          user={meQuery.data.user}
+          onSelectWorkspace={(nextSlug) => {
+            void navigate(buildMembersPath(nextSlug));
+          }}
+          onCreateWorkspace={() => {
+            void navigate(buildNewWorkspacePath());
+          }}
+          onNavigateMembers={() => {
+            void navigate(appPath);
+          }}
+        >
+          {errorBanner}
+        </WorkspaceShell>
+      );
+    }
     return (
       <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
         <header className="flex w-full items-center">
           <Logo variant="horizontal" size="md" />
         </header>
         <main className="flex flex-1 items-center justify-center py-32">
-          <div className="w-full max-w-[420px]">
-            <Banner
-              tone={loadError.tone}
-              title={loadError.title}
-              message={loadError.message}
-              action={
-                <Button variant="ghost" size="sm" onClick={resolution.retry}>
-                  Retry
-                </Button>
-              }
-            />
-          </div>
+          <div className="w-full max-w-[420px]">{errorBanner}</div>
         </main>
         <footer className="flex w-full items-center">
           <p className="text-small text-text-tertiary">© 2026 Vetoflux</p>
