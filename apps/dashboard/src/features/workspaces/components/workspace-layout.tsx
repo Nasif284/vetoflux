@@ -1,0 +1,174 @@
+import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Outlet, useNavigate, useParams } from "react-router";
+import { Banner } from "../../../shared/ui/banner.tsx";
+import { Button } from "../../../shared/ui/button.tsx";
+import { Logo } from "../../../shared/ui/logo.tsx";
+import { workspacesQueryKeys } from "../hooks/query-keys.ts";
+import { CurrentWorkspaceContext } from "../hooks/use-current-workspace.ts";
+import { useMe } from "../hooks/use-me.ts";
+import { useWorkspaceBySlug } from "../hooks/use-workspace-by-slug.ts";
+import { mapWorkspaceLoadError } from "../messages/workspaces.messages.ts";
+import { WorkspaceShell } from "./workspace-shell.tsx";
+import { WorkspaceUnavailable } from "./workspace-unavailable.tsx";
+
+export interface WorkspaceLayoutProps {
+  readonly appPath: string;
+  readonly buildMembersPath: (slug: string) => string;
+  readonly buildNewWorkspacePath: (slug?: string) => string;
+}
+
+export function WorkspaceLayout({
+  appPath,
+  buildMembersPath,
+  buildNewWorkspacePath,
+}: WorkspaceLayoutProps) {
+  const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const meQuery = useMe();
+  const resolution = useWorkspaceBySlug(slug);
+  const previousWorkspaceIdRef = useRef<string | null>(null);
+
+  const currentWorkspaceId =
+    resolution.status === "ready" ? resolution.workspace.workspaceId : null;
+
+  useEffect(() => {
+    const previousId = previousWorkspaceIdRef.current;
+    if (previousId !== null && currentWorkspaceId !== null && previousId !== currentWorkspaceId) {
+      const scopeKey = workspacesQueryKeys.scope(previousId);
+      void queryClient.cancelQueries({ queryKey: scopeKey });
+      queryClient.removeQueries({ queryKey: scopeKey });
+    }
+    if (currentWorkspaceId !== null) {
+      previousWorkspaceIdRef.current = currentWorkspaceId;
+    }
+  }, [currentWorkspaceId, queryClient]);
+
+  if (resolution.status === "loading" || meQuery.isPending) {
+    return (
+      <div className="flex min-h-screen w-full bg-bg-page" aria-label="Loading workspace">
+        <aside className="flex w-sidebar shrink-0 flex-col gap-16 border-r border-border-default bg-bg-subtle p-16">
+          <div className="h-[24px] w-[112px] animate-pulse rounded-sm bg-bg-muted" />
+          <div className="h-[44px] w-full animate-pulse rounded-md bg-bg-muted" />
+        </aside>
+        <div className="flex flex-1 flex-col gap-24 p-32">
+          <div className="h-[24px] w-[160px] animate-pulse rounded-sm bg-bg-subtle" />
+          <div className="h-[16px] w-[280px] animate-pulse rounded-sm bg-bg-subtle" />
+          <div className="h-[180px] w-full animate-pulse rounded-md bg-bg-subtle" />
+        </div>
+      </div>
+    );
+  }
+
+  if (resolution.status === "unavailable" && meQuery.data !== undefined) {
+    return (
+      <WorkspaceShell
+        workspace={null}
+        workspaces={meQuery.data.workspaces}
+        user={meQuery.data.user}
+        onSelectWorkspace={(nextSlug) => {
+          void navigate(buildMembersPath(nextSlug));
+        }}
+        onCreateWorkspace={() => {
+          void navigate(buildNewWorkspacePath());
+        }}
+        onNavigateMembers={() => {
+          void navigate(appPath);
+        }}
+      >
+        <WorkspaceUnavailable
+          onGoHome={() => {
+            void navigate(appPath, { replace: true });
+          }}
+        />
+      </WorkspaceShell>
+    );
+  }
+
+  if (resolution.status === "unavailable") {
+    return (
+      <WorkspaceUnavailable
+        onGoHome={() => {
+          void navigate(appPath, { replace: true });
+        }}
+      />
+    );
+  }
+
+  if (resolution.status === "error") {
+    const loadError = mapWorkspaceLoadError(resolution.error);
+    const errorBanner = (
+      <Banner
+        tone={loadError.tone}
+        title={loadError.title}
+        message={loadError.message}
+        action={
+          <Button variant="ghost" size="sm" onClick={resolution.retry}>
+            Retry
+          </Button>
+        }
+      />
+    );
+    if (meQuery.data !== undefined) {
+      return (
+        <WorkspaceShell
+          workspace={null}
+          workspaces={meQuery.data.workspaces}
+          user={meQuery.data.user}
+          onSelectWorkspace={(nextSlug) => {
+            void navigate(buildMembersPath(nextSlug));
+          }}
+          onCreateWorkspace={() => {
+            void navigate(buildNewWorkspacePath());
+          }}
+          onNavigateMembers={() => {
+            void navigate(appPath);
+          }}
+        >
+          {errorBanner}
+        </WorkspaceShell>
+      );
+    }
+    return (
+      <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
+        <header className="flex w-full items-center">
+          <Logo variant="horizontal" size="md" />
+        </header>
+        <main className="flex flex-1 items-center justify-center py-32">
+          <div className="w-full max-w-[420px]">{errorBanner}</div>
+        </main>
+        <footer className="flex w-full items-center">
+          <p className="text-small text-text-tertiary">© 2026 Vetoflux</p>
+        </footer>
+      </div>
+    );
+  }
+
+  if (meQuery.data === undefined) {
+    return null;
+  }
+
+  const workspace = resolution.workspace;
+
+  return (
+    <CurrentWorkspaceContext.Provider value={workspace}>
+      <WorkspaceShell
+        workspace={workspace}
+        workspaces={meQuery.data.workspaces}
+        user={meQuery.data.user}
+        onSelectWorkspace={(nextSlug) => {
+          void navigate(buildMembersPath(nextSlug));
+        }}
+        onCreateWorkspace={() => {
+          void navigate(buildNewWorkspacePath(workspace.slug));
+        }}
+        onNavigateMembers={() => {
+          void navigate(buildMembersPath(workspace.slug));
+        }}
+      >
+        <Outlet />
+      </WorkspaceShell>
+    </CurrentWorkspaceContext.Provider>
+  );
+}

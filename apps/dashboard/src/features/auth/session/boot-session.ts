@@ -1,9 +1,6 @@
 import type { RefreshCoordinator } from "./refresh-coordinator.ts";
 import type { SessionStore } from "./session-store.ts";
 
-/**
- * Attempts to restore a session on app load using the HttpOnly refresh cookie.
- */
 export async function bootSession(
   store: SessionStore,
   coordinator: RefreshCoordinator,

@@ -23,10 +23,6 @@ export interface CreateSessionRuntimeOptions {
   readonly queryClient: QueryClient;
 }
 
-/**
- * Wires the in-memory session store, cross-tab sign-out broadcast, refresh coordinator,
- * and HTTP client for a single browser tab instance.
- */
 export function createSessionRuntime(options: CreateSessionRuntimeOptions): SessionRuntime {
   let sessionCounter = 0;
 

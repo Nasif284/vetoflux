@@ -201,7 +201,7 @@ describe("S4 envelope and error handling", () => {
     expect(nameInput).toHaveFocus();
   });
 
-  it("Home: GET /me failing with 500 shows 'Could not load workspaces' with the request id; failing with no response shows the connection message; Retry loads the workspaces", async () => {
+  it("/app: GET /me failing with 500 shows 'Could not load workspaces' with the request id; failing with no response shows the connection message; Retry loads the workspaces", async () => {
     server.seedUser({
       email: "arjun@acmepay.in",
       display_name: "Arjun Menon",
@@ -256,7 +256,9 @@ describe("S4 envelope and error handling", () => {
     expect(screen.getByText(/Check your connection, then try again\./i)).toBeInTheDocument();
 
     await app.user.click(screen.getByRole("button", { name: /retry/i }));
-    expect(await screen.findByText(/acme/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/could not load workspaces/i)).not.toBeInTheDocument();
   });
 
@@ -307,6 +309,6 @@ describe("S4 envelope and error handling", () => {
     expect(
       screen.getByText(/Something went wrong\. Request ID: req_logout_500_32/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
   });
 });

@@ -1,11 +1,19 @@
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
+import { AcceptInvitePage } from "../features/accept-invite/index.ts";
 import { CompleteSignUpPage, SignInPage, SignUpPage } from "../features/auth/index.ts";
-import { HomePage } from "../features/home/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
+import { MembersPage } from "../features/members/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
+import {
+  AppRedirectPage,
+  CreateWorkspacePage,
+  InviteTeamPage,
+  JoinWorkspacePage,
+  WorkspaceLayout,
+} from "../features/workspaces/index.ts";
 import { RequireAuth } from "./require-auth.tsx";
 import { RequireGuest } from "./require-guest.tsx";
-import { ROUTES } from "./routes.ts";
+import { inviteTeamPath, newWorkspaceFromPath, ROUTES, workspaceMembersPath } from "./routes.ts";
 
 export function AppRouter() {
   return (
@@ -15,7 +23,54 @@ export function AppRouter() {
         element={<LandingPage loginPath={ROUTES.login} signUpPath={ROUTES.signUp} />}
       />
       <Route element={<RequireAuth />}>
-        <Route path={ROUTES.app} element={<HomePage />} />
+        <Route
+          path={ROUTES.app}
+          element={
+            <AppRedirectPage
+              buildMembersPath={workspaceMembersPath}
+              joinWorkspacePath={ROUTES.joinWorkspace}
+              newWorkspacePath={ROUTES.newWorkspace}
+            />
+          }
+        />
+        <Route
+          path={ROUTES.joinWorkspace}
+          element={
+            <JoinWorkspacePage
+              appPath={ROUTES.app}
+              newWorkspacePath={ROUTES.newWorkspace}
+              buildMembersPath={workspaceMembersPath}
+            />
+          }
+        />
+        <Route
+          path={ROUTES.newWorkspace}
+          element={
+            <CreateWorkspacePage
+              buildInviteTeamPath={inviteTeamPath}
+              buildMembersPath={workspaceMembersPath}
+            />
+          }
+        />
+        <Route
+          path={ROUTES.inviteTeam}
+          element={
+            <InviteTeamPage buildMembersPath={workspaceMembersPath} appPath={ROUTES.app} />
+          }
+        />
+        <Route
+          path={ROUTES.workspace}
+          element={
+            <WorkspaceLayout
+              appPath={ROUTES.app}
+              buildMembersPath={workspaceMembersPath}
+              buildNewWorkspacePath={newWorkspaceFromPath}
+            />
+          }
+        >
+          <Route index element={<Navigate to="settings/members" replace />} />
+          <Route path="settings/members" element={<MembersPage />} />
+        </Route>
       </Route>
       <Route element={<RequireGuest />}>
         <Route path={ROUTES.login} element={<SignInPage signUpPath={ROUTES.signUp} />} />
@@ -27,6 +82,16 @@ export function AppRouter() {
           element={<CompleteSignUpPage signUpPath={ROUTES.signUp} loginPath={ROUTES.login} />}
         />
       </Route>
+      <Route
+        path={ROUTES.acceptInvite}
+        element={
+          <AcceptInvitePage
+            appPath={ROUTES.app}
+            loginPath={ROUTES.login}
+            buildMembersPath={workspaceMembersPath}
+          />
+        }
+      />
       <Route path="*" element={<NotFoundPage homePath={ROUTES.app} />} />
     </Routes>
   );

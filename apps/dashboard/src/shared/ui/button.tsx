@@ -9,6 +9,7 @@ export interface ButtonProps {
   readonly loading?: boolean;
   readonly icon?: ReactNode;
   readonly onClick?: MouseEventHandler<HTMLButtonElement>;
+  readonly ariaLabel?: string;
   readonly className?: string;
   readonly children: ReactNode;
 }
@@ -33,6 +34,7 @@ export function Button({
   loading = false,
   icon,
   onClick,
+  ariaLabel,
   className = "",
   children,
 }: ButtonProps) {
@@ -43,6 +45,7 @@ export function Button({
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
+      aria-label={ariaLabel}
       onClick={onClick}
       className={`inline-flex items-center justify-center gap-6 rounded-md whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
     >

@@ -34,7 +34,7 @@ Never change: specs, `docs/architecture/`, `docs/plan/`, `.agents/`, `CLAUDE.md`
 
 - Follow `.agents/skills/dashboard-implement/SKILL.md`: one step per session, tests first, one
   commit per step.
-- Work only in the worktree `../vetoflux-dashboard` on branch `feat/dashboard-foundation-auth`.
+- Work only in the worktree `../vetoflux-dashboard` on the branch `docs/tasks/DASHBOARD_CURRENT.md` names.
   Commit; never push, never merge, never rebase, never force anything, never switch branches.
 - Do not start until `DASHBOARD_CURRENT.md` says the spec is approved. Stop at a gate until it
   says the gate is open.

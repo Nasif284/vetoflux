@@ -13,6 +13,7 @@ export interface HttpClientOptions {
 export interface HttpRequestOptions {
   readonly method?: HttpMethod;
   readonly body?: unknown;
+  readonly idempotencyKey?: string;
   readonly signal?: AbortSignal;
 }
 
@@ -46,10 +47,17 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
           ? AbortSignal.any([options.signal, timeoutSignal])
           : timeoutSignal;
 
+      const headers: Record<string, string> = {
+        ...(options.idempotencyKey !== undefined
+          ? { "Idempotency-Key": options.idempotencyKey }
+          : {}),
+      };
+
       const response = await instance.request<unknown>({
         url: path,
         method: options.method ?? "GET",
         data: options.body,
+        headers,
         signal,
       });
 
@@ -58,6 +66,10 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
       }
 
       if (isRecord(response.data) && "data" in response.data) {
+        if ("meta" in response.data) {
+          // Keep the full envelope for paginated responses ({ data, meta }).
+          return response.data as TResponse;
+        }
         // Response types come from openapi.json, which the backend's tests check against real responses.
         return response.data["data"] as TResponse;
       }

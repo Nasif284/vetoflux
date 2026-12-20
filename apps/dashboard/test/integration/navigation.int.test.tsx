@@ -52,16 +52,25 @@ describe("navigation and system pages", () => {
     const user = server.seedUser({
       email: "arjun@acmepay.in",
       display_name: "Arjun Menon",
-      workspaces: [{ id: "ws_1", slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+      workspaces: [
+        {
+          id: "ws_00000000-0000-4000-8000-000000000001",
+          slug: "acme-pay",
+          name: "Acme Pay",
+          role: "owner",
+        },
+      ],
     });
     server.seedSession(user);
 
-    const app = renderApp({ initialEntries: ["/app"] });
+    const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^settings$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^members$/i, selected: true })).toBeInTheDocument();
     expect(app.queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
 
-    await app.user.click(screen.getByRole("button", { name: /sign out/i }));
+    await app.user.click(screen.getByRole("button", { name: /arjun menon/i }));
+    await app.user.click(await screen.findByRole("menuitem", { name: /sign out/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
@@ -81,8 +90,9 @@ describe("navigation and system pages", () => {
     server.seedSession(user);
 
     const app = renderApp({ initialEntries: ["/app"] });
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
-    expect(await screen.findByText(/you have no workspaces yet/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
 
     server.failNextWith(503, "VF_DEPENDENCY_UNAVAILABLE", "req_logout_503");
     await app.user.click(screen.getByRole("button", { name: /sign out/i }));
@@ -91,7 +101,7 @@ describe("navigation and system pages", () => {
     expect(
       screen.getByText(/something went wrong\. request id: req_logout_503/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /create your workspace/i })).toBeInTheDocument();
 
     await app.user.click(screen.getByRole("button", { name: /retry/i }));
 

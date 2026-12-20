@@ -4,7 +4,7 @@ import { IconCheck } from "./icons/check.tsx";
 import { Logo } from "./logo.tsx";
 
 export interface AuthLayoutProps {
-  readonly title: string;
+  readonly title?: string;
   readonly subtitle?: string;
   readonly footer?: ReactNode;
   readonly children: ReactNode;
@@ -65,12 +65,14 @@ export function AuthLayout({ title, subtitle, footer, children }: AuthLayoutProp
 
         <main className="flex flex-1 items-center justify-center py-32">
           <div className="flex w-full max-w-[380px] flex-col gap-20">
-            <div className="flex flex-col gap-8">
-              <h1 className="text-heading-1 text-text-primary">{title}</h1>
-              {subtitle !== undefined ? (
-                <p className="text-body text-text-secondary">{subtitle}</p>
-              ) : null}
-            </div>
+            {title !== undefined ? (
+              <div className="flex flex-col gap-8">
+                <h1 className="text-heading-1 text-text-primary">{title}</h1>
+                {subtitle !== undefined ? (
+                  <p className="text-body text-text-secondary">{subtitle}</p>
+                ) : null}
+              </div>
+            ) : null}
             {children}
             {footer !== undefined ? (
               <div className="flex items-center gap-4 text-small text-text-secondary">

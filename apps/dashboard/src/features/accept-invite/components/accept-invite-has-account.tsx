@@ -1,0 +1,61 @@
+import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { Banner } from "../../../shared/ui/banner.tsx";
+import { GoogleButton, SignInForm } from "../../auth/index.ts";
+import type { InvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
+import { InviteSummary } from "./invite-summary.tsx";
+
+export interface AcceptInviteHasAccountProps {
+  readonly preview: InvitePreviewSummary;
+  readonly appPath: string;
+  readonly showAlreadyHasAccountBanner: boolean;
+  readonly acceptBanner: DisplayError | null;
+  readonly isAccepting: boolean;
+  readonly onSignedIn: () => void;
+}
+
+export function AcceptInviteHasAccount({
+  preview,
+  appPath,
+  showAlreadyHasAccountBanner,
+  acceptBanner,
+  isAccepting,
+  onSignedIn,
+}: AcceptInviteHasAccountProps) {
+  return (
+    <div className="flex flex-col gap-20">
+      <InviteSummary preview={preview} mode="has-account" />
+
+      {showAlreadyHasAccountBanner ? (
+        <Banner
+          tone="info"
+          title="You already have an account"
+          message={`Sign in to join ${preview.workspaceName}.`}
+        />
+      ) : null}
+
+      {acceptBanner !== null ? (
+        <Banner
+          tone={acceptBanner.tone}
+          title={acceptBanner.title}
+          message={acceptBanner.message}
+          role="alert"
+        />
+      ) : null}
+
+      <GoogleButton returnTo={appPath} disabled={isAccepting} />
+
+      <div className="flex items-center gap-12">
+        <div className="h-[1px] flex-1 bg-border-default" />
+        <span className="text-small text-text-tertiary">or with email</span>
+        <div className="h-[1px] flex-1 bg-border-default" />
+      </div>
+
+      <SignInForm
+        lockedEmail={preview.email}
+        submitLabel="Sign in and join"
+        isSubmitting={isAccepting}
+        onSignedIn={onSignedIn}
+      />
+    </div>
+  );
+}

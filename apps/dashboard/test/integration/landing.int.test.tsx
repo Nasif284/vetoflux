@@ -60,7 +60,9 @@ describe("P00 Landing page", () => {
     expect(server.requests).toHaveLength(requestsBefore);
 
     await signedInApp.user.click(screen.getByRole("link", { name: /sign in/i }));
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
   });
 
   it("the default place after sign-in, sign-up and a cleaned-away return_to is /app, not /", async () => {
@@ -75,11 +77,15 @@ describe("P00 Landing page", () => {
     await signInApp.user.type(screen.getByLabelText(/^password$/i), "correct-horse-battery-staple");
     await signInApp.user.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
     signInApp.unmount();
 
     const unsafeReturnApp = renderApp({ initialEntries: ["/login?return_to=%2F%2Fevil.example"] });
-    expect(await screen.findByRole("heading", { name: /hi, arjun menon/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
     unsafeReturnApp.unmount();
 
     const newServer = new FakeApiServer({ delayMs: 10 });
@@ -105,6 +111,8 @@ describe("P00 Landing page", () => {
     );
     await completeApp.user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByRole("heading", { name: /hi, priya nair/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /create your workspace/i }),
+    ).toBeInTheDocument();
   });
 });
