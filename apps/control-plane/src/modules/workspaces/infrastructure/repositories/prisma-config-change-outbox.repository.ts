@@ -1,8 +1,4 @@
-import {
-  CONFIG_CHANGED_SCHEMA_VERSION,
-  CONFIG_CHANGES_TOPIC,
-  encodeConfigChanged,
-} from "@vetoflux/events";
+import { writeConfigChange } from "../../../../shared/infrastructure/prisma/config-change-outbox-writer.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   ConfigChange,
@@ -23,22 +19,17 @@ export class PrismaConfigChangeOutboxRepository implements ConfigChangeOutboxRep
   }
 
   async record(change: ConfigChange): Promise<void> {
-    const payload = encodeConfigChanged({
-      changeType: change.eventType,
+    await writeConfigChange(this.#tx, {
+      id: this.#newId(),
+      workspaceId: change.workspaceId.value,
+      eventType: change.eventType,
       entityType: change.entityType,
       entityId: change.entityId,
       entityNameAtEvent: "",
-      actorUserId: change.actorUserId?.value ?? "",
-      actorIp: change.actorIp ?? "",
-      changedFields: [...change.changedFields],
+      actorUserId: change.actorUserId?.value ?? null,
+      actorIp: change.actorIp,
+      changedFields: change.changedFields,
       summary: change.summary,
-      configVersion: 0n,
-      policyVersionNo: 0,
     });
-
-    await this.#tx.$executeRaw`
-      INSERT INTO outbox_events (id, workspace_id, topic, event_type, schema_version, payload)
-      VALUES (${this.#newId()}::uuid, ${change.workspaceId.value}::uuid, ${CONFIG_CHANGES_TOPIC},
-              ${change.eventType}, ${CONFIG_CHANGED_SCHEMA_VERSION}, ${payload}::bytea)`;
   }
 }

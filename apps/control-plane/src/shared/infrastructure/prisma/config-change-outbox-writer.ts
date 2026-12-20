@@ -1,0 +1,43 @@
+import {
+  CONFIG_CHANGED_SCHEMA_VERSION,
+  CONFIG_CHANGES_TOPIC,
+  encodeConfigChanged,
+} from "@vetoflux/events";
+import type { TransactionClient } from "./rls-context.ts";
+
+export interface ConfigChangeRecord {
+  id: string;
+  workspaceId: string;
+  eventType: string;
+  entityType: string;
+  entityId: string;
+  entityNameAtEvent: string;
+  actorUserId: string | null;
+  actorIp: string | null;
+  changedFields: readonly string[];
+  summary: string;
+}
+
+/** Inserts one ConfigChanged row into outbox_events inside the caller's RLS transaction. */
+export async function writeConfigChange(
+  tx: TransactionClient,
+  record: ConfigChangeRecord,
+): Promise<void> {
+  const payload = encodeConfigChanged({
+    changeType: record.eventType,
+    entityType: record.entityType,
+    entityId: record.entityId,
+    entityNameAtEvent: record.entityNameAtEvent,
+    actorUserId: record.actorUserId ?? "",
+    actorIp: record.actorIp ?? "",
+    changedFields: [...record.changedFields],
+    summary: record.summary,
+    configVersion: 0n,
+    policyVersionNo: 0,
+  });
+
+  await tx.$executeRaw`
+    INSERT INTO outbox_events (id, workspace_id, topic, event_type, schema_version, payload)
+    VALUES (${record.id}::uuid, ${record.workspaceId}::uuid, ${CONFIG_CHANGES_TOPIC},
+            ${record.eventType}, ${CONFIG_CHANGED_SCHEMA_VERSION}, ${payload}::bytea)`;
+}

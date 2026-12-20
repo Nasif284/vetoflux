@@ -10,6 +10,8 @@ const S4_SENSITIVE_KEYS = [
   "idToken",
   "codeVerifier",
   "passwordHash",
+  "credential",
+  "username",
 ] as const;
 
 export const S4_REDACT_PATHS: readonly string[] = Object.freeze([
