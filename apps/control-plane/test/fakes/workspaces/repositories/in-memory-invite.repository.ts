@@ -1,4 +1,4 @@
-import type { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
+import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type {
   InviteRepository,
@@ -6,7 +6,7 @@ import type {
 } from "../../../../src/modules/workspaces/application/ports/repositories/invite.repository.port.ts";
 import type { InviteId } from "../../../../src/modules/workspaces/domain/value-objects/invite-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
-import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";

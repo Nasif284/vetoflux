@@ -1,7 +1,7 @@
-import { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
+import { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { MemberProfilesPage } from "../../../../src/modules/workspaces/application/ports/repositories/member-profile.repository.port.ts";
-import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { PrismaMemberProfileRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-member-profile.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";

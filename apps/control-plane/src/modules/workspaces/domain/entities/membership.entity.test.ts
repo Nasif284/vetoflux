@@ -7,7 +7,7 @@ import { InviteId } from "../value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../value-objects/invite-role.value-object.ts";
 import { MembershipId } from "../value-objects/membership-id.value-object.ts";
 import { Role } from "../value-objects/role.value-object.ts";
-import { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { Invite } from "./invite.entity.ts";
 import { Membership } from "./membership.entity.ts";
 

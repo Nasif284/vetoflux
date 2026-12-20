@@ -3,7 +3,7 @@ import type { TokenHash } from "../../../../shared/domain/value-objects/token-ha
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { InviteId } from "../value-objects/invite-id.value-object.ts";
 import type { InviteRole } from "../value-objects/invite-role.value-object.ts";
-import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 
 export const INVITE_LIFETIME_DAYS = 7;

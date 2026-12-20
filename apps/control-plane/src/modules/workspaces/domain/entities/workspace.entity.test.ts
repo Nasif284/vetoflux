@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { TimeZone } from "../value-objects/time-zone.value-object.ts";
-import { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../value-objects/workspace-slug.value-object.ts";
 import { Workspace } from "./workspace.entity.ts";

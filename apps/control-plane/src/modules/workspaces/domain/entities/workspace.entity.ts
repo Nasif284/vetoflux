@@ -1,6 +1,6 @@
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { TimeZone } from "../value-objects/time-zone.value-object.ts";
-import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { WorkspaceName } from "../value-objects/workspace-name.value-object.ts";
 import type { WorkspaceSlug } from "../value-objects/workspace-slug.value-object.ts";
 import { WorkspaceStatuses, type WorkspaceStatus } from "../enums/workspace-status.enum.ts";

@@ -5,7 +5,7 @@ import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.va
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { InviteId } from "../value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../value-objects/invite-role.value-object.ts";
-import { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { INVITE_LIFETIME_DAYS, Invite } from "./invite.entity.ts";
 
 function thrown(fn: () => unknown): unknown {

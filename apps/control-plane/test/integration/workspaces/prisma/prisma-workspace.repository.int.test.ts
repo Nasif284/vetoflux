@@ -2,7 +2,7 @@ import { DomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { Workspace } from "../../../../src/modules/workspaces/domain/entities/workspace.entity.ts";
 import { TimeZone } from "../../../../src/modules/workspaces/domain/value-objects/time-zone.value-object.ts";
-import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../../src/modules/workspaces/domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../../src/modules/workspaces/domain/value-objects/workspace-slug.value-object.ts";
 import { PrismaWorkspaceRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-workspace.repository.ts";

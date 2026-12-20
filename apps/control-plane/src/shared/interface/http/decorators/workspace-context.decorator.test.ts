@@ -10,9 +10,9 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { Test } from "@nestjs/testing";
 import { createLogger } from "@vetoflux/logger";
 import { afterEach, describe, expect, it } from "vitest";
-import { S4_REDACT_PATHS } from "../../../../../shared/infrastructure/logging/redact-paths.ts";
-import { GlobalErrorFilter } from "../../../../../shared/interface/http/filters/error.filter.ts";
-import type { Principal } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
+import { S4_REDACT_PATHS } from "../../../infrastructure/logging/redact-paths.ts";
+import { GlobalErrorFilter } from "../filters/error.filter.ts";
+import type { Principal } from "../guards/authentication.guard.ts";
 import { CurrentWorkspaceContext, type WorkspaceContext } from "./workspace-context.decorator.ts";
 
 const WORKSPACE_UUID = "0b9d6f0e-5c1a-4e0b-8a52-3f1f7d2c9a41";

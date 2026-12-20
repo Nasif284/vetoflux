@@ -1,4 +1,4 @@
-import { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
+import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
   ListMembers,

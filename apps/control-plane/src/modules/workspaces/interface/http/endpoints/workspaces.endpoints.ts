@@ -7,7 +7,7 @@ import {
 import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
 import { IDEMPOTENCY_KEY_HEADER } from "../idempotency/idempotency-key.ts";
 import { CreateWorkspaceRequest } from "../schemas/create-workspace.request.ts";
-import { PageRequest } from "../schemas/page.request.ts";
+import { PageRequest } from "../../../../../shared/interface/http/schemas/page.request.ts";
 import { WorkspaceResponseDoc } from "../schemas/workspace.response.ts";
 import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 

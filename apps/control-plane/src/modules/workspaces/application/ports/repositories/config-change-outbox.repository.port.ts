@@ -1,5 +1,5 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { type ConfigChangeEventType } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { type ConfigChangeEntityType } from "../../../domain/enums/config-change-entity-type.enum.ts";
 

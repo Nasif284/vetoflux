@@ -1,4 +1,4 @@
-import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
+import { SharedErrors } from "../errors/shared.errors.ts";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -24,10 +24,10 @@ export class Pagination {
     const checkedPage = page ?? 1;
     const checkedLimit = limit ?? DEFAULT_LIMIT;
     if (!Number.isInteger(checkedPage) || checkedPage < 1 || checkedPage > MAX_PAGE) {
-      throw WorkspacesErrors.pageOutOfRange();
+      throw SharedErrors.pageOutOfRange();
     }
     if (!Number.isInteger(checkedLimit) || checkedLimit < 1 || checkedLimit > MAX_LIMIT) {
-      throw WorkspacesErrors.limitOutOfRange();
+      throw SharedErrors.limitOutOfRange();
     }
     return new Pagination(checkedPage, checkedLimit);
   }

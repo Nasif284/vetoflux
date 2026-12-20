@@ -8,8 +8,8 @@ import type {
 } from "../../application/ports/repositories/member-profile.repository.port.ts";
 import { MembershipId } from "../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../domain/value-objects/role.value-object.ts";
-import type { Pagination } from "../../domain/value-objects/pagination.value-object.ts";
-import type { WorkspaceId } from "../../domain/value-objects/workspace-id.value-object.ts";
+import type { Pagination } from "../../../../shared/domain/value-objects/pagination.value-object.ts";
+import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
 interface MemberProfileRow {
   membershipId: string;

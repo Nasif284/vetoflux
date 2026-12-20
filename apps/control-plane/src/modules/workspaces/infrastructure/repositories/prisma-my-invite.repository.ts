@@ -7,7 +7,7 @@ import type {
 } from "../../application/ports/repositories/my-invite.repository.port.ts";
 import { InviteId } from "../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../domain/value-objects/invite-role.value-object.ts";
-import type { Pagination } from "../../domain/value-objects/pagination.value-object.ts";
+import type { Pagination } from "../../../../shared/domain/value-objects/pagination.value-object.ts";
 
 interface MyInviteRow {
   inviteId: string;

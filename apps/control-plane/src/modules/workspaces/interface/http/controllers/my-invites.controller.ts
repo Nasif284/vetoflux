@@ -19,7 +19,10 @@ import { toAcceptInviteResponse } from "../presenters/invite.presenter.ts";
 import { toMyInvitePage } from "../presenters/my-invite.presenter.ts";
 import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";
 import type { MyInviteResponse } from "../schemas/my-invite.response.ts";
-import { PageRequest, paginationOf } from "../schemas/page.request.ts";
+import {
+  PageRequest,
+  paginationOf,
+} from "../../../../../shared/interface/http/schemas/page.request.ts";
 
 interface ClientRequest {
   ip: string;

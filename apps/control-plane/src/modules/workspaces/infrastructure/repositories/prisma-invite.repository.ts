@@ -9,8 +9,8 @@ import type {
 } from "../../application/ports/repositories/invite.repository.port.ts";
 import type { Invite } from "../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../domain/value-objects/invite-id.value-object.ts";
-import type { Pagination } from "../../domain/value-objects/pagination.value-object.ts";
-import type { WorkspaceId } from "../../domain/value-objects/workspace-id.value-object.ts";
+import type { Pagination } from "../../../../shared/domain/value-objects/pagination.value-object.ts";
+import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { InviteMapper } from "./mappers/invite.mapper.ts";
 import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
 

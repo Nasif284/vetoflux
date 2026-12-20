@@ -36,7 +36,7 @@ import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
-import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { MyInvitesController } from "./my-invites.controller.ts";

@@ -2,7 +2,7 @@ import type {
   InviteEmail,
   InviteEmailOutboxRepository,
 } from "../../../../src/modules/workspaces/application/ports/repositories/invite-email-outbox.repository.port.ts";
-import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
 interface ClockLike {

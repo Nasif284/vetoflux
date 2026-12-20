@@ -18,7 +18,7 @@ import type {
   WorkspaceRepositories,
   WorkspacesTransaction,
 } from "../../../application/ports/services/workspaces-transaction.port.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { PrismaConfigChangeOutboxRepository } from "../prisma-config-change-outbox.repository.ts";
 import { PrismaIdempotencyKeyRepository } from "../prisma-idempotency-key.repository.ts";
 import { PrismaInviteEmailOutboxRepository } from "../prisma-invite-email-outbox.repository.ts";

@@ -14,6 +14,21 @@ export const SharedErrors = {
       details: [{ field: "userId", rule: ErrorRules.UUID }],
     }),
 
+  workspaceIdInvalid: () =>
+    new DomainError(ErrorCodes.VALIDATION_FAILED, "Workspace ID is not a valid UUID.", {
+      details: [{ field: "workspaceId", rule: ErrorRules.UUID }],
+    }),
+
+  limitOutOfRange: () =>
+    new DomainError(ErrorCodes.VALIDATION_FAILED, "Limit must be a whole number from 1 to 100.", {
+      details: [{ field: "limit", rule: ErrorRules.RANGE }],
+    }),
+
+  pageOutOfRange: () =>
+    new DomainError(ErrorCodes.VALIDATION_FAILED, "Page must be a whole number from 1 to 10000.", {
+      details: [{ field: "page", rule: ErrorRules.RANGE }],
+    }),
+
   emailInvalid: () =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Email address is not valid.", {
       details: [{ field: "email", rule: ErrorRules.EMAIL }],

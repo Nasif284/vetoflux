@@ -5,12 +5,6 @@ function invalid(message: string, field: string, rule: ErrorRule): DomainError {
 }
 
 export const WorkspacesErrors = {
-  limitOutOfRange: () =>
-    invalid("Limit must be a whole number from 1 to 100.", "limit", ErrorRules.RANGE),
-
-  pageOutOfRange: () =>
-    invalid("Page must be a whole number from 1 to 10000.", "page", ErrorRules.RANGE),
-
   versionOutOfRange: () =>
     invalid("Version must be a whole number from 1.", "version", ErrorRules.RANGE),
 
@@ -124,9 +118,6 @@ export const WorkspacesErrors = {
     invalid("An invite can grant admin, approver or viewer.", "role", ErrorRules.ONE_OF),
 
   workspaceActionUnknown: () => invalid("Unknown workspace action.", "action", ErrorRules.ONE_OF),
-
-  workspaceIdInvalid: () =>
-    invalid("Workspace ID is not a valid UUID.", "workspaceId", ErrorRules.UUID),
 
   membershipIdInvalid: () =>
     invalid("Membership ID is not a valid UUID.", "membership_id", ErrorRules.UUID),

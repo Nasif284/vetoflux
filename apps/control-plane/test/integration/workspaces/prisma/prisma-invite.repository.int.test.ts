@@ -1,4 +1,4 @@
-import { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
+import { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import { DomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
@@ -6,7 +6,7 @@ import { Membership } from "../../../../src/modules/workspaces/domain/entities/m
 import { InviteId } from "../../../../src/modules/workspaces/domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../../src/modules/workspaces/domain/value-objects/invite-role.value-object.ts";
 import { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
-import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { PrismaInviteRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-invite.repository.ts";
 import { PrismaMembershipRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-membership.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";

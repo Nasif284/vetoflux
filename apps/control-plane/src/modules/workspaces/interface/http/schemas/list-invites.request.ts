@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsIn, IsOptional } from "class-validator";
-import { PageRequest } from "./page.request.ts";
+import { PageRequest } from "../../../../../shared/interface/http/schemas/page.request.ts";
 import {
   INVITE_LIST_FILTER_VALUES,
   type InviteListFilter,

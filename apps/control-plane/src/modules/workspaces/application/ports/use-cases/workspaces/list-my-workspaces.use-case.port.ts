@@ -1,4 +1,4 @@
-import type { PageInfo } from "../../../../domain/value-objects/pagination.value-object.ts";
+import type { PageInfo } from "../../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { MyWorkspace } from "../../repositories/membership.repository.port.ts";
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 

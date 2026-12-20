@@ -1,4 +1,4 @@
-import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
+import { SharedErrors } from "../errors/shared.errors.ts";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -11,7 +11,7 @@ export class WorkspaceId {
 
   static create(raw: string): WorkspaceId {
     if (!UUID_PATTERN.test(raw)) {
-      throw WorkspacesErrors.workspaceIdInvalid();
+      throw SharedErrors.workspaceIdInvalid();
     }
     return new WorkspaceId(raw.toLowerCase());
   }

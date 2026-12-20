@@ -1,4 +1,4 @@
-import type { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
+import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import type {
   MemberInviter,
   MemberProfile,
@@ -8,7 +8,7 @@ import type {
 import type { UserProfile } from "../../../../src/modules/workspaces/application/ports/services/user-directory.port.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
-import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
 export class InMemoryMemberProfileRepository implements MemberProfileRepository {

@@ -21,7 +21,7 @@ import {
 import {
   CurrentWorkspaceContext,
   type WorkspaceContext,
-} from "../decorators/workspace-context.decorator.ts";
+} from "../../../../../shared/interface/http/decorators/workspace-context.decorator.ts";
 import { InvitesEndpoints } from "../endpoints/invites.endpoints.ts";
 import { readIdempotencyKey, requestHashOf } from "../idempotency/idempotency-key.ts";
 import { parseInviteId } from "../ids/invite-id.ts";
@@ -29,7 +29,7 @@ import { toCreatedInviteResponse, toInvitePage } from "../presenters/invite.pres
 import { CreateInviteRequest } from "../schemas/create-invite.request.ts";
 import type { InviteResponse } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
-import { paginationOf } from "../schemas/page.request.ts";
+import { paginationOf } from "../../../../../shared/interface/http/schemas/page.request.ts";
 
 interface ClientRequest {
   ip: string;

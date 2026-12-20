@@ -1,7 +1,7 @@
-import type { PageInfo } from "../../../../domain/value-objects/pagination.value-object.ts";
+import type { PageInfo } from "../../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { MemberProfile } from "../../repositories/member-profile.repository.port.ts";
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { WorkspaceId } from "../../../../domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
 export interface ListMembersInput {
   workspaceId: WorkspaceId;
