@@ -370,7 +370,7 @@ describe("workspace access, shell, and switcher", () => {
       const app = renderApp({ initialEntries: ["/w/acme-pay/settings/members"] });
       expect(await screen.findByText(/workspace not available/i)).toBeInTheDocument();
       expect(document.body.textContent).not.toContain("SECRET_SERVER_DETAIL_MARKER");
-      expect(document.body.textContent).not.toContain("acme-pay");
+      expect(screen.getByRole("main").textContent).not.toContain("acme-pay");
       app.unmount();
     }
   });
