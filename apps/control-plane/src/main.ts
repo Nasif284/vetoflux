@@ -42,6 +42,7 @@ async function main(): Promise<void> {
     await app.close();
     throw error;
   }
+  logger.info({ host: config.HOST, port: config.PORT }, "control-plane listening");
 }
 
 main().catch((error: unknown) => {

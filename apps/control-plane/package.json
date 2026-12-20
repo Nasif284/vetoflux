@@ -9,8 +9,8 @@
     "start:email-worker": "node dist/email-worker/main.js",
     "generate:openapi": "pnpm run build && node dist/openapi/main.js",
     "db:migrate:local": "node --env-file=../../.env scripts/migrate-local.mjs",
-    "start:local": "pnpm run build && node --env-file=../../.env dist/main.js",
-    "start:email-worker:local": "pnpm run build && node --env-file=../../.env dist/email-worker/main.js",
+    "start:local": "pnpm run build && node --env-file=../../.env dist/main.js | pino-pretty --translateTime SYS:HH:MM:ss --ignore pid,hostname,service",
+    "start:email-worker:local": "pnpm run build && node --env-file=../../.env dist/email-worker/main.js | pino-pretty --translateTime SYS:HH:MM:ss --ignore pid,hostname,service",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --max-warnings=0 .",
     "test": "vitest run --project unit --coverage",
@@ -43,6 +43,7 @@
   "devDependencies": {
     "@nestjs/testing": "12.6.3",
     "@vetoflux/testkit": "workspace:*",
+    "pino-pretty": "13.2.0",
     "prisma": "7.9.1"
   }
 }

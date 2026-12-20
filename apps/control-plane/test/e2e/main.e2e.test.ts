@@ -243,6 +243,20 @@ describe("main.ts as a real process", () => {
     }
   });
 
+  it("logs control-plane listening with the host and port once the server is up", async () => {
+    const { main, port } = await startMain({});
+
+    await main.waitUntil(
+      () => main.logEntries().some((e) => e["msg"] === "control-plane listening"),
+      30_000,
+    );
+
+    const line = main.logEntries().find((e) => e["msg"] === "control-plane listening");
+    expect(line?.["host"]).toBe("127.0.0.1");
+    expect(line?.["port"]).toBe(port);
+    expect(await isHealthy(port)).toBe(true);
+  });
+
   it("serves /healthz and exits 0 on SIGTERM", async () => {
     const { main, port } = await startMain({});
     await main.waitUntil(() => isHealthy(port), 30_000);
