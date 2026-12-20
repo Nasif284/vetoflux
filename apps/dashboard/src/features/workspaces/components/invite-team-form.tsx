@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
+import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
 import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
 import {
   Table,
@@ -231,7 +232,7 @@ export function InviteTeamForm({ workspaceId, onDone }: InviteTeamFormProps) {
         <Button
           type="submit"
           variant="primary"
-          icon={<IconPlus size={16} />}
+          icon={<IconChevronRight size={16} />}
           disabled={isSending}
           loading={isSending}
         >
