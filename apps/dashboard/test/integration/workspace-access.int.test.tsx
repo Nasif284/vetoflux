@@ -301,7 +301,7 @@ describe("workspace access, shell, and switcher", () => {
       const user = userEvent.setup();
       render(<App apiBaseUrl="http://localhost:3000" queryClient={createTestQueryClient()} />);
       expect(await screen.findByText(/workspace not available/i)).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: /select workspace/i }));
+      await user.click(screen.getByRole("button", { name: /acme pay/i }));
       await user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
       expect(
         await screen.findByRole("heading", { name: /create your workspace/i }),

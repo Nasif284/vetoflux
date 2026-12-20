@@ -31,6 +31,10 @@ export function WorkspaceShell({
   onNavigateMembers,
   children,
 }: WorkspaceShellProps) {
+  const displayWorkspaceName = workspace?.name ?? workspaces[0]?.name ?? "Select workspace";
+  const displayWorkspaceSlug = workspace?.slug ?? workspaces[0]?.slug ?? "";
+  const displayWorkspaceRole = workspace?.myRole ?? workspaces[0]?.role;
+
   return (
     <div className="flex min-h-screen w-full bg-bg-page">
       <AppSidebar
@@ -40,9 +44,9 @@ export function WorkspaceShell({
               <Logo variant="horizontal" size="md" />
             </div>
             <WorkspaceSwitcherMenu
-              currentName={workspace?.name ?? "Select workspace"}
-              currentSlug={workspace?.slug ?? ""}
-              currentRole={workspace?.myRole}
+              currentName={displayWorkspaceName}
+              currentSlug={displayWorkspaceSlug}
+              currentRole={displayWorkspaceRole}
               workspaces={workspaces}
               onSelectWorkspace={onSelectWorkspace}
               onCreateWorkspace={onCreateWorkspace}
@@ -52,18 +56,16 @@ export function WorkspaceShell({
         }
       >
         <div className="flex-1" />
-        {workspace !== null ? (
-          <SidebarItem
-            label="Settings"
-            icon={<IconSettings size={16} />}
-            active
-            onClick={onNavigateMembers}
-          />
-        ) : null}
+        <SidebarItem
+          label="Settings"
+          icon={<IconSettings size={16} />}
+          active
+          onClick={onNavigateMembers}
+        />
         <AccountMenu
           displayName={user.displayName}
           email={user.email}
-          role={workspace?.myRole}
+          role={displayWorkspaceRole}
         />
       </AppSidebar>
       <div className="flex min-w-0 flex-1 flex-col">
