@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsIn, IsString, MaxLength } from "class-validator";
 import {
   AGENT_ENVIRONMENT_VALUES,
   type AgentEnvironment,
 } from "../../../domain/enums/agent-environment.enum.ts";
 import { AgentLimitsRequest } from "./agent-limits.request.ts";
+import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorators/is-optional-not-null.decorator.ts";
 
 export class CreateAgentRequest extends AgentLimitsRequest {
   @ApiProperty({
@@ -17,7 +18,7 @@ export class CreateAgentRequest extends AgentLimitsRequest {
   name!: string;
 
   @ApiPropertyOptional({ type: String, maxLength: 500 })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(1000)
   description?: string;

@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min } from "class-validator";
+import { IsIn, IsInt, IsString, MaxLength, Min } from "class-validator";
 import {
   AGENT_ENVIRONMENT_VALUES,
   type AgentEnvironment,
 } from "../../../domain/enums/agent-environment.enum.ts";
 import { AGENT_STATUS_VALUES, type AgentStatus } from "../../../domain/enums/agent-status.enum.ts";
 import { AgentLimitsRequest } from "./agent-limits.request.ts";
+import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorators/is-optional-not-null.decorator.ts";
 
 /** No `name`: names appear in policy rules, so they never change (spec Q10). */
 export class UpdateAgentRequest extends AgentLimitsRequest {
@@ -15,18 +16,18 @@ export class UpdateAgentRequest extends AgentLimitsRequest {
   version!: number;
 
   @ApiPropertyOptional({ type: String, maxLength: 500 })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(1000)
   description?: string;
 
   @ApiPropertyOptional({ type: String, enum: AGENT_ENVIRONMENT_VALUES })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsIn(AGENT_ENVIRONMENT_VALUES)
   environment?: AgentEnvironment;
 
   @ApiPropertyOptional({ type: String, enum: AGENT_STATUS_VALUES })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsIn(AGENT_STATUS_VALUES)
   status?: AgentStatus;
 }

@@ -316,7 +316,8 @@ export class Upstream {
     // Security: the old credential must not follow the upstream to another server (Q9).
     const originMoved =
       current !== null && baseUrl !== null && current.origin() !== baseUrl.origin();
-    if (originMoved && patch.credential === undefined) {
+    const holdsCredential = this.#state.authType !== AuthTypes.NONE;
+    if (originMoved && holdsCredential && patch.credential === undefined) {
       throw UpstreamsErrors.credentialRequiredForNewOrigin();
     }
     checkCredential(this.#state.authType, patch.credential ?? null, false);

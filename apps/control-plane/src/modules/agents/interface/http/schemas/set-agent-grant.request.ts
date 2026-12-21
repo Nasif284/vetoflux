@@ -9,6 +9,7 @@ import {
   MaxLength,
 } from "class-validator";
 import { TOOL_SCOPE_VALUES, type ToolScope } from "../../../domain/enums/tool-scope.enum.ts";
+import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorators/is-optional-not-null.decorator.ts";
 
 const MAX_NAMES = 200;
 const MAX_NAME_LENGTH = 128;
@@ -23,7 +24,7 @@ export class SetAgentGrantRequest {
     maxItems: MAX_NAMES,
     description: "Required, non-empty, for scope listed; MCP upstreams only.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsArray()
   @ArrayMaxSize(MAX_NAMES)
   @IsString({ each: true })
@@ -35,7 +36,7 @@ export class SetAgentGrantRequest {
     maxItems: MAX_NAMES,
     description: "Must be empty until model prices exist.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsArray()
   @ArrayMaxSize(MAX_NAMES)
   @IsString({ each: true })

@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsInt, IsOptional } from "class-validator";
+import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorators/is-optional-not-null.decorator.ts";
 
 /** The limit fields both agent bodies share; the domain checks the ranges. */
 export class AgentLimitsRequest {
@@ -24,17 +25,17 @@ export class AgentLimitsRequest {
   sessionBudgetMicros?: number | null;
 
   @ApiPropertyOptional({ type: "integer", minimum: 2, maximum: 20 })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsInt()
   maxIdenticalCalls?: number;
 
   @ApiPropertyOptional({ type: "integer", minimum: 10, maximum: 3600 })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsInt()
   loopWindowSeconds?: number;
 
   @ApiPropertyOptional({ type: "integer", minimum: 1, maximum: 100000 })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsInt()
   maxCallsPerMinute?: number;
 

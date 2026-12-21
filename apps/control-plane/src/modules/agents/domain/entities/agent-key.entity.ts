@@ -59,7 +59,8 @@ export class AgentKey {
       return;
     }
     const lifetime = expiresAt.getTime() - now.getTime();
-    if (lifetime <= 0 || lifetime > MAX_LIFETIME_MS) {
+    // Security: an Invalid Date gives NaN, which passes both comparisons below; refuse it first.
+    if (!Number.isFinite(lifetime) || lifetime <= 0 || lifetime > MAX_LIFETIME_MS) {
       throw AgentsErrors.keyExpiryInvalid();
     }
   }

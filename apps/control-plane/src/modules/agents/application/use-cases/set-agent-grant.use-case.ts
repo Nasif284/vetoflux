@@ -51,7 +51,8 @@ export class SetAgentGrantUseCase implements SetAgentGrant {
       if (upstream === null) {
         throw AgentsErrors.upstreamNotFound();
       }
-      const agent = await repositories.agents.findById(workspaceId, agentId);
+      // Security: locked too, so ArchiveAgent cannot commit between this check and the grant.
+      const agent = await repositories.agents.findForUpdate(workspaceId, agentId);
       if (agent === null) {
         throw AgentsErrors.agentNotFound();
       }

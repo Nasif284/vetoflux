@@ -319,6 +319,12 @@ describe("POST /workspaces/:ws/upstreams", () => {
     ["a base URL that is not a string", { baseUrl: 5 }],
     ["a credential that is not an object", { credential: "text" }],
     ["a secret that is not a string", { credential: { secret: 12345 } }],
+    ["a null base URL", { baseUrl: null }],
+    ["a null transport", { transport: null }],
+    ["a null auth header name", { authType: "custom_header", authHeaderName: null }],
+    ["a null credential", { credential: null }],
+    ["a null secret", { credential: { secret: null } }],
+    ["a null provider", { kind: "llm_provider", provider: null, transport: undefined }],
   ])("returns 400 VF_VALIDATION_FAILED for %s and stores nothing", async (_n, overrides) => {
     const { post, grant, store } = await setup();
     grant("manage_agents");
@@ -908,6 +914,10 @@ describe("PATCH /workspaces/:ws/upstreams/:upstreamId", () => {
     ["a version of 0", { version: 0 }],
     ["a fractional version", { version: 1.5 }],
     ["a missing version", { version: undefined }],
+    ["a null base URL", { baseUrl: null }],
+    ["a null transport", { transport: null }],
+    ["a null status", { status: null }],
+    ["a null credential", { credential: null }],
   ])("returns 400 VF_VALIDATION_FAILED for %s and changes nothing", async (_n, overrides) => {
     const { patch, grant, seed, store } = await setup();
     grant("manage_agents");

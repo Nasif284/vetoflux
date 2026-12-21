@@ -343,6 +343,8 @@ describe("POST /workspaces/:ws/agents/:agentId/keys", () => {
     ["an expiry that is not a date", { expiresAt: "tomorrow" }],
     ["an expiry that is an empty string", { expiresAt: "" }],
     ["an expiry that is only a date", { expiresAt: "2027-01-01" }],
+    ["a null mode", { mode: null }],
+    ["a null expiry", { expiresAt: null }],
   ])("returns 400 VF_VALIDATION_FAILED for %s and issues no key", async (_n, body) => {
     const { post, grantRole, seedAgent, store } = await setup();
     grantRole("admin");
@@ -359,6 +361,7 @@ describe("POST /workspaces/:ws/agents/:agentId/keys", () => {
     ["in the past", new Date(T0.getTime() - DAY_MS).toISOString()],
     ["now", T0.toISOString()],
     ["more than 365 days ahead", inDays(366)],
+    ["with a leap second, which is not a real time", "2026-12-31T23:59:60Z"],
   ])(
     "returns 400 VF_VALIDATION_FAILED for an expiry %s and issues no key",
     async (_n, expiresAt) => {
@@ -670,6 +673,7 @@ describe("POST /workspaces/:ws/keys/:keyId/revoke", () => {
   it.each([
     ["an unknown reason", { reason: "boredom" }],
     ["a reason that is not a string", { reason: 1 }],
+    ["a null reason", { reason: null }],
     ["a keyId", { keyId: "key_0193a5e0-0000-7000-8000-000000000099" }],
     ["a revokedAt", { revokedAt: "2026-12-20T10:00:00.000Z" }],
     ["a workspaceId", { workspaceId: workspaceUuid(OTHER_WS) }],

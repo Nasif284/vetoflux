@@ -1,5 +1,6 @@
 import { ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
-import { IsOptional, IsString, MaxLength } from "class-validator";
+import { IsString, MaxLength } from "class-validator";
+import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorators/is-optional-not-null.decorator.ts";
 
 // Which fields apply is decided by the parent's authType; the domain checks the characters.
 @ApiSchema({ name: "CredentialRequest" })
@@ -10,7 +11,7 @@ export class CredentialRequest {
     writeOnly: true,
     description: "For bearer and custom_header. Printable ASCII; never returned.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(4096)
   secret?: string;
@@ -21,7 +22,7 @@ export class CredentialRequest {
     writeOnly: true,
     description: "For basic. Printable ASCII without ':'.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(256)
   username?: string;
@@ -32,7 +33,7 @@ export class CredentialRequest {
     writeOnly: true,
     description: "For basic. Printable ASCII; never returned.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(4096)
   password?: string;

@@ -397,6 +397,20 @@ describe("Upstream.changeSettings", () => {
     );
   });
 
+  it("Upstream.changeSettings lets an upstream with auth none move to another origin", () => {
+    const open = Upstream.create(remoteInput({ authType: AuthTypes.NONE, credential: null }));
+
+    const result = open.changeSettings(
+      { baseUrl: UpstreamBaseUrl.create("https://other.example.net/mcp") },
+      1,
+      ACTOR,
+      T1,
+    );
+
+    expect(result.changedFields).toEqual(["baseUrl"]);
+    expect(open.baseUrl?.value).toBe("https://other.example.net/mcp");
+  });
+
   it("Upstream.changeSettings refuses a credential of another auth type", () => {
     expectSettingsInvalid(
       () =>

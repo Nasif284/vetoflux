@@ -314,6 +314,8 @@ describe("POST /workspaces/:ws/agents", () => {
     ["a name over 50 characters", { name: "a".repeat(51) }],
     ["a description that is not a string", { description: 5 }],
     ["a description over 1000 characters", { description: "d".repeat(1001) }],
+    ["a null description", { description: null }],
+    ["a null limit that has a default", { maxCallsPerMinute: null }],
     ["a limit that is a string", { maxCallsPerMinute: "60" }],
     ["a limit that is a fraction", { maxIdenticalCalls: 1.5 }],
   ])("returns 400 VF_VALIDATION_FAILED for %s and stores nothing", async (_n, overrides) => {
@@ -725,6 +727,10 @@ describe("PATCH /workspaces/:ws/agents/:agentId", () => {
     ["a workspaceId", { workspaceId: workspaceUuid(OTHER_WS) }],
     ["an archivedAt", { archivedAt: "2026-12-20T10:00:00.000Z" }],
     ["a createdBy", { createdBy: USER_ID }],
+    ["a null description", { description: null }],
+    ["a null environment", { environment: null }],
+    ["a null status", { status: null }],
+    ["a null limit that has a default", { maxIdenticalCalls: null }],
   ])("returns 400 VF_VALIDATION_FAILED for %s and changes nothing", async (_n, extra) => {
     const { patch, grantRole, seed, store } = await setup();
     grantRole("admin");

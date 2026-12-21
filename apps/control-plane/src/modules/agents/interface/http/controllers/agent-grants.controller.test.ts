@@ -386,6 +386,8 @@ describe("PUT /workspaces/:ws/agents/:agentId/grants/:upstreamId", () => {
       },
     ],
     ["models that are not an array", { toolScope: "all", allowedModels: "gpt-4o" }],
+    ["null tool names", { toolScope: "all", allowedToolNames: null }],
+    ["null models", { toolScope: "all", allowedModels: null }],
     ["an output cap that is a string", { toolScope: "all", maxOutputTokens: "100" }],
     ["an output cap that is a fraction", { toolScope: "all", maxOutputTokens: 1.5 }],
   ])("returns 400 VF_VALIDATION_FAILED for %s and stores nothing", async (_n, body) => {

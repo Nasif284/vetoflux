@@ -301,6 +301,9 @@ describe("POST /workspaces/:ws/upstreams/:upstreamId/credentials", () => {
     ["a credential that is not an object", { credential: "text" }],
     ["a secret that is not a string", { credential: { secret: 12345 } }],
     ["a header name that is not a string", { authHeaderName: 5 }],
+    ["a null header name", { authHeaderName: null }],
+    ["a null credential", { credential: null }],
+    ["a null secret", { credential: { secret: null } }],
   ])("returns 400 VF_VALIDATION_FAILED for %s and rotates nothing", async (_n, overrides) => {
     const { post, grant, seed, store } = await setup();
     grant("manage_agents");

@@ -28,7 +28,11 @@ export class AgentKeyResponseDoc implements AgentKeyResponse {
   @ApiProperty({ type: String, enum: AGENT_KEY_MODE_VALUES })
   mode!: string;
 
-  @ApiProperty({ type: String, pattern: "^vf_(live|test)_.{4}$", description: "First 12 characters." })
+  @ApiProperty({
+    type: String,
+    pattern: "^vf_(live|test)_.{4}$",
+    description: "First 12 characters.",
+  })
   keyPrefix!: string;
 
   @ApiProperty({ type: String, format: "date-time", nullable: true })

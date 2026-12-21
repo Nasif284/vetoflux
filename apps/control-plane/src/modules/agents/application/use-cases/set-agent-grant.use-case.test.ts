@@ -170,6 +170,16 @@ describe("SetAgentGrant: refusals change nothing", () => {
     expect(store.configChanges).toHaveLength(eventsBefore);
   });
 
+  it("locks the agent row, so the agent cannot be archived before the grant commits", async () => {
+    const { setGrant, input, seed, addUpstream, transaction } = setup();
+    const id = await seed();
+    addUpstream();
+
+    await setGrant.execute(input(id));
+
+    expect(transaction.repositories.agents.lockedIds).toContain(id);
+  });
+
   it("validates against the upstream kind returned under lock", async () => {
     const { setGrant, input, seed, addUpstream, store } = setup();
     const id = await seed();

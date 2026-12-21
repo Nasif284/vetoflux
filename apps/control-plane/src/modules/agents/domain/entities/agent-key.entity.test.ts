@@ -53,6 +53,7 @@ describe("AgentKey.issue", () => {
     ["exactly now", new Date(T0.getTime())],
     ["365 days and 1 millisecond ahead", new Date(T0.getTime() + 365 * DAY_MS + 1)],
     ["400 days ahead", new Date(T0.getTime() + 400 * DAY_MS)],
+    ["that is an Invalid Date (a leap second such as 23:59:60)", new Date("2026-12-31T23:59:60Z")],
   ])("refuses an expiry %s", (_label, expiresAt) => {
     const error = thrown(() => AgentKey.issue(issueInput({ expiresAt })));
     expect(error.code).toBe(ErrorCodes.VALIDATION_FAILED);

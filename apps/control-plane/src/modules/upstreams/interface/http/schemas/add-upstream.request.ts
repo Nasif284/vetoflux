@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsIn, IsObject, IsOptional, IsString, MaxLength, ValidateNested } from "class-validator";
+import { IsIn, IsObject, IsString, MaxLength, ValidateNested } from "class-validator";
 import { AUTH_TYPE_VALUES, type AuthType } from "../../../domain/enums/auth-type.enum.ts";
 import { LLM_PROVIDER_VALUES, type LlmProvider } from "../../../domain/enums/llm-provider.enum.ts";
 import {
@@ -12,6 +12,7 @@ import {
   type UpstreamTransport,
 } from "../../../domain/enums/upstream-transport.enum.ts";
 import { CredentialRequest } from "./credential.request.ts";
+import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorators/is-optional-not-null.decorator.ts";
 
 export class AddUpstreamRequest {
   @ApiProperty({
@@ -32,7 +33,7 @@ export class AddUpstreamRequest {
     enum: LLM_PROVIDER_VALUES,
     description: "Only for llm_provider.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsIn(LLM_PROVIDER_VALUES)
   provider?: LlmProvider;
 
@@ -42,13 +43,13 @@ export class AddUpstreamRequest {
     maxLength: 2048,
     description: "Public https URL without credentials, query or fragment; not for mcp_local.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(2048)
   baseUrl?: string;
 
   @ApiPropertyOptional({ type: String, enum: UPSTREAM_TRANSPORT_VALUES })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsIn(UPSTREAM_TRANSPORT_VALUES)
   transport?: UpstreamTransport;
 
@@ -57,7 +58,7 @@ export class AddUpstreamRequest {
   authType!: AuthType;
 
   @ApiPropertyOptional({ type: String, maxLength: 64, description: "Required for custom_header." })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(64)
   authHeaderName?: string;
@@ -66,7 +67,7 @@ export class AddUpstreamRequest {
     type: CredentialRequest,
     description: "Required unless authType is none.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsObject()
   @ValidateNested()
   @Type(() => CredentialRequest)
