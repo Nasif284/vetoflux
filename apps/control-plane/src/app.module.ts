@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import type { Logger } from "@vetoflux/logger";
+import { AgentsModule } from "./modules/agents/index.ts";
 import { HealthModule } from "./modules/health/index.ts";
 import { IdentityModule, IdentityRequestAuthenticator } from "./modules/identity/index.ts";
 import { UpstreamsModule } from "./modules/upstreams/index.ts";
@@ -48,6 +49,7 @@ export class AppModule {
             ? { identity }
             : { identity, memberships: overrides.memberships },
         ),
+        AgentsModule,
         UpstreamsModule,
         ...(overrides.extraModules ?? []),
       ],
