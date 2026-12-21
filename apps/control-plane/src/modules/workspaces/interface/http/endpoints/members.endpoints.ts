@@ -5,7 +5,7 @@ import {
   Access,
   type EndpointOptions,
 } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
-import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
+import { WorkspaceActions } from "../../../../../shared/domain/enums/workspace-action.enum.ts";
 import { ChangeMemberRoleRequest } from "../schemas/change-member-role.request.ts";
 import { MemberResponseDoc } from "../schemas/member.response.ts";
 import { MemberRoleResponseDoc } from "../schemas/member-role.response.ts";

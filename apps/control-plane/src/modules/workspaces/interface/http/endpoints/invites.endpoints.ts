@@ -4,7 +4,7 @@ import {
   Access,
   type EndpointOptions,
 } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
-import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
+import { WorkspaceActions } from "../../../../../shared/domain/enums/workspace-action.enum.ts";
 import { IDEMPOTENCY_KEY_HEADER } from "../idempotency/idempotency-key.ts";
 import { CreateInviteRequest } from "../schemas/create-invite.request.ts";
 import { InviteResponseDoc } from "../schemas/invite.response.ts";

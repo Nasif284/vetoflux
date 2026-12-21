@@ -5,7 +5,7 @@ import {
   Access,
   type EndpointOptions,
 } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
-import { WorkspaceActions } from "../../../../workspaces/index.ts";
+import { WorkspaceActions } from "../../../../../shared/domain/enums/workspace-action.enum.ts";
 import { UpstreamsMessages } from "../messages/upstreams.messages.ts";
 import { AddUpstreamRequest } from "../schemas/add-upstream.request.ts";
 import { ListUpstreamsRequest } from "../schemas/list-upstreams.request.ts";

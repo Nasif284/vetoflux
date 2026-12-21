@@ -5,7 +5,9 @@
 -- 2. The 365-day expiry cap is measured from created_at, which the app writes; a created_at in the
 --    future would move the cap. Time only moves forward, so a row that passes stays valid.
 -- 3. A full index for listing an agent's keys (revoked ones too) and for the composite FK.
--- 4. upstreams_grant_count leaves out the grants of archived agents. Their grants can no longer
+-- 4. base_url refuses whitespace, control characters and backslashes, as the domain does: URL
+--    parsers drop or reinterpret them, so two parsers could read two different hosts.
+-- 5. upstreams_grant_count leaves out the grants of archived agents. Their grants can no longer
 --    be removed and archived agents never get a new grant, so counting them pinned the upstream.
 --
 -- Runs as s4_migrator. Reversible with down.sql beside this file, run by hand.
@@ -18,6 +20,10 @@ ALTER TABLE "agent_grants"
 ALTER TABLE "agent_keys"
   ADD CONSTRAINT "ck_agent_keys__created_at"
     CHECK ("created_at" <= now() + interval '1 minute');
+
+ALTER TABLE "upstreams"
+  ADD CONSTRAINT "ck_upstreams__base_url_characters"
+    CHECK ("base_url" !~ '[[:space:][:cntrl:]\\]');
 
 CREATE INDEX "ix_agent_keys__workspace_id__agent_id" ON "agent_keys"("workspace_id", "agent_id");
 

@@ -2,7 +2,7 @@ import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 import {
   WORKSPACE_ACTION_VALUES,
   type WorkspaceActionName,
-} from "../enums/workspace-action.enum.ts";
+} from "../../../../shared/domain/enums/workspace-action.enum.ts";
 
 // Security: an array lookup, not `raw in someObject`, so "__proto__" is never accepted.
 function isWorkspaceActionName(raw: string): raw is WorkspaceActionName {

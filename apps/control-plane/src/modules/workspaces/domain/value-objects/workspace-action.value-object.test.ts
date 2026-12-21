@@ -1,7 +1,7 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { WorkspaceAction } from "./workspace-action.value-object.ts";
-import { WORKSPACE_ACTION_VALUES } from "../enums/workspace-action.enum.ts";
+import { WORKSPACE_ACTION_VALUES } from "../../../../shared/domain/enums/workspace-action.enum.ts";
 
 function thrown(fn: () => unknown): unknown {
   try {

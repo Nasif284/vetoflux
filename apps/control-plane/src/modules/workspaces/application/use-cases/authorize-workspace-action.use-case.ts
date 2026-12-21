@@ -8,7 +8,7 @@ import type {
   AuthorizeWorkspaceActionInput,
 } from "../ports/use-cases/authorize-workspace-action.use-case.port.ts";
 import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
-import { WORKSPACE_ACTION_VALUES } from "../../domain/enums/workspace-action.enum.ts";
+import { WORKSPACE_ACTION_VALUES } from "../../../../shared/domain/enums/workspace-action.enum.ts";
 
 export class AuthorizeWorkspaceActionUseCase implements AuthorizeWorkspaceAction {
   readonly #transaction: WorkspacesTransaction;

@@ -4,7 +4,7 @@ import {
   Access,
   type EndpointOptions,
 } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
-import { WorkspaceActions } from "../../../../workspaces/index.ts";
+import { WorkspaceActions } from "../../../../../shared/domain/enums/workspace-action.enum.ts";
 import { UpstreamsMessages } from "../messages/upstreams.messages.ts";
 import { RotateUpstreamCredentialRequest } from "../schemas/rotate-upstream-credential.request.ts";
 import { UpstreamResponseDoc } from "../schemas/upstream.response.ts";

@@ -20,6 +20,7 @@ BEGIN
 END;
 $$;
 
+ALTER TABLE "upstreams" DROP CONSTRAINT IF EXISTS "ck_upstreams__base_url_characters";
 DROP INDEX IF EXISTS "ix_agent_keys__workspace_id__agent_id";
 ALTER TABLE "agent_keys" DROP CONSTRAINT IF EXISTS "ck_agent_keys__created_at";
 ALTER TABLE "agent_grants" DROP CONSTRAINT IF EXISTS "ck_agent_grants__arrays_not_null";

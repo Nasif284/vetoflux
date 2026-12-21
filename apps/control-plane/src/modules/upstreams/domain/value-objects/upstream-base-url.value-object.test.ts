@@ -63,6 +63,37 @@ describe("UpstreamBaseUrl", () => {
       "https://[::ffff:169.254.169.254]/",
       ErrorRules.PRIVATE_ADDRESS,
     ],
+    ["localhost with a trailing dot", "https://localhost./", ErrorRules.PRIVATE_ADDRESS],
+    [
+      "a .localhost host with a trailing dot",
+      "https://api.localhost./",
+      ErrorRules.PRIVATE_ADDRESS,
+    ],
+    ["the GCP metadata host", "https://metadata.google.internal/", ErrorRules.PRIVATE_ADDRESS],
+    ["a .internal host", "https://api.corp.internal/", ErrorRules.PRIVATE_ADDRESS],
+    ["an IPv4-compatible loopback", "https://[::7f00:1]/", ErrorRules.PRIVATE_ADDRESS],
+    ["an IPv4-compatible loopback, dotted", "https://[::127.0.0.1]/", ErrorRules.PRIVATE_ADDRESS],
+    [
+      "an IPv4-translated metadata address",
+      "https://[::ffff:0:a9fe:a9fe]/",
+      ErrorRules.PRIVATE_ADDRESS,
+    ],
+    ["a NAT64 metadata address", "https://[64:ff9b::a9fe:a9fe]/", ErrorRules.PRIVATE_ADDRESS],
+    ["a local-use NAT64 address", "https://[64:ff9b:1::a]/", ErrorRules.PRIVATE_ADDRESS],
+    ["a 6to4 metadata address", "https://[2002:a9fe:a9fe::]/", ErrorRules.PRIVATE_ADDRESS],
+    ["an fec0 site-local address", "https://[fec0::1]/", ErrorRules.PRIVATE_ADDRESS],
+    ["an IPv6 multicast address", "https://[ff02::1]/", ErrorRules.PRIVATE_ADDRESS],
+    ["192.0.0.1 (IETF protocol assignments)", "https://192.0.0.1/", ErrorRules.PRIVATE_ADDRESS],
+    ["198.18.0.1 (benchmarking)", "https://198.18.0.1/", ErrorRules.PRIVATE_ADDRESS],
+    ["198.19.255.255 (benchmarking)", "https://198.19.255.255/", ErrorRules.PRIVATE_ADDRESS],
+    ["224.0.0.1 (multicast)", "https://224.0.0.1/", ErrorRules.PRIVATE_ADDRESS],
+    ["239.255.255.255 (multicast)", "https://239.255.255.255/", ErrorRules.PRIVATE_ADDRESS],
+    ["240.0.0.1 (reserved)", "https://240.0.0.1/", ErrorRules.PRIVATE_ADDRESS],
+    ["the broadcast address", "https://255.255.255.255/", ErrorRules.PRIVATE_ADDRESS],
+    ["a tab inside the host", "https://ex\tample.com/", ErrorRules.NOT_ALLOWED],
+    ["a newline after the host", "https://example.com\n/", ErrorRules.NOT_ALLOWED],
+    ["a backslash before an @", "https://example.com\\@127.0.0.1/", ErrorRules.NOT_ALLOWED],
+    ["a space in the path", "https://example.com/a b", ErrorRules.NOT_ALLOWED],
   ])("UpstreamBaseUrl refuses %s", (_label, raw, rule) => {
     expectRefused(raw, rule);
   });
@@ -82,6 +113,10 @@ describe("UpstreamBaseUrl", () => {
     "https://172.32.0.1/",
     "https://100.128.0.1/",
     "https://[2001:db8::1]/",
+    "https://198.20.0.1/",
+    "https://192.0.1.1/",
+    "https://223.255.255.255/",
+    "https://internal.example.com/",
   ])("UpstreamBaseUrl accepts %s and keeps it as given", (raw) => {
     expect(UpstreamBaseUrl.create(raw).value).toBe(raw);
   });

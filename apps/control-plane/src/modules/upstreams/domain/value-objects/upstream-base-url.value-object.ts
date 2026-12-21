@@ -2,23 +2,41 @@ import { ErrorRules } from "@vetoflux/errors";
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 
 const MAX_LENGTH = 2048;
+// eslint-disable-next-line no-control-regex -- control characters are exactly what it refuses
+const UNSAFE_CHARACTERS = /[\s\\\u0000-\u001f\u007f]/;
 
-// [first octet, second octet low, second octet high] for each refused IPv4 range.
-const PRIVATE_IPV4_RANGES: readonly (readonly [number, number, number])[] = [
-  [0, 0, 255], // 0.0.0.0/8, unspecified
-  [10, 0, 255], // 10/8, private
-  [100, 64, 127], // 100.64/10, CGNAT
-  [127, 0, 255], // 127/8, loopback
-  [169, 254, 254], // 169.254/16, link-local and cloud metadata
-  [172, 16, 31], // 172.16/12, private
-  [192, 168, 168], // 192.168/16, private
+// [network, prefix length] for each refused IPv4 range, as dotted text for review.
+const REFUSED_IPV4_CIDRS: readonly (readonly [string, number])[] = [
+  ["0.0.0.0", 8], // unspecified
+  ["10.0.0.0", 8], // private
+  ["100.64.0.0", 10], // CGNAT
+  ["127.0.0.0", 8], // loopback
+  ["169.254.0.0", 16], // link-local and cloud metadata
+  ["172.16.0.0", 12], // private
+  ["192.0.0.0", 24], // IETF protocol assignments
+  ["192.168.0.0", 16], // private
+  ["198.18.0.0", 15], // benchmarking
+  ["224.0.0.0", 4], // multicast
+  ["240.0.0.0", 4], // reserved, and the 255.255.255.255 broadcast
 ];
 
+function toUint32(octets: readonly number[]): number {
+  const [a = 0, b = 0, c = 0, d = 0] = octets;
+  return ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
+}
+
+const REFUSED_IPV4_MASKS = REFUSED_IPV4_CIDRS.map(([network, length]) => {
+  const mask = length === 0 ? 0 : (0xffffffff << (32 - length)) >>> 0;
+  return { network: toUint32(network.split(".").map(Number)), mask };
+});
+
 function isPrivateIpv4(octets: readonly number[]): boolean {
-  const [first = -1, second = -1] = octets;
-  return PRIVATE_IPV4_RANGES.some(
-    ([rangeFirst, low, high]) => first === rangeFirst && second >= low && second <= high,
-  );
+  const address = toUint32(octets);
+  return REFUSED_IPV4_MASKS.some(({ network, mask }) => (address & mask) >>> 0 === network);
+}
+
+function ipv4FromGroups(high: number, low: number): number[] {
+  return [high >> 8, high & 0xff, low >> 8, low & 0xff];
 }
 
 function parseIpv4(host: string): number[] | null {
@@ -62,27 +80,46 @@ function parseIpv6(host: string): number[] | null {
   return [...head, ...zeros, ...rest].map((group) => Number.parseInt(group, 16));
 }
 
+function allZero(groups: readonly number[]): boolean {
+  return groups.every((group) => group === 0);
+}
+
 function isPrivateIpv6(groups: readonly number[]): boolean {
-  const [first = 0] = groups;
-  const allZeroBeforeLast = groups.slice(0, 7).every((group) => group === 0);
-  if (allZeroBeforeLast && (groups[7] === 0 || groups[7] === 1)) {
-    return true; // :: unspecified, ::1 loopback
-  }
+  const [first = 0, second = 0, third = 0] = groups;
+  const high = groups[6] ?? 0;
+  const low = groups[7] ?? 0;
   if ((first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80) {
     return true; // fc00::/7 unique-local, fe80::/10 link-local
   }
-  const isIpv4Mapped = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
-  if (isIpv4Mapped) {
-    const high = groups[6] ?? 0;
-    const low = groups[7] ?? 0;
-    return isPrivateIpv4([high >> 8, high & 0xff, low >> 8, low & 0xff]);
+  if ((first & 0xffc0) === 0xfec0 || (first & 0xff00) === 0xff00) {
+    return true; // fec0::/10 site-local, ff00::/8 multicast
+  }
+  if (first === 0x64 && second === 0xff9b && third === 1) {
+    return true; // 64:ff9b:1::/48, local-use NAT64: where the IPv4 sits is the network's choice
+  }
+  // Security: ::/96, ::ffff:0:0/96, ::ffff:0:0:0/96, 64:ff9b::/96 and 2002::/16 carry an IPv4.
+  const prefix = groups.slice(0, 6);
+  const embedsInLast32 =
+    allZero(prefix) ||
+    (allZero(groups.slice(0, 5)) && groups[5] === 0xffff) ||
+    (allZero(groups.slice(0, 4)) && groups[4] === 0xffff && groups[5] === 0) ||
+    (first === 0x64 && second === 0xff9b && allZero(groups.slice(2, 6)));
+  if (embedsInLast32) {
+    return isPrivateIpv4(ipv4FromGroups(high, low));
+  }
+  if (first === 0x2002) {
+    return isPrivateIpv4(ipv4FromGroups(second, third));
   }
   return false;
 }
 
+// Special-use names that resolve to the machine itself or to cloud metadata services.
+const REFUSED_NAME_SUFFIXES = ["localhost", "internal"];
+
 function isPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost")) {
+  // A trailing dot names the same host (localhost. is localhost).
+  const host = hostname.toLowerCase().replace(/\.+$/, "");
+  if (REFUSED_NAME_SUFFIXES.some((name) => host === name || host.endsWith(`.${name}`))) {
     return true;
   }
   if (host.startsWith("[") && host.endsWith("]")) {
@@ -113,6 +150,10 @@ export class UpstreamBaseUrl {
       url = new URL(raw);
     } catch {
       throw UpstreamsErrors.baseUrlInvalid(ErrorRules.FORMAT);
+    }
+    // Security: URL drops tabs and newlines and reads \ as /; another parser would not.
+    if (UNSAFE_CHARACTERS.test(raw)) {
+      throw UpstreamsErrors.baseUrlInvalid(ErrorRules.NOT_ALLOWED);
     }
     if (url.protocol !== "https:") {
       throw UpstreamsErrors.baseUrlInvalid(ErrorRules.HTTPS_ONLY);
