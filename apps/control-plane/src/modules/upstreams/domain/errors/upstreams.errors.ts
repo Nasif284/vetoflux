@@ -66,5 +66,6 @@ export const UpstreamsErrors = {
       ErrorRules.RANGE,
     ),
 
-  sealFailed: () => new DomainError(ErrorCodes.INTERNAL, "The credential could not be stored."),
+  sealFailed: (cause?: unknown) =>
+    new DomainError(ErrorCodes.INTERNAL, "The credential could not be stored.", { cause }),
 };
