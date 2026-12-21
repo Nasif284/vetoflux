@@ -64,5 +64,6 @@ export {
   LIST_MY_WORKSPACES,
   type ListMyWorkspaces,
 } from "./application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
+export { WorkspaceActions } from "./domain/enums/workspace-action.enum.ts";
 export type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
 export { MembershipWorkspaceAuthorizer } from "./interface/http/guards/membership-workspace-authorizer.ts";

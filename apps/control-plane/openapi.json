@@ -56,6 +56,74 @@
         ],
         "type": "object"
       },
+      "AddUpstreamRequest": {
+        "properties": {
+          "authHeaderName": {
+            "description": "Required for custom_header.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "authType": {
+            "enum": [
+              "none",
+              "bearer",
+              "custom_header",
+              "basic"
+            ],
+            "type": "string"
+          },
+          "baseUrl": {
+            "description": "Public https URL without credentials, query or fragment; not for mcp_local.",
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "credential": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CredentialRequest"
+              }
+            ],
+            "description": "Required unless authType is none."
+          },
+          "kind": {
+            "enum": [
+              "mcp_remote",
+              "mcp_local",
+              "llm_provider"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Cannot be changed later.",
+            "pattern": "^[a-z0-9_-]{2,50}$",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Only for llm_provider.",
+            "enum": [
+              "openai",
+              "anthropic",
+              "gemini"
+            ],
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "streamable_http",
+              "sse",
+              "stdio"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "authType"
+        ],
+        "type": "object"
+      },
       "ChangeMemberRoleRequest": {
         "properties": {
           "role": {
@@ -149,6 +217,29 @@
           "slug",
           "name"
         ],
+        "type": "object"
+      },
+      "CredentialRequest": {
+        "properties": {
+          "password": {
+            "description": "For basic. Printable ASCII; never returned.",
+            "maxLength": 4096,
+            "type": "string",
+            "writeOnly": true
+          },
+          "secret": {
+            "description": "For bearer and custom_header. Printable ASCII; never returned.",
+            "maxLength": 4096,
+            "type": "string",
+            "writeOnly": true
+          },
+          "username": {
+            "description": "For basic. Printable ASCII without ':'.",
+            "maxLength": 256,
+            "type": "string",
+            "writeOnly": true
+          }
+        },
         "type": "object"
       },
       "ErrorBody": {
@@ -255,6 +346,22 @@
           "statusCode",
           "message",
           "error"
+        ],
+        "type": "object"
+      },
+      "GrantedAgentResponse": {
+        "properties": {
+          "agentId": {
+            "pattern": "^agt_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "agentName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "agentId",
+          "agentName"
         ],
         "type": "object"
       },
@@ -852,6 +959,36 @@
         ],
         "type": "object"
       },
+      "RotateUpstreamCredentialRequest": {
+        "properties": {
+          "authHeaderName": {
+            "description": "Required for custom_header.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "authType": {
+            "enum": [
+              "none",
+              "bearer",
+              "custom_header",
+              "basic"
+            ],
+            "type": "string"
+          },
+          "credential": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CredentialRequest"
+              }
+            ],
+            "description": "Required unless authType is none."
+          }
+        },
+        "required": [
+          "authType"
+        ],
+        "type": "object"
+      },
       "SessionResponse": {
         "properties": {
           "accessToken": {
@@ -926,6 +1063,370 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "UpdateUpstreamRequest": {
+        "properties": {
+          "baseUrl": {
+            "description": "A new origin needs `credential` in the same request.",
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "credential": {
+            "$ref": "#/components/schemas/CredentialRequest"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "streamable_http",
+              "sse",
+              "stdio"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "The upstream's `version` as last read.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "UpstreamDetailResponse": {
+        "properties": {
+          "authHeaderName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authType": {
+            "enum": [
+              "none",
+              "bearer",
+              "custom_header",
+              "basic"
+            ],
+            "type": "string"
+          },
+          "baseUrl": {
+            "format": "uri",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "credentialHint": {
+            "description": "The last 4 characters of a secret of 16 or more characters; otherwise empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credentialVersion": {
+            "description": "Null when the auth type is none.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "grantedAgents": {
+            "description": "Agents that are not archived and have a grant to this upstream.",
+            "items": {
+              "$ref": "#/components/schemas/GrantedAgentResponse"
+            },
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^up_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mcp_remote",
+              "mcp_local",
+              "llm_provider"
+            ],
+            "type": "string"
+          },
+          "lastSyncedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "pattern": "^[a-z0-9_-]{2,50}$",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "openai",
+              "anthropic",
+              "gemini",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "unreachable",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "streamable_http",
+              "sse",
+              "stdio",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "provider",
+          "baseUrl",
+          "transport",
+          "authType",
+          "authHeaderName",
+          "status",
+          "lastSyncedAt",
+          "credentialVersion",
+          "credentialHint",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "grantedAgents"
+        ],
+        "type": "object"
+      },
+      "UpstreamDetailResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UpstreamDetailResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "UpstreamResponse": {
+        "properties": {
+          "authHeaderName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authType": {
+            "enum": [
+              "none",
+              "bearer",
+              "custom_header",
+              "basic"
+            ],
+            "type": "string"
+          },
+          "baseUrl": {
+            "format": "uri",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "credentialHint": {
+            "description": "The last 4 characters of a secret of 16 or more characters; otherwise empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credentialVersion": {
+            "description": "Null when the auth type is none.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "pattern": "^up_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mcp_remote",
+              "mcp_local",
+              "llm_provider"
+            ],
+            "type": "string"
+          },
+          "lastSyncedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "pattern": "^[a-z0-9_-]{2,50}$",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "openai",
+              "anthropic",
+              "gemini",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "unreachable",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "streamable_http",
+              "sse",
+              "stdio",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "provider",
+          "baseUrl",
+          "transport",
+          "authType",
+          "authHeaderName",
+          "status",
+          "lastSyncedAt",
+          "credentialVersion",
+          "credentialHint",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "UpstreamResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UpstreamResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "UpstreamResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/UpstreamResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -3001,6 +3502,671 @@
         ],
         "tags": [
           "members"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/upstreams": {
+      "get": {
+        "operationId": "UpstreamsController_list",
+        "parameters": [
+          {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, 1–100; default 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mcp_remote",
+                "mcp_local",
+                "llm_provider"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpstreamResponsePage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      },
+      "post": {
+        "operationId": "UpstreamsController_add",
+        "parameters": [
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddUpstreamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpstreamResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_CONFLICT"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_PAYLOAD_TOO_LARGE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/upstreams/{upstreamId}": {
+      "delete": {
+        "operationId": "UpstreamsController_archive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upstreamId",
+            "required": true,
+            "schema": {
+              "pattern": "^up_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpstreamResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_CONFLICT, VF_IN_USE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      },
+      "get": {
+        "operationId": "UpstreamsController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upstreamId",
+            "required": true,
+            "schema": {
+              "pattern": "^up_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpstreamDetailResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      },
+      "patch": {
+        "operationId": "UpstreamsController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upstreamId",
+            "required": true,
+            "schema": {
+              "pattern": "^up_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUpstreamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpstreamResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_CONFLICT, VF_VERSION_CONFLICT"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_PAYLOAD_TOO_LARGE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/upstreams/{upstreamId}/credentials": {
+      "post": {
+        "operationId": "UpstreamCredentialsController_rotate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upstreamId",
+            "required": true,
+            "schema": {
+              "pattern": "^up_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateUpstreamCredentialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpstreamResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_CONFLICT, VF_VERSION_CONFLICT"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_PAYLOAD_TOO_LARGE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
         ]
       }
     },

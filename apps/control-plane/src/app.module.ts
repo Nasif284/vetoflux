@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import type { Logger } from "@vetoflux/logger";
 import { HealthModule } from "./modules/health/index.ts";
 import { IdentityModule, IdentityRequestAuthenticator } from "./modules/identity/index.ts";
+import { UpstreamsModule } from "./modules/upstreams/index.ts";
 import { MembershipWorkspaceAuthorizer, WorkspacesModule } from "./modules/workspaces/index.ts";
 import { ConfigModule } from "./shared/infrastructure/config/config.module.ts";
 import type { ControlPlaneConfig } from "./shared/infrastructure/config/control-plane-config.ts";
@@ -47,6 +48,7 @@ export class AppModule {
             ? { identity }
             : { identity, memberships: overrides.memberships },
         ),
+        UpstreamsModule,
         ...(overrides.extraModules ?? []),
       ],
       providers: [
