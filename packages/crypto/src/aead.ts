@@ -33,14 +33,23 @@ export function open(
   }
   const encrypted = ciphertext.subarray(0, ciphertext.length - TAG_BYTES);
   const tag = ciphertext.subarray(ciphertext.length - TAG_BYTES);
+  let head: Buffer | null = null;
   try {
     const decipher = createDecipheriv(ALGORITHM, key, nonce, { authTagLength: TAG_BYTES });
     decipher.setAAD(associatedData);
     decipher.setAuthTag(tag);
-    const plaintext = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-    return new Uint8Array(plaintext);
+    head = decipher.update(encrypted);
+    const tail = decipher.final();
+    // Copied into one array we own, so no plaintext stays behind in Buffer's shared pool.
+    const plaintext = new Uint8Array(head.length + tail.length);
+    plaintext.set(head, 0);
+    plaintext.set(tail, head.length);
+    tail.fill(0);
+    return plaintext;
   } catch {
     // Security: nothing on a bad tag, not even update()'s bytes, so no unverified plaintext leaks.
     return null;
+  } finally {
+    head?.fill(0);
   }
 }

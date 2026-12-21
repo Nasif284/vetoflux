@@ -3,7 +3,7 @@ import type { TransactionClient } from "../../../../shared/infrastructure/prisma
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceRepository } from "../../application/ports/repositories/workspace.repository.port.ts";
 import type { Workspace } from "../../domain/entities/workspace.entity.ts";
-import type { WorkspaceId } from "../../domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceMapper } from "./mappers/workspace.mapper.ts";
 import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
 

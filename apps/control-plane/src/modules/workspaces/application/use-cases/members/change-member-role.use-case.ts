@@ -14,7 +14,7 @@ import type {
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
-import { WorkspaceActions } from "../../../domain/enums/workspace-action.enum.ts";
+import { WorkspaceActions } from "../../../../../shared/domain/enums/workspace-action.enum.ts";
 
 const MANAGE_MEMBERS = WorkspaceAction.create(WorkspaceActions.MANAGE_MEMBERS);
 

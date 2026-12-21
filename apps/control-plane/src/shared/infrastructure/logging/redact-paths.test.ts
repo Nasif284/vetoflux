@@ -66,6 +66,33 @@ describe("S4_REDACT_PATHS", () => {
     }
   });
 
+  it("redacts credential and username at top level and one level down", () => {
+    const line = logOnce({
+      credential: "c-secret",
+      username: "u-secret",
+      body: { credential: "c-secret", username: "u-secret" },
+    });
+
+    const body = asRecord(line["body"]);
+    expect(line["credential"]).toBe("[redacted]");
+    expect(line["username"]).toBe("[redacted]");
+    expect(body["credential"]).toBe("[redacted]");
+    expect(body["username"]).toBe("[redacted]");
+  });
+
+  it("redacts upstream credential fields two levels down, as in a logged request body", () => {
+    const line = logOnce({
+      req: { body: { credential: { secret: "s-value" }, password: "p-value" } },
+      res: { data: { secret: "k-value" } },
+    });
+
+    const body = asRecord(asRecord(line["req"])["body"]);
+    const data = asRecord(asRecord(line["res"])["data"]);
+    expect(body["credential"]).toBe("[redacted]");
+    expect(body["password"]).toBe("[redacted]");
+    expect(data["secret"]).toBe("[redacted]");
+  });
+
   it("Set-Cookie headers are redacted on req and res", () => {
     const line = logOnce({
       req: { headers: { "set-cookie": "sid=abc" } },

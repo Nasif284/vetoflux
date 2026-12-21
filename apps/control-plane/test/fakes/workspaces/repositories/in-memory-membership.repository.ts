@@ -1,4 +1,4 @@
-import type { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
+import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import type {
   MembershipRepository,
   MyWorkspace,
@@ -7,7 +7,7 @@ import type {
 import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
 import type { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
-import type { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";

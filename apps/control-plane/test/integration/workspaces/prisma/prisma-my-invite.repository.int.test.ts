@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { InviteId } from "../../../../src/modules/workspaces/domain/value-objects/invite-id.value-object.ts";
-import { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
+import { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import { PrismaMyInviteRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-my-invite.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";

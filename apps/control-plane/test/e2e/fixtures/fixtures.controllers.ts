@@ -5,7 +5,7 @@ import { Public } from "../../../src/shared/interface/http/decorators/public.dec
 import { ValidBody } from "../../../src/shared/interface/http/decorators/valid-body.decorator.ts";
 import { RequireWorkspaceAction } from "../../../src/shared/interface/http/decorators/require-workspace-action.decorator.ts";
 import { slowRouteGate } from "./in-flight-gate.ts";
-import { WORKSPACE_ACTION_VALUES } from "../../../src/modules/workspaces/domain/enums/workspace-action.enum.ts";
+import { WORKSPACE_ACTION_VALUES } from "../../../src/shared/domain/enums/workspace-action.enum.ts";
 
 export const FIXTURE_ACTION = "things.read";
 export const FAKE_AUTHORIZER_ACTIONS: readonly string[] = [

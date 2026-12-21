@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { InMemoryMembershipRepository } from "../../../../../../test/fakes/workspaces/repositories/in-memory-membership.repository.ts";
 import { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { MembershipsOnlyTransaction } from "./memberships-only-transaction.ts";
 
 const USER = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");

@@ -1,7 +1,7 @@
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import type { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
-import type { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
+import type { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 
 /** Names are as stored; the caller cleans them before they leave the workspace. */
 export interface MyInvite {

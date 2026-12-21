@@ -4,7 +4,7 @@ import { Role } from "../value-objects/role.value-object.ts";
 import { WorkspaceAction } from "../value-objects/workspace-action.value-object.ts";
 import { RolePermissions } from "./role-permissions.ts";
 import { ROLE_VALUES } from "../enums/role.enum.ts";
-import { WORKSPACE_ACTION_VALUES } from "../enums/workspace-action.enum.ts";
+import { WORKSPACE_ACTION_VALUES } from "../../../../shared/domain/enums/workspace-action.enum.ts";
 
 type Row = { owner: boolean; admin: boolean; approver: boolean; viewer: boolean };
 

@@ -7,7 +7,7 @@ import type {
   GetCurrentUserResult,
 } from "../../ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
-import { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
+import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 
 const PAGE_SIZE = 100;
 

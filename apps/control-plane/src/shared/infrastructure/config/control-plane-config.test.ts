@@ -15,6 +15,9 @@ function validEnv(overrides: Record<string, string | undefined> = {}): Env {
     ACCESS_TOKEN_SIGNING_KEY: "ERERERERERERERERERERERERERERERERERERERERERE=",
     OAUTH_STATE_KEY: "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
     EMAIL_PAYLOAD_KEY: "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+    AGENT_KEY_HASH_KEY: "REREREREREREREREREREREREREREREREREREREREREQ=",
+    LOCAL_KMS_KEY: "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
+    LOCAL_KMS_KEY_ID: "local-dev-1",
     GOOGLE_CLIENT_ID: "google-client-id-not-real",
     GOOGLE_CLIENT_SECRET: "google-secret-not-real",
     GOOGLE_REDIRECT_URI: "http://localhost:3000/api/v1/auth/google/callback",
@@ -167,7 +170,13 @@ describe("loadControlPlaneConfig", () => {
   });
 });
 
-const KEY_VARIABLES = ["ACCESS_TOKEN_SIGNING_KEY", "OAUTH_STATE_KEY", "EMAIL_PAYLOAD_KEY"] as const;
+const KEY_VARIABLES = [
+  "ACCESS_TOKEN_SIGNING_KEY",
+  "OAUTH_STATE_KEY",
+  "EMAIL_PAYLOAD_KEY",
+  "AGENT_KEY_HASH_KEY",
+  "LOCAL_KMS_KEY",
+] as const;
 
 function base64OfBytes(length: number, fill: number): string {
   return Buffer.alloc(length, fill).toString("base64");
@@ -178,6 +187,9 @@ describe("loadControlPlaneConfig sign-in settings", () => {
     "ACCESS_TOKEN_SIGNING_KEY",
     "OAUTH_STATE_KEY",
     "EMAIL_PAYLOAD_KEY",
+    "AGENT_KEY_HASH_KEY",
+    "LOCAL_KMS_KEY",
+    "LOCAL_KMS_KEY_ID",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "GOOGLE_REDIRECT_URI",
@@ -264,12 +276,16 @@ describe("loadControlPlaneConfig sign-in settings", () => {
         ACCESS_TOKEN_SIGNING_KEY: base64OfBytes(32, 0x01),
         OAUTH_STATE_KEY: base64OfBytes(32, 0x02),
         EMAIL_PAYLOAD_KEY: base64OfBytes(32, 0x03),
+        AGENT_KEY_HASH_KEY: base64OfBytes(32, 0x04),
+        LOCAL_KMS_KEY: base64OfBytes(32, 0x05),
       }),
     );
 
     expect(keyBytes(config, "ACCESS_TOKEN_SIGNING_KEY")).toEqual(new Uint8Array(32).fill(0x01));
     expect(keyBytes(config, "OAUTH_STATE_KEY")).toEqual(new Uint8Array(32).fill(0x02));
     expect(keyBytes(config, "EMAIL_PAYLOAD_KEY")).toEqual(new Uint8Array(32).fill(0x03));
+    expect(keyBytes(config, "AGENT_KEY_HASH_KEY")).toEqual(new Uint8Array(32).fill(0x04));
+    expect(keyBytes(config, "LOCAL_KMS_KEY")).toEqual(new Uint8Array(32).fill(0x05));
   });
 
   it("GOOGLE_REDIRECT_URI with http: is refused unless the host is localhost", () => {
@@ -300,7 +316,7 @@ describe("loadControlPlaneConfig sign-in settings", () => {
     expect(error.message).not.toContain("evil.example");
   });
 
-  it("GOOGLE_CLIENT_SECRET and the three keys print as [redacted]", () => {
+  it("GOOGLE_CLIENT_SECRET and the five keys print as [redacted]", () => {
     const config = loadControlPlaneConfig(validEnv());
     const printed = `${JSON.stringify(config)} ${inspect(config)}`;
 
@@ -319,5 +335,61 @@ describe("loadControlPlaneConfig sign-in settings", () => {
 
     expect(Object.keys(config)).not.toContain("REFRESH_TOKEN_TTL_SECONDS");
     expect(Object.keys(config)).not.toContain("EMAIL_VERIFY_TTL_SECONDS");
+  });
+});
+
+describe("loadControlPlaneConfig agent-key and local KMS settings", () => {
+  it("config refuses AGENT_KEY_HASH_KEY or LOCAL_KMS_KEY that is not base64 of 32 bytes", () => {
+    const badValues = [base64OfBytes(16, 0x61), base64OfBytes(33, 0x62), "not_base64_at_all-"];
+
+    for (const name of ["AGENT_KEY_HASH_KEY", "LOCAL_KMS_KEY"]) {
+      for (const value of badValues) {
+        const error = loadError(validEnv({ [name]: value }));
+
+        expect(problemVariables(error)).toContain(name);
+        expect(error.message).not.toContain(value);
+      }
+    }
+  });
+
+  it("config refuses a LOCAL_KMS_KEY_ID that does not start with local-", () => {
+    const bad = [
+      "kms-1",
+      "",
+      "LOCAL-1",
+      "local-",
+      "local-UPPER",
+      `local-${"a".repeat(33)}`,
+      "arn:aws:kms:eu-west-1:1:key/x",
+    ];
+
+    for (const value of bad) {
+      const error = loadError(validEnv({ LOCAL_KMS_KEY_ID: value }));
+
+      expect(problemVariables(error)).toContain("LOCAL_KMS_KEY_ID");
+    }
+    for (const value of ["local-1", `local-${"a".repeat(32)}`]) {
+      expect(loadControlPlaneConfig(validEnv({ LOCAL_KMS_KEY_ID: value })).LOCAL_KMS_KEY_ID).toBe(
+        value,
+      );
+    }
+  });
+
+  const keyPairs = KEY_VARIABLES.flatMap((first, index) =>
+    KEY_VARIABLES.slice(index + 1).map((second) => [first, second] as const),
+  );
+
+  it("config refuses two equal keys among the five", () => {
+    expect(() => loadControlPlaneConfig(validEnv())).not.toThrow();
+    expect(keyPairs).toHaveLength(10);
+
+    for (const [first, second] of keyPairs) {
+      const shared = base64OfBytes(32, 0x77);
+
+      const error = loadError(validEnv({ [first]: shared, [second]: shared }));
+
+      expect(problemVariables(error)).toEqual(expect.arrayContaining([first, second]));
+      expect(error.message).not.toContain(shared);
+    }
   });
 });

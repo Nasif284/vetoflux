@@ -26,12 +26,20 @@ model User {
   refreshTokens  RefreshToken[]
   actionTokens   UserActionToken[]
 
-  createdWorkspaces Workspace[]      @relation("WorkspaceCreator")
-  memberships       Membership[]     @relation("MembershipUser")
-  invitedMembers    Membership[]     @relation("MembershipInviter")
-  createdInvites    Invite[]         @relation("InviteCreator")
-  acceptedInvites   Invite[]         @relation("InviteAccepter")
-  idempotencyKeys   IdempotencyKey[]
+  createdWorkspaces          Workspace[]          @relation("WorkspaceCreator")
+  memberships                Membership[]         @relation("MembershipUser")
+  invitedMembers             Membership[]         @relation("MembershipInviter")
+  createdInvites             Invite[]             @relation("InviteCreator")
+  acceptedInvites            Invite[]             @relation("InviteAccepter")
+  idempotencyKeys            IdempotencyKey[]
+  createdUpstreams           Upstream[]           @relation("UpstreamCreator")
+  updatedUpstreams           Upstream[]           @relation("UpstreamUpdater")
+  createdUpstreamCredentials UpstreamCredential[] @relation("UpstreamCredentialCreator")
+  createdAgents              Agent[]              @relation("AgentCreator")
+  updatedAgents              Agent[]              @relation("AgentUpdater")
+  revokedAgentKeys           AgentKey[]           @relation("AgentKeyRevoker")
+  createdAgentKeys           AgentKey[]           @relation("AgentKeyCreator")
+  createdAgentGrants         AgentGrant[]         @relation("AgentGrantCreator")
 
   @@map("users")
 }

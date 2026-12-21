@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
+import { AGENT_ENVIRONMENT_VALUES } from "../../../src/modules/agents/domain/enums/agent-environment.enum.ts";
+import { AGENT_KEY_MODE_VALUES } from "../../../src/modules/agents/domain/enums/agent-key-mode.enum.ts";
+import { AGENT_STATUS_VALUES } from "../../../src/modules/agents/domain/enums/agent-status.enum.ts";
+import { KEY_REVOKE_REASON_VALUES } from "../../../src/modules/agents/domain/enums/key-revoke-reason.enum.ts";
+import { TOOL_SCOPE_VALUES } from "../../../src/modules/agents/domain/enums/tool-scope.enum.ts";
 import { EMAIL_FAILURE_CATEGORY_VALUES } from "../../../src/modules/email-delivery/domain/enums/email-failure-category.enum.ts";
 import { ACTION_TOKEN_PURPOSE_VALUES } from "../../../src/modules/identity/domain/enums/action-token-purpose.enum.ts";
 import { EXTERNAL_LOGIN_PROVIDER_VALUES } from "../../../src/modules/identity/domain/enums/external-login-provider.enum.ts";
@@ -8,6 +13,11 @@ import { FAIL_MODE_VALUES } from "../../../src/modules/workspaces/domain/enums/f
 import { INVITE_ROLE_VALUES } from "../../../src/modules/workspaces/domain/enums/invite-role.enum.ts";
 import { ROLE_VALUES } from "../../../src/modules/workspaces/domain/enums/role.enum.ts";
 import { WORKSPACE_STATUS_VALUES } from "../../../src/modules/workspaces/domain/enums/workspace-status.enum.ts";
+import { AUTH_TYPE_VALUES } from "../../../src/modules/upstreams/domain/enums/auth-type.enum.ts";
+import { LLM_PROVIDER_VALUES } from "../../../src/modules/upstreams/domain/enums/llm-provider.enum.ts";
+import { UPSTREAM_KIND_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-kind.enum.ts";
+import { UPSTREAM_STATUS_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-status.enum.ts";
+import { UPSTREAM_TRANSPORT_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-transport.enum.ts";
 import { EMAIL_TEMPLATE_VALUES } from "../../../src/shared/domain/enums/email-template.enum.ts";
 import { OUTBOUND_EMAIL_STATUS_VALUES } from "../../../src/shared/domain/enums/outbound-email-status.enum.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -24,6 +34,16 @@ const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
   { name: "ck_email_outbox__template", values: EMAIL_TEMPLATE_VALUES },
   { name: "ck_email_outbox__status", values: OUTBOUND_EMAIL_STATUS_VALUES },
   { name: "ck_email_outbox__last_error", values: EMAIL_FAILURE_CATEGORY_VALUES },
+  { name: "ck_upstreams__kind", values: UPSTREAM_KIND_VALUES },
+  { name: "ck_upstreams__provider", values: LLM_PROVIDER_VALUES },
+  { name: "ck_upstreams__transport", values: UPSTREAM_TRANSPORT_VALUES },
+  { name: "ck_upstreams__auth_type", values: AUTH_TYPE_VALUES },
+  { name: "ck_upstreams__status", values: UPSTREAM_STATUS_VALUES },
+  { name: "ck_agents__environment", values: AGENT_ENVIRONMENT_VALUES },
+  { name: "ck_agents__status", values: AGENT_STATUS_VALUES },
+  { name: "ck_agent_keys__mode", values: AGENT_KEY_MODE_VALUES },
+  { name: "ck_agent_keys__revoke_reason", values: KEY_REVOKE_REASON_VALUES },
+  { name: "ck_agent_grants__tool_scope", values: TOOL_SCOPE_VALUES },
 ];
 
 interface DefinitionRow {

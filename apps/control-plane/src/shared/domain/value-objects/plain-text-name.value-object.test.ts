@@ -87,6 +87,14 @@ describe("PlainTextName", () => {
     expect(PLAIN_TEXT_NAME_MAX_LENGTH).toBe(100);
   });
 
+  it("PlainTextName.oneLine cleans like clean but does not cut at 100 code points", () => {
+    expect(PlainTextName.oneLine("Ada\r\n\u202ELovelace \t")).toBe("Ada Lovelace");
+    expect(Array.from(PlainTextName.oneLine("😀".repeat(150)))).toHaveLength(150);
+    expect(PlainTextName.oneLine("a".repeat(600))).toBe("a".repeat(600));
+    expect(PlainTextName.clean("a".repeat(600))).toBe("a".repeat(100));
+    expect(PlainTextName.oneLine("")).toBe("");
+  });
+
   it("cleanOrNull gives null for null and for a name with nothing left after cleaning", () => {
     expect(PlainTextName.cleanOrNull(null)).toBeNull();
     expect(PlainTextName.cleanOrNull("\u202E\u2066\n ")).toBeNull();

@@ -14,7 +14,7 @@ import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
-import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { ListMyInvitesUseCase } from "./list-my-invites.use-case.ts";

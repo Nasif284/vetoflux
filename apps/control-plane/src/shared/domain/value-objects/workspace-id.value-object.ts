@@ -1,0 +1,22 @@
+import { SharedErrors } from "../errors/shared.errors.ts";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export class WorkspaceId {
+  readonly value: string;
+
+  private constructor(value: string) {
+    this.value = value;
+  }
+
+  static create(raw: string): WorkspaceId {
+    if (!UUID_PATTERN.test(raw)) {
+      throw SharedErrors.workspaceIdInvalid();
+    }
+    return new WorkspaceId(raw.toLowerCase());
+  }
+
+  equals(other: WorkspaceId): boolean {
+    return this.value === other.value;
+  }
+}

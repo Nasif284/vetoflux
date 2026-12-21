@@ -7,6 +7,7 @@ import {
   type ConfigProblem,
   type Env,
 } from "@vetoflux/config";
+import { constantTimeEqual } from "@vetoflux/crypto";
 import { LOG_LEVELS } from "@vetoflux/logger";
 import { dashboardOriginRule, decodeKey, KEY_RULE } from "./config-checks.ts";
 
@@ -29,15 +30,28 @@ export const controlPlaneConfigSchema = {
   GOOGLE_CLIENT_SECRET: field.secret(),
   GOOGLE_REDIRECT_URI: field.url({ protocols: ["https:", "http:"] }),
   ACCESS_TOKEN_TTL_SECONDS: field.int({ min: 60, max: 3_600, default: 900 }),
+  AGENT_KEY_HASH_KEY: field.secret(),
+  LOCAL_KMS_KEY: field.secret(),
+  LOCAL_KMS_KEY_ID: field.string(),
 };
 
-export type KeyVariable = "ACCESS_TOKEN_SIGNING_KEY" | "OAUTH_STATE_KEY" | "EMAIL_PAYLOAD_KEY";
+export type KeyVariable =
+  | "ACCESS_TOKEN_SIGNING_KEY"
+  | "OAUTH_STATE_KEY"
+  | "EMAIL_PAYLOAD_KEY"
+  | "AGENT_KEY_HASH_KEY"
+  | "LOCAL_KMS_KEY";
 
 const KEY_VARIABLES: readonly KeyVariable[] = [
   "ACCESS_TOKEN_SIGNING_KEY",
   "OAUTH_STATE_KEY",
   "EMAIL_PAYLOAD_KEY",
+  "AGENT_KEY_HASH_KEY",
+  "LOCAL_KMS_KEY",
 ];
+
+// Stored as kek_id on every credential row, so the prefix says the row was wrapped locally.
+const LOCAL_KMS_KEY_ID_PATTERN = /^local-[a-z0-9-]{1,32}$/;
 
 export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 
@@ -47,6 +61,7 @@ export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
   checkGoogleRedirectUri(config.GOOGLE_REDIRECT_URI);
   parseTrustedProxies(config.TRUSTED_PROXY_CIDRS);
   checkKeys(config);
+  checkLocalKmsKeyId(config.LOCAL_KMS_KEY_ID);
   return config;
 }
 
@@ -60,9 +75,10 @@ export function keyBytes(config: ControlPlaneConfig, variable: KeyVariable): Uin
 
 function checkKeys(config: ControlPlaneConfig): void {
   const problems: ConfigProblem[] = [];
+  const decoded = new Map<KeyVariable, Uint8Array>();
   for (const variable of KEY_VARIABLES) {
     try {
-      keyBytes(config, variable);
+      decoded.set(variable, keyBytes(config, variable));
     } catch (error) {
       if (!(error instanceof ConfigError)) {
         throw error;
@@ -72,6 +88,34 @@ function checkKeys(config: ControlPlaneConfig): void {
   }
   if (problems.length > 0) {
     throw new ConfigError(problems);
+  }
+  checkKeysDiffer(decoded);
+}
+
+// Security: one key, one purpose; a reused key would let one feature's output pass in another.
+function checkKeysDiffer(decoded: ReadonlyMap<KeyVariable, Uint8Array>): void {
+  const entries = [...decoded];
+  const problems: ConfigProblem[] = [];
+  for (const [index, [variable, bytes]] of entries.entries()) {
+    for (const [otherVariable, otherBytes] of entries.slice(index + 1)) {
+      if (constantTimeEqual(bytes, otherBytes)) {
+        problems.push(
+          { variable, rule: `must differ from ${otherVariable}` },
+          { variable: otherVariable, rule: `must differ from ${variable}` },
+        );
+      }
+    }
+  }
+  if (problems.length > 0) {
+    throw new ConfigError(problems);
+  }
+}
+
+function checkLocalKmsKeyId(value: string): void {
+  if (!LOCAL_KMS_KEY_ID_PATTERN.test(value)) {
+    throw new ConfigError([
+      { variable: "LOCAL_KMS_KEY_ID", rule: "must match ^local-[a-z0-9-]{1,32}$" },
+    ]);
   }
 }
 

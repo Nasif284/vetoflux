@@ -1,7 +1,7 @@
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { MembershipId } from "../value-objects/membership-id.value-object.ts";
 import { Role } from "../value-objects/role.value-object.ts";
-import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { Invite } from "./invite.entity.ts";
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 import { Roles } from "../enums/role.enum.ts";

@@ -67,6 +67,10 @@ codes:
   - code: VF_IN_USE
     http_status: 409
     description: The object is in use and cannot be changed or removed
+  - code: VF_KEY_LIMIT
+    http_status: 409
+    retryable: false
+    description: The agent already has two active keys (s4-agents-upstreams §2.5)
   - code: VF_LAST_OWNER
     http_status: 409
     retryable: false

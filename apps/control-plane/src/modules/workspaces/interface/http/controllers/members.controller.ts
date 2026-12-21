@@ -21,14 +21,17 @@ import {
 import {
   CurrentWorkspaceContext,
   type WorkspaceContext,
-} from "../decorators/workspace-context.decorator.ts";
+} from "../../../../../shared/interface/http/decorators/workspace-context.decorator.ts";
 import { MembersEndpoints } from "../endpoints/members.endpoints.ts";
 import { parseMemberId } from "../ids/member-id.ts";
 import { toChangedMemberResponse, toMemberPage } from "../presenters/member.presenter.ts";
 import { ChangeMemberRoleRequest } from "../schemas/change-member-role.request.ts";
 import type { MemberResponse } from "../schemas/member.response.ts";
 import type { MemberRoleResponse } from "../schemas/member-role.response.ts";
-import { PageRequest, paginationOf } from "../schemas/page.request.ts";
+import {
+  PageRequest,
+  paginationOf,
+} from "../../../../../shared/interface/http/schemas/page.request.ts";
 
 interface ClientRequest {
   ip: string;

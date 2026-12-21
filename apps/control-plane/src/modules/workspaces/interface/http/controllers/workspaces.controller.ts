@@ -23,7 +23,7 @@ import {
 import {
   CurrentWorkspaceContext,
   type WorkspaceContext,
-} from "../decorators/workspace-context.decorator.ts";
+} from "../../../../../shared/interface/http/decorators/workspace-context.decorator.ts";
 import { WorkspacesEndpoints } from "../endpoints/workspaces.endpoints.ts";
 import { readIdempotencyKey, requestHashOf } from "../idempotency/idempotency-key.ts";
 import {
@@ -32,7 +32,10 @@ import {
   toWorkspaceResponse,
 } from "../presenters/workspace.presenter.ts";
 import { CreateWorkspaceRequest } from "../schemas/create-workspace.request.ts";
-import { PageRequest, paginationOf } from "../schemas/page.request.ts";
+import {
+  PageRequest,
+  paginationOf,
+} from "../../../../../shared/interface/http/schemas/page.request.ts";
 import type { WorkspaceResponse } from "../schemas/workspace.response.ts";
 
 interface ClientRequest {

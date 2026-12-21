@@ -4,7 +4,7 @@ import type {
   InviteEmail,
   InviteEmailOutboxRepository,
 } from "../../application/ports/repositories/invite-email-outbox.repository.port.ts";
-import type { WorkspaceId } from "../../domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { EmailTemplates } from "../../../../shared/domain/enums/email-template.enum.ts";
 import { OutboundEmailStatuses } from "../../../../shared/domain/enums/outbound-email-status.enum.ts";
 

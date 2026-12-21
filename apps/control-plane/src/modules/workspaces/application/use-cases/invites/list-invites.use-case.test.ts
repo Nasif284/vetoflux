@@ -9,7 +9,7 @@ import { UserId } from "../../../../../shared/domain/value-objects/user-id.value
 import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
-import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { ListInvitesUseCase } from "./list-invites.use-case.ts";
 import type { ListInvitesInput } from "../../ports/use-cases/invites/list-invites.use-case.port.ts";
 

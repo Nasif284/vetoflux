@@ -3,7 +3,7 @@ import { UserId } from "../../../../../shared/domain/value-objects/user-id.value
 import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
-import { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
 export const MembershipMapper = {
   toDomain(row: MembershipRow): Membership {

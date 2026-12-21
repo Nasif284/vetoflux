@@ -1,7 +1,10 @@
 import type { Role } from "../value-objects/role.value-object.ts";
 import type { WorkspaceAction } from "../value-objects/workspace-action.value-object.ts";
 import { Roles, type RoleName } from "../enums/role.enum.ts";
-import { WorkspaceActions, type WorkspaceActionName } from "../enums/workspace-action.enum.ts";
+import {
+  WorkspaceActions,
+  type WorkspaceActionName,
+} from "../../../../shared/domain/enums/workspace-action.enum.ts";
 
 const ALLOWED_ROLES: Readonly<Record<WorkspaceActionName, readonly RoleName[]>> = Object.freeze({
   [WorkspaceActions.READ]: [Roles.OWNER, Roles.ADMIN, Roles.APPROVER, Roles.VIEWER],

@@ -13,13 +13,13 @@ import { ListMyWorkspacesUseCase } from "../../../../src/modules/workspaces/appl
 import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Workspace } from "../../../../src/modules/workspaces/domain/entities/workspace.entity.ts";
 import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
-import { Pagination } from "../../../../src/modules/workspaces/domain/value-objects/pagination.value-object.ts";
+import { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import { TimeZone } from "../../../../src/modules/workspaces/domain/value-objects/time-zone.value-object.ts";
 import { WorkspaceName } from "../../../../src/modules/workspaces/domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../../src/modules/workspaces/domain/value-objects/workspace-slug.value-object.ts";
 import { MembershipId } from "../../../../src/modules/workspaces/domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
-import { WorkspaceId } from "../../../../src/modules/workspaces/domain/value-objects/workspace-id.value-object.ts";
+import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { PrismaWorkspacesTransaction } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma/prisma-workspaces-transaction.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";

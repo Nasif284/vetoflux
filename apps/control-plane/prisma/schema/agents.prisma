@@ -1,0 +1,98 @@
+// Agent tables (docs/plan/db/s4-control-plane.md; docs/specs/s4-agents-upstreams.md §2.2, §3.10).
+// CHECK constraints, the partial indexes, row-level security, the one-way key policy, the column
+// grants and the cross-module functions cannot be written in a Prisma schema: they are
+// hand-written SQL in the agents migration.
+
+// One AI application the customer runs, with its budgets, loop breaker and rate limits.
+model Agent {
+  // UUIDv7, made by the application, not the database.
+  id                  String    @id @db.Uuid
+  workspaceId         String    @map("workspace_id") @db.Uuid
+  // Used in policy rules, so immutable; reusable after archive.
+  name                String
+  description         String?
+  environment         String
+  // Paused = every call blocked.
+  status              String    @default("active")
+  // Micros; null = no cap.
+  dailyBudgetMicros   BigInt?   @map("daily_budget_micros")
+  sessionBudgetMicros BigInt?   @map("session_budget_micros")
+  maxIdenticalCalls   Int       @default(3) @map("max_identical_calls")
+  loopWindowSeconds   Int       @default(120) @map("loop_window_seconds")
+  maxCallsPerMinute   Int       @default(600) @map("max_calls_per_minute")
+  // Null = no daily call cap.
+  maxCallsPerDay      Int?      @map("max_calls_per_day")
+  createdBy           String?   @map("created_by") @db.Uuid
+  updatedBy           String?   @map("updated_by") @db.Uuid
+  archivedAt          DateTime? @map("archived_at") @db.Timestamptz
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version             Int       @default(1)
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_agents__workspace_id")
+  creator   User?        @relation("AgentCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_agents__created_by")
+  updater   User?        @relation("AgentUpdater", fields: [updatedBy], references: [id], onDelete: SetNull, map: "fk_agents__updated_by")
+  keys      AgentKey[]
+  grants    AgentGrant[]
+
+  // The target of the composite foreign keys, so a key or grant cannot point into another workspace.
+  @@unique([workspaceId, id], map: "uq_agents__workspace_id__id")
+  @@index([createdBy], map: "ix_agents__created_by")
+  @@index([updatedBy], map: "ix_agents__updated_by")
+  @@map("agents")
+}
+
+// An agent key: only its HMAC and 12-character prefix are stored; s4_app cannot read the HMAC.
+model AgentKey {
+  id           String    @id @db.Uuid
+  workspaceId  String    @map("workspace_id") @db.Uuid
+  agentId      String    @map("agent_id") @db.Uuid
+  mode         String
+  keyPrefix    String    @map("key_prefix")
+  // HMAC-SHA-256 of the full key under the server-side pepper.
+  keyHash      Bytes     @unique(map: "uq_agent_keys__key_hash") @map("key_hash")
+  // Null = no expiry.
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz
+  // Revoked keys are kept, never deleted; a revoked row never changes again.
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz
+  revokedBy    String?   @map("revoked_by") @db.Uuid
+  revokeReason String?   @map("revoke_reason")
+  createdBy    String?   @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  agent   Agent @relation(fields: [workspaceId, agentId], references: [workspaceId, id], onDelete: Restrict, map: "fk_agent_keys__workspace_id__agent_id")
+  revoker User? @relation("AgentKeyRevoker", fields: [revokedBy], references: [id], onDelete: SetNull, map: "fk_agent_keys__revoked_by")
+  creator User? @relation("AgentKeyCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_agent_keys__created_by")
+
+  @@index([revokedBy], map: "ix_agent_keys__revoked_by")
+  @@index([createdBy], map: "ix_agent_keys__created_by")
+  @@index([workspaceId, agentId], map: "ix_agent_keys__workspace_id__agent_id")
+  @@map("agent_keys")
+}
+
+// What one agent may use on one upstream.
+model AgentGrant {
+  id               String   @id @db.Uuid
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  agentId          String   @map("agent_id") @db.Uuid
+  upstreamId       String   @map("upstream_id") @db.Uuid
+  toolScope        String   @map("tool_scope")
+  // Non-empty exactly when tool_scope is listed.
+  allowedToolNames String[] @default([]) @map("allowed_tool_names")
+  // Empty unless the upstream is an LLM provider (checked by the application).
+  allowedModels    String[] @default([]) @map("allowed_models")
+  maxOutputTokens  Int?     @map("max_output_tokens")
+  createdBy        String?  @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  agent    Agent    @relation(fields: [workspaceId, agentId], references: [workspaceId, id], onDelete: Cascade, map: "fk_agent_grants__workspace_id__agent_id")
+  upstream Upstream @relation(fields: [workspaceId, upstreamId], references: [workspaceId, id], onDelete: Restrict, map: "fk_agent_grants__workspace_id__upstream_id")
+  creator  User?    @relation("AgentGrantCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_agent_grants__created_by")
+
+  @@unique([workspaceId, agentId, upstreamId], map: "uq_agent_grants__workspace_id__agent_id__upstream_id")
+  @@index([workspaceId, upstreamId], map: "ix_agent_grants__workspace_id__upstream_id")
+  @@index([createdBy], map: "ix_agent_grants__created_by")
+  @@map("agent_grants")
+}

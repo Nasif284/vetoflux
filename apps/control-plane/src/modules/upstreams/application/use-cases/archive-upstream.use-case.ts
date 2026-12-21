@@ -1,0 +1,53 @@
+import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
+import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
+import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
+import type { Clock } from "../ports/services/clock.port.ts";
+import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type {
+  ArchiveUpstream,
+  ArchiveUpstreamInput,
+  ArchiveUpstreamResult,
+} from "../ports/use-cases/archive-upstream.use-case.port.ts";
+import { checkedUpstreamId } from "./checked-upstream-id.ts";
+import { toUpstreamSummary } from "./upstream-summary.ts";
+
+export class ArchiveUpstreamUseCase implements ArchiveUpstream {
+  readonly #transaction: UpstreamsTransaction;
+  readonly #clock: Clock;
+
+  constructor(deps: { transaction: UpstreamsTransaction; clock: Clock }) {
+    this.#transaction = deps.transaction;
+    this.#clock = deps.clock;
+  }
+
+  async execute(input: ArchiveUpstreamInput): Promise<ArchiveUpstreamResult> {
+    const upstreamId = checkedUpstreamId(input.upstreamId);
+    const { workspaceId, userId } = input;
+
+    return this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
+      // The row lock comes before the count, so a grant cannot be added in between.
+      const upstream = await repositories.upstreams.findForUpdate(workspaceId, upstreamId);
+      if (upstream === null) {
+        throw UpstreamsErrors.upstreamNotFound();
+      }
+      const grantCount = await repositories.grants.countFor(upstreamId);
+      const now = this.#clock.now();
+      upstream.archive(now, grantCount, userId);
+      await repositories.upstreams.update(upstream);
+      await repositories.configChanges.record({
+        workspaceId,
+        eventType: ConfigChangeEventTypes.UPSTREAM_ARCHIVED,
+        entityType: ConfigChangeEntityTypes.UPSTREAM,
+        entityId: upstream.id.value,
+        entityNameAtEvent: upstream.name.value,
+        actorUserId: userId,
+        actorIp: input.ip,
+        changedFields: [],
+        summary: "Upstream archived.",
+        occurredAt: now,
+      });
+      const credential = await repositories.credentials.currentFor(upstreamId);
+      return toUpstreamSummary(upstream, credential);
+    });
+  }
+}

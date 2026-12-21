@@ -1,0 +1,72 @@
+// Upstream tables (docs/plan/db/s4-control-plane.md; docs/specs/s4-agents-upstreams.md §2.2, §3.10).
+// CHECK constraints, the partial unique indexes, row-level security, the one-way credential policy
+// and the column grants cannot be written in a Prisma schema: they are hand-written SQL in the
+// upstreams migration.
+
+// One MCP server or LLM provider that agents reach through Vetoflux.
+model Upstream {
+  // UUIDv7, made by the application, not the database.
+  id             String    @id @db.Uuid
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  // In the gateway URL (/mcp/{name}), so immutable; reusable after archive.
+  name           String
+  kind           String
+  // Required for llm_provider, null otherwise.
+  provider       String?
+  // https only; null for mcp_local.
+  baseUrl        String?   @map("base_url")
+  // Null for LLM providers.
+  transport      String?
+  authType       String    @map("auth_type")
+  // Required when auth_type is custom_header, null otherwise.
+  authHeaderName String?   @map("auth_header_name")
+  status         String    @default("active")
+  lastSyncedAt   DateTime? @map("last_synced_at") @db.Timestamptz
+  // Never contains the credential.
+  lastError      String?   @map("last_error")
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version        Int       @default(1)
+
+  workspace   Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_upstreams__workspace_id")
+  creator     User?                @relation("UpstreamCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_upstreams__created_by")
+  updater     User?                @relation("UpstreamUpdater", fields: [updatedBy], references: [id], onDelete: SetNull, map: "fk_upstreams__updated_by")
+  credentials UpstreamCredential[]
+  grants      AgentGrant[]
+
+  // The target of the composite foreign keys, so a child row cannot point into another workspace.
+  @@unique([workspaceId, id], map: "uq_upstreams__workspace_id__id")
+  @@index([createdBy], map: "ix_upstreams__created_by")
+  @@index([updatedBy], map: "ix_upstreams__updated_by")
+  @@map("upstreams")
+}
+
+// One version of an upstream's credential, envelope-encrypted: s4_app cannot read the secret columns.
+model UpstreamCredential {
+  id                String   @id @db.Uuid
+  workspaceId       String   @map("workspace_id") @db.Uuid
+  upstreamId        String   @map("upstream_id") @db.Uuid
+  credentialVersion Int      @map("credential_version")
+  // AES-256-GCM output with its 16-byte tag appended.
+  ciphertext        Bytes
+  nonce             Bytes
+  // The per-row data key, wrapped by the key-encryption key named in kek_id.
+  wrappedDek        Bytes    @map("wrapped_dek")
+  kekId             String   @map("kek_id")
+  isCurrent         Boolean  @map("is_current")
+  // The last 4 characters of a secret of 16 or more characters, else empty.
+  credentialHint    String   @map("credential_hint")
+  createdBy         String?  @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  upstream Upstream @relation(fields: [workspaceId, upstreamId], references: [workspaceId, id], onDelete: Restrict, map: "fk_upstream_credentials__workspace_id__upstream_id")
+  creator  User?    @relation("UpstreamCredentialCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_upstream_credentials__created_by")
+
+  @@unique([upstreamId, credentialVersion], map: "uq_upstream_credentials__upstream_id__credential_version")
+  @@index([workspaceId, upstreamId], map: "ix_upstream_credentials__workspace_id__upstream_id")
+  @@index([createdBy], map: "ix_upstream_credentials__created_by")
+  @@map("upstream_credentials")
+}

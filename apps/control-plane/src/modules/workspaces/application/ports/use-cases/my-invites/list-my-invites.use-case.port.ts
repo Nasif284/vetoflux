@@ -1,5 +1,5 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { PageInfo } from "../../../../domain/value-objects/pagination.value-object.ts";
+import type { PageInfo } from "../../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { MyInvite } from "../../repositories/my-invite.repository.port.ts";
 
 export interface ListMyInvitesInput {

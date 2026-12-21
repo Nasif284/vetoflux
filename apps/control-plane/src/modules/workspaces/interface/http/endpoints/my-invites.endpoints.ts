@@ -7,7 +7,7 @@ import {
 import { WorkspacesMessages } from "../messages/workspaces.messages.ts";
 import { AcceptInviteResponseDoc } from "../schemas/accept-invite.response.ts";
 import { MyInviteResponseDoc } from "../schemas/my-invite.response.ts";
-import { PageRequest } from "../schemas/page.request.ts";
+import { PageRequest } from "../../../../../shared/interface/http/schemas/page.request.ts";
 
 export const MyInvitesEndpoints = {
   list: {

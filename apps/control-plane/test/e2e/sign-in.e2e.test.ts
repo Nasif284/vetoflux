@@ -104,7 +104,7 @@ function uuidOfPublicId(publicId: string): string {
 }
 
 function workspaceRoute(workspaceId: string): string {
-  return `/api/v1/workspaces/ws_${workspaceId}/agents`;
+  return `/api/v1/workspaces/ws_${workspaceId}/sign-in-fixture`;
 }
 
 function login(app: NestFastifyApplication, email: string, password = PASSWORD) {

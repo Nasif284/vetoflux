@@ -1,5 +1,5 @@
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
-import { Pagination } from "../../../domain/value-objects/pagination.value-object.ts";
+import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {

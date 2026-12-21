@@ -1,7 +1,7 @@
 import type { InviterRepository } from "../repositories/inviter.repository.port.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { WorkspaceId } from "../../../domain/value-objects/workspace-id.value-object.ts";
+import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { ConfigChangeOutboxRepository } from "../repositories/config-change-outbox.repository.port.ts";
 import type { IdempotencyKeyRepository } from "../repositories/idempotency-key.repository.port.ts";
 import type { InviteEmailOutboxRepository } from "../repositories/invite-email-outbox.repository.port.ts";
