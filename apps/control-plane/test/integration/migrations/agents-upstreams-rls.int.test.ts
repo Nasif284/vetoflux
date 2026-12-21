@@ -15,12 +15,23 @@ const UPSTREAM_B = rowId(102);
 const CREDENTIAL_A = rowId(110);
 const CREDENTIAL_A_OLD = rowId(111);
 const CREDENTIAL_B = rowId(112);
+const AGENT_A = rowId(200);
+const AGENT_A2 = rowId(201);
+const AGENT_B = rowId(202);
+const KEY_A = rowId(210);
+const KEY_A2 = rowId(211);
+const KEY_B = rowId(212);
+const GRANT_A = rowId(220);
+const GRANT_A2 = rowId(221);
+const GRANT_B = rowId(222);
 
 const PERMISSION_DENIED = /permission denied/i;
 const RLS_REFUSED = /row-level security|42501/i;
 const CHECK_VIOLATION = /check constraint|23514/i;
 const UNIQUE_VIOLATION = /unique|23505/i;
 const FOREIGN_KEY_VIOLATION = /foreign key|23503/i;
+const INSUFFICIENT_PRIVILEGE = /42501|insufficient_privilege/i;
+const LOCK_NOT_AVAILABLE = /55P03|could not obtain lock/i;
 
 type Queryable = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
 
@@ -140,6 +151,122 @@ async function seedTenants(admin: PrismaClient): Promise<void> {
   await insertUser(admin, USER_B, "bob@example.com");
   await insertWorkspace(admin, WORKSPACE_A, "workspace-a", USER_A);
   await insertWorkspace(admin, WORKSPACE_B, "workspace-b", USER_B);
+}
+
+interface AgentRow {
+  name: string;
+  description: string | null;
+  environment: string;
+  status: string;
+  dailyBudgetMicros: number | null;
+  sessionBudgetMicros: number | null;
+  maxIdenticalCalls: number;
+  loopWindowSeconds: number;
+  maxCallsPerMinute: number;
+  maxCallsPerDay: number | null;
+}
+
+const VALID_AGENT: AgentRow = {
+  name: "support-bot",
+  description: null,
+  environment: "production",
+  status: "active",
+  dailyBudgetMicros: null,
+  sessionBudgetMicros: null,
+  maxIdenticalCalls: 3,
+  loopWindowSeconds: 120,
+  maxCallsPerMinute: 600,
+  maxCallsPerDay: null,
+};
+
+const KEY_CREATED_AT = new Date("2026-01-01T00:00:00Z");
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+interface KeyRow {
+  mode: string;
+  keyPrefix: string;
+  keyHash: Buffer;
+  createdAt: Date;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
+}
+
+const VALID_KEY: KeyRow = {
+  mode: "live",
+  keyPrefix: "vf_live_abcd",
+  keyHash: Buffer.alloc(32, 1),
+  createdAt: KEY_CREATED_AT,
+  expiresAt: null,
+  revokedAt: null,
+  revokedBy: null,
+  revokeReason: null,
+};
+
+interface GrantRow {
+  toolScope: string;
+  allowedToolNames: string[];
+  allowedModels: string[];
+  maxOutputTokens: number | null;
+}
+
+const VALID_GRANT: GrantRow = {
+  toolScope: "all",
+  allowedToolNames: [],
+  allowedModels: [],
+  maxOutputTokens: null,
+};
+
+function insertAgent(
+  db: Queryable,
+  id: string,
+  workspaceId: string,
+  overrides: Partial<AgentRow> = {},
+): Promise<number> {
+  const row = { ...VALID_AGENT, ...overrides };
+  return db.$executeRaw`
+    INSERT INTO agents (id, workspace_id, name, description, environment, status,
+      daily_budget_micros, session_budget_micros, max_identical_calls, loop_window_seconds,
+      max_calls_per_minute, max_calls_per_day, updated_at)
+    VALUES (${id}::uuid, ${workspaceId}::uuid, ${row.name}, ${row.description}::text,
+      ${row.environment}, ${row.status}, ${row.dailyBudgetMicros}::bigint,
+      ${row.sessionBudgetMicros}::bigint, ${row.maxIdenticalCalls}::int,
+      ${row.loopWindowSeconds}::int, ${row.maxCallsPerMinute}::int, ${row.maxCallsPerDay}::int,
+      now())`;
+}
+
+function insertKey(
+  db: Queryable,
+  id: string,
+  workspaceId: string,
+  agentId: string,
+  overrides: Partial<KeyRow> = {},
+): Promise<number> {
+  const row = { ...VALID_KEY, ...overrides };
+  return db.$executeRaw`
+    INSERT INTO agent_keys (id, workspace_id, agent_id, mode, key_prefix, key_hash, created_at,
+      expires_at, revoked_at, revoked_by, revoke_reason)
+    VALUES (${id}::uuid, ${workspaceId}::uuid, ${agentId}::uuid, ${row.mode}, ${row.keyPrefix},
+      ${row.keyHash}::bytea, ${row.createdAt}::timestamptz, ${row.expiresAt}::timestamptz,
+      ${row.revokedAt}::timestamptz, ${row.revokedBy}::uuid, ${row.revokeReason}::text)`;
+}
+
+function insertGrant(
+  db: Queryable,
+  id: string,
+  workspaceId: string,
+  agentId: string,
+  upstreamId: string,
+  overrides: Partial<GrantRow> = {},
+): Promise<number> {
+  const row = { ...VALID_GRANT, ...overrides };
+  return db.$executeRaw`
+    INSERT INTO agent_grants (id, workspace_id, agent_id, upstream_id, tool_scope,
+      allowed_tool_names, allowed_models, max_output_tokens, updated_at)
+    VALUES (${id}::uuid, ${workspaceId}::uuid, ${agentId}::uuid, ${upstreamId}::uuid,
+      ${row.toolScope}, ${row.allowedToolNames}::text[], ${row.allowedModels}::text[],
+      ${row.maxOutputTokens}::int, now())`;
 }
 
 async function affectedOrZeroOnRls(work: Promise<number>): Promise<number> {
@@ -561,5 +688,805 @@ describe("agents and upstreams migrations: upstreams and upstream_credentials", 
     await insertUpstream(admin, UPSTREAM_B, WORKSPACE_B);
     await admin.$executeRaw`UPDATE upstreams SET archived_at = now() WHERE id = ${UPSTREAM_A}::uuid`;
     await insertUpstream(admin, UPSTREAM_A2, WORKSPACE_A);
+  });
+});
+describe("agents and upstreams migrations: agents, agent_keys, agent_grants and the cross-module functions", () => {
+  const { adminUrl, urls } = inject("postgres");
+  const clients: PrismaClient[] = [];
+  let admin: PrismaClient;
+  let app: PrismaClient;
+
+  const contextA = { workspaceId: WORKSPACE_A, userId: USER_A };
+
+  function connect(url: string): PrismaClient {
+    const client = createPrismaClient(url);
+    clients.push(client);
+    return client;
+  }
+
+  async function seedBothWorkspaces(): Promise<void> {
+    await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+    await insertUpstream(admin, UPSTREAM_B, WORKSPACE_B);
+    await insertAgent(admin, AGENT_A, WORKSPACE_A);
+    await insertAgent(admin, AGENT_B, WORKSPACE_B);
+    await insertKey(admin, KEY_A, WORKSPACE_A, AGENT_A);
+    await insertKey(admin, KEY_B, WORKSPACE_B, AGENT_B, {
+      keyHash: Buffer.alloc(32, 2),
+    });
+    await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+    await insertGrant(admin, GRANT_B, WORKSPACE_B, AGENT_B, UPSTREAM_B);
+  }
+
+  interface KeyState {
+    revoked_by: string | null;
+    revoke_reason: string | null;
+    revoked_at: Date | null;
+  }
+
+  async function keyState(id: string): Promise<KeyState> {
+    const rows = await admin.$queryRaw<KeyState[]>`
+      SELECT revoked_by, revoke_reason, revoked_at FROM agent_keys WHERE id = ${id}::uuid`;
+    const row = rows[0];
+    if (row === undefined) {
+      throw new Error("key row not found");
+    }
+    return row;
+  }
+
+  beforeAll(() => {
+    admin = connect(adminUrl);
+    app = connect(requireUrl(urls, "s4_app"));
+  });
+
+  afterAll(async () => {
+    await Promise.all(clients.map((client) => client.$disconnect()));
+  });
+
+  beforeEach(async () => {
+    await seedTenants(admin);
+  });
+
+  it("s4_app cannot SELECT agent_keys.key_hash", async () => {
+    await seedBothWorkspaces();
+
+    await expect(
+      withWorkspace(app, contextA, (tx) => tx.$queryRaw`SELECT key_hash FROM agent_keys`),
+    ).rejects.toThrow(PERMISSION_DENIED);
+    await expect(
+      withWorkspace(app, contextA, (tx) => tx.$queryRaw`SELECT * FROM agent_keys`),
+    ).rejects.toThrow(PERMISSION_DENIED);
+
+    const rows = await withWorkspace(
+      app,
+      contextA,
+      (tx) => tx.$queryRaw<{ id: string; mode: string; key_prefix: string }[]>`
+        SELECT id, workspace_id, agent_id, mode, key_prefix, expires_at, last_used_at,
+          revoked_at, revoked_by, revoke_reason, created_by, created_at
+        FROM agent_keys`,
+    );
+    expect(rows.map((row) => row.id)).toEqual([KEY_A]);
+    expect(rows[0]?.key_prefix).toBe("vf_live_abcd");
+  });
+
+  it("s4_app cannot DELETE from agent_keys or agents", async () => {
+    await seedBothWorkspaces();
+
+    await expect(
+      withWorkspace(app, contextA, (tx) => tx.$executeRaw`DELETE FROM agent_keys`),
+    ).rejects.toThrow(PERMISSION_DENIED);
+    await expect(
+      withWorkspace(app, contextA, (tx) => tx.$executeRaw`DELETE FROM agents`),
+    ).rejects.toThrow(PERMISSION_DENIED);
+  });
+
+  it("s4_app can DELETE agent_grants in its own workspace only", async () => {
+    await seedBothWorkspaces();
+
+    const deleted = await withWorkspace(
+      app,
+      contextA,
+      (tx) => tx.$executeRaw`DELETE FROM agent_grants`,
+    );
+
+    expect(deleted).toBe(1);
+    const remaining = await admin.$queryRaw<{ id: string }[]>`SELECT id FROM agent_grants`;
+    expect(remaining.map((row) => row.id)).toEqual([GRANT_B]);
+  });
+
+  describe("s4_app can update only the allowed columns", () => {
+    const refusedAgentUpdates: readonly {
+      column: string;
+      run: (db: Queryable) => Promise<number>;
+    }[] = [
+      {
+        column: "name",
+        run: (db) => db.$executeRaw`UPDATE agents SET name = 'renamed-bot'`,
+      },
+      {
+        column: "workspace_id",
+        run: (db) => db.$executeRaw`UPDATE agents SET workspace_id = ${WORKSPACE_B}::uuid`,
+      },
+      {
+        column: "created_by",
+        run: (db) => db.$executeRaw`UPDATE agents SET created_by = ${USER_B}::uuid`,
+      },
+    ];
+
+    it.each(refusedAgentUpdates)("agents.$column is refused", async ({ run }) => {
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+
+      await expect(withWorkspace(app, contextA, run)).rejects.toThrow(PERMISSION_DENIED);
+    });
+
+    it("agents description, status, max_calls_per_minute, archived_at, updated_at and version are allowed", async () => {
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+
+      const updated = await withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$executeRaw`
+          UPDATE agents
+          SET description = 'Answers tickets', status = 'paused', max_calls_per_minute = 10,
+            archived_at = now(), updated_at = now(), version = version + 1,
+            updated_by = ${USER_A}::uuid
+          WHERE id = ${AGENT_A}::uuid`,
+      );
+
+      expect(updated).toBe(1);
+      const rows = await admin.$queryRaw<
+        {
+          description: string;
+          status: string;
+          max_calls_per_minute: number;
+          version: number;
+        }[]
+      >`SELECT description, status, max_calls_per_minute, version FROM agents
+        WHERE id = ${AGENT_A}::uuid`;
+      expect(rows).toEqual([
+        {
+          description: "Answers tickets",
+          status: "paused",
+          max_calls_per_minute: 10,
+          version: 2,
+        },
+      ]);
+    });
+
+    const refusedKeyUpdates: readonly {
+      column: string;
+      run: (db: Queryable) => Promise<number>;
+    }[] = [
+      {
+        column: "mode",
+        run: (db) => db.$executeRaw`UPDATE agent_keys SET mode = 'test'`,
+      },
+      {
+        column: "key_prefix",
+        run: (db) => db.$executeRaw`UPDATE agent_keys SET key_prefix = 'vf_live_zzzz'`,
+      },
+      {
+        column: "expires_at",
+        run: (db) => db.$executeRaw`UPDATE agent_keys SET expires_at = now()`,
+      },
+    ];
+
+    it.each(refusedKeyUpdates)("agent_keys.$column is refused", async ({ run }) => {
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+      await insertKey(admin, KEY_A, WORKSPACE_A, AGENT_A);
+
+      await expect(withWorkspace(app, contextA, run)).rejects.toThrow(PERMISSION_DENIED);
+    });
+
+    it("agent_keys revoked_at, revoked_by and revoke_reason are allowed", async () => {
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+      await insertKey(admin, KEY_A, WORKSPACE_A, AGENT_A);
+
+      const updated = await withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$executeRaw`
+          UPDATE agent_keys
+          SET revoked_at = now(), revoked_by = ${USER_A}::uuid, revoke_reason = 'compromised'
+          WHERE id = ${KEY_A}::uuid`,
+      );
+
+      expect(updated).toBe(1);
+    });
+
+    const refusedGrantUpdates: readonly {
+      column: string;
+      run: (db: Queryable) => Promise<number>;
+    }[] = [
+      {
+        column: "agent_id",
+        run: (db) => db.$executeRaw`UPDATE agent_grants SET agent_id = ${AGENT_A2}::uuid`,
+      },
+      {
+        column: "upstream_id",
+        run: (db) => db.$executeRaw`UPDATE agent_grants SET upstream_id = ${UPSTREAM_A2}::uuid`,
+      },
+    ];
+
+    it.each(refusedGrantUpdates)("agent_grants.$column is refused", async ({ run }) => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+      await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+
+      await expect(withWorkspace(app, contextA, run)).rejects.toThrow(PERMISSION_DENIED);
+    });
+
+    it("agent_grants tool_scope, allowed_tool_names, allowed_models, max_output_tokens and updated_at are allowed", async () => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+      await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+
+      const updated = await withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$executeRaw`
+          UPDATE agent_grants
+          SET tool_scope = 'listed', allowed_tool_names = ARRAY['search']::text[],
+            allowed_models = ARRAY['gpt-4o']::text[], max_output_tokens = 500, updated_at = now()
+          WHERE id = ${GRANT_A}::uuid`,
+      );
+
+      expect(updated).toBe(1);
+    });
+  });
+
+  it("a revoked key cannot be updated again, and revoked_by must equal app.user_id", async () => {
+    await insertAgent(admin, AGENT_A, WORKSPACE_A);
+    await insertKey(admin, KEY_A, WORKSPACE_A, AGENT_A);
+
+    await expect(
+      withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$executeRaw`
+          UPDATE agent_keys
+          SET revoked_at = now(), revoked_by = ${USER_B}::uuid, revoke_reason = 'other'
+          WHERE id = ${KEY_A}::uuid`,
+      ),
+    ).rejects.toThrow(RLS_REFUSED);
+    expect((await keyState(KEY_A)).revoked_at).toBeNull();
+
+    const revoked = await withWorkspace(
+      app,
+      contextA,
+      (tx) => tx.$executeRaw`
+        UPDATE agent_keys
+        SET revoked_at = now(), revoked_by = ${USER_A}::uuid, revoke_reason = 'rotated'
+        WHERE id = ${KEY_A}::uuid`,
+    );
+    expect(revoked).toBe(1);
+
+    const again = await affectedOrZeroOnRls(
+      withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$executeRaw`
+          UPDATE agent_keys
+          SET revoked_at = now(), revoked_by = ${USER_A}::uuid, revoke_reason = 'compromised'
+          WHERE id = ${KEY_A}::uuid`,
+      ),
+    );
+
+    expect(again).toBe(0);
+    const state = await keyState(KEY_A);
+    expect(state.revoke_reason).toBe("rotated");
+    expect(state.revoked_by).toBe(USER_A);
+  });
+
+  it("a key revoke in another workspace's context affects 0 rows", async () => {
+    await insertAgent(admin, AGENT_B, WORKSPACE_B);
+    await insertKey(admin, KEY_B, WORKSPACE_B, AGENT_B);
+
+    const updated = await affectedOrZeroOnRls(
+      withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$executeRaw`
+          UPDATE agent_keys
+          SET revoked_at = now(), revoked_by = ${USER_A}::uuid, revoke_reason = 'other'
+          WHERE id = ${KEY_B}::uuid`,
+      ),
+    );
+
+    expect(updated).toBe(0);
+    expect((await keyState(KEY_B)).revoked_at).toBeNull();
+  });
+
+  it("workspace A sees no agents, keys, grants of workspace B, and cannot insert into B", async () => {
+    await seedBothWorkspaces();
+
+    const agents = await withWorkspace(
+      app,
+      contextA,
+      (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM agents`,
+    );
+    const keys = await withWorkspace(
+      app,
+      contextA,
+      (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM agent_keys`,
+    );
+    const grants = await withWorkspace(
+      app,
+      contextA,
+      (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM agent_grants`,
+    );
+
+    expect(agents.map((row) => row.id)).toEqual([AGENT_A]);
+    expect(keys.map((row) => row.id)).toEqual([KEY_A]);
+    expect(grants.map((row) => row.id)).toEqual([GRANT_A]);
+    await expect(
+      withWorkspace(app, contextA, (tx) =>
+        insertAgent(tx, AGENT_A2, WORKSPACE_B, { name: "other-bot" }),
+      ),
+    ).rejects.toThrow(RLS_REFUSED);
+    await expect(
+      withWorkspace(app, contextA, (tx) =>
+        insertKey(tx, KEY_A2, WORKSPACE_B, AGENT_B, {
+          keyHash: Buffer.alloc(32, 3),
+        }),
+      ),
+    ).rejects.toThrow(RLS_REFUSED);
+    await expect(
+      withWorkspace(app, contextA, (tx) =>
+        insertGrant(tx, GRANT_A2, WORKSPACE_B, AGENT_B, UPSTREAM_B),
+      ),
+    ).rejects.toThrow(RLS_REFUSED);
+  });
+
+  it("a key or grant whose agent belongs to another workspace fails the composite foreign key", async () => {
+    await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+    await insertAgent(admin, AGENT_B, WORKSPACE_B);
+
+    await expect(insertKey(admin, KEY_A, WORKSPACE_A, AGENT_B)).rejects.toThrow(
+      FOREIGN_KEY_VIOLATION,
+    );
+    await expect(insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_B, UPSTREAM_A)).rejects.toThrow(
+      FOREIGN_KEY_VIOLATION,
+    );
+  });
+
+  it("a grant whose upstream belongs to another workspace fails the composite foreign key", async () => {
+    await insertUpstream(admin, UPSTREAM_B, WORKSPACE_B);
+    await insertAgent(admin, AGENT_A, WORKSPACE_A);
+
+    await expect(insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_B)).rejects.toThrow(
+      FOREIGN_KEY_VIOLATION,
+    );
+  });
+
+  describe("without app.workspace_id every table returns no rows and every function raises", () => {
+    it("the agent tables return no rows and refuse inserts", async () => {
+      await seedBothWorkspaces();
+
+      const agents = await withUser(
+        app,
+        USER_A,
+        (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM agents`,
+      );
+      const keys = await withUser(
+        app,
+        USER_A,
+        (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM agent_keys`,
+      );
+      const grants = await withUser(
+        app,
+        USER_A,
+        (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM agent_grants`,
+      );
+
+      expect(agents).toEqual([]);
+      expect(keys).toEqual([]);
+      expect(grants).toEqual([]);
+      await expect(
+        withUser(app, USER_A, (tx) =>
+          insertAgent(tx, AGENT_A2, WORKSPACE_A, { name: "other-bot" }),
+        ),
+      ).rejects.toThrow(RLS_REFUSED);
+    });
+
+    const functionCalls: readonly {
+      name: string;
+      run: (db: Queryable) => Promise<unknown>;
+    }[] = [
+      {
+        name: "upstreams_lock_for_grant",
+        run: (db) => db.$queryRaw`SELECT * FROM upstreams_lock_for_grant(${UPSTREAM_A}::uuid)`,
+      },
+      {
+        name: "upstreams_grant_count",
+        run: (db) => db.$queryRaw`SELECT upstreams_grant_count(${UPSTREAM_A}::uuid)`,
+      },
+      {
+        name: "upstreams_granted_agents",
+        run: (db) => db.$queryRaw`SELECT * FROM upstreams_granted_agents(${UPSTREAM_A}::uuid)`,
+      },
+      {
+        name: "agents_grant_upstream_names",
+        run: (db) => db.$queryRaw`SELECT * FROM agents_grant_upstream_names(${AGENT_A}::uuid)`,
+      },
+    ];
+
+    it.each(functionCalls)("$name raises 42501", async ({ run }) => {
+      await seedBothWorkspaces();
+
+      await expect(withUser(app, USER_A, run)).rejects.toThrow(INSUFFICIENT_PRIVILEGE);
+    });
+  });
+
+  describe("CHECKs refuse bad agent rows", () => {
+    it.each([
+      ["the shortest name", { name: "ab" }],
+      ["the longest name", { name: "a".repeat(50) }],
+      ["a 500 character description", { description: "d".repeat(500) }],
+      ["a staging agent", { environment: "staging" }],
+      ["a development agent", { environment: "development" }],
+      ["a paused agent", { status: "paused" }],
+      ["zero budgets", { dailyBudgetMicros: 0, sessionBudgetMicros: 0 }],
+      ["the lowest loop limits", { maxIdenticalCalls: 2, loopWindowSeconds: 10 }],
+      ["the highest loop limits", { maxIdenticalCalls: 20, loopWindowSeconds: 3600 }],
+      ["the lowest call caps", { maxCallsPerMinute: 1, maxCallsPerDay: 1 }],
+      ["the highest call caps", { maxCallsPerMinute: 100000, maxCallsPerDay: 10000000 }],
+    ] as const)("accepts %s", async (_label, overrides) => {
+      await insertAgent(admin, AGENT_A, WORKSPACE_A, overrides);
+    });
+
+    const badAgents: readonly [string, Partial<AgentRow>][] = [
+      ["a name with an underscore", { name: "support_bot" }],
+      ["a name with upper case", { name: "Support-bot" }],
+      ["a name of one character", { name: "a" }],
+      ["a name over 50 characters", { name: "a".repeat(51) }],
+      ["a description over 500 characters", { description: "d".repeat(501) }],
+      ["an unknown environment", { environment: "qa" }],
+      ["an unknown status", { status: "deleted" }],
+      ["a negative daily budget", { dailyBudgetMicros: -1 }],
+      ["a negative session budget", { sessionBudgetMicros: -1 }],
+      ["max_identical_calls 1", { maxIdenticalCalls: 1 }],
+      ["max_identical_calls 21", { maxIdenticalCalls: 21 }],
+      ["loop_window_seconds 9", { loopWindowSeconds: 9 }],
+      ["loop_window_seconds 3601", { loopWindowSeconds: 3601 }],
+      ["max_calls_per_minute 0", { maxCallsPerMinute: 0 }],
+      ["max_calls_per_minute 100001", { maxCallsPerMinute: 100001 }],
+      ["max_calls_per_day 0", { maxCallsPerDay: 0 }],
+      ["max_calls_per_day 10000001", { maxCallsPerDay: 10000001 }],
+    ];
+
+    it.each(badAgents)("refuses %s", async (_label, overrides) => {
+      await expect(insertAgent(admin, AGENT_A, WORKSPACE_A, overrides)).rejects.toThrow(
+        CHECK_VIOLATION,
+      );
+    });
+  });
+
+  describe("CHECKs refuse bad key rows", () => {
+    const afterCreate = (ms: number): Date => new Date(KEY_CREATED_AT.getTime() + ms);
+
+    const goodKeys: readonly [string, Partial<KeyRow>][] = [
+      ["a live key", {}],
+      ["a test key", { mode: "test", keyPrefix: "vf_test_abcd" }],
+      ["an expiry of exactly 365 days", { expiresAt: afterCreate(365 * DAY_MS) }],
+      ["an expiry one second after creation", { expiresAt: afterCreate(1000) }],
+      [
+        "a revoked key",
+        {
+          revokedAt: afterCreate(DAY_MS),
+          revokedBy: USER_A,
+          revokeReason: "unused",
+        },
+      ],
+    ];
+
+    it.each(goodKeys)("accepts %s", async (_label, overrides) => {
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+
+      await insertKey(admin, KEY_A, WORKSPACE_A, AGENT_A, overrides);
+    });
+
+    const badKeys: readonly [string, Partial<KeyRow>][] = [
+      ["a key_hash of 31 bytes", { keyHash: Buffer.alloc(31, 1) }],
+      ["a key_hash of 33 bytes", { keyHash: Buffer.alloc(33, 1) }],
+      ["an unknown mode", { mode: "staging", keyPrefix: "vf_staging_" }],
+      ["a key_prefix of 11 characters", { keyPrefix: "vf_live_abc" }],
+      ["a key_prefix of 13 characters", { keyPrefix: "vf_live_abcde" }],
+      ["a live key with a test prefix", { mode: "live", keyPrefix: "vf_test_abcd" }],
+      ["a test key with a live prefix", { mode: "test", keyPrefix: "vf_live_abcd" }],
+      ["a key_prefix without the vf_ start", { keyPrefix: "xx_live_abcd" }],
+      ["a revoke_reason outside the list", { revokedAt: KEY_CREATED_AT, revokeReason: "lost" }],
+      ["revoked_at without a revoke_reason", { revokedAt: KEY_CREATED_AT }],
+      ["a revoke_reason while revoked_at is null", { revokeReason: "rotated" }],
+      ["an expiry equal to created_at", { expiresAt: KEY_CREATED_AT }],
+      ["an expiry before created_at", { expiresAt: afterCreate(-1000) }],
+      [
+        "an expiry more than 365 days after created_at",
+        { expiresAt: afterCreate(365 * DAY_MS + 2 * 60 * 1000) },
+      ],
+    ];
+
+    it.each(badKeys)("refuses %s", async (_label, overrides) => {
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+
+      await expect(insertKey(admin, KEY_A, WORKSPACE_A, AGENT_A, overrides)).rejects.toThrow(
+        CHECK_VIOLATION,
+      );
+    });
+  });
+
+  describe("CHECKs refuse bad grant rows", () => {
+    const names = (count: number): string[] =>
+      Array.from({ length: count }, (_, i) => `tool-${String(i)}`);
+
+    const goodGrants: readonly [string, Partial<GrantRow>][] = [
+      ["an all grant", {}],
+      ["a listed grant", { toolScope: "listed", allowedToolNames: ["search"] }],
+      ["a listed grant with 200 names", { toolScope: "listed", allowedToolNames: names(200) }],
+      ["a grant with models", { allowedModels: ["gpt-4o"] }],
+      ["max_output_tokens 1", { maxOutputTokens: 1 }],
+      ["max_output_tokens 200000", { maxOutputTokens: 200000 }],
+    ];
+
+    it.each(goodGrants)("accepts %s", async (_label, overrides) => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+
+      await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A, overrides);
+    });
+
+    const badGrants: readonly [string, Partial<GrantRow>][] = [
+      ["an unknown tool_scope", { toolScope: "some" }],
+      ["a listed grant without names", { toolScope: "listed", allowedToolNames: [] }],
+      ["an all grant with names", { toolScope: "all", allowedToolNames: ["search"] }],
+      ["max_output_tokens 0", { maxOutputTokens: 0 }],
+      ["max_output_tokens 200001", { maxOutputTokens: 200001 }],
+      ["more than 200 tool names", { toolScope: "listed", allowedToolNames: names(201) }],
+    ];
+
+    it.each(badGrants)("refuses %s", async (_label, overrides) => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+
+      await expect(
+        insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A, overrides),
+      ).rejects.toThrow(CHECK_VIOLATION);
+    });
+  });
+
+  it("the live agent name is unique per workspace and reusable after archive", async () => {
+    await insertAgent(admin, AGENT_A, WORKSPACE_A);
+
+    await expect(insertAgent(admin, AGENT_A2, WORKSPACE_A)).rejects.toThrow(UNIQUE_VIOLATION);
+
+    await insertAgent(admin, AGENT_B, WORKSPACE_B);
+    await admin.$executeRaw`UPDATE agents SET archived_at = now() WHERE id = ${AGENT_A}::uuid`;
+    await insertAgent(admin, AGENT_A2, WORKSPACE_A);
+  });
+
+  it("the stored key hash is unique across all keys", async () => {
+    await insertAgent(admin, AGENT_A, WORKSPACE_A);
+    await insertAgent(admin, AGENT_B, WORKSPACE_B);
+    await insertKey(admin, KEY_A, WORKSPACE_A, AGENT_A);
+
+    await expect(insertKey(admin, KEY_A2, WORKSPACE_A, AGENT_A)).rejects.toThrow(UNIQUE_VIOLATION);
+    await expect(insertKey(admin, KEY_B, WORKSPACE_B, AGENT_B)).rejects.toThrow(UNIQUE_VIOLATION);
+  });
+
+  it("an agent has one grant per upstream", async () => {
+    await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+    await insertUpstream(admin, UPSTREAM_A2, WORKSPACE_A, {
+      name: "remote-two",
+    });
+    await insertAgent(admin, AGENT_A, WORKSPACE_A);
+    await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+
+    await expect(insertGrant(admin, GRANT_A2, WORKSPACE_A, AGENT_A, UPSTREAM_A)).rejects.toThrow(
+      UNIQUE_VIOLATION,
+    );
+
+    await insertGrant(admin, GRANT_A2, WORKSPACE_A, AGENT_A, UPSTREAM_A2);
+  });
+
+  it("deleting an agent cascades to its grants", async () => {
+    await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+    await insertUpstream(admin, UPSTREAM_B, WORKSPACE_B);
+    await insertAgent(admin, AGENT_A, WORKSPACE_A);
+    await insertAgent(admin, AGENT_B, WORKSPACE_B);
+    await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+    await insertGrant(admin, GRANT_B, WORKSPACE_B, AGENT_B, UPSTREAM_B);
+
+    await admin.$executeRaw`DELETE FROM agents WHERE id = ${AGENT_A}::uuid`;
+
+    const grants = await admin.$queryRaw<{ id: string }[]>`SELECT id FROM agent_grants`;
+    expect(grants.map((row) => row.id)).toEqual([GRANT_B]);
+  });
+
+  describe("cross-module functions", () => {
+    const LLM_UPSTREAM = rowId(103);
+    const ARCHIVED_UPSTREAM = rowId(104);
+
+    interface KindAndName {
+      kind: string;
+      name: string;
+    }
+
+    function lockForGrant(upstreamId: string): Promise<KindAndName[]> {
+      return withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$queryRaw<KindAndName[]>`
+          SELECT kind, name FROM upstreams_lock_for_grant(${upstreamId}::uuid)`,
+      );
+    }
+
+    function grantCount(upstreamId: string): Promise<{ count: number }[]> {
+      return withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$queryRaw<{ count: number }[]>`
+          SELECT upstreams_grant_count(${upstreamId}::uuid) AS count`,
+      );
+    }
+
+    it("upstreams_lock_for_grant returns the kind and name of a live upstream", async () => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      await insertUpstream(admin, LLM_UPSTREAM, WORKSPACE_A, LLM_PROVIDER);
+
+      expect(await lockForGrant(UPSTREAM_A)).toEqual([{ kind: "mcp_remote", name: "remote-one" }]);
+      expect(await lockForGrant(LLM_UPSTREAM)).toEqual([{ kind: "llm_provider", name: "llm-one" }]);
+    });
+
+    it("upstreams_lock_for_grant returns no row for a missing, archived or foreign upstream", async () => {
+      await insertUpstream(admin, ARCHIVED_UPSTREAM, WORKSPACE_A);
+      await admin.$executeRaw`
+        UPDATE upstreams SET archived_at = now() WHERE id = ${ARCHIVED_UPSTREAM}::uuid`;
+      await insertUpstream(admin, UPSTREAM_B, WORKSPACE_B);
+
+      expect(await lockForGrant(rowId(999))).toEqual([]);
+      expect(await lockForGrant(ARCHIVED_UPSTREAM)).toEqual([]);
+      expect(await lockForGrant(UPSTREAM_B)).toEqual([]);
+    });
+
+    it("upstreams_grant_count counts every grant, archived agents included", async () => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+      await insertAgent(admin, AGENT_A2, WORKSPACE_A, { name: "archived-bot" });
+      await admin.$executeRaw`UPDATE agents SET archived_at = now() WHERE id = ${AGENT_A2}::uuid`;
+      await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+      await insertGrant(admin, GRANT_A2, WORKSPACE_A, AGENT_A2, UPSTREAM_A);
+
+      expect(await grantCount(UPSTREAM_A)).toEqual([{ count: 2 }]);
+    });
+
+    it("upstreams_grant_count is 0 for an upstream of another workspace", async () => {
+      await seedBothWorkspaces();
+
+      expect(await grantCount(UPSTREAM_B)).toEqual([{ count: 0 }]);
+    });
+
+    it("upstreams_granted_agents lists non-archived agents ordered by name", async () => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      await insertAgent(admin, AGENT_A, WORKSPACE_A, { name: "zeta-bot" });
+      await insertAgent(admin, AGENT_A2, WORKSPACE_A, { name: "alpha-bot" });
+      await insertAgent(admin, AGENT_B, WORKSPACE_A, { name: "archived-bot" });
+      await admin.$executeRaw`UPDATE agents SET archived_at = now() WHERE id = ${AGENT_B}::uuid`;
+      await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+      await insertGrant(admin, GRANT_A2, WORKSPACE_A, AGENT_A2, UPSTREAM_A);
+      await insertGrant(admin, GRANT_B, WORKSPACE_A, AGENT_B, UPSTREAM_A);
+
+      const rows = await withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$queryRaw<{ agent_id: string; agent_name: string }[]>`
+          SELECT agent_id, agent_name FROM upstreams_granted_agents(${UPSTREAM_A}::uuid)`,
+      );
+
+      expect(rows).toEqual([
+        { agent_id: AGENT_A2, agent_name: "alpha-bot" },
+        { agent_id: AGENT_A, agent_name: "zeta-bot" },
+      ]);
+    });
+
+    it("agents_grant_upstream_names lists the agent's grants ordered by upstream name", async () => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A, {
+        name: "zulu-one",
+      });
+      await insertUpstream(admin, UPSTREAM_A2, WORKSPACE_A, {
+        name: "alpha-one",
+      });
+      await insertUpstream(admin, LLM_UPSTREAM, WORKSPACE_A, {
+        ...LLM_PROVIDER,
+        name: "mid-one",
+      });
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+      await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+      await insertGrant(admin, GRANT_A2, WORKSPACE_A, AGENT_A, UPSTREAM_A2);
+
+      const rows = await withWorkspace(
+        app,
+        contextA,
+        (tx) => tx.$queryRaw<{ upstream_id: string; upstream_name: string }[]>`
+          SELECT upstream_id, upstream_name FROM agents_grant_upstream_names(${AGENT_A}::uuid)`,
+      );
+
+      expect(rows).toEqual([
+        { upstream_id: UPSTREAM_A2, upstream_name: "alpha-one" },
+        { upstream_id: UPSTREAM_A, upstream_name: "zulu-one" },
+      ]);
+    });
+
+    const signatures = [
+      "upstreams_lock_for_grant(uuid)",
+      "upstreams_grant_count(uuid)",
+      "upstreams_granted_agents(uuid)",
+      "agents_grant_upstream_names(uuid)",
+    ];
+
+    it.each(signatures)("the functions are not executable by PUBLIC: %s", async (signature) => {
+      const name = signature.slice(0, signature.indexOf("("));
+
+      const publicGrants = await admin.$queryRaw<{ grantee: number }[]>`
+        SELECT a.grantee::int AS grantee
+        FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+        WHERE p.proname = ${name} AND a.privilege_type = 'EXECUTE' AND a.grantee = 0`;
+      const appCanExecute = await admin.$queryRaw<{ ok: boolean }[]>`
+        SELECT has_function_privilege('s4_app', ${signature}::text, 'EXECUTE') AS ok`;
+
+      expect(publicGrants).toEqual([]);
+      expect(appCanExecute).toEqual([{ ok: true }]);
+    });
+
+    it.each(signatures)(
+      "the function is SECURITY INVOKER with a pinned search_path: %s",
+      async (signature) => {
+        const name = signature.slice(0, signature.indexOf("("));
+
+        const definition = await admin.$queryRaw<{ definer: boolean; config: string[] | null }[]>`
+          SELECT prosecdef AS definer, proconfig AS config FROM pg_proc WHERE proname = ${name}`;
+
+        expect(definition).toHaveLength(1);
+        expect(definition[0]?.definer).toBe(false);
+        expect(
+          (definition[0]?.config ?? []).some((entry) => entry.startsWith("search_path=")),
+        ).toBe(true);
+      },
+    );
+
+    it("upstreams_lock_for_grant holds the upstream row so an archive's FOR UPDATE NOWAIT fails", async () => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      const holder = connect(requireUrl(urls, "s4_app"));
+      const contender = connect(requireUrl(urls, "s4_app"));
+      let markLocked: () => void = () => undefined;
+      const locked = new Promise<void>((resolve) => {
+        markLocked = resolve;
+      });
+      let release: () => void = () => undefined;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const lockRow = (): Promise<{ id: string }[]> =>
+        withWorkspace(
+          contender,
+          contextA,
+          (tx) => tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM upstreams WHERE id = ${UPSTREAM_A}::uuid FOR UPDATE NOWAIT`,
+        );
+
+      const holding = withWorkspace(holder, contextA, async (tx) => {
+        await tx.$queryRaw`SELECT * FROM upstreams_lock_for_grant(${UPSTREAM_A}::uuid)`;
+        markLocked();
+        await released;
+      });
+
+      try {
+        await Promise.race([locked, holding]);
+        await expect(lockRow()).rejects.toThrow(LOCK_NOT_AVAILABLE);
+      } finally {
+        release();
+        await holding;
+      }
+
+      expect((await lockRow()).map((row) => row.id)).toEqual([UPSTREAM_A]);
+    });
   });
 });

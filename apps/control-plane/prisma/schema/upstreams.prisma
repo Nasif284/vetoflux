@@ -35,6 +35,7 @@ model Upstream {
   creator     User?                @relation("UpstreamCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_upstreams__created_by")
   updater     User?                @relation("UpstreamUpdater", fields: [updatedBy], references: [id], onDelete: SetNull, map: "fk_upstreams__updated_by")
   credentials UpstreamCredential[]
+  grants      AgentGrant[]
 
   // The target of the composite foreign keys, so a child row cannot point into another workspace.
   @@unique([workspaceId, id], map: "uq_upstreams__workspace_id__id")

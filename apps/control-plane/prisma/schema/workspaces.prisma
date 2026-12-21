@@ -32,6 +32,7 @@ model Workspace {
   invites     Invite[]
   emails      EmailOutbox[]
   upstreams   Upstream[]
+  agents      Agent[]
 
   @@index([createdBy], map: "ix_workspaces__created_by")
   @@map("workspaces")

@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
+import { AGENT_ENVIRONMENT_VALUES } from "../../../src/modules/agents/domain/enums/agent-environment.enum.ts";
+import { AGENT_KEY_MODE_VALUES } from "../../../src/modules/agents/domain/enums/agent-key-mode.enum.ts";
+import { AGENT_STATUS_VALUES } from "../../../src/modules/agents/domain/enums/agent-status.enum.ts";
+import { KEY_REVOKE_REASON_VALUES } from "../../../src/modules/agents/domain/enums/key-revoke-reason.enum.ts";
+import { TOOL_SCOPE_VALUES } from "../../../src/modules/agents/domain/enums/tool-scope.enum.ts";
 import { EMAIL_FAILURE_CATEGORY_VALUES } from "../../../src/modules/email-delivery/domain/enums/email-failure-category.enum.ts";
 import { ACTION_TOKEN_PURPOSE_VALUES } from "../../../src/modules/identity/domain/enums/action-token-purpose.enum.ts";
 import { EXTERNAL_LOGIN_PROVIDER_VALUES } from "../../../src/modules/identity/domain/enums/external-login-provider.enum.ts";
@@ -34,6 +39,11 @@ const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
   { name: "ck_upstreams__transport", values: UPSTREAM_TRANSPORT_VALUES },
   { name: "ck_upstreams__auth_type", values: AUTH_TYPE_VALUES },
   { name: "ck_upstreams__status", values: UPSTREAM_STATUS_VALUES },
+  { name: "ck_agents__environment", values: AGENT_ENVIRONMENT_VALUES },
+  { name: "ck_agents__status", values: AGENT_STATUS_VALUES },
+  { name: "ck_agent_keys__mode", values: AGENT_KEY_MODE_VALUES },
+  { name: "ck_agent_keys__revoke_reason", values: KEY_REVOKE_REASON_VALUES },
+  { name: "ck_agent_grants__tool_scope", values: TOOL_SCOPE_VALUES },
 ];
 
 interface DefinitionRow {
