@@ -14,7 +14,19 @@
     "depcruise": "depcruise apps packages --config .dependency-cruiser.cjs",
     "buf": "buf",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "stack:up": "docker compose up -d",
+    "stack:down": "docker compose down",
+    "db:migrate": "pnpm --filter @vetoflux/control-plane run db:migrate:local",
+    "dev:api": "pnpm --filter @vetoflux/control-plane run start:local",
+    "dev:worker": "pnpm --filter @vetoflux/control-plane run start:email-worker:local",
+    "dev:dashboard": "pnpm --filter @vetoflux/dashboard run dev",
+    "openapi": "pnpm --filter @vetoflux/control-plane run generate:openapi",
+    "openapi:dashboard": "pnpm --filter @vetoflux/dashboard run generate:api",
+    "check:api": "turbo run typecheck lint test --filter=@vetoflux/control-plane",
+    "check:crypto": "turbo run typecheck lint test --filter=@vetoflux/crypto",
+    "check:dashboard": "turbo run typecheck lint test --filter=@vetoflux/dashboard",
+    "test:int:api": "pnpm --filter @vetoflux/control-plane exec vitest run --project integration"
   },
   "devDependencies": {
     "@bufbuild/buf": "1.75.0",
