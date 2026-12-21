@@ -31,7 +31,7 @@ export class PrismaAgentGrantRepository implements AgentGrantRepository {
       VALUES (${grant.id}::uuid, ${grant.workspaceId.value}::uuid, ${grant.agentId.value}::uuid,
               ${grant.upstreamId.value}::uuid, ${grant.toolScope},
               ${[...grant.allowedToolNames.values]}::text[], ${[...grant.allowedModels]}::text[],
-              ${grant.maxOutputTokens}::integer, ${grant.createdBy.value}::uuid,
+              ${grant.maxOutputTokens}::integer, ${grant.createdBy?.value ?? null}::uuid,
               ${grant.createdAt}::timestamptz, ${grant.updatedAt}::timestamptz)
       ON CONFLICT (workspace_id, agent_id, upstream_id) DO UPDATE
         SET tool_scope = EXCLUDED.tool_scope,

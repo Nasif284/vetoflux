@@ -22,7 +22,8 @@ interface AgentGrantState {
   allowedToolNames: ToolNames;
   allowedModels: readonly string[];
   maxOutputTokens: number | null;
-  createdBy: UserId;
+  // Null once that user's row is deleted (ON DELETE SET NULL); the row must stay usable.
+  createdBy: UserId | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -145,7 +146,7 @@ export class AgentGrant {
     return this.#state.maxOutputTokens;
   }
 
-  get createdBy(): UserId {
+  get createdBy(): UserId | null {
     return this.#state.createdBy;
   }
 

@@ -36,7 +36,7 @@ export class PrismaUpstreamRepository implements UpstreamRepository {
                 ${upstream.name.value}, ${upstream.kind}, ${upstream.provider},
                 ${upstream.baseUrl?.value ?? null}, ${upstream.transport}, ${upstream.authType},
                 ${upstream.authHeaderName?.value ?? null}, ${upstream.status},
-                ${upstream.createdBy.value}::uuid, ${upstream.updatedBy.value}::uuid,
+                ${upstream.createdBy?.value ?? null}::uuid, ${upstream.updatedBy?.value ?? null}::uuid,
                 ${upstream.createdAt}::timestamptz, ${upstream.updatedAt}::timestamptz,
                 ${upstream.version})`;
     } catch (error) {
@@ -104,7 +104,7 @@ export class PrismaUpstreamRepository implements UpstreamRepository {
         status: upstream.status,
         authType: upstream.authType,
         authHeaderName: upstream.authHeaderName?.value ?? null,
-        updatedBy: upstream.updatedBy.value,
+        updatedBy: upstream.updatedBy?.value ?? null,
         updatedAt: upstream.updatedAt,
         archivedAt: upstream.archivedAt,
         version: upstream.version,

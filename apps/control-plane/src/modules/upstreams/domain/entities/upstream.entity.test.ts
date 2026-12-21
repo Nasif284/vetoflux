@@ -227,8 +227,8 @@ describe("Upstream.create", () => {
     expect(upstream.authHeaderName).toBeNull();
     expect(upstream.status).toBe(UpstreamStatuses.ACTIVE);
     expect(upstream.lastSyncedAt).toBeNull();
-    expect(upstream.createdBy.equals(CREATOR)).toBe(true);
-    expect(upstream.updatedBy.equals(CREATOR)).toBe(true);
+    expect(upstream.createdBy?.equals(CREATOR)).toBe(true);
+    expect(upstream.updatedBy?.equals(CREATOR)).toBe(true);
     expect(upstream.createdAt.toISOString()).toBe(T0.toISOString());
     expect(upstream.updatedAt.toISOString()).toBe(T0.toISOString());
     expect(upstream.archivedAt).toBeNull();
@@ -428,9 +428,9 @@ describe("Upstream.changeSettings", () => {
     expect(upstream.transport).toBe(UpstreamTransports.SSE);
     expect(upstream.baseUrl?.value).toBe("https://mcp.example.com/v3");
     expect(upstream.version).toBe(2);
-    expect(upstream.updatedBy.equals(ACTOR)).toBe(true);
+    expect(upstream.updatedBy?.equals(ACTOR)).toBe(true);
     expect(upstream.updatedAt.toISOString()).toBe(T1.toISOString());
-    expect(upstream.createdBy.equals(CREATOR)).toBe(true);
+    expect(upstream.createdBy?.equals(CREATOR)).toBe(true);
   });
 
   it("Upstream.changeSettings counts a new credential as a change", () => {
@@ -459,7 +459,7 @@ describe("Upstream.changeSettings", () => {
     );
     expect(result.changedFields).toEqual([]);
     expect(upstream.version).toBe(1);
-    expect(upstream.updatedBy.equals(CREATOR)).toBe(true);
+    expect(upstream.updatedBy?.equals(CREATOR)).toBe(true);
     expect(upstream.updatedAt.toISOString()).toBe(T0.toISOString());
   });
 
@@ -578,7 +578,7 @@ describe("Upstream.changeAuth", () => {
     expect(upstream.authType).toBe(AuthTypes.CUSTOM_HEADER);
     expect(upstream.authHeaderName?.value).toBe("X-Api-Key");
     expect(upstream.version).toBe(2);
-    expect(upstream.updatedBy.equals(ACTOR)).toBe(true);
+    expect(upstream.updatedBy?.equals(ACTOR)).toBe(true);
     expect(upstream.updatedAt.toISOString()).toBe(T1.toISOString());
   });
 
@@ -624,7 +624,7 @@ describe("Upstream.archive", () => {
     upstream.archive(T1, 0, ACTOR);
     expect(upstream.archivedAt?.toISOString()).toBe(T1.toISOString());
     expect(upstream.updatedAt.toISOString()).toBe(T1.toISOString());
-    expect(upstream.updatedBy.equals(ACTOR)).toBe(true);
+    expect(upstream.updatedBy?.equals(ACTOR)).toBe(true);
     expect(upstream.version).toBe(2);
   });
 });
@@ -653,7 +653,7 @@ describe("Upstream.restore", () => {
     });
     expect(restored.status).toBe(UpstreamStatuses.UNREACHABLE);
     expect(restored.lastSyncedAt?.toISOString()).toBe(T1.toISOString());
-    expect(restored.updatedBy.equals(ACTOR)).toBe(true);
+    expect(restored.updatedBy?.equals(ACTOR)).toBe(true);
     expect(restored.version).toBe(9);
     expect(restored.isArchived()).toBe(true);
   });

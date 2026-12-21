@@ -164,7 +164,7 @@ describe("CreateAgent: success", () => {
     expect(result.updatedAt).toStrictEqual(T0);
     const stored = store.agents.get(result.id);
     expect(stored?.workspaceId.equals(WORKSPACE_ID)).toBe(true);
-    expect(stored?.createdBy.value).toBe(USER_ID.value);
+    expect(stored?.createdBy?.value).toBe(USER_ID.value);
   });
 
   it("defaults the description to empty and the limits to the agent defaults", async () => {

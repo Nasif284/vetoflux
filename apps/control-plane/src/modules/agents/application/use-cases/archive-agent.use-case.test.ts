@@ -208,7 +208,7 @@ describe("ArchiveAgent: success", () => {
     expect(result.archivedAt).toStrictEqual(T1);
     expect(result.version).toBe(2);
     expect(store.agents.get(id)?.archivedAt).toStrictEqual(T1);
-    expect(store.agents.get(id)?.updatedBy.value).toBe(ARCHIVER_ID.value);
+    expect(store.agents.get(id)?.updatedBy?.value).toBe(ARCHIVER_ID.value);
   });
 
   it("archives an agent that has no keys and records only agent.archived", async () => {

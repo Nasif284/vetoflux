@@ -219,7 +219,7 @@ describe("UpdateAgent: success", () => {
     expect(result.updatedAt).toStrictEqual(T1);
     expect(store.agents.get(id)?.status).toBe(AgentStatuses.PAUSED);
     expect(store.agents.get(id)?.version).toBe(2);
-    expect(store.agents.get(id)?.updatedBy.value).toBe(EDITOR_ID.value);
+    expect(store.agents.get(id)?.updatedBy?.value).toBe(EDITOR_ID.value);
   });
 
   it("resumes a paused agent", async () => {

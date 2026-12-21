@@ -539,7 +539,7 @@ describe("AddUpstream: success", () => {
 
     const stored = store.upstreams.get(result.id);
     expect(stored?.createdAt).toStrictEqual(T0);
-    expect(stored?.createdBy.value).toBe(USER_ID.value);
+    expect(stored?.createdBy?.value).toBe(USER_ID.value);
     expect(stored?.version).toBe(1);
   });
 });

@@ -52,7 +52,7 @@ export class PrismaAgentRepository implements AgentRepository {
                 ${limits.dailyBudgetMicros}::bigint, ${limits.sessionBudgetMicros}::bigint,
                 ${limits.maxIdenticalCalls}, ${limits.loopWindowSeconds},
                 ${limits.maxCallsPerMinute}, ${limits.maxCallsPerDay},
-                ${agent.createdBy.value}::uuid, ${agent.updatedBy.value}::uuid,
+                ${agent.createdBy?.value ?? null}::uuid, ${agent.updatedBy?.value ?? null}::uuid,
                 ${agent.createdAt}::timestamptz, ${agent.updatedAt}::timestamptz,
                 ${agent.version})`;
     } catch (error) {
@@ -115,7 +115,7 @@ export class PrismaAgentRepository implements AgentRepository {
         loopWindowSeconds: limits.loopWindowSeconds,
         maxCallsPerMinute: limits.maxCallsPerMinute,
         maxCallsPerDay: limits.maxCallsPerDay,
-        updatedBy: agent.updatedBy.value,
+        updatedBy: agent.updatedBy?.value ?? null,
         updatedAt: agent.updatedAt,
         archivedAt: agent.archivedAt,
         version: agent.version,

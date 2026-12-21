@@ -134,7 +134,7 @@ describe("PrismaAgentGrantRepository", () => {
       expect(found?.allowedToolNames.values).toEqual(["search", "read"]);
       expect(found?.allowedModels).toEqual([]);
       expect(found?.maxOutputTokens).toBeNull();
-      expect(found?.createdBy.value).toBe(USER_A);
+      expect(found?.createdBy?.value).toBe(USER_A);
       expect(found?.createdAt).toEqual(T0);
     });
 
@@ -164,6 +164,31 @@ describe("PrismaAgentGrantRepository", () => {
       );
 
       expect(found).toBeNull();
+    });
+  });
+
+  describe("a grant whose creator's user row was deleted (created_by set to NULL)", () => {
+    beforeEach(async () => {
+      await seedAdminGrant(admin, {
+        id: GRANT_NEW,
+        workspaceId: WORKSPACE_A,
+        agentId: AGENT_1,
+        upstreamId: UPSTREAM_1,
+      });
+      await admin.$executeRaw`UPDATE agent_grants SET created_by = NULL`;
+    });
+
+    it("still reads, lists and removes the grant", async () => {
+      const found = await inWorkspaceA((repository) => repository.findFor(agent1, upstream1));
+      const listed = await inWorkspaceA((repository) =>
+        repository.listByAgentWithUpstreamNames(agent1),
+      );
+      const removed = await inWorkspaceA((repository) => repository.remove(agent1, upstream1));
+
+      expect(found?.createdBy).toBeNull();
+      expect(listed).toHaveLength(1);
+      expect(removed?.createdBy).toBeNull();
+      expect(await storedGrants()).toEqual([]);
     });
   });
 
@@ -205,7 +230,7 @@ describe("PrismaAgentGrantRepository", () => {
 
       expect(stored.id).toBe(GRANT_1);
       expect(stored.createdAt).toEqual(T0);
-      expect(stored.createdBy.value).toBe(USER_A);
+      expect(stored.createdBy?.value).toBe(USER_A);
       expect(stored.toolScope).toBe(ToolScopes.LISTED);
       expect(stored.allowedToolNames.values).toEqual(["search"]);
       expect(stored.updatedAt).toEqual(T1);

@@ -253,7 +253,7 @@ describe("SetAgentGrant: a new grant", () => {
     });
     expect(store.grants).toHaveLength(1);
     expect(store.grants[0]?.grant.id).toBe(ids.issued[ids.issued.length - 1]);
-    expect(store.grants[0]?.grant.createdBy.value).toBe(EDITOR_ID.value);
+    expect(store.grants[0]?.grant.createdBy?.value).toBe(EDITOR_ID.value);
   });
 
   it("accepts a capped LLM provider grant", async () => {

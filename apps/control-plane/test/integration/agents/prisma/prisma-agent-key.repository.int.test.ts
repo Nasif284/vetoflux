@@ -32,7 +32,7 @@ const KEY_1 = rowId(501);
 const KEY_2 = rowId(502);
 const KEY_3 = rowId(503);
 const KEY_B = rowId(590);
-const NOW = new Date("2026-12-22T10:00:00Z");
+const NOW = new Date("2026-12-12T10:00:00Z");
 const FIRST_PAGE = Pagination.create(1, 50);
 
 interface StoredKey {
@@ -97,7 +97,7 @@ describe("PrismaAgentKeyRepository", () => {
       mode: AgentKeyModes.LIVE,
       prefix: AgentKeyPrefix.create("vf_live_abcd"),
       expiresAt: options.expiresAt ?? null,
-      now: options.createdAt ?? new Date("2026-12-22T09:00:00Z"),
+      now: options.createdAt ?? new Date("2026-12-12T09:00:00Z"),
       createdBy: UserId.create(USER_A),
     });
   }
@@ -139,7 +139,7 @@ describe("PrismaAgentKeyRepository", () => {
       expect(found.prefix.value).toBe("vf_live_abcd");
       expect(found.mode).toBe(AgentKeyModes.LIVE);
       expect(found.expiresAt).toEqual(expiresAt);
-      expect(found.createdBy.value).toBe(USER_A);
+      expect(found.createdBy?.value).toBe(USER_A);
       expect(found.revokedAt).toBeNull();
     });
 
@@ -185,14 +185,14 @@ describe("PrismaAgentKeyRepository", () => {
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 1,
-        createdAt: "2026-12-22T08:00:00Z",
+        createdAt: "2026-12-12T08:00:00Z",
       });
       await seedAdminKey(admin, {
         id: KEY_2,
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 2,
-        createdAt: "2026-12-22T09:00:00Z",
+        createdAt: "2026-12-12T09:00:00Z",
       });
 
       const results = await inWorkspaceA(async (repository) => {
@@ -232,22 +232,22 @@ describe("PrismaAgentKeyRepository", () => {
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 1,
-        createdAt: "2026-12-20T09:00:00Z",
+        createdAt: "2026-12-10T09:00:00Z",
       });
       await seedAdminKey(admin, {
         id: KEY_2,
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 2,
-        createdAt: "2026-12-20T09:00:00Z",
-        revokedAt: "2026-12-21T09:00:00Z",
+        createdAt: "2026-12-10T09:00:00Z",
+        revokedAt: "2026-12-11T09:00:00Z",
       });
       await seedAdminKey(admin, {
         id: KEY_3,
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 3,
-        createdAt: "2026-12-20T09:00:00Z",
+        createdAt: "2026-12-10T09:00:00Z",
         expiresAt: NOW.toISOString(),
       });
       await seedAdminKey(admin, {
@@ -255,8 +255,8 @@ describe("PrismaAgentKeyRepository", () => {
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 4,
-        createdAt: "2026-12-20T09:00:00Z",
-        expiresAt: "2026-12-22T10:00:01Z",
+        createdAt: "2026-12-10T09:00:00Z",
+        expiresAt: "2026-12-12T10:00:01Z",
       });
 
       const count = await inWorkspaceA((repository) => repository.countActiveAt(agent1, NOW));
@@ -287,7 +287,7 @@ describe("PrismaAgentKeyRepository", () => {
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 1,
-        revokedAt: "2026-12-21T09:00:00Z",
+        revokedAt: "2026-12-11T09:00:00Z",
       });
       await seedAdminKey(admin, {
         id: KEY_B,
@@ -304,7 +304,7 @@ describe("PrismaAgentKeyRepository", () => {
         repository.findById(WorkspaceId.create(WORKSPACE_B), AgentKeyId.create(KEY_B)),
       );
 
-      expect(revoked.revokedAt).toEqual(new Date("2026-12-21T09:00:00Z"));
+      expect(revoked.revokedAt).toEqual(new Date("2026-12-11T09:00:00Z"));
       expect(revoked.revokeReason).toBe(KeyRevokeReasons.OTHER);
       expect(revoked.revokedBy?.value).toBe(USER_A);
       expect(foreign).toBeNull();
@@ -317,22 +317,22 @@ describe("PrismaAgentKeyRepository", () => {
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 1,
-        createdAt: "2026-12-20T09:00:00Z",
+        createdAt: "2026-12-10T09:00:00Z",
       });
       await seedAdminKey(admin, {
         id: KEY_2,
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 2,
-        createdAt: "2026-12-22T09:00:00Z",
-        revokedAt: "2026-12-22T09:30:00Z",
+        createdAt: "2026-12-12T09:00:00Z",
+        revokedAt: "2026-12-12T09:30:00Z",
       });
       await seedAdminKey(admin, {
         id: KEY_3,
         workspaceId: WORKSPACE_A,
         agentId: AGENT_1,
         hashByte: 3,
-        createdAt: "2026-12-21T09:00:00Z",
+        createdAt: "2026-12-11T09:00:00Z",
       });
 
       const all = await inWorkspaceA((repository) => repository.listByAgent(agent1, FIRST_PAGE));
@@ -362,6 +362,35 @@ describe("PrismaAgentKeyRepository", () => {
     });
   });
 
+  describe("a key whose creator's user row was deleted (created_by set to NULL)", () => {
+    beforeEach(async () => {
+      await seedAdminKey(admin, {
+        id: KEY_1,
+        workspaceId: WORKSPACE_A,
+        agentId: AGENT_1,
+        hashByte: 1,
+      });
+      await admin.$executeRaw`UPDATE agent_keys SET created_by = NULL WHERE id = ${KEY_1}::uuid`;
+    });
+
+    it("still reads the key, with no creator", async () => {
+      const key = await loadKey(KEY_1);
+      const listed = await inWorkspaceA((repository) => repository.listActiveByAgent(agent1, NOW));
+
+      expect(key.createdBy).toBeNull();
+      expect(listed.map((item) => item.id.value)).toEqual([KEY_1]);
+    });
+
+    it("can still be revoked, so a leaked key never outlives its creator's account", async () => {
+      const key = await loadKey(KEY_1);
+      key.revoke(UserId.create(USER_A), KeyRevokeReasons.COMPROMISED, NOW);
+
+      await inWorkspaceA((repository) => repository.markRevoked(key));
+
+      expect((await storedKey(KEY_1)).revokedAt).toEqual(NOW);
+    });
+  });
+
   describe("markRevoked", () => {
     beforeEach(async () => {
       await seedAdminKey(admin, {
@@ -388,7 +417,7 @@ describe("PrismaAgentKeyRepository", () => {
     it("throws keyAlreadyRevoked when the row was revoked first, and keeps the first revocation", async () => {
       const stale = await loadKey(KEY_1);
       await admin.$executeRaw`
-        UPDATE agent_keys SET revoked_at = '2026-12-21T09:00:00Z', revoked_by = ${USER_A}::uuid,
+        UPDATE agent_keys SET revoked_at = '2026-12-11T09:00:00Z', revoked_by = ${USER_A}::uuid,
                               revoke_reason = 'unused'
         WHERE id = ${KEY_1}::uuid`;
       stale.revoke(UserId.create(USER_A), KeyRevokeReasons.COMPROMISED, NOW);
@@ -400,7 +429,7 @@ describe("PrismaAgentKeyRepository", () => {
       expect((error as DomainError).message).toBe("The key is already revoked.");
       const stored = await storedKey(KEY_1);
       expect(stored.revokeReason).toBe("unused");
-      expect(stored.revokedAt).toEqual(new Date("2026-12-21T09:00:00Z"));
+      expect(stored.revokedAt).toEqual(new Date("2026-12-11T09:00:00Z"));
     });
 
     it("two parallel revokes: one succeeds, the other gets keyAlreadyRevoked", async () => {

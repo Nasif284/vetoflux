@@ -90,7 +90,7 @@ describe("AgentKey.issue", () => {
     expect(key.revokedAt).toBeNull();
     expect(key.revokedBy).toBeNull();
     expect(key.revokeReason).toBeNull();
-    expect(key.createdBy.equals(ADA)).toBe(true);
+    expect(key.createdBy?.equals(ADA)).toBe(true);
     expect(key.createdAt).toEqual(T0);
     expect(key.stateAt(T0)).toBe(AgentKeyStates.ACTIVE);
   });

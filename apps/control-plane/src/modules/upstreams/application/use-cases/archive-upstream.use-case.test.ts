@@ -129,15 +129,14 @@ describe("ArchiveUpstream: refusals change nothing", () => {
     expect(store.configChanges).toHaveLength(eventsBefore);
   });
 
-  it("counts the grants of archived agents too", async () => {
+  it("archives an upstream whose only grants belong to archived agents", async () => {
     const { archiveUpstream, input, seed, grant, store } = setup();
     const id = await seed();
     grant(id, "agent-1", true);
 
-    const error = await failureOf(archiveUpstream.execute(input(id)));
+    await archiveUpstream.execute(input(id));
 
-    expect(error.code).toBe(ErrorCodes.IN_USE);
-    expect(store.upstreams.get(id)?.isArchived()).toBe(false);
+    expect(store.upstreams.get(id)?.isArchived()).toBe(true);
   });
 
   it("answers VF_CONFLICT for an upstream that is already archived", async () => {

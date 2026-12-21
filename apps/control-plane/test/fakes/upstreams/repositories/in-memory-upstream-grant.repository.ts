@@ -21,7 +21,9 @@ export class InMemoryUpstreamGrantRepository implements UpstreamGrantRepository 
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    const count = this.#store.grants.filter((grant) => grant.upstreamId === upstreamId.value);
+    const count = this.#store.grants.filter(
+      (grant) => grant.upstreamId === upstreamId.value && !grant.agentArchived,
+    );
     return Promise.resolve(count.length);
   }
 

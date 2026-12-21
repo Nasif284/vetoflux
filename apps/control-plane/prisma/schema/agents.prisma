@@ -67,6 +67,7 @@ model AgentKey {
 
   @@index([revokedBy], map: "ix_agent_keys__revoked_by")
   @@index([createdBy], map: "ix_agent_keys__created_by")
+  @@index([workspaceId, agentId], map: "ix_agent_keys__workspace_id__agent_id")
   @@map("agent_keys")
 }
 

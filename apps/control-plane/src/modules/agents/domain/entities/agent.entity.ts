@@ -18,8 +18,9 @@ interface AgentState {
   environment: AgentEnvironment;
   status: AgentStatus;
   limits: AgentLimits;
-  createdBy: UserId;
-  updatedBy: UserId;
+  // Null once that user's row is deleted (ON DELETE SET NULL); the row must stay usable.
+  createdBy: UserId | null;
+  updatedBy: UserId | null;
   createdAt: Date;
   updatedAt: Date;
   archivedAt: Date | null;
@@ -114,11 +115,11 @@ export class Agent {
     return this.#state.limits;
   }
 
-  get createdBy(): UserId {
+  get createdBy(): UserId | null {
     return this.#state.createdBy;
   }
 
-  get updatedBy(): UserId {
+  get updatedBy(): UserId | null {
     return this.#state.updatedBy;
   }
 

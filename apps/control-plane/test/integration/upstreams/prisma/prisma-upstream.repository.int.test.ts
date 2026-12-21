@@ -117,8 +117,8 @@ describe("PrismaUpstreamRepository", () => {
       expect(found?.authHeaderName).toBeNull();
       expect(found?.status).toBe(UpstreamStatuses.ACTIVE);
       expect(found?.lastSyncedAt).toBeNull();
-      expect(found?.createdBy.value).toBe(USER_A);
-      expect(found?.updatedBy.value).toBe(USER_A);
+      expect(found?.createdBy?.value).toBe(USER_A);
+      expect(found?.updatedBy?.value).toBe(USER_A);
       expect(found?.createdAt).toEqual(upstream.createdAt);
       expect(found?.archivedAt).toBeNull();
       expect(found?.version).toBe(1);
@@ -352,6 +352,34 @@ describe("PrismaUpstreamRepository", () => {
 
       expect(page.items).toEqual([]);
       expect(page.totalItems).toBe(0);
+    });
+  });
+
+  describe("an upstream whose author's user row was deleted (created_by, updated_by NULL)", () => {
+    beforeEach(async () => {
+      await inWorkspaceA((repository) => repository.insert(buildUpstream({ id: UPSTREAM_1 })));
+      await admin.$executeRaw`
+        UPDATE upstreams SET created_by = NULL, updated_by = NULL WHERE id = ${UPSTREAM_1}::uuid`;
+    });
+
+    it("still reads, locks and archives the upstream, recording the new actor", async () => {
+      const found = await inWorkspaceA((repository) =>
+        repository.findById(WorkspaceId.create(WORKSPACE_A), UpstreamId.create(UPSTREAM_1)),
+      );
+      const locked = await inWorkspaceA((repository) =>
+        repository.findForUpdate(WorkspaceId.create(WORKSPACE_A), UpstreamId.create(UPSTREAM_1)),
+      );
+      if (locked === null) {
+        throw new Error("expected the upstream");
+      }
+      locked.archive(new Date("2026-12-22T09:00:00Z"), 0, UserId.create(USER_B));
+      await inWorkspaceA((repository) => repository.update(locked));
+
+      expect(found?.createdBy).toBeNull();
+      expect(found?.updatedBy).toBeNull();
+      const row = await stored(UPSTREAM_1);
+      expect(row.archivedAt).not.toBeNull();
+      expect(row.updatedBy).toBe(USER_B);
     });
   });
 

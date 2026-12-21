@@ -24,9 +24,6 @@ export interface AgentGrantRow {
 export const AgentGrantMapper = {
   toDomain(row: AgentGrantRow): AgentGrant {
     try {
-      if (row.createdBy === null) {
-        throw new Error("Agent grant has no creator.");
-      }
       return AgentGrant.restore({
         id: row.id,
         workspaceId: WorkspaceId.create(row.workspaceId),
@@ -36,7 +33,7 @@ export const AgentGrantMapper = {
         allowedToolNames: ToolNames.create(row.allowedToolNames),
         allowedModels: [...row.allowedModels],
         maxOutputTokens: row.maxOutputTokens,
-        createdBy: UserId.create(row.createdBy),
+        createdBy: row.createdBy === null ? null : UserId.create(row.createdBy),
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       });

@@ -112,7 +112,7 @@ describe("PrismaAgentRepository", () => {
       expect(found.status).toBe(AgentStatuses.ACTIVE);
       expect(found.limits.maxCallsPerMinute).toBe(600);
       expect(found.limits.dailyBudgetMicros).toBeNull();
-      expect(found.createdBy.value).toBe(USER_A);
+      expect(found.createdBy?.value).toBe(USER_A);
       expect(found.createdAt).toEqual(agent.createdAt);
       expect(found.archivedAt).toBeNull();
       expect(found.version).toBe(1);
@@ -204,6 +204,36 @@ describe("PrismaAgentRepository", () => {
       );
 
       expect(found).toBeNull();
+    });
+  });
+
+  describe("an agent whose author's user row was deleted (created_by, updated_by NULL)", () => {
+    beforeEach(async () => {
+      await seedAdminAgent(admin, AGENT_1, WORKSPACE_A, "support-bot");
+      await admin.$executeRaw`
+        UPDATE agents SET created_by = NULL, updated_by = NULL WHERE id = ${AGENT_1}::uuid`;
+    });
+
+    it("still reads and locks the agent, with no author", async () => {
+      const agent = await loadAgent1();
+      const locked = await inWorkspaceA((repository) =>
+        repository.findForUpdate(scopeA, AgentId.create(AGENT_1)),
+      );
+
+      expect(agent.createdBy).toBeNull();
+      expect(agent.updatedBy).toBeNull();
+      expect(locked?.id.value).toBe(AGENT_1);
+    });
+
+    it("can still be archived, which records the new actor", async () => {
+      const agent = await loadAgent1();
+      agent.archive(new Date("2026-12-22T10:00:00Z"), UserId.create(USER_A));
+
+      await inWorkspaceA((repository) => repository.update(agent));
+
+      const stored = await storedAgent(AGENT_1);
+      expect(stored.archivedAt).not.toBeNull();
+      expect(stored.updatedBy).toBe(USER_A);
     });
   });
 

@@ -42,9 +42,6 @@ export interface AgentKeyRow {
 export const AgentKeyMapper = {
   toDomain(row: AgentKeyRow): AgentKey {
     try {
-      if (row.createdBy === null) {
-        throw new Error("Agent key has no creator.");
-      }
       return AgentKey.restore({
         id: AgentKeyId.create(row.id),
         workspaceId: WorkspaceId.create(row.workspaceId),
@@ -59,7 +56,7 @@ export const AgentKeyMapper = {
           row.revokeReason === null
             ? null
             : oneOf(KEY_REVOKE_REASON_VALUES, row.revokeReason, "revoke_reason"),
-        createdBy: UserId.create(row.createdBy),
+        createdBy: row.createdBy === null ? null : UserId.create(row.createdBy),
         createdAt: row.createdAt,
       });
     } catch (error) {

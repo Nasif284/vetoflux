@@ -175,7 +175,7 @@ describe("AgentGrant.set", () => {
     expect(grant.allowedToolNames.values).toEqual(["read", "write"]);
     expect(grant.allowedModels).toEqual([]);
     expect(grant.maxOutputTokens).toBeNull();
-    expect(grant.createdBy.equals(ADA)).toBe(true);
+    expect(grant.createdBy?.equals(ADA)).toBe(true);
     expect(grant.createdAt).toEqual(T0);
     expect(grant.updatedAt).toEqual(T0);
   });

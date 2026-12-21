@@ -6,7 +6,7 @@ export interface GrantedAgent {
 }
 
 export interface UpstreamGrantRepository {
-  /** Every grant to the upstream, archived agents included. */
+  /** Grants to the upstream held by non-archived agents (those are the ones that pin it). */
   countFor(upstreamId: UpstreamId): Promise<number>;
 
   /** Non-archived agents with a grant to the upstream. */

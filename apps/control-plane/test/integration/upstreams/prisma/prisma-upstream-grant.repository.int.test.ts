@@ -80,7 +80,7 @@ describe("PrismaUpstreamGrantRepository", () => {
   }
 
   describe("countFor", () => {
-    it("counts every grant to the upstream, archived agents included", async () => {
+    it("counts the grants to the upstream, leaving out archived agents", async () => {
       await seedAgent(AGENT_ZULU, WORKSPACE_A, "zulu");
       await seedAgent(AGENT_ARCHIVED, WORKSPACE_A, "gone", true);
       await seedGrant(rowId(401), WORKSPACE_A, AGENT_ZULU, UPSTREAM_1);
@@ -90,7 +90,7 @@ describe("PrismaUpstreamGrantRepository", () => {
         repository.countFor(UpstreamId.create(UPSTREAM_1)),
       );
 
-      expect(count).toBe(2);
+      expect(count).toBe(1);
     });
 
     it("counts only the grants to that upstream", async () => {

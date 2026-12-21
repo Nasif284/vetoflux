@@ -206,8 +206,8 @@ const VALID_KEY: KeyRow = {
 
 interface GrantRow {
   toolScope: string;
-  allowedToolNames: string[];
-  allowedModels: string[];
+  allowedToolNames: string[] | null;
+  allowedModels: string[] | null;
   maxOutputTokens: number | null;
 }
 
@@ -1203,6 +1203,10 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
         "an expiry more than 365 days after created_at",
         { expiresAt: afterCreate(365 * DAY_MS + 2 * 60 * 1000) },
       ],
+      [
+        "a created_at in the future, which would move the expiry cap",
+        { createdAt: new Date(Date.now() + 10 * DAY_MS), expiresAt: null },
+      ],
     ];
 
     it.each(badKeys)("refuses %s", async (_label, overrides) => {
@@ -1241,6 +1245,9 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
       ["max_output_tokens 0", { maxOutputTokens: 0 }],
       ["max_output_tokens 200001", { maxOutputTokens: 200001 }],
       ["more than 200 tool names", { toolScope: "listed", allowedToolNames: names(201) }],
+      ["a listed grant with NULL tool names", { toolScope: "listed", allowedToolNames: null }],
+      ["an all grant with NULL tool names", { allowedToolNames: null }],
+      ["NULL allowed_models", { allowedModels: null }],
     ];
 
     it.each(badGrants)("refuses %s", async (_label, overrides) => {
@@ -1347,7 +1354,7 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
       expect(await lockForGrant(UPSTREAM_B)).toEqual([]);
     });
 
-    it("upstreams_grant_count counts every grant, archived agents included", async () => {
+    it("upstreams_grant_count counts only the grants of non-archived agents", async () => {
       await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
       await insertAgent(admin, AGENT_A, WORKSPACE_A);
       await insertAgent(admin, AGENT_A2, WORKSPACE_A, { name: "archived-bot" });
@@ -1355,7 +1362,26 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
       await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
       await insertGrant(admin, GRANT_A2, WORKSPACE_A, AGENT_A2, UPSTREAM_A);
 
-      expect(await grantCount(UPSTREAM_A)).toEqual([{ count: 2 }]);
+      expect(await grantCount(UPSTREAM_A)).toEqual([{ count: 1 }]);
+    });
+
+    it("upstreams_grant_count is 0 when every granted agent is archived", async () => {
+      await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A);
+      await insertAgent(admin, AGENT_A, WORKSPACE_A);
+      await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A);
+      await admin.$executeRaw`UPDATE agents SET archived_at = now() WHERE id = ${AGENT_A}::uuid`;
+
+      expect(await grantCount(UPSTREAM_A)).toEqual([{ count: 0 }]);
+    });
+
+    it("an index serves listing all of an agent's keys, revoked ones included", async () => {
+      const rows = await admin.$queryRaw<{ indexdef: string }[]>`
+        SELECT indexdef FROM pg_indexes
+        WHERE tablename = 'agent_keys' AND indexname = 'ix_agent_keys__workspace_id__agent_id'`;
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.indexdef).toContain("(workspace_id, agent_id)");
+      expect(rows[0]?.indexdef).not.toContain("WHERE");
     });
 
     it("upstreams_grant_count is 0 for an upstream of another workspace", async () => {

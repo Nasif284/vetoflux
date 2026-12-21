@@ -13,9 +13,6 @@ import { oneOf, safeNumber } from "./stored-value.ts";
 export const AgentMapper = {
   toDomain(row: AgentRow): Agent {
     try {
-      if (row.createdBy === null || row.updatedBy === null) {
-        throw new Error("Agent has no creator or updater.");
-      }
       return Agent.restore({
         id: AgentId.create(row.id),
         workspaceId: WorkspaceId.create(row.workspaceId),
@@ -31,8 +28,8 @@ export const AgentMapper = {
           maxCallsPerMinute: row.maxCallsPerMinute,
           maxCallsPerDay: row.maxCallsPerDay,
         }),
-        createdBy: UserId.create(row.createdBy),
-        updatedBy: UserId.create(row.updatedBy),
+        createdBy: row.createdBy === null ? null : UserId.create(row.createdBy),
+        updatedBy: row.updatedBy === null ? null : UserId.create(row.updatedBy),
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
         archivedAt: row.archivedAt,

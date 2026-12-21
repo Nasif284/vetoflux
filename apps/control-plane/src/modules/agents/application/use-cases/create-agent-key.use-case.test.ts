@@ -297,7 +297,7 @@ describe("CreateAgentKey: success", () => {
         prefix: entry.key.prefix.value,
         mode: entry.key.mode,
         agentId: entry.key.agentId.value,
-        createdBy: entry.key.createdBy.value,
+        createdBy: entry.key.createdBy?.value,
       })),
     );
     // Only the first 4 random characters may appear (inside the prefix).

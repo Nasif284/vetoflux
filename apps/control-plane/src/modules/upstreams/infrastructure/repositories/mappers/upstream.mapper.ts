@@ -31,9 +31,6 @@ function oneOfOrNull<T extends string>(
 export const UpstreamMapper = {
   toDomain(row: UpstreamRow): Upstream {
     try {
-      if (row.createdBy === null || row.updatedBy === null) {
-        throw new Error("Upstream has no creator or updater.");
-      }
       return Upstream.restore({
         id: UpstreamId.create(row.id),
         workspaceId: WorkspaceId.create(row.workspaceId),
@@ -47,8 +44,8 @@ export const UpstreamMapper = {
           row.authHeaderName === null ? null : AuthHeaderName.create(row.authHeaderName),
         status: oneOf(UPSTREAM_STATUS_VALUES, row.status, "status"),
         lastSyncedAt: row.lastSyncedAt,
-        createdBy: UserId.create(row.createdBy),
-        updatedBy: UserId.create(row.updatedBy),
+        createdBy: row.createdBy === null ? null : UserId.create(row.createdBy),
+        updatedBy: row.updatedBy === null ? null : UserId.create(row.updatedBy),
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
         archivedAt: row.archivedAt,

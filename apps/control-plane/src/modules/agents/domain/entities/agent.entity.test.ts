@@ -96,7 +96,7 @@ describe("Agent.changeSettings", () => {
     expect(error.code).toBe(ErrorCodes.VERSION_CONFLICT);
     expect(agent.status).toBe(AgentStatuses.ACTIVE);
     expect(agent.version).toBe(1);
-    expect(agent.updatedBy.equals(ADA)).toBe(true);
+    expect(agent.updatedBy?.equals(ADA)).toBe(true);
     expect(agent.updatedAt).toEqual(T0);
   });
 
@@ -122,7 +122,7 @@ describe("Agent.changeSettings", () => {
     expect(agent.description.value).toBe("answers tickets");
     expect(agent.limits.maxIdenticalCalls).toBe(3);
     expect(agent.version).toBe(1);
-    expect(agent.updatedBy.equals(ADA)).toBe(true);
+    expect(agent.updatedBy?.equals(ADA)).toBe(true);
     expect(agent.updatedAt).toEqual(T0);
   });
 
@@ -149,7 +149,7 @@ describe("Agent.changeSettings", () => {
     expect(agent.limits.maxCallsPerDay).toBe(500);
     expect(agent.limits.maxIdenticalCalls).toBe(3);
     expect(agent.version).toBe(2);
-    expect(agent.updatedBy.equals(BOB)).toBe(true);
+    expect(agent.updatedBy?.equals(BOB)).toBe(true);
     expect(agent.updatedAt).toEqual(T1);
   });
 
@@ -184,7 +184,7 @@ describe("Agent.changeSettings", () => {
     );
     expect(result.changedFields).toEqual([]);
     expect(agent.version).toBe(1);
-    expect(agent.updatedBy.equals(ADA)).toBe(true);
+    expect(agent.updatedBy?.equals(ADA)).toBe(true);
     expect(agent.updatedAt).toEqual(T0);
   });
 
@@ -225,8 +225,8 @@ describe("Agent.create", () => {
     expect(agent.name.value).toBe("support-bot");
     expect(agent.description.value).toBe("answers tickets");
     expect(agent.environment).toBe(AgentEnvironments.STAGING);
-    expect(agent.createdBy.equals(ADA)).toBe(true);
-    expect(agent.updatedBy.equals(ADA)).toBe(true);
+    expect(agent.createdBy?.equals(ADA)).toBe(true);
+    expect(agent.updatedBy?.equals(ADA)).toBe(true);
     expect(agent.createdAt).toEqual(T0);
     expect(agent.updatedAt).toEqual(T0);
     expect(agent.archivedAt).toBeNull();

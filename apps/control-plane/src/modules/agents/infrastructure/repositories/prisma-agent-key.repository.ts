@@ -36,7 +36,7 @@ export class PrismaAgentKeyRepository implements AgentKeyRepository {
                               created_by, created_at)
       VALUES (${key.id.value}::uuid, ${key.workspaceId.value}::uuid, ${key.agentId.value}::uuid,
               ${key.mode}, ${key.prefix.value}, ${hash.bytes()}::bytea,
-              ${key.expiresAt}::timestamptz, ${key.createdBy.value}::uuid,
+              ${key.expiresAt}::timestamptz, ${key.createdBy?.value ?? null}::uuid,
               ${key.createdAt}::timestamptz)`;
   }
 

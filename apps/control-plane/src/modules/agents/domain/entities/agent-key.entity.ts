@@ -21,7 +21,8 @@ interface AgentKeyRecord {
   revokedAt: Date | null;
   revokedBy: UserId | null;
   revokeReason: KeyRevokeReason | null;
-  createdBy: UserId;
+  // Null once that user's row is deleted (ON DELETE SET NULL); the row must stay usable.
+  createdBy: UserId | null;
   createdAt: Date;
 }
 
@@ -134,7 +135,7 @@ export class AgentKey {
     return this.#state.revokeReason;
   }
 
-  get createdBy(): UserId {
+  get createdBy(): UserId | null {
     return this.#state.createdBy;
   }
 
