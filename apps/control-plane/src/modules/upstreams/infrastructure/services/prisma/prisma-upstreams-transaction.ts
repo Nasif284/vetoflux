@@ -1,0 +1,42 @@
+import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
+import { withWorkspace } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
+import type {
+  UpstreamRepositories,
+  UpstreamsTransaction,
+} from "../../../application/ports/services/upstreams-transaction.port.ts";
+import { PrismaConfigChangeOutboxRepository } from "../../repositories/prisma-config-change-outbox.repository.ts";
+import { PrismaUpstreamCredentialRepository } from "../../repositories/prisma-upstream-credential.repository.ts";
+import { PrismaUpstreamGrantRepository } from "../../repositories/prisma-upstream-grant.repository.ts";
+import { PrismaUpstreamRepository } from "../../repositories/prisma-upstream.repository.ts";
+
+export interface UpstreamsTransactionSettings {
+  newId: () => string;
+}
+
+export class PrismaUpstreamsTransaction implements UpstreamsTransaction {
+  readonly #prisma: PrismaClient;
+  readonly #settings: UpstreamsTransactionSettings;
+
+  constructor(prisma: PrismaClient, settings: UpstreamsTransactionSettings) {
+    this.#prisma = prisma;
+    this.#settings = settings;
+  }
+
+  asWorkspace<T>(
+    scope: { workspaceId: WorkspaceId; userId: UserId },
+    work: (repositories: UpstreamRepositories) => Promise<T>,
+  ): Promise<T> {
+    const context = { workspaceId: scope.workspaceId.value, userId: scope.userId.value };
+    const newId = this.#settings.newId;
+    return withWorkspace(this.#prisma, context, (tx) =>
+      work({
+        upstreams: new PrismaUpstreamRepository(tx),
+        credentials: new PrismaUpstreamCredentialRepository(tx, { newId }),
+        grants: new PrismaUpstreamGrantRepository(tx),
+        configChanges: new PrismaConfigChangeOutboxRepository(tx, { newId }),
+      }),
+    );
+  }
+}
