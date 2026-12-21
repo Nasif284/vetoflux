@@ -31,6 +31,7 @@ model Workspace {
   memberships Membership[]
   invites     Invite[]
   emails      EmailOutbox[]
+  upstreams   Upstream[]
 
   @@index([createdBy], map: "ix_workspaces__created_by")
   @@map("workspaces")
