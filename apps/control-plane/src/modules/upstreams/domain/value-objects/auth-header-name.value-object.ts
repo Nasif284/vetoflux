@@ -16,7 +16,18 @@ const FORBIDDEN_NAMES: ReadonlySet<string> = new Set([
   "trailer",
   "cookie",
   "proxy-authorization",
+  "proxy-connection",
+  "keep-alive",
+  "expect",
+  "content-type",
+  "content-encoding",
   "mcp-session-id",
+  "mcp-protocol-version",
+  "forwarded",
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+  "x-real-ip",
 ]);
 const FORBIDDEN_PREFIXES = ["x-vetoflux-", "x-vf-"] as const;
 

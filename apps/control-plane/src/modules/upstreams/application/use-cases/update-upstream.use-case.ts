@@ -95,10 +95,7 @@ export class UpdateUpstreamUseCase implements UpdateUpstream {
         repositories.configChanges.record({
           workspaceId,
           eventType,
-          entityType:
-            eventType === ConfigChangeEventTypes.CREDENTIAL_ROTATED
-              ? ConfigChangeEntityTypes.UPSTREAM_CREDENTIAL
-              : ConfigChangeEntityTypes.UPSTREAM,
+          entityType: ConfigChangeEntityTypes.UPSTREAM,
           entityId: upstream.id.value,
           entityNameAtEvent: upstream.name.value,
           actorUserId: userId,
@@ -109,7 +106,11 @@ export class UpdateUpstreamUseCase implements UpdateUpstream {
         });
       await record(ConfigChangeEventTypes.UPSTREAM_UPDATED, changedFields, "Upstream updated.");
       if (rekey !== null) {
-        await record(ConfigChangeEventTypes.CREDENTIAL_ROTATED, [], "Upstream credential rotated.");
+        await record(
+          ConfigChangeEventTypes.CREDENTIAL_ROTATED,
+          ["credential"],
+          "Upstream credential rotated.",
+        );
       }
       const credential = await repositories.credentials.currentFor(upstreamId);
       return toUpstreamSummary(upstream, credential);

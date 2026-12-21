@@ -2,6 +2,7 @@ import { open, seal } from "./aead.ts";
 import type { KeyEncryptionKey } from "./key-encryption-key.ts";
 
 const NONCE_BYTES = 12;
+const KEY_BYTES = 32;
 // Security: a purpose label, so a wrapped DEK can never be opened as data, nor data as a DEK.
 const DEK_LABEL = "vetoflux/dek/v1|";
 
@@ -13,6 +14,10 @@ export class LocalKeyEncryptionKey implements KeyEncryptionKey {
   readonly #key: Uint8Array;
 
   constructor(id: string, keyBytes: Uint8Array) {
+    // A bad key fails at startup, not as a 500 on the first credential saved.
+    if (keyBytes.length !== KEY_BYTES || id === "") {
+      throw new Error(`A local KEK needs a non-empty id and ${String(KEY_BYTES)} key bytes`);
+    }
     this.id = id;
     // Security: a private copy, so the caller cannot change or read the key through its array.
     this.#key = new Uint8Array(keyBytes);

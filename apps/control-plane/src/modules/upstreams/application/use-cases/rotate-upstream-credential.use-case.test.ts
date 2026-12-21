@@ -369,7 +369,7 @@ describe("RotateUpstreamCredential: success", () => {
     expect(store.upstreams.get(id)?.authHeaderName?.value).toBe(HEADER_NAME);
   });
 
-  it("records credential.rotated for the upstream with no changed fields", async () => {
+  it("records credential.rotated for the upstream, naming the credential as changed", async () => {
     const { rotate, input, seedRemote, store } = setup();
     const id = await seedRemote();
     const eventsBefore = store.configChanges.length;
@@ -379,11 +379,27 @@ describe("RotateUpstreamCredential: success", () => {
     expect(store.configChanges).toHaveLength(eventsBefore + 1);
     const change = store.configChanges[eventsBefore];
     expect(change?.eventType).toBe(ConfigChangeEventTypes.CREDENTIAL_ROTATED);
-    expect(change?.entityType).toBe(ConfigChangeEntityTypes.UPSTREAM_CREDENTIAL);
+    expect(change?.entityType).toBe(ConfigChangeEntityTypes.UPSTREAM);
     expect(change?.entityId).toBe(id);
     expect(change?.actorUserId?.value).toBe(USER_ID.value);
     expect(change?.actorIp).toBe(IP);
-    expect(change?.changedFields).toStrictEqual([]);
+    expect(change?.changedFields).toStrictEqual(["credential"]);
+  });
+
+  it("lists a changed auth type and header name in credential.rotated, so a downgrade shows", async () => {
+    const { rotate, input, seedRemote, store } = setup();
+    const id = await seedRemote();
+    const eventsBefore = store.configChanges.length;
+
+    await rotate.execute(
+      input(id, { authType: AuthTypes.CUSTOM_HEADER, authHeaderName: HEADER_NAME }),
+    );
+
+    expect(store.configChanges[eventsBefore]?.changedFields).toStrictEqual([
+      "credential",
+      "authType",
+      "authHeaderName",
+    ]);
   });
 
   it("never puts the secret, the hint, the URL or sealed bytes in the events or the result", async () => {

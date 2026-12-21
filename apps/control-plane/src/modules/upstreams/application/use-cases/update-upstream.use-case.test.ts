@@ -474,8 +474,9 @@ describe("UpdateUpstream: a patch with a credential", () => {
     expect(changes).toHaveLength(2);
     expect(updated?.entityType).toBe(ConfigChangeEntityTypes.UPSTREAM);
     expect(updated?.changedFields).toContain("credential");
-    expect(rotated?.entityType).toBe(ConfigChangeEntityTypes.UPSTREAM_CREDENTIAL);
+    expect(rotated?.entityType).toBe(ConfigChangeEntityTypes.UPSTREAM);
     expect(rotated?.entityId).toBe(id);
+    expect(rotated?.changedFields).toStrictEqual(["credential"]);
   });
 
   it("accepts a new origin together with a credential", async () => {

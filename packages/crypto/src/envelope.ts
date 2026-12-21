@@ -21,7 +21,8 @@ export async function sealEnvelope(
   plaintext: Uint8Array,
   associatedData: string,
 ): Promise<Envelope> {
-  const dek = new Uint8Array(randomBytes(DEK_BYTES));
+  // Security: zero the bytes randomBytes returned, not a copy of them (best effort, spec §6).
+  const dek = randomBytes(DEK_BYTES);
   try {
     const sealed = seal(dek, plaintext, encoder.encode(DATA_LABEL + associatedData));
     const wrappedDek = await kek.wrap(dek, associatedData);

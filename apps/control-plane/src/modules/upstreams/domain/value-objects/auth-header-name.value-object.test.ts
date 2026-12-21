@@ -44,6 +44,17 @@ describe("AuthHeaderName", () => {
     "Mcp-Session-Id",
     "X-VF-Key",
     "x-vf-anything",
+    "Keep-Alive",
+    "Proxy-Connection",
+    "Expect",
+    "Content-Type",
+    "Content-Encoding",
+    "Mcp-Protocol-Version",
+    "Forwarded",
+    "X-Forwarded-For",
+    "X-Forwarded-Host",
+    "X-Forwarded-Proto",
+    "X-Real-IP",
   ])("AuthHeaderName refuses the forbidden header %s", (raw) => {
     expectRefused(raw, ErrorRules.FORBIDDEN_HEADER);
   });

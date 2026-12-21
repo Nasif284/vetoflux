@@ -68,6 +68,11 @@ export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential
       if (latest?.version !== latestBefore?.version) {
         throw UpstreamsErrors.versionConflict();
       }
+      const changedFields = ["credential"];
+      if (change.authType !== upstream.authType) changedFields.push("authType");
+      if (change.authHeaderName?.value !== upstream.authHeaderName?.value) {
+        changedFields.push("authHeaderName");
+      }
       upstream.changeAuth(change, userId, now);
       await repositories.credentials.retireCurrent(upstreamId);
       if (sealed !== null) {
@@ -77,12 +82,13 @@ export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.CREDENTIAL_ROTATED,
-        entityType: ConfigChangeEntityTypes.UPSTREAM_CREDENTIAL,
+        // The credential row's id is the repository's; the event names the upstream it belongs to.
+        entityType: ConfigChangeEntityTypes.UPSTREAM,
         entityId: upstream.id.value,
         entityNameAtEvent: upstream.name.value,
         actorUserId: userId,
         actorIp: input.ip,
-        changedFields: [],
+        changedFields,
         summary: "Upstream credential rotated.",
         occurredAt: now,
       });

@@ -55,7 +55,7 @@ async function failureOf(work: Promise<unknown>): Promise<DomainError> {
 }
 
 describe("CreateAgent: refusals write nothing", () => {
-  it("CreateAgent maps a taken name to VF_CONFLICT", async () => {
+  it("CreateAgent passes the repository's name-taken error through as VF_CONFLICT", async () => {
     const { createAgent, input, store } = setup();
     await createAgent.execute(input());
     const eventsBefore = store.configChanges.length;

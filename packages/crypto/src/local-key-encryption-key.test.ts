@@ -14,6 +14,14 @@ const dataKey = new Uint8Array(32).map((_, index) => index + 1);
 const context = "workspace-1|credential-9";
 
 describe("LocalKeyEncryptionKey", () => {
+  it.each([
+    ["a 31-byte key", "local-1", new Uint8Array(31).fill(5)],
+    ["a 33-byte key", "local-1", new Uint8Array(33).fill(5)],
+    ["an empty id", "", makeKey(5)],
+  ])("LocalKeyEncryptionKey refuses %s when built, not on the first wrap", (_label, id, key) => {
+    expect(() => new LocalKeyEncryptionKey(id, key)).toThrow();
+  });
+
   it("LocalKeyEncryptionKey wraps a 32-byte DEK into 60 bytes and unwraps it with the same context", async () => {
     const kek = new LocalKeyEncryptionKey("local-1", makeKey(5));
     expect(kek.id).toBe("local-1");
