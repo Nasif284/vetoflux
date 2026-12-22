@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PasswordController_forgot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PasswordController_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -177,7 +209,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["ProfileController_update"];
         trace?: never;
     };
     "/api/v1/me/invites": {
@@ -244,6 +276,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{ws}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AgentsController_list"];
+        put?: never;
+        post: operations["AgentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/agents/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AgentsController_get"];
+        put?: never;
+        post?: never;
+        delete: operations["AgentsController_archive"];
+        options?: never;
+        head?: never;
+        patch: operations["AgentsController_update"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/agents/{agentId}/grants/{upstreamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AgentGrantsController_set"];
+        post?: never;
+        delete: operations["AgentGrantsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/agents/{agentId}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AgentKeysController_list"];
+        put?: never;
+        post: operations["AgentKeysController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{ws}/invites": {
         parameters: {
             query?: never;
@@ -271,6 +367,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["InvitesController_cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/keys/{keyId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AgentKeysController_revoke"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -306,6 +418,54 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["MembersController_changeRole"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/upstreams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["UpstreamsController_list"];
+        put?: never;
+        post: operations["UpstreamsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/upstreams/{upstreamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["UpstreamsController_get"];
+        put?: never;
+        post?: never;
+        delete: operations["UpstreamsController_archive"];
+        options?: never;
+        head?: never;
+        patch: operations["UpstreamsController_update"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/upstreams/{upstreamId}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UpstreamCredentialsController_rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/healthz": {
@@ -359,6 +519,142 @@ export interface components {
             /** @description The HTTP status, repeated in the body. */
             statusCode: number;
         };
+        AddUpstreamRequest: {
+            /** @description Required for custom_header. */
+            authHeaderName?: string;
+            /** @enum {string} */
+            authType: "none" | "bearer" | "custom_header" | "basic";
+            /**
+             * Format: uri
+             * @description Public https URL without credentials, query or fragment; not for mcp_local.
+             */
+            baseUrl?: string;
+            /** @description Required unless authType is none. */
+            credential?: components["schemas"]["CredentialRequest"];
+            /** @enum {string} */
+            kind: "mcp_remote" | "mcp_local" | "llm_provider";
+            /** @description Cannot be changed later. */
+            name: string;
+            /**
+             * @description Only for llm_provider.
+             * @enum {string}
+             */
+            provider?: "openai" | "anthropic" | "gemini";
+            /** @enum {string} */
+            transport?: "streamable_http" | "sse" | "stdio";
+        };
+        AgentDetailResponse: {
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Null: no cap. */
+            dailyBudgetMicros: number | null;
+            /** @description Empty when none was given. */
+            description: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development";
+            /** @description Ordered by upstream name. */
+            grants: components["schemas"]["GrantResponse"][];
+            id: string;
+            loopWindowSeconds: number;
+            /** @description Null: no cap. */
+            maxCallsPerDay: number | null;
+            maxCallsPerMinute: number;
+            maxIdenticalCalls: number;
+            name: string;
+            /** @description Null: no cap. */
+            sessionBudgetMicros: number | null;
+            /**
+             * @description An archived agent keeps its last status and has `archivedAt` set.
+             * @enum {string}
+             */
+            status: "active" | "paused";
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        AgentDetailResponseEnvelope: {
+            data: components["schemas"]["AgentDetailResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        AgentKeyResponse: {
+            agentId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            id: string;
+            /** @description First 12 characters. */
+            keyPrefix: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** @enum {string} */
+            mode: "live" | "test";
+            /** @enum {string|null} */
+            revokeReason: "rotated" | "compromised" | "unused" | "other" | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @enum {string} */
+            state: "active" | "expired" | "revoked";
+        };
+        AgentKeyResponseEnvelope: {
+            data: components["schemas"]["AgentKeyResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        AgentKeyResponsePage: {
+            data: components["schemas"]["AgentKeyResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        AgentResponse: {
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Null: no cap. */
+            dailyBudgetMicros: number | null;
+            /** @description Empty when none was given. */
+            description: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development";
+            id: string;
+            loopWindowSeconds: number;
+            /** @description Null: no cap. */
+            maxCallsPerDay: number | null;
+            maxCallsPerMinute: number;
+            maxIdenticalCalls: number;
+            name: string;
+            /** @description Null: no cap. */
+            sessionBudgetMicros: number | null;
+            /**
+             * @description An archived agent keeps its last status and has `archivedAt` set.
+             * @enum {string}
+             */
+            status: "active" | "paused";
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        AgentResponseEnvelope: {
+            data: components["schemas"]["AgentResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        AgentResponsePage: {
+            data: components["schemas"]["AgentResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
         ChangeMemberRoleRequest: {
             /** @enum {string} */
             role: "owner" | "admin" | "approver" | "viewer";
@@ -371,6 +667,34 @@ export interface components {
             password: string;
             /** @description From the `#token=` fragment of the emailed link. */
             token: string;
+        };
+        CreateAgentKeyRequest: {
+            /**
+             * Format: date-time
+             * @description In the future and at most 365 days ahead; without it the key never expires.
+             */
+            expiresAt?: string;
+            /**
+             * @default live
+             * @enum {string}
+             */
+            mode: "live" | "test";
+        };
+        CreateAgentRequest: {
+            /** @description Micros per day; null means no cap. */
+            dailyBudgetMicros?: number | null;
+            description?: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "development";
+            loopWindowSeconds?: number;
+            /** @description Null means no cap. */
+            maxCallsPerDay?: number | null;
+            maxCallsPerMinute?: number;
+            maxIdenticalCalls?: number;
+            /** @description Cannot be changed later. */
+            name: string;
+            /** @description Micros per session; null means no cap. */
+            sessionBudgetMicros?: number | null;
         };
         CreateInviteRequest: {
             /** Format: email */
@@ -385,9 +709,45 @@ export interface components {
             /** @description IANA zone name; default `UTC`. */
             timeZone?: string;
         };
+        CreatedAgentKeyResponse: {
+            agentId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            id: string;
+            /** @description First 12 characters. */
+            keyPrefix: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** @enum {string} */
+            mode: "live" | "test";
+            /** @enum {string|null} */
+            revokeReason: "rotated" | "compromised" | "unused" | "other" | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description The full key. Shown only in this response. */
+            secret: string;
+            /** @enum {string} */
+            state: "active" | "expired" | "revoked";
+        };
+        CreatedAgentKeyResponseEnvelope: {
+            data: components["schemas"]["CreatedAgentKeyResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        CredentialRequest: {
+            /** @description For basic. Printable ASCII; never returned. */
+            password?: string;
+            /** @description For bearer and custom_header. Printable ASCII; never returned. */
+            secret?: string;
+            /** @description For basic. Printable ASCII without ':'. */
+            username?: string;
+        };
         ErrorBody: {
             /** @enum {string} */
-            code: "VF_VALIDATION_FAILED" | "VF_OAUTH_STATE_INVALID" | "VF_OAUTH_EMAIL_UNVERIFIED" | "VF_TOKEN_INVALID" | "VF_UNAUTHENTICATED" | "VF_KEY_INVALID" | "VF_TOKEN_EXPIRED" | "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" | "VF_REFRESH_REUSED" | "VF_FORBIDDEN" | "VF_UPSTREAM_NOT_GRANTED" | "VF_NOT_FOUND" | "VF_VERSION_CONFLICT" | "VF_CONFLICT" | "VF_IN_USE" | "VF_LAST_OWNER" | "VF_INVITE_EXPIRED" | "VF_PAYLOAD_TOO_LARGE" | "VF_RULE_INVALID" | "VF_DRAFT_NOT_VALIDATED" | "VF_RATE_LIMITED" | "VF_INTERNAL" | "VF_GATEWAY_UNAVAILABLE" | "VF_DEPENDENCY_UNAVAILABLE" | "VF_POLICY_BLOCKED" | "VF_APPROVAL_PENDING" | "VF_BUDGET_EXCEEDED" | "VF_LOOP_DETECTED" | "VF_TOOL_HELD" | "VF_APPROVAL_REJECTED" | "VF_CALL_LIMIT_REACHED" | "VF_TOOL_DISABLED";
+            code: "VF_VALIDATION_FAILED" | "VF_OAUTH_STATE_INVALID" | "VF_OAUTH_EMAIL_UNVERIFIED" | "VF_TOKEN_INVALID" | "VF_UNAUTHENTICATED" | "VF_KEY_INVALID" | "VF_TOKEN_EXPIRED" | "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" | "VF_REFRESH_REUSED" | "VF_FORBIDDEN" | "VF_UPSTREAM_NOT_GRANTED" | "VF_NOT_FOUND" | "VF_VERSION_CONFLICT" | "VF_CONFLICT" | "VF_IN_USE" | "VF_KEY_LIMIT" | "VF_LAST_OWNER" | "VF_INVITE_EXPIRED" | "VF_PAYLOAD_TOO_LARGE" | "VF_RULE_INVALID" | "VF_DRAFT_NOT_VALIDATED" | "VF_RATE_LIMITED" | "VF_INTERNAL" | "VF_GATEWAY_UNAVAILABLE" | "VF_DEPENDENCY_UNAVAILABLE" | "VF_POLICY_BLOCKED" | "VF_APPROVAL_PENDING" | "VF_BUDGET_EXCEEDED" | "VF_LOOP_DETECTED" | "VF_TOOL_HELD" | "VF_APPROVAL_REJECTED" | "VF_CALL_LIMIT_REACHED" | "VF_TOOL_DISABLED";
             details?: components["schemas"]["ErrorDetailResponse"][];
             /** @description Also in the `x-request-id` response header. */
             requestId: string;
@@ -406,6 +766,34 @@ export interface components {
             message: string;
             /** @description The HTTP status, repeated in the body. */
             statusCode: number;
+        };
+        ForgotPasswordRequest: {
+            /** Format: email */
+            email: string;
+        };
+        GrantResponse: {
+            allowedModels: string[];
+            allowedToolNames: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Null: no cap. */
+            maxOutputTokens: number | null;
+            /** @enum {string} */
+            toolScope: "all" | "listed";
+            /** Format: date-time */
+            updatedAt: string;
+            upstreamId: string;
+            upstreamName: string;
+        };
+        GrantResponseEnvelope: {
+            data: components["schemas"]["GrantResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        GrantedAgentResponse: {
+            agentId: string;
+            agentName: string;
         };
         InvitePreviewResponse: {
             /** @description True when the invite's email already has an account: sign in, then accept. */
@@ -478,6 +866,7 @@ export interface components {
             /** Format: email */
             email: string;
             id: string;
+            version: number;
         };
         MeWorkspace: {
             id: string;
@@ -559,6 +948,19 @@ export interface components {
             /** @description From the `#token=` fragment of the invite link. */
             token: string;
         };
+        ProfileResponse: {
+            displayName: string;
+            /** Format: email */
+            email: string;
+            id: string;
+            version: number;
+        };
+        ProfileResponseEnvelope: {
+            data: components["schemas"]["ProfileResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
         ReadinessResponse: {
             /** @description Check name → status. */
             checks: {
@@ -566,6 +968,27 @@ export interface components {
             };
             /** @enum {string} */
             status: "ready";
+        };
+        ResetPasswordRequest: {
+            /** Format: password */
+            password: string;
+            /** @description From the `#token=` fragment of the emailed link. */
+            token: string;
+        };
+        RevokeAgentKeyRequest: {
+            /**
+             * @default other
+             * @enum {string}
+             */
+            reason: "rotated" | "compromised" | "unused" | "other";
+        };
+        RotateUpstreamCredentialRequest: {
+            /** @description Required for custom_header. */
+            authHeaderName?: string;
+            /** @enum {string} */
+            authType: "none" | "bearer" | "custom_header" | "basic";
+            /** @description Required unless authType is none. */
+            credential?: components["schemas"]["CredentialRequest"];
         };
         SessionResponse: {
             accessToken: string;
@@ -580,6 +1003,16 @@ export interface components {
             /** @description The HTTP status, repeated in the body. */
             statusCode: number;
         };
+        SetAgentGrantRequest: {
+            /** @description Must be empty until model prices exist. */
+            allowedModels?: string[];
+            /** @description Required, non-empty, for scope listed; MCP upstreams only. */
+            allowedToolNames?: string[];
+            /** @description LLM upstreams only; null means no cap. */
+            maxOutputTokens?: number | null;
+            /** @enum {string} */
+            toolScope: "all" | "listed";
+        };
         SignInRequest: {
             /** Format: email */
             email: string;
@@ -589,6 +1022,120 @@ export interface components {
         StartSignUpRequest: {
             /** Format: email */
             email: string;
+        };
+        UpdateAgentRequest: {
+            /** @description Micros per day; null means no cap. */
+            dailyBudgetMicros?: number | null;
+            description?: string;
+            /** @enum {string} */
+            environment?: "production" | "staging" | "development";
+            loopWindowSeconds?: number;
+            /** @description Null means no cap. */
+            maxCallsPerDay?: number | null;
+            maxCallsPerMinute?: number;
+            maxIdenticalCalls?: number;
+            /** @description Micros per session; null means no cap. */
+            sessionBudgetMicros?: number | null;
+            /** @enum {string} */
+            status?: "active" | "paused";
+            /** @description The agent's `version` as last read. */
+            version: number;
+        };
+        UpdateProfileRequest: {
+            displayName: string;
+            /** @description The user's version from GET /me; a stale one answers 409. */
+            version: number;
+        };
+        UpdateUpstreamRequest: {
+            /**
+             * Format: uri
+             * @description A new origin needs `credential` in the same request.
+             */
+            baseUrl?: string;
+            credential?: components["schemas"]["CredentialRequest"];
+            /** @enum {string} */
+            status?: "active" | "disabled";
+            /** @enum {string} */
+            transport?: "streamable_http" | "sse" | "stdio";
+            /** @description The upstream's `version` as last read. */
+            version: number;
+        };
+        UpstreamDetailResponse: {
+            authHeaderName: string | null;
+            /** @enum {string} */
+            authType: "none" | "bearer" | "custom_header" | "basic";
+            /** Format: uri */
+            baseUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The last 4 characters of a secret of 16 or more characters; otherwise empty. */
+            credentialHint: string | null;
+            /** @description Null when the auth type is none. */
+            credentialVersion: number | null;
+            /** @description Agents that are not archived and have a grant to this upstream. */
+            grantedAgents: components["schemas"]["GrantedAgentResponse"][];
+            id: string;
+            /** @enum {string} */
+            kind: "mcp_remote" | "mcp_local" | "llm_provider";
+            /** Format: date-time */
+            lastSyncedAt: string | null;
+            name: string;
+            /** @enum {string|null} */
+            provider: "openai" | "anthropic" | "gemini" | null;
+            /** @enum {string} */
+            status: "active" | "unreachable" | "disabled";
+            /** @enum {string|null} */
+            transport: "streamable_http" | "sse" | "stdio" | null;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        UpstreamDetailResponseEnvelope: {
+            data: components["schemas"]["UpstreamDetailResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        UpstreamResponse: {
+            authHeaderName: string | null;
+            /** @enum {string} */
+            authType: "none" | "bearer" | "custom_header" | "basic";
+            /** Format: uri */
+            baseUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The last 4 characters of a secret of 16 or more characters; otherwise empty. */
+            credentialHint: string | null;
+            /** @description Null when the auth type is none. */
+            credentialVersion: number | null;
+            id: string;
+            /** @enum {string} */
+            kind: "mcp_remote" | "mcp_local" | "llm_provider";
+            /** Format: date-time */
+            lastSyncedAt: string | null;
+            name: string;
+            /** @enum {string|null} */
+            provider: "openai" | "anthropic" | "gemini" | null;
+            /** @enum {string} */
+            status: "active" | "unreachable" | "disabled";
+            /** @enum {string|null} */
+            transport: "streamable_http" | "sse" | "stdio" | null;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        UpstreamResponseEnvelope: {
+            data: components["schemas"]["UpstreamResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        UpstreamResponsePage: {
+            data: components["schemas"]["UpstreamResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
         };
         UserResponse: {
             displayName: string;
@@ -905,6 +1452,144 @@ export interface operations {
             };
             /** @description VF_INTERNAL */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PasswordController_forgot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Same answer whether or not the email has an account. A 429 carries Retry-After in seconds. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_DEPENDENCY_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PasswordController_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Revokes every session of the account and clears the refresh cookie; does not sign in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED, VF_TOKEN_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_DEPENDENCY_UNAVAILABLE */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1263,6 +1948,75 @@ export interface operations {
             };
         };
     };
+    ProfileController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description The same name as stored answers 200 without writing, with the same version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     MyInvitesController_list: {
         parameters: {
             query?: {
@@ -1560,6 +2314,709 @@ export interface operations {
             };
         };
     };
+    AgentsController_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
+                /** @description Page size, 1–100; default 50. */
+                limit?: string;
+                /** @description Without it, active and paused agents are listed. */
+                status?: "active" | "paused" | "archived";
+            };
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentResponsePage"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AgentsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAgentRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AgentsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDetailResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AgentsController_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AgentsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAgentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT, VF_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AgentGrantsController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+                upstreamId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAgentGrantRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AgentGrantsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+                upstreamId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AgentKeysController_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
+                /** @description Page size, 1–100; default 50. */
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                agentId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyResponsePage"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AgentKeysController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAgentKeyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAgentKeyResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT, VF_KEY_LIMIT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     InvitesController_list: {
         parameters: {
             query?: {
@@ -1803,6 +3260,96 @@ export interface operations {
             };
         };
     };
+    AgentKeysController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeAgentKeyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     MembersController_list: {
         parameters: {
             query?: {
@@ -2005,6 +3552,475 @@ export interface operations {
                 };
             };
             /** @description VF_VERSION_CONFLICT, VF_LAST_OWNER */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpstreamsController_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
+                /** @description Page size, 1–100; default 50. */
+                limit?: string;
+                kind?: "mcp_remote" | "mcp_local" | "llm_provider";
+            };
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamResponsePage"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpstreamsController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddUpstreamRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpstreamsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upstreamId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamDetailResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpstreamsController_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upstreamId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT, VF_IN_USE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpstreamsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upstreamId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUpstreamRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT, VF_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpstreamCredentialsController_rotate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upstreamId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RotateUpstreamCredentialRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT, VF_VERSION_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -37,6 +37,7 @@ const API_ERROR_CODE_MAP = {
   VF_APPROVAL_REJECTED: true,
   VF_CALL_LIMIT_REACHED: true,
   VF_TOOL_DISABLED: true,
+  VF_KEY_LIMIT: true,
 } as const satisfies Record<ApiErrorCode, true>;
 
 function isApiErrorCode(raw: string): raw is ApiErrorCode {
