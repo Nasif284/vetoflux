@@ -121,6 +121,7 @@ import {
   GoogleAuthController,
   type GoogleHttpOptions,
 } from "./interface/http/controllers/google-auth.controller.ts";
+import { PasswordController } from "./interface/http/controllers/password.controller.ts";
 import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
 
 export interface IdentityOverrides {
@@ -154,7 +155,7 @@ const RATE_LIMITER = Symbol("RateLimiter");
 const DELAY = Symbol("Delay");
 
 @Module({
-  controllers: [AuthController, GoogleAuthController],
+  controllers: [AuthController, GoogleAuthController, PasswordController],
   providers: [
     { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
     { provide: ID_GENERATOR, useFactory: (): IdGenerator => new UuidV7IdGenerator() },

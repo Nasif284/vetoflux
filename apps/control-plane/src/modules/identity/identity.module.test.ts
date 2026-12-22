@@ -52,6 +52,7 @@ import * as identityIndex from "./index.ts";
 import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
 import { AuthController } from "./interface/http/controllers/auth.controller.ts";
 import { GoogleAuthController } from "./interface/http/controllers/google-auth.controller.ts";
+import { PasswordController } from "./interface/http/controllers/password.controller.ts";
 
 const EXPORTED_AUTHENTICATE = Symbol("ExportedAuthenticate");
 const EXPORTED_CHECK_ACCOUNT_EXISTS = Symbol("ExportedCheckAccountExists");
@@ -103,7 +104,7 @@ const USE_CASES = [
   ["UpdateUserProfile", UPDATE_USER_PROFILE, UpdateUserProfileUseCase],
 ] as const;
 
-const CONTROLLERS = [AuthController, GoogleAuthController] as const;
+const CONTROLLERS = [AuthController, GoogleAuthController, PasswordController] as const;
 
 async function compile(...extra: NonNullable<ModuleMetadata["imports"]>): Promise<TestingModule> {
   return Test.createTestingModule({
@@ -141,10 +142,10 @@ describe("IdentityModule", () => {
     },
   );
 
-  it("provides exactly the two controllers, with no email-verification controller", () => {
+  it("provides exactly the three controllers, with no email-verification controller", () => {
     const controllers: unknown = Reflect.getMetadata("controllers", IdentityModule);
 
-    expect(controllers).toEqual([AuthController, GoogleAuthController]);
+    expect(controllers).toEqual([AuthController, GoogleAuthController, PasswordController]);
   });
 
   it("index.ts exports StartSignUp and CompleteSignUp, not the removed sign-up use cases", () => {
