@@ -14,6 +14,8 @@ export type {
   UnauthenticatedReason,
 } from "./interfaces/auth.interfaces.ts";
 export { CompleteSignUpPage } from "./pages/complete-sign-up-page.tsx";
+export { ForgotPasswordPage } from "./pages/forgot-password-page.tsx";
+export { ResetPasswordPage } from "./pages/reset-password-page.tsx";
 export { SignInPage } from "./pages/sign-in-page.tsx";
 export { SignUpPage } from "./pages/sign-up-page.tsx";
 export { SessionProvider } from "./session/session-context.tsx";

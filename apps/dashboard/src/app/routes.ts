@@ -4,6 +4,8 @@ export const ROUTES = {
   login: "/login",
   signUp: "/signup",
   completeSignUp: "/signup/complete",
+  forgotPassword: "/forgot-password",
+  resetPassword: "/reset-password",
   joinWorkspace: "/join",
   newWorkspace: "/new",
   inviteTeam: "/new/:slug/invite",
