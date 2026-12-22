@@ -7,6 +7,7 @@ import { FakeOpaqueTokenFactory } from "../../../../../test/fakes/shared/service
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { InMemoryIdentityTransaction } from "../../../../../test/fakes/identity/services/in-memory-identity-transaction.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { recordCalls } from "../../../../../test/fakes/shared/services/call-recorder.ts";
 import type { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { User } from "../../domain/entities/user.entity.ts";
@@ -15,6 +16,10 @@ import { EmailAddress } from "../../../../shared/domain/value-objects/email-addr
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type {
+  IdentityRepositories,
+  IdentityTransaction,
+} from "../ports/services/identity-transaction.port.ts";
 import { IssueSessionUseCase } from "./issue-session.use-case.ts";
 import type { IssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
 import { RefreshSessionUseCase } from "./refresh-session.use-case.ts";
@@ -437,5 +442,58 @@ describe("RefreshSession", () => {
     const storedB = storedTokenFor(b.session.refreshToken.value);
     expect(storedTokenFor(a.refreshToken.value).replacedById).toBe(storedB.id);
     expect(storedB.replacedById).toBe(storedTokenFor(c.session.refreshToken.value).id);
+  });
+
+  it("locks the user row before the refresh token row", async () => {
+    const { transaction, tokens, accessTokens, ids, clock, startSession } = setup();
+    const first = await startSession();
+    const log: string[] = [];
+    const loggedTransaction: IdentityTransaction = {
+      asSignup: (work) => transaction.asSignup(work),
+      asSignupToken: (hash, work) => transaction.asSignupToken(hash, work),
+      asNewUser: (userId, hash, work) => transaction.asNewUser(userId, hash, work),
+      asNewInvitedUser: (userId, work) => transaction.asNewInvitedUser(userId, work),
+      asUser: (userId, work) =>
+        transaction.asUser(userId, (repositories: IdentityRepositories) =>
+          work({
+            ...repositories,
+            users: recordCalls(repositories.users, "users", log),
+            refreshTokens: recordCalls(repositories.refreshTokens, "refreshTokens", log),
+          }),
+        ),
+    };
+    const refreshSession = new RefreshSessionUseCase({
+      lookup: transaction.lookups,
+      transaction: loggedTransaction,
+      tokens,
+      accessTokens,
+      ids,
+      clock,
+    });
+
+    await refreshSession.execute({
+      refreshToken: first.refreshToken.value,
+      ip: "198.51.100.20",
+      userAgent: "Firefox/130",
+    });
+
+    expect(log.slice(0, 2)).toEqual([
+      "users.findByIdForUpdate",
+      "refreshTokens.findByHashForUpdate",
+    ]);
+    expect(transaction.repositories.users.lockedIds).toEqual([USER_ID.value]);
+  });
+
+  it("fails with VF_UNAUTHENTICATED when the user is gone, before locking the refresh token", async () => {
+    const { store, transaction, startSession, refresh, storedTokens } = setup();
+    const first = await startSession();
+    store.users.delete(USER_ID.value);
+
+    await expect(refresh(first.refreshToken.value)).rejects.toMatchObject({
+      code: "VF_UNAUTHENTICATED",
+    });
+
+    expect(transaction.repositories.users.lockedIds).toEqual([USER_ID.value]);
+    expect(storedTokens().every((token) => token.replacedById === null)).toBe(true);
   });
 });
