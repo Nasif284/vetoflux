@@ -22,6 +22,7 @@ import { inviteTokenSchema } from "../validators/invite-token.schema.ts";
 export interface AcceptInvitePageProps {
   readonly appPath: string;
   readonly loginPath: string;
+  readonly forgotPasswordPath: string;
   readonly buildMembersPath: (slug: string) => string;
 }
 
@@ -30,6 +31,7 @@ type ProblemState = "invalid" | "expired" | "wrong-email" | null;
 export function AcceptInvitePage({
   appPath,
   loginPath,
+  forgotPasswordPath,
   buildMembersPath,
 }: AcceptInvitePageProps) {
   const location = useLocation();
@@ -233,6 +235,7 @@ export function AcceptInvitePage({
         <AcceptInviteHasAccount
           preview={preview}
           appPath={appPath}
+          forgotPasswordPath={forgotPasswordPath}
           showAlreadyHasAccountBanner={alreadyHasAccountOverride}
           acceptBanner={acceptBanner}
           isAccepting={acceptMutation.isPending}

@@ -10,9 +10,10 @@ import { parseLoginSearch } from "../validators/login-search.schema.ts";
 
 export interface SignInPageProps {
   readonly signUpPath: string;
+  readonly forgotPasswordPath: string;
 }
 
-export function SignInPage({ signUpPath }: SignInPageProps) {
+export function SignInPage({ signUpPath, forgotPasswordPath }: SignInPageProps) {
   const { state } = useSession();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -54,6 +55,7 @@ export function SignInPage({ signUpPath }: SignInPageProps) {
       </div>
 
       <SignInForm
+        forgotPasswordPath={forgotPasswordPath}
         onSignedIn={() => {
           void navigate(returnTo, { replace: true });
         }}

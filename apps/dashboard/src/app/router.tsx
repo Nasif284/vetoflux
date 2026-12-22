@@ -1,6 +1,12 @@
 import { Navigate, Route, Routes } from "react-router";
 import { AcceptInvitePage } from "../features/accept-invite/index.ts";
-import { CompleteSignUpPage, SignInPage, SignUpPage } from "../features/auth/index.ts";
+import {
+  CompleteSignUpPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  SignInPage,
+  SignUpPage,
+} from "../features/auth/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
@@ -73,7 +79,12 @@ export function AppRouter() {
         </Route>
       </Route>
       <Route element={<RequireGuest />}>
-        <Route path={ROUTES.login} element={<SignInPage signUpPath={ROUTES.signUp} />} />
+        <Route
+          path={ROUTES.login}
+          element={
+            <SignInPage signUpPath={ROUTES.signUp} forgotPasswordPath={ROUTES.forgotPassword} />
+          }
+        />
         <Route path={ROUTES.signUp} element={<SignUpPage loginPath={ROUTES.login} />} />
       </Route>
       <Route element={<RequireGuest bootOnMount={false} />}>
@@ -82,12 +93,25 @@ export function AppRouter() {
           element={<CompleteSignUpPage signUpPath={ROUTES.signUp} loginPath={ROUTES.login} />}
         />
       </Route>
+      {/* Security: no guest guard on either route, so a signed-in tab never redirects away
+          from /reset-password and loses the fragment token. */}
+      <Route
+        path={ROUTES.forgotPassword}
+        element={<ForgotPasswordPage loginPath={ROUTES.login} />}
+      />
+      <Route
+        path={ROUTES.resetPassword}
+        element={
+          <ResetPasswordPage loginPath={ROUTES.login} forgotPasswordPath={ROUTES.forgotPassword} />
+        }
+      />
       <Route
         path={ROUTES.acceptInvite}
         element={
           <AcceptInvitePage
             appPath={ROUTES.app}
             loginPath={ROUTES.login}
+            forgotPasswordPath={ROUTES.forgotPassword}
             buildMembersPath={workspaceMembersPath}
           />
         }

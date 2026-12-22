@@ -36,6 +36,7 @@ export const FIELD_ERROR_MESSAGES = {
   passwordTooLong: "Use at most 128 characters.",
   confirmRequired: "Confirm your password.",
   passwordsDontMatch: "Passwords don't match.",
+  passwordLength: "Use 12 to 128 characters.",
 } as const;
 
 export const SESSION_ENDED_BANNER: DisplayError = {
@@ -247,4 +248,101 @@ export function mapInviteSignUpError(
     return { kind: "conflict" };
   }
   return fallback;
+}
+
+const FORGOT_PASSWORD_FIELDS: Readonly<Record<string, FieldMapping<"email">>> = {
+  email: { field: "email", message: () => FIELD_ERROR_MESSAGES.emailInvalid },
+};
+
+export interface ForgotPasswordErrorResult {
+  readonly fieldErrors?: Partial<Record<"email", string>>;
+  readonly bannerError?: DisplayError;
+}
+
+function tooManyResetRequests(retryAfterSeconds: number | null): DisplayError {
+  return {
+    tone: "held",
+    title: "Too many requests",
+    message: formatTryAgainSentence(retryAfterSeconds) ?? "Try again later.",
+  };
+}
+
+export function mapForgotPasswordError(error: unknown): ForgotPasswordErrorResult {
+  const classified = classifyError(error);
+  if (classified.kind !== "api") {
+    return { bannerError: defaultErrorCopy(error) };
+  }
+
+  const apiError = classified.error;
+  switch (apiError.code) {
+    case "VF_RATE_LIMITED":
+      return { bannerError: tooManyResetRequests(apiError.retryAfterSeconds) };
+    case "VF_VALIDATION_FAILED": {
+      const { fieldErrors, hasUnknownField } = toFieldErrors(apiError, FORGOT_PASSWORD_FIELDS);
+      return {
+        fieldErrors,
+        ...(hasUnknownField ? { bannerError: buildGenericErrorCopy(apiError.requestId) } : {}),
+      };
+    }
+    default:
+      return { bannerError: defaultErrorCopy(error) };
+  }
+}
+
+export interface SendAgainError {
+  readonly bannerError: DisplayError;
+  readonly canSendAgain: boolean;
+}
+
+// "Send again" posts the email already accepted once, so there is no field to show an error
+// under: every failure becomes a banner. Only a rate limit hides the action (frame 180:2068).
+export function mapSendAgainError(error: unknown): SendAgainError {
+  const classified = classifyError(error);
+  if (classified.kind === "api" && classified.error.code === "VF_RATE_LIMITED") {
+    return {
+      bannerError: tooManyResetRequests(classified.error.retryAfterSeconds),
+      canSendAgain: false,
+    };
+  }
+  if (classified.kind === "api" && classified.error.code === "VF_VALIDATION_FAILED") {
+    return { bannerError: buildGenericErrorCopy(classified.error.requestId), canSendAgain: true };
+  }
+  return { bannerError: defaultErrorCopy(error), canSendAgain: true };
+}
+
+const RESET_PASSWORD_FIELDS: Readonly<Record<string, FieldMapping<"password">>> = {
+  password: { field: "password", message: () => FIELD_ERROR_MESSAGES.passwordLength },
+};
+
+export type ResetPasswordErrorResult =
+  | { readonly kind: "token-invalid" }
+  | {
+      readonly kind: "error";
+      readonly fieldErrors?: Partial<Record<"password", string>>;
+      readonly bannerError?: DisplayError;
+    };
+
+export function mapResetPasswordError(error: unknown): ResetPasswordErrorResult {
+  const classified = classifyError(error);
+  if (classified.kind !== "api") {
+    return { kind: "error", bannerError: defaultErrorCopy(error) };
+  }
+
+  const apiError = classified.error;
+  switch (apiError.code) {
+    case "VF_TOKEN_INVALID":
+      return { kind: "token-invalid" };
+    case "VF_RATE_LIMITED":
+      return { kind: "error", bannerError: tooManyResetRequests(apiError.retryAfterSeconds) };
+    case "VF_VALIDATION_FAILED": {
+      const { fieldErrors, hasUnknownField } = toFieldErrors(apiError, RESET_PASSWORD_FIELDS);
+      return {
+        kind: "error",
+        fieldErrors,
+        ...(hasUnknownField ? { bannerError: buildGenericErrorCopy(apiError.requestId) } : {}),
+      };
+    }
+    default:
+      return { kind: "error", bannerError: defaultErrorCopy(error) };
+  }
 }

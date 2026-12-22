@@ -38,7 +38,7 @@ export interface FakeUserRecord {
   readonly id: string;
   readonly email: string;
   readonly display_name: string;
-  readonly password: string;
+  password: string;
   readonly email_verified_at: string;
   readonly workspaces: readonly MeWorkspace[];
 }
@@ -219,6 +219,7 @@ export class FakeApiServer {
   readonly #usersByEmail = new Map<string, FakeUserRecord>();
   readonly #usersById = new Map<string, FakeUserRecord>();
   readonly #signUpTokens = new Map<string, { email: string; used: boolean }>();
+  readonly #resetTokens = new Map<string, { email: string; used: boolean }>();
   readonly #workspacesById = new Map<string, FakeWorkspaceRecord>();
   readonly #membersByWorkspace = new Map<string, FakeMemberRecord[]>();
   readonly #invitesByWorkspace = new Map<string, FakeInviteRecord[]>();
@@ -511,6 +512,12 @@ export class FakeApiServer {
     if (method === "POST" && url.pathname === "/api/v1/auth/invite-signup") {
       return this.#handleInviteSignUp(body);
     }
+    if (method === "POST" && url.pathname === "/api/v1/auth/password/forgot") {
+      return this.#handleForgotPassword(body);
+    }
+    if (method === "POST" && url.pathname === "/api/v1/auth/password/reset") {
+      return this.#handleResetPassword(body);
+    }
     if (method === "POST" && url.pathname === "/api/v1/auth/login") {
       return this.#handleLogin(body);
     }
@@ -666,6 +673,91 @@ export class FakeApiServer {
       data: session,
     };
     return this.#json(201, envelope);
+  }
+
+  #handleForgotPassword(body: BodyInit | null | undefined): Response {
+    if (this.#rateLimitSeconds !== null) {
+      const retryAfter = this.#rateLimitSeconds;
+      this.#rateLimitSeconds = null;
+      return this.#errorJson(429, "VF_RATE_LIMITED", `req_${this.#nextSeq()}`, [], retryAfter);
+    }
+
+    const parsed = parseJsonBody(body);
+    if (
+      !isRecord(parsed) ||
+      typeof parsed["email"] !== "string" ||
+      !parsed["email"].includes("@") ||
+      parsed["email"].length > 254
+    ) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, [
+        { field: "email", rule: "email" },
+      ]);
+    }
+
+    const email = parsed["email"].trim().toLowerCase();
+    if (this.#usersByEmail.has(email)) {
+      for (const entry of this.#resetTokens.values()) {
+        if (entry.email === email) {
+          entry.used = true;
+        }
+      }
+      // 43 characters, like the 32-byte base64url tokens the API issues.
+      const token = `rs_${this.#nextSeq()}`.padEnd(43, "x");
+      this.#resetTokens.set(token, { email, used: false });
+      this.#inbox.push({ email, token, link: `/reset-password#token=${token}` });
+    }
+
+    const envelope: MessageResponse = {
+      statusCode: 202,
+      message: "If an account exists for this email, a reset link is on its way.",
+    };
+    return this.#json(202, envelope);
+  }
+
+  #handleResetPassword(body: BodyInit | null | undefined): Response {
+    if (this.#rateLimitSeconds !== null) {
+      const retryAfter = this.#rateLimitSeconds;
+      this.#rateLimitSeconds = null;
+      return this.#errorJson(429, "VF_RATE_LIMITED", `req_${this.#nextSeq()}`, [], retryAfter);
+    }
+
+    const parsed = parseJsonBody(body);
+    if (
+      !isRecord(parsed) ||
+      typeof parsed["token"] !== "string" ||
+      typeof parsed["password"] !== "string"
+    ) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+    const token = parsed["token"];
+    const password = parsed["password"];
+
+    if (password.length < 12 || password.length > 128) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, [
+        { field: "password", rule: "length" },
+      ]);
+    }
+
+    const entry = this.#resetTokens.get(token);
+    const user = entry !== undefined ? this.#usersByEmail.get(entry.email) : undefined;
+    if (entry === undefined || entry.used || user === undefined) {
+      return this.#errorJson(400, "VF_TOKEN_INVALID", `req_${this.#nextSeq()}`);
+    }
+
+    entry.used = true;
+    user.password = password;
+    // As the backend: every session of the user ends, and the refresh cookie is cleared.
+    if (this.#activeSession !== null && this.#activeSession.userId === user.id) {
+      this.#usedRefreshTokens.add(this.#activeSession.refreshToken);
+      this.#activeSession = null;
+    }
+    this.#cookieRefreshToken = null;
+
+    const envelope: MessageResponse = {
+      statusCode: 200,
+      message: "Password changed. You were signed out everywhere.",
+    };
+    return this.#json(200, envelope);
   }
 
   #handleLogin(body: BodyInit | null | undefined): Response {
@@ -847,6 +939,7 @@ export class FakeApiServer {
           id: auth.id,
           email: auth.email,
           displayName: auth.display_name,
+          version: 1,
         },
         workspaces,
       },
