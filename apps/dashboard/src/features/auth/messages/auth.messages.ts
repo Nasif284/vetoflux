@@ -289,6 +289,27 @@ export function mapForgotPasswordError(error: unknown): ForgotPasswordErrorResul
   }
 }
 
+export interface SendAgainError {
+  readonly bannerError: DisplayError;
+  readonly canSendAgain: boolean;
+}
+
+// "Send again" posts the email already accepted once, so there is no field to show an error
+// under: every failure becomes a banner. Only a rate limit hides the action (frame 180:2068).
+export function mapSendAgainError(error: unknown): SendAgainError {
+  const classified = classifyError(error);
+  if (classified.kind === "api" && classified.error.code === "VF_RATE_LIMITED") {
+    return {
+      bannerError: tooManyResetRequests(classified.error.retryAfterSeconds),
+      canSendAgain: false,
+    };
+  }
+  if (classified.kind === "api" && classified.error.code === "VF_VALIDATION_FAILED") {
+    return { bannerError: buildGenericErrorCopy(classified.error.requestId), canSendAgain: true };
+  }
+  return { bannerError: defaultErrorCopy(error), canSendAgain: true };
+}
+
 const RESET_PASSWORD_FIELDS: Readonly<Record<string, FieldMapping<"password">>> = {
   password: { field: "password", message: () => FIELD_ERROR_MESSAGES.passwordLength },
 };

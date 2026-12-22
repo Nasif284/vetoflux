@@ -1,11 +1,31 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../../src/app/app.tsx";
 import { FakeApiServer } from "../fakes/fake-api-server.ts";
-import { renderApp } from "../support/render-app.tsx";
+import { createTestQueryClient, renderApp } from "../support/render-app.tsx";
 
 const FORGOT_PATH = "/api/v1/auth/password/forgot";
 const RESET_PATH = "/api/v1/auth/password/reset";
 const GOOD_PASSWORD = "correct-horse-battery-2";
+const WS_ACME_ID = "ws_00000000-0000-4000-8000-000000000001";
+
+// renderApp uses a MemoryRouter, which never touches the address bar. These helpers use the
+// real BrowserRouter, so a test can check window.location and move between pages in one tab.
+function renderInBrowser(path: string): { user: UserEvent; queryClient: QueryClient } {
+  window.history.replaceState(null, "", path);
+  const queryClient = createTestQueryClient();
+  render(<App apiBaseUrl="http://localhost:3000" queryClient={queryClient} />);
+  return { user: userEvent.setup(), queryClient };
+}
+
+function navigateInBrowser(path: string): void {
+  act(() => {
+    window.history.pushState(null, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+}
 
 function forgotBodies(server: FakeApiServer): unknown[] {
   return server.requests.filter((req) => req.path === FORGOT_PATH).map((req) => req.body);
@@ -36,7 +56,7 @@ function openResetLink(hash: string): ReturnType<typeof renderApp> {
 }
 
 async function fillNewPassword(
-  app: ReturnType<typeof renderApp>,
+  app: { user: UserEvent },
   password = GOOD_PASSWORD,
   confirm = password,
 ): Promise<void> {
@@ -44,7 +64,7 @@ async function fillNewPassword(
   await app.user.type(screen.getByLabelText("Confirm new password"), confirm);
 }
 
-function pressSetPassword(app: ReturnType<typeof renderApp>): Promise<void> {
+function pressSetPassword(app: { user: UserEvent }): Promise<void> {
   return app.user.click(screen.getByRole("button", { name: /set new password/i }));
 }
 
@@ -87,14 +107,20 @@ describe("P32 Reset password", () => {
     expect(server.requestCount("POST", RESET_PATH)).toBe(0);
   });
 
-  it("R3: a malformed token (45 characters, or a '+') shows the dead-link page and sends nothing", async () => {
-    const first = openResetLink(`#token=${"a".repeat(45)}`);
+  it("R3: a malformed token (42 or 44 characters, or a '+') shows the dead-link page and sends nothing", async () => {
+    const short = openResetLink(`#token=${"a".repeat(42)}`);
+    expect(
+      await screen.findByRole("heading", { name: "This link has expired or was already used" }),
+    ).toBeInTheDocument();
+    short.unmount();
+
+    const first = openResetLink(`#token=${"a".repeat(44)}`);
     expect(
       await screen.findByRole("heading", { name: "This link has expired or was already used" }),
     ).toBeInTheDocument();
     first.unmount();
 
-    openResetLink("#token=abc%2Bdef");
+    openResetLink(`#token=${"a".repeat(40)}%2Bab`);
     expect(
       await screen.findByRole("heading", { name: "This link has expired or was already used" }),
     ).toBeInTheDocument();
@@ -102,7 +128,7 @@ describe("P32 Reset password", () => {
   });
 
   it("R4: 400 VF_TOKEN_INVALID shows the dead-link page; 'Send a new link' opens /forgot-password", async () => {
-    const app = openResetLink("#token=rs_never_issued");
+    const app = openResetLink(`#token=${"n".repeat(43)}`);
     await screen.findByRole("heading", { name: /choose a new password/i });
     await fillNewPassword(app);
     await pressSetPassword(app);
@@ -115,7 +141,7 @@ describe("P32 Reset password", () => {
         "Reset links work once, for 30 minutes. Ask for a new one and use it straight away.",
       ),
     ).toBeInTheDocument();
-    await app.user.click(screen.getByRole("button", { name: /send a new link/i }));
+    await app.user.click(screen.getByRole("link", { name: /send a new link/i }));
     expect(
       await screen.findByRole("heading", { name: /reset your password/i }),
     ).toBeInTheDocument();
@@ -181,24 +207,39 @@ describe("P32 Reset password", () => {
     ]);
   });
 
-  it("R9: a signed-in tab is signed out after the reset and its query cache is empty", async () => {
-    const user = server.seedUser({ email: "kiran@acmepay.in" });
+  it("R9: a signed-in tab is signed out after the reset: its cached data is dropped and nothing calls the API as that user", async () => {
+    const user = server.seedUser({
+      email: "kiran@acmepay.in",
+      workspaces: [{ id: WS_ACME_ID, slug: "acme-pay", name: "Acme Pay", role: "owner" }],
+    });
     server.seedSession(user);
     const token = await issueResetToken(server, "kiran@acmepay.in");
-    const app = openResetLink(`#token=${token}`);
+
+    // Sign the tab in for real: /app boots the session and loads /me.
+    const app = renderInBrowser("/app");
+    await waitFor(() => {
+      expect(server.requestCount("GET", "/api/v1/me")).toBeGreaterThan(0);
+    });
+    app.queryClient.setQueryData(["probe"], { cached: true });
+
+    navigateInBrowser(`/reset-password#token=${token}`);
     await screen.findByRole("heading", { name: /choose a new password/i });
     await fillNewPassword(app);
     await pressSetPassword(app);
-
     expect(await screen.findByRole("heading", { name: /password updated/i })).toBeInTheDocument();
-    expect(app.queryClient.getQueryCache().getAll()).toHaveLength(0);
+    const requestsAtReset = server.requests.length;
 
-    // A signed-in person is sent away from /login; a signed-out one sees the form.
-    await app.user.click(screen.getByRole("button", { name: /back to sign in/i }));
+    expect(app.queryClient.getQueryData(["probe"])).toBeUndefined();
+
+    // Signed out, /login shows its form without trying to refresh or load /me.
+    await app.user.click(screen.getByRole("link", { name: /back to sign in/i }));
     expect(await screen.findByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
+    const later = server.requests.slice(requestsAtReset).map((req) => req.path);
+    expect(later).not.toContain("/api/v1/auth/refresh");
+    expect(later).not.toContain("/api/v1/me");
   });
 
-  it("R10: a signed-in tab opening the link stays on the page", async () => {
+  it("R10: a tab with a session cookie opening the link stays on the page and does not refresh", async () => {
     const user = server.seedUser({ email: "kiran@acmepay.in" });
     server.seedSession(user);
     const token = await issueResetToken(server, "kiran@acmepay.in");
@@ -207,35 +248,39 @@ describe("P32 Reset password", () => {
     expect(
       await screen.findByRole("heading", { name: /choose a new password/i }),
     ).toBeInTheDocument();
-    // Give a redirect the time it would need, then check we are still here.
+    // A guard would refresh the session and redirect to /app; give it the time it would need.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByRole("heading", { name: /choose a new password/i })).toBeInTheDocument();
+    expect(server.requestCount("POST", "/api/v1/auth/refresh")).toBe(0);
   });
 
-  it("R11: the token is sent once, never again after success, and nothing is written to storage", async () => {
+  it("R11: the token is sent once, never again (also after leaving the page), never in mutation variables, and nothing is written to storage", async () => {
     const storageSetSpy = vi.spyOn(Storage.prototype, "setItem");
     const token = await issueResetToken(server);
     const app = openResetLink(`#token=${token}`);
+    // Record every mutation's variables while they exist; they are removed after settling.
+    const seenVariables: unknown[] = [];
+    const unsubscribe = app.queryClient.getMutationCache().subscribe((event) => {
+      seenVariables.push(event.mutation?.state.variables);
+    });
     await screen.findByRole("heading", { name: /choose a new password/i });
     await fillNewPassword(app);
     await pressSetPassword(app);
     await screen.findByRole("heading", { name: /password updated/i });
+    await app.user.click(screen.getByRole("link", { name: /back to sign in/i }));
+    await screen.findByRole("heading", { name: /welcome back/i });
+    unsubscribe();
 
     const carrying = server.requests.filter((req) => JSON.stringify(req).includes(token));
     expect(carrying).toHaveLength(1);
     expect(carrying[0]?.path).toBe(RESET_PATH);
+    expect(seenVariables.length).toBeGreaterThan(0);
+    expect(JSON.stringify(seenVariables)).not.toContain(token);
     expect(storageSetSpy).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain(token);
-    const mutationJson = JSON.stringify(
-      app.queryClient
-        .getMutationCache()
-        .getAll()
-        .map((m) => [m.state.variables, m.state.data]),
-    );
-    expect(mutationJson).not.toContain(token);
   });
 
-  it("R12: 503 shows the generic error with its request ID; a network error shows 'Can't reach Vetoflux'; the form stays", async () => {
+  it("R12: 503 shows the generic error with its request ID; a network error shows 'Can't reach Vetoflux'; the form and the token stay", async () => {
     const token = await issueResetToken(server);
     const app = openResetLink(`#token=${token}`);
     await screen.findByRole("heading", { name: /choose a new password/i });
@@ -253,6 +298,17 @@ describe("P32 Reset password", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Can't reach Vetoflux");
     });
     expect(screen.getByLabelText("New password", { exact: true })).toHaveValue(GOOD_PASSWORD);
+
+    server.setUnreachable(false);
+    await pressSetPassword(app);
+    expect(await screen.findByRole("heading", { name: /password updated/i })).toBeInTheDocument();
+    // The 503, the unreachable attempt (the fake records it too) and the success all carry
+    // the same token: a failure that is not about the link keeps it.
+    expect(resetBodies(server)).toEqual([
+      { token, password: GOOD_PASSWORD },
+      { token, password: GOOD_PASSWORD },
+      { token, password: GOOD_PASSWORD },
+    ]);
   });
 
   it("R13: happy path: new password, 'Password updated', then Back to sign in opens /login", async () => {
@@ -266,8 +322,38 @@ describe("P32 Reset password", () => {
     expect(
       screen.getByText("You’ve been signed out on other devices. Sign in with your new password."),
     ).toBeInTheDocument();
-    await app.user.click(screen.getByRole("button", { name: /back to sign in/i }));
+    await app.user.click(screen.getByRole("link", { name: /back to sign in/i }));
     expect(await screen.findByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
+  });
+
+  it("R24: a new link opened in a tab already on the reset page is read (the page starts over)", async () => {
+    renderInBrowser("/reset-password");
+    expect(
+      await screen.findByRole("heading", { name: "This link has expired or was already used" }),
+    ).toBeInTheDocument();
+
+    const token = await issueResetToken(server);
+    navigateInBrowser(`/reset-password#token=${token}`);
+
+    expect(
+      await screen.findByRole("heading", { name: /choose a new password/i }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+  });
+
+  it("R25: two submits in the same task (before React re-renders) send one reset request", async () => {
+    const token = await issueResetToken(server);
+    const app = openResetLink(`#token=${token}`);
+    await screen.findByRole("heading", { name: /choose a new password/i });
+    await fillNewPassword(app);
+
+    // fireEvent runs synchronously, so the button is not yet disabled for the second click.
+    const button = screen.getByRole("button", { name: /set new password/i });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(await screen.findByRole("heading", { name: /password updated/i })).toBeInTheDocument();
+    expect(server.requestCount("POST", RESET_PATH)).toBe(1);
   });
 });
 
@@ -289,31 +375,41 @@ describe("P31 Forgot password", () => {
     await app.user.click(screen.getByRole("button", { name: /send reset link/i }));
   }
 
-  it("R14: shows the same 'Check your email' text for an account and for an unknown email", async () => {
+  it("R14: shows exactly the same page for an account and for an unknown email, apart from the typed email", async () => {
     server.seedUser({ email: "existing@acmepay.in" });
 
     const first = renderApp({ initialEntries: ["/forgot-password"] });
     await submitEmail(first, "existing@acmepay.in");
     expect(await screen.findByRole("heading", { name: /check your email/i })).toBeInTheDocument();
-    const existingText = screen.getByText(/a reset link is on its way/i).textContent;
+    expect(
+      screen.getByText(
+        "If an account exists for existing@acmepay.in, a reset link is on its way. It works once, for 30 minutes.",
+      ),
+    ).toBeInTheDocument();
+    const existingPage = document.body.textContent;
     first.unmount();
 
     const second = renderApp({ initialEntries: ["/forgot-password"] });
     await submitEmail(second, "nobody@acmepay.in");
     expect(await screen.findByRole("heading", { name: /check your email/i })).toBeInTheDocument();
-    const unknownText = screen.getByText(/a reset link is on its way/i).textContent;
+    const unknownPage = document.body.textContent;
 
-    expect(existingText).toBe(
-      "If an account exists for existing@acmepay.in, a reset link is on its way. It works once, for 30 minutes.",
-    );
-    expect(unknownText.replace("nobody@acmepay.in", "existing@acmepay.in")).toBe(existingText);
+    expect(unknownPage.replace("nobody@acmepay.in", "existing@acmepay.in")).toBe(existingPage);
   });
 
-  it("R15: the email never appears in a request path or in browser storage", async () => {
+  it("R15: the email never appears in the address bar, a request path or browser storage, before or after submit", async () => {
     const storageSetSpy = vi.spyOn(Storage.prototype, "setItem");
-    const app = renderApp({ initialEntries: ["/forgot-password"] });
-    await submitEmail(app, "arjun@acmepay.in");
+    const app = renderInBrowser("/forgot-password");
+    await app.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+    expect(window.location.href).not.toContain("arjun");
+
+    await app.user.click(screen.getByRole("button", { name: /send reset link/i }));
     await screen.findByRole("heading", { name: /check your email/i });
+    expect(window.location.href).not.toContain("arjun");
+
+    await app.user.click(screen.getByRole("link", { name: /back to sign in/i }));
+    await screen.findByRole("heading", { name: /welcome back/i });
+    expect(window.location.href).not.toContain("arjun");
 
     for (const req of server.requests) {
       expect(req.path).not.toContain("arjun");
@@ -355,16 +451,25 @@ describe("P31 Forgot password", () => {
     });
   });
 
-  it("R19: a network error shows 'Can't reach Vetoflux' and keeps the email", async () => {
+  it("R19: 503 shows the generic error with its request ID; a network error shows 'Can't reach Vetoflux'; the email stays", async () => {
     const app = renderApp({ initialEntries: ["/forgot-password"] });
-    server.setUnreachable(true);
+    server.failNextWith(503, "VF_DEPENDENCY_UNAVAILABLE", "req_503");
     await submitEmail(app, "arjun@acmepay.in");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach Vetoflux");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Something went wrong. Try again.");
+    expect(alert).toHaveTextContent("req_503");
+    expect(screen.getByLabelText(/work email/i)).toHaveValue("arjun@acmepay.in");
+
+    server.setUnreachable(true);
+    await app.user.click(screen.getByRole("button", { name: /send reset link/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Can't reach Vetoflux");
+    });
     expect(screen.getByLabelText(/work email/i)).toHaveValue("arjun@acmepay.in");
   });
 
-  it("R20: Send again posts the same email; 'Sent again.' shows; a 429 on it shows the wait", async () => {
+  it("R20: Send again posts the same email; 'Sent again.' shows; a network error keeps Send again; a 429 shows the wait without it", async () => {
     const app = renderApp({ initialEntries: ["/forgot-password"] });
     await submitEmail(app, "arjun@acmepay.in");
     await screen.findByRole("heading", { name: /check your email/i });
@@ -376,11 +481,18 @@ describe("P31 Forgot password", () => {
       { email: "arjun@acmepay.in" },
     ]);
 
+    server.setUnreachable(true);
+    await app.user.click(screen.getByRole("button", { name: /send again/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach Vetoflux");
+    server.setUnreachable(false);
+
     server.rateLimitNext(2400);
     await app.user.click(screen.getByRole("button", { name: /send again/i }));
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Too many requests");
-    expect(alert).toHaveTextContent("Try again in 40 minutes.");
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Try again in 40 minutes.");
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Too many requests");
+    expect(screen.queryByRole("button", { name: /send again/i })).not.toBeInTheDocument();
   });
 
   it("R21: happy path: submit, 'Check your email', then Back to sign in opens /login", async () => {
@@ -393,6 +505,18 @@ describe("P31 Forgot password", () => {
 
     await app.user.click(screen.getByRole("link", { name: /back to sign in/i }));
     expect(await screen.findByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
+  });
+
+  it("R26: two submits in the same task (before React re-renders) send one forgot request", async () => {
+    const app = renderApp({ initialEntries: ["/forgot-password"] });
+    await app.user.type(screen.getByLabelText(/work email/i), "arjun@acmepay.in");
+
+    const button = screen.getByRole("button", { name: /send reset link/i });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await screen.findByRole("heading", { name: /check your email/i });
+    expect(server.requestCount("POST", FORGOT_PATH)).toBe(1);
   });
 });
 
@@ -425,7 +549,7 @@ describe("Links to Forgot password", () => {
       email: "arjun@acmepay.in",
       workspaces: [
         {
-          id: "ws_00000000-0000-4000-8000-000000000001",
+          id: WS_ACME_ID,
           slug: "acme-pay",
           name: "Acme Pay",
           role: "owner",
@@ -434,7 +558,7 @@ describe("Links to Forgot password", () => {
     });
     server.seedUser({ email: "kiran@acmepay.in" });
     const token = "invtok_forgot_r23";
-    server.seedInvite("ws_00000000-0000-4000-8000-000000000001", {
+    server.seedInvite(WS_ACME_ID, {
       email: "kiran@acmepay.in",
       role: "approver",
       createdBy: owner.id,
@@ -451,6 +575,5 @@ describe("Links to Forgot password", () => {
     expect(
       await screen.findByRole("heading", { name: /reset your password/i }),
     ).toBeInTheDocument();
-    expect(window.location.href).not.toContain(token);
   });
 });

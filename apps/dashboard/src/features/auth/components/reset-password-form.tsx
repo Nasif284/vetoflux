@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
@@ -32,19 +32,27 @@ export function ResetPasswordForm({ getToken, onDone, onTokenInvalid }: ResetPas
 
   const [bannerError, setBannerError] = useState<DisplayError | null>(null);
   const resetMutation = useResetPassword(getToken);
+  const inFlight = useRef(false);
   const passwordField = register("password");
   const confirmField = register("confirmPassword");
   const [password, confirmPassword] = useWatch({ control, name: ["password", "confirmPassword"] });
   const passwordsMatch = confirmPassword.length > 0 && confirmPassword === password;
 
   function submitValues(values: ResetPasswordFormValues): void {
-    if (resetMutation.isPending) {
+    // The disabled button stops clicks after React re-renders; this flag, set synchronously,
+    // also stops a second submit that arrives before that render.
+    if (inFlight.current) {
       return;
     }
+    inFlight.current = true;
     setBannerError(null);
     resetMutation.mutate(values, {
       onSuccess: () => {
         onDone();
+      },
+      onSettled: () => {
+        inFlight.current = false;
+        resetMutation.reset();
       },
       onError: (error) => {
         const mapped = mapResetPasswordError(error);
@@ -107,6 +115,7 @@ export function ResetPasswordForm({ getToken, onDone, onTokenInvalid }: ResetPas
         }}
         label="Confirm new password"
         autoComplete="new-password"
+        // Spread because exactOptionalPropertyTypes forbids passing help={undefined}.
         {...(passwordsMatch ? { help: "Passwords match" } : {})}
         error={errors.confirmPassword?.message}
       />

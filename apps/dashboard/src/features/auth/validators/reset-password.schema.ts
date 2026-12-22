@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { FIELD_ERROR_MESSAGES } from "../messages/auth.messages.ts";
 
-// The API issues 43 base64url characters; anything else cannot be a live link, so the page
-// shows the link problem without sending it.
-export const resetTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{1,43}$/);
+// The API issues exactly 43 base64url characters (32 random bytes). Anything else, such as a
+// link a mail client cut short, cannot be live: the page shows the link problem at once,
+// before the person types a new password and spends one of the limited attempts.
+export const resetTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export const resetPasswordSchema = z
   .object({

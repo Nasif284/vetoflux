@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { useForgotPassword } from "../hooks/use-forgot-password.ts";
-import { mapForgotPasswordError, type DisplayError } from "../messages/auth.messages.ts";
+import { mapSendAgainError, type SendAgainError } from "../messages/auth.messages.ts";
 
 type SendAgainState =
-  { readonly kind: "idle" | "sent" } | { readonly kind: "error"; readonly error: DisplayError };
+  { readonly kind: "idle" | "sent" } | { readonly kind: "error"; readonly error: SendAgainError };
 
 export interface ForgotPasswordSentProps {
   readonly email: string;
@@ -13,11 +13,14 @@ export interface ForgotPasswordSentProps {
 export function ForgotPasswordSent({ email }: ForgotPasswordSentProps) {
   const [state, setState] = useState<SendAgainState>({ kind: "idle" });
   const sendAgainMutation = useForgotPassword();
+  // Set synchronously on click, so a second click before React re-renders sends nothing.
+  const inFlight = useRef(false);
 
   function sendAgain(): void {
-    if (sendAgainMutation.isPending) {
+    if (inFlight.current) {
       return;
     }
+    inFlight.current = true;
     sendAgainMutation.mutate(
       { email },
       {
@@ -25,10 +28,11 @@ export function ForgotPasswordSent({ email }: ForgotPasswordSentProps) {
           setState({ kind: "sent" });
         },
         onError: (error) => {
-          const mapped = mapForgotPasswordError(error);
-          if (mapped.bannerError !== undefined) {
-            setState({ kind: "error", error: mapped.bannerError });
-          }
+          setState({ kind: "error", error: mapSendAgainError(error) });
+        },
+        onSettled: () => {
+          inFlight.current = false;
+          sendAgainMutation.reset();
         },
       },
     );
@@ -48,10 +52,11 @@ export function ForgotPasswordSent({ email }: ForgotPasswordSentProps) {
   if (state.kind === "error") {
     return (
       <Banner
-        tone={state.error.tone}
-        title={state.error.title}
-        message={state.error.message}
+        tone={state.error.bannerError.tone}
+        title={state.error.bannerError.title}
+        message={state.error.bannerError.message}
         role="alert"
+        {...(state.error.canSendAgain ? { action: sendAgainButton } : {})}
       />
     );
   }

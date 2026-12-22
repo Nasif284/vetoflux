@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
@@ -29,18 +29,24 @@ export function ForgotPasswordForm({ onSent }: ForgotPasswordFormProps) {
 
   const [bannerError, setBannerError] = useState<DisplayError | null>(null);
   const forgotMutation = useForgotPassword();
+  const inFlight = useRef(false);
   const emailField = register("email");
 
   function submitValues(values: ForgotPasswordFormValues): void {
-    // The button is disabled while a request runs, but a fast double click can submit twice
-    // before React re-renders; one request per click keeps the per-email limit intact.
-    if (forgotMutation.isPending) {
+    // The disabled button stops clicks after React re-renders; this flag, set synchronously,
+    // also stops a second submit that arrives before that render.
+    if (inFlight.current) {
       return;
     }
+    inFlight.current = true;
     setBannerError(null);
     forgotMutation.mutate(values, {
       onSuccess: (email) => {
         onSent(email);
+      },
+      onSettled: () => {
+        inFlight.current = false;
+        forgotMutation.reset();
       },
       onError: (error) => {
         const mapped = mapForgotPasswordError(error);

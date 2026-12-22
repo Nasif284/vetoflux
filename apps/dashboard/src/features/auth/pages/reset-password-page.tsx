@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation } from "react-router";
 import { consumeFragmentToken } from "../../../shared/lib/fragment-token.ts";
 import { AuthLayout } from "../../../shared/ui/auth-layout.tsx";
 import { IconLockLarge } from "../../../shared/ui/icons/lock-large.tsx";
@@ -21,14 +21,23 @@ function readResetToken(routerHash: string): string | null {
   return token !== null && resetTokenSchema.safeParse(token).success ? token : null;
 }
 
-export function ResetPasswordPage({ loginPath, forgotPasswordPath }: ResetPasswordPageProps) {
+export function ResetPasswordPage(props: ResetPasswordPageProps) {
   const location = useLocation();
-  const navigate = useNavigate();
+  // A new link opened in a tab already on this page changes only the fragment, which does not
+  // reload the page: keying by it starts the page over so the new token is read. Removing the
+  // fragment with replaceState does not change the router's hash, so this cannot loop.
+  return <ResetPasswordFlow key={location.hash} routerHash={location.hash} {...props} />;
+}
 
+interface ResetPasswordFlowProps extends ResetPasswordPageProps {
+  readonly routerHash: string;
+}
+
+function ResetPasswordFlow({ loginPath, forgotPasswordPath, routerHash }: ResetPasswordFlowProps) {
   // Security: the token is read from the fragment once (the fragment is then removed) and is
   // only passed to the request: it never renders, enters the query cache or storage, and is gone
   // after a reload. It is cleared as soon as the link is used or found dead.
-  const [token, setToken] = useState<string | null>(() => readResetToken(location.hash));
+  const [token, setToken] = useState<string | null>(() => readResetToken(routerHash));
   const [step, setStep] = useState<ResetStep>(token === null ? "link-problem" : "form");
 
   function finish(nextStep: Exclude<ResetStep, "form">): void {
@@ -38,19 +47,9 @@ export function ResetPasswordPage({ loginPath, forgotPasswordPath }: ResetPasswo
 
   return (
     <AuthLayout>
-      {step === "done" ? (
-        <ResetPasswordDone
-          onSignIn={() => {
-            void navigate(loginPath);
-          }}
-        />
-      ) : null}
+      {step === "done" ? <ResetPasswordDone loginPath={loginPath} /> : null}
       {step === "link-problem" ? (
-        <ResetLinkProblem
-          onSendNewLink={() => {
-            void navigate(forgotPasswordPath);
-          }}
-        />
+        <ResetLinkProblem forgotPasswordPath={forgotPasswordPath} />
       ) : null}
       {step === "form" ? (
         <>

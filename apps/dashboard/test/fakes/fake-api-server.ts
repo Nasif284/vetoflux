@@ -701,7 +701,8 @@ export class FakeApiServer {
           entry.used = true;
         }
       }
-      const token = `rs_${this.#nextSeq()}`;
+      // 43 characters, like the 32-byte base64url tokens the API issues.
+      const token = `rs_${this.#nextSeq()}`.padEnd(43, "x");
       this.#resetTokens.set(token, { email, used: false });
       this.#inbox.push({ email, token, link: `/reset-password#token=${token}` });
     }

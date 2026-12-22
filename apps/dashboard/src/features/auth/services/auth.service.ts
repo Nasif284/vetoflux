@@ -60,7 +60,8 @@ export function createAuthService(http: HttpClient) {
     },
 
     async forgotPassword(values: ForgotPasswordFormValues): Promise<string> {
-      const email = values.email.trim();
+      // forgotPasswordSchema has already trimmed the email.
+      const email = values.email;
       const body: ForgotPasswordRequest = { email };
       await http.request<undefined>("/api/v1/auth/password/forgot", {
         method: "POST",
