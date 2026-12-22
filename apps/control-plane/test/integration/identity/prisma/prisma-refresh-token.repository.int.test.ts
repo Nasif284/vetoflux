@@ -322,6 +322,34 @@ describe("PrismaRefreshTokenRepository", () => {
     expect((await readStored(admin, tokenId(4))).revokedAt).toBeNull();
   });
 
+  it("revokeAllForUser revokes every unrevoked row of the user and none of another user's", async () => {
+    await seedToken(admin, buildToken(2));
+    await seedToken(admin, buildToken(1, { replacedById: tokenId(2), revokedAt: EARLIER }));
+    await seedToken(admin, buildToken(3, { familyId: FAMILY_2 }));
+    await seedToken(admin, buildToken(4, { userId: USER_B }));
+    await seedToken(admin, buildToken(5, { userId: USER_B, familyId: FAMILY_2 }));
+
+    await withUser(app, USER_A, (tx) =>
+      new PrismaRefreshTokenRepository(tx).revokeAllForUser(UserId.create(USER_A), NOW),
+    );
+
+    expect((await readStored(admin, tokenId(1))).revokedAt?.getTime()).toBe(EARLIER.getTime());
+    expect((await readStored(admin, tokenId(2))).revokedAt?.getTime()).toBe(NOW.getTime());
+    expect((await readStored(admin, tokenId(3))).revokedAt?.getTime()).toBe(NOW.getTime());
+    expect((await readStored(admin, tokenId(4))).revokedAt).toBeNull();
+    expect((await readStored(admin, tokenId(5))).revokedAt).toBeNull();
+  });
+
+  it("revokeAllForUser in user A's context cannot revoke user B's rows (RLS)", async () => {
+    await seedToken(admin, buildToken(4, { userId: USER_B }));
+
+    await withUser(app, USER_A, (tx) =>
+      new PrismaRefreshTokenRepository(tx).revokeAllForUser(UserId.create(USER_B), NOW),
+    );
+
+    expect((await readStored(admin, tokenId(4))).revokedAt).toBeNull();
+  });
+
   it("findByHashForUpdate locks the row until the transaction ends", async () => {
     await seedToken(admin, buildToken(1));
     const events: string[] = [];

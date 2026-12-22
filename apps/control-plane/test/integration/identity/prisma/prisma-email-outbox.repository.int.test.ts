@@ -2,6 +2,7 @@ import { open } from "@vetoflux/crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { openEmailPayload } from "../../../../src/shared/infrastructure/email/email-payload-codec.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
+import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infrastructure/repositories/prisma/prisma-identity-transaction.ts";
 import { PrismaEmailOutboxRepository } from "../../../../src/modules/identity/infrastructure/repositories/prisma-email-outbox.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
@@ -25,6 +26,10 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
     throw new Error(`test setup: no URL for login ${name}`);
   }
   return url;
+}
+
+function userIdOf(id: string): UserId {
+  return UserId.create(id);
 }
 
 function seedUser(admin: PrismaClient, id: string, email: string): Promise<number> {
@@ -327,6 +332,64 @@ describe("PrismaEmailOutboxRepository", () => {
           throw new Error("work failed");
         }),
       );
+      expect(await readOutbox(admin)).toEqual([]);
+    });
+  });
+
+  describe("password reset emails (asUser)", () => {
+    const RESET_ID = "0190a1b2-0000-7000-8000-0000000d0001";
+    const RESET_TOKEN = "tok-RESET-SECRET-q1w2e3";
+    const RESET_URL = `https://app.example.com/reset-password#token=${RESET_TOKEN}`;
+
+    function transaction(): PrismaIdentityTransaction {
+      return new PrismaIdentityTransaction(
+        app,
+        { emailPayloadKey: PAYLOAD_KEY, newId: () => RESET_ID },
+        new PrismaTransactionScope(app),
+      );
+    }
+
+    function enqueueReset(asUserId: string, toEmail: string): Promise<void> {
+      return transaction().asUser(userIdOf(asUserId), (repositories) =>
+        repositories.emailOutbox.enqueuePasswordResetEmail({
+          toEmail: EmailAddress.create(toEmail),
+          resetUrl: RESET_URL,
+          linkExpiresAt: LINK_EXPIRES_AT,
+        }),
+      );
+    }
+
+    it("a reset payload does not contain the token or link in plain text and opens only with its row id and template", async () => {
+      await enqueueReset(USER_A, EMAIL_A);
+
+      const row = requireRow(await readOutbox(admin));
+      expect(row).toMatchObject({
+        id: RESET_ID,
+        workspaceId: null,
+        toEmail: EMAIL_A,
+        template: "password_reset",
+        status: "queued",
+      });
+      const raw = Buffer.from(row.payloadEnc).toString("latin1");
+      expect(raw).not.toContain(RESET_TOKEN);
+      expect(raw).not.toContain("reset-password");
+      expect(
+        openEmailPayload(
+          PAYLOAD_KEY,
+          { rowId: RESET_ID, template: "password_reset" },
+          row.payloadEnc,
+        ),
+      ).toEqual({ reset_url: RESET_URL, link_expires_at: LINK_EXPIRES_AT.toISOString() });
+      expect(decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${RESET_ID}|signup_continue`)).toBeNull();
+      expect(decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${ROW_ID}|password_reset`)).toBeNull();
+      expect(
+        decryptPayload(row.payloadEnc, PAYLOAD_KEY, `${RESET_ID}|password_reset`),
+      ).not.toBeNull();
+    });
+
+    it("refuses a reset email to another user's address and stores nothing", async () => {
+      await rejectionOf(() => enqueueReset(USER_A, EMAIL_B));
+
       expect(await readOutbox(admin)).toEqual([]);
     });
   });
