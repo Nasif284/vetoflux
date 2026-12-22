@@ -75,7 +75,7 @@ export function AuthLayout({ title, subtitle, footer, children }: AuthLayoutProp
             ) : null}
             {children}
             {footer !== undefined ? (
-              <div className="flex items-center gap-4 text-small text-text-secondary">
+              <div className="flex items-center justify-center gap-4 text-small text-text-secondary">
                 {footer}
               </div>
             ) : null}
