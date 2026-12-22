@@ -1,25 +1,25 @@
 import type { IconProps } from "./alert.tsx";
 
-export function IconKey({ size = 20, className }: IconProps) {
+export function IconKey({ size = 22, className }: IconProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 20 20"
+      viewBox="0 0 22 22"
       fill="none"
       aria-hidden="true"
       className={className}
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
-        d="M10 12.5C10 14.3409 8.50763 15.8333 6.66668 15.8333C4.82573 15.8333 3.33334 14.3409 3.33334 12.5C3.33334 10.659 4.82573 9.16666 6.66668 9.16666C8.50763 9.16666 10 10.659 10 12.5Z"
+        d="M11 13.7497C11 15.7747 9.35837 17.4163 7.33332 17.4163C5.30828 17.4163 3.66666 15.7747 3.66666 13.7497C3.66666 11.7246 5.30828 10.083 7.33332 10.083C9.35837 10.083 11 11.7246 11 13.7497Z"
         stroke="currentColor"
         strokeWidth="1.33333"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        d="M9.16666 10L16.6667 2.5M14.1667 5L15.8333 6.66667M12.0833 7.08333L13.75 8.75"
+        d="M10.0833 11L18.3333 2.75M15.5833 5.5L17.4167 7.33333M13.2917 7.79167L15.125 9.625"
         stroke="currentColor"
         strokeWidth="1.33333"
         strokeLinecap="round"

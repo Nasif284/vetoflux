@@ -32,7 +32,7 @@ export function ForgotPasswordPage({ loginPath }: ForgotPasswordPageProps) {
         }
       >
         <AuthIconHeading
-          icon={<IconMail size={22} />}
+          icon={<IconMail />}
           title="Check your email"
           subtitle={`If an account exists for ${sentEmail}, a reset link is on its way. It works once, for 30 minutes.`}
         />
@@ -51,7 +51,7 @@ export function ForgotPasswordPage({ loginPath }: ForgotPasswordPageProps) {
       }
     >
       <AuthIconHeading
-        icon={<IconKey size={22} />}
+        icon={<IconKey />}
         title="Reset your password"
         subtitle="Enter your work email. If an account exists, we’ll send a reset link that works for 30 minutes."
       />
