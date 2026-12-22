@@ -7,7 +7,7 @@ import process from "node:process";
 
 const migratorUrl = process.env["S4_MIGRATOR_DATABASE_URL"];
 if (migratorUrl === undefined || migratorUrl === "") {
-  process.stderr.write("S4_MIGRATOR_DATABASE_URL is not set (see .env.example).\n");
+  process.stderr.write("S4_MIGRATOR_DATABASE_URL is not set (see apps/control-plane/.env.example).\n");
   process.exit(1);
 }
 
