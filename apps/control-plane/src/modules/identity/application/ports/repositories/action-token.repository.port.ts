@@ -4,6 +4,10 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
 export interface ActionTokenRepository {
+  /** Reads without a lock; returns used and expired tokens too. */
+  findByHash(hash: TokenHash): Promise<ActionToken | null>;
+
+  /** Locks the row; finds only unused tokens (a used one is hidden from FOR UPDATE). */
   findByHashForUpdate(hash: TokenHash): Promise<ActionToken | null>;
 
   save(token: ActionToken): Promise<void>;

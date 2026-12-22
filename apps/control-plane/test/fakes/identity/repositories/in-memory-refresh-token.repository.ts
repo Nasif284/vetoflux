@@ -1,4 +1,5 @@
 import { RefreshToken } from "../../../../src/modules/identity/domain/entities/refresh-token.entity.ts";
+import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { RefreshTokenRepository } from "../../../../src/modules/identity/application/ports/repositories/refresh-token.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
@@ -25,9 +26,14 @@ function copyOf(token: RefreshToken, changes: { revokedAt?: Date } = {}): Refres
 
 export class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
   readonly #store: InMemoryIdentityStore;
+  #revokeAllFailure: Error | null = null;
 
   constructor(store: InMemoryIdentityStore) {
     this.#store = store;
+  }
+
+  failRevokeAllWith(error: Error): void {
+    this.#revokeAllFailure = error;
   }
 
   findByHashForUpdate(hash: TokenHash): Promise<RefreshToken | null> {
@@ -63,6 +69,18 @@ export class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
   revokeFamily(familyId: string, now: Date): Promise<void> {
     for (const stored of [...this.#store.refreshTokens.values()]) {
       if (stored.familyId === familyId && stored.revokedAt === null) {
+        this.#store.refreshTokens.set(stored.id, copyOf(stored, { revokedAt: now }));
+      }
+    }
+    return Promise.resolve();
+  }
+
+  revokeAllForUser(userId: UserId, now: Date): Promise<void> {
+    if (this.#revokeAllFailure !== null) {
+      return Promise.reject(this.#revokeAllFailure);
+    }
+    for (const stored of [...this.#store.refreshTokens.values()]) {
+      if (stored.userId.equals(userId) && stored.revokedAt === null) {
         this.#store.refreshTokens.set(stored.id, copyOf(stored, { revokedAt: now }));
       }
     }

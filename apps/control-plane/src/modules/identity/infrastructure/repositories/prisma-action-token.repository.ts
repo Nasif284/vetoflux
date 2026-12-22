@@ -13,6 +13,13 @@ export class PrismaActionTokenRepository implements ActionTokenRepository {
     this.#tx = tx;
   }
 
+  async findByHash(hash: TokenHash): Promise<ActionToken | null> {
+    const row = await this.#tx.userActionToken.findUnique({
+      where: { tokenHash: new Uint8Array(hash.toBytes()) },
+    });
+    return row === null ? null : ActionTokenMapper.toDomain(row);
+  }
+
   async findByHashForUpdate(hash: TokenHash): Promise<ActionToken | null> {
     // Security: lock first (Prisma has no FOR UPDATE), so a second use of the link sees it used.
     const locked = await this.#tx.$queryRaw<{ id: string }[]>`

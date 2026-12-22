@@ -26,11 +26,14 @@ export class InMemoryActionTokenRepository implements ActionTokenRepository {
     this.#store = store;
   }
 
-  findByHashForUpdate(hash: TokenHash): Promise<ActionToken | null> {
-    const found = [...this.#store.actionTokens.values()].find((stored) =>
-      sameBytes(stored.tokenHash.toBytes(), hash.toBytes()),
-    );
+  findByHash(hash: TokenHash): Promise<ActionToken | null> {
+    const found = this.#find(hash);
     return Promise.resolve(found === undefined ? null : copyOf(found));
+  }
+
+  findByHashForUpdate(hash: TokenHash): Promise<ActionToken | null> {
+    const found = this.#find(hash);
+    return Promise.resolve(found === undefined || found.usedAt !== null ? null : copyOf(found));
   }
 
   add(token: ActionToken): Promise<void> {
@@ -46,8 +49,12 @@ export class InMemoryActionTokenRepository implements ActionTokenRepository {
   }
 
   save(token: ActionToken): Promise<void> {
-    if (!this.#store.actionTokens.has(token.id)) {
+    const stored = this.#store.actionTokens.get(token.id);
+    if (stored === undefined) {
       return Promise.reject(new Error("save of an action token that was never added"));
+    }
+    if (stored.usedAt !== null && token.usedAt === null) {
+      return Promise.reject(new Error("row-level security refused reopening a used action token"));
     }
     this.#store.actionTokens.set(token.id, copyOf(token));
     return Promise.resolve();
@@ -67,6 +74,12 @@ export class InMemoryActionTokenRepository implements ActionTokenRepository {
       (stored) => stored.createdAt.getTime() >= since.getTime(),
     ).length;
     return Promise.resolve(count);
+  }
+
+  #find(hash: TokenHash): ActionToken | undefined {
+    return [...this.#store.actionTokens.values()].find((stored) =>
+      sameBytes(stored.tokenHash.toBytes(), hash.toBytes()),
+    );
   }
 
   #tokensOf(userId: UserId, purpose: ActionTokenPurpose): ActionToken[] {
