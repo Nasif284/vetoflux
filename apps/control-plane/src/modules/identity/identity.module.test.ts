@@ -41,11 +41,19 @@ import {
 import { StartGoogleSignInUseCase } from "./application/use-cases/start-google-sign-in.use-case.ts";
 import { START_SIGN_UP } from "./application/ports/use-cases/start-sign-up.use-case.port.ts";
 import { StartSignUpUseCase } from "./application/use-cases/start-sign-up.use-case.ts";
+import { REQUEST_PASSWORD_RESET } from "./application/ports/use-cases/request-password-reset.use-case.port.ts";
+import { RequestPasswordResetUseCase } from "./application/use-cases/request-password-reset.use-case.ts";
+import { RESET_PASSWORD } from "./application/ports/use-cases/reset-password.use-case.port.ts";
+import { ResetPasswordUseCase } from "./application/use-cases/reset-password.use-case.ts";
+import { UPDATE_USER_PROFILE } from "./application/ports/use-cases/update-user-profile.use-case.port.ts";
+import { UpdateUserProfileUseCase } from "./application/use-cases/update-user-profile.use-case.ts";
 import { IdentityModule } from "./identity.module.ts";
 import * as identityIndex from "./index.ts";
 import { IdentityRequestAuthenticator } from "./interface/http/guards/identity-request-authenticator.ts";
 import { AuthController } from "./interface/http/controllers/auth.controller.ts";
 import { GoogleAuthController } from "./interface/http/controllers/google-auth.controller.ts";
+import { PasswordController } from "./interface/http/controllers/password.controller.ts";
+import { ProfileController } from "./interface/http/controllers/profile.controller.ts";
 
 const EXPORTED_AUTHENTICATE = Symbol("ExportedAuthenticate");
 const EXPORTED_CHECK_ACCOUNT_EXISTS = Symbol("ExportedCheckAccountExists");
@@ -92,9 +100,17 @@ const USE_CASES = [
   ["GetUserProfile", GET_USER_PROFILE, GetUserProfileUseCase],
   ["CheckAccountExists", CHECK_ACCOUNT_EXISTS, CheckAccountExistsUseCase],
   ["RegisterInvitedUser", REGISTER_INVITED_USER, RegisterInvitedUserUseCase],
+  ["RequestPasswordReset", REQUEST_PASSWORD_RESET, RequestPasswordResetUseCase],
+  ["ResetPassword", RESET_PASSWORD, ResetPasswordUseCase],
+  ["UpdateUserProfile", UPDATE_USER_PROFILE, UpdateUserProfileUseCase],
 ] as const;
 
-const CONTROLLERS = [AuthController, GoogleAuthController] as const;
+const CONTROLLERS = [
+  AuthController,
+  GoogleAuthController,
+  PasswordController,
+  ProfileController,
+] as const;
 
 async function compile(...extra: NonNullable<ModuleMetadata["imports"]>): Promise<TestingModule> {
   return Test.createTestingModule({
@@ -132,10 +148,15 @@ describe("IdentityModule", () => {
     },
   );
 
-  it("provides exactly the two controllers, with no email-verification controller", () => {
+  it("provides exactly the four controllers, with no email-verification controller", () => {
     const controllers: unknown = Reflect.getMetadata("controllers", IdentityModule);
 
-    expect(controllers).toEqual([AuthController, GoogleAuthController]);
+    expect(controllers).toEqual([
+      AuthController,
+      GoogleAuthController,
+      PasswordController,
+      ProfileController,
+    ]);
   });
 
   it("index.ts exports StartSignUp and CompleteSignUp, not the removed sign-up use cases", () => {

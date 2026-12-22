@@ -13,6 +13,13 @@ export class PrismaActionTokenRepository implements ActionTokenRepository {
     this.#tx = tx;
   }
 
+  async findByHash(hash: TokenHash): Promise<ActionToken | null> {
+    const row = await this.#tx.userActionToken.findUnique({
+      where: { tokenHash: new Uint8Array(hash.toBytes()) },
+    });
+    return row === null ? null : ActionTokenMapper.toDomain(row);
+  }
+
   async findByHashForUpdate(hash: TokenHash): Promise<ActionToken | null> {
     // Security: lock first (Prisma has no FOR UPDATE), so a second use of the link sees it used.
     const locked = await this.#tx.$queryRaw<{ id: string }[]>`
@@ -49,6 +56,11 @@ export class PrismaActionTokenRepository implements ActionTokenRepository {
   }
 
   async add(token: ActionToken): Promise<void> {
-    await this.#tx.userActionToken.create({ data: ActionTokenMapper.toCreateData(token) });
+    // Raw INSERT of only s4_app's granted columns; Prisma would name every column.
+    const row = ActionTokenMapper.toInsertRow(token);
+    await this.#tx.$executeRaw`
+      INSERT INTO user_action_tokens (id, user_id, purpose, token_hash, expires_at, requested_ip)
+      VALUES (${row.id}::uuid, ${row.userId}::uuid, ${row.purpose}, ${row.tokenHash}::bytea,
+              ${row.expiresAt}::timestamptz, ${row.requestedIp}::inet)`;
   }
 }

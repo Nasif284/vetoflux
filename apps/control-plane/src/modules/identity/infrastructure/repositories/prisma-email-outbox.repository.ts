@@ -3,6 +3,7 @@ import type { TransactionClient } from "../../../../shared/infrastructure/prisma
 import type {
   EmailOutboxRepository,
   ExistingAccountEmail,
+  PasswordResetEmail,
   SignupEmail,
 } from "../../application/ports/repositories/email-outbox.repository.port.ts";
 import type { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
@@ -40,6 +41,13 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
   enqueueExistingAccountEmail(email: ExistingAccountEmail): Promise<void> {
     return this.#enqueue(EmailTemplates.SIGNUP_EXISTING_ACCOUNT, email.toEmail, {
       login_url: email.loginUrl,
+      link_expires_at: email.linkExpiresAt.toISOString(),
+    });
+  }
+
+  enqueuePasswordResetEmail(email: PasswordResetEmail): Promise<void> {
+    return this.#enqueue(EmailTemplates.PASSWORD_RESET, email.toEmail, {
+      reset_url: email.resetUrl,
       link_expires_at: email.linkExpiresAt.toISOString(),
     });
   }

@@ -1,11 +1,17 @@
-import type {
-  Prisma,
-  UserActionToken as ActionTokenRow,
-} from "../../../../../generated/prisma/client.ts";
+import type { UserActionToken as ActionTokenRow } from "../../../../../generated/prisma/client.ts";
 import { ActionToken } from "../../../domain/entities/action-token.entity.ts";
 import { ActionTokenPurpose } from "../../../domain/value-objects/action-token-purpose.value-object.ts";
 import { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
+
+export interface ActionTokenInsertRow {
+  id: string;
+  userId: string;
+  purpose: string;
+  tokenHash: Uint8Array;
+  expiresAt: Date;
+  requestedIp: string | null;
+}
 
 export const ActionTokenMapper = {
   toDomain(row: ActionTokenRow): ActionToken {
@@ -25,16 +31,14 @@ export const ActionTokenMapper = {
     }
   },
 
-  toCreateData(token: ActionToken): Prisma.UserActionTokenUncheckedCreateInput {
+  toInsertRow(token: ActionToken): ActionTokenInsertRow {
     return {
       id: token.id,
       userId: token.userId.value,
       purpose: token.purpose.value,
       tokenHash: new Uint8Array(token.tokenHash.toBytes()),
       expiresAt: token.expiresAt,
-      usedAt: token.usedAt,
       requestedIp: token.requestedIp,
-      createdAt: token.createdAt,
     };
   },
 };

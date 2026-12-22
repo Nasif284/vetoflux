@@ -228,6 +228,7 @@ describe("GET /me", () => {
         id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
         email: "ada@example.com",
         displayName: "Ada Lovelace",
+        version: 1,
       },
       workspaces: [],
     });
@@ -289,6 +290,7 @@ describe("GET /me", () => {
       "displayName",
       "email",
       "id",
+      "version",
     ]);
     expect(Object.keys(workspacesOf(response)[0] ?? {}).sort()).toEqual([
       "id",

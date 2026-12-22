@@ -6,7 +6,7 @@ import {
   type RateLimitScope,
 } from "../../../domain/enums/rate-limit-scope.enum.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
-import { ClientAddress } from "../../../domain/value-objects/client-address.value-object.ts";
+import { ClientAddress } from "../../../../../shared/domain/value-objects/client-address.value-object.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { InvitedAccounts } from "../../ports/services/invited-accounts.port.ts";
 import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";

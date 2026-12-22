@@ -197,4 +197,28 @@ describe("ActionToken", () => {
     expect(token.usedAt?.toISOString()).toBe(minutesAfter(T0, 5).toISOString());
     expect(token.createdAt.toISOString()).toBe(T0.toISOString());
   });
+
+  it("ActionToken.isUsableAt is false for a used token and at exactly expiresAt, and does not consume", () => {
+    const token = issueAt(T0);
+    const expiresAt = minutesAfter(T0, 30);
+
+    expect(token.isUsableAt(PASSWORD_RESET, minutesAfter(T0, 29))).toBe(true);
+    expect(token.isUsableAt(PASSWORD_RESET, expiresAt)).toBe(false);
+    expect(token.isUsableAt(PASSWORD_RESET, minutesAfter(T0, 31))).toBe(false);
+    expect(token.usedAt).toBeNull();
+
+    token.consume(PASSWORD_RESET, minutesAfter(T0, 5));
+
+    expect(token.isUsableAt(PASSWORD_RESET, minutesAfter(T0, 6))).toBe(false);
+  });
+
+  it("ActionToken.isUsableAt does not consume: the token can still be used afterwards", () => {
+    const token = issueAt(T0);
+
+    expect(token.isUsableAt(PASSWORD_RESET, minutesAfter(T0, 1))).toBe(true);
+    expect(token.isUsableAt(PASSWORD_RESET, minutesAfter(T0, 1))).toBe(true);
+    expect(token.usedAt).toBeNull();
+    token.consume(PASSWORD_RESET, minutesAfter(T0, 2));
+    expect(token.usedAt).toEqual(minutesAfter(T0, 2));
+  });
 });

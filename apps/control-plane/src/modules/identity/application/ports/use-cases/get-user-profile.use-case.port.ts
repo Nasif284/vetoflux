@@ -6,6 +6,7 @@ export interface GetUserProfileResult {
   userId: string;
   email: string;
   displayName: string;
+  version: number;
 }
 
 export interface GetUserProfile {

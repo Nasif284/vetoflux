@@ -7,6 +7,10 @@ export interface UserProfile {
   displayName: string;
 }
 
+export interface CurrentUserProfile extends UserProfile {
+  version: number;
+}
+
 export interface UserDirectory {
-  profileOf(userId: UserId): Promise<UserProfile | null>;
+  profileOf(userId: UserId): Promise<CurrentUserProfile | null>;
 }

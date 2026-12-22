@@ -84,6 +84,11 @@ export class RefreshSessionUseCase implements RefreshSession {
     input: RefreshSessionInput,
     repositories: IdentityRepositories,
   ): Promise<Outcome> {
+    // Security: the user row is locked first, like reset, so a refresh never outlives a reset.
+    const user = await repositories.users.findByIdForUpdate(userId);
+    if (user === null) {
+      return UNAUTHENTICATED;
+    }
     const now = this.#clock.now();
     const current = await repositories.refreshTokens.findByHashForUpdate(hash);
     if (current === null) {
@@ -96,10 +101,6 @@ export class RefreshSessionUseCase implements RefreshSession {
       return { kind: "refused", code: ErrorCodes.REFRESH_REUSED };
     }
     if (decision === "expired") {
-      return UNAUTHENTICATED;
-    }
-    const user = await repositories.users.findById(userId);
-    if (user === null) {
       return UNAUTHENTICATED;
     }
 

@@ -45,6 +45,9 @@ export const SharedErrors = {
   authenticationRequired: (options: CauseOption = {}) =>
     new DomainError(ErrorCodes.UNAUTHENTICATED, "Authentication required", options),
 
+  rateLimiterUnavailable: (cause: unknown) =>
+    new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "Try again in a moment.", { cause }),
+
   notFound: () => new DomainError(ErrorCodes.NOT_FOUND, "Not found"),
 
   notAllowedInWorkspace: (options: CauseOption = {}) =>

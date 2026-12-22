@@ -30,6 +30,33 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
   },
   {
     method: "post",
+    path: "/api/v1/auth/password/forgot",
+    auth: "none",
+    body: "ForgotPasswordRequest",
+    success: { status: 202, schema: "MessageResponse" },
+    errors: [
+      "VF_VALIDATION_FAILED",
+      "VF_PAYLOAD_TOO_LARGE",
+      "VF_RATE_LIMITED",
+      "VF_DEPENDENCY_UNAVAILABLE",
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/password/reset",
+    auth: "none",
+    body: "ResetPasswordRequest",
+    success: { status: 200, schema: "MessageResponse" },
+    errors: [
+      "VF_VALIDATION_FAILED",
+      "VF_PAYLOAD_TOO_LARGE",
+      "VF_TOKEN_INVALID",
+      "VF_RATE_LIMITED",
+      "VF_DEPENDENCY_UNAVAILABLE",
+    ],
+  },
+  {
+    method: "post",
     path: "/api/v1/auth/signup/complete",
     auth: "none",
     body: "CompleteSignUpRequest",
@@ -111,6 +138,14 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     auth: "bearer",
     success: { status: 200, schema: "MeResponseEnvelope" },
     errors: SIGNED_IN,
+  },
+  {
+    method: "patch",
+    path: "/api/v1/me",
+    auth: "bearer",
+    body: "UpdateProfileRequest",
+    success: { status: 200, schema: "ProfileResponseEnvelope" },
+    errors: [...SIGNED_IN, "VF_VALIDATION_FAILED", "VF_PAYLOAD_TOO_LARGE", "VF_VERSION_CONFLICT"],
   },
   {
     method: "post",

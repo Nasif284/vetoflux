@@ -86,7 +86,7 @@ describe("PrismaIdentityLookupRepository", () => {
     await admin.$executeRaw`
       INSERT INTO user_action_tokens (id, user_id, purpose, token_hash, expires_at, used_at)
       VALUES (${ACTION_A}::uuid, ${USER_A}::uuid, 'password_reset', decode(${HASH_A_HEX}, 'hex'),
-              ${daysFromNow(1)}::timestamptz, now())`;
+              now() + interval '30 minutes', now())`;
 
     const found = await lookups.findUserIdByActionTokenHash(tokenHash(HASH_A_HEX));
     const unknown = await lookups.findUserIdByActionTokenHash(tokenHash(HASH_UNKNOWN_HEX));

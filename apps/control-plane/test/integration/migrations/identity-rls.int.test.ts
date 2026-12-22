@@ -100,8 +100,11 @@ function insertRefreshToken(
 interface ActionTokenOptions {
   purpose?: string;
   expiresAt?: Date;
-  usedAt?: Date | null;
+  usedAt?: Date;
+  createdAt?: Date;
 }
+
+const ACTION_TOKEN_LIFETIME_MS = 30 * 60 * 1000;
 
 function insertActionToken(
   db: Queryable,
@@ -111,12 +114,20 @@ function insertActionToken(
   options: ActionTokenOptions = {},
 ): Promise<number> {
   const purpose = options.purpose ?? "password_reset";
-  const expiresAt = options.expiresAt ?? daysFromNow(1);
+  if (options.usedAt === undefined && options.createdAt === undefined) {
+    const expiresAt = options.expiresAt ?? new Date(Date.now() + ACTION_TOKEN_LIFETIME_MS);
+    return db.$executeRaw`
+      INSERT INTO user_action_tokens (id, user_id, purpose, token_hash, expires_at)
+      VALUES (${id}::uuid, ${userId}::uuid, ${purpose}, decode(${hashHex}, 'hex'),
+              ${expiresAt}::timestamptz)`;
+  }
+  const createdAt = options.createdAt ?? new Date();
+  const expiresAt = options.expiresAt ?? new Date(createdAt.getTime() + ACTION_TOKEN_LIFETIME_MS);
   const usedAt = options.usedAt ?? null;
   return db.$executeRaw`
-    INSERT INTO user_action_tokens (id, user_id, purpose, token_hash, expires_at, used_at)
+    INSERT INTO user_action_tokens (id, user_id, purpose, token_hash, expires_at, used_at, created_at)
     VALUES (${id}::uuid, ${userId}::uuid, ${purpose}, decode(${hashHex}, 'hex'),
-            ${expiresAt}::timestamptz, ${usedAt}::timestamptz)`;
+            ${expiresAt}::timestamptz, ${usedAt}::timestamptz, ${createdAt}::timestamptz)`;
 }
 
 interface OutboxOptions {
@@ -470,6 +481,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
       });
       await insertActionToken(admin, "0190a1b2-0000-7000-8000-0000000003d2", USER_A, "e2e2e2e2", {
         purpose: "password_reset",
+        createdAt: new Date(daysFromNow(-1).getTime() - ACTION_TOKEN_LIFETIME_MS),
         expiresAt: daysFromNow(-1),
       });
 

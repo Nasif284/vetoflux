@@ -5,6 +5,7 @@ import type { User } from "../../../../src/modules/identity/domain/entities/user
 import type { SignupRequest } from "../../../../src/modules/identity/domain/entities/signup-request.entity.ts";
 import type {
   ExistingAccountEmail,
+  PasswordResetEmail,
   SignupEmail,
 } from "../../../../src/modules/identity/application/ports/repositories/email-outbox.repository.port.ts";
 
@@ -16,6 +17,7 @@ export interface IdentityStoreSnapshot {
   signupRequests: Map<string, SignupRequest>;
   signupEmails: SignupEmail[];
   existingAccountEmails: ExistingAccountEmail[];
+  passwordResetEmails: PasswordResetEmail[];
 }
 
 export class InMemoryIdentityStore {
@@ -26,6 +28,7 @@ export class InMemoryIdentityStore {
   signupRequests = new Map<string, SignupRequest>();
   signupEmails: SignupEmail[] = [];
   existingAccountEmails: ExistingAccountEmail[] = [];
+  passwordResetEmails: PasswordResetEmail[] = [];
 
   snapshot(): IdentityStoreSnapshot {
     return {
@@ -36,6 +39,7 @@ export class InMemoryIdentityStore {
       signupRequests: new Map(this.signupRequests),
       signupEmails: [...this.signupEmails],
       existingAccountEmails: [...this.existingAccountEmails],
+      passwordResetEmails: [...this.passwordResetEmails],
     };
   }
 
@@ -47,5 +51,6 @@ export class InMemoryIdentityStore {
     this.signupRequests = new Map(snapshot.signupRequests);
     this.signupEmails = [...snapshot.signupEmails];
     this.existingAccountEmails = [...snapshot.existingAccountEmails];
+    this.passwordResetEmails = [...snapshot.passwordResetEmails];
   }
 }

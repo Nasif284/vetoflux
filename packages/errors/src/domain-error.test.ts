@@ -81,4 +81,20 @@ describe("DomainError", () => {
 
     expect(err.cause).toBe(cause);
   });
+
+  it("keeps a positive whole retryAfterSeconds and drops any other value", () => {
+    const limited = new DomainError("VF_RATE_LIMITED", "Too many requests", {
+      retryAfterSeconds: 120,
+    });
+    expect(limited.retryAfterSeconds).toBe(120);
+    expect(
+      new DomainError("VF_RATE_LIMITED", "Too many requests").retryAfterSeconds,
+    ).toBeUndefined();
+    for (const invalid of [0, -5, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const err = new DomainError("VF_RATE_LIMITED", "Too many requests", {
+        retryAfterSeconds: invalid,
+      });
+      expect(err.retryAfterSeconds).toBeUndefined();
+    }
+  });
 });

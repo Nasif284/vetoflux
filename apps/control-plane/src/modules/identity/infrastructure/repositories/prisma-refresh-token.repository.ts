@@ -1,3 +1,4 @@
+import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { RefreshTokenRepository } from "../../application/ports/repositories/refresh-token.repository.port.ts";
 import type { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
@@ -40,6 +41,13 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
   async revokeFamily(familyId: string, now: Date): Promise<void> {
     await this.#tx.refreshToken.updateMany({
       where: { familyId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+  }
+
+  async revokeAllForUser(userId: UserId, now: Date): Promise<void> {
+    await this.#tx.refreshToken.updateMany({
+      where: { userId: userId.value, revokedAt: null },
       data: { revokedAt: now },
     });
   }

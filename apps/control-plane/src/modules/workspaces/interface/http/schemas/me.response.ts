@@ -5,6 +5,7 @@ export interface MeResponse {
     id: string;
     email: string;
     displayName: string;
+    version: number;
   };
   workspaces: {
     id: string;
@@ -24,6 +25,9 @@ export class MeUserDoc {
 
   @ApiProperty({ type: String })
   displayName!: string;
+
+  @ApiProperty({ type: "integer", minimum: 1 })
+  version!: number;
 }
 
 @ApiSchema({ name: "MeWorkspace" })

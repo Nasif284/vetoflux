@@ -31,6 +31,7 @@ function aResult(workspaces: GetCurrentUserResult["workspaces"]): GetCurrentUser
       userId: UserId.create(USER_UUID),
       email: EmailAddress.create("ada@example.com"),
       displayName: "Ada Lovelace",
+      version: 4,
     },
     workspaces,
   };
@@ -53,7 +54,12 @@ describe("toMeResponse", () => {
       "displayName",
       "email",
       "id",
+      "version",
     ]);
+  });
+
+  it("gives the user's version, which Update my profile needs", () => {
+    expect(toMeResponse(aResult([])).user.version).toBe(4);
   });
 
   it("gives the user a usr_ id of 32 lowercase hex digits", () => {
@@ -63,6 +69,7 @@ describe("toMeResponse", () => {
       id: "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77",
       email: "ada@example.com",
       displayName: "Ada Lovelace",
+      version: 4,
     });
     expect(user.id).toMatch(/^usr_[0-9a-f]{32}$/);
   });

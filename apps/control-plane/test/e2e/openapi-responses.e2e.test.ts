@@ -77,7 +77,12 @@ describe("real responses match the committed OpenAPI document", () => {
 
   it("would catch an undocumented field, a missing field and a wrong type", () => {
     const schema = responseSchema(document, "get", "/api/v1/me", 200) ?? {};
-    const user = { id: `usr_${"a".repeat(32)}`, email: "a@example.com", displayName: "A" };
+    const user = {
+      id: `usr_${"a".repeat(32)}`,
+      email: "a@example.com",
+      displayName: "A",
+      version: 1,
+    };
     const envelope = (data: object): object => ({ statusCode: 200, message: "OK.", data });
 
     expect(schemaProblems(document, schema, envelope({ user, workspaces: [] }))).toEqual([]);

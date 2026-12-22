@@ -1,13 +1,13 @@
 import type { MyWorkspace } from "../../repositories/membership.repository.port.ts";
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { UserProfile } from "../../services/user-directory.port.ts";
+import type { CurrentUserProfile } from "../../services/user-directory.port.ts";
 
 export interface GetCurrentUserInput {
   userId: UserId;
 }
 
 export interface GetCurrentUserResult {
-  user: UserProfile;
+  user: CurrentUserProfile;
   workspaces: MyWorkspace[];
 }
 

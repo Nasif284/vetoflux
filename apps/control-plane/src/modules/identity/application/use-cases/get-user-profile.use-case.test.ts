@@ -31,7 +31,7 @@ function setup() {
     );
   }
 
-  return { transaction, getUserProfile, seedUser };
+  return { store, transaction, getUserProfile, seedUser };
 }
 
 describe("GetUserProfile", () => {
@@ -73,7 +73,37 @@ describe("GetUserProfile", () => {
       userId: USER_ID,
       email: "ada@example.com",
       displayName: "Ada Lovelace",
+      version: 1,
     });
+  });
+
+  it("returns the stored version, which PATCH /me needs", async () => {
+    const { getUserProfile, seedUser, store } = setup();
+    seedUser(USER_ID);
+    const stored = store.users.get(USER_ID);
+    if (stored === undefined) {
+      throw new Error("test setup: user not seeded");
+    }
+    store.users.set(
+      USER_ID,
+      User.restore({
+        id: stored.id,
+        email: stored.email,
+        displayName: stored.displayName,
+        passwordHash: stored.passwordHash,
+        securityStamp: stored.securityStamp,
+        emailVerifiedAt: stored.emailVerifiedAt,
+        failedLoginCount: stored.failedLoginCount,
+        lockedUntil: stored.lockedUntil,
+        lastLoginAt: stored.lastLoginAt,
+        createdAt: stored.createdAt,
+        version: 7,
+      }),
+    );
+
+    const profile = await getUserProfile.execute({ userId: USER_ID });
+
+    expect(profile?.version).toBe(7);
   });
 
   it("does not return any other user field", async () => {
@@ -82,6 +112,6 @@ describe("GetUserProfile", () => {
 
     const profile = await getUserProfile.execute({ userId: USER_ID });
 
-    expect(Object.keys(profile ?? {}).sort()).toEqual(["displayName", "email", "userId"]);
+    expect(Object.keys(profile ?? {}).sort()).toEqual(["displayName", "email", "userId", "version"]);
   });
 });

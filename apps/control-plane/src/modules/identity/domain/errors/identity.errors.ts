@@ -17,9 +17,15 @@ export const IdentityErrors = {
   signUpRateLimited: () =>
     new DomainError(ErrorCodes.RATE_LIMITED, "Too many sign-up emails. Try again later."),
 
+  passwordResetRateLimited: (retryAfterSeconds: number) =>
+    new DomainError(ErrorCodes.RATE_LIMITED, "Too many reset requests. Try again later.", {
+      retryAfterSeconds,
+    }),
+
   accountExists: () =>
     new DomainError(ErrorCodes.CONFLICT, "An account with this email already exists."),
 
+  // Security: one error for unknown, used, expired and superseded links, so none is told apart.
   linkInvalid: () =>
     new DomainError(ErrorCodes.TOKEN_INVALID, "The link is invalid or has expired."),
 
