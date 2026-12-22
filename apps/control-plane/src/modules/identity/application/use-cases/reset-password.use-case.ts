@@ -26,7 +26,6 @@ export interface ResetPasswordSettings {
   perIp: RateLimitSetting;
 }
 
-// 32 random bytes in base64url.
 const OPAQUE_TOKEN_MAX_LENGTH = 43;
 
 export class ResetPasswordUseCase implements ResetPassword {

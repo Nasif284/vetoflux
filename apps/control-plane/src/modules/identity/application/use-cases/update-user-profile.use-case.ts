@@ -31,7 +31,6 @@ export class UpdateUserProfileUseCase implements UpdateUserProfile {
       if (!user.changeDisplayName(displayName)) {
         return user;
       }
-      // The save runs WHERE version matches, so a change made meanwhile still answers 409.
       await repositories.users.save(user);
       return repositories.users.findById(userId);
     });

@@ -11,6 +11,5 @@ export interface RefreshTokenRepository {
 
   revokeFamily(familyId: string, now: Date): Promise<void>;
 
-  /** Revokes every unrevoked refresh token of the user, in every family. */
   revokeAllForUser(userId: UserId, now: Date): Promise<void>;
 }

@@ -31,7 +31,6 @@ export const ActionTokenMapper = {
     }
   },
 
-  // s4_app may insert only these columns: the database sets created_at, and a new token is unused.
   toInsertRow(token: ActionToken): ActionTokenInsertRow {
     return {
       id: token.id,

@@ -14,7 +14,6 @@ export interface RateLimitSetting {
 
 export interface RateLimitAnswer {
   allowed: boolean;
-  /** Whole seconds until the current window ends, at least 1. */
   retryAfterSeconds: number;
 }
 

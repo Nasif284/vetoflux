@@ -11,7 +11,6 @@ const OTHER_SCOPE = RateLimitScopes.INVITE_SIGN_UP_BY_IP;
 const IP = "203.0.113.7";
 const OTHER_IP = "203.0.113.8";
 const WINDOW_SECONDS = 600;
-// 10:03:20 UTC: 400 seconds before the 600-second window that started at 10:00:00 ends.
 const NOW = new Date("2026-12-22T10:03:20.000Z");
 const RETRY_AFTER_SECONDS = 400;
 

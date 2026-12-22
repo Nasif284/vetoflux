@@ -175,6 +175,35 @@ describe("email worker e2e", () => {
     expect(completed.statusCode).toBe(201);
   });
 
+  it("delivers the password reset email, and its link resets the password", async () => {
+    const user = await world.signUp();
+    const forgot = await world.app.inject({
+      method: "POST",
+      url: "/api/v1/auth/password/forgot",
+      payload: { email: user.email },
+    });
+    expect(forgot.statusCode).toBe(202);
+    await startWorker();
+
+    const message = await waitFor("the reset email", () =>
+      sender.sent.find((e) => e.to.value === user.email && e.text.includes("/reset-password#")),
+    );
+
+    const link = linkIn(message);
+    expect(link.startsWith(`${DASHBOARD_ORIGIN}/reset-password#token=`)).toBe(true);
+    const reset = await world.app.inject({
+      method: "POST",
+      url: "/api/v1/auth/password/reset",
+      payload: { token: tokenOf(link), password: "a-brand-new-reset-password" },
+    });
+    expect(reset.statusCode).toBe(200);
+    const row = await waitFor("the outbox row to be sent", async () => {
+      const state = await outboxState(user.email, "password_reset");
+      return state?.status === "sent" ? state : undefined;
+    });
+    expect(row.payloadCleared).toBe(true);
+  });
+
   it("logs no token, link, email address or cookie value from the API or the worker", async () => {
     const owner = await world.signUp();
     const inviteeEmail = newEmail();

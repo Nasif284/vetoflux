@@ -8,7 +8,6 @@ export interface UserProfile {
 }
 
 export interface CurrentUserProfile extends UserProfile {
-  /** The user's row version; Update my profile must send it back. */
   version: number;
 }
 
