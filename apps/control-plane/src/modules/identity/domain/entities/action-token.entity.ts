@@ -99,12 +99,16 @@ export class ActionToken {
     return copyDate(this.#state.createdAt);
   }
 
-  consume(purpose: ActionTokenPurpose, now: Date): void {
-    const isUsable =
+  isUsableAt(purpose: ActionTokenPurpose, now: Date): boolean {
+    return (
       this.#state.usedAt === null &&
       now.getTime() < this.#state.expiresAt.getTime() &&
-      purpose.equals(this.#state.purpose);
-    if (!isUsable) {
+      purpose.equals(this.#state.purpose)
+    );
+  }
+
+  consume(purpose: ActionTokenPurpose, now: Date): void {
+    if (!this.isUsableAt(purpose, now)) {
       throw IdentityErrors.linkInvalid();
     }
     this.#state.usedAt = copyDate(now);

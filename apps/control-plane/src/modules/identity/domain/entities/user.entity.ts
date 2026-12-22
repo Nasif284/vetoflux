@@ -32,6 +32,11 @@ export type RegisterFromGoogleInput = Omit<RegisterWithPasswordInput, "passwordH
 
 export type RestoreUserInput = UserState;
 
+export interface ResetPasswordInput {
+  passwordHash: PasswordHash;
+  securityStamp: string;
+}
+
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
 function copyDate(date: Date | null): Date | null {
@@ -165,5 +170,21 @@ export class User {
       throw IdentityErrors.rehashWithoutPassword();
     }
     this.#state.passwordHash = newHash;
+  }
+
+  // Security: a reset proves the mailbox, so earlier failed guesses no longer lock the account.
+  resetPassword(input: ResetPasswordInput): void {
+    this.#state.passwordHash = input.passwordHash;
+    this.#state.securityStamp = input.securityStamp;
+    this.#state.failedLoginCount = 0;
+    this.#state.lockedUntil = null;
+  }
+
+  changeDisplayName(name: DisplayName): boolean {
+    if (name.value === this.#state.displayName.value) {
+      return false;
+    }
+    this.#state.displayName = name;
+    return true;
   }
 }

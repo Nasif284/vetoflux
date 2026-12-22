@@ -24,6 +24,7 @@ function expectInternalError(fn: () => unknown): void {
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const STAMP = "stamp-1";
+const NEW_HASH = "$argon2id$v=19$m=19456,t=2,p=1$bmV3c2FsdHM$bmV3aGFzaA";
 const policy = new LockoutPolicy();
 
 function minutesAfter(base: Date, minutes: number): Date {
@@ -312,5 +313,51 @@ describe("User", () => {
 
     expect(user.passwordHash).toBeNull();
     expect(user.canUsePassword()).toBe(false);
+  });
+
+  it("User.resetPassword sets the hash and stamp and clears the failure count and lock", () => {
+    const user = passwordUser();
+    failTimes(user, 5, T0);
+    expect(user.isLocked(T0)).toBe(true);
+    const newHash = PasswordHash.create(NEW_HASH);
+
+    user.resetPassword({ passwordHash: newHash, securityStamp: "stamp-2" });
+
+    expect(user.passwordHash).toBe(newHash);
+    expect(user.securityStamp).toBe("stamp-2");
+    expect(user.failedLoginCount).toBe(0);
+    expect(user.lockedUntil).toBeNull();
+    expect(user.isLocked(T0)).toBe(false);
+    expect(user.lastLoginAt).toBeNull();
+  });
+
+  it("User.resetPassword leaves lastLoginAt unchanged", () => {
+    const user = passwordUser();
+    user.recordSuccessfulLogin(minutesAfter(T0, 3));
+
+    user.resetPassword({ passwordHash: PasswordHash.create(NEW_HASH), securityStamp: "stamp-2" });
+
+    expect(user.lastLoginAt).toEqual(minutesAfter(T0, 3));
+  });
+
+  it("User.resetPassword gives a Google-only user a password", () => {
+    const user = googleUser();
+    expect(user.canUsePassword()).toBe(false);
+
+    user.resetPassword({ passwordHash: PasswordHash.create(NEW_HASH), securityStamp: "stamp-2" });
+
+    expect(user.canUsePassword()).toBe(true);
+    expect(user.passwordHash?.value).toBe(NEW_HASH);
+  });
+
+  it("User.changeDisplayName returns false for the same name and true for a new one", () => {
+    const user = passwordUser();
+
+    expect(user.changeDisplayName(DisplayName.create("  Ada Lovelace "))).toBe(false);
+    expect(user.displayName.value).toBe("Ada Lovelace");
+
+    expect(user.changeDisplayName(DisplayName.create("Ada King"))).toBe(true);
+    expect(user.displayName.value).toBe("Ada King");
+    expect(user.version).toBe(1);
   });
 });
