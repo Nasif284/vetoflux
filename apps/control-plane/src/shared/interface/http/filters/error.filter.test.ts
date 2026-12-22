@@ -34,6 +34,23 @@ class FixtureController {
     });
   }
 
+  @Get("rate-limited")
+  rateLimited(): never {
+    throw new DomainError("VF_RATE_LIMITED", "Too many requests", { retryAfterSeconds: 2400 });
+  }
+
+  @Get("rate-limited-without-retry")
+  rateLimitedWithoutRetry(): never {
+    throw new DomainError("VF_RATE_LIMITED", "Too many requests");
+  }
+
+  @Get("other-code-with-retry")
+  otherCodeWithRetry(): never {
+    throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Try again in a moment.", {
+      retryAfterSeconds: 30,
+    });
+  }
+
   @Get("with-cause")
   withCause(): never {
     throw new DomainError("VF_DEPENDENCY_UNAVAILABLE", "Database is down", {
@@ -179,5 +196,29 @@ describe("GlobalErrorFilter", () => {
     const response = await nest.inject({ method: "GET", url: "/fixture/missing" });
 
     expect(String(response.headers["content-type"])).toContain("application/json");
+  });
+
+  it("sets Retry-After only for VF_RATE_LIMITED errors that carry retryAfterSeconds, and never changes the body", async () => {
+    const { nest } = await setup();
+
+    const limited = await nest.inject({ method: "GET", url: "/fixture/rate-limited" });
+    const plain = await nest.inject({ method: "GET", url: "/fixture/rate-limited-without-retry" });
+    const other = await nest.inject({ method: "GET", url: "/fixture/other-code-with-retry" });
+
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers["retry-after"]).toBe("2400");
+    expect(plain.statusCode).toBe(429);
+    expect(plain.headers["retry-after"]).toBeUndefined();
+    expect(other.statusCode).toBe(503);
+    expect(other.headers["retry-after"]).toBeUndefined();
+
+    const withoutRequestId = (body: unknown): Record<string, unknown> => {
+      const record = asRecord(body);
+      const error = asRecord(record["error"]);
+      delete error["requestId"];
+      return { ...record, error };
+    };
+    expect(withoutRequestId(limited.json())).toStrictEqual(withoutRequestId(plain.json()));
+    expect(limited.body).not.toContain("2400");
   });
 });

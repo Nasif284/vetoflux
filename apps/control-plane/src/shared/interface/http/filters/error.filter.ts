@@ -1,5 +1,5 @@
 import { Catch, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
-import { isDomainError } from "@vetoflux/errors";
+import { ErrorCodes, isDomainError } from "@vetoflux/errors";
 import type { Logger } from "@vetoflux/logger";
 import { toErrorResponse } from "./error-response.mapper.ts";
 
@@ -8,6 +8,7 @@ interface RequestWithId {
 }
 interface JsonReply {
   status(statusCode: number): JsonReply;
+  header(name: string, value: string): JsonReply;
   send(payload: unknown): unknown;
 }
 
@@ -42,8 +43,20 @@ export class GlobalErrorFilter implements ExceptionFilter {
       }
     }
 
-    http.getResponse<JsonReply>().status(status).send(body);
+    const reply = http.getResponse<JsonReply>();
+    const retryAfter = retryAfterOf(exception);
+    if (retryAfter !== undefined) {
+      reply.header("Retry-After", String(retryAfter));
+    }
+    reply.status(status).send(body);
   }
+}
+
+function retryAfterOf(exception: unknown): number | undefined {
+  if (!isDomainError(exception) || exception.code !== ErrorCodes.RATE_LIMITED) {
+    return undefined;
+  }
+  return exception.retryAfterSeconds;
 }
 
 function crashBehind(
