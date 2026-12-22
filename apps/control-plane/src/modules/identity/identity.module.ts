@@ -77,6 +77,26 @@ import {
   START_SIGN_UP,
   type StartSignUp,
 } from "./application/ports/use-cases/start-sign-up.use-case.port.ts";
+import { RequestPasswordResetUseCase } from "./application/use-cases/request-password-reset.use-case.ts";
+import {
+  REQUEST_PASSWORD_RESET,
+  type RequestPasswordReset,
+} from "./application/ports/use-cases/request-password-reset.use-case.port.ts";
+import { ResetPasswordUseCase } from "./application/use-cases/reset-password.use-case.ts";
+import {
+  RESET_PASSWORD,
+  type ResetPassword,
+} from "./application/ports/use-cases/reset-password.use-case.port.ts";
+import { UpdateUserProfileUseCase } from "./application/use-cases/update-user-profile.use-case.ts";
+import {
+  UPDATE_USER_PROFILE,
+  type UpdateUserProfile,
+} from "./application/ports/use-cases/update-user-profile.use-case.port.ts";
+import type { Delay } from "./application/ports/services/delay.port.ts";
+import type {
+  RateLimiter,
+  RateLimitSetting,
+} from "./application/ports/services/rate-limiter.port.ts";
 import { LockoutPolicy } from "./domain/services/lockout-policy.ts";
 import { AesGcmOAuthStateSealer } from "./infrastructure/services/crypto/aes-gcm-oauth-state-sealer.ts";
 import { Argon2PasswordHasher } from "./infrastructure/services/crypto/argon2-password-hasher.ts";
@@ -87,7 +107,9 @@ import { JoseAccessTokens } from "./infrastructure/services/jose/jose-access-tok
 import { OpenIdClientGoogleIdentity } from "./infrastructure/services/openid/openid-client-google-identity.ts";
 import { PrismaIdentityTransaction } from "./infrastructure/repositories/prisma/prisma-identity-transaction.ts";
 import { PrismaIdentityLookupRepository } from "./infrastructure/repositories/prisma-identity-lookup.repository.ts";
+import { PrismaRateLimiter } from "../../shared/infrastructure/prisma/prisma-rate-limiter.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
+import { TimerDelay } from "../../shared/infrastructure/system/timer-delay.ts";
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
 import {
   AUTH_HTTP_OPTIONS,
@@ -110,6 +132,12 @@ const ACCESS_TOKEN_AUDIENCE = "vetoflux-dashboard";
 const GOOGLE_ISSUER = new URL("https://accounts.google.com");
 const SIGNUP_COMPLETE_PATH = "/signup/complete";
 const LOGIN_PATH = "/login";
+const RESET_PASSWORD_PATH = "/reset-password";
+const PASSWORD_FORGOT_PER_EMAIL: RateLimitSetting = { limit: 3, windowSeconds: 3600 };
+const PASSWORD_FORGOT_PER_IP: RateLimitSetting = { limit: 20, windowSeconds: 3600 };
+const PASSWORD_RESET_PER_IP: RateLimitSetting = { limit: 20, windowSeconds: 3600 };
+// Security: forgot answers no sooner than this, so timing does not reveal an account.
+const FORGOT_MIN_RESPONSE_MS = 400;
 
 const CLOCK = Symbol("Clock");
 const ID_GENERATOR = Symbol("IdGenerator");
@@ -122,6 +150,8 @@ const OAUTH_STATE_SEALER = Symbol("OAuthStateSealer");
 const GOOGLE_IDENTITY = Symbol("GoogleIdentity");
 const IDENTITY_LOOKUP = Symbol("IdentityLookupRepository");
 const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
+const RATE_LIMITER = Symbol("RateLimiter");
+const DELAY = Symbol("Delay");
 
 @Module({
   controllers: [AuthController, GoogleAuthController],
@@ -194,6 +224,13 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         ),
       inject: [PRISMA_CLIENT, CONFIG, ID_GENERATOR, TRANSACTION_SCOPE],
     },
+    {
+      provide: RATE_LIMITER,
+      useFactory: (prisma: PrismaClient, clock: Clock): RateLimiter =>
+        new PrismaRateLimiter(prisma, clock),
+      inject: [PRISMA_CLIENT, CLOCK],
+    },
+    { provide: DELAY, useFactory: (): Delay => new TimerDelay() },
     {
       provide: AUTH_HTTP_OPTIONS,
       useFactory: (config: ControlPlaneConfig, clock: Clock): AuthHttpOptions => ({
@@ -398,6 +435,82 @@ const IDENTITY_TRANSACTION = Symbol("IdentityTransaction");
         CLOCK,
         ISSUE_SESSION,
       ],
+    },
+    {
+      provide: REQUEST_PASSWORD_RESET,
+      useFactory: (
+        lookup: IdentityLookupRepository,
+        transaction: IdentityTransaction,
+        tokens: OpaqueTokenFactory,
+        rateLimiter: RateLimiter,
+        delay: Delay,
+        ids: IdGenerator,
+        clock: Clock,
+        config: ControlPlaneConfig,
+      ): RequestPasswordReset =>
+        new RequestPasswordResetUseCase({
+          lookup,
+          transaction,
+          tokens,
+          rateLimiter,
+          delay,
+          ids,
+          clock,
+          settings: {
+            dashboardOrigin: config.DASHBOARD_ORIGIN,
+            resetPasswordPath: RESET_PASSWORD_PATH,
+            perEmail: PASSWORD_FORGOT_PER_EMAIL,
+            perIp: PASSWORD_FORGOT_PER_IP,
+            minResponseMs: FORGOT_MIN_RESPONSE_MS,
+          },
+        }),
+      inject: [
+        IDENTITY_LOOKUP,
+        IDENTITY_TRANSACTION,
+        OPAQUE_TOKENS,
+        RATE_LIMITER,
+        DELAY,
+        ID_GENERATOR,
+        CLOCK,
+        CONFIG,
+      ],
+    },
+    {
+      provide: RESET_PASSWORD,
+      useFactory: (
+        lookup: IdentityLookupRepository,
+        transaction: IdentityTransaction,
+        tokens: OpaqueTokenFactory,
+        passwords: PasswordHasher,
+        rateLimiter: RateLimiter,
+        ids: IdGenerator,
+        clock: Clock,
+      ): ResetPassword =>
+        new ResetPasswordUseCase({
+          lookup,
+          transaction,
+          tokens,
+          passwords,
+          rateLimiter,
+          ids,
+          clock,
+          settings: { perIp: PASSWORD_RESET_PER_IP },
+        }),
+      inject: [
+        IDENTITY_LOOKUP,
+        IDENTITY_TRANSACTION,
+        OPAQUE_TOKENS,
+        PASSWORD_HASHER,
+        RATE_LIMITER,
+        ID_GENERATOR,
+        CLOCK,
+      ],
+    },
+    {
+      provide: UPDATE_USER_PROFILE,
+      useFactory: (transaction: IdentityTransaction): UpdateUserProfile =>
+        new UpdateUserProfileUseCase({ transaction }),
+      inject: [IDENTITY_TRANSACTION],
     },
     {
       provide: IdentityRequestAuthenticator,
