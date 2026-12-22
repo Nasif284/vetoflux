@@ -1640,6 +1640,52 @@
         ],
         "type": "object"
       },
+      "ProfileResponse": {
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^usr_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProfileResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProfileResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "ReadinessResponse": {
         "properties": {
           "checks": {
@@ -1916,6 +1962,25 @@
           }
         },
         "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "UpdateProfileRequest": {
+        "properties": {
+          "displayName": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "description": "The user's version from GET /me; a stale one answers 409.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "displayName",
           "version"
         ],
         "type": "object"
@@ -3413,6 +3478,90 @@
               }
             },
             "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      },
+      "patch": {
+        "operationId": "ProfileController_update",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponseEnvelope"
+                }
+              }
+            },
+            "description": "The same name as stored answers 200 without writing, with the same version."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VERSION_CONFLICT"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_PAYLOAD_TOO_LARGE"
           },
           "500": {
             "content": {

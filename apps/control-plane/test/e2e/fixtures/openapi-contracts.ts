@@ -140,6 +140,14 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     errors: SIGNED_IN,
   },
   {
+    method: "patch",
+    path: "/api/v1/me",
+    auth: "bearer",
+    body: "UpdateProfileRequest",
+    success: { status: 200, schema: "ProfileResponseEnvelope" },
+    errors: [...SIGNED_IN, "VF_VALIDATION_FAILED", "VF_PAYLOAD_TOO_LARGE", "VF_VERSION_CONFLICT"],
+  },
+  {
     method: "post",
     path: "/api/v1/workspaces",
     auth: "bearer",
