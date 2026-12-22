@@ -4,7 +4,6 @@ import { copyErrorDetails, type ErrorDetail } from "./error-detail.ts";
 export interface DomainErrorOptions {
   details?: readonly ErrorDetail[];
   cause?: unknown;
-  /** Seconds until a refused request may be tried again; kept only when a positive integer. */
   retryAfterSeconds?: number;
 }
 
