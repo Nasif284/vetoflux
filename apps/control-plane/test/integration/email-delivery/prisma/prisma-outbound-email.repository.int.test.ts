@@ -247,6 +247,35 @@ describe("PrismaOutboundEmailRepository", () => {
       expect(payloadOf(claimed).linkExpiresAt).toEqual(EXPIRES_AT);
     });
 
+    it("a queued password_reset email opens with its reset_url", async () => {
+      const resetUrl = `${ORIGIN}/reset-password#token=tok-RESET-1`;
+      await seedEmail(admin, rowId(1), {
+        template: "password_reset",
+        record: { reset_url: resetUrl, link_expires_at: EXPIRES_AT.toISOString() },
+      });
+
+      const claimed = await inTransaction((repository) => claimEmail(repository));
+
+      expect(claimed?.email.template.value).toBe("password_reset");
+      expect(payloadOf(claimed).revealLink()).toBe(resetUrl);
+      expect(payloadOf(claimed).linkExpiresAt).toEqual(EXPIRES_AT);
+      expect(payloadOf(claimed).workspaceName).toBeNull();
+    });
+
+    it("gives link_off_origin for a password_reset link off the dashboard origin", async () => {
+      await seedEmail(admin, rowId(1), {
+        template: "password_reset",
+        record: {
+          reset_url: "https://evil.example.com/reset-password#token=1",
+          link_expires_at: EXPIRES_AT.toISOString(),
+        },
+      });
+
+      const claimed = await inTransaction((repository) => claimEmail(repository));
+
+      expect(claimed?.payload).toBe("link_off_origin");
+    });
+
     const unreadable: [string, SeedOptions][] = [
       ["a payload sealed for another row id", { sealedForRowId: rowId(99) }],
       ["a payload sealed with another key", { sealedKey: OTHER_KEY }],
@@ -269,10 +298,13 @@ describe("PrismaOutboundEmailRepository", () => {
         },
       ],
       [
-        "a password_reset row, which has no payload format yet",
+        "a password_reset row without reset_url",
         {
           template: "password_reset",
-          record: { reset_url: `${ORIGIN}/reset#t=1`, link_expires_at: EXPIRES_AT.toISOString() },
+          record: {
+            signup_url: `${ORIGIN}/reset-password#token=1`,
+            link_expires_at: EXPIRES_AT.toISOString(),
+          },
         },
       ],
     ];

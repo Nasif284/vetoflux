@@ -20,11 +20,11 @@ import { EmailFailureCategories } from "../../domain/enums/email-failure-categor
 
 const PAYLOAD_KEY_BYTES = 32;
 
-const LINK_KEYS: Readonly<Record<EmailTemplateName, string | null>> = {
+const LINK_KEYS: Readonly<Record<EmailTemplateName, string>> = {
   invite: "invite_url",
   signup_continue: "signup_url",
   signup_existing_account: "login_url",
-  password_reset: null,
+  password_reset: "reset_url",
 };
 
 export interface OutboundEmailSettings {
@@ -111,7 +111,7 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
     payloadEnc: Uint8Array | null,
   ): EmailPayload | PayloadProblem {
     const linkKey = LINK_KEYS[template.value];
-    if (payloadEnc === null || linkKey === null) {
+    if (payloadEnc === null) {
       return "unreadable";
     }
     const fields = openEmailPayload(
