@@ -23,7 +23,7 @@ export function LandingHero({ signUpPath }: LandingHeroProps) {
         setCopied(false);
       }, 2000);
     } catch {
-      // Clipboard access denied; ignore.
+      // Clipboard access denied; nothing to show.
     }
   }
 

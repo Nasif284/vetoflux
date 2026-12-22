@@ -14,7 +14,6 @@ function isPair(stored: StoredAgentGrant, agentId: AgentId, upstreamId: Upstream
 export class InMemoryAgentGrantRepository implements AgentGrantRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
-  /** Counts every call, so a test can prove nothing was read or written. */
   calls = 0;
 
   constructor(store: InMemoryAgentsStore) {
@@ -39,7 +38,6 @@ export class InMemoryAgentGrantRepository implements AgentGrantRepository {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    // The same rule as the composite foreign key: the upstream must exist in the workspace.
     const upstream = this.#store.upstreams.find(
       (candidate) =>
         candidate.id === grant.upstreamId.value &&
@@ -51,7 +49,6 @@ export class InMemoryAgentGrantRepository implements AgentGrantRepository {
     const existing = this.#store.grants.find((stored) =>
       isPair(stored, grant.agentId, grant.upstreamId),
     );
-    // Like ON CONFLICT DO UPDATE: the row keeps its id and creation fields; settings are replaced.
     const stored = AgentGrant.restore({
       id: existing?.grant.id ?? grant.id,
       workspaceId: grant.workspaceId,

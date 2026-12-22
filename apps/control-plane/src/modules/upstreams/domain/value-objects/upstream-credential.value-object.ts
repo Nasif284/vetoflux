@@ -95,14 +95,12 @@ export class UpstreamCredential {
     return this.#password;
   }
 
-  /** The last 4 characters of the secret or password when it has at least 16, else "". */
   hint(): string {
     const value = (this.#secret ?? this.#password)?.reveal() ?? "";
     // Security: on a short value, 4 characters would give away too much of it.
     return value.length >= HINT_MIN_LENGTH ? value.slice(-HINT_LENGTH) : "";
   }
 
-  /** The UTF-8 JSON the sealer encrypts: {"secret"} or {"username","password"}. */
   toPlaintext(): SecretText {
     const body =
       this.#secret === null

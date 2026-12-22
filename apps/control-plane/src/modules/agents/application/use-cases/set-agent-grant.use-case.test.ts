@@ -139,7 +139,6 @@ describe("SetAgentGrant: not found", () => {
     const { setGrant, input, seed, addUpstream, store } = setup();
     const id = await seed();
     addUpstream();
-    // The upstream lock runs first, so the other workspace needs an upstream to reach the agent check.
     addUpstream(GrantableUpstreamKinds.MCP_REMOTE, { workspaceId: OTHER_WORKSPACE_ID });
 
     const unknown = await failureOf(setGrant.execute(input(UNKNOWN_ID)));
@@ -358,7 +357,6 @@ describe("SetAgentGrant: an existing grant", () => {
       input(id, { toolScope: ToolScopes.LISTED, allowedToolNames: ["a"] }),
     );
 
-    // Only the findFor read happened; there was no upsert.
     expect(transaction.repositories.grants.calls).toBe(callsBefore + 1);
     expect(store.configChanges).toHaveLength(eventsBefore);
     expect(result.updatedAt).toStrictEqual(T0);

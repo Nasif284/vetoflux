@@ -1,5 +1,3 @@
-// Test fixture for commandMigration: starts sleep.mjs as its own child (like pnpm starting the
-// prisma CLI), passes it the pid file, then sleeps too. Both keep stdout open.
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import process from "node:process";

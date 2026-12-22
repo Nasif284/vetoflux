@@ -29,7 +29,6 @@ export class RemoveAgentGrantUseCase implements RemoveAgentGrant {
       if (agent === null) {
         throw AgentsErrors.agentNotFound();
       }
-      // An archived agent keeps its grants as history.
       if (agent.isArchived()) {
         throw AgentsErrors.agentArchived();
       }

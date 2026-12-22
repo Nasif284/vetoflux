@@ -83,7 +83,6 @@ function setup() {
       version: created.version,
     });
     store.workspaces.set(workspace.id.value, workspace);
-    // The inviter created the workspace and is its owner, so the invites name them.
     const owner = Membership.restore({
       id: MembershipId.create(uuidFor("0193a5e1", n)),
       workspaceId: id,
@@ -160,7 +159,6 @@ describe("ListMyInvites", () => {
     const suspended = addWorkspace(3, "Suspended Inc", "suspended");
     const justBefore = new Date(NOW.getTime() + 1000);
     const later = new Date("2026-12-20T10:00:00Z");
-    // Added out of id order on purpose: the list must come back ordered by invite id.
     const ghost = addInvite(7, beta, {
       createdBy: GHOST_INVITER_ID,
       role: "admin",

@@ -27,7 +27,6 @@ export class InMemoryGrantableUpstreamRepository implements GrantableUpstreamRep
       return Promise.reject(this.#failure);
     }
     this.lockedIds.push(upstreamId.value);
-    // RLS hides other workspaces' rows; the function answers null for archived upstreams.
     const found = this.#store.upstreams.find(
       (upstream) =>
         upstream.id === upstreamId.value &&

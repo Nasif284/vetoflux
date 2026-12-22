@@ -7,7 +7,6 @@ export interface RegisterInvitedUserInput<T> {
   password: string;
   ip: string | null;
   userAgent: string | null;
-  /** Runs inside the account's transaction, after the user is added; a throw rolls back both. */
   joinWorkspace: (userId: UserId) => Promise<T>;
 }
 

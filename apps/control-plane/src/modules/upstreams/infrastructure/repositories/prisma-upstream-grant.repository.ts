@@ -5,7 +5,6 @@ import type {
 } from "../../application/ports/repositories/upstream-grant.repository.port.ts";
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 
-// agent_grants and agents belong to the agents module: read them only through its SQL functions.
 export class PrismaUpstreamGrantRepository implements UpstreamGrantRepository {
   readonly #tx: TransactionClient;
 

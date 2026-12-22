@@ -73,7 +73,6 @@ describe("PrismaRateLimiter", () => {
     expect(stored[0]?.rowText).not.toContain(IP);
     expect(stored[0]?.rowText).not.toContain(SCOPE);
 
-    // The request fails after the hit: its own transaction rolls back, the count stays.
     const failure = new Error("request failed after the rate limit hit");
     await expect(
       app.$transaction(async (tx) => {
@@ -102,7 +101,6 @@ describe("PrismaRateLimiter", () => {
   });
 
   it("a database error is VF_DEPENDENCY_UNAVAILABLE, never allowed", async () => {
-    // A limit below 1 makes rate_limit_hit raise instead of allowing.
     const raising = limiter.hit({
       scope: SCOPE,
       subject: IP,
@@ -111,7 +109,6 @@ describe("PrismaRateLimiter", () => {
     });
     await expect(raising).rejects.toMatchObject({ code: "VF_DEPENDENCY_UNAVAILABLE" });
 
-    // Prisma reconnects after $disconnect, so only a refused port (1) is really down.
     const unreachableUrl = new URL(requireUrl(urls, "s4_app"));
     unreachableUrl.port = "1";
     const unreachable = connect(unreachableUrl.toString(), 1);

@@ -7,7 +7,6 @@ export interface InvitedAccountRequest<T> {
   password: string;
   ip: string | null;
   userAgent: string | null;
-  /** Runs in the account's own transaction; a throw leaves no account. */
   joinWorkspace: (userId: UserId) => Promise<T>;
 }
 
@@ -29,7 +28,6 @@ export interface InvitedAccount<T> {
   joined: T;
 }
 
-/** Creates a verified account and its session, committed only together with `joinWorkspace`. */
 export interface InvitedAccounts {
   register<T>(request: InvitedAccountRequest<T>): Promise<InvitedAccount<T>>;
 }

@@ -18,7 +18,6 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 export class InMemoryAgentKeyRepository implements AgentKeyRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
-  /** Counts every call, so a test can prove nothing was read or written. */
   calls = 0;
 
   constructor(store: InMemoryAgentsStore) {
@@ -34,7 +33,6 @@ export class InMemoryAgentKeyRepository implements AgentKeyRepository {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    // The same rules as the primary key and the unique index on key_hash.
     if (this.#store.keys.some((stored) => stored.key.id.equals(key.id))) {
       return Promise.reject(new Error("Duplicate key id"));
     }
@@ -98,7 +96,6 @@ export class InMemoryAgentKeyRepository implements AgentKeyRepository {
     if (stored === undefined || key.revokedAt === null) {
       return Promise.reject(new Error("Unknown or unrevoked key"));
     }
-    // The same rule as the one-way policy: a revoked row is never changed again.
     if (stored.key.revokedAt !== null) {
       return Promise.reject(AgentsErrors.keyAlreadyRevoked());
     }

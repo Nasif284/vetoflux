@@ -1,6 +1,5 @@
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 
-// The name appears in the gateway URL (/mcp/{name}), so only URL-safe characters.
 const NAME_PATTERN = /^[a-z0-9_-]{2,50}$/;
 
 export class UpstreamName {

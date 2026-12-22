@@ -23,7 +23,6 @@ export class PrismaAgentGrantRepository implements AgentGrantRepository {
   }
 
   async upsert(grant: AgentGrant): Promise<AgentGrant> {
-    // On conflict the stored id, created_by and created_at stay; only the settings change.
     const rows = await this.#tx.$queryRaw<AgentGrantRow[]>`
       INSERT INTO agent_grants (id, workspace_id, agent_id, upstream_id, tool_scope,
                                 allowed_tool_names, allowed_models, max_output_tokens,
@@ -67,7 +66,6 @@ export class PrismaAgentGrantRepository implements AgentGrantRepository {
   }
 
   async listByAgentWithUpstreamNames(agentId: AgentId): Promise<AgentGrantWithUpstreamName[]> {
-    // Upstream names belong to the upstreams module: read them only through its SQL function.
     const names = await this.#tx.$queryRaw<{ upstreamId: string; upstreamName: string }[]>`
       SELECT upstream_id::text AS "upstreamId", upstream_name AS "upstreamName"
       FROM agents_grant_upstream_names(${agentId.value}::uuid)`;

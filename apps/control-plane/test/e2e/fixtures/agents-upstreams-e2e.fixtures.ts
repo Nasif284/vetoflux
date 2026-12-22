@@ -85,7 +85,6 @@ export interface UpstreamInput {
   credential: { secret: string } | { username: string; password: string };
 }
 
-/** Sends any method, including PUT, which `WorkspaceWorld.request` does not type. */
 export function call(
   world: WorkspaceWorld,
   user: TestUser | null,
@@ -186,7 +185,6 @@ export async function setGrant(
   return dataOf<GrantBody>(response);
 }
 
-/** Every property name at any depth, so a test can assert a field never appears. */
 export function propertyNames(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.flatMap(propertyNames);
@@ -212,7 +210,6 @@ export interface RouteCase {
   usesId: "agent" | "key" | "upstream" | "none";
 }
 
-/** The 16 routes of the agents and upstreams modules, each with a body that passes validation. */
 export function routeTable(ids: RouteIds): RouteCase[] {
   const ws = `/workspaces/${ids.workspaceId}`;
   const agent = `${ws}/agents/${ids.agentId}`;

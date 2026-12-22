@@ -3,12 +3,10 @@ import { SecretText } from "../../../../src/shared/domain/value-objects/secret-t
 
 const RANDOM_LENGTH = 43;
 
-/** Returns 43 known base64url characters, different on each call; remembers what it issued. */
 export class FixedAgentKeySecretGenerator implements AgentKeySecretGenerator {
   readonly issued: string[] = [];
   #output: string | null = null;
 
-  /** The next call returns exactly `value` (for testing malformed output). */
   returnNext(value: string): void {
     this.#output = value;
   }

@@ -64,7 +64,6 @@ export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential
         throw UpstreamsErrors.upstreamNotFound();
       }
       const latest = await repositories.credentials.latestFor(upstreamId);
-      // A parallel rotation won between the read and this lock: our sealed version is taken.
       if (latest?.version !== latestBefore?.version) {
         throw UpstreamsErrors.versionConflict();
       }
@@ -82,7 +81,6 @@ export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.CREDENTIAL_ROTATED,
-        // The credential row's id is the repository's; the event names the upstream it belongs to.
         entityType: ConfigChangeEntityTypes.UPSTREAM,
         entityId: upstream.id.value,
         entityNameAtEvent: upstream.name.value,

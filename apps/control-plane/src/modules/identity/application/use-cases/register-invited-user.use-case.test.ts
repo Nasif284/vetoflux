@@ -123,7 +123,6 @@ describe("RegisterInvitedUser", () => {
 
   it("fails with VF_CONFLICT when the account appears during the transaction, and leaves nothing", async () => {
     const { store, transaction, passwords, joinCalls, addUserWithEmail, run } = setup();
-    // The account shows up after the first check, while the password is being hashed.
     const hash = passwords.hash.bind(passwords);
     let afterAccountAppears: ReturnType<typeof store.snapshot> | null = null;
     passwords.hash = (password) => {

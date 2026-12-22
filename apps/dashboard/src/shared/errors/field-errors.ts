@@ -10,10 +10,6 @@ export interface MappedFieldErrors<TField extends string> {
   readonly hasUnknownField: boolean;
 }
 
-/**
- * Maps `VF_VALIDATION_FAILED` details onto form fields.
- * Unknown fields or an empty details array flag `hasUnknownField` so the caller shows the form banner.
- */
 export function toFieldErrors<TField extends string>(
   error: ApiError,
   fields: Readonly<Record<string, FieldMapping<TField> | undefined>>,
@@ -33,9 +29,6 @@ export function toFieldErrors<TField extends string>(
   return { fieldErrors, hasUnknownField };
 }
 
-/**
- * Applies mapped server field errors in form order, focusing only the first failing field.
- */
 export function applyFieldErrors<TField extends string>(
   fieldErrors: Partial<Record<TField, string>> | undefined,
   fieldOrder: readonly TField[],

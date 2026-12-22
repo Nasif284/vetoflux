@@ -1,6 +1,3 @@
-// One Prisma schema split into files by table group (docs/specs/s4-foundation.md §4.11, F21).
-// This file holds only the datasource and generator; each group's file arrives with its first table.
-
 datasource db {
   provider = "postgresql"
 }

@@ -11,7 +11,6 @@ interface CredentialVersionState {
 export type CreateCredentialVersionInput = Omit<CredentialVersionState, "isCurrent">;
 export type RestoreCredentialVersionInput = CredentialVersionState;
 
-/** Metadata of one stored credential version; never holds the plaintext or the ciphertext. */
 export class CredentialVersion {
   readonly #state: CredentialVersionState;
 
@@ -34,7 +33,6 @@ export class CredentialVersion {
     return new CredentialVersion({ ...input, createdAt: new Date(input.createdAt.getTime()) });
   }
 
-  /** The version number the next credential gets: 1 for the first. */
   static nextNumber(current: CredentialVersion | null): number {
     return current === null ? 1 : current.version + 1;
   }

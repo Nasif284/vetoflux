@@ -64,7 +64,6 @@ describe("workspace access, shell, and switcher", () => {
     });
     expect(app.queryClient.getQueryCache().findAll({ queryKey: ["w", WS_ACME_ID] })).toHaveLength(0);
 
-    // A -> /new -> B also removes B's previous scope from cache on workspace creation
     await app.user.click(screen.getByRole("button", { name: /acme labs/i }));
     await app.user.click(await screen.findByRole("menuitem", { name: /create workspace/i }));
     await app.user.type(await screen.findByLabelText(/workspace name/i), "Beta Pay");

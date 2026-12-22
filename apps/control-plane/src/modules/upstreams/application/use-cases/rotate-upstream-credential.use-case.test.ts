@@ -87,7 +87,6 @@ function setup() {
     };
   }
 
-  // What a refused or failed call must leave untouched.
   function observe(upstreamId: string): string {
     const upstream = store.upstreams.get(upstreamId);
     return JSON.stringify({
@@ -102,7 +101,6 @@ function setup() {
     });
   }
 
-  // A parallel rotation that commits between this call's sealing and its write transaction.
   function parallelRotationWins(upstreamId: string): void {
     const id = UpstreamId.create(upstreamId);
     sealer.duringNextSeal(async () => {

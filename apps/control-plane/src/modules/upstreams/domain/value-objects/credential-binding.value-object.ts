@@ -29,7 +29,6 @@ export class CredentialBinding {
     return new CredentialBinding(input);
   }
 
-  // UUIDs have a fixed format and the version is an integer, so "|" cannot be ambiguous.
   associatedData(): string {
     return `${PURPOSE}|${this.workspaceId.value}|${this.upstreamId.value}|${String(this.version)}`;
   }

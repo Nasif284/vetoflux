@@ -244,7 +244,6 @@ describe("PrismaUpstreamRepository", () => {
         );
         events.push("waiter got the lock");
       });
-      // Give the waiter time to reach the lock; it must still be blocked.
       await new Promise((resolve) => setTimeout(resolve, 300));
       events.push("holder releases");
       release();
@@ -427,7 +426,6 @@ describe("PrismaUpstreamRepository", () => {
   });
 
   it('throws "A stored upstream row is not valid." for a row the domain refuses', async () => {
-    // The CHECK would keep a bad name out, so it is dropped for this one test and put back.
     await seedAdminUpstream(admin, UPSTREAM_1, WORKSPACE_A, "github-mcp");
     await admin.$executeRaw`ALTER TABLE upstreams DROP CONSTRAINT ck_upstreams__name`;
     await admin.$executeRaw`UPDATE upstreams SET name = 'Bad Name!' WHERE id = ${UPSTREAM_1}::uuid`;

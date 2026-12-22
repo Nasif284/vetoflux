@@ -17,7 +17,6 @@ export interface UpstreamsStoreSnapshot {
   configChanges: ConfigChange[];
 }
 
-/** A detached copy, so a use case changing an entity never changes the stored one. */
 export function copyUpstream(upstream: Upstream): Upstream {
   return Upstream.restore({
     id: upstream.id,

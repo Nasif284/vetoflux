@@ -53,7 +53,6 @@ const PASSWORD = "correct horse battery staple";
 const DISPLAY_NAME = "New Person";
 const URL = "/auth/invite-signup";
 const FOURTEEN_DAYS_IN_SECONDS = 14 * 24 * 60 * 60;
-// The fake account's access token expires on 2026-12-31T00:00:00Z.
 const EXPECTED_EXPIRES_IN = 1_870_200;
 
 type LightMyRequestResponse = Awaited<ReturnType<NestFastifyApplication["inject"]>>;
@@ -154,7 +153,6 @@ async function setup() {
     providers: [
       { provide: SIGN_UP_WITH_INVITE, useValue: signUp },
       { provide: INVITE_SIGN_UP_HTTP_OPTIONS, useValue: { clock } },
-      // The global guard is on, so the route must be public to work without a token.
       { provide: REQUEST_AUTHENTICATOR, useValue: new FakeRequestAuthenticator(new Map()) },
       { provide: APP_GUARD, useClass: AuthenticationGuard },
       { provide: APP_FILTER, useValue: new GlobalErrorFilter(logger) },

@@ -5,19 +5,18 @@ const MAX_LENGTH = 2048;
 // eslint-disable-next-line no-control-regex -- control characters are exactly what it refuses
 const UNSAFE_CHARACTERS = /[\s\\\u0000-\u001f\u007f]/;
 
-// [network, prefix length] for each refused IPv4 range, as dotted text for review.
 const REFUSED_IPV4_CIDRS: readonly (readonly [string, number])[] = [
-  ["0.0.0.0", 8], // unspecified
-  ["10.0.0.0", 8], // private
-  ["100.64.0.0", 10], // CGNAT
-  ["127.0.0.0", 8], // loopback
-  ["169.254.0.0", 16], // link-local and cloud metadata
-  ["172.16.0.0", 12], // private
-  ["192.0.0.0", 24], // IETF protocol assignments
-  ["192.168.0.0", 16], // private
-  ["198.18.0.0", 15], // benchmarking
-  ["224.0.0.0", 4], // multicast
-  ["240.0.0.0", 4], // reserved, and the 255.255.255.255 broadcast
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
 ];
 
 function toUint32(octets: readonly number[]): number {
@@ -50,13 +49,11 @@ function parseIpv4(host: string): number[] | null {
 
 const HEX_GROUP = /^[0-9a-f]{1,4}$/i;
 
-// Expands an IPv6 literal (no brackets) into its eight 16-bit groups; null when unreadable.
 function parseIpv6(host: string): number[] | null {
   let text = host;
   const lastColon = text.lastIndexOf(":");
   const dotted = parseIpv4(text.slice(lastColon + 1));
   if (dotted !== null) {
-    // A dotted IPv4 tail (::ffff:1.2.3.4) stands for the last two groups.
     const [a = 0, b = 0, c = 0, d = 0] = dotted;
     const tail = `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
     text = text.slice(0, lastColon + 1) + tail;
@@ -89,13 +86,13 @@ function isPrivateIpv6(groups: readonly number[]): boolean {
   const high = groups[6] ?? 0;
   const low = groups[7] ?? 0;
   if ((first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80) {
-    return true; // fc00::/7 unique-local, fe80::/10 link-local
+    return true;
   }
   if ((first & 0xffc0) === 0xfec0 || (first & 0xff00) === 0xff00) {
-    return true; // fec0::/10 site-local, ff00::/8 multicast
+    return true;
   }
   if (first === 0x64 && second === 0xff9b && third === 1) {
-    return true; // 64:ff9b:1::/48, local-use NAT64: where the IPv4 sits is the network's choice
+    return true;
   }
   // Security: ::/96, ::ffff:0:0/96, ::ffff:0:0:0/96, 64:ff9b::/96 and 2002::/16 carry an IPv4.
   const prefix = groups.slice(0, 6);
@@ -117,7 +114,6 @@ function isPrivateIpv6(groups: readonly number[]): boolean {
 const REFUSED_NAME_SUFFIXES = ["localhost", "internal"];
 
 function isPrivateHost(hostname: string): boolean {
-  // A trailing dot names the same host (localhost. is localhost).
   const host = hostname.toLowerCase().replace(/\.+$/, "");
   if (REFUSED_NAME_SUFFIXES.some((name) => host === name || host.endsWith(`.${name}`))) {
     return true;

@@ -76,7 +76,6 @@ function errorOf(response: LightMyRequestResponse): Record<string, unknown> {
   return objectOf(bodyOf(response)["error"]);
 }
 
-/** The body without the per-request id, so two answers can be compared byte for byte. */
 function bodyWithoutRequestId(response: LightMyRequestResponse): string {
   const rest = Object.fromEntries(
     Object.entries(errorOf(response)).filter(([key]) => key !== "requestId"),
@@ -179,7 +178,6 @@ async function setup() {
     accounts,
     rateLimiter,
     addInvite,
-    // No Authorization header: the route is public.
     preview: (payload: Record<string, unknown>): Promise<LightMyRequestResponse> =>
       created.inject({ method: "POST", url: URL, payload }),
   };
@@ -312,5 +310,4 @@ describe("POST /invites/preview", () => {
     expect(response.body).not.toContain("Acme");
   });
 
-  // Cache-Control: no-store is an e2e check: this module lacks the security-headers hook.
 });

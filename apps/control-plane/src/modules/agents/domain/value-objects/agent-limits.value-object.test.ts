@@ -19,7 +19,6 @@ function expectLimitsRefused(fn: () => unknown, field: string): void {
   expect(error.details).toEqual([{ field, rule: ErrorRules.RANGE }]);
 }
 
-// Each row: the field, then values that must be refused.
 const REFUSED: ReadonlyArray<[keyof AgentLimitsInput, number[]]> = [
   [
     "dailyBudgetMicros",

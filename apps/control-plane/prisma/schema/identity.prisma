@@ -1,16 +1,11 @@
-// Identity tables (docs/plan/db/s4-control-plane.md; docs/specs/s4-sign-in.md §2.3).
 // CHECK constraints, row-level security, lookup functions and grants cannot be written in a
 // Prisma schema: they are hand-written SQL in the identity migration.
 
-// Global (no workspace): one person can belong to several workspaces.
 model User {
-  // UUIDv7, made by the application, not the database.
   id               String    @id @db.Uuid
   email            String    @unique(map: "uq_users__email") @db.Citext
-  // Every account is verified when it is created (spec E-Q1).
   emailVerifiedAt  DateTime  @map("email_verified_at") @db.Timestamptz
   displayName      String    @map("display_name")
-  // Argon2id encoded string. Null for Google-only accounts.
   passwordHash     String?   @map("password_hash")
   securityStamp    String    @map("security_stamp")
   hasMfa           Boolean   @default(false) @map("has_mfa")
@@ -54,7 +49,6 @@ model UserExternalLogin {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_user_external_logins__user_id")
 
   @@unique([provider, providerUserId], map: "uq_user_external_logins__provider__provider_user_id")
-  // One login per provider for each user. user_id comes first, so it also serves lookups by user.
   @@unique([userId, provider], map: "uq_user_external_logins__user_id__provider")
   @@map("user_external_logins")
 }
@@ -67,7 +61,6 @@ model RefreshToken {
   familyId        String    @map("family_id") @db.Uuid
   replacedById    String?   @map("replaced_by_id") @db.Uuid
   expiresAt       DateTime  @map("expires_at") @db.Timestamptz
-  // 30 days after sign-in, the same on every token of the family (spec Q7).
   familyExpiresAt DateTime  @map("family_expires_at") @db.Timestamptz
   revokedAt       DateTime? @map("revoked_at") @db.Timestamptz
   ip              String?   @db.Inet
@@ -85,7 +78,6 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-// Append-only except used_at.
 model UserActionToken {
   id          String    @id @db.Uuid
   userId      String    @map("user_id") @db.Uuid
@@ -103,7 +95,6 @@ model UserActionToken {
   @@map("user_action_tokens")
 }
 
-// Transactional outbox for email.
 model EmailOutbox {
   id                String    @id @db.Uuid
   workspaceId       String?   @map("workspace_id") @db.Uuid
@@ -118,10 +109,8 @@ model EmailOutbox {
   providerMessageId String?   @map("provider_message_id")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   sentAt            DateTime? @map("sent_at") @db.Timestamptz
-  // When a queued row is next due; the worker backs off after each failed attempt.
   nextAttemptAt     DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
 
-  // Null for account emails.
   workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_email_outbox__workspace_id")
 
   @@index([status, nextAttemptAt], map: "ix_email_outbox__status__next_attempt_at")
@@ -129,11 +118,8 @@ model EmailOutbox {
   @@map("email_outbox")
 }
 
-// Email-first sign-up: one row per start. Append-only except used_at.
 model SignupRequest {
-  // UUIDv7, made by the application, not the database.
   id          String    @id @db.Uuid
-  // The address typed at start; it may belong to an existing account.
   email       String    @db.Citext
   // SHA-256 of the emailed token. The token itself is never stored.
   tokenHash   Bytes     @unique(map: "uq_signup_requests__token_hash") @map("token_hash")

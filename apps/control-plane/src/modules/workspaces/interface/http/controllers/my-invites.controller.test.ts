@@ -91,7 +91,6 @@ function errorOf(response: LightMyRequestResponse): Record<string, unknown> {
   return objectOf(bodyOf(response)["error"], "error");
 }
 
-// Two 404s must match in everything except the per-request id.
 function withoutRequestId(response: LightMyRequestResponse): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(errorOf(response)).filter(

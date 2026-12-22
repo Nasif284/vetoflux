@@ -87,9 +87,6 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Raised when a request fails before receiving an HTTP response (offline or unreachable API).
- */
 export class NetworkError extends Error {
   constructor(cause?: unknown) {
     super("NETWORK_ERROR", cause !== undefined ? { cause } : undefined);

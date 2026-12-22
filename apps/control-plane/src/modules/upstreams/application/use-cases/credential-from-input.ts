@@ -20,7 +20,6 @@ function absent(input: CredentialInput, field: CredentialField): void {
   }
 }
 
-/** Builds the credential the auth type needs; null when none was sent (the entity decides). */
 export function credentialFromInput(
   authType: AuthType,
   input: CredentialInput | undefined,

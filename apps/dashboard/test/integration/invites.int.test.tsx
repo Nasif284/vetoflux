@@ -41,7 +41,7 @@ describe("settings: pending invites, 14.3 invite dialog, and cancel invite", () 
     expect(server.requests.filter((r) => r.method === "POST" && r.path.includes("/invites"))).toHaveLength(0);
 
     await app.user.clear(emailInput);
-    const longEmail = `${"a".repeat(244)}@acmepay.in`; // 255 chars
+    const longEmail = `${"a".repeat(244)}@acmepay.in`;
     await app.user.click(emailInput);
     await app.user.paste(longEmail);
     await app.user.click(screen.getByRole("button", { name: /^send invite$/i }));

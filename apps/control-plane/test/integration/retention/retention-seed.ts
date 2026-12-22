@@ -98,7 +98,6 @@ export function seedIdempotencyKey(admin: PrismaClient, id: string, expiresAt: D
 }
 
 export function seedRateLimitWindow(admin: PrismaClient, n: number, windowStart: Date) {
-  // key_hash must be exactly 32 bytes; hits must be at least 1 (table CHECK constraints).
   return admin.$executeRaw`
     INSERT INTO rate_limit_counters (key_hash, window_start, hits)
     VALUES (sha256(${`rate-limit-${String(n)}`}::bytea), ${windowStart}::timestamptz, 1)`;

@@ -15,7 +15,6 @@ export interface AgentRepositories {
 }
 
 export interface AgentsTransaction {
-  /** Runs `work` in one transaction with the workspace RLS context set; rolls back on a throw. */
   asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
     work: (repositories: AgentRepositories) => Promise<T>,

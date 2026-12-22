@@ -15,7 +15,6 @@ export interface StoredAgentGrant {
   upstreamName: string;
 }
 
-/** An upstream as the agents module sees it through the cross-module lock function. */
 export interface StoredGrantableUpstream {
   workspaceId: string;
   id: string;
@@ -31,7 +30,6 @@ export interface AgentsStoreSnapshot {
   configChanges: ConfigChange[];
 }
 
-/** A detached copy, so a use case changing an entity never changes the stored one. */
 export function copyAgent(agent: Agent): Agent {
   return Agent.restore({
     id: agent.id,
@@ -50,7 +48,6 @@ export function copyAgent(agent: Agent): Agent {
   });
 }
 
-/** A detached copy, so revoking a returned key never changes the stored one. */
 export function copyAgentKey(key: AgentKey): AgentKey {
   return AgentKey.restore({
     id: key.id,
@@ -73,7 +70,6 @@ export class InMemoryAgentsStore {
   keys: StoredAgentKey[] = [];
   grants: StoredAgentGrant[] = [];
   configChanges: ConfigChange[] = [];
-  // Seed data owned by the upstreams module: never rolled back and not counted by isEmpty.
   upstreams: StoredGrantableUpstream[] = [];
 
   snapshot(): AgentsStoreSnapshot {

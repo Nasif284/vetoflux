@@ -18,7 +18,6 @@ export interface ConfigChangeRecord {
   summary: string;
 }
 
-/** Inserts one ConfigChanged row into outbox_events inside the caller's RLS transaction. */
 export async function writeConfigChange(
   tx: TransactionClient,
   record: ConfigChangeRecord,

@@ -2,7 +2,6 @@ import { ErrorRules } from "@vetoflux/errors";
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 
 const MAX_LENGTH = 64;
-// An RFC 9110 token: the only characters a header name may hold.
 const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 // Security: headers that change how S1 frames or routes the request, or that S1 sets itself.

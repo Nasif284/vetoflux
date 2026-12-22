@@ -32,7 +32,6 @@ const BASE_URL = "https://mcp.example.com/v1";
 const HEADER_NAME = "x-api-key";
 const WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01");
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
-// 25 characters: long enough to get a hint (the last 4 characters).
 const LONG_SECRET = "sk-live-super-secret-1234";
 const SHORT_SECRET = "short-secret";
 const BASIC_USERNAME = "svc-account-xyz";

@@ -79,9 +79,6 @@ const API_ERROR_COPY_TABLE = {
   UNKNOWN_ERROR: null,
 } as const satisfies Record<ApiErrorCode | "UNKNOWN_ERROR", ErrorCopyEntry>;
 
-/**
- * Default UI copy by error kind and code when a page has no override.
- */
 export function defaultErrorCopy(error: unknown): DisplayError {
   const classified = classifyError(error);
   if (classified.kind === "network") {

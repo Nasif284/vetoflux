@@ -40,7 +40,6 @@ const INVITE_UUID = "0193a5e3-7b1c-7d2e-8f3a-000000000001";
 const IP_LIMIT = { limit: 20, windowSeconds: 3600 };
 const TOKEN_LIMIT = { limit: 10, windowSeconds: 3600 };
 
-// Counts how often the token is hashed, and with what.
 class CountingTokenFactory extends FakeOpaqueTokenFactory {
   readonly hashed: string[] = [];
 
@@ -50,7 +49,6 @@ class CountingTokenFactory extends FakeOpaqueTokenFactory {
   }
 }
 
-// Lets a test change the world after the pre-check but before the joined transaction.
 class HookedInvitedAccounts extends FakeInvitedAccounts {
   beforeRegister: (() => void) | null = null;
 
@@ -212,7 +210,6 @@ function setup() {
 
 describe("SignUpWithInvite", () => {
   it("fails with VF_RATE_LIMITED past the per-IP limit, then past the per-token limit, before any invite read", async () => {
-    // Phase 1: the per-IP bucket refuses first, so nothing else is touched.
     const byIp = setup();
     const { token } = byIp.arrange();
     byIp.rateLimiter.refuse(RateLimitScopes.INVITE_SIGN_UP_BY_IP);
@@ -231,7 +228,6 @@ describe("SignUpWithInvite", () => {
     expect(byIp.accounts.accounts).toEqual([]);
     expect(byIp.store.snapshot()).toEqual(beforeIp);
 
-    // Phase 2: the IP bucket allows, the per-token bucket refuses.
     const byToken = setup();
     const issued = byToken.arrange();
     byToken.rateLimiter.refuse(RateLimitScopes.INVITE_SIGN_UP_BY_TOKEN);
@@ -306,7 +302,6 @@ describe("SignUpWithInvite", () => {
 
     for (const error of [empty, overLong, unknown, usedError, cancelledError]) {
       expect(error.code).toBe("VF_TOKEN_INVALID");
-      // One message for every reason, so the response tells nothing.
       expect(error.message).toBe(empty.message);
     }
     expect(transaction.inviteTokenHoldersSeen).toHaveLength(3);
@@ -352,7 +347,6 @@ describe("SignUpWithInvite", () => {
     } = setup();
     const { token } = arrange();
     const unknown = await failureOf(requestFor("never-issued-token"));
-    // Active at the pre-check, suspended just before the joined transaction runs.
     accounts.beforeRegister = suspendWorkspace;
 
     const error = await failureOf(requestFor(token));
@@ -391,7 +385,6 @@ describe("SignUpWithInvite", () => {
     accounts.failBeforeJoin(conflict);
     const before = store.snapshot();
 
-    // The error passes through unchanged, so the caller sees the 409.
     await expect(signUp.execute(requestFor(token))).rejects.toBe(conflict);
 
     expect(conflict.code).toBe("VF_CONFLICT");
@@ -403,7 +396,6 @@ describe("SignUpWithInvite", () => {
   });
 
   it("when redeeming fails after the account was added, leaves no account, no session and no membership", async () => {
-    // Case A: the membership event cannot be written inside the joined transaction.
     const failedWrite = setup();
     const issuedA = failedWrite.arrange();
     const outage = new Error("config change outbox is down");
@@ -421,7 +413,6 @@ describe("SignUpWithInvite", () => {
     expect(failedWrite.storedInvite().isAccepted()).toBe(false);
     expect(failedWrite.store.snapshot()).toEqual(beforeA);
 
-    // Case B: everything in the join worked, then the account side fails (session not created).
     const failedLater = setup();
     const issuedB = failedLater.arrange();
     const sessionDown = new Error("session store is down");
@@ -443,7 +434,6 @@ describe("SignUpWithInvite", () => {
   it("registers the account with the invite's email, never an email from input", async () => {
     const { accounts, arrange, requestFor, signUp } = setup();
     const { invite, token } = arrange({ email: "invitee@example.com" });
-    // A client that sends an extra email field must not be able to choose the account's address.
     const withExtraEmail = {
       ...requestFor(token),
       email: "attacker@example.com",
@@ -504,7 +494,6 @@ describe("SignUpWithInvite", () => {
     expect(JSON.stringify(change)).not.toContain(INVITED_EMAIL);
     expect(JSON.stringify(change)).not.toContain(token);
 
-    // The work ran in the joined transaction, for the new user and the invite's hash.
     expect(transaction.inviteSignUpsSeen).toHaveLength(1);
     const [seenUser, seenHash] = transaction.inviteSignUpsSeen[0] ?? [];
     expect(seenUser?.value).toBe(NEW_USER_UUID);
@@ -528,7 +517,6 @@ describe("SignUpWithInvite", () => {
     for (const hash of hashesSeen) {
       expect(hash.toBytes()).toEqual(expected);
     }
-    // The per-token bucket is keyed by the hash, never by the raw token.
     const tokenHit = rateLimiter.hits.find(
       (hit) => hit.scope === RateLimitScopes.INVITE_SIGN_UP_BY_TOKEN,
     );

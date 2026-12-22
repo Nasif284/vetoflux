@@ -213,10 +213,6 @@ function parsePageParam(raw: string | null, defaultValue: number, min: number, m
   return value;
 }
 
-/**
- * In-memory fake of S4 control-plane auth, /me, workspaces, members, and invites endpoints.
- * Simulates shared cookie jar, refresh rotation, reuse detection, delays, and 415/423/429 rules.
- */
 export class FakeApiServer {
   readonly #baseUrl: string;
   readonly #delayMs: number;

@@ -16,16 +16,12 @@ export interface UpstreamsPage {
 }
 
 export interface UpstreamRepository {
-  /** Throws `UpstreamsErrors.upstreamNameTaken()` when a live upstream already has the name. */
   insert(upstream: Upstream): Promise<void>;
 
-  /** Null when missing or in another workspace; archived upstreams are returned. */
   findById(workspaceId: WorkspaceId, id: UpstreamId): Promise<Upstream | null>;
 
-  /** As findById, and locks the row until the transaction ends. */
   findForUpdate(workspaceId: WorkspaceId, id: UpstreamId): Promise<Upstream | null>;
 
-  /** Archived upstreams excluded; `kind` null means every kind. */
   list(
     workspaceId: WorkspaceId,
     filter: { kind: UpstreamKind | null },

@@ -18,7 +18,6 @@ export interface FakeAccount {
 const VERIFIED_AT = new Date("2026-12-09T08:30:00Z");
 const SESSION_EXPIRES_AT = new Date("2026-12-31T00:00:00Z");
 
-// Stands in for identity: the account and the workspaces store commit or roll back together.
 export class FakeInvitedAccounts implements InvitedAccounts {
   readonly accounts: FakeAccount[] = [];
   readonly #store: InMemoryWorkspacesStore;

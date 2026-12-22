@@ -58,7 +58,6 @@ export interface UpstreamOverrides {
   authType?: "none" | "bearer";
 }
 
-/** A valid remote MCP upstream; `bearer` comes with the credential the entity requires. */
 export function buildUpstream(overrides: UpstreamOverrides = {}): Upstream {
   const authType = overrides.authType ?? AuthTypes.NONE;
   return Upstream.create({

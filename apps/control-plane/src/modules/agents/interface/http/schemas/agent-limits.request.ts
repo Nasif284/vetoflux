@@ -2,7 +2,6 @@ import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsInt, IsOptional } from "class-validator";
 import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorators/is-optional-not-null.decorator.ts";
 
-/** The limit fields both agent bodies share; the domain checks the ranges. */
 export class AgentLimitsRequest {
   @ApiPropertyOptional({
     type: "integer",
