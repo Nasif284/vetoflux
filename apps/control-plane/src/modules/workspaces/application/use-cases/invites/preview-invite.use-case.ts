@@ -2,7 +2,7 @@ import { PlainTextName } from "../../../../../shared/domain/value-objects/plain-
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import { RateLimitScopes } from "../../../domain/enums/rate-limit-scope.enum.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
-import { ClientAddress } from "../../../domain/value-objects/client-address.value-object.ts";
+import { ClientAddress } from "../../../../../shared/domain/value-objects/client-address.value-object.ts";
 import type { AccountDirectory } from "../../ports/services/account-directory.port.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
 import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
