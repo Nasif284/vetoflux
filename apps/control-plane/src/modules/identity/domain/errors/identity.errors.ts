@@ -22,9 +22,6 @@ export const IdentityErrors = {
       retryAfterSeconds,
     }),
 
-  rateLimiterUnavailable: (cause: unknown) =>
-    new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "Try again in a moment.", { cause }),
-
   accountExists: () =>
     new DomainError(ErrorCodes.CONFLICT, "An account with this email already exists."),
 
