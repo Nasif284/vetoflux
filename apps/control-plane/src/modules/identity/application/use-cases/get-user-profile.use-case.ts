@@ -21,6 +21,11 @@ export class GetUserProfileUseCase implements GetUserProfile {
     if (user === null) {
       return null;
     }
-    return { userId: user.id.value, email: user.email.value, displayName: user.displayName.value };
+    return {
+      userId: user.id.value,
+      email: user.email.value,
+      displayName: user.displayName.value,
+      version: user.version,
+    };
   }
 }
