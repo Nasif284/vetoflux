@@ -7,6 +7,7 @@ import { InviteSummary } from "./invite-summary.tsx";
 export interface AcceptInviteHasAccountProps {
   readonly preview: InvitePreviewSummary;
   readonly appPath: string;
+  readonly forgotPasswordPath: string;
   readonly showAlreadyHasAccountBanner: boolean;
   readonly acceptBanner: DisplayError | null;
   readonly isAccepting: boolean;
@@ -16,6 +17,7 @@ export interface AcceptInviteHasAccountProps {
 export function AcceptInviteHasAccount({
   preview,
   appPath,
+  forgotPasswordPath,
   showAlreadyHasAccountBanner,
   acceptBanner,
   isAccepting,
@@ -55,6 +57,9 @@ export function AcceptInviteHasAccount({
         submitLabel="Sign in and join"
         isSubmitting={isAccepting}
         onSignedIn={onSignedIn}
+        // Security: only the path is passed on; the invite token stays on this page. After
+        // the reset the person opens the invite link from the email again.
+        forgotPasswordPath={forgotPasswordPath}
       />
     </div>
   );

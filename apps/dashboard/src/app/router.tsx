@@ -79,7 +79,12 @@ export function AppRouter() {
         </Route>
       </Route>
       <Route element={<RequireGuest />}>
-        <Route path={ROUTES.login} element={<SignInPage signUpPath={ROUTES.signUp} />} />
+        <Route
+          path={ROUTES.login}
+          element={
+            <SignInPage signUpPath={ROUTES.signUp} forgotPasswordPath={ROUTES.forgotPassword} />
+          }
+        />
         <Route path={ROUTES.signUp} element={<SignUpPage loginPath={ROUTES.login} />} />
       </Route>
       <Route element={<RequireGuest bootOnMount={false} />}>
@@ -106,6 +111,7 @@ export function AppRouter() {
           <AcceptInvitePage
             appPath={ROUTES.app}
             loginPath={ROUTES.login}
+            forgotPasswordPath={ROUTES.forgotPassword}
             buildMembersPath={workspaceMembersPath}
           />
         }

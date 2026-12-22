@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -15,6 +16,8 @@ export interface SignInFormProps {
   readonly lockedEmail?: string;
   readonly submitLabel?: string;
   readonly isSubmitting?: boolean;
+  /** Shows "Forgot your password? Reset it" under the button when given. */
+  readonly forgotPasswordPath?: string;
 }
 
 export function SignInForm({
@@ -22,6 +25,7 @@ export function SignInForm({
   lockedEmail,
   submitLabel = "Sign in",
   isSubmitting = false,
+  forgotPasswordPath,
 }: SignInFormProps) {
   const {
     register,
@@ -46,8 +50,7 @@ export function SignInForm({
       onSubmit={(event) => {
         void handleSubmit(async (values) => {
           setFormError(null);
-          const payload =
-            lockedEmail !== undefined ? { ...values, email: lockedEmail } : values;
+          const payload = lockedEmail !== undefined ? { ...values, email: lockedEmail } : values;
           try {
             await signInMutation.mutateAsync(payload);
             onSignedIn();
@@ -66,7 +69,7 @@ export function SignInForm({
           }
         })(event);
       }}
-      className="flex flex-col gap-16"
+      className="flex flex-col gap-20"
     >
       {formError !== null ? (
         <Banner
@@ -114,6 +117,15 @@ export function SignInForm({
       <Button type="submit" variant="primary" className="w-full" loading={isBusy}>
         {submitLabel}
       </Button>
+
+      {forgotPasswordPath !== undefined ? (
+        <div className="flex items-center justify-center gap-4 text-small text-text-secondary">
+          <span>Forgot your password?</span>
+          <Link to={forgotPasswordPath} className="text-small-medium text-text-primary">
+            Reset it
+          </Link>
+        </div>
+      ) : null}
     </form>
   );
 }

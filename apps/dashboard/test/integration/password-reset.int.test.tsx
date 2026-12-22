@@ -395,3 +395,62 @@ describe("P31 Forgot password", () => {
     expect(await screen.findByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
   });
 });
+
+describe("Links to Forgot password", () => {
+  let server: FakeApiServer;
+
+  beforeEach(() => {
+    server = new FakeApiServer({ delayMs: 10 });
+    vi.stubGlobal("fetch", server.fetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("R22: P01 shows 'Forgot your password? Reset it' and it opens /forgot-password", async () => {
+    const app = renderApp({ initialEntries: ["/login"] });
+    await screen.findByRole("heading", { name: /welcome back/i });
+
+    expect(screen.getByText("Forgot your password?")).toBeInTheDocument();
+    await app.user.click(screen.getByRole("link", { name: "Reset it" }));
+    expect(
+      await screen.findByRole("heading", { name: /reset your password/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("R23: 1.11a shows 'Forgot your password? Reset it'; it opens /forgot-password and carries no invite token", async () => {
+    const owner = server.seedUser({
+      email: "arjun@acmepay.in",
+      workspaces: [
+        {
+          id: "ws_00000000-0000-4000-8000-000000000001",
+          slug: "acme-pay",
+          name: "Acme Pay",
+          role: "owner",
+        },
+      ],
+    });
+    server.seedUser({ email: "kiran@acmepay.in" });
+    const token = "invtok_forgot_r23";
+    server.seedInvite("ws_00000000-0000-4000-8000-000000000001", {
+      email: "kiran@acmepay.in",
+      role: "approver",
+      createdBy: owner.id,
+      token,
+    });
+    window.history.replaceState(null, "", `/invite#token=${token}`);
+    const app = renderApp({ initialEntries: [`/invite#token=${token}`] });
+    await screen.findByRole("button", { name: /sign in and join/i });
+
+    expect(screen.getByText("Forgot your password?")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Reset it" });
+    expect(link).toHaveAttribute("href", "/forgot-password");
+    await app.user.click(link);
+    expect(
+      await screen.findByRole("heading", { name: /reset your password/i }),
+    ).toBeInTheDocument();
+    expect(window.location.href).not.toContain(token);
+  });
+});
