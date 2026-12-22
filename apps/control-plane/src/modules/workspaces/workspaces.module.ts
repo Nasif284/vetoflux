@@ -10,6 +10,7 @@ import {
   PRISMA_CLIENT,
   TRANSACTION_SCOPE,
 } from "../../shared/infrastructure/prisma/prisma.module.ts";
+import { PrismaRateLimiter } from "../../shared/infrastructure/prisma/prisma-rate-limiter.ts";
 import type { PrismaTransactionScope } from "../../shared/infrastructure/prisma/transaction-scope.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
@@ -123,7 +124,6 @@ import { IdentityAccountDirectory } from "./infrastructure/services/identity/ide
 import { IdentityInvitedAccounts } from "./infrastructure/services/identity/identity-invited-accounts.ts";
 import { IdentityUserDirectory } from "./infrastructure/services/identity/identity-user-directory.ts";
 import { MembershipsOnlyTransaction } from "./infrastructure/services/overrides/memberships-only-transaction.ts";
-import { PrismaRateLimiter } from "./infrastructure/services/prisma/prisma-rate-limiter.ts";
 import { PrismaWorkspacesTransaction } from "./infrastructure/repositories/prisma/prisma-workspaces-transaction.ts";
 import { InviteAcceptanceController } from "./interface/http/controllers/invite-acceptance.controller.ts";
 import { InvitePreviewController } from "./interface/http/controllers/invite-preview.controller.ts";
@@ -204,8 +204,9 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     },
     {
       provide: RATE_LIMITER,
-      useFactory: (prisma: PrismaClient): RateLimiter => new PrismaRateLimiter(prisma),
-      inject: [PRISMA_CLIENT],
+      useFactory: (prisma: PrismaClient, clock: Clock): RateLimiter =>
+        new PrismaRateLimiter(prisma, clock),
+      inject: [PRISMA_CLIENT, CLOCK],
     },
     {
       provide: WORKSPACES_TRANSACTION,

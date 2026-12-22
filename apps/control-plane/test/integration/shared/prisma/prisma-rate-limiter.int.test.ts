@@ -1,15 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { sha256 } from "@vetoflux/crypto";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
-import { PrismaRateLimiter } from "../../../../src/modules/workspaces/infrastructure/services/prisma/prisma-rate-limiter.ts";
 import { RateLimitScopes } from "../../../../src/modules/workspaces/domain/enums/rate-limit-scope.enum.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
+import { PrismaRateLimiter } from "../../../../src/shared/infrastructure/prisma/prisma-rate-limiter.ts";
+import { FixedClock } from "../../../fakes/shared/services/fixed-clock.ts";
 
 const SCOPE = RateLimitScopes.INVITE_PREVIEW_BY_IP;
 const OTHER_SCOPE = RateLimitScopes.INVITE_SIGN_UP_BY_IP;
 const IP = "203.0.113.7";
 const OTHER_IP = "203.0.113.8";
 const WINDOW_SECONDS = 600;
+// 10:03:20 UTC: 400 seconds before the 600-second window that started at 10:00:00 ends.
+const NOW = new Date("2026-12-22T10:03:20.000Z");
+const RETRY_AFTER_SECONDS = 400;
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
   const url = urls[name];
@@ -51,7 +55,7 @@ describe("PrismaRateLimiter", () => {
   beforeAll(() => {
     admin = connect(adminUrl);
     app = connect(requireUrl(urls, "s4_app"), 4);
-    limiter = new PrismaRateLimiter(app);
+    limiter = new PrismaRateLimiter(app, new FixedClock(NOW));
   });
 
   afterAll(async () => {
@@ -65,7 +69,10 @@ describe("PrismaRateLimiter", () => {
   it("PrismaRateLimiter stores only key hashes; a request that fails afterwards still counts", async () => {
     const hit = { scope: SCOPE, subject: IP, limit: 5, windowSeconds: WINDOW_SECONDS };
 
-    await expect(limiter.hit(hit)).resolves.toEqual({ allowed: true });
+    await expect(limiter.hit(hit)).resolves.toEqual({
+      allowed: true,
+      retryAfterSeconds: RETRY_AFTER_SECONDS,
+    });
 
     const stored = await readCounters(admin);
     expect(stored).toHaveLength(1);
@@ -90,13 +97,31 @@ describe("PrismaRateLimiter", () => {
   it("allows up to the limit and refuses after; scopes and subjects are counted apart", async () => {
     const hit = { scope: SCOPE, subject: IP, limit: 2, windowSeconds: WINDOW_SECONDS };
 
-    expect(await limiter.hit(hit)).toEqual({ allowed: true });
-    expect(await limiter.hit(hit)).toEqual({ allowed: true });
-    expect(await limiter.hit(hit)).toEqual({ allowed: false });
-    expect(await limiter.hit(hit)).toEqual({ allowed: false });
+    expect(await limiter.hit(hit)).toEqual({
+      allowed: true,
+      retryAfterSeconds: RETRY_AFTER_SECONDS,
+    });
+    expect(await limiter.hit(hit)).toEqual({
+      allowed: true,
+      retryAfterSeconds: RETRY_AFTER_SECONDS,
+    });
+    expect(await limiter.hit(hit)).toEqual({
+      allowed: false,
+      retryAfterSeconds: RETRY_AFTER_SECONDS,
+    });
+    expect(await limiter.hit(hit)).toEqual({
+      allowed: false,
+      retryAfterSeconds: RETRY_AFTER_SECONDS,
+    });
 
-    expect(await limiter.hit({ ...hit, subject: OTHER_IP })).toEqual({ allowed: true });
-    expect(await limiter.hit({ ...hit, scope: OTHER_SCOPE })).toEqual({ allowed: true });
+    expect(await limiter.hit({ ...hit, subject: OTHER_IP })).toEqual({
+      allowed: true,
+      retryAfterSeconds: RETRY_AFTER_SECONDS,
+    });
+    expect(await limiter.hit({ ...hit, scope: OTHER_SCOPE })).toEqual({
+      allowed: true,
+      retryAfterSeconds: RETRY_AFTER_SECONDS,
+    });
     expect(await readCounters(admin)).toHaveLength(3);
   });
 
@@ -112,12 +137,37 @@ describe("PrismaRateLimiter", () => {
     const unreachableUrl = new URL(requireUrl(urls, "s4_app"));
     unreachableUrl.port = "1";
     const unreachable = connect(unreachableUrl.toString(), 1);
-    const disconnected = new PrismaRateLimiter(unreachable).hit({
+    const disconnected = new PrismaRateLimiter(unreachable, new FixedClock(NOW)).hit({
       scope: SCOPE,
       subject: IP,
       limit: 5,
       windowSeconds: WINDOW_SECONDS,
     });
     await expect(disconnected).rejects.toMatchObject({ code: "VF_DEPENDENCY_UNAVAILABLE" });
+  });
+
+  it("retryAfterSeconds counts the seconds to the end of the current window", async () => {
+    const clock = new FixedClock(new Date("2026-12-22T10:59:59.200Z"));
+    const hourly = new PrismaRateLimiter(app, clock);
+    const hit = { scope: SCOPE, subject: IP, limit: 3, windowSeconds: 3600 };
+
+    expect(await hourly.hit(hit)).toEqual({ allowed: true, retryAfterSeconds: 1 });
+
+    clock.advanceSeconds(0.8);
+    expect(await hourly.hit(hit)).toEqual({ allowed: true, retryAfterSeconds: 3600 });
+
+    clock.advanceSeconds(1);
+    expect(await hourly.hit(hit)).toEqual({ allowed: true, retryAfterSeconds: 3599 });
+  });
+
+  it("a refused hit tells when the window ends, for any subject alike", async () => {
+    const hit = { scope: SCOPE, subject: "unknown@example.com", limit: 1, windowSeconds: 3600 };
+
+    expect(await limiter.hit(hit)).toEqual({ allowed: true, retryAfterSeconds: 3400 });
+    expect(await limiter.hit(hit)).toEqual({ allowed: false, retryAfterSeconds: 3400 });
+    expect(await limiter.hit({ ...hit, subject: "owner@example.com" })).toEqual({
+      allowed: true,
+      retryAfterSeconds: 3400,
+    });
   });
 });
