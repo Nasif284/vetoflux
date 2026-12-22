@@ -1300,12 +1300,17 @@
           "id": {
             "pattern": "^usr_[0-9a-f]{32}$",
             "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "email",
-          "displayName"
+          "displayName",
+          "version"
         ],
         "type": "object"
       },

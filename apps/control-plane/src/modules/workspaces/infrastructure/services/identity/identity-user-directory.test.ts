@@ -61,6 +61,7 @@ describe("IdentityUserDirectory", () => {
     expect(profile?.email).toBeInstanceOf(EmailAddress);
     expect(profile?.email.value).toBe("ada@example.com");
     expect(profile?.displayName).toBe("Ada Lovelace");
+    expect(profile?.version).toBe(1);
   });
 
   it("returns null when the user does not exist", async () => {

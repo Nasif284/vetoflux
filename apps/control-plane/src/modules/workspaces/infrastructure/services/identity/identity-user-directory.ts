@@ -2,8 +2,8 @@ import { EmailAddress } from "../../../../../shared/domain/value-objects/email-a
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { GetUserProfile } from "../../../../identity/index.ts";
 import type {
+  CurrentUserProfile,
   UserDirectory,
-  UserProfile,
 } from "../../../application/ports/services/user-directory.port.ts";
 
 // Security: identity's errors are not caught, so a failed lookup never reads as "no user".
@@ -14,7 +14,7 @@ export class IdentityUserDirectory implements UserDirectory {
     this.#getUserProfile = deps.getUserProfile;
   }
 
-  async profileOf(userId: UserId): Promise<UserProfile | null> {
+  async profileOf(userId: UserId): Promise<CurrentUserProfile | null> {
     const profile = await this.#getUserProfile.execute({ userId: userId.value });
     if (profile === null) {
       return null;
@@ -23,6 +23,7 @@ export class IdentityUserDirectory implements UserDirectory {
       userId: UserId.create(profile.userId),
       email: EmailAddress.create(profile.email),
       displayName: profile.displayName,
+      version: profile.version,
     };
   }
 }
