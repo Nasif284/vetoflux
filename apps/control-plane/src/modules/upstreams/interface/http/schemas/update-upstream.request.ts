@@ -13,7 +13,6 @@ import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorato
 const SETTABLE_STATUSES = [UpstreamStatuses.ACTIVE, UpstreamStatuses.DISABLED] as const;
 type SettableStatus = (typeof SETTABLE_STATUSES)[number];
 
-/** No `name`: names appear in rules and gateway URLs, so they never change (spec Q10). */
 export class UpdateUpstreamRequest {
   @ApiProperty({
     type: "integer",

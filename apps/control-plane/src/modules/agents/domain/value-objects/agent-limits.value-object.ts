@@ -65,7 +65,6 @@ function build(
   const values: AgentLimitsInput = { ...base };
   for (const field of FIELDS) {
     const value = patch[field];
-    // Only undefined means "not given": an explicit null is checked like any other value.
     if (value !== undefined) {
       check(field, value);
       Object.assign(values, { [field]: value });
@@ -74,7 +73,6 @@ function build(
   return values;
 }
 
-/** Budgets (micros; null = no cap), loop detection and call rate limits of one agent. */
 export class AgentLimits {
   readonly #values: Readonly<AgentLimitsInput>;
 

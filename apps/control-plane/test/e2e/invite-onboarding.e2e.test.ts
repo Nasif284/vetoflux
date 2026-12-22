@@ -70,7 +70,6 @@ function newToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
-// The request id is the only part of an error body that may differ between two requests.
 function withoutRequestId(response: InjectResponse): string {
   const requestId = response.json<ErrorBody>().error.requestId;
   return response.body.replaceAll(requestId, "<request-id>");
@@ -94,7 +93,6 @@ function setCookieLine(response: InjectResponse): string {
   return line;
 }
 
-// Name and every attribute except the value and Expires (a clock reading, not a setting).
 function cookieShape(line: string): { name: string; attributes: string[] } {
   const [pair = "", ...rest] = line.split(";").map((part) => part.trim());
   return {
@@ -157,7 +155,6 @@ describe("invite onboarding e2e", () => {
     return { token, displayName: "Invited Person", password: PASSWORD };
   }
 
-  // An owner with a workspace and an open invite for an email that has no account yet.
   async function openInvite(role = "approver") {
     const owner = await world.signUp();
     const workspace = await world.createWorkspace(owner);
@@ -230,7 +227,6 @@ describe("invite onboarding e2e", () => {
   });
 
   beforeEach(async () => {
-    // Cleared as admin so a limit reached in one test never leaks into the next.
     await admin.$executeRaw`
       TRUNCATE email_outbox, signup_requests, refresh_tokens, user_action_tokens,
         user_external_logins, idempotency_keys, outbox_events, rate_limit_counters,
@@ -313,7 +309,6 @@ describe("invite onboarding e2e", () => {
       expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       expect(response.headers["set-cookie"]).toBeUndefined();
     }
-    // Nothing happened: the invite is still open and no account exists for it.
     const previewed = await preview(token);
     expect(previewed.statusCode).toBe(200);
     expect(dataOf<PreviewBody>(previewed).accountExists).toBe(false);
@@ -395,7 +390,6 @@ describe("invite onboarding e2e", () => {
     expect(previewLimited.json<ErrorBody>().error.code).toBe("VF_RATE_LIMITED");
     expect(previewOtherIp.statusCode).toBe(400);
 
-    // IP limit: a new token every time, so only the address counter fills up.
     for (let count = 1; count <= SIGN_UP_IP_LIMIT; count += 1) {
       const response = await inviteSignUp(signUpBody(newToken()), "10.0.1.1");
       expect(response.statusCode).toBe(400);
@@ -404,7 +398,6 @@ describe("invite onboarding e2e", () => {
     expect(ipLimited.statusCode).toBe(429);
     expect(ipLimited.json<ErrorBody>().error.code).toBe("VF_RATE_LIMITED");
 
-    // Token limit: one token from a new address every time, so only the token counter fills up.
     const guessedToken = newToken();
     for (let count = 1; count <= SIGN_UP_TOKEN_LIMIT; count += 1) {
       const response = await inviteSignUp(signUpBody(guessedToken), `10.0.2.${String(count)}`);
@@ -445,7 +438,6 @@ describe("invite onboarding e2e", () => {
     expect(withoutRequestId(foreign)).toBe(withoutRequestId(unknown));
     const strangerMe = await world.request(stranger, "GET", "/me");
     expect(dataOf<{ workspaces: unknown[] }>(strangerMe).workspaces).toEqual([]);
-    // The refused attempt did not use the invite up.
     const byInvitee = await world.request(invitee, "POST", `/me/invites/${invite.id}/accept`);
     expect(byInvitee.statusCode).toBe(200);
   });
@@ -593,7 +585,6 @@ describe("invite onboarding e2e", () => {
     const workspace = await world.createWorkspace(owner);
     await startWorker();
 
-    // Path 1: a new person signs up from the invite link.
     const newcomerEmail = newEmail();
     await world.invite(owner, workspace, newcomerEmail, "approver");
     const token = await tokenFromDeliveredEmail(newcomerEmail);
@@ -612,7 +603,6 @@ describe("invite onboarding e2e", () => {
       dataOf<SessionBody>(signedUp).accessToken,
     );
 
-    // Path 2: an existing user accepts by id from the invite list.
     const existing = await world.signUp();
     secrets.push(existing.email);
     const invite = await world.invite(owner, workspace, existing.email, "viewer");

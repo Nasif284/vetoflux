@@ -3,7 +3,6 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import type { AgentEnvironment } from "../../../domain/enums/agent-environment.enum.ts";
 import type { AgentStatus } from "../../../domain/enums/agent-status.enum.ts";
 
-/** The limit fields of an agent; on input, a missing field takes its default. */
 export interface AgentLimitsFields {
   dailyBudgetMicros: number | null;
   sessionBudgetMicros: number | null;
@@ -22,7 +21,6 @@ export interface CreateAgentInput extends Partial<AgentLimitsFields> {
   environment: AgentEnvironment;
 }
 
-/** An agent as callers see it; `archivedAt` is set once the agent is archived. */
 export interface AgentSummary extends AgentLimitsFields {
   id: string;
   name: string;

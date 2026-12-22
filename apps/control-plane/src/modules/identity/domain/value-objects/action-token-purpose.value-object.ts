@@ -23,7 +23,7 @@ export class ActionTokenPurpose {
   }
 
   equals(other: ActionTokenPurpose): boolean {
-    // TODO(docs/specs/s4-sign-in.md Q20): restore wrong-purpose tests once a second purpose exists.
+    // TODO(docs/specs/completed/s4-sign-in.md Q20): restore wrong-purpose tests once a second purpose exists.
     const mine: string = this.value;
     return mine === other.value;
   }

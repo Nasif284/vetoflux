@@ -4,7 +4,6 @@ import type { AgentEnvironment } from "../../../domain/enums/agent-environment.e
 import type { AgentStatus } from "../../../domain/enums/agent-status.enum.ts";
 import type { AgentLimitsFields, AgentSummary } from "./create-agent.use-case.port.ts";
 
-/** No `name`: names appear in policy rules, so they never change (spec Q10). */
 export interface UpdateAgentInput extends Partial<AgentLimitsFields> {
   workspaceId: WorkspaceId;
   userId: UserId;

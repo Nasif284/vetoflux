@@ -4,7 +4,6 @@ import type { UpstreamStatus } from "../../../domain/enums/upstream-status.enum.
 import type { UpstreamTransport } from "../../../domain/enums/upstream-transport.enum.ts";
 import type { CredentialInput, UpstreamSummary } from "./add-upstream.use-case.port.ts";
 
-/** `credential` is required when `baseUrl` moves to another origin. */
 export interface UpdateUpstreamInput {
   workspaceId: WorkspaceId;
   userId: UserId;

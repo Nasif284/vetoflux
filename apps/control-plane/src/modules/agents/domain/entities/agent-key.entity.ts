@@ -21,7 +21,6 @@ interface AgentKeyRecord {
   revokedAt: Date | null;
   revokedBy: UserId | null;
   revokeReason: KeyRevokeReason | null;
-  // Null once that user's row is deleted (ON DELETE SET NULL); the row must stay usable.
   createdBy: UserId | null;
   createdAt: Date;
 }
@@ -53,7 +52,6 @@ export class AgentKey {
     this.#state = state;
   }
 
-  /** Throws unless `expiresAt` is null, or after `now` and at most 365 days ahead. */
   static assertValidExpiry(expiresAt: Date | null, now: Date): void {
     if (expiresAt === null) {
       return;
@@ -144,7 +142,6 @@ export class AgentKey {
     return copyDate(this.#state.createdAt);
   }
 
-  /** Revokes once; a revoked key is never changed again (the database enforces it too). */
   revoke(by: UserId, reason: KeyRevokeReason, now: Date): void {
     if (this.#state.revokedAt !== null) {
       throw AgentsErrors.keyAlreadyRevoked();
@@ -154,7 +151,6 @@ export class AgentKey {
     this.#state.revokeReason = reason;
   }
 
-  /** Revoked wins over expired; a key is expired from the exact instant of `expiresAt`. */
   stateAt(now: Date): AgentKeyState {
     if (this.#state.revokedAt !== null) {
       return AgentKeyStates.REVOKED;

@@ -201,7 +201,6 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
       await withUser(single, CAROL, () => Promise.resolve());
 
       await expect(openInvites(app)).rejects.toThrow(NO_USER_ERROR);
-      // A reused connection holds an empty string, which must raise too.
       await expect(openInvites(single)).rejects.toThrow(NO_USER_ERROR);
       expect(await publicExecuteGrants(admin, "workspaces_my_open_invites")).toBe(0n);
       expect(await appCanExecute(admin, "workspaces_my_open_invites")).toBe("true");
@@ -246,9 +245,7 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
       await insertWorkspace(admin, wNoName, "ws-no-name", "Creator Null Workspace");
       await insertWorkspace(admin, wLast, "ws-last", "Last Workspace");
 
-      // The inviter is named only while a member of the invite's workspace.
       await insertMembership(admin, rowId(60), wOpen, ALICE, "owner");
-      // Mixed-case email must still match the caller's lower-case account email.
       await insertInvite(admin, rowId(100), wOpen, "CAROL@Example.com", "viewer", hashOf(1));
       await insertInvite(admin, rowId(101), wInviterGone, "carol@example.com", "admin", hashOf(2), {
         createdBy: ERIN,
@@ -396,11 +393,9 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
       await insertWorkspace(admin, wElse, "ws-else", "Else");
       await insertMembership(admin, rowId(200), wMain, ALICE, "owner");
       await insertMembership(admin, rowId(201), wMain, DAVE, "viewer", ALICE);
-      // Frank invited Erin, then left: invited_by stays, the name must not.
       await insertMembership(admin, rowId(202), wMain, FRANK, "admin", ALICE);
       await insertMembership(admin, rowId(203), wMain, ERIN, "viewer", FRANK);
       await admin.$executeRaw`DELETE FROM memberships WHERE id = ${rowId(202)}::uuid`;
-      // Bob is a member of another workspace only, so his name must stay hidden here.
       await insertMembership(admin, rowId(204), wElse, BOB, "owner");
       await insertMembership(admin, rowId(205), wMain, GINA, "viewer", BOB);
     }

@@ -43,7 +43,6 @@ interface ClientRequest {
   ip: string;
 }
 
-// Revoke sits at /keys/{keyId} (api.md), so the controller is rooted at the workspace.
 @ApiTags("agent-keys")
 @Controller("workspaces/:ws")
 export class AgentKeysController {

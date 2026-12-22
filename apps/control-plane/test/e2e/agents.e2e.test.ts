@@ -673,7 +673,6 @@ describe("agents e2e", () => {
         expect(types, expected).toContain(expected);
       }
       expect(types.filter((type) => type === "key.created")).toHaveLength(2);
-      // Two keys: one revoked directly, one by the archive.
       expect(types.filter((type) => type === "key.revoked")).toHaveLength(2);
       for (const row of rows.filter((item) =>
         item.eventType.match(/^(agent|key|upstream|credential)\./),
@@ -702,7 +701,6 @@ describe("agents e2e", () => {
       });
       for (const row of rows) {
         const payload = Buffer.from(row.payload);
-        // Text fields of the protobuf payload show as plain bytes, so latin1 covers them.
         const serialised = `${JSON.stringify({ ...row, payload: undefined })}${payload.toString("latin1")}`;
         for (const value of [...forbidden, ...hashForms]) {
           expect(serialised, row.eventType).not.toContain(value);

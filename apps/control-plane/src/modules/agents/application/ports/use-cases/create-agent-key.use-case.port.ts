@@ -5,7 +5,6 @@ import type { AgentKeyMode } from "../../../domain/enums/agent-key-mode.enum.ts"
 import type { AgentKeyState } from "../../../domain/enums/agent-key-state.enum.ts";
 import type { KeyRevokeReason } from "../../../domain/enums/key-revoke-reason.enum.ts";
 
-/** `mode` defaults to live; `expiresAt`, when given, is in the future and at most 365 days ahead. */
 export interface CreateAgentKeyInput {
   workspaceId: WorkspaceId;
   userId: UserId;
@@ -15,7 +14,6 @@ export interface CreateAgentKeyInput {
   expiresAt?: Date;
 }
 
-/** A key as callers see it: the 12-character prefix only, never the key or its hash. */
 export interface AgentKeySummary {
   id: string;
   agentId: string;

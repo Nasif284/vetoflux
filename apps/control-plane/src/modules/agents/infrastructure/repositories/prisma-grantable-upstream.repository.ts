@@ -8,7 +8,6 @@ import { GRANTABLE_UPSTREAM_KIND_VALUES } from "../../domain/enums/grantable-ups
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 import { oneOf } from "./mappers/stored-value.ts";
 
-// upstreams belongs to the upstreams module: read it only through its SQL function (spec §3.1).
 export class PrismaGrantableUpstreamRepository implements GrantableUpstreamRepository {
   readonly #tx: TransactionClient;
 
@@ -16,7 +15,6 @@ export class PrismaGrantableUpstreamRepository implements GrantableUpstreamRepos
     this.#tx = tx;
   }
 
-  // The function takes the workspace from the transaction's RLS context, set to the same id.
   async lockForGrant(
     _workspaceId: WorkspaceId,
     upstreamId: UpstreamId,

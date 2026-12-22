@@ -1,24 +1,18 @@
-// Workspace tables (docs/plan/db/s4-control-plane.md; docs/specs/s4-workspaces.md §2.3, §3.5).
 // CHECK constraints, the open-invite partial index, row-level security, the member-profile and
 // invite-count functions and grants cannot be written in a Prisma schema: they are hand-written
 // SQL in the workspaces migration.
 
-// The tenant itself: its id is the workspace_id of every tenant-owned row.
 model Workspace {
-  // UUIDv7, made by the application, not the database.
   id                    String    @id @db.Uuid
   slug                  String    @unique(map: "uq_workspaces__slug")
   name                  String
   status                String
-  // IANA time zone name.
   timeZone              String    @default("UTC") @map("time_zone")
-  // Null until the first policy publish. Its foreign key arrives with policy_versions.
   activePolicyVersionId String?   @map("active_policy_version_id") @db.Uuid
   configVersion         BigInt    @default(0) @map("config_version")
   failModeWriteTools    String    @default("closed") @map("fail_mode_write_tools")
   failModeReadTools     String    @default("open") @map("fail_mode_read_tools")
   auditRetentionClass   String    @default("1y") @map("audit_retention_class")
-  // Null means no daily cap.
   dailyBudgetMicros     BigInt?   @map("daily_budget_micros")
   restoreLlmReplies     Boolean   @default(true) @map("restore_llm_replies")
   createdBy             String?   @map("created_by") @db.Uuid
@@ -38,7 +32,6 @@ model Workspace {
   @@map("workspaces")
 }
 
-// One role per person per workspace.
 model Membership {
   id          String   @id @db.Uuid
   workspaceId String   @map("workspace_id") @db.Uuid
@@ -59,11 +52,9 @@ model Membership {
   @@map("memberships")
 }
 
-// Cancelling deletes the row. Append-only otherwise, except accepted_at and accepted_by.
 model Invite {
   id          String    @id @db.Uuid
   workspaceId String    @map("workspace_id") @db.Uuid
-  // Only an account with this email can accept.
   email       String    @db.Citext
   role        String
   // SHA-256 of the emailed token. The token itself is never stored.
@@ -83,15 +74,12 @@ model Invite {
   @@map("invites")
 }
 
-// Safe retries of POST /workspaces and POST /workspaces/{ws}/invites, per user, for 24 hours.
 model IdempotencyKey {
   id          String   @id @db.Uuid
   userId      String   @map("user_id") @db.Uuid
-  // Route, with the workspace for invites.
   scope       String
   // The client's Idempotency-Key header; never logged.
   key         String
-  // SHA-256 of the validated body.
   requestHash Bytes    @map("request_hash")
   // The use case's output; null until the request finishes. Never a token.
   result      Json?
@@ -105,11 +93,8 @@ model IdempotencyKey {
   @@map("idempotency_keys")
 }
 
-// Transactional outbox for Kafka events. The relay that publishes them is a later task.
 model OutboxEvent {
-  // Also the Kafka event's event_id, so consumers can drop duplicates.
   id            String    @id @db.Uuid
-  // The Kafka message key.
   workspaceId   String    @map("workspace_id") @db.Uuid
   topic         String
   eventType     String    @map("event_type")

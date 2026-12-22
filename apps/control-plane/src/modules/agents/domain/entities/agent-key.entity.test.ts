@@ -105,7 +105,6 @@ describe("AgentKey.revoke", () => {
       key.revoke(BOB, KeyRevokeReasons.COMPROMISED, new Date(T0.getTime() + 1000));
     });
     expect(error.code).toBe(ErrorCodes.CONFLICT);
-    // The first revoke stays on record.
     expect(key.revokedBy?.equals(ADA)).toBe(true);
     expect(key.revokeReason).toBe(KeyRevokeReasons.ROTATED);
     expect(key.revokedAt).toEqual(T0);

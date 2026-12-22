@@ -13,7 +13,6 @@ export interface UpstreamRepositories {
 }
 
 export interface UpstreamsTransaction {
-  /** Runs `work` in one transaction with the workspace RLS context set; rolls back on a throw. */
   asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
     work: (repositories: UpstreamRepositories) => Promise<T>,

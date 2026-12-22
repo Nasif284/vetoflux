@@ -115,7 +115,6 @@ export class SignUpWithInviteUseCase implements SignUpWithInvite {
     });
   }
 
-  // Runs inside the new account's transaction: a throw here leaves no account behind.
   #join(
     userId: UserId,
     tokenHash: TokenHash,

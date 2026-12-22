@@ -8,7 +8,6 @@ import { UpstreamsErrors } from "../../../../src/modules/upstreams/domain/errors
 
 export const RECORDING_KEK_ID = "local-test-1";
 
-/** Returns counter bytes that never contain the plaintext; records only the bindings. */
 export class RecordingCredentialSealer implements CredentialSealer {
   readonly bindings: CredentialBinding[] = [];
   readonly sealedWhileTransactionOpen: boolean[] = [];
@@ -24,7 +23,6 @@ export class RecordingCredentialSealer implements CredentialSealer {
     this.#isTransactionOpen = isOpen;
   }
 
-  /** Runs `action` once, inside the next seal call: a parallel writer that wins the race. */
   duringNextSeal(action: () => Promise<void>): void {
     this.#duringSeal = action;
   }

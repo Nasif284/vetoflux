@@ -429,7 +429,6 @@ describe("PrismaIdentityTransaction", () => {
           const outer = await scope.join(
             (tx) => tx.$queryRaw<{ txid: bigint }[]>`SELECT txid_current() AS txid`,
           );
-          // Stands in for workspaces, which confirms the scope once the invite is redeemed.
           scope.confirm();
           return { joined, outerTxid: outer[0]?.txid };
         },

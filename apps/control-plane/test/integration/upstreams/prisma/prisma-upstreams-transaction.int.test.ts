@@ -40,7 +40,6 @@ describe("PrismaUpstreamsTransaction", () => {
 
   beforeAll(() => {
     admin = createPrismaClient(adminUrl);
-    // One connection: a context that leaked from one transaction would show in the next query.
     app = createPrismaClient(requireUrl(urls, "s4_app"), { maxConnections: 1 });
     clients.push(admin, app);
   });

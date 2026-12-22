@@ -7,7 +7,6 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-// Mirrors workspaces_held_invite_inviter_name: the name only while the inviter is a member.
 export class InMemoryInviterRepository implements InviterRepository {
   readonly #store: InMemoryWorkspacesStore;
   readonly #names = new Map<string, string>();

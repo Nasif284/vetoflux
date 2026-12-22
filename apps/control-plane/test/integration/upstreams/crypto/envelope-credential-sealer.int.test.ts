@@ -75,7 +75,6 @@ describe("EnvelopeCredentialSealer with the stored row", () => {
     upstreamId = created.id;
   });
 
-  // Read with the admin login: s4_app cannot select these columns.
   async function storedRow(): Promise<StoredRow> {
     const rows = await admin.$queryRaw<StoredRow[]>`
       SELECT *, wrapped_dek AS "wrappedDek", kek_id AS "kekId" FROM upstream_credentials`;

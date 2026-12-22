@@ -14,8 +14,6 @@ export default defineConfig({
           name: "integration",
           include: ["test/integration/**/*.int.test.ts", "test/e2e/**/*.e2e.test.ts"],
           globalSetup: ["test/integration/global-setup.ts"],
-          // One shared database: files that create logins or tables run one at a time
-          // (spec testkit-postgres Q8).
           fileParallelism: false,
           testTimeout: 60_000,
           hookTimeout: 180_000,

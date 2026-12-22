@@ -10,7 +10,6 @@ export interface MemberProfilesPage {
   totalItems: number;
 }
 
-/** `displayName` is null when the inviter is no longer a member of this workspace. */
 export interface MemberInviter {
   userId: UserId;
   displayName: string | null;
@@ -24,7 +23,6 @@ export interface MemberProfile {
   role: Role;
   version: number;
   joinedAt: Date;
-  /** Null for the workspace creator's owner row. */
   invitedBy: MemberInviter | null;
 }
 

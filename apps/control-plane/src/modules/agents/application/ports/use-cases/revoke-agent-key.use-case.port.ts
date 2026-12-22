@@ -3,7 +3,6 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import type { KeyRevokeReason } from "../../../domain/enums/key-revoke-reason.enum.ts";
 import type { AgentKeySummary } from "./create-agent-key.use-case.port.ts";
 
-/** `reason` defaults to other. */
 export interface RevokeAgentKeyInput {
   workspaceId: WorkspaceId;
   userId: UserId;

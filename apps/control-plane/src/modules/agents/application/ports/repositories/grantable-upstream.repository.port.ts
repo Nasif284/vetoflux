@@ -8,6 +8,5 @@ export interface GrantableUpstream {
 }
 
 export interface GrantableUpstreamRepository {
-  /** Locks the upstream row against archiving until the transaction ends; null when missing or archived. */
   lockForGrant(workspaceId: WorkspaceId, upstreamId: UpstreamId): Promise<GrantableUpstream | null>;
 }

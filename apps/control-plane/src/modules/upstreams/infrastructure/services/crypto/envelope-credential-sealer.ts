@@ -9,7 +9,6 @@ import type { UpstreamCredential } from "../../../domain/value-objects/upstream-
 
 const encoder = new TextEncoder();
 
-// See docs/specs/s4-agents-upstreams.md §3.5 for the envelope and the associated data.
 export class EnvelopeCredentialSealer implements CredentialSealer {
   readonly #kek: KeyEncryptionKey;
 

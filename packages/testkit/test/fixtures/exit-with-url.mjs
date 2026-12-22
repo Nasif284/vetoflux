@@ -1,4 +1,3 @@
-// Test fixture for commandMigration: echoes the URL it was given on both streams, then fails.
 import process from "node:process";
 
 const names = process.argv.slice(2);

@@ -10,16 +10,12 @@ export interface AgentsPage {
 }
 
 export interface AgentRepository {
-  /** Throws `AgentsErrors.agentNameTaken()` when a live agent already has the name. */
   insert(agent: Agent): Promise<void>;
 
-  /** Null when missing or in another workspace; archived agents are returned. */
   findById(workspaceId: WorkspaceId, id: AgentId): Promise<Agent | null>;
 
-  /** As findById, and locks the row until the transaction ends. */
   findForUpdate(workspaceId: WorkspaceId, id: AgentId): Promise<Agent | null>;
 
-  /** `status` null means active and paused agents (archived excluded). */
   list(
     workspaceId: WorkspaceId,
     filter: { status: AgentListFilter | null },

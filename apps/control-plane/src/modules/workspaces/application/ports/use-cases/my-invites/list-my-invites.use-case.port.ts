@@ -8,7 +8,6 @@ export interface ListMyInvitesInput {
   limit?: number;
 }
 
-/** Items carry cleaned names (`PlainTextName`), safe to show outside the workspace. */
 export interface ListMyInvitesResult extends PageInfo {
   items: MyInvite[];
 }

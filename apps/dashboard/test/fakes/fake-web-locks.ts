@@ -1,7 +1,3 @@
-/**
- * In-memory Web Locks fake for cross-tab refresh coordination tests in jsdom.
- * Serializes lock acquisition per lock name across simulated tabs.
- */
 export class FakeWebLocks {
   readonly #queues = new Map<string, Promise<void>>();
   requestCount = 0;

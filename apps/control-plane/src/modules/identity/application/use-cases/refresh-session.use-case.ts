@@ -68,7 +68,7 @@ export class RefreshSessionUseCase implements RefreshSession {
       throw refusal(ErrorCodes.UNAUTHENTICATED);
     }
 
-    // Security: returned, not thrown, so the family revoke commits. See docs/specs/s4-sign-in.md §4
+    // Security: returned, not thrown, so the family revoke commits. See docs/specs/completed/s4-sign-in.md §4
     const outcome = await this.#transaction.asUser(userId, (repositories) =>
       this.#rotate(userId, hash, input, repositories),
     );

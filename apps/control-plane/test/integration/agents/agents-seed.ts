@@ -18,7 +18,6 @@ export interface AgentOverrides {
   now?: Date;
 }
 
-/** A valid active production agent with default limits. */
 export function buildAgent(overrides: AgentOverrides = {}): Agent {
   return Agent.create({
     id: AgentId.create(overrides.id ?? "0190a1b2-0000-7000-8000-000000000201"),
@@ -52,7 +51,6 @@ export interface SeedKeyOptions {
   id: string;
   workspaceId: string;
   agentId: string;
-  /** Fills the 32-byte hash, so every key gets a distinct one. */
   hashByte: number;
   prefix?: string;
   createdAt?: string;

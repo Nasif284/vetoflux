@@ -3,7 +3,6 @@ import type { AgentKeyHasher } from "../../../../src/modules/agents/application/
 import { AgentKeyHash } from "../../../../src/modules/agents/domain/value-objects/agent-key-hash.value-object.ts";
 import type { SecretText } from "../../../../src/shared/domain/value-objects/secret-text.value-object.ts";
 
-/** Deterministic and never the identity: SHA-256 of a fixed label and the key. */
 export class FakeAgentKeyHasher implements AgentKeyHasher {
   readonly hashedKeys: string[] = [];
 
@@ -12,7 +11,6 @@ export class FakeAgentKeyHasher implements AgentKeyHasher {
     return AgentKeyHash.create(FakeAgentKeyHasher.expected(fullKey.reveal()));
   }
 
-  /** The bytes `hash` produces for `fullKey`, for assertions. */
   static expected(fullKey: string): Uint8Array {
     return new Uint8Array(createHash("sha256").update(`fake-pepper:${fullKey}`).digest());
   }

@@ -1,5 +1,4 @@
 const REDACTED = "[redacted]";
-// The symbol util.inspect looks for; Symbol.for avoids importing node:util into the domain.
 const INSPECT_CUSTOM = Symbol.for("nodejs.util.inspect.custom");
 
 /** A secret string that prints as [redacted] everywhere; only reveal() returns the value. */

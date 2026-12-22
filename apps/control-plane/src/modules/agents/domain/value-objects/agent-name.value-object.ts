@@ -1,6 +1,5 @@
 import { AgentsErrors } from "../errors/agents.errors.ts";
 
-// Agent names are used in policy rules, so a small fixed alphabet.
 const NAME_PATTERN = /^[a-z0-9-]{2,50}$/;
 
 export class AgentName {

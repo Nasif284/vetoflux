@@ -15,7 +15,6 @@ export interface Envelope {
   kekId: string;
 }
 
-/** Encrypts under a fresh data key, wrapped by the KEK; both are bound to the associated data. */
 export async function sealEnvelope(
   kek: KeyEncryptionKey,
   plaintext: Uint8Array,
@@ -32,7 +31,6 @@ export async function sealEnvelope(
   }
 }
 
-/** Returns null when the KEK id, the wrapped key, the associated data or the data tag fails. */
 export async function openEnvelope(
   kek: KeyEncryptionKey,
   envelope: Envelope,

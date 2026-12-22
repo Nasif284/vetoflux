@@ -8,7 +8,6 @@ interface OpenScope {
   confirmed: boolean;
 }
 
-// One user transaction a second module can join: docs/specs/s4-invite-onboarding.md §3.2
 export class PrismaTransactionScope {
   readonly #prisma: PrismaClient;
   readonly #open = new AsyncLocalStorage<OpenScope>();

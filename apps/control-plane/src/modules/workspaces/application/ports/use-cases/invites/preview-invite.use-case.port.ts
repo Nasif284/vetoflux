@@ -5,7 +5,6 @@ export interface PreviewInviteInput {
   ip: string | null;
 }
 
-/** Names are cleaned (`PlainTextName`); `inviterDisplayName` is null when that account is gone. */
 export interface PreviewInviteResult {
   workspaceName: string;
   inviterDisplayName: string | null;

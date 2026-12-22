@@ -20,7 +20,6 @@ export interface GrantSummary {
   updatedAt: Date;
 }
 
-/** Archived agents are returned too (they can be listed with `status=archived`). */
 export interface GetAgentResult extends AgentSummary {
   grants: GrantSummary[];
 }

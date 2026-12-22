@@ -13,22 +13,18 @@ describe("hmacSha256", () => {
   });
 
   it("the HMAC core matches RFC 4231 test cases 1–4 and hmacSha256 matches cases 6 and 7", () => {
-    // RFC 4231 case 1
     expect(hex(computeHmacSha256(repeat(0x0b, 20), text("Hi There")))).toBe(
       "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7",
     );
 
-    // RFC 4231 case 2
     expect(hex(computeHmacSha256(text("Jefe"), text("what do ya want for nothing?")))).toBe(
       "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
     );
 
-    // RFC 4231 case 3
     expect(hex(computeHmacSha256(repeat(0xaa, 20), repeat(0xdd, 50)))).toBe(
       "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe",
     );
 
-    // RFC 4231 case 4: key is 0x01..0x19
     const case4Key = Uint8Array.from({ length: 25 }, (_, i) => i + 1);
     expect(hex(computeHmacSha256(case4Key, repeat(0xcd, 50)))).toBe(
       "82558a389a443c0ea4cc819899f2083a85f0faa3e578f8077a2e3ff46729665b",
@@ -36,13 +32,11 @@ describe("hmacSha256", () => {
 
     const longKey = repeat(0xaa, 131);
 
-    // RFC 4231 case 6
     const case6Data = "Test Using Larger Than Block-Size Key - Hash Key First";
     const case6Expected = "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54";
     expect(hex(hmacSha256(longKey, case6Data))).toBe(case6Expected);
     expect(hex(computeHmacSha256(longKey, case6Data))).toBe(case6Expected);
 
-    // RFC 4231 case 7
     const case7Data =
       "This is a test using a larger than block-size key and a larger than block-size data. " +
       "The key needs to be hashed before being used by the HMAC algorithm.";
@@ -52,7 +46,6 @@ describe("hmacSha256", () => {
   });
 
   it("hmacSha256 matches the Vetoflux agent-key vector shared with S1", () => {
-    // S1 repeats this vector in Week 2 and both must match.
     const pepper = Uint8Array.from({ length: 32 }, (_, i) => i);
     const agentKey = "vf_live_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG";
     const expected = "9881453e79a4b2eb74f67eb795aecf244e7f34fd075c6d8d32f38317850d60b8";

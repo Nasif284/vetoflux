@@ -3,7 +3,6 @@ import { type RoleName } from "../../../../domain/enums/role.enum.ts";
 
 export interface AcceptMyInviteInput {
   userId: UserId;
-  /** The invite's UUID, unchecked; a malformed one answers like an unknown one. */
   inviteId: string;
   ip: string | null;
 }

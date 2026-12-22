@@ -5,7 +5,7 @@
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
     // Nest needs legacy decorators. No emitDecoratorMetadata: every injection uses an explicit
-    // @Inject, so nothing depends on type metadata (docs/specs/s4-foundation.md §4.15).
+    // @Inject, so nothing depends on type metadata (docs/specs/completed/s4-foundation.md §4.15).
     "experimentalDecorators": true
   },
   "include": ["src", "test", "vitest.config.ts", "prisma.config.ts"]

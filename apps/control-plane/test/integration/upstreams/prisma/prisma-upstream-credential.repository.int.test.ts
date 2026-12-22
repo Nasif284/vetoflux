@@ -102,7 +102,6 @@ describe("PrismaUpstreamCredentialRepository", () => {
     return inWorkspace(WORKSPACE_A, work);
   }
 
-  // The admin login reads the secret columns; the app login cannot.
   function storedRows(): Promise<StoredCredential[]> {
     return admin.$queryRaw<StoredCredential[]>`
       SELECT id::text AS id, workspace_id::text AS "workspaceId", upstream_id::text AS "upstreamId",
@@ -140,7 +139,6 @@ describe("PrismaUpstreamCredentialRepository", () => {
     });
 
     it("runs as s4_app and never needs the secret columns", async () => {
-      // s4_app has no SELECT right on ciphertext, nonce or wrapped_dek, so a RETURNING would fail.
       const roles = await withWorkspace(
         app,
         { workspaceId: WORKSPACE_A, userId: USER_A },

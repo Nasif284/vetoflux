@@ -12,12 +12,10 @@ export const PlainTextName = {
     return Array.from(oneLine).slice(0, PLAIN_TEXT_NAME_MAX_LENGTH).join("").trimEnd();
   },
 
-  /** Like `clean`, without the length cut: for longer text such as a description. */
   oneLine(raw: string): string {
     return raw.replace(UNSAFE_IN_NAME, " ").trim();
   },
 
-  /** Like `clean`, but null when there is no name or nothing is left of it after cleaning. */
   cleanOrNull(raw: string | null): string | null {
     const cleaned = raw === null ? "" : PlainTextName.clean(raw);
     return cleaned === "" ? null : cleaned;

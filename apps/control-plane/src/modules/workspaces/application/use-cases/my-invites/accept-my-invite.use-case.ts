@@ -29,7 +29,6 @@ function checkedInviteId(raw: string): InviteId {
   }
 }
 
-// A repeat accept by the same person answers with their current role; anything else is unknown.
 async function alreadyAccepted(
   invite: Invite,
   userId: UserId,
@@ -93,7 +92,6 @@ export class AcceptMyInviteUseCase implements AcceptMyInvite {
 
       const invite = await repositories.invites.findByHashForUpdate(tokenHash);
       if (invite === null || invite.isAccepted()) {
-        // Accepted by a concurrent request while this one waited for the lock.
         const current = await repositories.invites.findByHash(tokenHash);
         if (current === null) {
           throw notFound();

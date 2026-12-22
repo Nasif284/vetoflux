@@ -24,7 +24,6 @@ export class ToolName {
   }
 }
 
-/** The tool names a listed grant allows: at most 200, no duplicates, in the given order. */
 export class ToolNames {
   readonly values: readonly string[];
 

@@ -27,7 +27,6 @@ export class InMemoryAgentRepository implements AgentRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
   readonly lockedIds: string[] = [];
-  /** Counts every call, so a test can prove nothing was read or written. */
   calls = 0;
 
   constructor(store: InMemoryAgentsStore) {

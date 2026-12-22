@@ -263,7 +263,6 @@ describe("settings: 14.2 Members list", () => {
     expect(patchReqs[0]?.body).toMatchObject({ role: "admin", version: 1 });
     expect(patchReqs[1]?.body).toMatchObject({ role: "admin", version: 2 });
 
-    // After conflict, if refetched role already equals chosen role, dialog closes automatically without a click or PATCH
     await app.user.selectOptions(meeraSelect, "viewer");
     meeraMember.role = "viewer";
     meeraMember.version = 4;

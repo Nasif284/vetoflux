@@ -52,7 +52,6 @@ export interface IdentityTransaction {
     work: (repositories: NewUserRepositories) => Promise<T>,
   ): Promise<T>;
 
-  /** Opens the transaction scope that workspaces joins to redeem the invite (shared commit). */
   asNewInvitedUser<T>(
     userId: UserId,
     work: (repositories: InvitedUserRepositories) => Promise<T>,

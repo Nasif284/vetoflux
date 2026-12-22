@@ -11,7 +11,6 @@ import type { TokenHash } from "../../../../src/shared/domain/value-objects/toke
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
-// Mirrors workspaces_my_invites and workspaces_my_invite_token_hash: scoped to the caller's email.
 export class InMemoryMyInviteRepository implements MyInviteRepository {
   readonly #store: InMemoryWorkspacesStore;
   readonly #clock: { now(): Date };

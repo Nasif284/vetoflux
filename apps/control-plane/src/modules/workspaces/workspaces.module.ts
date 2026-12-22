@@ -147,7 +147,6 @@ export interface WorkspacesModuleOptions {
 const INVITE_PATH = "/invite";
 const INVITE_LIMIT_PER_HOUR = 20;
 const WORKSPACES_PER_USER = 10;
-// See docs/specs/s4-invite-onboarding.md §12 Q4 for these numbers.
 const INVITE_PREVIEW_PER_IP: RateLimitSetting = { limit: 30, windowSeconds: 10 * 60 };
 const INVITE_SIGN_UP_PER_IP: RateLimitSetting = { limit: 20, windowSeconds: 60 * 60 };
 const INVITE_SIGN_UP_PER_TOKEN: RateLimitSetting = { limit: 10, windowSeconds: 60 * 60 };

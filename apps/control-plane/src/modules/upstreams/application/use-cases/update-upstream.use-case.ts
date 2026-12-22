@@ -83,7 +83,6 @@ export class UpdateUpstreamUseCase implements UpdateUpstream {
       }
       if (rekey !== null) {
         const latest = await repositories.credentials.latestFor(upstreamId);
-        // A parallel rotation won after we sealed: the version we sealed for is taken.
         if (latest?.version !== rekey.latestBefore?.version) {
           throw UpstreamsErrors.versionConflict();
         }

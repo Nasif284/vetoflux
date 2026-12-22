@@ -25,7 +25,6 @@ interface UpstreamState {
   authHeaderName: AuthHeaderName | null;
   status: UpstreamStatus;
   lastSyncedAt: Date | null;
-  // Null once that user's row is deleted (ON DELETE SET NULL); the row must stay usable.
   createdBy: UserId | null;
   updatedBy: UserId | null;
   createdAt: Date;
@@ -72,7 +71,6 @@ interface Shape {
   authType: AuthType;
 }
 
-// Statuses an admin may set; `unreachable` is only ever set by the sync job.
 const SETTABLE_STATUSES: readonly UpstreamStatus[] = [
   UpstreamStatuses.ACTIVE,
   UpstreamStatuses.DISABLED,
@@ -128,7 +126,6 @@ function checkLocalShape(shape: Shape): void {
   if (shape.provider !== null) {
     throw UpstreamsErrors.settingsInvalid("provider", ErrorRules.NOT_ALLOWED);
   }
-  // A local server is started by S1 on the same host: there is nothing to authenticate to.
   if (shape.authType !== AuthTypes.NONE) {
     throw UpstreamsErrors.settingsInvalid("authType", ErrorRules.ONE_OF);
   }
@@ -153,7 +150,6 @@ function checkHeaderName(authType: AuthType, authHeaderName: AuthHeaderName | nu
   }
 }
 
-// `required`: a new auth type needs its credential; a settings patch may leave it out.
 function checkCredential(
   authType: AuthType,
   credential: UpstreamCredential | null,
@@ -294,7 +290,6 @@ export class Upstream {
     return this.#state.archivedAt !== null;
   }
 
-  /** Applies a settings patch; returns the names of the fields that changed (none: no bump). */
   changeSettings(
     patch: UpstreamSettingsPatch,
     expectedVersion: number,
@@ -337,7 +332,6 @@ export class Upstream {
     return { changedFields };
   }
 
-  /** Switches the auth type with its new credential, as a rotation does. */
   changeAuth(change: UpstreamAuthChange, actor: UserId, now: Date): void {
     this.#assertNotArchived();
     checkShape({ ...this.#state, authType: change.authType });
@@ -348,7 +342,6 @@ export class Upstream {
     this.#touch(actor, now);
   }
 
-  /** Archives the upstream; refused while any agent still has a grant to it. */
   archive(now: Date, grantCount: number, actor: UserId): void {
     this.#assertNotArchived();
     if (grantCount > 0) {

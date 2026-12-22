@@ -4,7 +4,6 @@ import type { Invite } from "../../../../domain/entities/invite.entity.ts";
 import { type RoleName } from "../../../../domain/enums/role.enum.ts";
 import type { InviteTokenRepositories } from "../../services/workspaces-transaction.port.ts";
 
-/** The caller has locked the invite and checked its workspace is active, in its transaction. */
 export interface RedeemInviteInput {
   invite: Invite;
   userId: UserId;

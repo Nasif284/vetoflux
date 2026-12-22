@@ -22,7 +22,6 @@ interface AgentGrantState {
   allowedToolNames: ToolNames;
   allowedModels: readonly string[];
   maxOutputTokens: number | null;
-  // Null once that user's row is deleted (ON DELETE SET NULL); the row must stay usable.
   createdBy: UserId | null;
   createdAt: Date;
   updatedAt: Date;
@@ -45,7 +44,6 @@ export interface SetAgentGrantInput {
 export type RestoreAgentGrantInput = AgentGrantState;
 
 function checkToolScope(input: SetAgentGrantInput): ToolNames {
-  // An LLM provider has no tools: its grant always covers the whole provider.
   if (
     input.upstreamKind === GrantableUpstreamKinds.LLM_PROVIDER &&
     input.toolScope === ToolScopes.LISTED
@@ -63,7 +61,6 @@ function checkToolScope(input: SetAgentGrantInput): ToolNames {
 }
 
 function checkModelLimits(input: SetAgentGrantInput): void {
-  // Model lists need the provider's model catalogue, which arrives after Day 4 (spec Q11).
   if (input.allowedModels.length > 0) {
     throw AgentsErrors.grantInvalid("allowedModels", ErrorRules.NOT_ALLOWED);
   }
@@ -79,7 +76,6 @@ function checkModelLimits(input: SetAgentGrantInput): void {
   }
 }
 
-/** What one agent may use on one upstream. */
 export class AgentGrant {
   readonly #state: AgentGrantState;
 

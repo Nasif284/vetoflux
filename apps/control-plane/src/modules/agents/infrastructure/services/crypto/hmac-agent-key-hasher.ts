@@ -3,7 +3,7 @@ import type { SecretText } from "../../../../../shared/domain/value-objects/secr
 import type { AgentKeyHasher } from "../../../application/ports/services/agent-key-hasher.port.ts";
 import { AgentKeyHash } from "../../../domain/value-objects/agent-key-hash.value-object.ts";
 
-// See docs/specs/s4-agents-upstreams.md §3.4: S1 computes the same HMAC to look a key up.
+// See docs/specs/completed/s4-agents-upstreams.md §3.4: S1 computes the same HMAC to look a key up.
 export class HmacAgentKeyHasher implements AgentKeyHasher {
   readonly #pepper: Uint8Array;
 

@@ -3,7 +3,6 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import type { ToolScope } from "../../../domain/enums/tool-scope.enum.ts";
 import type { GrantSummary } from "./get-agent.use-case.port.ts";
 
-/** Missing lists mean empty; a missing `maxOutputTokens` means no cap. */
 export interface SetAgentGrantInput {
   workspaceId: WorkspaceId;
   userId: UserId;

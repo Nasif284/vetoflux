@@ -4,7 +4,6 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import type { AgentListFilter } from "../../../domain/enums/agent-list-filter.enum.ts";
 import type { AgentSummary } from "./create-agent.use-case.port.ts";
 
-/** Without `status`, active and paused agents are listed (archived excluded). */
 export interface ListAgentsInput {
   workspaceId: WorkspaceId;
   userId: UserId;

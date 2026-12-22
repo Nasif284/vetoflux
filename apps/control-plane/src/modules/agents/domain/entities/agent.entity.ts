@@ -18,7 +18,6 @@ interface AgentState {
   environment: AgentEnvironment;
   status: AgentStatus;
   limits: AgentLimits;
-  // Null once that user's row is deleted (ON DELETE SET NULL); the row must stay usable.
   createdBy: UserId | null;
   updatedBy: UserId | null;
   createdAt: Date;
@@ -143,7 +142,6 @@ export class Agent {
     return this.#state.archivedAt !== null;
   }
 
-  /** Applies a settings patch; returns the names of the fields that changed (none: no bump). */
   changeSettings(
     patch: AgentSettingsPatch,
     expectedVersion: number,
@@ -183,7 +181,6 @@ export class Agent {
     this.#touch(actor, now);
   }
 
-  /** Throws unless a new key may be issued: the agent is not archived and has under two keys. */
   assertCanIssueKey(activeKeyCount: number): void {
     this.#assertNotArchived();
     if (activeKeyCount >= MAX_ACTIVE_KEYS) {

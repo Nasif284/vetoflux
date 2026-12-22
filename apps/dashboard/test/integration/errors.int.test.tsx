@@ -76,7 +76,6 @@ describe("S4 envelope and error handling", () => {
       const url =
         typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (url.endsWith("/api/v1/auth/login")) {
-        // Deliberately malformed on purpose: 200 login response missing `data`.
         return new Response(JSON.stringify({ statusCode: 200, message: "OK" }), {
           status: 200,
           headers: {
@@ -127,7 +126,6 @@ describe("S4 envelope and error handling", () => {
             },
           );
         }
-        // Deliberately malformed on purpose: HTML proxy 502 body without JSON ErrorResponse.
         return new Response("<html><body>Bad Gateway</body></html>", {
           status: 502,
           headers: {

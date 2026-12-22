@@ -200,7 +200,6 @@ describe("CreateAgentKey: refusals write nothing", () => {
     }
     expect(store.keys).toHaveLength(0);
     expect(store.configChanges).toHaveLength(eventsBefore);
-    // Checked before the random part exists and before the transaction opens.
     expect(generator.issued).toHaveLength(0);
     expect(transaction.workspacesSeen).toStrictEqual([]);
   });
@@ -300,7 +299,6 @@ describe("CreateAgentKey: success", () => {
         createdBy: entry.key.createdBy?.value,
       })),
     );
-    // Only the first 4 random characters may appear (inside the prefix).
     expect(storedFields).not.toContain(random.slice(4));
     expect(JSON.stringify(store.configChanges)).not.toContain(random.slice(4));
   });

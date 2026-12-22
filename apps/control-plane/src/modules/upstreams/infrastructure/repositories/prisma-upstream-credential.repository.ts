@@ -43,7 +43,6 @@ export class PrismaUpstreamCredentialRepository implements UpstreamCredentialRep
                 NULLIF(current_setting('app.user_id', true), '')::uuid,
                 ${metadata.createdAt}::timestamptz)`;
     } catch (error) {
-      // A parallel rotation stored this version, or a current row, first.
       if (
         isUniqueViolationOf(error, VERSION_UNIQUE_INDEX) ||
         isUniqueViolationOf(error, CURRENT_UNIQUE_INDEX)

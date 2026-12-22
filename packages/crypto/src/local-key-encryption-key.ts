@@ -8,7 +8,6 @@ const DEK_LABEL = "vetoflux/dek/v1|";
 
 const encoder = new TextEncoder();
 
-/** A KEK held in process memory; stands in for KMS until the KMS adapter exists. */
 export class LocalKeyEncryptionKey implements KeyEncryptionKey {
   readonly id: string;
   readonly #key: Uint8Array;

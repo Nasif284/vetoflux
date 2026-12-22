@@ -171,7 +171,6 @@ describe("PrismaTransactionScope", () => {
 
     function runAs(userId: string): Promise<{ user: string | null; txid: string; own: string }> {
       return scope.run({ userId }, async (tx) => {
-        // Wait until both scopes are open so they really overlap.
         arrived += 1;
         if (arrived === 2) {
           release();

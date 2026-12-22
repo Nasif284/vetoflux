@@ -1,9 +1,5 @@
 type MessageListener = (event: MessageEvent<unknown>) => void;
 
-/**
- * Shared hub for FakeBroadcastChannel instances so multiple simulated tabs
- * receive messages sent on the same channel name, excluding the sender itself.
- */
 export class FakeBroadcastChannelHub {
   readonly #channels = new Map<string, Set<FakeBroadcastChannel>>();
 

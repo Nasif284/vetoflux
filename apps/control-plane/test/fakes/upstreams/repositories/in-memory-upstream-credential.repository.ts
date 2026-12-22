@@ -23,7 +23,6 @@ export class InMemoryUpstreamCredentialRepository implements UpstreamCredentialR
       return Promise.reject(this.#failure);
     }
     const forUpstream = this.#forUpstream(credential.upstreamId);
-    // The same rules as the unique indexes: one row per version, one current row per upstream.
     if (forUpstream.some((stored) => stored.metadata.version === credential.metadata.version)) {
       return Promise.reject(new Error("Duplicate credential version"));
     }

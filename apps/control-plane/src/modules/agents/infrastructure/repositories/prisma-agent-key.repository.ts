@@ -13,7 +13,6 @@ import type { AgentKeyHash } from "../../domain/value-objects/agent-key-hash.val
 import type { AgentKeyId } from "../../domain/value-objects/agent-key-id.value-object.ts";
 import { AGENT_KEY_SELECT, AgentKeyMapper } from "./mappers/agent-key.mapper.ts";
 
-// The same rule as AgentKey.isActiveAt: not revoked, and no expiry or one after `now`.
 function activeAt(agentId: AgentId, now: Date): Prisma.AgentKeyWhereInput {
   return {
     agentId: agentId.value,

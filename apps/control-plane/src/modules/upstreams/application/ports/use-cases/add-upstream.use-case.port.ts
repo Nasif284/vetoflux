@@ -6,7 +6,6 @@ import type { UpstreamKind } from "../../../domain/enums/upstream-kind.enum.ts";
 import type { UpstreamStatus } from "../../../domain/enums/upstream-status.enum.ts";
 import type { UpstreamTransport } from "../../../domain/enums/upstream-transport.enum.ts";
 
-/** `secret` for bearer and custom_header; `username` and `password` for basic. */
 export interface CredentialInput {
   secret?: string;
   username?: string;
@@ -27,7 +26,6 @@ export interface AddUpstreamInput {
   credential?: CredentialInput;
 }
 
-/** An upstream as callers see it: the credential's version and hint only, never its value. */
 export interface UpstreamSummary {
   id: string;
   name: string;

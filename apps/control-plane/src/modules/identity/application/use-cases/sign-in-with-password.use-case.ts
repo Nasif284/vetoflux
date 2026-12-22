@@ -71,7 +71,7 @@ export class SignInWithPasswordUseCase implements SignInWithPassword {
       throw refusal(ErrorCodes.INVALID_CREDENTIALS);
     }
 
-    // Security: returned, not thrown, so the failure count commits. See docs/specs/s4-sign-in.md §4
+    // Security: returned, not thrown, so the failure count commits. See docs/specs/completed/s4-sign-in.md §4
     const outcome = await this.#transaction.asUser(userId, (repositories) =>
       this.#attempt(userId, password, input, repositories),
     );

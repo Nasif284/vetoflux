@@ -8,7 +8,6 @@ import { AGENT_STATUS_VALUES, type AgentStatus } from "../../../domain/enums/age
 import { AgentLimitsRequest } from "./agent-limits.request.ts";
 import { IsOptionalNotNull } from "../../../../../shared/interface/http/decorators/is-optional-not-null.decorator.ts";
 
-/** No `name`: names appear in policy rules, so they never change (spec Q10). */
 export class UpdateAgentRequest extends AgentLimitsRequest {
   @ApiProperty({ type: "integer", minimum: 1, description: "The agent's `version` as last read." })
   @IsInt()
