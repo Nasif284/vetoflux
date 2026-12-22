@@ -11,7 +11,9 @@ import { withUser } from "../../../../src/shared/infrastructure/prisma/rls-conte
 const USER_A = "0190a1b2-0000-7000-8000-00000000000a";
 const USER_B = "0190a1b2-0000-7000-8000-00000000000b";
 const NOW = new Date("2026-12-08T10:00:00.000Z");
-const EARLIER = new Date("2026-12-07T09:00:00.123Z");
+const CREATED = new Date("2026-12-08T09:55:10.789Z");
+const EARLIER = new Date("2026-12-08T09:58:00.123Z");
+const LIFETIME_MS = 30 * 60 * 1000;
 const PASSWORD_RESET = ActionTokenPurpose.create("password_reset");
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
@@ -40,16 +42,21 @@ interface TokenOverrides {
 }
 
 function buildToken(n: number, overrides: TokenOverrides = {}): ActionToken {
+  const createdAt = overrides.createdAt ?? CREATED;
   return ActionToken.restore({
     id: tokenId(n),
     userId: UserId.create(overrides.userId ?? USER_A),
     purpose: overrides.purpose ?? PASSWORD_RESET,
     tokenHash: hashOf(n),
-    expiresAt: overrides.expiresAt ?? new Date("2026-12-09T10:00:00.456Z"),
+    expiresAt: overrides.expiresAt ?? new Date(createdAt.getTime() + LIFETIME_MS),
     usedAt: overrides.usedAt === undefined ? null : overrides.usedAt,
     requestedIp: overrides.requestedIp === undefined ? "203.0.113.7" : overrides.requestedIp,
-    createdAt: overrides.createdAt ?? new Date("2026-12-08T08:09:10.789Z"),
+    createdAt,
   });
+}
+
+function freshToken(n: number, overrides: TokenOverrides = {}): ActionToken {
+  return buildToken(n, { createdAt: new Date(), ...overrides });
 }
 
 function seedUser(admin: PrismaClient, id: string, email: string): Promise<number> {
@@ -143,6 +150,10 @@ describe("PrismaActionTokenRepository", () => {
     await seedUser(admin, USER_B, "bob@example.com");
   });
 
+  function findUnlockedAs(userId: string, hash: TokenHash): Promise<ActionToken | null> {
+    return withUser(app, userId, (tx) => new PrismaActionTokenRepository(tx).findByHash(hash));
+  }
+
   function findAs(userId: string, hash: TokenHash): Promise<ActionToken | null> {
     return withUser(app, userId, (tx) =>
       new PrismaActionTokenRepository(tx).findByHashForUpdate(hash),
@@ -167,25 +178,50 @@ describe("PrismaActionTokenRepository", () => {
     expect(await findAs(USER_A, hashOf(1))).toBeNull();
   });
 
-  it("findByHashForUpdate finds a used or expired token", async () => {
+  it("findByHashForUpdate finds an expired token but never a used one (RLS)", async () => {
     const used = buildToken(1, { usedAt: EARLIER });
     const expired = buildToken(2, { expiresAt: EARLIER });
     await seedToken(admin, used);
     await seedToken(admin, expired);
 
-    expectSameToken(requireToken(await findAs(USER_A, hashOf(1))), used);
+    expect(await findAs(USER_A, hashOf(1))).toBeNull();
     expectSameToken(requireToken(await findAs(USER_A, hashOf(2))), expired);
   });
 
-  it("add then findByHashForUpdate returns an equal token", async () => {
-    const withIp = buildToken(1, { requestedIp: "203.0.113.7" });
-    const withoutIp = buildToken(2, { requestedIp: null, purpose: PASSWORD_RESET });
+  it("findByHash finds used and expired tokens without a lock, and none of another user's", async () => {
+    const used = buildToken(1, { usedAt: EARLIER });
+    const expired = buildToken(2, { expiresAt: EARLIER });
+    await seedToken(admin, used);
+    await seedToken(admin, expired);
+    await seedToken(admin, buildToken(3, { userId: USER_B }));
+
+    expectSameToken(requireToken(await findUnlockedAs(USER_A, hashOf(1))), used);
+    expectSameToken(requireToken(await findUnlockedAs(USER_A, hashOf(2))), expired);
+    expect(await findUnlockedAs(USER_A, hashOf(3))).toBeNull();
+    expect(await findUnlockedAs(USER_A, hashOf(99))).toBeNull();
+  });
+
+  it("add then findByHashForUpdate returns an equal token; the database sets created_at", async () => {
+    const before = Date.now();
+    const withIp = freshToken(1, { requestedIp: "203.0.113.7" });
+    const withoutIp = freshToken(2, { requestedIp: null, purpose: PASSWORD_RESET });
 
     await addAs(USER_A, withIp);
     await addAs(USER_A, withoutIp);
 
-    expectSameToken(requireToken(await findAs(USER_A, hashOf(1))), withIp);
-    expectSameToken(requireToken(await findAs(USER_A, hashOf(2))), withoutIp);
+    for (const [n, expected] of [
+      [1, withIp],
+      [2, withoutIp],
+    ] as const) {
+      const found = requireToken(await findAs(USER_A, hashOf(n)));
+      expect(found.id).toBe(expected.id);
+      expect(found.userId.value).toBe(expected.userId.value);
+      expect(found.purpose.value).toBe(expected.purpose.value);
+      expect(found.expiresAt.getTime()).toBe(expected.expiresAt.getTime());
+      expect(found.usedAt).toBeNull();
+      expect(found.requestedIp).toBe(expected.requestedIp);
+      expect(Math.abs(found.createdAt.getTime() - before)).toBeLessThan(60_000);
+    }
   });
 
   it("add refuses a duplicate token hash", async () => {
@@ -196,10 +232,10 @@ describe("PrismaActionTokenRepository", () => {
       userId: UserId.create(USER_A),
       purpose: PASSWORD_RESET,
       tokenHash: hashOf(1),
-      expiresAt: new Date("2026-12-09T10:00:00.000Z"),
+      expiresAt: new Date(Date.now() + LIFETIME_MS),
       usedAt: null,
       requestedIp: null,
-      createdAt: NOW,
+      createdAt: new Date(),
     });
 
     await rejectionOf(addAs(USER_A, duplicate));
@@ -210,7 +246,7 @@ describe("PrismaActionTokenRepository", () => {
   });
 
   it("add of a token for another user fails under RLS", async () => {
-    await rejectionOf(addAs(USER_A, buildToken(1, { userId: USER_B })));
+    await rejectionOf(addAs(USER_A, freshToken(1, { userId: USER_B })));
 
     expect(await readAllStored(admin)).toEqual([]);
   });
@@ -222,8 +258,8 @@ describe("PrismaActionTokenRepository", () => {
     token.consume(PASSWORD_RESET, NOW);
     await saveAs(USER_A, token);
 
-    const reloaded = requireToken(await findAs(USER_A, hashOf(1)));
-    expect(reloaded.usedAt?.getTime()).toBe(NOW.getTime());
+    expect((await readStored(admin, token.id)).usedAt?.getTime()).toBe(NOW.getTime());
+    expect(await findAs(USER_A, hashOf(1))).toBeNull();
   });
 
   it("save of an unknown or hidden token fails", async () => {

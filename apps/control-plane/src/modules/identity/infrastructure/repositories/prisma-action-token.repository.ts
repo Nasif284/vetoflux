@@ -56,6 +56,11 @@ export class PrismaActionTokenRepository implements ActionTokenRepository {
   }
 
   async add(token: ActionToken): Promise<void> {
-    await this.#tx.userActionToken.create({ data: ActionTokenMapper.toCreateData(token) });
+    // Raw INSERT of only s4_app's granted columns; Prisma would name every column.
+    const row = ActionTokenMapper.toInsertRow(token);
+    await this.#tx.$executeRaw`
+      INSERT INTO user_action_tokens (id, user_id, purpose, token_hash, expires_at, requested_ip)
+      VALUES (${row.id}::uuid, ${row.userId}::uuid, ${row.purpose}, ${row.tokenHash}::bytea,
+              ${row.expiresAt}::timestamptz, ${row.requestedIp}::inet)`;
   }
 }

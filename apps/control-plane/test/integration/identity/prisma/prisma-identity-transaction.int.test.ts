@@ -51,7 +51,7 @@ function newVerifyToken(userId: string): ActionToken {
     purpose: PASSWORD_RESET,
     tokenHash: TokenHash.create(new Uint8Array(32).fill(9)),
     requestedIp: null,
-    now: NOW,
+    now: new Date(),
   });
 }
 
