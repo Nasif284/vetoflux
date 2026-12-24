@@ -1,0 +1,20 @@
+#!/bin/sh
+# Local dev only: starts Redis with the default user and S4's config publisher (s4_control).
+# In AWS, Terraform creates the users. The s4_control rules equal the ones in packages/testkit.
+# Security: the file holds password hashes, so no character in a password can add an ACL rule.
+set -eu
+: "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
+: "${REDIS_S4_CONTROL_PASSWORD:?set REDIS_S4_CONTROL_PASSWORD in .env}"
+
+hash_of() {
+  printf '%s' "$1" | sha256sum | cut -d ' ' -f 1
+}
+
+ACL_FILE=/tmp/users.acl
+umask 077
+cat > "$ACL_FILE" <<ACL
+user default on #$(hash_of "$REDIS_PASSWORD") ~* &* +@all
+user s4_control on #$(hash_of "$REDIS_S4_CONTROL_PASSWORD") resetchannels -@all ~cfg:* &cfg:v1:changed +set +hset +hget +del +expire +evalsha +script|load +publish +ping
+ACL
+
+exec redis-server --aclfile "$ACL_FILE" --appendonly yes
