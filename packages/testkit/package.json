@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./mcp": "./src/mcp/index.ts",
     "./postgres": "./src/postgres/index.ts",
     "./redis": "./src/redis/index.ts"
   },

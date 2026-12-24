@@ -1,4 +1,5 @@
 import { ErrorCodes } from "@vetoflux/errors";
+import { createTestCertificate, type TestCertificate } from "@vetoflux/testkit/mcp";
 import type { LookupAddress } from "node:dns";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -27,7 +28,6 @@ import type {
 } from "../../../../src/modules/upstreams/infrastructure/services/http/pinned-lookup.ts";
 import { UpstreamRequestError } from "../../../../src/modules/upstreams/infrastructure/services/http/upstream-request-error.ts";
 import { FakeHttpsServer, type FakeHttpsHandler } from "./fake-https-server.ts";
-import { createTestCertificate, type TestCertificate } from "./test-certificate.ts";
 
 const DEFAULT_LIMITS: TransportLimits = {
   connectMs: 2000,
