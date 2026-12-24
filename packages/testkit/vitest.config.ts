@@ -23,6 +23,7 @@ export default defineConfig({
         "src/postgres/start-postgres.ts",
         "src/postgres/create-login.ts",
         "src/postgres/command-migration.ts",
+        "src/redis/index.ts",
       ],
       thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
     },
