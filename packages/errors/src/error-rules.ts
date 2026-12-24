@@ -21,6 +21,7 @@ export const ErrorRules = Object.freeze({
   RETURN_PATH: "return_path",
   TIMEOUT: "timeout",
   UNAVAILABLE: "unavailable",
+  UNKNOWN_TOOL: "unknown_tool",
   UUID: "uuid",
 } as const);
 

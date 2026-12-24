@@ -17,7 +17,25 @@ describe("ErrorCodes", () => {
   });
 });
 
+describe("upstream connection and tool review codes", () => {
+  it.each([
+    ["VF_UPSTREAM_UNREACHABLE", 422, true],
+    ["VF_CREDENTIAL_REJECTED", 422, false],
+    ["VF_UPSTREAM_INVALID_RESPONSE", 422, false],
+    ["VF_ALREADY_REVIEWED", 409, false],
+  ])("%s answers %i, retryable %s", (code, httpStatus, retryable) => {
+    expect(Object.entries(ERROR_CODES)).toContainEqual([
+      code,
+      expect.objectContaining({ httpStatus, retryable }),
+    ]);
+  });
+});
+
 describe("ErrorRules", () => {
+  it("has a rule for a grant that names a tool the upstream does not have", () => {
+    expect(Object.values(ErrorRules)).toContain("unknown_tool");
+  });
+
   it("each rule is snake_case and unique", () => {
     const rules = Object.values(ErrorRules);
     for (const rule of rules) {
