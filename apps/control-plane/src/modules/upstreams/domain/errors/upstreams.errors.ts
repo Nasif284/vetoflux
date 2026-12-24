@@ -1,4 +1,8 @@
 import { DomainError, ErrorCodes, ErrorRules, type ErrorRule } from "@vetoflux/errors";
+import {
+  UpstreamSyncFailures,
+  type UpstreamSyncFailure,
+} from "../enums/upstream-sync-failure.enum.ts";
 
 function invalid(message: string, field: string, rule: ErrorRule): DomainError {
   return new DomainError(ErrorCodes.VALIDATION_FAILED, message, { details: [{ field, rule }] });
@@ -128,6 +132,25 @@ export const UpstreamsErrors = {
       "The upstream's answer is not a valid tool list.",
       { details: [{ field, rule }] },
     ),
+
+  // Security: the category is for `last_error` only; the answer does not say which one it was.
+  upstreamSyncFailed: (failure: UpstreamSyncFailure): DomainError => {
+    switch (failure) {
+      case UpstreamSyncFailures.UNREACHABLE:
+      case UpstreamSyncFailures.BLOCKED_ADDRESS:
+      case UpstreamSyncFailures.TLS_FAILED:
+      case UpstreamSyncFailures.TIMEOUT:
+      case UpstreamSyncFailures.HTTP_STATUS:
+      case UpstreamSyncFailures.REDIRECT_REFUSED:
+        return UpstreamsErrors.upstreamUnreachable();
+      case UpstreamSyncFailures.CREDENTIAL_REJECTED:
+        return UpstreamsErrors.credentialRejected();
+      case UpstreamSyncFailures.TOO_LARGE:
+        return UpstreamsErrors.upstreamInvalidResponse("tools", ErrorRules.LENGTH);
+      case UpstreamSyncFailures.INVALID_RESPONSE:
+        return UpstreamsErrors.upstreamInvalidResponse("tools", ErrorRules.FORMAT);
+    }
+  },
 
   connectionRateLimited: (retryAfterSeconds?: number) =>
     new DomainError(

@@ -1,5 +1,8 @@
+import { ToolFingerprint } from "../../../../src/modules/upstreams/domain/entities/tool-fingerprint.entity.ts";
+import { Tool } from "../../../../src/modules/upstreams/domain/entities/tool.entity.ts";
 import { Upstream } from "../../../../src/modules/upstreams/domain/entities/upstream.entity.ts";
 import type { ConfigChange } from "../../../../src/modules/upstreams/application/ports/repositories/config-change-outbox.repository.port.ts";
+import type { ToolChange } from "../../../../src/modules/upstreams/application/ports/repositories/tool-change-outbox.repository.port.ts";
 import type { NewCredentialVersion } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-credential.repository.port.ts";
 import type { ConfigPublicationReason } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 
@@ -16,6 +19,16 @@ export interface StoredPublication {
   configVersion: bigint;
 }
 
+export interface StoredTool {
+  workspaceId: string;
+  tool: Tool;
+}
+
+export interface StoredFingerprint {
+  workspaceId: string;
+  fingerprint: ToolFingerprint;
+}
+
 export interface UpstreamsStoreSnapshot {
   upstreams: Map<string, Upstream>;
   credentials: NewCredentialVersion[];
@@ -23,6 +36,9 @@ export interface UpstreamsStoreSnapshot {
   configVersion: bigint;
   publications: StoredPublication[];
   configChanges: ConfigChange[];
+  tools: Map<string, StoredTool>;
+  fingerprints: Map<string, StoredFingerprint>;
+  toolChanges: ToolChange[];
 }
 
 export function copyUpstream(upstream: Upstream): Upstream {
@@ -47,6 +63,39 @@ export function copyUpstream(upstream: Upstream): Upstream {
   });
 }
 
+export function copyTool(tool: Tool): Tool {
+  return Tool.restore({
+    id: tool.id,
+    upstreamId: tool.upstreamId,
+    name: tool.name,
+    title: tool.title,
+    currentFingerprintId: tool.currentFingerprintId,
+    approvedFingerprintId: tool.approvedFingerprintId,
+    status: tool.status,
+    labels: tool.labels,
+    labelSource: tool.labelSource,
+    firstSeenAt: tool.firstSeenAt,
+    lastSeenAt: tool.lastSeenAt,
+    createdAt: tool.createdAt,
+    updatedAt: tool.updatedAt,
+    archivedAt: tool.archivedAt,
+    version: tool.version,
+  });
+}
+
+export function copyFingerprint(fingerprint: ToolFingerprint): ToolFingerprint {
+  return ToolFingerprint.restore({
+    id: fingerprint.id,
+    toolId: fingerprint.toolId,
+    hashes: fingerprint.hashes,
+    definition: fingerprint.definition,
+    status: fingerprint.status,
+    reviewedBy: fingerprint.reviewedBy,
+    reviewedAt: fingerprint.reviewedAt,
+    createdAt: fingerprint.createdAt,
+  });
+}
+
 export class InMemoryUpstreamsStore {
   upstreams = new Map<string, Upstream>();
   credentials: NewCredentialVersion[] = [];
@@ -54,6 +103,9 @@ export class InMemoryUpstreamsStore {
   configVersion = 0n;
   publications: StoredPublication[] = [];
   configChanges: ConfigChange[] = [];
+  tools = new Map<string, StoredTool>();
+  fingerprints = new Map<string, StoredFingerprint>();
+  toolChanges: ToolChange[] = [];
 
   snapshot(): UpstreamsStoreSnapshot {
     return {
@@ -63,6 +115,9 @@ export class InMemoryUpstreamsStore {
       configVersion: this.configVersion,
       publications: [...this.publications],
       configChanges: [...this.configChanges],
+      tools: new Map(this.tools),
+      fingerprints: new Map(this.fingerprints),
+      toolChanges: [...this.toolChanges],
     };
   }
 
@@ -73,6 +128,9 @@ export class InMemoryUpstreamsStore {
     this.configVersion = snapshot.configVersion;
     this.publications = [...snapshot.publications];
     this.configChanges = [...snapshot.configChanges];
+    this.tools = new Map(snapshot.tools);
+    this.fingerprints = new Map(snapshot.fingerprints);
+    this.toolChanges = [...snapshot.toolChanges];
   }
 
   isEmpty(): boolean {
@@ -81,7 +139,10 @@ export class InMemoryUpstreamsStore {
       this.credentials.length === 0 &&
       this.grants.length === 0 &&
       this.publications.length === 0 &&
-      this.configChanges.length === 0
+      this.configChanges.length === 0 &&
+      this.tools.size === 0 &&
+      this.fingerprints.size === 0 &&
+      this.toolChanges.length === 0
     );
   }
 }
