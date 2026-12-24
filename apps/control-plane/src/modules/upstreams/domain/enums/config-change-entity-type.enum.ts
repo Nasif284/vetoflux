@@ -1,6 +1,7 @@
 export const ConfigChangeEntityTypes = Object.freeze({
   UPSTREAM: "upstream",
   UPSTREAM_CREDENTIAL: "upstream_credential",
+  TOOL: "tool",
 } as const);
 
 export type ConfigChangeEntityType =

@@ -3,6 +3,7 @@ export const ConfigChangeEventTypes = Object.freeze({
   UPSTREAM_UPDATED: "upstream.updated",
   UPSTREAM_ARCHIVED: "upstream.archived",
   CREDENTIAL_ROTATED: "credential.rotated",
+  TOOL_UPDATED: "tool.updated",
 } as const);
 
 export type ConfigChangeEventType =

@@ -68,4 +68,74 @@ export const UpstreamsErrors = {
 
   sealFailed: (cause?: unknown) =>
     new DomainError(ErrorCodes.INTERNAL, "The credential could not be stored.", { cause }),
+
+  toolIdInvalid: () => invalid("Tool ID is not a valid UUID.", "toolId", ErrorRules.UUID),
+
+  toolFingerprintIdInvalid: () =>
+    invalid("Fingerprint ID is not a valid UUID.", "fingerprintId", ErrorRules.UUID),
+
+  fingerprintHashInvalid: (field: string) =>
+    invalid("A fingerprint hash must be 32 bytes.", field, ErrorRules.LENGTH),
+
+  // Security: one answer for unknown ids, archived tools and ids of another workspace.
+  toolNotFound: () => new DomainError(ErrorCodes.NOT_FOUND, "Tool not found."),
+
+  // Security: one answer for unknown ids, another workspace's ids and another tool's fingerprint.
+  fingerprintNotFound: () => new DomainError(ErrorCodes.NOT_FOUND, "Tool definition not found."),
+
+  fingerprintAlreadyReviewed: () =>
+    new DomainError(ErrorCodes.ALREADY_REVIEWED, "This tool definition was already reviewed."),
+
+  fingerprintNotCurrent: () =>
+    new DomainError(
+      ErrorCodes.CONFLICT,
+      "The upstream no longer serves this tool definition. Review the current one.",
+    ),
+
+  fingerprintOfAnotherTool: () =>
+    new DomainError(ErrorCodes.INTERNAL, "The fingerprint belongs to another tool."),
+
+  toolVersionConflict: () =>
+    new DomainError(ErrorCodes.VERSION_CONFLICT, "The tool was changed by someone else."),
+
+  toolLabelsInvalid: (field: string, rule: ErrorRule) =>
+    invalid("The tool settings are not valid.", field, rule),
+
+  syncNotSupported: () =>
+    new DomainError(ErrorCodes.CONFLICT, "Tools can be synced from remote MCP servers only."),
+
+  upstreamDisabled: () => new DomainError(ErrorCodes.CONFLICT, "The upstream is disabled."),
+
+  upstreamChangedDuringSync: () =>
+    new DomainError(
+      ErrorCodes.VERSION_CONFLICT,
+      "The upstream was changed during the sync. Sync it again.",
+    ),
+
+  // Security: also the answer for a blocked address, so nobody learns that a name is internal.
+  upstreamUnreachable: (cause?: unknown) =>
+    new DomainError(ErrorCodes.UPSTREAM_UNREACHABLE, "The upstream could not be reached.", {
+      cause,
+    }),
+
+  credentialRejected: () =>
+    new DomainError(ErrorCodes.CREDENTIAL_REJECTED, "The upstream refused the credential."),
+
+  // Security: the details name a field of the answer, never text the upstream sent.
+  upstreamInvalidResponse: (field: string, rule: ErrorRule) =>
+    new DomainError(
+      ErrorCodes.UPSTREAM_INVALID_RESPONSE,
+      "The upstream's answer is not a valid tool list.",
+      { details: [{ field, rule }] },
+    ),
+
+  connectionRateLimited: (retryAfterSeconds?: number) =>
+    new DomainError(
+      ErrorCodes.RATE_LIMITED,
+      "Too many connection tests and syncs. Try again in a moment.",
+      retryAfterSeconds === undefined ? {} : { retryAfterSeconds },
+    ),
+
+  credentialUnavailable: (cause?: unknown) =>
+    new DomainError(ErrorCodes.INTERNAL, "The stored credential could not be used.", { cause }),
 };
