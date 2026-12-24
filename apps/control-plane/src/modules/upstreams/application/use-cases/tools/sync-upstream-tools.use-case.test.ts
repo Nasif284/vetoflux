@@ -1,4 +1,4 @@
-import { DomainError, ErrorCodes } from "@vetoflux/errors";
+import { DomainError, ErrorCodes, ErrorRules } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { InMemoryUpstreamsStore } from "../../../../../../test/fakes/upstreams/repositories/in-memory-upstreams-store.ts";
 import { FakeConnectionRateLimiter } from "../../../../../../test/fakes/upstreams/services/fake-connection-rate-limiter.ts";
@@ -260,6 +260,7 @@ function setup() {
     rateLimiter,
     opener,
     client,
+    fingerprinter,
     clock,
     useCase,
     seed,
@@ -567,6 +568,26 @@ describe("SyncUpstreamTools: a failed call", () => {
       expect(store.toolChanges).toStrictEqual([]);
     },
   );
+
+  it("records an invalid response and stores nothing when a tool cannot be fingerprinted", async () => {
+    const { sync, seed, fingerprinter, store, upstream } = setup();
+    await seed();
+    const failure = UpstreamsErrors.upstreamInvalidResponse("tools", ErrorRules.NOT_ALLOWED);
+    fingerprinter.failFor("create_issue", failure);
+
+    const error = await failureOf(sync(SEARCH_V1, CREATE_V1));
+
+    expectError(error, failure);
+    expect([...store.lastErrors]).toStrictEqual([
+      [UPSTREAM_ID, UpstreamSyncFailures.INVALID_RESPONSE],
+    ]);
+    expect(upstream().status).toBe(UpstreamStatuses.UNREACHABLE);
+    expect(upstream().lastSyncedAt).toBeNull();
+    expect(store.tools.size).toBe(0);
+    expect(store.fingerprints.size).toBe(0);
+    expect(store.publications).toStrictEqual([]);
+    expect(store.toolChanges).toStrictEqual([]);
+  });
 });
 
 describe("SyncUpstreamTools: the upstream moved during the fetch", () => {

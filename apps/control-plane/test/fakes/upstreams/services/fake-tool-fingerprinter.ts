@@ -9,7 +9,17 @@ function hashOf(part: unknown): Uint8Array {
 
 // Unlike the real one it does not sort keys, so tests must list a tool's keys in one order.
 export class FakeToolFingerprinter implements ToolFingerprinter {
+  readonly #failures = new Map<string, Error>();
+
+  failFor(toolName: string, error: Error): void {
+    this.#failures.set(toolName, error);
+  }
+
   fingerprint(definition: ToolDefinition): FingerprintHashes {
+    const failure = this.#failures.get(definition.name.value);
+    if (failure !== undefined) {
+      throw failure;
+    }
     return FingerprintHashes.create({
       description: hashOf(definition.descriptionPart()),
       schema: hashOf(definition.schemaPart()),

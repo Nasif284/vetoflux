@@ -145,17 +145,15 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
     source: SyncSource,
     raw: readonly unknown[],
   ): Promise<ListedToolState[]> {
-    let tools: ListedTools;
     try {
-      tools = ListedTools.create(raw);
+      return ListedTools.create(raw).definitions.map((definition) => ({
+        definition,
+        hashes: this.#deps.fingerprinter.fingerprint(definition),
+      }));
     } catch (error) {
       await this.#recordFailure(scope, source, UpstreamSyncFailures.INVALID_RESPONSE);
       throw error;
     }
-    return tools.definitions.map((definition) => ({
-      definition,
-      hashes: this.#deps.fingerprinter.fingerprint(definition),
-    }));
   }
 
   #recordFailure(
