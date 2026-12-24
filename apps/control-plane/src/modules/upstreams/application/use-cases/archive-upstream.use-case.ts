@@ -1,6 +1,9 @@
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
+import { ToolChangeDetectors } from "../../domain/enums/tool-change-detector.enum.ts";
+import { ToolChangeTypes } from "../../domain/enums/tool-change-type.enum.ts";
+import { ToolStatuses } from "../../domain/enums/tool-status.enum.ts";
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
@@ -35,6 +38,12 @@ export class ArchiveUpstreamUseCase implements ArchiveUpstream {
       const now = this.#clock.now();
       upstream.archive(now, grantCount, userId);
       await repositories.upstreams.update(upstream);
+      const stored = await repositories.tools.listForUpstreamForUpdate(workspaceId, upstreamId);
+      const liveTools = stored.filter(({ tool }) => !tool.isArchived());
+      for (const { tool } of liveTools) {
+        tool.archive(now);
+        await repositories.tools.update(workspaceId, tool);
+      }
       const configVersion = await repositories.configPublications.request(
         ConfigPublicationReasons.UPSTREAM_CHANGED,
       );
@@ -51,6 +60,23 @@ export class ArchiveUpstreamUseCase implements ArchiveUpstream {
         occurredAt: now,
         configVersion,
       });
+      for (const { tool, current } of liveTools) {
+        await repositories.toolChanges.record({
+          workspaceId,
+          changeType: ToolChangeTypes.REMOVED,
+          toolId: tool.id,
+          toolName: tool.name.value,
+          upstreamId,
+          upstreamNameAtEvent: upstream.name.value,
+          oldHashes: current,
+          newHashes: null,
+          detectedBy: ToolChangeDetectors.PERSON,
+          actorUserId: userId,
+          toolHeld: tool.status === ToolStatuses.HELD,
+          occurredAt: now,
+          configVersion,
+        });
+      }
       const credential = await repositories.credentials.currentFor(upstreamId);
       return toUpstreamSummary(upstream, credential);
     });

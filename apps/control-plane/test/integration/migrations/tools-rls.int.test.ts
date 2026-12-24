@@ -186,6 +186,12 @@ function insertFingerprint(
       ${row.reviewedAt}::timestamptz)`;
 }
 
+const APPROVED_FINGERPRINT: Partial<FingerprintSeed> = {
+  status: ToolFingerprintStatuses.APPROVED,
+  reviewedBy: USER_A,
+  reviewedAt: REVIEWED_AT,
+};
+
 // The two tables reference each other, so a tool and its first fingerprint share a transaction.
 async function insertToolWithFingerprint(
   db: Queryable,
@@ -466,7 +472,7 @@ describe("tools migration: tools, tool_fingerprints, RLS, grants and functions",
     });
 
     it("every other tools column may be updated", async () => {
-      await seedTool(TOOL_A, WORKSPACE_A, UPSTREAM_A, FINGERPRINT_A);
+      await seedTool(TOOL_A, WORKSPACE_A, UPSTREAM_A, FINGERPRINT_A, {}, APPROVED_FINGERPRINT);
 
       const updated = await inA(
         (tx) => tx.$executeRaw`
@@ -696,11 +702,18 @@ describe("tools migration: tools, tool_fingerprints, RLS, grants and functions",
     );
 
     it("accepts an active tool whose approved fingerprint is the current one, and a 128-character name", async () => {
-      await seedTool(TOOL_A, WORKSPACE_A, UPSTREAM_A, FINGERPRINT_A, {
-        name: "a".repeat(128),
-        status: ToolStatuses.ACTIVE,
-        approvedFingerprintId: FINGERPRINT_A,
-      });
+      await seedTool(
+        TOOL_A,
+        WORKSPACE_A,
+        UPSTREAM_A,
+        FINGERPRINT_A,
+        {
+          name: "a".repeat(128),
+          status: ToolStatuses.ACTIVE,
+          approvedFingerprintId: FINGERPRINT_A,
+        },
+        APPROVED_FINGERPRINT,
+      );
 
       expect(await toolIds()).toEqual([TOOL_A]);
     });
@@ -917,11 +930,14 @@ describe("tools migration: tools, tool_fingerprints, RLS, grants and functions",
         name: "disabled_tool",
         status: ToolStatuses.DISABLED,
       });
-      await seedTool(TOOL_A3, WORKSPACE_A, UPSTREAM_A, FINGERPRINT_A3, {
-        name: "active_tool",
-        status: ToolStatuses.ACTIVE,
-        approvedFingerprintId: FINGERPRINT_A3,
-      });
+      await seedTool(
+        TOOL_A3,
+        WORKSPACE_A,
+        UPSTREAM_A,
+        FINGERPRINT_A3,
+        { name: "active_tool", status: ToolStatuses.ACTIVE, approvedFingerprintId: FINGERPRINT_A3 },
+        APPROVED_FINGERPRINT,
+      );
       await seedTool(TOOL_A4, WORKSPACE_A, UPSTREAM_A, FINGERPRINT_A4, { name: "archived_tool" });
       await seedTool(TOOL_A5, WORKSPACE_A, UPSTREAM_A2, FINGERPRINT_A5, { name: "other_tool" });
       await seedTool(TOOL_B, WORKSPACE_B, UPSTREAM_B, FINGERPRINT_B, { name: "b_tool" });

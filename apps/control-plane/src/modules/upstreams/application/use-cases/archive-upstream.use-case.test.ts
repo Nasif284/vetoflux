@@ -5,15 +5,27 @@ import { InMemoryUpstreamsTransaction } from "../../../../../test/fakes/upstream
 import { RecordingCredentialSealer } from "../../../../../test/fakes/upstreams/services/recording-credential-sealer.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { FakeToolFingerprinter } from "../../../../../test/fakes/upstreams/services/fake-tool-fingerprinter.ts";
 import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
+import { ToolFingerprint } from "../../domain/entities/tool-fingerprint.entity.ts";
+import { Tool } from "../../domain/entities/tool.entity.ts";
 import { AuthTypes } from "../../domain/enums/auth-type.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
+import { ToolChangeDetectors } from "../../domain/enums/tool-change-detector.enum.ts";
+import { ToolChangeTypes } from "../../domain/enums/tool-change-type.enum.ts";
+import { ToolStatuses } from "../../domain/enums/tool-status.enum.ts";
 import { UpstreamKinds } from "../../domain/enums/upstream-kind.enum.ts";
 import { UpstreamTransports } from "../../domain/enums/upstream-transport.enum.ts";
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
+import type { FingerprintHashes } from "../../domain/value-objects/fingerprint-hashes.value-object.ts";
+import { ToolDefinition } from "../../domain/value-objects/tool-definition.value-object.ts";
+import { ToolFingerprintId } from "../../domain/value-objects/tool-fingerprint-id.value-object.ts";
+import { ToolId } from "../../domain/value-objects/tool-id.value-object.ts";
+import { ToolLabels } from "../../domain/value-objects/tool-labels.value-object.ts";
+import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 import type { ArchiveUpstreamInput } from "../ports/use-cases/archive-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { ArchiveUpstreamUseCase } from "./archive-upstream.use-case.ts";
@@ -29,6 +41,30 @@ const OTHER_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 const UNKNOWN_ID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8faa";
 
+interface SeedToolOptions {
+  approved?: boolean;
+  disabled?: boolean;
+  archived?: boolean;
+  workspaceId?: WorkspaceId;
+}
+
+interface SeededTool {
+  id: ToolId;
+  hashes: FingerprintHashes;
+  version: number;
+}
+
+// FingerprintHashes keeps its bytes private, so equality needs them spelled out.
+function hex(hashes: FingerprintHashes | null | undefined) {
+  if (hashes === null || hashes === undefined) {
+    return hashes;
+  }
+  return {
+    description: Buffer.from(hashes.description).toString("hex"),
+    schema: Buffer.from(hashes.schema).toString("hex"),
+  };
+}
+
 function setup() {
   const store = new InMemoryUpstreamsStore();
   const transaction = new InMemoryUpstreamsTransaction(store);
@@ -38,12 +74,12 @@ function setup() {
   const addUpstream = new AddUpstreamUseCase({ transaction, sealer, ids, clock });
   const archiveUpstream = new ArchiveUpstreamUseCase({ transaction, clock });
 
-  async function seed(): Promise<string> {
+  async function seed(name = "github-mcp"): Promise<string> {
     const result = await addUpstream.execute({
       workspaceId: WORKSPACE_ID,
       userId: USER_ID,
       ip: IP,
-      name: "github-mcp",
+      name,
       kind: UpstreamKinds.MCP_REMOTE,
       baseUrl: BASE_URL,
       transport: UpstreamTransports.STREAMABLE_HTTP,
@@ -67,7 +103,63 @@ function setup() {
     return { workspaceId: WORKSPACE_ID, userId: USER_ID, ip: IP, upstreamId };
   }
 
-  return { store, transaction, clock, archiveUpstream, seed, grant, input };
+  let toolCount = 0;
+
+  function seedTool(upstreamId: string, name: string, options: SeedToolOptions = {}): SeededTool {
+    toolCount += 1;
+    const suffix = String(toolCount).padStart(12, "0");
+    const id = ToolId.create(`0193a5e0-7b1c-7d2e-8f3a-${suffix}`);
+    const definition = ToolDefinition.create({ name, inputSchema: { type: "object" } });
+    const hashes = new FakeToolFingerprinter().fingerprint(definition);
+    const fingerprint = ToolFingerprint.record({
+      id: ToolFingerprintId.create(`0193a5e0-7b1c-7d2e-8f3b-${suffix}`),
+      toolId: id,
+      hashes,
+      definition,
+      now: T0,
+    });
+    const tool = Tool.discover({
+      id,
+      upstreamId: UpstreamId.create(upstreamId),
+      fingerprint,
+      labels: ToolLabels.conservativeDefault(),
+      now: T0,
+    });
+    if (options.approved === true) {
+      fingerprint.approve(USER_ID, T0);
+      tool.approve(fingerprint.id, T0);
+    }
+    if (options.disabled === true) {
+      tool.changeSettings({ status: ToolStatuses.DISABLED }, tool.version, T0);
+    }
+    if (options.archived === true) {
+      tool.archive(T0);
+    }
+    const workspaceId = (options.workspaceId ?? WORKSPACE_ID).value;
+    store.fingerprints.set(fingerprint.id.value, { workspaceId, fingerprint });
+    store.tools.set(id.value, { workspaceId, tool });
+    return { id, hashes, version: tool.version };
+  }
+
+  function toolWithId(id: ToolId): Tool {
+    const found = store.tools.get(id.value);
+    if (found === undefined) {
+      throw new Error("expected the tool");
+    }
+    return found.tool;
+  }
+
+  return {
+    store,
+    transaction,
+    clock,
+    archiveUpstream,
+    seed,
+    seedTool,
+    toolWithId,
+    grant,
+    input,
+  };
 }
 
 async function failureOf(work: Promise<unknown>): Promise<DomainError> {
@@ -276,5 +368,162 @@ describe("ArchiveUpstream: publication request", () => {
     expect(store.upstreams.get(id)?.isArchived()).toBe(false);
     expect(store.upstreams.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+  });
+});
+
+describe("ArchiveUpstream: the upstream's tools", () => {
+  it("archives every live tool of the upstream", async () => {
+    const { archiveUpstream, input, seed, seedTool, toolWithId, clock } = setup();
+    const id = await seed();
+    const tools = [
+      seedTool(id, "held_tool"),
+      seedTool(id, "active_tool", { approved: true }),
+      seedTool(id, "disabled_tool", { disabled: true }),
+    ];
+    clock.advanceSeconds(3600);
+
+    await archiveUpstream.execute(input(id));
+
+    for (const seeded of tools) {
+      expect(toolWithId(seeded.id).archivedAt).toStrictEqual(T1);
+      expect(toolWithId(seeded.id).version).toBe(seeded.version + 1);
+    }
+  });
+
+  it("leaves an already archived tool unchanged and records no event for it", async () => {
+    const { archiveUpstream, input, seed, seedTool, toolWithId, clock, store } = setup();
+    const id = await seed();
+    const gone = seedTool(id, "gone_tool", { archived: true });
+    seedTool(id, "live_tool");
+    clock.advanceSeconds(3600);
+
+    await archiveUpstream.execute(input(id));
+
+    expect(toolWithId(gone.id).archivedAt).toStrictEqual(T0);
+    expect(toolWithId(gone.id).version).toBe(gone.version);
+    expect(store.toolChanges.map((change) => change.toolName)).toStrictEqual(["live_tool"]);
+  });
+
+  it("records one REMOVED ToolChanged per newly archived tool with the caller and current hashes", async () => {
+    const { archiveUpstream, input, seed, seedTool, clock, store } = setup();
+    const id = await seed();
+    const seeded = [
+      { name: "held_tool", tool: seedTool(id, "held_tool"), toolHeld: true },
+      {
+        name: "active_tool",
+        tool: seedTool(id, "active_tool", { approved: true }),
+        toolHeld: false,
+      },
+      {
+        name: "disabled_tool",
+        tool: seedTool(id, "disabled_tool", { disabled: true }),
+        toolHeld: false,
+      },
+    ];
+    store.configVersion = 41n;
+    clock.advanceSeconds(3600);
+
+    await archiveUpstream.execute(input(id));
+
+    expect(store.toolChanges).toHaveLength(seeded.length);
+    for (const { name, tool, toolHeld } of seeded) {
+      const change = store.toolChanges.find((candidate) => candidate.toolName === name);
+      expect({ ...change, oldHashes: hex(change?.oldHashes) }).toStrictEqual({
+        workspaceId: WORKSPACE_ID,
+        changeType: ToolChangeTypes.REMOVED,
+        toolId: tool.id,
+        toolName: name,
+        upstreamId: UpstreamId.create(id),
+        upstreamNameAtEvent: "github-mcp",
+        oldHashes: hex(tool.hashes),
+        newHashes: null,
+        detectedBy: ToolChangeDetectors.PERSON,
+        actorUserId: USER_ID,
+        toolHeld,
+        occurredAt: T1,
+        configVersion: 42n,
+      });
+    }
+  });
+
+  it("requests one publication however many tools are archived", async () => {
+    const { archiveUpstream, input, seed, seedTool, store } = setup();
+    const id = await seed();
+    for (const name of ["one", "two", "three", "four", "five"]) {
+      seedTool(id, name);
+    }
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+
+    await archiveUpstream.execute(input(id));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.UPSTREAM_CHANGED, configVersion: 42n },
+    ]);
+    expect(store.toolChanges.map((change) => change.configVersion)).toStrictEqual(
+      Array.from({ length: 5 }, () => 42n),
+    );
+  });
+
+  it("leaves another upstream's and another workspace's tools untouched", async () => {
+    const { archiveUpstream, input, seed, seedTool, toolWithId, store } = setup();
+    const id = await seed();
+    const otherUpstreamId = await seed("gitlab-mcp");
+    const own = seedTool(id, "own_tool");
+    const untouched = [
+      seedTool(otherUpstreamId, "other_upstream_tool"),
+      seedTool(id, "other_workspace_tool", { workspaceId: OTHER_WORKSPACE_ID }),
+    ];
+
+    await archiveUpstream.execute(input(id));
+
+    expect(toolWithId(own.id).isArchived()).toBe(true);
+    for (const seeded of untouched) {
+      expect(toolWithId(seeded.id).isArchived()).toBe(false);
+      expect(toolWithId(seeded.id).version).toBe(seeded.version);
+    }
+    expect(store.toolChanges.map((change) => change.toolName)).toStrictEqual(["own_tool"]);
+  });
+
+  it("leaves the tools untouched when the upstream is in use", async () => {
+    const { archiveUpstream, input, seed, seedTool, toolWithId, grant, store } = setup();
+    const id = await seed();
+    const seeded = seedTool(id, "live_tool");
+    grant(id, "agent-1", false);
+
+    const error = await failureOf(archiveUpstream.execute(input(id)));
+
+    expect(error.code).toBe(ErrorCodes.IN_USE);
+    expect(toolWithId(seeded.id).isArchived()).toBe(false);
+    expect(toolWithId(seeded.id).version).toBe(seeded.version);
+    expect(store.toolChanges).toStrictEqual([]);
+  });
+
+  it("rolls everything back when recording a ToolChanged fails", async () => {
+    const { archiveUpstream, input, seed, seedTool, toolWithId, transaction, store } = setup();
+    const id = await seed();
+    const seeded = seedTool(id, "live_tool");
+    const eventsBefore = store.configChanges.length;
+    const publicationsBefore = [...store.publications];
+    const configVersionBefore = store.configVersion;
+    transaction.repositories.toolChanges.failWith(new Error("tool outbox down"));
+
+    await expect(archiveUpstream.execute(input(id))).rejects.toThrow("tool outbox down");
+
+    expect(store.upstreams.get(id)?.isArchived()).toBe(false);
+    expect(toolWithId(seeded.id).isArchived()).toBe(false);
+    expect(store.configChanges).toHaveLength(eventsBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
+    expect(store.configVersion).toBe(configVersionBefore);
+  });
+
+  it("records no tool event for an upstream without tools", async () => {
+    const { archiveUpstream, input, seed, store } = setup();
+    const id = await seed();
+
+    await archiveUpstream.execute(input(id));
+
+    expect(store.upstreams.get(id)?.isArchived()).toBe(true);
+    expect(store.toolChanges).toStrictEqual([]);
   });
 });

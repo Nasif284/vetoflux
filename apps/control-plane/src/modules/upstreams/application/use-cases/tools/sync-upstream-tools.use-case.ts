@@ -65,7 +65,7 @@ function targetOf(upstream: Upstream): McpTarget {
   return { baseUrl, transport, authHeaderName };
 }
 
-async function isSameSource(
+async function isUnchangedSince(
   repositories: ToolsTransactionRepositories,
   source: SyncSource,
   upstream: Upstream,
@@ -73,7 +73,9 @@ async function isSameSource(
   const credential = await repositories.credentials.currentFor(upstream.id);
   return (
     upstream.version === source.upstream.version &&
-    (credential?.version ?? null) === (source.credential?.version ?? null)
+    (credential?.version ?? null) === (source.credential?.version ?? null) &&
+    // Security: a sync that finished in the meantime is newer, so this list must not undo it.
+    upstream.lastSyncedAt?.getTime() === source.upstream.lastSyncedAt?.getTime()
   );
 }
 
@@ -164,8 +166,8 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
     return this.#deps.transaction.asWorkspace(scope, async (repositories) => {
       const { workspaceId } = scope;
       const upstream = await repositories.upstreams.findForUpdate(workspaceId, source.upstream.id);
-      // The failure belongs to the old URL or credential, so it says nothing about the new one.
-      if (upstream === null || !(await isSameSource(repositories, source, upstream))) {
+      // The failure belongs to an old URL, credential or sync, so it says nothing about the new one.
+      if (upstream === null || !(await isUnchangedSince(repositories, source, upstream))) {
         return;
       }
       await repositories.upstreams.markSyncResult(workspaceId, upstream.id, {
@@ -186,8 +188,8 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
       if (upstream === null || upstream.isArchived()) {
         throw UpstreamsErrors.upstreamNotFound();
       }
-      // Security: a list from the old URL or credential must not change this upstream's tools.
-      if (!(await isSameSource(repositories, source, upstream))) {
+      // Security: a list from an old URL, credential or sync must not change this upstream's tools.
+      if (!(await isUnchangedSince(repositories, source, upstream))) {
         throw UpstreamsErrors.upstreamChangedDuringSync();
       }
       const syncedAt = this.#deps.clock.now();

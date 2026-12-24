@@ -598,6 +598,89 @@ describe("SyncUpstreamTools: the upstream moved during the fetch", () => {
   });
 });
 
+describe("SyncUpstreamTools: overlapping syncs", () => {
+  it("fails with VF_VERSION_CONFLICT when a newer sync finished first, and the held tool stays held", async () => {
+    const context = setup();
+    const { useCase, input, sync, seed, approve, client, clock, store } = context;
+    const { toolNamed, forgetEvents, upstream } = context;
+    await seed();
+    await sync(SEARCH_V1);
+    await approve("search");
+    forgetEvents();
+    clock.advanceSeconds(60);
+    let newerCurrent = "";
+    let newerSyncedAt: Date | null = null;
+    // The newer sync runs inside the older one's fetch, so it takes the first scripted answer.
+    client.willList([SEARCH_V2]);
+    client.willList([SEARCH_V1]);
+    client.duringNextCall(async () => {
+      await useCase.execute(input());
+      newerCurrent = toolNamed("search").currentFingerprintId.value;
+      newerSyncedAt = upstream().lastSyncedAt;
+      clock.advanceSeconds(60);
+    });
+
+    const error = await failureOf(useCase.execute(input()));
+
+    expectError(error, UpstreamsErrors.upstreamChangedDuringSync());
+    expect(toolNamed("search").status).toBe(ToolStatuses.HELD);
+    expect(toolNamed("search").currentFingerprintId.value).toBe(newerCurrent);
+    expect(upstream().lastSyncedAt).toStrictEqual(newerSyncedAt);
+    expect(store.publications).toHaveLength(1);
+    expect(store.toolChanges.map((change) => change.toolHeld)).toStrictEqual([true]);
+  });
+
+  it("fails with VF_VERSION_CONFLICT when the upstream's first sync finished during the fetch", async () => {
+    const { useCase, input, seed, client, store, fingerprintsOf } = setup();
+    await seed();
+    client.willList([SEARCH_V2]);
+    client.willList([SEARCH_V1]);
+    client.duringNextCall(async () => {
+      await useCase.execute(input());
+    });
+
+    const error = await failureOf(useCase.execute(input()));
+
+    expectError(error, UpstreamsErrors.upstreamChangedDuringSync());
+    expect(fingerprintsOf("search")).toHaveLength(1);
+    expect(fingerprintsOf("search")[0]?.hashes.equals(hashesOf(SEARCH_V2))).toBe(true);
+    expect(store.publications).toHaveLength(1);
+  });
+
+  it("records nothing when a failed call ends after a newer successful sync", async () => {
+    const { useCase, input, sync, seed, client, clock, store, upstream } = setup();
+    await seed();
+    await sync(SEARCH_V1);
+    clock.advanceSeconds(60);
+    client.willList([SEARCH_V1]);
+    client.willFail(UpstreamSyncFailures.TIMEOUT);
+    client.duringNextCall(async () => {
+      await useCase.execute(input());
+    });
+
+    const error = await failureOf(useCase.execute(input()));
+
+    expectError(error, UpstreamsErrors.upstreamSyncFailed(UpstreamSyncFailures.TIMEOUT));
+    expect(upstream().status).toBe(UpstreamStatuses.ACTIVE);
+    expect(upstream().lastSyncedAt).toStrictEqual(clock.now());
+    expect(store.lastErrors.size).toBe(0);
+  });
+
+  it("lets two syncs that do not overlap both succeed", async () => {
+    const { sync, seed, clock, upstream } = setup();
+    await seed();
+    await sync(SEARCH_V1);
+    clock.advanceSeconds(60);
+    await sync(SEARCH_V2);
+    clock.advanceSeconds(60);
+
+    const result = await sync(SEARCH_V2);
+
+    expect(result).toMatchObject({ unchanged: 1 });
+    expect(upstream().lastSyncedAt).toStrictEqual(clock.now());
+  });
+});
+
 describe("SyncUpstreamTools: rate limit", () => {
   it("fails with VF_RATE_LIMITED after 10 calls in a minute", async () => {
     const { useCase, input, sync, seed, client, rateLimiter } = setup();
