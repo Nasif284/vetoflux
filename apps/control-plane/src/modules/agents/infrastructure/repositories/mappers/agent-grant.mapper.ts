@@ -1,9 +1,9 @@
+import { ToolNames } from "../../../../../shared/domain/value-objects/tool-name.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AgentGrant } from "../../../domain/entities/agent-grant.entity.ts";
 import { TOOL_SCOPE_VALUES } from "../../../domain/enums/tool-scope.enum.ts";
 import { AgentId } from "../../../domain/value-objects/agent-id.value-object.ts";
-import { ToolNames } from "../../../domain/value-objects/tool-name.value-object.ts";
 import { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 import { oneOf } from "./stored-value.ts";
 

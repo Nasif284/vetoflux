@@ -4,6 +4,7 @@ import {
   ErrorRules,
   type DomainErrorOptions,
   type ErrorDetail,
+  type ErrorRule,
 } from "@vetoflux/errors";
 
 type CauseOption = Pick<DomainErrorOptions, "cause">;
@@ -38,6 +39,13 @@ export const SharedErrors = {
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Token hash must be 32 bytes.", {
       details: [{ field: "tokenHash", rule: ErrorRules.LENGTH }],
     }),
+
+  toolNamesInvalid: (rule: ErrorRule) =>
+    new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "The grant settings are not valid for this upstream.",
+      { details: [{ field: "allowedToolNames", rule }] },
+    ),
 
   requestValidationFailed: (details: readonly ErrorDetail[]) =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Request validation failed", { details }),

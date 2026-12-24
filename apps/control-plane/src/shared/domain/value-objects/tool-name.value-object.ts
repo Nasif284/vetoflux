@@ -1,7 +1,6 @@
 import { ErrorRules } from "@vetoflux/errors";
-import { AgentsErrors } from "../errors/agents.errors.ts";
+import { SharedErrors } from "../errors/shared.errors.ts";
 
-const FIELD = "allowedToolNames";
 const MAX_LENGTH = 128;
 const MAX_NAMES = 200;
 const TOOL_NAME_PATTERN = /^[A-Za-z0-9_.\-/]+$/;
@@ -15,10 +14,10 @@ export class ToolName {
 
   static create(raw: string): ToolName {
     if (raw.length < 1 || raw.length > MAX_LENGTH) {
-      throw AgentsErrors.grantInvalid(FIELD, ErrorRules.LENGTH);
+      throw SharedErrors.toolNamesInvalid(ErrorRules.LENGTH);
     }
     if (!TOOL_NAME_PATTERN.test(raw)) {
-      throw AgentsErrors.grantInvalid(FIELD, ErrorRules.PATTERN);
+      throw SharedErrors.toolNamesInvalid(ErrorRules.PATTERN);
     }
     return new ToolName(raw);
   }
@@ -33,10 +32,10 @@ export class ToolNames {
 
   static create(raw: readonly string[]): ToolNames {
     if (raw.length > MAX_NAMES) {
-      throw AgentsErrors.grantInvalid(FIELD, ErrorRules.LENGTH);
+      throw SharedErrors.toolNamesInvalid(ErrorRules.LENGTH);
     }
     if (new Set(raw).size !== raw.length) {
-      throw AgentsErrors.grantInvalid(FIELD, ErrorRules.NOT_ALLOWED);
+      throw SharedErrors.toolNamesInvalid(ErrorRules.NOT_ALLOWED);
     }
     return new ToolNames(raw.map((name) => ToolName.create(name).value));
   }
