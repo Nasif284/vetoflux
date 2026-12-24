@@ -12,7 +12,10 @@ import { GET_UPSTREAM } from "./application/ports/use-cases/get-upstream.use-cas
 import { LIST_UPSTREAMS } from "./application/ports/use-cases/list-upstreams.use-case.port.ts";
 import { ROTATE_UPSTREAM_CREDENTIAL } from "./application/ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 import { UPDATE_UPSTREAM } from "./application/ports/use-cases/update-upstream.use-case.port.ts";
+import { GET_TOOL } from "./application/ports/use-cases/tools/get-tool.use-case.port.ts";
+import { LIST_TOOLS } from "./application/ports/use-cases/tools/list-tools.use-case.port.ts";
 import { SYNC_UPSTREAM_TOOLS } from "./application/ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
+import { UPDATE_TOOL } from "./application/ports/use-cases/tools/update-tool.use-case.port.ts";
 import {
   TEST_UPSTREAM_CONNECTION,
   type TestUpstreamConnection,
@@ -23,6 +26,9 @@ import { GetUpstreamUseCase } from "./application/use-cases/get-upstream.use-cas
 import { ListUpstreamsUseCase } from "./application/use-cases/list-upstreams.use-case.ts";
 import { RotateUpstreamCredentialUseCase } from "./application/use-cases/rotate-upstream-credential.use-case.ts";
 import { UpdateUpstreamUseCase } from "./application/use-cases/update-upstream.use-case.ts";
+import { GetToolUseCase } from "./application/use-cases/tools/get-tool.use-case.ts";
+import { ListToolsUseCase } from "./application/use-cases/tools/list-tools.use-case.ts";
+import { UpdateToolUseCase } from "./application/use-cases/tools/update-tool.use-case.ts";
 import { SyncUpstreamToolsUseCase } from "./application/use-cases/tools/sync-upstream-tools.use-case.ts";
 import { TestUpstreamConnectionUseCase } from "./application/use-cases/tools/test-upstream-connection.use-case.ts";
 import { AuthTypes } from "./domain/enums/auth-type.enum.ts";
@@ -32,6 +38,7 @@ import { isPublicAddress } from "./domain/services/address-classifier.ts";
 import type { GuardedHttpsTransportDeps } from "./infrastructure/services/http/guarded-https-transport.ts";
 import type { ResolveHost } from "./infrastructure/services/http/pinned-lookup.ts";
 import type { McpClientLimits } from "./infrastructure/services/mcp/http-mcp-client.ts";
+import { ToolsController } from "./interface/http/controllers/tools.controller.ts";
 import { UpstreamConnectionsController } from "./interface/http/controllers/upstream-connections.controller.ts";
 import { UpstreamCredentialsController } from "./interface/http/controllers/upstream-credentials.controller.ts";
 import { UpstreamsController } from "./interface/http/controllers/upstreams.controller.ts";
@@ -51,12 +58,16 @@ const USE_CASES = [
   ["RotateUpstreamCredential", ROTATE_UPSTREAM_CREDENTIAL, RotateUpstreamCredentialUseCase],
   ["TestUpstreamConnection", TEST_UPSTREAM_CONNECTION, TestUpstreamConnectionUseCase],
   ["SyncUpstreamTools", SYNC_UPSTREAM_TOOLS, SyncUpstreamToolsUseCase],
+  ["ListTools", LIST_TOOLS, ListToolsUseCase],
+  ["GetTool", GET_TOOL, GetToolUseCase],
+  ["UpdateTool", UPDATE_TOOL, UpdateToolUseCase],
 ] as const;
 
 const CONTROLLERS = [
   UpstreamsController,
   UpstreamCredentialsController,
   UpstreamConnectionsController,
+  ToolsController,
 ] as const;
 
 const SHARED_IMPORTS = [ConfigModule.forRoot(aConfig().build()), PrismaModule];
@@ -83,7 +94,7 @@ describe("UpstreamsModule", () => {
     },
   );
 
-  it("registers exactly these three controllers", () => {
+  it("registers exactly these four controllers", () => {
     const controllers: unknown = Reflect.getMetadata("controllers", UpstreamsModule);
 
     expect(controllers).toEqual([...CONTROLLERS]);

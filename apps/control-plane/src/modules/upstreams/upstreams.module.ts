@@ -41,6 +41,14 @@ import {
   type RotateUpstreamCredential,
 } from "./application/ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 import {
+  GET_TOOL,
+  type GetTool,
+} from "./application/ports/use-cases/tools/get-tool.use-case.port.ts";
+import {
+  LIST_TOOLS,
+  type ListTools,
+} from "./application/ports/use-cases/tools/list-tools.use-case.port.ts";
+import {
   SYNC_UPSTREAM_TOOLS,
   type SyncUpstreamTools,
 } from "./application/ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
@@ -48,6 +56,10 @@ import {
   TEST_UPSTREAM_CONNECTION,
   type TestUpstreamConnection,
 } from "./application/ports/use-cases/tools/test-upstream-connection.use-case.port.ts";
+import {
+  UPDATE_TOOL,
+  type UpdateTool,
+} from "./application/ports/use-cases/tools/update-tool.use-case.port.ts";
 import {
   UPDATE_UPSTREAM,
   type UpdateUpstream,
@@ -57,8 +69,11 @@ import { ArchiveUpstreamUseCase } from "./application/use-cases/archive-upstream
 import { GetUpstreamUseCase } from "./application/use-cases/get-upstream.use-case.ts";
 import { ListUpstreamsUseCase } from "./application/use-cases/list-upstreams.use-case.ts";
 import { RotateUpstreamCredentialUseCase } from "./application/use-cases/rotate-upstream-credential.use-case.ts";
+import { GetToolUseCase } from "./application/use-cases/tools/get-tool.use-case.ts";
+import { ListToolsUseCase } from "./application/use-cases/tools/list-tools.use-case.ts";
 import { SyncUpstreamToolsUseCase } from "./application/use-cases/tools/sync-upstream-tools.use-case.ts";
 import { TestUpstreamConnectionUseCase } from "./application/use-cases/tools/test-upstream-connection.use-case.ts";
+import { UpdateToolUseCase } from "./application/use-cases/tools/update-tool.use-case.ts";
 import { UpdateUpstreamUseCase } from "./application/use-cases/update-upstream.use-case.ts";
 import { isPublicAddress } from "./domain/services/address-classifier.ts";
 import { EnvelopeCredentialOpener } from "./infrastructure/services/crypto/envelope-credential-opener.ts";
@@ -75,6 +90,7 @@ import {
 import { PrismaConnectionRateLimiter } from "./infrastructure/services/prisma/prisma-connection-rate-limiter.ts";
 import { PrismaToolsTransaction } from "./infrastructure/services/prisma/prisma-tools-transaction.ts";
 import { PrismaUpstreamsTransaction } from "./infrastructure/services/prisma/prisma-upstreams-transaction.ts";
+import { ToolsController } from "./interface/http/controllers/tools.controller.ts";
 import { UpstreamConnectionsController } from "./interface/http/controllers/upstream-connections.controller.ts";
 import { UpstreamCredentialsController } from "./interface/http/controllers/upstream-credentials.controller.ts";
 import { UpstreamsController } from "./interface/http/controllers/upstreams.controller.ts";
@@ -114,7 +130,12 @@ const CLIENT_LIMITS: McpClientLimits = {
 };
 
 @Module({
-  controllers: [UpstreamsController, UpstreamCredentialsController, UpstreamConnectionsController],
+  controllers: [
+    UpstreamsController,
+    UpstreamCredentialsController,
+    UpstreamConnectionsController,
+    ToolsController,
+  ],
   providers: [
     { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
     { provide: ID_GENERATOR, useFactory: (): IdGenerator => new UuidV7IdGenerator() },
@@ -252,6 +273,23 @@ const CLIENT_LIMITS: McpClientLimits = {
         ID_GENERATOR,
         CLOCK,
       ],
+    },
+    {
+      provide: LIST_TOOLS,
+      useFactory: (transaction: ToolsTransaction): ListTools =>
+        new ListToolsUseCase({ transaction }),
+      inject: [TOOLS_TRANSACTION],
+    },
+    {
+      provide: GET_TOOL,
+      useFactory: (transaction: ToolsTransaction): GetTool => new GetToolUseCase({ transaction }),
+      inject: [TOOLS_TRANSACTION],
+    },
+    {
+      provide: UPDATE_TOOL,
+      useFactory: (transaction: ToolsTransaction, clock: Clock): UpdateTool =>
+        new UpdateToolUseCase({ transaction, clock }),
+      inject: [TOOLS_TRANSACTION, CLOCK],
     },
   ],
 })

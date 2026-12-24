@@ -20,6 +20,14 @@ export {
   type RotateUpstreamCredential,
 } from "./application/ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 export {
+  GET_TOOL,
+  type GetTool,
+} from "./application/ports/use-cases/tools/get-tool.use-case.port.ts";
+export {
+  LIST_TOOLS,
+  type ListTools,
+} from "./application/ports/use-cases/tools/list-tools.use-case.port.ts";
+export {
   SYNC_UPSTREAM_TOOLS,
   type SyncUpstreamTools,
 } from "./application/ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
@@ -27,6 +35,10 @@ export {
   TEST_UPSTREAM_CONNECTION,
   type TestUpstreamConnection,
 } from "./application/ports/use-cases/tools/test-upstream-connection.use-case.port.ts";
+export {
+  UPDATE_TOOL,
+  type UpdateTool,
+} from "./application/ports/use-cases/tools/update-tool.use-case.port.ts";
 export {
   UPDATE_UPSTREAM,
   type UpdateUpstream,
