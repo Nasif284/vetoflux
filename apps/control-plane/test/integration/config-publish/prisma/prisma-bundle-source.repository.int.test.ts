@@ -1,0 +1,290 @@
+import { ErrorCodes } from "@vetoflux/errors";
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
+import type { ConfigSnapshot } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.ts";
+import { PrismaConfigPublishTransaction } from "../../../../src/modules/config-publish/infrastructure/services/prisma/prisma-config-publish-transaction.ts";
+import {
+  AUTH_TYPE_VALUES,
+  AuthTypes,
+} from "../../../../src/modules/upstreams/domain/enums/auth-type.enum.ts";
+import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
+import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
+import { seedAdminAgent, seedAdminGrant, seedAdminKey } from "../../agents/agents-seed.ts";
+import { fingerprintId, seedAdminTool, toolId } from "../../upstreams/tools-seed.ts";
+import {
+  rejectionOf,
+  requireUrl,
+  rowId,
+  seedAdminCredential,
+  seedAdminUpstream,
+  seedUsersAndWorkspaces,
+  WORKSPACE_A,
+  WORKSPACE_B,
+} from "../../upstreams/upstreams-seed.ts";
+import { seedPublication } from "../publications-seed.ts";
+
+const AGENT = rowId(201);
+const ARCHIVED_AGENT = rowId(202);
+const UPSTREAM = rowId(101);
+const ARCHIVED_UPSTREAM = rowId(102);
+const POLICY_VERSION = rowId(310);
+
+describe("PrismaBundleSourceRepository", () => {
+  const { adminUrl, urls } = inject("postgres");
+  let admin: PrismaClient;
+  let publisher: PrismaClient;
+  let transaction: PrismaConfigPublishTransaction;
+
+  /** Claims the only pending workspace, then reads it, as a publish does. */
+  function snapshot(): Promise<ConfigSnapshot> {
+    return transaction.run(async ({ queue, source }) => {
+      const claimed = await queue.claimNextWorkspace({ skip: [] });
+      if (claimed === null) {
+        throw new Error("test setup: nothing to claim");
+      }
+      return source.snapshot(claimed.workspaceId);
+    });
+  }
+
+  beforeAll(() => {
+    admin = createPrismaClient(adminUrl);
+    publisher = createPrismaClient(requireUrl(urls, "s4_publisher"));
+    transaction = new PrismaConfigPublishTransaction(publisher, { timeoutMs: 10_000 });
+  });
+
+  afterAll(async () => {
+    await Promise.all([admin.$disconnect(), publisher.$disconnect()]);
+  });
+
+  beforeEach(async () => {
+    await seedUsersAndWorkspaces(admin);
+    await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 7 });
+  });
+
+  it("reads the workspace's settings at the claimed version", async () => {
+    await admin.$executeRaw`
+      UPDATE workspaces
+      SET time_zone = 'Europe/Berlin', active_policy_version_id = ${POLICY_VERSION}::uuid,
+          daily_budget_micros = 9007199254740993, restore_llm_replies = false
+      WHERE id = ${WORKSPACE_A}::uuid`;
+
+    const { workspace, agents, keys, upstreams } = await snapshot();
+
+    expect(workspace.id.value).toBe(WORKSPACE_A);
+    expect(workspace.configVersion.value).toBe(7n);
+    expect(workspace).toMatchObject({
+      status: "active",
+      timeZone: "Europe/Berlin",
+      policyVersionId: POLICY_VERSION,
+      failModeWriteTools: "closed",
+      failModeReadTools: "open",
+      restoreLlmReplies: false,
+      dailyBudgetMicros: 9_007_199_254_740_993n,
+    });
+    expect({ agents, keys, upstreams }).toEqual({ agents: [], keys: [], upstreams: [] });
+  });
+
+  it("reads live agents with their limits and grants, and no archived agent", async () => {
+    await seedAdminAgent(admin, AGENT, WORKSPACE_A, "support-bot", { status: "paused" });
+    await seedAdminAgent(admin, ARCHIVED_AGENT, WORKSPACE_A, "old-bot", { archived: true });
+    await seedAdminUpstream(admin, UPSTREAM, WORKSPACE_A, "github-mcp");
+    await admin.$executeRaw`
+      UPDATE agents SET daily_budget_micros = 0, max_calls_per_day = 50 WHERE id = ${AGENT}::uuid`;
+    await admin.$executeRaw`
+      INSERT INTO agent_grants (id, workspace_id, agent_id, upstream_id, tool_scope,
+                                allowed_tool_names, allowed_models, max_output_tokens, updated_at)
+      VALUES (${rowId(221)}::uuid, ${WORKSPACE_A}::uuid, ${AGENT}::uuid, ${UPSTREAM}::uuid,
+              'listed', ARRAY['search', 'read'], ARRAY['model-a'], 4096, now())`;
+
+    const { agents } = await snapshot();
+
+    expect(agents).toEqual([
+      {
+        id: AGENT,
+        name: "support-bot",
+        environment: "production",
+        status: "paused",
+        dailyBudgetMicros: 0n,
+        sessionBudgetMicros: null,
+        maxIdenticalCalls: 3,
+        loopWindowSeconds: 120,
+        maxCallsPerMinute: 600,
+        maxCallsPerDay: 50,
+        grants: [
+          {
+            upstreamId: UPSTREAM,
+            toolScope: "listed",
+            allowedToolNames: ["search", "read"],
+            allowedModels: ["model-a"],
+            maxOutputTokens: 4096,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("reads every key, also revoked ones and those of archived agents", async () => {
+    await seedAdminAgent(admin, AGENT, WORKSPACE_A, "support-bot");
+    await seedAdminAgent(admin, ARCHIVED_AGENT, WORKSPACE_A, "old-bot", { archived: true });
+    const [expiresAt, revokedAt] = ["2027-01-01T00:00:00Z", "2026-12-23T00:00:00Z"];
+    const key = { workspaceId: WORKSPACE_A, agentId: AGENT };
+    await seedAdminKey(admin, { ...key, id: rowId(211), hashByte: 1, expiresAt });
+    await seedAdminKey(admin, { ...key, id: rowId(212), hashByte: 2, revokedAt });
+    await seedAdminKey(admin, { ...key, id: rowId(213), hashByte: 3, agentId: ARCHIVED_AGENT });
+
+    const { keys } = await snapshot();
+
+    const byHash = [...keys].sort((a, b) => (a.keyHash[0] ?? 0) - (b.keyHash[0] ?? 0));
+    expect(byHash).toEqual([
+      {
+        agentId: AGENT,
+        agentArchived: false,
+        keyHash: new Uint8Array(32).fill(1),
+        mode: "live",
+        expiresAt: new Date(expiresAt),
+        revokedAt: null,
+      },
+      expect.objectContaining({ agentArchived: false, revokedAt: new Date(revokedAt) }),
+      expect.objectContaining({ agentId: ARCHIVED_AGENT, agentArchived: true, revokedAt: null }),
+    ]);
+  });
+
+  it("reads live upstreams with the current credential only, and no archived upstream", async () => {
+    await seedAdminUpstream(admin, UPSTREAM, WORKSPACE_A, "github-mcp");
+    await seedAdminUpstream(admin, ARCHIVED_UPSTREAM, WORKSPACE_A, "old-mcp", { archived: true });
+    await admin.$executeRaw`UPDATE upstreams SET auth_type = 'bearer' WHERE id = ${UPSTREAM}::uuid`;
+    const credential = { workspaceId: WORKSPACE_A, upstreamId: UPSTREAM };
+    await seedAdminCredential(admin, {
+      ...credential,
+      id: rowId(231),
+      version: 1,
+      isCurrent: false,
+    });
+    await seedAdminCredential(admin, {
+      ...credential,
+      id: rowId(232),
+      version: 2,
+      isCurrent: true,
+    });
+
+    const { upstreams } = await snapshot();
+
+    expect(upstreams).toEqual([
+      {
+        id: UPSTREAM,
+        name: "github-mcp",
+        kind: "mcp_remote",
+        provider: null,
+        baseUrl: "https://mcp.example.com/v1",
+        transport: "streamable_http",
+        authType: "bearer",
+        authHeaderName: null,
+        status: "active",
+        needsCredential: true,
+        credential: {
+          version: 2,
+          sealed: {
+            ciphertext: new Uint8Array(32).fill(7),
+            nonce: new Uint8Array(12).fill(8),
+            wrappedDek: new Uint8Array(60).fill(9),
+            kekId: "local-test-1",
+          },
+        },
+        tools: [],
+      },
+    ]);
+  });
+
+  it.each(AUTH_TYPE_VALUES)("tells whether auth type %s needs a credential", async (authType) => {
+    await seedAdminUpstream(admin, UPSTREAM, WORKSPACE_A, "github-mcp");
+    const headerName = authType === AuthTypes.CUSTOM_HEADER ? "x-api-token" : null;
+    await admin.$executeRaw`
+      UPDATE upstreams SET auth_type = ${authType}, auth_header_name = ${headerName}
+      WHERE id = ${UPSTREAM}::uuid`;
+
+    const { upstreams } = await snapshot();
+
+    expect(upstreams).toMatchObject([
+      { needsCredential: authType !== AuthTypes.NONE, credential: null },
+    ]);
+  });
+
+  it("reads live tools with the approved hashes, and none for a tool nobody approved", async () => {
+    await seedAdminUpstream(admin, UPSTREAM, WORKSPACE_A, "github-mcp");
+    const tool = { workspaceId: WORKSPACE_A, upstreamId: UPSTREAM };
+    await seedAdminTool(admin, {
+      ...tool,
+      id: toolId(1),
+      fingerprintId: fingerprintId(1),
+      name: "approved",
+      hashByte: 5,
+      approved: true,
+    });
+    await seedAdminTool(admin, {
+      ...tool,
+      id: toolId(2),
+      fingerprintId: fingerprintId(2),
+      name: "new",
+    });
+    await seedAdminTool(admin, {
+      ...tool,
+      id: toolId(3),
+      fingerprintId: fingerprintId(3),
+      name: "gone",
+      archived: true,
+    });
+
+    const { upstreams } = await snapshot();
+
+    const labels = {
+      readsPrivate: false,
+      readsUntrusted: false,
+      sendsExternal: false,
+      writesData: false,
+      canReceivePii: false,
+    };
+    expect(upstreams[0]?.tools).toEqual([
+      {
+        id: toolId(1),
+        name: "approved",
+        status: "active",
+        ...labels,
+        approved: {
+          descriptionHash: new Uint8Array(32).fill(5),
+          schemaHash: new Uint8Array(32).fill(5),
+        },
+      },
+      { id: toolId(2), name: "new", status: "held", ...labels, approved: null },
+    ]);
+  });
+
+  it("contains nothing of another workspace", async () => {
+    await seedAdminAgent(admin, AGENT, WORKSPACE_B, "their-bot");
+    await seedAdminKey(admin, {
+      id: rowId(211),
+      workspaceId: WORKSPACE_B,
+      agentId: AGENT,
+      hashByte: 1,
+    });
+    await seedAdminUpstream(admin, UPSTREAM, WORKSPACE_B, "their-mcp");
+    await seedAdminGrant(admin, {
+      id: rowId(221),
+      workspaceId: WORKSPACE_B,
+      agentId: AGENT,
+      upstreamId: UPSTREAM,
+    });
+
+    const { agents, keys, upstreams } = await snapshot();
+
+    expect({ agents, keys, upstreams }).toEqual({ agents: [], keys: [], upstreams: [] });
+  });
+
+  it("refuses to read a workspace this transaction did not claim", async () => {
+    const reading = transaction.run(async ({ queue, source }) => {
+      await queue.claimNextWorkspace({ skip: [] });
+      return source.snapshot(WorkspaceId.create(WORKSPACE_B));
+    });
+
+    expect(await rejectionOf(reading)).toMatchObject({ code: ErrorCodes.INTERNAL });
+  });
+});
