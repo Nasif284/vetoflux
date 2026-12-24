@@ -412,7 +412,11 @@ importers:
         specifier: 10.4.0
         version: 10.4.0
 
-  packages/proto: {}
+  packages/proto:
+    dependencies:
+      '@bufbuild/protobuf':
+        specifier: 2.17.0
+        version: 2.17.0
 
   packages/testkit:
     dependencies:

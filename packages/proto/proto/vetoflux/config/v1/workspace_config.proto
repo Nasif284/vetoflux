@@ -1,0 +1,217 @@
+// A workspace's whole published configuration, stored in Redis at
+// cfg:v1:{ws}:bundle:<config_version>. Producer: S4's config publisher. Consumer: S1.
+// Source: docs/plan/db/s1-redis.txt, "Published config".
+// Field numbers are permanent within v1: never renumber, retype or rename a field, and put
+// removed numbers and names in `reserved`.
+//
+// Security: the bundle never holds a plaintext credential, a raw agent key, a tool description or
+// an email address. Credentials are sealed for the gateway and agent keys appear only as hashes.
+//
+// Security: every enum's 0 value is *_UNSPECIFIED, so an unset field never reads as a permissive
+// one. S1 blocks on an unset required enum, on an enum value it does not know and on any decode
+// error.
+syntax = "proto3";
+
+package vetoflux.config.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message WorkspaceConfig {
+  Header header = 1;
+  // Paused agents are included; archived ones are not.
+  repeated Agent agents = 2;
+  repeated Upstream upstreams = 3;
+  // 4: approver roles for S3. 5: model prices for budget reservations.
+  reserved 4, 5;
+}
+
+message Header {
+  // A UUID.
+  string workspace_id = 1;
+  // S1 never swaps to a lower version than the one it holds.
+  uint64 config_version = 2;
+  // Both empty until the workspace has a published policy.
+  string policy_version_id = 3;
+  bytes policy_bundle_hash = 4;
+  FailMode fail_mode_write_tools = 5;
+  FailMode fail_mode_read_tools = 6;
+  google.protobuf.Timestamp published_at = 7;
+  // IANA name, for example "Europe/Berlin".
+  string time_zone = 8;
+  bool restore_llm_replies = 9;
+  // Unset means no cap; 0 means nothing may be spent.
+  optional int64 daily_budget_micros = 10;
+  WorkspaceStatus status = 11;
+}
+
+message Agent {
+  string id = 1;
+  string name = 2;
+  Environment environment = 3;
+  AgentStatus status = 4;
+  // Unset means no cap; 0 means nothing may be spent.
+  optional int64 daily_budget_micros = 5;
+  optional int64 session_budget_micros = 6;
+  uint32 max_identical_calls = 7;
+  uint32 loop_window_seconds = 8;
+  uint32 max_calls_per_minute = 9;
+  // Unset means no cap.
+  optional uint32 max_calls_per_day = 10;
+  // Only keys that were neither revoked nor expired when the bundle was built.
+  repeated ActiveKey keys = 11;
+  repeated Grant grants = 12;
+}
+
+message ActiveKey {
+  // HMAC-SHA-256 of the full key, 32 bytes.
+  bytes key_hash = 1;
+  KeyMode mode = 2;
+  // Unset means the key does not expire. S1 rejects a key past this time.
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message Grant {
+  string upstream_id = 1;
+  ToolScope tool_scope = 2;
+  // Only for TOOL_SCOPE_LISTED, where it is never empty.
+  repeated string allowed_tool_names = 3;
+  // Only for LLM providers. Empty means every priced model of the provider.
+  repeated string allowed_models = 4;
+  // Cap on max_tokens. Unset means S1's default, not "no cap".
+  optional uint32 max_output_tokens = 5;
+}
+
+message Upstream {
+  string id = 1;
+  string name = 2;
+  UpstreamKind kind = 3;
+  // Only for LLM providers; UNSPECIFIED otherwise.
+  LlmProvider provider = 4;
+  string base_url = 5;
+  // Only for MCP upstreams; UNSPECIFIED otherwise.
+  Transport transport = 6;
+  AuthType auth_type = 7;
+  // Only for AUTH_TYPE_CUSTOM_HEADER.
+  string auth_header_name = 8;
+  UpstreamStatus status = 9;
+  CredentialState credential_state = 10;
+  // Set only when credential_state is CREDENTIAL_STATE_SEALED.
+  SealedCredential credential = 11;
+  uint32 credential_version = 12;
+  // S1 treats a tool missing from this list as held.
+  repeated Tool tools = 13;
+}
+
+// An envelope from packages/crypto that only the gateway's key can open.
+message SealedCredential {
+  bytes ciphertext = 1;
+  bytes nonce = 2;
+  bytes wrapped_dek = 3;
+  string kek_id = 4;
+}
+
+message Tool {
+  string id = 1;
+  string name = 2;
+  ToolStatus status = 3;
+  bool reads_private = 4;
+  bool reads_untrusted = 5;
+  bool sends_external = 6;
+  bool writes_data = 7;
+  bool can_receive_pii = 8;
+  // SHA-256, 32 bytes each. Empty means no definition was ever approved.
+  bytes approved_description_hash = 9;
+  bytes approved_schema_hash = 10;
+}
+
+enum FailMode {
+  FAIL_MODE_UNSPECIFIED = 0;
+  FAIL_MODE_CLOSED = 1;
+  FAIL_MODE_OPEN = 2;
+}
+
+enum WorkspaceStatus {
+  WORKSPACE_STATUS_UNSPECIFIED = 0;
+  WORKSPACE_STATUS_ACTIVE = 1;
+  WORKSPACE_STATUS_SUSPENDED = 2;
+  WORKSPACE_STATUS_ARCHIVED = 3;
+}
+
+enum Environment {
+  ENVIRONMENT_UNSPECIFIED = 0;
+  ENVIRONMENT_PRODUCTION = 1;
+  ENVIRONMENT_STAGING = 2;
+  ENVIRONMENT_DEVELOPMENT = 3;
+}
+
+enum AgentStatus {
+  AGENT_STATUS_UNSPECIFIED = 0;
+  AGENT_STATUS_ACTIVE = 1;
+  AGENT_STATUS_PAUSED = 2;
+}
+
+enum KeyMode {
+  KEY_MODE_UNSPECIFIED = 0;
+  KEY_MODE_LIVE = 1;
+  KEY_MODE_TEST = 2;
+}
+
+enum ToolScope {
+  TOOL_SCOPE_UNSPECIFIED = 0;
+  TOOL_SCOPE_ALL = 1;
+  TOOL_SCOPE_LISTED = 2;
+}
+
+enum UpstreamKind {
+  UPSTREAM_KIND_UNSPECIFIED = 0;
+  UPSTREAM_KIND_MCP_REMOTE = 1;
+  UPSTREAM_KIND_MCP_LOCAL = 2;
+  UPSTREAM_KIND_LLM_PROVIDER = 3;
+}
+
+enum LlmProvider {
+  LLM_PROVIDER_UNSPECIFIED = 0;
+  LLM_PROVIDER_OPENAI = 1;
+  LLM_PROVIDER_ANTHROPIC = 2;
+  LLM_PROVIDER_GEMINI = 3;
+}
+
+enum Transport {
+  TRANSPORT_UNSPECIFIED = 0;
+  TRANSPORT_STREAMABLE_HTTP = 1;
+  TRANSPORT_SSE = 2;
+  TRANSPORT_STDIO = 3;
+}
+
+enum AuthType {
+  AUTH_TYPE_UNSPECIFIED = 0;
+  // The upstream needs no credential.
+  AUTH_TYPE_NONE = 1;
+  AUTH_TYPE_BEARER = 2;
+  AUTH_TYPE_CUSTOM_HEADER = 3;
+  AUTH_TYPE_BASIC = 4;
+}
+
+enum UpstreamStatus {
+  UPSTREAM_STATUS_UNSPECIFIED = 0;
+  UPSTREAM_STATUS_ACTIVE = 1;
+  // The last sync or test failed. S1 does not block on it.
+  UPSTREAM_STATUS_UNREACHABLE = 2;
+  UPSTREAM_STATUS_DISABLED = 3;
+}
+
+enum CredentialState {
+  CREDENTIAL_STATE_UNSPECIFIED = 0;
+  // The upstream's auth type is AUTH_TYPE_NONE.
+  CREDENTIAL_STATE_NONE = 1;
+  CREDENTIAL_STATE_SEALED = 2;
+  // The credential could not be sealed for S1, which then blocks calls to this upstream.
+  CREDENTIAL_STATE_UNAVAILABLE = 3;
+}
+
+enum ToolStatus {
+  TOOL_STATUS_UNSPECIFIED = 0;
+  TOOL_STATUS_ACTIVE = 1;
+  TOOL_STATUS_HELD = 2;
+  TOOL_STATUS_DISABLED = 3;
+}
