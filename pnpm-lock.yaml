@@ -267,6 +267,9 @@ importers:
       '@vetoflux/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@vetoflux/proto':
+        specifier: workspace:*
+        version: link:../../packages/proto
       class-transformer:
         specifier: 0.5.1
         version: 0.5.1
