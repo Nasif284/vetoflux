@@ -552,6 +552,24 @@ describe("SetAgentGrant: listed tool names", () => {
     expect(store.publications).toHaveLength(publicationsBefore);
   });
 
+  it("checks the names of an mcp_local upstream by pattern only", async () => {
+    const { setGrant, input, seed, addUpstream, store, transaction } = setup();
+    const id = await seed();
+    addUpstream(GrantableUpstreamKinds.MCP_LOCAL);
+
+    const malformed = await failureOf(setGrant.execute(input(id, listed(["bad name!"]))));
+    expect(malformed.details).toStrictEqual([
+      { field: "allowedToolNames", rule: ErrorRules.PATTERN },
+    ]);
+    expect(store.grants).toHaveLength(0);
+
+    const result = await setGrant.execute(input(id, listed(["search"])));
+
+    expect(result.allowedToolNames).toStrictEqual(["search"]);
+    expect(store.grants).toHaveLength(1);
+    expect(transaction.repositories.tools.calls).toStrictEqual([]);
+  });
+
   it("never asks for tool names for the all scope", async () => {
     const { setGrant, input, id, transaction } = await world();
 

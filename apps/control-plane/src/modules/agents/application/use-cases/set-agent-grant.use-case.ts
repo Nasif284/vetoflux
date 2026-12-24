@@ -3,6 +3,7 @@ import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config
 import { AgentGrant } from "../../domain/entities/agent-grant.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
+import { GrantableUpstreamKinds } from "../../domain/enums/grantable-upstream-kind.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
 import type { GrantableToolRepository } from "../ports/repositories/grantable-tool.repository.port.ts";
 import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
@@ -87,7 +88,10 @@ export class SetAgentGrantUseCase implements SetAgentGrant {
         actor: userId,
         now,
       });
-      await requireKnownTools(repositories.tools, requested);
+      // Security: mcp_local tools are never synced; a refusal would push admins to the wider all scope.
+      if (upstream.kind !== GrantableUpstreamKinds.MCP_LOCAL) {
+        await requireKnownTools(repositories.tools, requested);
+      }
       const changedFields = previous === null ? [] : changedFieldsOf(previous, requested);
       if (previous !== null && changedFields.length === 0) {
         return toGrantSummary(previous, upstream.name);
