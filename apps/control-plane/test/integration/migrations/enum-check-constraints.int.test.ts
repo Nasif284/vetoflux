@@ -17,6 +17,9 @@ import { ROLE_VALUES } from "../../../src/modules/workspaces/domain/enums/role.e
 import { WORKSPACE_STATUS_VALUES } from "../../../src/modules/workspaces/domain/enums/workspace-status.enum.ts";
 import { AUTH_TYPE_VALUES } from "../../../src/modules/upstreams/domain/enums/auth-type.enum.ts";
 import { LLM_PROVIDER_VALUES } from "../../../src/modules/upstreams/domain/enums/llm-provider.enum.ts";
+import { LABEL_SOURCE_VALUES } from "../../../src/modules/upstreams/domain/enums/label-source.enum.ts";
+import { TOOL_FINGERPRINT_STATUS_VALUES } from "../../../src/modules/upstreams/domain/enums/tool-fingerprint-status.enum.ts";
+import { TOOL_STATUS_VALUES } from "../../../src/modules/upstreams/domain/enums/tool-status.enum.ts";
 import { UPSTREAM_KIND_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-kind.enum.ts";
 import { UPSTREAM_STATUS_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-status.enum.ts";
 import { UPSTREAM_TRANSPORT_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-transport.enum.ts";
@@ -50,6 +53,9 @@ const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
   { name: "ck_config_publications__reason", values: CONFIG_PUBLICATION_REASON_VALUES },
   { name: "ck_config_publications__redis_status", values: PUBLICATION_STATUS_VALUES },
   { name: "ck_config_publications__error", values: PUBLICATION_ERROR_VALUES },
+  { name: "ck_tools__status", values: TOOL_STATUS_VALUES },
+  { name: "ck_tools__label_source", values: LABEL_SOURCE_VALUES },
+  { name: "ck_tool_fingerprints__status", values: TOOL_FINGERPRINT_STATUS_VALUES },
 ];
 
 interface DefinitionRow {

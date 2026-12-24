@@ -184,13 +184,13 @@ describe("config_publications migration: down.sql and the data step", () => {
     ]);
   });
 
-  it("leaves s4_migrator no policy on agents or upstreams", async () => {
+  it("leaves s4_migrator only definer_lookup on upstreams, and nothing on agents", async () => {
     const policies = await admin.$queryRaw<{ table_name: string; policy: string }[]>`
       SELECT tablename::text AS table_name, policyname::text AS policy
       FROM pg_policies
       WHERE 's4_migrator' = ANY(roles) AND tablename IN ('agents', 'upstreams')`;
 
-    expect(policies).toEqual([]);
+    expect(policies).toEqual([{ table_name: "upstreams", policy: "definer_lookup" }]);
   });
 
   it("leaves row-level security forced on every table the data step touches", async () => {
