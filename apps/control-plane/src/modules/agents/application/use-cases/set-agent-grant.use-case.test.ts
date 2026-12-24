@@ -1,4 +1,4 @@
-import { DomainError, ErrorCodes } from "@vetoflux/errors";
+import { DomainError, ErrorCodes, ErrorRules } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { InMemoryAgentsStore } from "../../../../../test/fakes/agents/repositories/in-memory-agents-store.ts";
 import { InMemoryAgentsTransaction } from "../../../../../test/fakes/agents/services/in-memory-agents-transaction.ts";
@@ -66,6 +66,19 @@ function setup() {
     return id;
   }
 
+  function addTools(
+    names: readonly string[],
+    options: { upstreamId?: string; archived?: boolean } = {},
+  ): void {
+    for (const name of names) {
+      store.tools.push({
+        upstreamId: options.upstreamId ?? UPSTREAM_ID,
+        name,
+        archived: options.archived ?? false,
+      });
+    }
+  }
+
   function input(agentId: string, overrides: Partial<SetAgentGrantInput> = {}): SetAgentGrantInput {
     return {
       workspaceId: WORKSPACE_ID,
@@ -78,7 +91,7 @@ function setup() {
     };
   }
 
-  return { store, transaction, clock, ids, setGrant, seed, addUpstream, input };
+  return { store, transaction, clock, ids, setGrant, seed, addUpstream, addTools, input };
 }
 
 async function failureOf(work: Promise<unknown>): Promise<DomainError> {
@@ -252,9 +265,10 @@ describe("SetAgentGrant: a new grant", () => {
   });
 
   it("stores the grant with an id from the generator and returns the summary", async () => {
-    const { setGrant, input, seed, addUpstream, store, ids } = setup();
+    const { setGrant, input, seed, addUpstream, addTools, store, ids } = setup();
     const id = await seed();
     addUpstream();
+    addTools(["search", "read"]);
 
     const result = await setGrant.execute(
       input(id, { toolScope: ToolScopes.LISTED, allowedToolNames: ["search", "read"] }),
@@ -287,9 +301,10 @@ describe("SetAgentGrant: a new grant", () => {
   });
 
   it("records agent.grant_set with no changed fields and no settings in the event", async () => {
-    const { setGrant, input, seed, addUpstream, store, clock } = setup();
+    const { setGrant, input, seed, addUpstream, addTools, store, clock } = setup();
     const id = await seed();
     addUpstream();
+    addTools(["secret_tool"]);
     const eventsBefore = store.configChanges.length;
     clock.advanceSeconds(3600);
 
@@ -337,9 +352,10 @@ describe("SetAgentGrant: an existing grant", () => {
   });
 
   it("names toolScope and allowedToolNames when both change", async () => {
-    const { setGrant, input, seed, addUpstream, store } = setup();
+    const { setGrant, input, seed, addUpstream, addTools, store } = setup();
     const id = await seed();
     addUpstream();
+    addTools(["search"]);
     await setGrant.execute(input(id));
     const eventsBefore = store.configChanges.length;
 
@@ -355,9 +371,10 @@ describe("SetAgentGrant: an existing grant", () => {
   });
 
   it("writes and records nothing when no setting differs, and returns the existing grant", async () => {
-    const { setGrant, input, seed, addUpstream, store, transaction, clock } = setup();
+    const { setGrant, input, seed, addUpstream, addTools, store, transaction, clock } = setup();
     const id = await seed();
     addUpstream();
+    addTools(["a"]);
     await setGrant.execute(input(id, { toolScope: ToolScopes.LISTED, allowedToolNames: ["a"] }));
     const eventsBefore = store.configChanges.length;
     clock.advanceSeconds(3600);
@@ -420,5 +437,138 @@ describe("SetAgentGrant: publication request", () => {
 
     expect(store.grants).toHaveLength(0);
     expect(store.configChanges).toHaveLength(eventsBefore);
+  });
+});
+
+describe("SetAgentGrant: listed tool names", () => {
+  const listed = (allowedToolNames: string[]): Partial<SetAgentGrantInput> => ({
+    toolScope: ToolScopes.LISTED,
+    allowedToolNames,
+  });
+  const unknownTool = [{ field: "allowedToolNames", rule: ErrorRules.UNKNOWN_TOOL }];
+
+  async function world() {
+    const context = setup();
+    const id = await context.seed();
+    context.addUpstream();
+    return { ...context, id };
+  }
+
+  it("fails with 400 unknown_tool for a listed name the upstream does not have", async () => {
+    const { setGrant, input, id, store } = await world();
+    const eventsBefore = store.configChanges.length;
+    const publicationsBefore = store.publications.length;
+
+    const error = await failureOf(setGrant.execute(input(id, listed(["search"]))));
+
+    expect(error.code).toBe(ErrorCodes.VALIDATION_FAILED);
+    expect(error.details).toStrictEqual(unknownTool);
+    expect(store.grants).toHaveLength(0);
+    expect(store.configChanges).toHaveLength(eventsBefore);
+    expect(store.publications).toHaveLength(publicationsBefore);
+  });
+
+  it("refuses the whole grant for one unknown name among known names", async () => {
+    const { setGrant, input, id, addTools, store } = await world();
+    addTools(["search", "read"]);
+
+    const error = await failureOf(
+      setGrant.execute(input(id, listed(["search", "missing", "read"]))),
+    );
+
+    expect(error.details).toStrictEqual(unknownTool);
+    expect(store.grants).toHaveLength(0);
+  });
+
+  it("refuses the name of an archived tool", async () => {
+    const { setGrant, input, id, addTools, store } = await world();
+    addTools(["search"], { archived: true });
+
+    const error = await failureOf(setGrant.execute(input(id, listed(["search"]))));
+
+    expect(error.details).toStrictEqual(unknownTool);
+    expect(store.grants).toHaveLength(0);
+  });
+
+  it("refuses a name that only another upstream has", async () => {
+    const { setGrant, input, id, addTools, store } = await world();
+    addTools(["search"], { upstreamId: "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f91" });
+
+    const error = await failureOf(setGrant.execute(input(id, listed(["search"]))));
+
+    expect(error.details).toStrictEqual(unknownTool);
+    expect(store.grants).toHaveLength(0);
+  });
+
+  it("does not echo the submitted name in the error", async () => {
+    const { setGrant, input, id } = await world();
+
+    const error = await failureOf(setGrant.execute(input(id, listed(["hidden_tool_name"]))));
+
+    expect(error.message).not.toContain("hidden_tool_name");
+    expect(jsonText(error.details)).not.toContain("hidden_tool_name");
+  });
+
+  it("leaves an existing grant as it was when a change is refused", async () => {
+    const { setGrant, input, id, addTools, store, clock } = await world();
+    addTools(["search"]);
+    await setGrant.execute(input(id, listed(["search"])));
+    const eventsBefore = store.configChanges.length;
+    const publicationsBefore = store.publications.length;
+    clock.advanceSeconds(3600);
+
+    const error = await failureOf(setGrant.execute(input(id, listed(["search", "missing"]))));
+
+    expect(error.details).toStrictEqual(unknownTool);
+    expect(store.grants).toHaveLength(1);
+    expect(store.grants[0]?.grant.allowedToolNames.values).toStrictEqual(["search"]);
+    expect(store.grants[0]?.grant.updatedAt).toStrictEqual(T0);
+    expect(store.configChanges).toHaveLength(eventsBefore);
+    expect(store.publications).toHaveLength(publicationsBefore);
+  });
+
+  it("refuses an unchanged grant sent again after its tool was archived", async () => {
+    const { setGrant, input, id, addTools, store } = await world();
+    addTools(["search"]);
+    await setGrant.execute(input(id, listed(["search"])));
+    for (const tool of store.tools) tool.archived = true;
+
+    const error = await failureOf(setGrant.execute(input(id, listed(["search"]))));
+
+    expect(error.details).toStrictEqual(unknownTool);
+  });
+
+  it("rejects and stores nothing when the tool lookup fails", async () => {
+    const { setGrant, input, id, addTools, store, transaction } = await world();
+    addTools(["search"]);
+    const eventsBefore = store.configChanges.length;
+    const publicationsBefore = store.publications.length;
+    transaction.repositories.tools.failWith(new Error("tools down"));
+
+    await expect(setGrant.execute(input(id, listed(["search"])))).rejects.toThrow("tools down");
+
+    expect(store.grants).toHaveLength(0);
+    expect(store.configChanges).toHaveLength(eventsBefore);
+    expect(store.publications).toHaveLength(publicationsBefore);
+  });
+
+  it("never asks for tool names for the all scope", async () => {
+    const { setGrant, input, id, transaction } = await world();
+
+    await setGrant.execute(input(id));
+
+    expect(transaction.repositories.tools.calls).toStrictEqual([]);
+  });
+
+  it("stores a listed grant after checking every name against the upstream", async () => {
+    const { setGrant, input, id, addTools, store, transaction } = await world();
+    addTools(["search", "read"]);
+
+    await setGrant.execute(input(id, listed(["search", "read"])));
+
+    expect(transaction.repositories.tools.calls).toStrictEqual([
+      { upstreamId: UPSTREAM_ID, names: ["search", "read"] },
+    ]);
+    expect(store.grants).toHaveLength(1);
   });
 });

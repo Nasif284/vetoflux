@@ -5,6 +5,7 @@ import type { AgentKeyRepository } from "../repositories/agent-key.repository.po
 import type { AgentRepository } from "../repositories/agent.repository.port.ts";
 import type { ConfigChangeOutboxRepository } from "../repositories/config-change-outbox.repository.port.ts";
 import type { ConfigPublicationRepository } from "../repositories/config-publication.repository.port.ts";
+import type { GrantableToolRepository } from "../repositories/grantable-tool.repository.port.ts";
 import type { GrantableUpstreamRepository } from "../repositories/grantable-upstream.repository.port.ts";
 
 export interface AgentRepositories {
@@ -12,6 +13,7 @@ export interface AgentRepositories {
   keys: AgentKeyRepository;
   grants: AgentGrantRepository;
   upstreams: GrantableUpstreamRepository;
+  tools: GrantableToolRepository;
   configPublications: ConfigPublicationRepository;
   configChanges: ConfigChangeOutboxRepository;
 }

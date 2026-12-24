@@ -24,6 +24,12 @@ export interface StoredGrantableUpstream {
   archived: boolean;
 }
 
+export interface StoredGrantableTool {
+  upstreamId: string;
+  name: string;
+  archived: boolean;
+}
+
 export interface StoredPublication {
   reason: ConfigPublicationReason;
   configVersion: bigint;
@@ -81,6 +87,7 @@ export class InMemoryAgentsStore {
   publications: StoredPublication[] = [];
   configChanges: ConfigChange[] = [];
   upstreams: StoredGrantableUpstream[] = [];
+  tools: StoredGrantableTool[] = [];
 
   snapshot(): AgentsStoreSnapshot {
     return {
