@@ -41,6 +41,18 @@ import {
   type RotateUpstreamCredential,
 } from "./application/ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 import {
+  APPROVE_TOOL_FINGERPRINT,
+  type ApproveToolFingerprint,
+} from "./application/ports/use-cases/tools/approve-tool-fingerprint.use-case.port.ts";
+import {
+  LIST_TOOL_FINGERPRINTS,
+  type ListToolFingerprints,
+} from "./application/ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
+import {
+  REJECT_TOOL_FINGERPRINT,
+  type RejectToolFingerprint,
+} from "./application/ports/use-cases/tools/reject-tool-fingerprint.use-case.port.ts";
+import {
   GET_TOOL,
   type GetTool,
 } from "./application/ports/use-cases/tools/get-tool.use-case.port.ts";
@@ -69,6 +81,9 @@ import { ArchiveUpstreamUseCase } from "./application/use-cases/archive-upstream
 import { GetUpstreamUseCase } from "./application/use-cases/get-upstream.use-case.ts";
 import { ListUpstreamsUseCase } from "./application/use-cases/list-upstreams.use-case.ts";
 import { RotateUpstreamCredentialUseCase } from "./application/use-cases/rotate-upstream-credential.use-case.ts";
+import { ApproveToolFingerprintUseCase } from "./application/use-cases/tools/approve-tool-fingerprint.use-case.ts";
+import { ListToolFingerprintsUseCase } from "./application/use-cases/tools/list-tool-fingerprints.use-case.ts";
+import { RejectToolFingerprintUseCase } from "./application/use-cases/tools/reject-tool-fingerprint.use-case.ts";
 import { GetToolUseCase } from "./application/use-cases/tools/get-tool.use-case.ts";
 import { ListToolsUseCase } from "./application/use-cases/tools/list-tools.use-case.ts";
 import { SyncUpstreamToolsUseCase } from "./application/use-cases/tools/sync-upstream-tools.use-case.ts";
@@ -90,6 +105,7 @@ import {
 import { PrismaConnectionRateLimiter } from "./infrastructure/services/prisma/prisma-connection-rate-limiter.ts";
 import { PrismaToolsTransaction } from "./infrastructure/services/prisma/prisma-tools-transaction.ts";
 import { PrismaUpstreamsTransaction } from "./infrastructure/services/prisma/prisma-upstreams-transaction.ts";
+import { ToolFingerprintsController } from "./interface/http/controllers/tool-fingerprints.controller.ts";
 import { ToolsController } from "./interface/http/controllers/tools.controller.ts";
 import { UpstreamConnectionsController } from "./interface/http/controllers/upstream-connections.controller.ts";
 import { UpstreamCredentialsController } from "./interface/http/controllers/upstream-credentials.controller.ts";
@@ -135,6 +151,7 @@ const CLIENT_LIMITS: McpClientLimits = {
     UpstreamCredentialsController,
     UpstreamConnectionsController,
     ToolsController,
+    ToolFingerprintsController,
   ],
   providers: [
     { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
@@ -289,6 +306,24 @@ const CLIENT_LIMITS: McpClientLimits = {
       provide: UPDATE_TOOL,
       useFactory: (transaction: ToolsTransaction, clock: Clock): UpdateTool =>
         new UpdateToolUseCase({ transaction, clock }),
+      inject: [TOOLS_TRANSACTION, CLOCK],
+    },
+    {
+      provide: LIST_TOOL_FINGERPRINTS,
+      useFactory: (transaction: ToolsTransaction): ListToolFingerprints =>
+        new ListToolFingerprintsUseCase({ transaction }),
+      inject: [TOOLS_TRANSACTION],
+    },
+    {
+      provide: APPROVE_TOOL_FINGERPRINT,
+      useFactory: (transaction: ToolsTransaction, clock: Clock): ApproveToolFingerprint =>
+        new ApproveToolFingerprintUseCase({ transaction, clock }),
+      inject: [TOOLS_TRANSACTION, CLOCK],
+    },
+    {
+      provide: REJECT_TOOL_FINGERPRINT,
+      useFactory: (transaction: ToolsTransaction, clock: Clock): RejectToolFingerprint =>
+        new RejectToolFingerprintUseCase({ transaction, clock }),
       inject: [TOOLS_TRANSACTION, CLOCK],
     },
   ],

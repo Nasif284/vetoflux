@@ -356,6 +356,28 @@ export const OPERATION_CONTRACTS: readonly OperationContract[] = [
     ],
   },
   {
+    method: "get",
+    path: "/api/v1/workspaces/:ws/tools/:toolId/fingerprints",
+    auth: "bearer",
+    query: PAGE_QUERY,
+    success: { status: 200, schema: "ToolFingerprintResponsePage" },
+    errors: [...IN_WORKSPACE, "VF_VALIDATION_FAILED"],
+  },
+  {
+    method: "post",
+    path: "/api/v1/workspaces/:ws/tools/:toolId/fingerprints/:fingerprintId/approve",
+    auth: "bearer",
+    success: { status: 200, schema: "ToolResponseEnvelope" },
+    errors: [...IN_WORKSPACE, "VF_ALREADY_REVIEWED", "VF_CONFLICT"],
+  },
+  {
+    method: "post",
+    path: "/api/v1/workspaces/:ws/tools/:toolId/fingerprints/:fingerprintId/reject",
+    auth: "bearer",
+    success: { status: 200, schema: "ToolResponseEnvelope" },
+    errors: [...IN_WORKSPACE, "VF_ALREADY_REVIEWED"],
+  },
+  {
     method: "post",
     path: "/api/v1/workspaces/:ws/agents",
     auth: "bearer",

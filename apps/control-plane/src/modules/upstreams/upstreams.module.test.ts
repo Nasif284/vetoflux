@@ -12,6 +12,9 @@ import { GET_UPSTREAM } from "./application/ports/use-cases/get-upstream.use-cas
 import { LIST_UPSTREAMS } from "./application/ports/use-cases/list-upstreams.use-case.port.ts";
 import { ROTATE_UPSTREAM_CREDENTIAL } from "./application/ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 import { UPDATE_UPSTREAM } from "./application/ports/use-cases/update-upstream.use-case.port.ts";
+import { APPROVE_TOOL_FINGERPRINT } from "./application/ports/use-cases/tools/approve-tool-fingerprint.use-case.port.ts";
+import { LIST_TOOL_FINGERPRINTS } from "./application/ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
+import { REJECT_TOOL_FINGERPRINT } from "./application/ports/use-cases/tools/reject-tool-fingerprint.use-case.port.ts";
 import { GET_TOOL } from "./application/ports/use-cases/tools/get-tool.use-case.port.ts";
 import { LIST_TOOLS } from "./application/ports/use-cases/tools/list-tools.use-case.port.ts";
 import { SYNC_UPSTREAM_TOOLS } from "./application/ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
@@ -26,6 +29,9 @@ import { GetUpstreamUseCase } from "./application/use-cases/get-upstream.use-cas
 import { ListUpstreamsUseCase } from "./application/use-cases/list-upstreams.use-case.ts";
 import { RotateUpstreamCredentialUseCase } from "./application/use-cases/rotate-upstream-credential.use-case.ts";
 import { UpdateUpstreamUseCase } from "./application/use-cases/update-upstream.use-case.ts";
+import { ApproveToolFingerprintUseCase } from "./application/use-cases/tools/approve-tool-fingerprint.use-case.ts";
+import { ListToolFingerprintsUseCase } from "./application/use-cases/tools/list-tool-fingerprints.use-case.ts";
+import { RejectToolFingerprintUseCase } from "./application/use-cases/tools/reject-tool-fingerprint.use-case.ts";
 import { GetToolUseCase } from "./application/use-cases/tools/get-tool.use-case.ts";
 import { ListToolsUseCase } from "./application/use-cases/tools/list-tools.use-case.ts";
 import { UpdateToolUseCase } from "./application/use-cases/tools/update-tool.use-case.ts";
@@ -38,6 +44,7 @@ import { isPublicAddress } from "./domain/services/address-classifier.ts";
 import type { GuardedHttpsTransportDeps } from "./infrastructure/services/http/guarded-https-transport.ts";
 import type { ResolveHost } from "./infrastructure/services/http/pinned-lookup.ts";
 import type { McpClientLimits } from "./infrastructure/services/mcp/http-mcp-client.ts";
+import { ToolFingerprintsController } from "./interface/http/controllers/tool-fingerprints.controller.ts";
 import { ToolsController } from "./interface/http/controllers/tools.controller.ts";
 import { UpstreamConnectionsController } from "./interface/http/controllers/upstream-connections.controller.ts";
 import { UpstreamCredentialsController } from "./interface/http/controllers/upstream-credentials.controller.ts";
@@ -61,6 +68,9 @@ const USE_CASES = [
   ["ListTools", LIST_TOOLS, ListToolsUseCase],
   ["GetTool", GET_TOOL, GetToolUseCase],
   ["UpdateTool", UPDATE_TOOL, UpdateToolUseCase],
+  ["ApproveToolFingerprint", APPROVE_TOOL_FINGERPRINT, ApproveToolFingerprintUseCase],
+  ["ListToolFingerprints", LIST_TOOL_FINGERPRINTS, ListToolFingerprintsUseCase],
+  ["RejectToolFingerprint", REJECT_TOOL_FINGERPRINT, RejectToolFingerprintUseCase],
 ] as const;
 
 const CONTROLLERS = [
@@ -68,6 +78,7 @@ const CONTROLLERS = [
   UpstreamCredentialsController,
   UpstreamConnectionsController,
   ToolsController,
+  ToolFingerprintsController,
 ] as const;
 
 const SHARED_IMPORTS = [ConfigModule.forRoot(aConfig().build()), PrismaModule];
@@ -94,7 +105,7 @@ describe("UpstreamsModule", () => {
     },
   );
 
-  it("registers exactly these four controllers", () => {
+  it("registers exactly these five controllers", () => {
     const controllers: unknown = Reflect.getMetadata("controllers", UpstreamsModule);
 
     expect(controllers).toEqual([...CONTROLLERS]);

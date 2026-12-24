@@ -20,6 +20,18 @@ export {
   type RotateUpstreamCredential,
 } from "./application/ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 export {
+  APPROVE_TOOL_FINGERPRINT,
+  type ApproveToolFingerprint,
+} from "./application/ports/use-cases/tools/approve-tool-fingerprint.use-case.port.ts";
+export {
+  LIST_TOOL_FINGERPRINTS,
+  type ListToolFingerprints,
+} from "./application/ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
+export {
+  REJECT_TOOL_FINGERPRINT,
+  type RejectToolFingerprint,
+} from "./application/ports/use-cases/tools/reject-tool-fingerprint.use-case.port.ts";
+export {
   GET_TOOL,
   type GetTool,
 } from "./application/ports/use-cases/tools/get-tool.use-case.port.ts";

@@ -10,4 +10,7 @@ export const UpstreamsMessages = Object.freeze({
   TOOLS_RETRIEVED: "Tools retrieved.",
   TOOL_RETRIEVED: "Tool retrieved.",
   TOOL_UPDATED: "Tool updated.",
+  TOOL_DEFINITIONS_RETRIEVED: "Tool definitions retrieved.",
+  TOOL_DEFINITION_APPROVED: "Tool definition approved.",
+  TOOL_DEFINITION_REJECTED: "Tool definition rejected.",
 } as const);
