@@ -71,6 +71,11 @@ interface Shape {
   authType: AuthType;
 }
 
+export interface UpstreamSettings extends Shape {
+  authHeaderName: AuthHeaderName | null;
+  credential: UpstreamCredential | null;
+}
+
 const SETTABLE_STATUSES: readonly UpstreamStatus[] = [
   UpstreamStatuses.ACTIVE,
   UpstreamStatuses.DISABLED,
@@ -183,10 +188,15 @@ export class Upstream {
     this.#state = state;
   }
 
+  /** The rules for a new upstream; a connection test uses them without creating one. */
+  static checkSettings(settings: UpstreamSettings): void {
+    checkShape(settings);
+    checkHeaderName(settings.authType, settings.authHeaderName);
+    checkCredential(settings.authType, settings.credential, true);
+  }
+
   static create(input: CreateUpstreamInput): Upstream {
-    checkShape(input);
-    checkHeaderName(input.authType, input.authHeaderName);
-    checkCredential(input.authType, input.credential, true);
+    Upstream.checkSettings(input);
     return new Upstream({
       id: input.id,
       workspaceId: input.workspaceId,
