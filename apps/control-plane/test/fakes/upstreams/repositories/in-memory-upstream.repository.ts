@@ -1,9 +1,11 @@
 import type {
   UpstreamRepository,
   UpstreamsPage,
+  UpstreamSyncResult,
 } from "../../../../src/modules/upstreams/application/ports/repositories/upstream.repository.port.ts";
 import type { Upstream } from "../../../../src/modules/upstreams/domain/entities/upstream.entity.ts";
 import type { UpstreamKind } from "../../../../src/modules/upstreams/domain/enums/upstream-kind.enum.ts";
+import { UpstreamStatuses } from "../../../../src/modules/upstreams/domain/enums/upstream-status.enum.ts";
 import { UpstreamsErrors } from "../../../../src/modules/upstreams/domain/errors/upstreams.errors.ts";
 import type { UpstreamId } from "../../../../src/modules/upstreams/domain/value-objects/upstream-id.value-object.ts";
 import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
@@ -88,6 +90,36 @@ export class InMemoryUpstreamRepository implements UpstreamRepository {
       return Promise.reject(new Error("Unknown upstream id"));
     }
     this.#store.upstreams.set(upstream.id.value, copyUpstream(upstream));
+    return Promise.resolve();
+  }
+
+  markSyncResult(
+    workspaceId: WorkspaceId,
+    id: UpstreamId,
+    result: UpstreamSyncResult,
+  ): Promise<void> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const upstream = this.#find(workspaceId, id);
+    if (upstream === null) {
+      return Promise.reject(new Error("Unknown upstream id"));
+    }
+    const isSynced = result.outcome === "synced";
+    const reached = isSynced ? UpstreamStatuses.ACTIVE : UpstreamStatuses.UNREACHABLE;
+    const isDisabled = upstream.status === UpstreamStatuses.DISABLED;
+    this.#store.upstreams.set(
+      id.value,
+      copyUpstream(upstream, {
+        status: isDisabled ? UpstreamStatuses.DISABLED : reached,
+        lastSyncedAt: isSynced ? result.syncedAt : upstream.lastSyncedAt,
+      }),
+    );
+    if (isSynced) {
+      this.#store.lastErrors.delete(id.value);
+    } else {
+      this.#store.lastErrors.set(id.value, result.failure);
+    }
     return Promise.resolve();
   }
 

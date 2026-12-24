@@ -1,6 +1,13 @@
 import { ToolFingerprint } from "../../../../src/modules/upstreams/domain/entities/tool-fingerprint.entity.ts";
-import { Tool } from "../../../../src/modules/upstreams/domain/entities/tool.entity.ts";
-import { Upstream } from "../../../../src/modules/upstreams/domain/entities/upstream.entity.ts";
+import {
+  Tool,
+  type RestoreToolInput,
+} from "../../../../src/modules/upstreams/domain/entities/tool.entity.ts";
+import {
+  Upstream,
+  type RestoreUpstreamInput,
+} from "../../../../src/modules/upstreams/domain/entities/upstream.entity.ts";
+import type { UpstreamSyncFailure } from "../../../../src/modules/upstreams/domain/enums/upstream-sync-failure.enum.ts";
 import type { ConfigChange } from "../../../../src/modules/upstreams/application/ports/repositories/config-change-outbox.repository.port.ts";
 import type { ToolChange } from "../../../../src/modules/upstreams/application/ports/repositories/tool-change-outbox.repository.port.ts";
 import type { NewCredentialVersion } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-credential.repository.port.ts";
@@ -39,9 +46,13 @@ export interface UpstreamsStoreSnapshot {
   tools: Map<string, StoredTool>;
   fingerprints: Map<string, StoredFingerprint>;
   toolChanges: ToolChange[];
+  lastErrors: Map<string, UpstreamSyncFailure>;
 }
 
-export function copyUpstream(upstream: Upstream): Upstream {
+export function copyUpstream(
+  upstream: Upstream,
+  changes: Partial<RestoreUpstreamInput> = {},
+): Upstream {
   return Upstream.restore({
     id: upstream.id,
     workspaceId: upstream.workspaceId,
@@ -60,10 +71,11 @@ export function copyUpstream(upstream: Upstream): Upstream {
     updatedAt: upstream.updatedAt,
     archivedAt: upstream.archivedAt,
     version: upstream.version,
+    ...changes,
   });
 }
 
-export function copyTool(tool: Tool): Tool {
+export function copyTool(tool: Tool, changes: Partial<RestoreToolInput> = {}): Tool {
   return Tool.restore({
     id: tool.id,
     upstreamId: tool.upstreamId,
@@ -80,6 +92,7 @@ export function copyTool(tool: Tool): Tool {
     updatedAt: tool.updatedAt,
     archivedAt: tool.archivedAt,
     version: tool.version,
+    ...changes,
   });
 }
 
@@ -106,6 +119,7 @@ export class InMemoryUpstreamsStore {
   tools = new Map<string, StoredTool>();
   fingerprints = new Map<string, StoredFingerprint>();
   toolChanges: ToolChange[] = [];
+  lastErrors = new Map<string, UpstreamSyncFailure>();
 
   snapshot(): UpstreamsStoreSnapshot {
     return {
@@ -118,6 +132,7 @@ export class InMemoryUpstreamsStore {
       tools: new Map(this.tools),
       fingerprints: new Map(this.fingerprints),
       toolChanges: [...this.toolChanges],
+      lastErrors: new Map(this.lastErrors),
     };
   }
 
@@ -131,6 +146,7 @@ export class InMemoryUpstreamsStore {
     this.tools = new Map(snapshot.tools);
     this.fingerprints = new Map(snapshot.fingerprints);
     this.toolChanges = [...snapshot.toolChanges];
+    this.lastErrors = new Map(snapshot.lastErrors);
   }
 
   isEmpty(): boolean {

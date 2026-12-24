@@ -34,6 +34,9 @@ export interface ToolRepository {
 
   update(workspaceId: WorkspaceId, tool: Tool): Promise<void>;
 
+  /** Sets only the last-seen time, for tools whose definition did not change. */
+  markSeen(workspaceId: WorkspaceId, ids: readonly ToolId[], seenAt: Date): Promise<void>;
+
   /** Also returns an archived tool; the use case decides what that means. */
   findById(workspaceId: WorkspaceId, id: ToolId): Promise<Tool | null>;
 

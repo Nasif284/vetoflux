@@ -6,9 +6,11 @@ import type { TransactionClient } from "../../../../shared/infrastructure/prisma
 import type {
   UpstreamRepository,
   UpstreamsPage,
+  UpstreamSyncResult,
 } from "../../application/ports/repositories/upstream.repository.port.ts";
 import type { Upstream } from "../../domain/entities/upstream.entity.ts";
 import type { UpstreamKind } from "../../domain/enums/upstream-kind.enum.ts";
+import { UpstreamStatuses } from "../../domain/enums/upstream-status.enum.ts";
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 import {
@@ -111,6 +113,26 @@ export class PrismaUpstreamRepository implements UpstreamRepository {
       },
     });
     if (result.count !== 1) {
+      throw new Error("The upstream to update was not found.");
+    }
+  }
+
+  async markSyncResult(
+    workspaceId: WorkspaceId,
+    id: UpstreamId,
+    result: UpstreamSyncResult,
+  ): Promise<void> {
+    const isSynced = result.outcome === "synced";
+    const reached = isSynced ? UpstreamStatuses.ACTIVE : UpstreamStatuses.UNREACHABLE;
+    const syncedAt = isSynced ? result.syncedAt : null;
+    const failure = isSynced ? null : result.failure;
+    const updated = await this.#tx.$executeRaw`
+      UPDATE upstreams
+      SET status = CASE WHEN status = ${UpstreamStatuses.DISABLED} THEN status ELSE ${reached} END,
+          last_synced_at = COALESCE(${syncedAt}::timestamptz, last_synced_at),
+          last_error = ${failure}
+      WHERE id = ${id.value}::uuid AND workspace_id = ${workspaceId.value}::uuid`;
+    if (updated !== 1) {
       throw new Error("The upstream to update was not found.");
     }
   }

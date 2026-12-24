@@ -75,6 +75,23 @@ export class InMemoryToolRepository implements ToolRepository {
     return Promise.resolve();
   }
 
+  markSeen(workspaceId: WorkspaceId, ids: readonly ToolId[], seenAt: Date): Promise<void> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    for (const id of ids) {
+      const tool = this.#find(workspaceId, id);
+      if (tool === null) {
+        return Promise.reject(new Error("Unknown tool id"));
+      }
+      this.#store.tools.set(id.value, {
+        workspaceId: workspaceId.value,
+        tool: copyTool(tool, { lastSeenAt: seenAt }),
+      });
+    }
+    return Promise.resolve();
+  }
+
   findById(workspaceId: WorkspaceId, id: ToolId): Promise<Tool | null> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
