@@ -4,6 +4,7 @@ import { InMemoryAgentsStore } from "../../../../../test/fakes/agents/repositori
 import { InMemoryAgentsTransaction } from "../../../../../test/fakes/agents/services/in-memory-agents-transaction.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AgentKey } from "../../domain/entities/agent-key.entity.ts";
@@ -21,6 +22,7 @@ import { AgentKeyPrefix } from "../../domain/value-objects/agent-key-prefix.valu
 import type { RevokeAgentKeyInput } from "../ports/use-cases/revoke-agent-key.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { RevokeAgentKeyUseCase } from "./revoke-agent-key.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const T1 = new Date("2026-12-20T11:00:00Z");
@@ -140,6 +142,7 @@ describe("RevokeAgentKey: refusals change nothing", () => {
     key.revoke(USER_ID, KeyRevokeReasons.COMPROMISED, T0);
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(revokeKey.execute(input(KEY_1)));
 
     expect(error.code).toBe(ErrorCodes.CONFLICT);
@@ -147,6 +150,8 @@ describe("RevokeAgentKey: refusals change nothing", () => {
     expect(keyById(KEY_1)?.revokedBy?.value).toBe(USER_ID.value);
     expect(keyById(KEY_1)?.revokeReason).toBe(KeyRevokeReasons.COMPROMISED);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("rolls the revocation back when the outbox write fails", async () => {
@@ -155,10 +160,15 @@ describe("RevokeAgentKey: refusals change nothing", () => {
     const eventsBefore = store.configChanges.length;
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(revokeKey.execute(input(KEY_1))).rejects.toThrow("outbox down");
 
     expect(keyById(KEY_1)?.revokedAt).toBeNull();
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -260,8 +270,38 @@ describe("RevokeAgentKey: success", () => {
 
     await revokeKey.execute(input(KEY_1));
 
-    const text = JSON.stringify(store.configChanges);
+    const text = jsonText(store.configChanges);
     expect(text).not.toContain("vf_live_");
     expect(text).not.toContain("abcd");
+  });
+});
+
+describe("RevokeAgentKey: publication request", () => {
+  it("requests one key_revoked publication and puts its version in the event", async () => {
+    const { revokeKey, input, seed, seedKey, store } = setup();
+    seedKey(await seed(), KEY_1, 1);
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await revokeKey.execute(input(KEY_1));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.KEY_REVOKED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("rolls the revocation back and records no event when the publication request fails", async () => {
+    const { revokeKey, input, seed, seedKey, keyById, store, transaction } = setup();
+    seedKey(await seed(), KEY_1, 1);
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(revokeKey.execute(input(KEY_1))).rejects.toThrow("publication down");
+
+    expect(keyById(KEY_1)?.revokedAt).toBeNull();
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

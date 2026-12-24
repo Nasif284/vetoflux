@@ -5,6 +5,7 @@ import { InMemoryUpstreamsTransaction } from "../../../../../test/fakes/upstream
 import { RecordingCredentialSealer } from "../../../../../test/fakes/upstreams/services/recording-credential-sealer.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AuthTypes } from "../../domain/enums/auth-type.enum.ts";
@@ -16,6 +17,7 @@ import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
 import type { ArchiveUpstreamInput } from "../ports/use-cases/archive-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { ArchiveUpstreamUseCase } from "./archive-upstream.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const T1 = new Date("2026-12-20T11:00:00Z");
@@ -120,6 +122,7 @@ describe("ArchiveUpstream: refusals change nothing", () => {
     grant(id, "agent-1", false);
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(archiveUpstream.execute(input(id)));
 
     expect(error.code).toBe(ErrorCodes.IN_USE);
@@ -127,6 +130,8 @@ describe("ArchiveUpstream: refusals change nothing", () => {
     expect(store.upstreams.get(id)?.isArchived()).toBe(false);
     expect(store.upstreams.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("archives an upstream whose only grants belong to archived agents", async () => {
@@ -158,11 +163,16 @@ describe("ArchiveUpstream: refusals change nothing", () => {
     const eventsBefore = store.configChanges.length;
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(archiveUpstream.execute(input(id))).rejects.toThrow("outbox down");
 
     expect(store.upstreams.get(id)?.isArchived()).toBe(false);
     expect(store.upstreams.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -221,7 +231,7 @@ describe("ArchiveUpstream: success", () => {
     expect(change?.actorUserId?.value).toBe(USER_ID.value);
     expect(change?.actorIp).toBe(IP);
     expect(change?.changedFields).toStrictEqual([]);
-    const text = JSON.stringify(change);
+    const text = jsonText(change);
     expect(text).not.toContain("example.com");
     expect(text).not.toContain(SECRET);
   });
@@ -235,5 +245,36 @@ describe("ArchiveUpstream: success", () => {
     const text = JSON.stringify(result);
     expect(text).not.toContain(SECRET);
     expect(text).not.toContain("ciphertext");
+  });
+});
+
+describe("ArchiveUpstream: publication request", () => {
+  it("requests one upstream_changed publication and puts its version in the event", async () => {
+    const { archiveUpstream, input, seed, store } = setup();
+    const id = await seed();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await archiveUpstream.execute(input(id));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.UPSTREAM_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("rolls the archive back and records no event when the publication request fails", async () => {
+    const { archiveUpstream, input, seed, store, transaction } = setup();
+    const id = await seed();
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(archiveUpstream.execute(input(id))).rejects.toThrow("publication down");
+
+    expect(store.upstreams.get(id)?.isArchived()).toBe(false);
+    expect(store.upstreams.get(id)?.version).toBe(1);
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

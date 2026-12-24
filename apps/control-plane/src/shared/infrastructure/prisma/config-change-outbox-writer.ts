@@ -16,6 +16,8 @@ export interface ConfigChangeRecord {
   actorIp: string | null;
   changedFields: readonly string[];
   summary: string;
+  /** The version this change produced; 0 when it requested no publication. */
+  configVersion: bigint;
 }
 
 export async function writeConfigChange(
@@ -31,7 +33,7 @@ export async function writeConfigChange(
     actorIp: record.actorIp ?? "",
     changedFields: [...record.changedFields],
     summary: record.summary,
-    configVersion: 0n,
+    configVersion: record.configVersion,
     policyVersionNo: 0,
   });
 

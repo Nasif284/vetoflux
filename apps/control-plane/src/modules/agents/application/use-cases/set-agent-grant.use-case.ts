@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { AgentGrant } from "../../domain/entities/agent-grant.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
@@ -79,6 +80,9 @@ export class SetAgentGrantUseCase implements SetAgentGrant {
         return toGrantSummary(previous, upstream.name);
       }
       const stored = await repositories.grants.upsert(requested);
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.AGENT_CHANGED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.GRANT_SET,
@@ -90,6 +94,7 @@ export class SetAgentGrantUseCase implements SetAgentGrant {
         changedFields,
         summary: "Agent grant set.",
         occurredAt: now,
+        configVersion,
       });
       return toGrantSummary(stored, upstream.name);
     });

@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { KeyRevokeReasons } from "../../domain/enums/key-revoke-reason.enum.ts";
@@ -47,6 +48,9 @@ export class RevokeAgentKeyUseCase implements RevokeAgentKey {
       const now = this.#clock.now();
       found.revoke(userId, reason, now);
       await repositories.keys.markRevoked(found);
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.KEY_REVOKED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.KEY_REVOKED,
@@ -58,6 +62,7 @@ export class RevokeAgentKeyUseCase implements RevokeAgentKey {
         changedFields: [],
         summary: "Agent key revoked.",
         occurredAt: now,
+        configVersion,
       });
       return toAgentKeySummary(found, now);
     });

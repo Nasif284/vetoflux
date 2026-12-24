@@ -5,6 +5,7 @@ import { InMemoryUpstreamsTransaction } from "../../../../../test/fakes/upstream
 import { RecordingCredentialSealer } from "../../../../../test/fakes/upstreams/services/recording-credential-sealer.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
@@ -20,6 +21,7 @@ import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.
 import type { UpdateUpstreamInput } from "../ports/use-cases/update-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { UpdateUpstreamUseCase } from "./update-upstream.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const T1 = new Date("2026-12-20T11:00:00Z");
@@ -191,16 +193,19 @@ describe("UpdateUpstream: not found", () => {
 
 describe("UpdateUpstream: refusals change nothing", () => {
   it("answers VF_VERSION_CONFLICT for a stale version, with no change and no event", async () => {
-    const { updateUpstream, input, seedRemote, observe } = setup();
+    const { store, updateUpstream, input, seedRemote, observe } = setup();
     const id = await seedRemote();
     const before = observe(id);
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(
       updateUpstream.execute(input(id, { version: 7, baseUrl: SAME_ORIGIN_URL })),
     );
 
     expect(error.code).toBe(ErrorCodes.VERSION_CONFLICT);
     expect(observe(id)).toBe(before);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("answers VF_CONFLICT for an archived upstream", async () => {
@@ -313,29 +318,39 @@ describe("UpdateUpstream: failures while storing", () => {
   });
 
   it("rolls back the update when recording the event fails", async () => {
-    const { updateUpstream, input, seedRemote, transaction, observe } = setup();
+    const { store, updateUpstream, input, seedRemote, transaction, observe } = setup();
     const id = await seedRemote();
     const before = observe(id);
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(updateUpstream.execute(input(id, { baseUrl: SAME_ORIGIN_URL }))).rejects.toThrow(
       "outbox down",
     );
 
     expect(observe(id)).toBe(before);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 
   it("rolls back the retired and inserted credential when recording the event fails", async () => {
-    const { updateUpstream, input, seedRemote, transaction, observe } = setup();
+    const { store, updateUpstream, input, seedRemote, transaction, observe } = setup();
     const id = await seedRemote();
     const before = observe(id);
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(
       updateUpstream.execute(input(id, { credential: { secret: NEW_SECRET } })),
     ).rejects.toThrow("outbox down");
 
     expect(observe(id)).toBe(before);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -387,7 +402,7 @@ describe("UpdateUpstream: a patch without a credential", () => {
     expect(change?.changedFields).toStrictEqual(["baseUrl"]);
     expect(change?.actorUserId?.value).toBe(USER_ID.value);
     expect(change?.actorIp).toBe(IP);
-    const text = JSON.stringify(store.configChanges.slice(eventsBefore));
+    const text = jsonText(store.configChanges.slice(eventsBefore));
     expect(text).not.toContain("example.com");
     expect(text).not.toContain("example.org");
   });
@@ -409,11 +424,14 @@ describe("UpdateUpstream: a patch without a credential", () => {
     const id = await seedRemote();
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const result = await updateUpstream.execute(input(id, { baseUrl: BASE_URL }));
 
     expect(result.version).toBe(1);
     expect(store.upstreams.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 });
 
@@ -503,11 +521,60 @@ describe("UpdateUpstream: a patch with a credential", () => {
       input(id, { baseUrl: NEW_ORIGIN_URL, credential: { secret: NEW_SECRET } }),
     );
 
-    const events = JSON.stringify(store.configChanges);
+    const events = jsonText(store.configChanges);
     expect(JSON.stringify(result)).not.toContain(NEW_SECRET);
     expect(events).not.toContain(NEW_SECRET);
     expect(events).not.toContain(OLD_SECRET);
     expect(events).not.toContain(NEW_SECRET.slice(-4));
     expect(events).not.toContain("example.org");
+  });
+});
+
+describe("UpdateUpstream: publication request", () => {
+  it("requests one upstream_changed publication and puts its version in the event", async () => {
+    const { updateUpstream, input, seedRemote, store } = setup();
+    const id = await seedRemote();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await updateUpstream.execute(input(id, { baseUrl: SAME_ORIGIN_URL }));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.UPSTREAM_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("requests one publication for a patch with a credential, one version in both events", async () => {
+    const { updateUpstream, input, seedRemote, store } = setup();
+    const id = await seedRemote();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await updateUpstream.execute(input(id, { credential: { secret: NEW_SECRET } }));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.UPSTREAM_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n, 42n]);
+  });
+
+  it("rolls back the patch and the new credential when the publication request fails", async () => {
+    const { updateUpstream, input, seedRemote, transaction, store, observe } = setup();
+    const id = await seedRemote();
+    const before = observe(id);
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(
+      updateUpstream.execute(input(id, { credential: { secret: NEW_SECRET } })),
+    ).rejects.toThrow("publication down");
+
+    expect(observe(id)).toBe(before);
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { AgentKey } from "../../domain/entities/agent-key.entity.ts";
 import { AgentKeyModes } from "../../domain/enums/agent-key-mode.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
@@ -71,6 +72,9 @@ export class CreateAgentKeyUseCase implements CreateAgentKey {
         }
         agent.assertCanIssueKey(await repositories.keys.countActiveAt(agentId, now));
         await repositories.keys.insert(issued, hash);
+        const configVersion = await repositories.configPublications.request(
+          ConfigPublicationReasons.KEY_CREATED,
+        );
         await repositories.configChanges.record({
           workspaceId,
           eventType: ConfigChangeEventTypes.KEY_CREATED,
@@ -82,6 +86,7 @@ export class CreateAgentKeyUseCase implements CreateAgentKey {
           changedFields: [],
           summary: "Agent key created.",
           occurredAt: now,
+          configVersion,
         });
         return toAgentKeySummary(issued, now);
       },

@@ -47,6 +47,7 @@ function aRecord(overrides: Partial<ConfigChangeRecord> = {}): ConfigChangeRecor
     actorIp: "203.0.113.7",
     changedFields: ["name", "status"],
     summary: "Agent created.",
+    configVersion: 42n,
     ...overrides,
   };
 }
@@ -135,7 +136,7 @@ describe("writeConfigChange", () => {
       actorIp: "203.0.113.7",
       changedFields: ["name", "status"],
       summary: "Agent created.",
-      configVersion: 0n,
+      configVersion: 42n,
       policyVersionNo: 0,
     });
   });

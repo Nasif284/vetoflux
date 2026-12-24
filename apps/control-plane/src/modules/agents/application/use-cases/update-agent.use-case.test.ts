@@ -4,6 +4,7 @@ import { InMemoryAgentsStore } from "../../../../../test/fakes/agents/repositori
 import { InMemoryAgentsTransaction } from "../../../../../test/fakes/agents/services/in-memory-agents-transaction.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AgentEnvironments } from "../../domain/enums/agent-environment.enum.ts";
@@ -14,6 +15,7 @@ import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
 import type { UpdateAgentInput } from "../ports/use-cases/update-agent.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { UpdateAgentUseCase } from "./update-agent.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const T1 = new Date("2026-12-20T11:00:00Z");
@@ -120,6 +122,7 @@ describe("UpdateAgent: refusals change nothing", () => {
     const id = await seed();
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(
       updateAgent.execute(input(id, { version: 2, status: AgentStatuses.PAUSED })),
     );
@@ -129,6 +132,8 @@ describe("UpdateAgent: refusals change nothing", () => {
     expect(store.agents.get(id)?.status).toBe(AgentStatuses.ACTIVE);
     expect(store.agents.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("UpdateAgent refuses an archived agent", async () => {
@@ -183,6 +188,8 @@ describe("UpdateAgent: refusals change nothing", () => {
     const eventsBefore = store.configChanges.length;
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(updateAgent.execute(input(id, { status: AgentStatuses.PAUSED }))).rejects.toThrow(
       "outbox down",
     );
@@ -190,6 +197,9 @@ describe("UpdateAgent: refusals change nothing", () => {
     expect(store.agents.get(id)?.status).toBe(AgentStatuses.ACTIVE);
     expect(store.agents.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -303,7 +313,7 @@ describe("UpdateAgent: success", () => {
       "maxCallsPerMinute",
       "status",
     ]);
-    const text = JSON.stringify(change);
+    const text = jsonText(change);
     expect(text).not.toContain("A brand new description");
     expect(text).not.toContain(DESCRIPTION);
   });
@@ -313,6 +323,7 @@ describe("UpdateAgent: success", () => {
     const id = await seed();
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const result = await updateAgent.execute(
       input(id, {
         description: DESCRIPTION,
@@ -325,6 +336,8 @@ describe("UpdateAgent: success", () => {
     expect(result.version).toBe(1);
     expect(store.agents.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("writes no event for an empty patch", async () => {
@@ -332,9 +345,45 @@ describe("UpdateAgent: success", () => {
     const id = await seed();
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const result = await updateAgent.execute(input(id));
 
     expect(result.version).toBe(1);
+    expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
+  });
+});
+
+describe("UpdateAgent: publication request", () => {
+  it("requests one agent_changed publication and puts its version in the event", async () => {
+    const { updateAgent, input, seed, store } = setup();
+    const id = await seed();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await updateAgent.execute(input(id, { status: AgentStatuses.PAUSED }));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.AGENT_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("rolls the update back and records no event when the publication request fails", async () => {
+    const { updateAgent, input, seed, store, transaction } = setup();
+    const id = await seed();
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(updateAgent.execute(input(id, { status: AgentStatuses.PAUSED }))).rejects.toThrow(
+      "publication down",
+    );
+
+    expect(store.agents.get(id)?.status).toBe(AgentStatuses.ACTIVE);
+    expect(store.agents.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

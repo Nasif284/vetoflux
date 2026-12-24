@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
@@ -34,6 +35,9 @@ export class ArchiveUpstreamUseCase implements ArchiveUpstream {
       const now = this.#clock.now();
       upstream.archive(now, grantCount, userId);
       await repositories.upstreams.update(upstream);
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.UPSTREAM_CHANGED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.UPSTREAM_ARCHIVED,
@@ -45,6 +49,7 @@ export class ArchiveUpstreamUseCase implements ArchiveUpstream {
         changedFields: [],
         summary: "Upstream archived.",
         occurredAt: now,
+        configVersion,
       });
       const credential = await repositories.credentials.currentFor(upstreamId);
       return toUpstreamSummary(upstream, credential);

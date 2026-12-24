@@ -5,6 +5,7 @@ import { InMemoryUpstreamsTransaction } from "../../../../../test/fakes/upstream
 import { RecordingCredentialSealer } from "../../../../../test/fakes/upstreams/services/recording-credential-sealer.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
@@ -19,6 +20,7 @@ import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.
 import type { RotateUpstreamCredentialInput } from "../ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { RotateUpstreamCredentialUseCase } from "./rotate-upstream-credential.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const IP = "198.51.100.9";
@@ -193,6 +195,7 @@ describe("RotateUpstreamCredential: failures while storing", () => {
     parallelRotationWins(id);
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(rotate.execute(input(id)));
 
     expect(error.code).toBe(ErrorCodes.VERSION_CONFLICT);
@@ -202,6 +205,8 @@ describe("RotateUpstreamCredential: failures while storing", () => {
     expect(current[0]?.metadata.hint).toBe("wins");
     expect(store.upstreams.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("writes nothing when sealing fails", async () => {
@@ -217,14 +222,19 @@ describe("RotateUpstreamCredential: failures while storing", () => {
   });
 
   it("rolls the rotation back when recording the event fails", async () => {
-    const { rotate, input, seedRemote, transaction, observe } = setup();
+    const { store, rotate, input, seedRemote, transaction, observe } = setup();
     const id = await seedRemote();
     const before = observe(id);
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(rotate.execute(input(id))).rejects.toThrow("outbox down");
 
     expect(observe(id)).toBe(before);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -406,7 +416,7 @@ describe("RotateUpstreamCredential: success", () => {
 
     const result = await rotate.execute(input(id));
 
-    const events = JSON.stringify(store.configChanges);
+    const events = jsonText(store.configChanges);
     expect(JSON.stringify(result)).not.toContain(NEW_SECRET);
     expect(JSON.stringify(result)).not.toContain("ciphertext");
     expect(events).not.toContain(NEW_SECRET);
@@ -444,5 +454,36 @@ describe("RotateUpstreamCredential: auth type none", () => {
     expect(sealer.bindings.map((binding) => binding.version)).toStrictEqual([2]);
     expect(result.credentialVersion).toBe(2);
     expect(store.credentials.filter((stored) => stored.metadata.isCurrent)).toHaveLength(1);
+  });
+});
+
+describe("RotateUpstreamCredential: publication request", () => {
+  it("requests one upstream_changed publication and puts its version in the event", async () => {
+    const { rotate, input, seedRemote, store } = setup();
+    const id = await seedRemote();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await rotate.execute(input(id));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.UPSTREAM_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("rolls the rotation back and records no event when the publication request fails", async () => {
+    const { rotate, input, seedRemote, transaction, store, observe } = setup();
+    const id = await seedRemote();
+    const before = observe(id);
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(rotate.execute(input(id))).rejects.toThrow("publication down");
+
+    expect(observe(id)).toBe(before);
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

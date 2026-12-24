@@ -67,6 +67,9 @@ export const SharedErrors = {
       "@CurrentWorkspace used on a route without an authorized workspace",
     ),
 
+  configVersionMissing: () =>
+    new DomainError(ErrorCodes.INTERNAL, "The publication request returned no version"),
+
   transactionScopeAlreadyOpen: () =>
     new DomainError(ErrorCodes.INTERNAL, "A transaction scope is already open"),
 

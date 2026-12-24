@@ -7,6 +7,7 @@ import type {
   UpstreamsTransaction,
 } from "../../../application/ports/services/upstreams-transaction.port.ts";
 import { PrismaConfigChangeOutboxRepository } from "../../repositories/prisma-config-change-outbox.repository.ts";
+import { PrismaConfigPublicationRepository } from "../../repositories/prisma-config-publication.repository.ts";
 import { PrismaUpstreamCredentialRepository } from "../../repositories/prisma-upstream-credential.repository.ts";
 import { PrismaUpstreamGrantRepository } from "../../repositories/prisma-upstream-grant.repository.ts";
 import { PrismaUpstreamRepository } from "../../repositories/prisma-upstream.repository.ts";
@@ -35,6 +36,7 @@ export class PrismaUpstreamsTransaction implements UpstreamsTransaction {
         upstreams: new PrismaUpstreamRepository(tx),
         credentials: new PrismaUpstreamCredentialRepository(tx, { newId }),
         grants: new PrismaUpstreamGrantRepository(tx),
+        configPublications: new PrismaConfigPublicationRepository(tx),
         configChanges: new PrismaConfigChangeOutboxRepository(tx, { newId }),
       }),
     );

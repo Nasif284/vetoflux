@@ -1,4 +1,5 @@
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
+import { decodeConfigChanged } from "@vetoflux/events";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { CredentialVersion } from "../../../../src/modules/upstreams/domain/entities/credential-version.entity.ts";
 import { ConfigChangeEntityTypes } from "../../../../src/modules/upstreams/domain/enums/config-change-entity-type.enum.ts";
@@ -6,6 +7,7 @@ import { ConfigChangeEventTypes } from "../../../../src/modules/upstreams/domain
 import { UpstreamId } from "../../../../src/modules/upstreams/domain/value-objects/upstream-id.value-object.ts";
 import { PrismaUpstreamsTransaction } from "../../../../src/modules/upstreams/infrastructure/services/prisma/prisma-upstreams-transaction.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
+import { ConfigPublicationReasons } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -85,7 +87,7 @@ describe("PrismaUpstreamsTransaction", () => {
     };
   }
 
-  function aChange() {
+  function aChange(configVersion = 0n) {
     return {
       workspaceId: WorkspaceId.create(WORKSPACE_A),
       eventType: ConfigChangeEventTypes.UPSTREAM_CREATED,
@@ -97,10 +99,25 @@ describe("PrismaUpstreamsTransaction", () => {
       changedFields: [],
       summary: "Upstream created.",
       occurredAt: new Date("2026-12-21T09:00:00Z"),
+      configVersion,
     };
   }
 
-  it("hands out all four repositories on the same transaction", async () => {
+  async function publicationState() {
+    const rows = await admin.$queryRaw<{ configVersion: bigint; reason: string }[]>`
+      SELECT config_version AS "configVersion", reason FROM config_publications`;
+    const workspaces = await admin.$queryRaw<{ configVersion: bigint }[]>`
+      SELECT config_version AS "configVersion" FROM workspaces WHERE id = ${WORKSPACE_A}::uuid`;
+    return { rows, workspaceVersion: workspaces[0]?.configVersion };
+  }
+
+  async function eventVersions(): Promise<bigint[]> {
+    const events = await admin.$queryRaw<{ payload: Uint8Array }[]>`
+      SELECT payload FROM outbox_events`;
+    return events.map((event) => decodeConfigChanged(new Uint8Array(event.payload)).configVersion);
+  }
+
+  it("hands out all five repositories on the same transaction", async () => {
     await transaction.asWorkspace(scopeA, async (repositories) => {
       await repositories.upstreams.insert(buildUpstream({ id: UPSTREAM_1, authType: "bearer" }));
       await repositories.credentials.insert(aCredential());
@@ -155,6 +172,43 @@ describe("PrismaUpstreamsTransaction", () => {
     expect(await count("upstreams")).toBe(0n);
     expect(await count("upstream_credentials")).toBe(0n);
     expect(await count("outbox_events")).toBe(0n);
+  });
+
+  it("commits the upstreams, the publication request and its event together", async () => {
+    await transaction.asWorkspace(scopeA, async (repositories) => {
+      await repositories.upstreams.insert(buildUpstream({ id: UPSTREAM_1, authType: "bearer" }));
+      const version = await repositories.configPublications.request(
+        ConfigPublicationReasons.UPSTREAM_CHANGED,
+      );
+      await repositories.configChanges.record(aChange(version));
+    });
+
+    expect(await count("upstreams")).toBe(1n);
+    expect(await publicationState()).toStrictEqual({
+      rows: [{ configVersion: 1n, reason: ConfigPublicationReasons.UPSTREAM_CHANGED }],
+      workspaceVersion: 1n,
+    });
+    expect(await eventVersions()).toStrictEqual([1n]);
+  });
+
+  it("rolls back the upstreams, the version bump, the pending row and the event", async () => {
+    const failure = new Error("boom after the request");
+
+    const error = await rejectionOf(
+      transaction.asWorkspace(scopeA, async (repositories) => {
+        await repositories.upstreams.insert(buildUpstream({ id: UPSTREAM_1, authType: "bearer" }));
+        const version = await repositories.configPublications.request(
+          ConfigPublicationReasons.UPSTREAM_CHANGED,
+        );
+        await repositories.configChanges.record(aChange(version));
+        throw failure;
+      }),
+    );
+
+    expect(error).toBe(failure);
+    expect(await count("upstreams")).toBe(0n);
+    expect(await publicationState()).toStrictEqual({ rows: [], workspaceVersion: 0n });
+    expect(await eventVersions()).toStrictEqual([]);
   });
 
   it("returns what the work returns", async () => {

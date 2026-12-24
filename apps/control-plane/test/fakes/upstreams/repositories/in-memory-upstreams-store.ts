@@ -1,6 +1,7 @@
 import { Upstream } from "../../../../src/modules/upstreams/domain/entities/upstream.entity.ts";
 import type { ConfigChange } from "../../../../src/modules/upstreams/application/ports/repositories/config-change-outbox.repository.port.ts";
 import type { NewCredentialVersion } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-credential.repository.port.ts";
+import type { ConfigPublicationReason } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 
 export interface StoredGrant {
   workspaceId: string;
@@ -10,10 +11,17 @@ export interface StoredGrant {
   agentArchived: boolean;
 }
 
+export interface StoredPublication {
+  reason: ConfigPublicationReason;
+  configVersion: bigint;
+}
+
 export interface UpstreamsStoreSnapshot {
   upstreams: Map<string, Upstream>;
   credentials: NewCredentialVersion[];
   grants: StoredGrant[];
+  configVersion: bigint;
+  publications: StoredPublication[];
   configChanges: ConfigChange[];
 }
 
@@ -43,6 +51,8 @@ export class InMemoryUpstreamsStore {
   upstreams = new Map<string, Upstream>();
   credentials: NewCredentialVersion[] = [];
   grants: StoredGrant[] = [];
+  configVersion = 0n;
+  publications: StoredPublication[] = [];
   configChanges: ConfigChange[] = [];
 
   snapshot(): UpstreamsStoreSnapshot {
@@ -50,6 +60,8 @@ export class InMemoryUpstreamsStore {
       upstreams: new Map(this.upstreams),
       credentials: [...this.credentials],
       grants: [...this.grants],
+      configVersion: this.configVersion,
+      publications: [...this.publications],
       configChanges: [...this.configChanges],
     };
   }
@@ -58,6 +70,8 @@ export class InMemoryUpstreamsStore {
     this.upstreams = new Map(snapshot.upstreams);
     this.credentials = [...snapshot.credentials];
     this.grants = [...snapshot.grants];
+    this.configVersion = snapshot.configVersion;
+    this.publications = [...snapshot.publications];
     this.configChanges = [...snapshot.configChanges];
   }
 
@@ -66,6 +80,7 @@ export class InMemoryUpstreamsStore {
       this.upstreams.size === 0 &&
       this.credentials.length === 0 &&
       this.grants.length === 0 &&
+      this.publications.length === 0 &&
       this.configChanges.length === 0
     );
   }

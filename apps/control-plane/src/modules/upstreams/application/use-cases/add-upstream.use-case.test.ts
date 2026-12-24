@@ -9,6 +9,7 @@ import {
 import { recordCalls } from "../../../../../test/fakes/shared/services/call-recorder.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AuthTypes } from "../../domain/enums/auth-type.enum.ts";
@@ -24,6 +25,7 @@ import type { CredentialSealer } from "../ports/services/credential-sealer.port.
 import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
 import type { AddUpstreamInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const IP = "198.51.100.9";
@@ -260,21 +262,29 @@ describe("AddUpstream: failures while storing", () => {
     await addUpstream.execute(input());
     const before = store.snapshot();
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(addUpstream.execute(input()));
 
     expect(error.code).toBe(ErrorCodes.CONFLICT);
     expect(store.upstreams.size).toBe(before.upstreams.size);
     expect(store.credentials).toStrictEqual(before.credentials);
     expect(store.configChanges).toStrictEqual(before.configChanges);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("rolls back the upstream and the credential when recording the event fails", async () => {
     const { addUpstream, input, transaction, store } = setup();
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(addUpstream.execute(input())).rejects.toThrow("outbox down");
 
     expect(store.isEmpty()).toBe(true);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 
   it("rolls back the upstream when inserting the credential fails", async () => {
@@ -333,7 +343,7 @@ describe("AddUpstream: sealing the credential", () => {
     expect(stored?.sealed.nonce).toStrictEqual(new Uint8Array(12).fill(1));
     expect(stored?.sealed.wrappedDek).toStrictEqual(new Uint8Array(60).fill(1));
     expect(stored?.sealed.kekId).toBe(RECORDING_KEK_ID);
-    const everything = JSON.stringify([
+    const everything = jsonText([
       [...store.upstreams.values()],
       store.credentials,
       store.configChanges,
@@ -351,7 +361,7 @@ describe("AddUpstream: sealing the credential", () => {
       }),
     );
 
-    const everything = JSON.stringify([
+    const everything = jsonText([
       [...store.upstreams.values()],
       store.credentials,
       store.configChanges,
@@ -540,5 +550,33 @@ describe("AddUpstream: success", () => {
     expect(stored?.createdAt).toStrictEqual(T0);
     expect(stored?.createdBy?.value).toBe(USER_ID.value);
     expect(stored?.version).toBe(1);
+  });
+});
+
+describe("AddUpstream: publication request", () => {
+  it("requests one upstream_changed publication and puts its version in the event", async () => {
+    const { addUpstream, input, store } = setup();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await addUpstream.execute(input());
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.UPSTREAM_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("stores nothing and records no event when the publication request fails", async () => {
+    const { addUpstream, input, store, transaction } = setup();
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(addUpstream.execute(input())).rejects.toThrow("publication down");
+
+    expect(store.isEmpty()).toBe(true);
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

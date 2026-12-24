@@ -6,6 +6,7 @@ import { FixedAgentKeySecretGenerator } from "../../../../../test/fakes/agents/s
 import { InMemoryAgentsTransaction } from "../../../../../test/fakes/agents/services/in-memory-agents-transaction.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AgentKey } from "../../domain/entities/agent-key.entity.ts";
@@ -23,6 +24,7 @@ import { AgentKeyPrefix } from "../../domain/value-objects/agent-key-prefix.valu
 import type { CreateAgentKeyInput } from "../ports/use-cases/create-agent-key.use-case.port.ts";
 import { CreateAgentKeyUseCase } from "./create-agent-key.use-case.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -148,12 +150,15 @@ describe("CreateAgentKey: refusals write nothing", () => {
     seedKey(id, KEY_2, 2);
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(createKey.execute(input(id)));
 
     expect(error.code).toBe(ErrorCodes.KEY_LIMIT);
     expect(error.message).toBe(AgentsErrors.keyLimitReached().message);
     expect(store.keys).toHaveLength(2);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("counts an expired key and a revoked key as inactive", async () => {
@@ -233,10 +238,15 @@ describe("CreateAgentKey: refusals write nothing", () => {
     const eventsBefore = store.configChanges.length;
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(createKey.execute(input(id))).rejects.toThrow("outbox down");
 
     expect(store.keys).toHaveLength(0);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -300,7 +310,7 @@ describe("CreateAgentKey: success", () => {
       })),
     );
     expect(storedFields).not.toContain(random.slice(4));
-    expect(JSON.stringify(store.configChanges)).not.toContain(random.slice(4));
+    expect(jsonText(store.configChanges)).not.toContain(random.slice(4));
   });
 
   it("hashes exactly the full key, once", async () => {
@@ -374,8 +384,38 @@ describe("CreateAgentKey: success", () => {
     expect(event?.actorIp).toBe(IP);
     expect(event?.changedFields).toStrictEqual([]);
     expect(event?.occurredAt).toStrictEqual(T0);
-    const text = JSON.stringify(store.configChanges.slice(eventsBefore));
+    const text = jsonText(store.configChanges.slice(eventsBefore));
     expect(text).not.toContain(result.keyPrefix);
     expect(text).not.toContain("vf_live_");
+  });
+});
+
+describe("CreateAgentKey: publication request", () => {
+  it("requests one key_created publication and puts its version in the event", async () => {
+    const { createKey, input, seed, store } = setup();
+    const id = await seed();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await createKey.execute(input(id));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.KEY_CREATED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("stores no key and records no event when the publication request fails", async () => {
+    const { createKey, input, seed, store, transaction } = setup();
+    const id = await seed();
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(createKey.execute(input(id))).rejects.toThrow("publication down");
+
+    expect(store.keys).toHaveLength(0);
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

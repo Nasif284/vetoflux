@@ -4,6 +4,7 @@ import { AgentKey } from "../../../../src/modules/agents/domain/entities/agent-k
 import { Agent } from "../../../../src/modules/agents/domain/entities/agent.entity.ts";
 import type { GrantableUpstreamKind } from "../../../../src/modules/agents/domain/enums/grantable-upstream-kind.enum.ts";
 import type { AgentKeyHash } from "../../../../src/modules/agents/domain/value-objects/agent-key-hash.value-object.ts";
+import type { ConfigPublicationReason } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 
 export interface StoredAgentKey {
   key: AgentKey;
@@ -23,10 +24,17 @@ export interface StoredGrantableUpstream {
   archived: boolean;
 }
 
+export interface StoredPublication {
+  reason: ConfigPublicationReason;
+  configVersion: bigint;
+}
+
 export interface AgentsStoreSnapshot {
   agents: Map<string, Agent>;
   keys: StoredAgentKey[];
   grants: StoredAgentGrant[];
+  configVersion: bigint;
+  publications: StoredPublication[];
   configChanges: ConfigChange[];
 }
 
@@ -69,6 +77,8 @@ export class InMemoryAgentsStore {
   agents = new Map<string, Agent>();
   keys: StoredAgentKey[] = [];
   grants: StoredAgentGrant[] = [];
+  configVersion = 0n;
+  publications: StoredPublication[] = [];
   configChanges: ConfigChange[] = [];
   upstreams: StoredGrantableUpstream[] = [];
 
@@ -77,6 +87,8 @@ export class InMemoryAgentsStore {
       agents: new Map(this.agents),
       keys: [...this.keys],
       grants: [...this.grants],
+      configVersion: this.configVersion,
+      publications: [...this.publications],
       configChanges: [...this.configChanges],
     };
   }
@@ -85,6 +97,8 @@ export class InMemoryAgentsStore {
     this.agents = new Map(snapshot.agents);
     this.keys = [...snapshot.keys];
     this.grants = [...snapshot.grants];
+    this.configVersion = snapshot.configVersion;
+    this.publications = [...snapshot.publications];
     this.configChanges = [...snapshot.configChanges];
   }
 
@@ -93,6 +107,7 @@ export class InMemoryAgentsStore {
       this.agents.size === 0 &&
       this.keys.length === 0 &&
       this.grants.length === 0 &&
+      this.publications.length === 0 &&
       this.configChanges.length === 0
     );
   }
