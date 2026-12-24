@@ -58,7 +58,7 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
     encoder: BundleEncoder;
     rules: BundleContentRules;
     clock: Clock;
-    /** No store write starts later than this; the transaction must stay open well beyond it. */
+    /** No store write starts later than this, and no clean-up later than twice this. */
     writeBudgetMs: number;
   }) {
     this.#transaction = deps.transaction;
@@ -228,7 +228,10 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
       }
       return move.previous;
     } catch (error) {
-      await this.#discardBundle(workspaceId, target.version);
+      // Security: past this time the lock may be gone, and the bundle another publisher's.
+      if (this.#clock.now().getTime() <= deadline + this.#writeBudgetMs) {
+        await this.#discardBundle(workspaceId, target.version);
+      }
       throw error;
     }
   }

@@ -10,9 +10,6 @@ export async function clientFor(testUrl: string): Promise<Redis> {
     password,
     commandTimeoutMs: 5_000,
   });
-  await new Promise<void>((resolve, reject) => {
-    client.once("ready", resolve);
-    client.once("error", reject);
-  });
+  await client.connect();
   return client;
 }

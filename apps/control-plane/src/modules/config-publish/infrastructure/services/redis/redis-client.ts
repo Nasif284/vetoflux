@@ -11,6 +11,7 @@ export interface RedisClientOptions {
   commandTimeoutMs: number;
 }
 
+/** Not connected yet: the caller adds an `error` listener, then calls `connect()`. */
 export function createRedisClient(options: RedisClientOptions): Redis {
   const url = new URL(options.url);
   return new Redis({
@@ -20,6 +21,7 @@ export function createRedisClient(options: RedisClientOptions): Redis {
     username: options.username,
     password: options.password,
     ...(url.protocol === "rediss:" ? { tls: {} } : {}),
+    lazyConnect: true,
     connectTimeout: options.commandTimeoutMs,
     commandTimeout: options.commandTimeoutMs,
     // A connection this silent is dead; without this it would be used until TCP gives up.

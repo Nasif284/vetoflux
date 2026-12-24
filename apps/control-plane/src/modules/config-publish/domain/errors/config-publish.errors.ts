@@ -33,5 +33,5 @@ export const ConfigPublishErrors = {
     new DomainError(ErrorCodes.CONFLICT, "Another publisher already moved the pointer."),
 
   publishTooSlow: () =>
-    new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "Publishing took too long and was stopped."),
+    new DomainError(ErrorCodes.INTERNAL, "Publishing took too long and was stopped."),
 };

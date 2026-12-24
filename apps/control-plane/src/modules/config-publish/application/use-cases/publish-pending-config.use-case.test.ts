@@ -401,6 +401,20 @@ describe("PublishPendingConfigUseCase", () => {
       },
     );
 
+    it("leaves the bundle alone when the workspace lock may be gone, because it may be another publisher's", async () => {
+      store.beforeCall = (operation) => {
+        if (operation === "movePointer") {
+          clock.advanceSeconds((2 * WRITE_BUDGET_MS) / 1000 + 1);
+        }
+      };
+      store.fail("movePointer");
+
+      await publish();
+
+      expect(store.writes).not.toContain("deleteBundle");
+      expect(store.bundleVersions(WORKSPACE)).toEqual(["5"]);
+    });
+
     it("fails when another publisher moved the pointer in between, and keeps its bundle", async () => {
       store.beforeCall = (operation) => {
         if (operation === "movePointer") {
@@ -433,7 +447,11 @@ describe("PublishPendingConfigUseCase", () => {
 
         const result = await publish();
 
-        expect(result).toMatchObject({ outcome: "failed" });
+        // Not "Redis is unavailable": one slow workspace must not hold up the others.
+        expect(result).toMatchObject({
+          outcome: "failed",
+          reason: PublicationErrors.BUILD_FAILED,
+        });
         expect(store.writes).not.toContain(operation);
         expect(store.pointers.size).toBe(0);
       },

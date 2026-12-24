@@ -298,6 +298,7 @@ describe("RedisConfigStore when Redis is not there", () => {
       commandTimeoutMs: 200,
     });
     client.on("error", () => undefined);
+    client.connect().catch(() => undefined);
     return client;
   }
 
