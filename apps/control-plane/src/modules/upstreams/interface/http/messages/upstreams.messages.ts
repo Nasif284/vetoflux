@@ -5,4 +5,6 @@ export const UpstreamsMessages = Object.freeze({
   UPSTREAM_UPDATED: "Upstream updated.",
   UPSTREAM_ARCHIVED: "Upstream archived.",
   CREDENTIAL_ROTATED: "Credential rotated.",
+  CONNECTION_TESTED: "Upstream reachable.",
+  TOOLS_SYNCED: "Tools synced.",
 } as const);

@@ -594,6 +594,61 @@
         ],
         "type": "object"
       },
+      "ConnectionTestResponse": {
+        "properties": {
+          "durationMs": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reachable": {
+            "description": "A failed test answers 422 instead.",
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "toolCount": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "transport": {
+            "enum": [
+              "streamable_http",
+              "sse",
+              "stdio"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reachable",
+          "toolCount",
+          "durationMs",
+          "transport"
+        ],
+        "type": "object"
+      },
+      "ConnectionTestResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ConnectionTestResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "CreateAgentKeyRequest": {
         "properties": {
           "expiresAt": {
@@ -1895,6 +1950,135 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "SyncResultResponse": {
+        "properties": {
+          "added": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changed": {
+            "description": "Includes tools that returned to their approved definition.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "durationMs": {
+            "description": "Time the upstream took to answer.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "held": {
+            "description": "Every listed tool that waits for a review now, not only those this sync held.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "removed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "restored": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "syncedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "toolCount": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unchanged": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "changed",
+          "removed",
+          "restored",
+          "unchanged",
+          "held",
+          "toolCount",
+          "durationMs",
+          "syncedAt"
+        ],
+        "type": "object"
+      },
+      "SyncResultResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SyncResultResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "TestUpstreamConnectionRequest": {
+        "properties": {
+          "authHeaderName": {
+            "description": "Required for custom_header.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "authType": {
+            "enum": [
+              "none",
+              "bearer",
+              "custom_header",
+              "basic"
+            ],
+            "type": "string"
+          },
+          "baseUrl": {
+            "description": "Public https URL without credentials, query or fragment.",
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "credential": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CredentialRequest"
+              }
+            ],
+            "description": "Required unless authType is none. Dropped after the test."
+          },
+          "kind": {
+            "enum": [
+              "mcp_remote"
+            ],
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "streamable_http",
+              "sse",
+              "stdio"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "baseUrl",
+          "transport",
+          "authType"
         ],
         "type": "object"
       },
@@ -6053,6 +6237,143 @@
         ]
       }
     },
+    "/api/v1/workspaces/{ws}/upstreams/test": {
+      "post": {
+        "operationId": "UpstreamConnectionsController_test",
+        "parameters": [
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestUpstreamConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionTestResponseEnvelope"
+                }
+              }
+            },
+            "description": "Lists the tools once and saves nothing. Shares its rate limit with sync-tools."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_PAYLOAD_TOO_LARGE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UPSTREAM_UNREACHABLE, VF_CREDENTIAL_REJECTED, VF_UPSTREAM_INVALID_RESPONSE"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_DEPENDENCY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      }
+    },
     "/api/v1/workspaces/{ws}/upstreams/{upstreamId}": {
       "delete": {
         "operationId": "UpstreamsController_archive",
@@ -6471,6 +6792,132 @@
               }
             },
             "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/upstreams/{upstreamId}/sync-tools": {
+      "post": {
+        "operationId": "UpstreamConnectionsController_syncTools",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upstreamId",
+            "required": true,
+            "schema": {
+              "pattern": "^up_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResultResponseEnvelope"
+                }
+              }
+            },
+            "description": "Holds every new or changed tool until a person approves its definition."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_CONFLICT, VF_VERSION_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UPSTREAM_UNREACHABLE, VF_CREDENTIAL_REJECTED, VF_UPSTREAM_INVALID_RESPONSE"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_DEPENDENCY_UNAVAILABLE"
           }
         },
         "security": [
