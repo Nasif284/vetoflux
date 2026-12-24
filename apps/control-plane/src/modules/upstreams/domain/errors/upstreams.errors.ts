@@ -99,6 +99,9 @@ export const UpstreamsErrors = {
   fingerprintOfAnotherTool: () =>
     new DomainError(ErrorCodes.INTERNAL, "The fingerprint belongs to another tool."),
 
+  fingerprintLimitOutOfRange: () =>
+    invalid("Limit must be a whole number from 1 to 20.", "limit", ErrorRules.RANGE),
+
   toolVersionConflict: () =>
     new DomainError(ErrorCodes.VERSION_CONFLICT, "The tool was changed by someone else."),
 
