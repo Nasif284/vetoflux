@@ -1,5 +1,6 @@
 import type { Prisma } from "../../../../../generated/prisma/client.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
+import { groupBy } from "../../../domain/services/group-by.ts";
 import type {
   ConfigSnapshot,
   SnapshotGrant,
@@ -38,15 +39,6 @@ export const AGENT_COLUMNS = {
   maxCallsPerDay: true,
 } as const satisfies Prisma.AgentSelect;
 
-export const KEY_COLUMNS = {
-  agentId: true,
-  keyHash: true,
-  mode: true,
-  expiresAt: true,
-  revokedAt: true,
-  agent: { select: { archivedAt: true } },
-} as const satisfies Prisma.AgentKeySelect;
-
 export const UPSTREAM_COLUMNS = {
   id: true,
   name: true,
@@ -57,31 +49,23 @@ export const UPSTREAM_COLUMNS = {
   authType: true,
   authHeaderName: true,
   status: true,
-  tools: {
-    where: { archivedAt: null },
-    select: {
-      id: true,
-      name: true,
-      status: true,
-      readsPrivate: true,
-      readsUntrusted: true,
-      sendsExternal: true,
-      writesData: true,
-      canReceivePii: true,
-      approvedFingerprint: { select: { descriptionHash: true, schemaHash: true } },
-    },
-    orderBy: { id: "asc" },
-  },
 } as const satisfies Prisma.UpstreamSelect;
 
 type WorkspaceRow = Prisma.WorkspaceGetPayload<{ select: typeof WORKSPACE_COLUMNS }>;
 type AgentRow = Prisma.AgentGetPayload<{ select: typeof AGENT_COLUMNS }>;
-type KeyRow = Prisma.AgentKeyGetPayload<{ select: typeof KEY_COLUMNS }>;
 type UpstreamRow = Prisma.UpstreamGetPayload<{ select: typeof UPSTREAM_COLUMNS }>;
-type ToolRow = UpstreamRow["tools"][number];
 
 export interface GrantRow extends SnapshotGrant {
   agentId: string;
+}
+
+export type KeyRow = SnapshotKey;
+
+export interface ToolRow extends Omit<SnapshotTool, "approved"> {
+  upstreamId: string;
+  /** Null when no definition was ever approved, like the schema hash. */
+  descriptionHash: Uint8Array | null;
+  schemaHash: Uint8Array | null;
 }
 
 export interface CredentialRow {
@@ -99,20 +83,25 @@ export interface BundleSourceRows {
   grants: GrantRow[];
   keys: KeyRow[];
   upstreams: UpstreamRow[];
+  tools: ToolRow[];
   credentials: CredentialRow[];
 }
 
 export const BundleSourceMapper = {
   toSnapshot(rows: BundleSourceRows): ConfigSnapshot {
     const credentials = new Map(rows.credentials.map((row) => [row.upstreamId, row]));
+    const grants = groupBy(rows.grants, (grant) => grant.agentId);
+    const tools = groupBy(rows.tools, (tool) => tool.upstreamId);
     return {
       workspace: toWorkspace(rows.workspace),
       agents: rows.agents.map((agent) => ({
         ...agent,
-        grants: rows.grants.filter((grant) => grant.agentId === agent.id).map(toGrant),
+        grants: (grants.get(agent.id) ?? []).map(toGrant),
       })),
       keys: rows.keys.map(toKey),
-      upstreams: rows.upstreams.map((row) => toUpstream(row, credentials.get(row.id))),
+      upstreams: rows.upstreams.map((row) =>
+        toUpstream(row, tools.get(row.id) ?? [], credentials.get(row.id)),
+      ),
     };
   },
 };
@@ -132,12 +121,13 @@ function toGrant(row: GrantRow): SnapshotGrant {
   return { upstreamId, toolScope, allowedToolNames, allowedModels, maxOutputTokens };
 }
 
-function toKey({ agent, keyHash, ...key }: KeyRow): SnapshotKey {
-  return { ...key, keyHash: Uint8Array.from(keyHash), agentArchived: agent.archivedAt !== null };
+function toKey(row: KeyRow): SnapshotKey {
+  return { ...row, keyHash: Uint8Array.from(row.keyHash) };
 }
 
 function toUpstream(
-  { tools, ...upstream }: UpstreamRow,
+  upstream: UpstreamRow,
+  tools: readonly ToolRow[],
   current: CredentialRow | undefined,
 ): SnapshotUpstream {
   return {
@@ -159,15 +149,23 @@ function toUpstream(
   };
 }
 
-function toTool({ approvedFingerprint, ...tool }: ToolRow): SnapshotTool {
+function toTool(row: ToolRow): SnapshotTool {
+  const { descriptionHash, schemaHash } = row;
   return {
-    ...tool,
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    readsPrivate: row.readsPrivate,
+    readsUntrusted: row.readsUntrusted,
+    sendsExternal: row.sendsExternal,
+    writesData: row.writesData,
+    canReceivePii: row.canReceivePii,
     approved:
-      approvedFingerprint === null
+      descriptionHash === null || schemaHash === null
         ? null
         : {
-            descriptionHash: Uint8Array.from(approvedFingerprint.descriptionHash),
-            schemaHash: Uint8Array.from(approvedFingerprint.schemaHash),
+            descriptionHash: Uint8Array.from(descriptionHash),
+            schemaHash: Uint8Array.from(schemaHash),
           },
   };
 }

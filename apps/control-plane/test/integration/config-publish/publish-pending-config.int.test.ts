@@ -7,6 +7,7 @@ import {
   type Upstream,
   type WorkspaceConfig,
 } from "@vetoflux/proto";
+import { ErrorCodes } from "@vetoflux/errors";
 import { startRedis, type StartedRedis } from "@vetoflux/testkit/redis";
 import type { Redis } from "ioredis";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
@@ -230,15 +231,59 @@ describe("the config publisher process", () => {
     expect(publishes).toHaveLength(2);
   });
 
-  it("writes nothing and fails the row when Redis is ahead of Postgres", async () => {
-    await store.hset(currentKey(WORKSPACE_A), { config_version: "9", bundle_hash: "aa" });
+  it("removes a revoked key and publishes above Redis's version when Redis is ahead", async () => {
+    await seedAdminAgent(admin, AGENT, WORKSPACE_A, "support-bot");
+    await seedAdminKey(admin, {
+      id: rowId(211),
+      workspaceId: WORKSPACE_A,
+      agentId: AGENT,
+      hashByte: 1,
+      revokedAt: "2026-12-23T00:00:00Z",
+    });
+    await store.hset(indexKey(1), { workspace_id: WORKSPACE_A, agent_id: AGENT });
+    await store.hset(currentKey(WORKSPACE_A), {
+      config_version: "9",
+      bundle_hash: "aa".repeat(32),
+    });
     await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 1 });
 
     await startPublisher();
+    await published(WORKSPACE_A, "10");
 
-    await expect.poll(() => statusesOf(admin, WORKSPACE_A), WAIT).toEqual(["1:failed"]);
-    expect(await store.keys("*")).toEqual([currentKey(WORKSPACE_A)]);
+    await expect
+      .poll(() => statusesOf(admin, WORKSPACE_A), WAIT)
+      .toEqual(["1:failed", "10:written"]);
+    expect(await store.exists(indexKey(1))).toBe(0);
     expect((await publicationsOf(admin, WORKSPACE_A))[0]?.error).toBe("redis_ahead");
+  });
+
+  it("removes a revoked key although the workspace's pointer cannot be read", async () => {
+    await seedAdminAgent(admin, AGENT, WORKSPACE_A, "support-bot");
+    await seedAdminKey(admin, {
+      id: rowId(211),
+      workspaceId: WORKSPACE_A,
+      agentId: AGENT,
+      hashByte: 1,
+      revokedAt: "2026-12-23T00:00:00Z",
+    });
+    await store.hset(indexKey(1), { workspace_id: WORKSPACE_A, agent_id: AGENT });
+    await store.hset(currentKey(WORKSPACE_A), { config_version: "not a version" });
+    await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 1 });
+    await seedPublication(admin, { workspaceId: WORKSPACE_B, version: 1 });
+
+    await startPublisher();
+
+    await expect.poll(() => store.exists(indexKey(1)), WAIT).toBe(0);
+    await published(WORKSPACE_B, "1");
+  });
+
+  it("refuses to start when its Redis login lacks a right", async () => {
+    await store.call("ACL", "SETUSER", "s4_control", "-persist");
+    try {
+      await expect(startPublisher()).rejects.toMatchObject({ code: ErrorCodes.INTERNAL });
+    } finally {
+      await store.call("ACL", "SETUSER", "s4_control", "+persist");
+    }
   });
 
   it("asks for a new publication at startup when Redis lost a written one", async () => {

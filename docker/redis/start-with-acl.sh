@@ -14,7 +14,7 @@ ACL_FILE=/tmp/users.acl
 umask 077
 cat > "$ACL_FILE" <<ACL
 user default on #$(hash_of "$REDIS_PASSWORD") ~* &* +@all
-user s4_control on #$(hash_of "$REDIS_S4_CONTROL_PASSWORD") resetchannels -@all ~cfg:* &cfg:v1:changed +set +hset +hget +del +expire +evalsha +script|load +publish +ping
+user s4_control on #$(hash_of "$REDIS_S4_CONTROL_PASSWORD") resetchannels -@all ~cfg:* &cfg:v1:changed +set +hset +hget +hmget +exists +del +expire +persist +evalsha +script|load +publish +ping
 ACL
 
 exec redis-server --aclfile "$ACL_FILE" --appendonly yes

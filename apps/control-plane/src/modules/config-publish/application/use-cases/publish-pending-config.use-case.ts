@@ -25,7 +25,11 @@ import type {
   ConfigPublishRepositories,
   ConfigPublishTransaction,
 } from "../ports/services/config-publish-transaction.port.ts";
-import type { ConfigStore, PointerTarget } from "../ports/services/config-store.port.ts";
+import type {
+  ConfigStore,
+  PointerTarget,
+  StoredPointer,
+} from "../ports/services/config-store.port.ts";
 import type {
   CredentialResealer,
   ResealBinding,
@@ -35,6 +39,15 @@ import type {
   PublishPendingConfigInput,
   PublishPendingConfigResult,
 } from "../ports/use-cases/publish-pending-config.use-case.port.ts";
+
+// Security: larger bundles could fill the Redis that every gateway reads.
+const MAX_BUNDLE_BYTES = 8 * 1024 * 1024;
+
+interface ResealedCredential {
+  credential: SealedCredential | null;
+  /** True when sealing failed for a reason that may pass, such as a key service that is down. */
+  mayPassLater: boolean;
+}
 
 interface NewBundle {
   target: PointerTarget;
@@ -84,9 +97,19 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
       if (claim.current === null) {
         throw error;
       }
-      const { workspaceId } = claim.current;
-      return { outcome: "failed", workspaceId, reason: reasonOf(error), error };
+      return {
+        outcome: "failed",
+        workspaceId: claim.current.workspaceId,
+        reason: reasonOf(error),
+        error,
+        waitedMs: this.#waitedMs(claim.current),
+        storeReachable: !isUnavailable(error) || (await this.#store.isReachable()),
+      };
     }
+  }
+
+  #waitedMs({ oldestPendingAt }: ClaimedWorkspace): number {
+    return Math.max(0, this.#clock.now().getTime() - oldestPendingAt.getTime());
   }
 
   async #publish(
@@ -94,32 +117,37 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
     { queue, source }: ConfigPublishRepositories,
     deadline: number,
   ): Promise<PublishPendingConfigResult> {
-    const { workspaceId } = claimed;
+    const { workspaceId, publicationId } = claimed;
     const snapshot = await source.snapshot(workspaceId);
     const version = snapshot.workspace.configVersion;
     if (!version.equals(claimed.newestPending)) {
       throw ConfigPublishErrors.snapshotOutOfStep();
     }
-    const current = await this.#store.currentVersion(workspaceId);
-    if (current?.isHigherThan(version) === true) {
+    const publishedAt = this.#clock.now();
+    const selected = this.#rules.select(snapshot, publishedAt);
+    // Security: revocations go first, so neither the pointer nor the bundle can hold them up.
+    await this.#store.deleteKeyIndex(selected.inactiveKeyHashes);
+
+    const current = await this.#store.current(workspaceId);
+    if (current?.version.equals(version) === true && current.publicationId === publicationId) {
+      this.#checkTimeLeft(deadline);
+      await this.#finishEarlierRun(workspaceId, current, selected, publishedAt, queue);
+      return { outcome: "already_published", workspaceId, version };
+    }
+    if (current !== null && !version.isHigherThan(current.version)) {
+      // Security: after a database restore this version number can stand for other content.
       await queue.markFailed(workspaceId, PublicationErrors.REDIS_AHEAD);
+      await queue.requestRepublish(workspaceId, current.version);
       return { outcome: "store_ahead", workspaceId, version };
     }
 
-    const publishedAt = this.#clock.now();
-    const selected = this.#rules.select(snapshot, publishedAt);
-    // Security: revocations go first, so they never wait for a bundle that fails to build.
-    await this.#store.deleteKeyIndex(selected.inactiveKeyHashes);
-
-    if (current?.equals(version) === true) {
-      this.#checkTimeLeft(deadline);
-      await this.#finishEarlierRun(workspaceId, version, selected, publishedAt, queue);
-      return { outcome: "already_published", workspaceId, version };
-    }
-
-    const { bundle, unavailableUpstreamIds } = await this.#build(snapshot, selected, publishedAt);
-    const previous = await this.#write(workspaceId, bundle, deadline);
-    const previousBundleKept = previous !== null && !(await this.#expire(workspaceId, previous));
+    const { bundle, unavailableUpstreamIds } = await this.#build(
+      claimed,
+      snapshot,
+      selected,
+      publishedAt,
+    );
+    await this.#write(workspaceId, bundle, deadline);
     await queue.markWritten(workspaceId, version, { hash: bundle.target.hash, publishedAt });
     await queue.markSuperseded(workspaceId, version);
     return {
@@ -127,45 +155,52 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
       workspaceId,
       version,
       unavailableUpstreamIds,
-      previousBundleKept,
+      waitedMs: this.#waitedMs(claimed),
     };
   }
 
   // An earlier run moved the pointer to this version and stopped before its commit.
   async #finishEarlierRun(
     workspaceId: WorkspaceId,
-    version: ConfigVersion,
+    { version, hash }: StoredPointer,
     selected: SelectedContent,
     publishedAt: Date,
     queue: ConfigPublishRepositories["queue"],
   ): Promise<void> {
-    const hash = await this.#store.currentHash(workspaceId);
-    if (hash === null) {
-      throw ConfigPublishErrors.storeStateInvalid();
-    }
     await this.#store.setKeyIndex(workspaceId, version, selected.activeKeys);
     await queue.markWritten(workspaceId, version, { hash, publishedAt });
     await queue.markSuperseded(workspaceId, version);
   }
 
   async #build(
+    { publicationId }: ClaimedWorkspace,
     snapshot: ConfigSnapshot,
     selected: SelectedContent,
     publishedAt: Date,
   ): Promise<{ bundle: NewBundle; unavailableUpstreamIds: string[] }> {
     const { workspace } = snapshot;
-    const upstreams = await Promise.all(
+    const resealed = await Promise.all(
       snapshot.upstreams.map((upstream) => this.#withCredential(workspace.id, upstream)),
     );
+    const upstreams = resealed.map(({ upstream }) => upstream);
     const { bytes, hash } = this.#encoder.encode({
       workspace,
       publishedAt,
       agents: selected.agents,
       upstreams,
     });
+    if (bytes.length > MAX_BUNDLE_BYTES) {
+      throw ConfigPublishErrors.bundleTooLarge();
+    }
     return {
       bundle: {
-        target: { version: workspace.configVersion, hash, publishedAt },
+        target: {
+          version: workspace.configVersion,
+          hash,
+          publicationId,
+          needsRetry: resealed.some(({ mayPassLater }) => mayPassLater),
+          publishedAt,
+        },
         bytes,
         activeKeys: selected.activeKeys,
       },
@@ -178,36 +213,37 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
   async #withCredential(
     workspaceId: WorkspaceId,
     { needsCredential, credential: stored, ...upstream }: SnapshotUpstream,
-  ): Promise<BundleUpstream> {
+  ): Promise<{ upstream: BundleUpstream; mayPassLater: boolean }> {
     if (!needsCredential) {
       const credentialState = CredentialStates.NONE;
-      return { ...upstream, credentialState, credential: null, credentialVersion: 0 };
+      return {
+        upstream: { ...upstream, credentialState, credential: null, credentialVersion: 0 },
+        mayPassLater: false,
+      };
     }
-    const credential =
+    const { credential, mayPassLater } =
       stored === null
-        ? null
+        ? { credential: null, mayPassLater: false }
         : await this.#reseal(stored.sealed, {
             workspaceId,
             upstreamId: upstream.id,
             credentialVersion: stored.version,
           });
+    const credentialState =
+      credential === null ? CredentialStates.UNAVAILABLE : CredentialStates.SEALED;
+    const credentialVersion = stored?.version ?? 0;
     return {
-      ...upstream,
-      credentialState: credential === null ? CredentialStates.UNAVAILABLE : CredentialStates.SEALED,
-      credential,
-      credentialVersion: stored?.version ?? 0,
+      upstream: { ...upstream, credentialState, credential, credentialVersion },
+      mayPassLater,
     };
   }
 
   // Security: one bad credential blocks its own upstream, never the revocations of the workspace.
-  async #reseal(
-    sealed: SealedCredential,
-    binding: ResealBinding,
-  ): Promise<SealedCredential | null> {
+  async #reseal(sealed: SealedCredential, binding: ResealBinding): Promise<ResealedCredential> {
     try {
-      return await this.#resealer.reseal(sealed, binding);
+      return { credential: await this.#resealer.reseal(sealed, binding), mayPassLater: false };
     } catch {
-      return null;
+      return { credential: null, mayPassLater: true };
     }
   }
 
@@ -215,18 +251,16 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
     workspaceId: WorkspaceId,
     { target, bytes, activeKeys }: NewBundle,
     deadline: number,
-  ): Promise<ConfigVersion | null> {
+  ): Promise<void> {
     this.#checkTimeLeft(deadline);
     try {
       await this.#store.writeBundle(workspaceId, target.version, bytes);
       this.#checkTimeLeft(deadline);
       await this.#store.setKeyIndex(workspaceId, target.version, activeKeys);
       this.#checkTimeLeft(deadline);
-      const move = await this.#store.movePointer(workspaceId, target);
-      if (move.outcome === "not_moved") {
+      if ((await this.#store.movePointer(workspaceId, target)) === "not_moved") {
         throw ConfigPublishErrors.pointerNotMoved();
       }
-      return move.previous;
     } catch (error) {
       // Security: past this time the lock may be gone, and the bundle another publisher's.
       if (this.#clock.now().getTime() <= deadline + this.#writeBudgetMs) {
@@ -246,27 +280,22 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
   async #discardBundle(workspaceId: WorkspaceId, version: ConfigVersion): Promise<void> {
     try {
       // A pointer move that timed out may still have happened; then gateways need this bundle.
-      const current = await this.#store.currentVersion(workspaceId);
-      if (current?.equals(version) !== true) {
+      const current = await this.#store.current(workspaceId);
+      if (current?.version.equals(version) !== true) {
         await this.#store.deleteBundle(workspaceId, version);
       }
     } catch {
       // The caller reports the first error, and the next attempt writes this bundle again.
     }
   }
+}
 
-  async #expire(workspaceId: WorkspaceId, version: ConfigVersion): Promise<boolean> {
-    try {
-      await this.#store.expireBundle(workspaceId, version);
-      return true;
-    } catch {
-      return false;
-    }
-  }
+function isUnavailable(error: unknown): boolean {
+  return error instanceof DomainError && error.code === ErrorCodes.DEPENDENCY_UNAVAILABLE;
 }
 
 function reasonOf(error: unknown): PublicationError {
-  return error instanceof DomainError && error.code === ErrorCodes.DEPENDENCY_UNAVAILABLE
+  return isUnavailable(error)
     ? PublicationErrors.REDIS_UNAVAILABLE
     : PublicationErrors.BUILD_FAILED;
 }

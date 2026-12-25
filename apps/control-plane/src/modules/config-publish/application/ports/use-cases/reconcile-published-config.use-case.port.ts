@@ -6,7 +6,7 @@ export interface ReconcilePublishedConfigResult {
 }
 
 export interface ReconcilePublishedConfig {
-  /** Asks for a new publication of every workspace the store lost. Throws when it is unreachable. */
+  /** Republishes config the store lost or holds wrongly. Throws when it is unreachable. */
   execute(): Promise<ReconcilePublishedConfigResult>;
 }
 

@@ -1,10 +1,14 @@
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
+import {
+  setWorkspace,
+  type TransactionClient,
+} from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   ClaimedWorkspace,
+  FinishedPublication,
+  PendingWorkspace,
   PublicationQueueRepository,
-  WrittenVersion,
 } from "../../application/ports/repositories/publication-queue.repository.port.ts";
 import type { PublicationError } from "../../domain/enums/publication-error.enum.ts";
 import { PublicationStatuses } from "../../domain/enums/publication-status.enum.ts";
@@ -21,6 +25,21 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
     this.#tx = tx;
   }
 
+  async pendingWorkspaces(): Promise<PendingWorkspace[]> {
+    const rows = await this.#tx.$queryRaw<{ id: string; version: bigint; oldest: Date }[]>`
+      SELECT workspace_id::text AS "id", max(config_version) AS "version",
+             min(created_at) AS "oldest"
+      FROM config_publications
+      WHERE redis_status = ${PublicationStatuses.PENDING}
+      GROUP BY workspace_id
+      ORDER BY min(created_at), workspace_id`;
+    return rows.map((row) => ({
+      workspaceId: WorkspaceId.create(row.id),
+      newestPending: ConfigVersion.create(row.version),
+      oldestPendingAt: row.oldest,
+    }));
+  }
+
   async claimNextWorkspace(options: {
     skip: readonly WorkspaceId[];
   }): Promise<ClaimedWorkspace | null> {
@@ -34,11 +53,19 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
       ORDER BY min(created_at), workspace_id
       LIMIT ${MAX_CANDIDATES}`;
     for (const { id } of candidates) {
-      if (await this.#tryLock(id)) {
-        return this.#claim(WorkspaceId.create(id));
+      const workspaceId = WorkspaceId.create(id);
+      if (await this.tryLockWorkspace(workspaceId)) {
+        return this.#claim(workspaceId);
       }
     }
     return null;
+  }
+
+  async tryLockWorkspace({ value }: WorkspaceId): Promise<boolean> {
+    const rows = await this.#tx.$queryRaw<{ locked: boolean }[]>`
+      SELECT pg_try_advisory_xact_lock(hashtextextended('cfg-publish:' || ${value}::text, 0))
+        AS "locked"`;
+    return rows[0]?.locked === true;
   }
 
   async markWritten(
@@ -79,41 +106,60 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
         AND redis_status = ${PublicationStatuses.PENDING}`;
   }
 
-  async latestWritten(): Promise<WrittenVersion[]> {
-    const rows = await this.#tx.$queryRaw<{ id: string; version: bigint }[]>`
-      SELECT latest.workspace_id::text AS "id", latest.config_version AS "version"
-      FROM (
-        SELECT DISTINCT ON (workspace_id) workspace_id, config_version, redis_status
-        FROM config_publications
-        ORDER BY workspace_id, config_version DESC
+  // Jumps from workspace to workspace in the index, because finished rows are never deleted.
+  async latestFinished(): Promise<FinishedPublication[]> {
+    const rows = await this.#tx.$queryRaw<
+      { id: string; version: bigint; publicationId: string; status: string }[]
+    >`
+      WITH RECURSIVE known AS (
+        (SELECT workspace_id FROM config_publications ORDER BY workspace_id LIMIT 1)
+        UNION ALL
+        SELECT (
+          SELECT p.workspace_id FROM config_publications AS p
+          WHERE p.workspace_id > known.workspace_id ORDER BY p.workspace_id LIMIT 1
+        )
+        FROM known WHERE known.workspace_id IS NOT NULL
+      )
+      SELECT known.workspace_id::text AS "id", latest.config_version AS "version",
+             latest.id::text AS "publicationId", latest.redis_status AS "status"
+      FROM known
+      CROSS JOIN LATERAL (
+        SELECT p.id, p.config_version, p.redis_status FROM config_publications AS p
+        WHERE p.workspace_id = known.workspace_id ORDER BY p.config_version DESC LIMIT 1
       ) AS latest
-      WHERE latest.redis_status = ${PublicationStatuses.WRITTEN}
-      ORDER BY latest.workspace_id`;
+      WHERE latest.redis_status <> ${PublicationStatuses.PENDING}
+      ORDER BY known.workspace_id`;
     return rows.map((row) => ({
       workspaceId: WorkspaceId.create(row.id),
       version: ConfigVersion.create(row.version),
+      publicationId: row.publicationId,
+      written: row.status === PublicationStatuses.WRITTEN,
     }));
   }
 
-  async requestManual(workspaceId: WorkspaceId): Promise<void> {
+  async isNewest(workspaceId: WorkspaceId, version: ConfigVersion): Promise<boolean> {
+    const rows = await this.#tx.$queryRaw<{ newest: boolean }[]>`
+      SELECT NOT EXISTS (
+        SELECT 1 FROM config_publications
+        WHERE workspace_id = ${workspaceId.value}::uuid
+          AND config_version > ${version.value}::bigint
+      ) AS "newest"`;
+    return rows[0]?.newest === true;
+  }
+
+  async requestRepublish(workspaceId: WorkspaceId, above: ConfigVersion | null): Promise<void> {
     await this.#setContext(workspaceId);
     await this.#tx.$queryRaw`
       SELECT config_request_publication_for(
-        ${workspaceId.value}::uuid, ${ConfigPublicationReasons.MANUAL}::text, 0::bigint)`;
-  }
-
-  async #tryLock(workspaceId: string): Promise<boolean> {
-    const rows = await this.#tx.$queryRaw<{ locked: boolean }[]>`
-      SELECT pg_try_advisory_xact_lock(hashtextextended('cfg-publish:' || ${workspaceId}::text, 0))
-        AS "locked"`;
-    return rows[0]?.locked === true;
+        ${workspaceId.value}::uuid, ${ConfigPublicationReasons.MANUAL}::text,
+        ${above?.value ?? 0n}::bigint)`;
   }
 
   async #claim(workspaceId: WorkspaceId): Promise<ClaimedWorkspace> {
     await this.#setContext(workspaceId);
     // Security: FOR UPDATE fails if another publisher finished these rows after our snapshot.
-    const rows = await this.#tx.$queryRaw<{ version: bigint }[]>`
-      SELECT config_version AS "version"
+    const rows = await this.#tx.$queryRaw<{ id: string; version: bigint; createdAt: Date }[]>`
+      SELECT id::text AS "id", config_version AS "version", created_at AS "createdAt"
       FROM config_publications
       WHERE workspace_id = ${workspaceId.value}::uuid
         AND redis_status = ${PublicationStatuses.PENDING}
@@ -123,11 +169,17 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
     if (newest === undefined) {
       throw ConfigPublishErrors.publicationNotPending();
     }
-    return { workspaceId, newestPending: ConfigVersion.create(newest.version) };
+    const oldest = rows.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b));
+    return {
+      workspaceId,
+      newestPending: ConfigVersion.create(newest.version),
+      publicationId: newest.id,
+      oldestPendingAt: oldest.createdAt,
+    };
   }
 
   // Security: row-level security shows this login only the workspace set here.
   async #setContext(workspaceId: WorkspaceId): Promise<void> {
-    await this.#tx.$queryRaw`SELECT set_config('app.workspace_id', ${workspaceId.value}, true)`;
+    await setWorkspace(this.#tx, workspaceId.value);
   }
 }

@@ -4,6 +4,7 @@ import type { Redis } from "ioredis";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { inspect } from "node:util";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { PointerTarget } from "../../../../src/modules/config-publish/application/ports/services/config-store.port.ts";
 import { BundleHash } from "../../../../src/modules/config-publish/domain/value-objects/bundle-hash.value-object.ts";
 import { ConfigVersion } from "../../../../src/modules/config-publish/domain/value-objects/config-version.value-object.ts";
 import { createRedisClient } from "../../../../src/modules/config-publish/infrastructure/services/redis/redis-client.ts";
@@ -24,10 +25,12 @@ const bundleKey = (value: number): string => `cfg:v1:{${WS.value}}:bundle:${Stri
 const keyHash = (byte: number): Uint8Array => new Uint8Array(32).fill(byte);
 const indexKey = (byte: number): string =>
   `cfg:v1:keyidx:${Buffer.from(keyHash(byte)).toString("hex")}`;
-const target = (
-  value: bigint,
-): { version: ConfigVersion; hash: BundleHash; publishedAt: Date } => ({
+const PUBLICATION = "0193a5e0-7b1c-7d2e-8f3a-0000000000d1";
+const BUNDLE_TTL = 300;
+const target = (value: bigint): PointerTarget => ({
   version: version(value),
+  publicationId: PUBLICATION,
+  needsRetry: false,
   hash: HASH,
   publishedAt: PUBLISHED_AT,
 });
@@ -56,6 +59,12 @@ describe("RedisConfigStore as s4_control", () => {
     store = new RedisConfigStore(client);
   });
 
+  /** Writes the bundle, then moves the pointer to it. */
+  async function publish(value: bigint): Promise<"moved" | "not_moved"> {
+    await store.writeBundle(WS, version(value), keyHash(1));
+    return store.movePointer(WS, target(value));
+  }
+
   /** Collects what a gateway would hear while `work` runs. */
   async function heardDuring(work: () => Promise<unknown>): Promise<string[]> {
     const listener = await clientFor(redis.adminUrl);
@@ -79,41 +88,65 @@ describe("RedisConfigStore as s4_control", () => {
 
   describe("the pointer", () => {
     it("is missing before the first publish", async () => {
-      expect(await store.currentVersion(WS)).toBeNull();
-      expect(await store.currentHash(WS)).toBeNull();
+      expect(await store.current(WS)).toBeNull();
     });
 
     it("moves to the first version and tells the gateways", async () => {
       const heard = await heardDuring(async () => {
-        expect(await store.movePointer(WS, target(5n))).toEqual({
-          outcome: "moved",
-          previous: null,
-        });
+        expect(await publish(5n)).toBe("moved");
       });
 
       expect(await admin.hgetall(CURRENT)).toEqual({
         config_version: "5",
         bundle_hash: HASH.toHex(),
         published_at: String(PUBLISHED_AT.getTime()),
+        publication_id: PUBLICATION,
+        previous_version: "",
+        needs_retry: "0",
       });
       expect(await admin.ttl(CURRENT)).toBe(-1);
       expect(heard.map((message) => JSON.parse(message) as unknown)).toEqual([
         { workspace_id: WS.value, config_version: "5" },
       ]);
-      expect((await store.currentVersion(WS))?.value).toBe(5n);
-      expect((await store.currentHash(WS))?.toHex()).toBe(HASH.toHex());
+      expect(await store.current(WS)).toEqual({
+        version: version(5n),
+        hash: HASH,
+        publicationId: PUBLICATION,
+        needsRetry: false,
+      });
+    });
+
+    it("keeps that a retry is needed", async () => {
+      await store.writeBundle(WS, version(5n), keyHash(1));
+      await store.movePointer(WS, { ...target(5n), needsRetry: true });
+
+      expect((await store.current(WS))?.needsRetry).toBe(true);
+    });
+
+    it("reads a pointer without a publication id, which an older publisher wrote", async () => {
+      await admin.hset(CURRENT, { config_version: "5", bundle_hash: HASH.toHex() });
+
+      expect(await store.current(WS)).toMatchObject({ publicationId: null, needsRetry: false });
+    });
+
+    it("never moves to a bundle that is gone", async () => {
+      await publish(5n);
+
+      const move = store.movePointer(WS, target(6n));
+
+      expect(await rejectionOf(move)).toMatchObject({ code: ErrorCodes.CONFLICT });
+      expect((await store.current(WS))?.version.value).toBe(5n);
+      expect(await admin.ttl(bundleKey(5))).toBe(-1);
     });
 
     it.each([
       [9n, 10n],
       [9_007_199_254_740_992n, 9_007_199_254_740_993n],
-    ])("moves from %s to %s and returns the version it replaced", async (from, to) => {
-      await store.movePointer(WS, target(from));
+    ])("moves from %s to %s", async (from, to) => {
+      await publish(from);
 
-      const move = await store.movePointer(WS, target(to));
-
-      expect(move).toEqual({ outcome: "moved", previous: version(from) });
-      expect((await store.currentVersion(WS))?.value).toBe(to);
+      expect(await publish(to)).toBe("moved");
+      expect((await store.current(WS))?.version.value).toBe(to);
     });
 
     it.each([
@@ -121,22 +154,22 @@ describe("RedisConfigStore as s4_control", () => {
       [10n, 9n],
       [9_007_199_254_740_993n, 9_007_199_254_740_992n],
     ])("never lowers the version (%s to %s) and publishes only when it moved", async (from, to) => {
-      await store.movePointer(WS, target(from));
+      await publish(from);
 
       const heard = await heardDuring(async () => {
-        expect(await store.movePointer(WS, target(to))).toEqual({ outcome: "not_moved" });
+        expect(await store.movePointer(WS, target(to))).toBe("not_moved");
       });
 
       expect(heard).toEqual([]);
-      expect((await store.currentVersion(WS))?.value).toBe(from);
+      expect((await store.current(WS))?.version.value).toBe(from);
     });
 
     it.each(["", "abc", "-1", "05", "5.0", "99999999999999999999"])(
       "refuses to read or replace the stored version %j",
       async (stored) => {
-        await admin.hset(CURRENT, "config_version", stored);
+        await admin.hset(CURRENT, { config_version: stored, bundle_hash: HASH.toHex() });
 
-        for (const call of [store.currentVersion(WS), store.movePointer(WS, target(7n))]) {
+        for (const call of [store.current(WS), store.movePointer(WS, target(7n))]) {
           expect(await rejectionOf(call)).toMatchObject({ code: ErrorCodes.INTERNAL });
         }
         expect(await admin.hget(CURRENT, "config_version")).toBe(stored);
@@ -144,31 +177,61 @@ describe("RedisConfigStore as s4_control", () => {
     );
 
     it("refuses a stored hash that is not one", async () => {
-      await admin.hset(CURRENT, "bundle_hash", "abc");
+      await admin.hset(CURRENT, { config_version: "5", bundle_hash: "abc" });
 
-      expect(await rejectionOf(store.currentHash(WS))).toMatchObject({ code: ErrorCodes.INTERNAL });
+      expect(await rejectionOf(store.current(WS))).toMatchObject({ code: ErrorCodes.INTERNAL });
     });
 
     it("still moves after Redis forgot its scripts", async () => {
-      await store.movePointer(WS, target(5n));
+      await publish(5n);
       await admin.script("FLUSH");
 
-      expect(await store.movePointer(WS, target(6n))).toMatchObject({ outcome: "moved" });
+      expect(await publish(6n)).toBe("moved");
     });
   });
 
   describe("bundles", () => {
-    it("keeps the exact bytes with no expiry until the bundle is replaced", async () => {
+    it("keeps the exact bytes, for a few minutes until the pointer names the bundle", async () => {
       const bytes = Uint8Array.from({ length: 256 }, (_value, index) => index);
       await store.writeBundle(WS, version(5n), bytes);
 
       expect(Uint8Array.from((await admin.getBuffer(bundleKey(5))) ?? [])).toEqual(bytes);
+      expect(await admin.ttl(bundleKey(5))).toBeGreaterThan(BUNDLE_TTL - 10);
+      expect(await admin.ttl(bundleKey(5))).toBeLessThanOrEqual(BUNDLE_TTL);
+
+      await store.movePointer(WS, target(5n));
+
       expect(await admin.ttl(bundleKey(5))).toBe(-1);
+    });
 
-      await store.expireBundle(WS, version(5n));
+    it("expires the replaced bundle in the same step and deletes the one before it", async () => {
+      await publish(5n);
+      await publish(6n);
 
-      expect(await admin.ttl(bundleKey(5))).toBeGreaterThan(3590);
-      expect(await admin.ttl(bundleKey(5))).toBeLessThanOrEqual(3600);
+      expect(await admin.ttl(bundleKey(5))).toBeGreaterThan(BUNDLE_TTL - 10);
+      expect(await admin.ttl(bundleKey(5))).toBeLessThanOrEqual(BUNDLE_TTL);
+      expect(await admin.ttl(bundleKey(6))).toBe(-1);
+
+      await publish(7n);
+
+      expect((await admin.keys("*")).sort()).toEqual([bundleKey(6), bundleKey(7), CURRENT]);
+    });
+
+    it("holds() is true only while the bundle and every key entry are stored", async () => {
+      const hashes = [keyHash(1), keyHash(2)];
+      const holds = (): Promise<boolean> => store.holds(WS, version(5n), hashes);
+      await publish(5n);
+      expect(await holds()).toBe(false);
+
+      await store.setKeyIndex(
+        WS,
+        version(5n),
+        hashes.map((hash) => ({ keyHash: hash, agentId: AGENT })),
+      );
+      expect(await holds()).toBe(true);
+
+      await admin.del(bundleKey(5));
+      expect(await holds()).toBe(false);
     });
 
     it("deletes only the named bundle", async () => {
@@ -254,6 +317,22 @@ describe("RedisConfigStore as s4_control", () => {
     await expect(client.call(command, ...args)).rejects.toThrow(/NOPERM/);
   });
 
+  it("prepare() loads the pointer script and proves the login's rights", async () => {
+    await store.prepare();
+
+    expect(await store.isReachable()).toBe(true);
+    expect(await admin.keys("*")).toEqual([]);
+  });
+
+  it("prepare() fails for a login without a right the publisher needs", async () => {
+    await admin.call("ACL", "SETUSER", "s4_control", "-persist");
+    try {
+      expect(await rejectionOf(store.prepare())).toMatchObject({ code: ErrorCodes.INTERNAL });
+    } finally {
+      await admin.call("ACL", "SETUSER", "s4_control", "+persist");
+    }
+  });
+
   it("its script cannot reach a key outside cfg:*", async () => {
     const sha = (await client.script("LOAD", "return redis.call('SET', KEYS[1], '1')")) as string;
 
@@ -309,12 +388,13 @@ describe("RedisConfigStore when Redis is not there", () => {
     const started = performance.now();
 
     const errors = await Promise.all([
-      rejectionOf(store.currentVersion(WS)),
+      rejectionOf(store.current(WS)),
       rejectionOf(store.setKeyIndex(WS, version(5n), [{ keyHash: keyHash(1), agentId: AGENT }])),
       rejectionOf(store.movePointer(WS, target(5n))),
     ]);
 
     expect(performance.now() - started).toBeLessThan(2_000);
+    expect(await store.isReachable()).toBe(false);
     for (const error of errors) {
       expect(error).toMatchObject({ code: ErrorCodes.DEPENDENCY_UNAVAILABLE });
     }

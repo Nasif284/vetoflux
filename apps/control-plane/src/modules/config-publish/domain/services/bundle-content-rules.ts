@@ -1,5 +1,6 @@
 import type { BundleAgent } from "../value-objects/bundle-content.value-object.ts";
 import type { ConfigSnapshot, SnapshotKey } from "../value-objects/config-snapshot.value-object.ts";
+import { groupBy } from "./group-by.ts";
 
 export interface KeyIndexEntry {
   keyHash: Uint8Array;
@@ -20,13 +21,16 @@ export class BundleContentRules {
     // Security: a key whose agent is missing counts as inactive, so its index entry is deleted.
     const isActive = (key: SnapshotKey): boolean => agentIds.has(key.agentId) && isUsable(key, now);
     const active = snapshot.keys.filter(isActive);
+    const keysByAgent = groupBy(active, (key) => key.agentId);
     return {
       agents: snapshot.agents.map((agent) => ({
         ...agent,
         grants: agent.grants.filter((grant) => upstreamIds.has(grant.upstreamId)),
-        keys: active
-          .filter((key) => key.agentId === agent.id)
-          .map(({ keyHash, mode, expiresAt }) => ({ keyHash, mode, expiresAt })),
+        keys: (keysByAgent.get(agent.id) ?? []).map(({ keyHash, mode, expiresAt }) => ({
+          keyHash,
+          mode,
+          expiresAt,
+        })),
       })),
       activeKeys: active.map(({ keyHash, agentId }) => ({ keyHash, agentId })),
       inactiveKeyHashes: snapshot.keys.filter((key) => !isActive(key)).map((key) => key.keyHash),

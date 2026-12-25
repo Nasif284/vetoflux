@@ -5,7 +5,7 @@ export interface AclPasswords {
 
 const S4_CONTROL_RULES =
   "resetchannels -@all ~cfg:* &cfg:v1:changed " +
-  "+set +hset +hget +del +expire +evalsha +script|load +publish +ping";
+  "+set +hset +hget +hmget +exists +del +expire +persist +evalsha +script|load +publish +ping";
 
 const PASSWORD = /^[0-9a-f]{64}$/;
 

@@ -1,11 +1,10 @@
 import type {
   ConfigStore,
-  PointerMove,
   PointerTarget,
+  StoredPointer,
 } from "../../../../src/modules/config-publish/application/ports/services/config-store.port.ts";
 import type { KeyIndexEntry } from "../../../../src/modules/config-publish/domain/services/bundle-content-rules.ts";
 import { ConfigPublishErrors } from "../../../../src/modules/config-publish/domain/errors/config-publish.errors.ts";
-import type { BundleHash } from "../../../../src/modules/config-publish/domain/value-objects/bundle-hash.value-object.ts";
 import type { ConfigVersion } from "../../../../src/modules/config-publish/domain/value-objects/config-version.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 
@@ -27,10 +26,11 @@ function hex(bytes: Uint8Array): string {
 export class RecordingConfigStore implements ConfigStore {
   readonly writes: StoreOperation[] = [];
   readonly bundles = new Map<string, Uint8Array>();
-  readonly expiring = new Set<string>();
   readonly keyIndex = new Map<string, IndexedKey>();
   readonly pointers = new Map<string, PointerTarget>();
   readonly unreadablePointers = new Set<string>();
+  /** Answers `isReachable`, also while single calls fail. */
+  reachable = true;
   beforeCall: (operation: StoreOperation) => void = () => undefined;
   readonly #failures = new Map<StoreOperation, FailureMode>();
 
@@ -48,12 +48,25 @@ export class RecordingConfigStore implements ConfigStore {
       .map((name) => name.slice(workspaceId.value.length + 1));
   }
 
-  currentVersion(workspaceId: WorkspaceId): Promise<ConfigVersion | null> {
-    return this.#call("currentVersion", () => this.#pointer(workspaceId)?.version ?? null);
+  isReachable(): Promise<boolean> {
+    return Promise.resolve(this.reachable);
   }
 
-  currentHash(workspaceId: WorkspaceId): Promise<BundleHash | null> {
-    return this.#call("currentHash", () => this.#pointer(workspaceId)?.hash ?? null);
+  current(workspaceId: WorkspaceId): Promise<StoredPointer | null> {
+    return this.#call("current", () => this.#pointer(workspaceId) ?? null);
+  }
+
+  holds(
+    workspaceId: WorkspaceId,
+    version: ConfigVersion,
+    keyHashes: readonly Uint8Array[],
+  ): Promise<boolean> {
+    return this.#call(
+      "holds",
+      () =>
+        this.bundles.has(this.#name(workspaceId, version)) &&
+        keyHashes.every((hash) => this.keyIndex.has(hex(hash))),
+    );
   }
 
   deleteKeyIndex(keyHashes: readonly Uint8Array[]): Promise<void> {
@@ -86,20 +99,14 @@ export class RecordingConfigStore implements ConfigStore {
     });
   }
 
-  movePointer(workspaceId: WorkspaceId, target: PointerTarget): Promise<PointerMove> {
-    return this.#write("movePointer", (): PointerMove => {
+  movePointer(workspaceId: WorkspaceId, target: PointerTarget): Promise<"moved" | "not_moved"> {
+    return this.#write("movePointer", (): "moved" | "not_moved" => {
       const previous = this.#pointer(workspaceId)?.version ?? null;
       if (previous !== null && !target.version.isHigherThan(previous)) {
-        return { outcome: "not_moved" };
+        return "not_moved";
       }
       this.pointers.set(workspaceId.value, target);
-      return { outcome: "moved", previous };
-    });
-  }
-
-  expireBundle(workspaceId: WorkspaceId, version: ConfigVersion): Promise<void> {
-    return this.#write("expireBundle", () => {
-      this.expiring.add(this.#name(workspaceId, version));
+      return "moved";
     });
   }
 

@@ -48,9 +48,15 @@ describe("PublishPendingConfigUseCase", () => {
     return useCase.execute({ skip });
   }
 
-  function pointAt(value: bigint, workspaceId: WorkspaceId = WORKSPACE): void {
+  function pointAt(
+    value: bigint,
+    publicationId: string | null = queue.publicationId(WORKSPACE, value),
+  ): void {
+    const workspaceId = WORKSPACE;
     store.pointers.set(workspaceId.value, {
       version: version(value),
+      publicationId: publicationId ?? "",
+      needsRetry: false,
       hash: BundleHash.create(new Uint8Array(32).fill(0xee)),
       publishedAt: EARLIER,
     });
@@ -138,24 +144,33 @@ describe("PublishPendingConfigUseCase", () => {
       expect(store.writes).toEqual(["deleteKeyIndex", "writeBundle", "setKeyIndex", "movePointer"]);
     });
 
-    it("expires the previous bundle only after the pointer moved", async () => {
-      pointAt(4n);
+    it("still applies the revocations when the pointer cannot be read", async () => {
+      source.put(aConfigSnapshot({ keys: [aSnapshotKey(2, { revokedAt: EARLIER })] }));
+      indexKey(2);
+      store.unreadablePointers.add(WORKSPACE.value);
 
       const result = await publish();
 
-      expect(result).toMatchObject({ outcome: "published", previousBundleKept: false });
-      expect(store.writes.slice(-2)).toEqual(["movePointer", "expireBundle"]);
-      expect([...store.expiring]).toEqual([`${WORKSPACE.value}:4`]);
+      expect(result).toMatchObject({ outcome: "failed", reason: PublicationErrors.BUILD_FAILED });
+      expect(store.keyIndex.size).toBe(0);
     });
 
-    it("still publishes when the previous bundle cannot be expired, and says so", async () => {
-      pointAt(4n);
-      store.fail("expireBundle");
+    it("refuses a bundle over 8 MiB after applying the revocations", async () => {
+      source.put(aConfigSnapshot({ keys: [aSnapshotKey(2, { revokedAt: EARLIER })] }));
+      indexKey(2);
+      encoder.bundleBytes = 8 * 1024 * 1024 + 1;
 
       const result = await publish();
 
-      expect(result).toMatchObject({ outcome: "published", previousBundleKept: true });
-      expect(queue.statuses(WORKSPACE)).toEqual(["5:written"]);
+      expect(result).toMatchObject({ outcome: "failed", reason: PublicationErrors.BUILD_FAILED });
+      expect(store.keyIndex.size).toBe(0);
+      expect(store.writes).toEqual(["deleteKeyIndex"]);
+    });
+
+    it("publishes a bundle of exactly 8 MiB", async () => {
+      encoder.bundleBytes = 8 * 1024 * 1024;
+
+      expect(await publish()).toMatchObject({ outcome: "published" });
     });
   });
 
@@ -168,12 +183,13 @@ describe("PublishPendingConfigUseCase", () => {
         workspaceId: WORKSPACE,
         version: version(5n),
         unavailableUpstreamIds: [],
-        previousBundleKept: false,
+        waitedMs: 2_000,
       });
       const pointer = store.pointers.get(WORKSPACE.value);
       expect(pointer?.version.value).toBe(5n);
       expect(pointer?.hash.toHex()).toBe(hexOf(1));
       expect(pointer?.publishedAt).toEqual(NOW);
+      expect(pointer?.publicationId).toBe(queue.publicationId(WORKSPACE, 5n));
       expect(store.bundleVersions(WORKSPACE)).toEqual(["5"]);
       expect(store.keyIndex.get(hexOf(1))).toEqual({
         workspaceId: WORKSPACE.value,
@@ -254,6 +270,20 @@ describe("PublishPendingConfigUseCase", () => {
       },
     );
 
+    it.each([
+      { how: "throws", needsRetry: true },
+      { how: "unusable", needsRetry: false },
+    ] as const)(
+      "asks for a retry only when sealing may work later ($how: $needsRetry)",
+      async ({ how, needsRetry }) => {
+        resealer.failFor(SNAPSHOT_UPSTREAM_ID, how);
+
+        await publish();
+
+        expect(store.pointers.get(WORKSPACE.value)?.needsRetry).toBe(needsRetry);
+      },
+    );
+
     it("publishes an upstream as UNAVAILABLE when it needs a credential and none is stored", async () => {
       source.put(aConfigSnapshot({ upstreams: [aSnapshotUpstream({ credential: null })] }));
 
@@ -278,8 +308,12 @@ describe("PublishPendingConfigUseCase", () => {
   });
 
   describe("when the store already has this version or a newer one", () => {
-    it("writes nothing and marks rows failed (redis_ahead) when Redis is ahead", async () => {
-      pointAt(6n);
+    it("applies revocations and asks for a higher version when Redis is ahead", async () => {
+      source.put(
+        aConfigSnapshot({ keys: [aSnapshotKey(1), aSnapshotKey(2, { revokedAt: EARLIER })] }),
+      );
+      indexKey(2);
+      pointAt(9n);
 
       const result = await publish();
 
@@ -288,11 +322,25 @@ describe("PublishPendingConfigUseCase", () => {
         workspaceId: WORKSPACE,
         version: version(5n),
       });
-      expect(store.writes).toEqual([]);
+      expect(store.writes).toEqual(["deleteKeyIndex"]);
+      expect(store.keyIndex.size).toBe(0);
       expect(queue.rows(WORKSPACE)).toMatchObject([
-        { status: "failed", error: PublicationErrors.REDIS_AHEAD },
+        { version: 5n, status: "failed", error: PublicationErrors.REDIS_AHEAD },
+        { version: 10n, status: "pending" },
       ]);
     });
+
+    it.each([null, "publication-from-before-the-restore"])(
+      "never takes a used version number for this publication (Redis names %s)",
+      async (publicationId) => {
+        pointAt(5n, publicationId);
+
+        const result = await publish();
+
+        expect(result).toMatchObject({ outcome: "store_ahead" });
+        expect(queue.statuses(WORKSPACE)).toEqual(["5:failed", "6:pending"]);
+      },
+    );
 
     it("marks row N written with Redis's hash when Redis already points at N", async () => {
       queue.add(WORKSPACE, 4n);
@@ -355,8 +403,18 @@ describe("PublishPendingConfigUseCase", () => {
       });
       expect(store.bundleVersions(WORKSPACE)).toEqual(["4"]);
       expect(store.pointers.get(WORKSPACE.value)?.version.value).toBe(4n);
-      expect(store.expiring.size).toBe(0);
       expect(queue.statuses(WORKSPACE)).toEqual(["5:pending"]);
+    });
+
+    it.each([true, false])("says whether the store still answers (%s)", async (reachable) => {
+      store.fail("writeBundle");
+      store.reachable = reachable;
+
+      expect(await publish()).toMatchObject({
+        outcome: "failed",
+        storeReachable: reachable,
+        waitedMs: 2_000,
+      });
     });
 
     it("keeps the bundle when the pointer move timed out but was applied", async () => {
@@ -377,7 +435,7 @@ describe("PublishPendingConfigUseCase", () => {
       store.beforeCall = (operation) => {
         if (operation === "movePointer") {
           store.fail("movePointer", "applied_without_answer");
-          store.fail("currentVersion");
+          store.fail("current");
         }
       };
 

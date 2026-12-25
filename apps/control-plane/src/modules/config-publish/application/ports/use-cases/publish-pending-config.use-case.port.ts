@@ -13,8 +13,8 @@ export interface PublishedConfig {
   version: ConfigVersion;
   /** Published without a credential, so the gateway blocks calls to them. */
   unavailableUpstreamIds: readonly string[];
-  /** True when the replaced bundle got no expiry and stays in the store. */
-  previousBundleKept: boolean;
+  /** From the oldest change in this bundle until now. */
+  waitedMs: number;
 }
 
 export interface FailedPublish {
@@ -22,12 +22,16 @@ export interface FailedPublish {
   workspaceId: WorkspaceId;
   reason: PublicationError;
   error: unknown;
+  waitedMs: number;
+  /** False when the store answers nobody, so trying other workspaces now is pointless. */
+  storeReachable: boolean;
 }
 
 export type PublishPendingConfigResult =
   | { outcome: "nothing_due" }
   | PublishedConfig
   | { outcome: "already_published"; workspaceId: WorkspaceId; version: ConfigVersion }
+  /** The store holds other config at this version or above it; a higher one was requested. */
   | { outcome: "store_ahead"; workspaceId: WorkspaceId; version: ConfigVersion }
   | FailedPublish;
 

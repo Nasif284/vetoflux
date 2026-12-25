@@ -2,22 +2,24 @@ import type { ChainableCommander, Redis } from "ioredis";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type {
   ConfigStore,
-  PointerMove,
   PointerTarget,
+  StoredPointer,
 } from "../../../application/ports/services/config-store.port.ts";
 import { ConfigPublishErrors } from "../../../domain/errors/config-publish.errors.ts";
 import type { KeyIndexEntry } from "../../../domain/services/bundle-content-rules.ts";
 import { BundleHash } from "../../../domain/value-objects/bundle-hash.value-object.ts";
 import { ConfigVersion } from "../../../domain/value-objects/config-version.value-object.ts";
 import {
+  BUNDLE_MISSING,
   MOVE_CONFIG_POINTER,
-  NO_PREVIOUS_VERSION,
   POINTER_NOT_MOVED,
   POINTER_UNREADABLE,
 } from "./move-config-pointer.lua.ts";
 
 const CHANGED_CHANNEL = "cfg:v1:changed";
-const REPLACED_BUNDLE_TTL_SECONDS = 3600;
+const STARTUP_CHECK_KEY = "cfg:v1:startup-check";
+/** For a bundle no pointer names: a new one before the move, or the one just replaced. */
+const UNREFERENCED_BUNDLE_TTL_SECONDS = 300;
 const KEYS_PER_BATCH = 500;
 
 export class RedisConfigStore implements ConfigStore {
@@ -28,14 +30,54 @@ export class RedisConfigStore implements ConfigStore {
     this.#redis = redis;
   }
 
-  async currentVersion(workspaceId: WorkspaceId): Promise<ConfigVersion | null> {
-    const stored = await this.#pointerField(workspaceId, "config_version");
-    return stored === null ? null : readable(() => ConfigVersion.parse(stored));
+  /** Loads the pointer script. Throws `storeAccessDenied` when the login lacks a right. */
+  async prepare(): Promise<void> {
+    await answered(async () => {
+      await this.#loadMoveScript();
+      await this.#redis.hmget(STARTUP_CHECK_KEY, "config_version");
+      await this.#redis.exists(STARTUP_CHECK_KEY);
+      await this.#redis.persist(STARTUP_CHECK_KEY);
+    });
   }
 
-  async currentHash(workspaceId: WorkspaceId): Promise<BundleHash | null> {
-    const stored = await this.#pointerField(workspaceId, "bundle_hash");
-    return stored === null ? null : readable(() => BundleHash.fromHex(stored));
+  async isReachable(): Promise<boolean> {
+    try {
+      await this.#redis.ping();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async current(workspaceId: WorkspaceId): Promise<StoredPointer | null> {
+    const [version, hash, publicationId, needsRetry] = await answered(() =>
+      this.#redis.hmget(
+        pointerKey(workspaceId),
+        "config_version",
+        "bundle_hash",
+        "publication_id",
+        "needs_retry",
+      ),
+    );
+    if (typeof version !== "string") {
+      return null;
+    }
+    return readable(() => ({
+      version: ConfigVersion.parse(version),
+      hash: BundleHash.fromHex(hash ?? ""),
+      publicationId: publicationId ?? null,
+      needsRetry: needsRetry === "1",
+    }));
+  }
+
+  async holds(
+    workspaceId: WorkspaceId,
+    version: ConfigVersion,
+    keyHashes: readonly Uint8Array[],
+  ): Promise<boolean> {
+    const names = [bundleKey(workspaceId, version), ...keyHashes.map(keyIndexKey)];
+    const replies = await this.#inBatches(names, (batch, name) => batch.exists(name));
+    return replies.every((reply) => reply === 1);
   }
 
   async deleteKeyIndex(keyHashes: readonly Uint8Array[]): Promise<void> {
@@ -47,7 +89,10 @@ export class RedisConfigStore implements ConfigStore {
     version: ConfigVersion,
     bytes: Uint8Array,
   ): Promise<void> {
-    await answered(() => this.#redis.set(bundleKey(workspaceId, version), Buffer.from(bytes)));
+    const name = bundleKey(workspaceId, version);
+    await answered(() =>
+      this.#redis.set(name, Buffer.from(bytes), "EX", UNREFERENCED_BUNDLE_TTL_SECONDS),
+    );
   }
 
   async setKeyIndex(
@@ -64,49 +109,44 @@ export class RedisConfigStore implements ConfigStore {
     );
   }
 
-  async movePointer(workspaceId: WorkspaceId, target: PointerTarget): Promise<PointerMove> {
+  // One script, so a crash can leave neither a bundle without expiry nor a pointer to nothing.
+  async movePointer(
+    workspaceId: WorkspaceId,
+    target: PointerTarget,
+  ): Promise<"moved" | "not_moved"> {
     const version = target.version.toString();
-    const previous = await answered(() =>
-      this.#runMoveScript(pointerKey(workspaceId), [
-        version,
-        target.hash.toHex(),
-        String(target.publishedAt.getTime()),
-        CHANGED_CHANNEL,
-        JSON.stringify({ workspace_id: workspaceId.value, config_version: version }),
-      ]),
+    const reply = await answered(() =>
+      this.#runMoveScript(
+        [pointerKey(workspaceId), bundleKey(workspaceId, target.version)],
+        [
+          bundlePrefix(workspaceId),
+          version,
+          String(UNREFERENCED_BUNDLE_TTL_SECONDS),
+          target.hash.toHex(),
+          String(target.publishedAt.getTime()),
+          target.publicationId,
+          target.needsRetry ? "1" : "0",
+          CHANGED_CHANNEL,
+          JSON.stringify({ workspace_id: workspaceId.value, config_version: version }),
+        ],
+      ),
     );
-    if (previous === POINTER_NOT_MOVED) {
-      return { outcome: "not_moved" };
-    }
-    return {
-      outcome: "moved",
-      previous: previous === NO_PREVIOUS_VERSION ? null : ConfigVersion.parse(String(previous)),
-    };
-  }
-
-  async expireBundle(workspaceId: WorkspaceId, version: ConfigVersion): Promise<void> {
-    await answered(() =>
-      this.#redis.expire(bundleKey(workspaceId, version), REPLACED_BUNDLE_TTL_SECONDS),
-    );
+    return reply === POINTER_NOT_MOVED ? "not_moved" : "moved";
   }
 
   async deleteBundle(workspaceId: WorkspaceId, version: ConfigVersion): Promise<void> {
     await answered(() => this.#redis.del(bundleKey(workspaceId, version)));
   }
 
-  #pointerField(workspaceId: WorkspaceId, field: string): Promise<string | null> {
-    return answered(() => this.#redis.hget(pointerKey(workspaceId), field));
-  }
-
-  async #runMoveScript(key: string, args: string[]): Promise<unknown> {
+  async #runMoveScript(keys: string[], args: string[]): Promise<unknown> {
     const sha = this.#scriptSha ?? (await this.#loadMoveScript());
     try {
-      return await this.#redis.evalsha(sha, 1, key, ...args);
+      return await this.#redis.evalsha(sha, keys.length, ...keys, ...args);
     } catch (error) {
       if (!messageOf(error).startsWith("NOSCRIPT")) {
         throw error;
       }
-      return this.#redis.evalsha(await this.#loadMoveScript(), 1, key, ...args);
+      return this.#redis.evalsha(await this.#loadMoveScript(), keys.length, ...keys, ...args);
     }
   }
 
@@ -119,20 +159,23 @@ export class RedisConfigStore implements ConfigStore {
   async #inBatches<Item>(
     items: readonly Item[],
     add: (batch: ChainableCommander, item: Item) => unknown,
-  ): Promise<void> {
+  ): Promise<unknown[]> {
+    const results: unknown[] = [];
     for (let start = 0; start < items.length; start += KEYS_PER_BATCH) {
       await answered(async () => {
         const batch = this.#redis.pipeline();
         for (const item of items.slice(start, start + KEYS_PER_BATCH)) {
           add(batch, item);
         }
-        const replies = (await batch.exec()) ?? [];
-        const failure = replies.find(([error]) => error !== null)?.[0];
-        if (failure) {
-          throw failure;
+        for (const [error, reply] of (await batch.exec()) ?? []) {
+          if (error !== null) {
+            throw error;
+          }
+          results.push(reply);
         }
       });
     }
+    return results;
   }
 }
 
@@ -140,8 +183,12 @@ function pointerKey(workspaceId: WorkspaceId): string {
   return `cfg:v1:{${workspaceId.value}}:current`;
 }
 
+function bundlePrefix(workspaceId: WorkspaceId): string {
+  return `cfg:v1:{${workspaceId.value}}:bundle:`;
+}
+
 function bundleKey(workspaceId: WorkspaceId, version: ConfigVersion): string {
-  return `cfg:v1:{${workspaceId.value}}:bundle:${version.toString()}`;
+  return `${bundlePrefix(workspaceId)}${version.toString()}`;
 }
 
 function keyIndexKey(keyHash: Uint8Array): string {
@@ -167,6 +214,12 @@ async function answered<Reply>(command: () => Promise<Reply>): Promise<Reply> {
     const message = messageOf(error);
     if (message.startsWith(POINTER_UNREADABLE) || message.startsWith("WRONGTYPE")) {
       throw ConfigPublishErrors.storeStateInvalid();
+    }
+    if (message.startsWith(BUNDLE_MISSING)) {
+      throw ConfigPublishErrors.bundleMissing();
+    }
+    if (/^NOPERM|ACL failure in script/.test(message)) {
+      throw ConfigPublishErrors.storeAccessDenied();
     }
     // Security: only the message is kept, because ioredis errors carry the command's arguments.
     throw ConfigPublishErrors.storeUnavailable(new Error(message));

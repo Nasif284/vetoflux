@@ -287,4 +287,79 @@ describe("PrismaBundleSourceRepository", () => {
 
     expect(await rejectionOf(reading)).toMatchObject({ code: ErrorCodes.INTERNAL });
   });
+
+  describe("key hashes", () => {
+    const NOW = new Date("2026-12-24T10:00:00Z");
+    const A = WorkspaceId.create(WORKSPACE_A);
+    const firstBytes = (hashes: Uint8Array[]): (number | undefined)[] =>
+      hashes.map((hash) => hash[0]);
+
+    beforeEach(async () => {
+      await seedAdminAgent(admin, AGENT, WORKSPACE_A, "support-bot");
+      await seedAdminAgent(admin, ARCHIVED_AGENT, WORKSPACE_A, "old-bot", { archived: true });
+      const key = { workspaceId: WORKSPACE_A, agentId: AGENT };
+      const [past, future] = ["2026-12-20T00:00:00Z", "2027-01-01T00:00:00Z"];
+      await seedAdminKey(admin, { ...key, id: rowId(211), hashByte: 1 });
+      await seedAdminKey(admin, { ...key, id: rowId(212), hashByte: 2, expiresAt: future });
+      await seedAdminKey(admin, {
+        ...key,
+        id: rowId(213),
+        hashByte: 3,
+        createdAt: "2026-12-01T00:00:00Z",
+        expiresAt: past,
+      });
+      await seedAdminKey(admin, {
+        ...key,
+        id: rowId(214),
+        hashByte: 4,
+        revokedAt: "2026-12-23T00:00:00Z",
+      });
+      await seedAdminKey(admin, {
+        ...key,
+        id: rowId(215),
+        agentId: ARCHIVED_AGENT,
+        hashByte: 5,
+      });
+      await seedAdminAgent(admin, rowId(290), WORKSPACE_B, "other-bot");
+      await seedAdminKey(admin, {
+        id: rowId(291),
+        workspaceId: WORKSPACE_B,
+        agentId: rowId(290),
+        hashByte: 6,
+        revokedAt: "2026-12-23T00:00:00Z",
+      });
+    });
+
+    it("splits the workspace's keys into active and inactive, and never reads another's", async () => {
+      const [active, inactive] = await transaction.run(async ({ source }) => [
+        await source.activeKeyHashes(A, NOW),
+        await source.inactiveKeyHashes(A, NOW, 100),
+      ]);
+
+      expect(firstBytes(active).sort()).toEqual([1, 2]);
+      expect(firstBytes(inactive).sort()).toEqual([3, 4, 5]);
+    });
+
+    it("returns the keys that stopped working last when there are more than the limit", async () => {
+      await admin.$executeRaw`
+        UPDATE agents SET archived_at = '2026-12-01T00:00:00Z' WHERE id = ${ARCHIVED_AGENT}::uuid`;
+
+      const inactive = await transaction.run(({ source }) => source.inactiveKeyHashes(A, NOW, 2));
+
+      expect(firstBytes(inactive)).toEqual([4, 3]);
+    });
+
+    it("reads more keys than Postgres allows parameters in one statement", async () => {
+      await admin.$executeRaw`
+        INSERT INTO agent_keys
+        SELECT (jsonb_populate_record(k, jsonb_build_object(
+          'id', gen_random_uuid(), 'key_hash', '\\x' || encode(sha256(n::text::bytea), 'hex')))).*
+        FROM agent_keys AS k, generate_series(1, 33000) AS n
+        WHERE k.id = ${rowId(214)}::uuid`;
+
+      const { keys } = await snapshot();
+
+      expect(keys).toHaveLength(33_005);
+    });
+  });
 });

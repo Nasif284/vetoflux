@@ -3,8 +3,12 @@ import type {
   ConfigPublishRepositories,
   ConfigPublishTransaction,
 } from "../../../application/ports/services/config-publish-transaction.port.ts";
+import { ConfigPublishErrors } from "../../../domain/errors/config-publish.errors.ts";
 import { PrismaBundleSourceRepository } from "../../repositories/prisma-bundle-source.repository.ts";
 import { PrismaPublicationQueueRepository } from "../../repositories/prisma-publication-queue.repository.ts";
+
+const MAX_CONNECTION_WAIT_MS = 2_000;
+const ROLLBACK_GRACE_MS = 2_000;
 
 export class PrismaConfigPublishTransaction implements ConfigPublishTransaction {
   readonly #prisma: PrismaClient;
@@ -15,7 +19,23 @@ export class PrismaConfigPublishTransaction implements ConfigPublishTransaction 
     this.#timeoutMs = options.timeoutMs;
   }
 
-  run<T>(work: (repositories: ConfigPublishRepositories) => Promise<T>): Promise<T> {
+  // Prisma's own timeout waits for the rollback, which never returns on a silent connection.
+  async run<T>(work: (repositories: ConfigPublishRepositories) => Promise<T>): Promise<T> {
+    const limitMs = MAX_CONNECTION_WAIT_MS + this.#timeoutMs + ROLLBACK_GRACE_MS;
+    let timer: NodeJS.Timeout | undefined;
+    const tooLate = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(ConfigPublishErrors.transactionTimedOut());
+      }, limitMs);
+    });
+    try {
+      return await Promise.race([this.#transaction(work), tooLate]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  #transaction<T>(work: (repositories: ConfigPublishRepositories) => Promise<T>): Promise<T> {
     return this.#prisma.$transaction(
       (tx) =>
         work({
@@ -25,6 +45,7 @@ export class PrismaConfigPublishTransaction implements ConfigPublishTransaction 
       {
         // One moment for every read, so a bundle holds exactly the state of its config version.
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        maxWait: MAX_CONNECTION_WAIT_MS,
         timeout: this.#timeoutMs,
       },
     );

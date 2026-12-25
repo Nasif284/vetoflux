@@ -108,6 +108,19 @@ describe("PrismaPublicationQueueRepository and PrismaConfigPublishTransaction", 
 
       expect(claimed?.workspaceId.value).toBe(WORKSPACE_B);
       expect(claimed?.newestPending.value).toBe(10n);
+      expect(claimed?.oldestPendingAt).toEqual(new Date("2026-12-24T09:01:00Z"));
+      const [newest] = await admin.$queryRaw<{ id: string }[]>`
+        SELECT id::text AS "id" FROM config_publications
+        WHERE workspace_id = ${WORKSPACE_B}::uuid AND config_version = 10`;
+      expect(claimed?.publicationId).toBe(newest?.id);
+
+      const pending = await transaction.run(({ queue }) => queue.pendingWorkspaces());
+      expect(
+        pending.map((row) => [row.workspaceId.value, row.newestPending.value, row.oldestPendingAt]),
+      ).toEqual([
+        [WORKSPACE_B, 10n, new Date("2026-12-24T09:01:00Z")],
+        [WORKSPACE_A, 9n, new Date("2026-12-24T09:05:00Z")],
+      ]);
     });
 
     it("leaves out the skipped workspaces", async () => {
@@ -125,9 +138,12 @@ describe("PrismaPublicationQueueRepository and PrismaConfigPublishTransaction", 
       expect((await first.claimed)?.workspaceId.value).toBe(WORKSPACE_A);
 
       const second = await claim();
+      const locked = await transaction.run(({ queue }) => queue.tryLockWorkspace(A));
       await first.release();
 
       expect(second).toBeNull();
+      expect(locked).toBe(false);
+      expect(await transaction.run(({ queue }) => queue.tryLockWorkspace(A))).toBe(true);
       expect((await claim())?.workspaceId.value).toBe(WORKSPACE_A);
     });
 
@@ -148,7 +164,7 @@ describe("PrismaPublicationQueueRepository and PrismaConfigPublishTransaction", 
 
       const stale = transaction.run(async ({ queue }) => {
         // The first read fixes what this transaction sees.
-        await queue.latestWritten();
+        await queue.latestFinished();
         await transaction.run((other) =>
           other.queue.markWritten(A, version(1), { hash: HASH, publishedAt: PUBLISHED_AT }),
         );
@@ -225,33 +241,73 @@ describe("PrismaPublicationQueueRepository and PrismaConfigPublishTransaction", 
     });
   });
 
-  describe("latestWritten and requestManual", () => {
-    it("returns only workspaces whose newest row is written, compared by number", async () => {
-      const written = PublicationStatuses.WRITTEN;
-      await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 9, status: written });
-      await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 10, status: written });
-      await seedPublication(admin, { workspaceId: WORKSPACE_B, version: 1, status: written });
+  describe("latestFinished, isNewest and requestRepublish", () => {
+    const { WRITTEN, FAILED } = PublicationStatuses;
+
+    it("returns the newest row of each workspace unless it is pending, compared by number", async () => {
+      await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 9, status: FAILED });
+      await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 10, status: WRITTEN });
+      await seedPublication(admin, { workspaceId: WORKSPACE_B, version: 1, status: WRITTEN });
       await seedPublication(admin, { workspaceId: WORKSPACE_B, version: 2 });
 
-      const latest = await transaction.run(({ queue }) => queue.latestWritten());
+      const finished = await transaction.run(({ queue }) => queue.latestFinished());
 
-      expect(latest.map((row) => [row.workspaceId.value, row.version.value])).toEqual([
-        [WORKSPACE_A, 10n],
+      const [newest] = await admin.$queryRaw<{ id: string }[]>`
+        SELECT id::text AS "id" FROM config_publications
+        WHERE workspace_id = ${WORKSPACE_A}::uuid AND config_version = 10`;
+      expect(finished).toEqual([
+        { workspaceId: A, version: version(10), publicationId: newest?.id, written: true },
       ]);
     });
 
-    it("requests one manual publication at the next version", async () => {
-      await seedPublication(admin, {
-        workspaceId: WORKSPACE_A,
-        version: 4,
-        status: PublicationStatuses.WRITTEN,
-      });
+    it("reports a failed newest row of every workspace, and nothing for an empty queue", async () => {
+      expect(await transaction.run(({ queue }) => queue.latestFinished())).toEqual([]);
+      await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 1, status: FAILED });
+      await seedPublication(admin, { workspaceId: WORKSPACE_B, version: 1, status: WRITTEN });
 
-      await transaction.run(({ queue }) => queue.requestManual(A));
+      const finished = await transaction.run(({ queue }) => queue.latestFinished());
 
-      expect(await statusesOf(admin, WORKSPACE_A)).toEqual(["4:written", "5:pending"]);
-      expect((await claim())?.newestPending.value).toBe(5n);
+      expect(finished.map((row) => [row.workspaceId.value, row.written])).toEqual([
+        [WORKSPACE_A, false],
+        [WORKSPACE_B, true],
+      ]);
     });
+
+    it("tells whether a version is the workspace's newest", async () => {
+      await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 4, status: WRITTEN });
+      await seedPublication(admin, { workspaceId: WORKSPACE_B, version: 9 });
+      const isNewest = (value: number): Promise<boolean> =>
+        transaction.run(({ queue }) => queue.isNewest(A, version(value)));
+
+      expect(await isNewest(4)).toBe(true);
+      expect(await isNewest(3)).toBe(false);
+    });
+
+    it.each([
+      { above: null, next: 5 },
+      { above: 3, next: 5 },
+      { above: 40, next: 41 },
+    ])("requests one manual publication above $above and 4", async ({ above, next }) => {
+      await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 4, status: WRITTEN });
+
+      await transaction.run(({ queue }) =>
+        queue.requestRepublish(A, above === null ? null : version(above)),
+      );
+
+      expect(await statusesOf(admin, WORKSPACE_A)).toEqual([
+        "4:written",
+        `${String(next)}:pending`,
+      ]);
+      expect((await claim())?.newestPending.value).toBe(BigInt(next));
+    });
+  });
+
+  it("gives up on a transaction whose work never ends", async () => {
+    const short = new PrismaConfigPublishTransaction(publisher, { timeoutMs: 100 });
+
+    const run = short.run(() => new Promise<never>(() => undefined));
+
+    expect(await rejectionOf(run)).toMatchObject({ code: ErrorCodes.INTERNAL });
   });
 
   it("every read in one transaction sees the same moment", async () => {

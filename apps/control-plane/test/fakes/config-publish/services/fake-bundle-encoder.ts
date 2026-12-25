@@ -8,6 +8,8 @@ import { BundleHash } from "../../../../src/modules/config-publish/domain/value-
 
 export class FakeBundleEncoder implements BundleEncoder {
   readonly encoded: BundleContent[] = [];
+  /** Zero keeps the short made-up bytes. */
+  bundleBytes = 0;
   readonly #failing = new Set<string>();
 
   failFor(workspaceId: string): void {
@@ -20,7 +22,10 @@ export class FakeBundleEncoder implements BundleEncoder {
     }
     this.encoded.push(content);
     return {
-      bytes: new Uint8Array([this.encoded.length]),
+      bytes:
+        this.bundleBytes === 0
+          ? new Uint8Array([this.encoded.length])
+          : new Uint8Array(this.bundleBytes),
       hash: BundleHash.create(new Uint8Array(32).fill(this.encoded.length)),
     };
   }

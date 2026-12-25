@@ -2,6 +2,10 @@ import type { Logger } from "@vetoflux/logger";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type {
+  ApplyPendingRevocations,
+  ApplyPendingRevocationsResult,
+} from "../../application/ports/use-cases/apply-pending-revocations.use-case.port.ts";
+import type {
   FailedPublish,
   PublishedConfig,
   PublishPendingConfig,
@@ -12,8 +16,14 @@ import { PublicationErrors } from "../../domain/enums/publication-error.enum.ts"
 export interface PublishPendingConfigJobSettings {
   /** Also the first wait after a failure. */
   pollIntervalMs: number;
+  /** The longest pause of the whole loop, while Postgres or Redis is unreachable. */
   maxBackoffMs: number;
+  /** The longest wait of one failing workspace. */
+  maxWorkspaceBackoffMs: number;
 }
+
+const SLOW_PENDING_MS = 10_000;
+const SLOW_LOG_INTERVAL_MS = 30_000;
 
 interface WorkspaceBackoff {
   workspaceId: WorkspaceId;
@@ -24,19 +34,24 @@ interface WorkspaceBackoff {
 type RunOutcome = "handled" | "nothing-due" | "unavailable";
 
 export class PublishPendingConfigJob {
+  readonly #applyPendingRevocations: Pick<ApplyPendingRevocations, "execute">;
   readonly #publishPendingConfig: Pick<PublishPendingConfig, "execute">;
   readonly #logger: Logger;
   readonly #settings: PublishPendingConfigJobSettings;
   readonly #backoffs = new Map<string, WorkspaceBackoff>();
+  #failuresInARow = 0;
+  #slowLoggedAt = Number.NEGATIVE_INFINITY;
   #running = false;
   #loop: Promise<void> | null = null;
   #wake: (() => void) | null = null;
 
   constructor(deps: {
+    applyPendingRevocations: Pick<ApplyPendingRevocations, "execute">;
     publishPendingConfig: Pick<PublishPendingConfig, "execute">;
     logger: Logger;
     settings: PublishPendingConfigJobSettings;
   }) {
+    this.#applyPendingRevocations = deps.applyPendingRevocations;
     this.#publishPendingConfig = deps.publishPendingConfig;
     this.#logger = deps.logger;
     this.#settings = deps.settings;
@@ -57,15 +72,14 @@ export class PublishPendingConfigJob {
   }
 
   async #run(): Promise<void> {
-    let failuresInARow = 0;
     while (this.#running) {
       const outcome = await this.#runOnce();
       if (outcome === "unavailable") {
-        failuresInARow += 1;
-        await this.#sleep(this.#backoffMs(failuresInARow));
+        this.#failuresInARow += 1;
+        await this.#sleep(this.#pauseMs());
         continue;
       }
-      failuresInARow = 0;
+      this.#failuresInARow = 0;
       if (outcome === "nothing-due") {
         await this.#sleep(this.#settings.pollIntervalMs);
       }
@@ -73,10 +87,14 @@ export class PublishPendingConfigJob {
   }
 
   async #runOnce(): Promise<RunOutcome> {
-    const waiting = this.#stillWaiting();
     let result: PublishPendingConfigResult;
     try {
-      result = await this.#publishPendingConfig.execute({ skip: waiting });
+      // Security: every workspace's revocations go before any publish, which can be slow or fail.
+      this.#reportWaiting(await this.#applyPendingRevocations.execute());
+      if (!this.#running) {
+        return "handled";
+      }
+      result = await this.#publishPendingConfig.execute({ skip: this.#stillWaiting() });
     } catch (error) {
       this.#logger.error({ error_code: errorCodeOf(error) }, "Config publish run failed");
       return "unavailable";
@@ -95,7 +113,7 @@ export class PublishPendingConfigJob {
       case "store_ahead":
         this.#logger.error(
           { ...fieldsOf(result), reason: PublicationErrors.REDIS_AHEAD },
-          "Redis holds a newer config version than Postgres; nothing was published",
+          "Redis holds a newer config version than Postgres; a higher version was requested",
         );
         break;
     }
@@ -104,30 +122,56 @@ export class PublishPendingConfigJob {
   }
 
   #onPublished(result: PublishedConfig): void {
-    this.#logger.info(fieldsOf(result), "Config published");
+    this.#logger.info({ ...fieldsOf(result), waited_ms: result.waitedMs }, "Config published");
     if (result.unavailableUpstreamIds.length > 0) {
       this.#logger.error(
         { ...fieldsOf(result), upstream_ids: result.unavailableUpstreamIds },
         "Upstream credentials could not be sealed; the gateway blocks calls to these upstreams",
       );
     }
-    if (result.previousBundleKept) {
-      this.#logger.warn(fieldsOf(result), "The replaced config bundle got no expiry");
-    }
   }
 
-  #onFailed({ workspaceId, reason, error }: FailedPublish): RunOutcome {
+  #reportWaiting({ pending, oldestPendingMs, failed }: ApplyPendingRevocationsResult): void {
+    if (failed > 0) {
+      this.#logger.error({ failed }, "Some workspaces' revoked keys could not be removed yet");
+    }
+    const now = performance.now();
+    if (
+      oldestPendingMs === null ||
+      oldestPendingMs <= SLOW_PENDING_MS ||
+      now - this.#slowLoggedAt < SLOW_LOG_INTERVAL_MS
+    ) {
+      return;
+    }
+    this.#slowLoggedAt = now;
     this.#logger.error(
-      { workspace_id: workspaceId.value, reason, error_code: errorCodeOf(error) },
+      { pending, oldest_pending_age_ms: oldestPendingMs },
+      "Config changes are waiting too long to be published",
+    );
+  }
+
+  #onFailed({ workspaceId, reason, error, waitedMs, storeReachable }: FailedPublish): RunOutcome {
+    this.#logger.error(
+      {
+        workspace_id: workspaceId.value,
+        reason,
+        error_code: errorCodeOf(error),
+        waited_ms: waitedMs,
+      },
       "Config publish failed; it will be tried again",
     );
-    if (reason === PublicationErrors.REDIS_UNAVAILABLE) {
-      return "unavailable";
-    }
-    const failures = (this.#backoffs.get(workspaceId.value)?.failures ?? 0) + 1;
-    const retryAt = performance.now() + this.#backoffMs(failures);
-    this.#backoffs.set(workspaceId.value, { workspaceId, failures, retryAt });
-    return "handled";
+    const earlier = this.#backoffs.get(workspaceId.value)?.failures ?? 0;
+    // An outage is not this workspace's failure, but others go first once it is over.
+    const failures = storeReachable ? earlier + 1 : earlier;
+    const waitMs = storeReachable
+      ? this.#doubled(failures, this.#settings.maxWorkspaceBackoffMs)
+      : this.#doubled(this.#failuresInARow + 2, this.#settings.maxBackoffMs);
+    this.#backoffs.set(workspaceId.value, {
+      workspaceId,
+      failures,
+      retryAt: performance.now() + waitMs,
+    });
+    return storeReachable ? "handled" : "unavailable";
   }
 
   #stillWaiting(): WorkspaceId[] {
@@ -137,9 +181,12 @@ export class PublishPendingConfigJob {
       .map((backoff) => backoff.workspaceId);
   }
 
-  #backoffMs(failures: number): number {
-    const doubled = this.#settings.pollIntervalMs * 2 ** (failures - 1);
-    return Math.min(doubled, this.#settings.maxBackoffMs);
+  #pauseMs(): number {
+    return this.#doubled(this.#failuresInARow, this.#settings.maxBackoffMs);
+  }
+
+  #doubled(failures: number, maxMs: number): number {
+    return Math.min(this.#settings.pollIntervalMs * 2 ** (failures - 1), maxMs);
   }
 
   #sleep(ms: number): Promise<void> {

@@ -1,7 +1,7 @@
-import { DomainError, ErrorCodes } from "@vetoflux/errors";
-import type { WrittenVersion } from "../ports/repositories/publication-queue.repository.port.ts";
+import type { FinishedPublication } from "../ports/repositories/publication-queue.repository.port.ts";
+import type { Clock } from "../ports/services/clock.port.ts";
 import type { ConfigPublishTransaction } from "../ports/services/config-publish-transaction.port.ts";
-import type { ConfigStore } from "../ports/services/config-store.port.ts";
+import type { ConfigStore, StoredPointer } from "../ports/services/config-store.port.ts";
 import type {
   ReconcilePublishedConfig,
   ReconcilePublishedConfigResult,
@@ -10,23 +10,24 @@ import type {
 export class ReconcilePublishedConfigUseCase implements ReconcilePublishedConfig {
   readonly #transaction: ConfigPublishTransaction;
   readonly #store: ConfigStore;
+  readonly #clock: Clock;
 
-  constructor(deps: { transaction: ConfigPublishTransaction; store: ConfigStore }) {
+  constructor(deps: { transaction: ConfigPublishTransaction; store: ConfigStore; clock: Clock }) {
     this.#transaction = deps.transaction;
     this.#store = deps.store;
+    this.#clock = deps.clock;
   }
 
   async execute(): Promise<ReconcilePublishedConfigResult> {
-    const written = await this.#transaction.run(({ queue }) => queue.latestWritten());
-    const result = { checked: written.length, requested: 0, failed: 0 };
-    for (const publication of written) {
+    const finished = await this.#transaction.run(({ queue }) => queue.latestFinished());
+    const result = { checked: finished.length, requested: 0, failed: 0 };
+    for (const publication of finished) {
       try {
-        if (await this.#isLost(publication)) {
-          await this.#transaction.run(({ queue }) => queue.requestManual(publication.workspaceId));
+        if (await this.#repair(publication)) {
           result.requested += 1;
         }
       } catch (error) {
-        if (isUnreachable(error)) {
+        if (!(await this.#store.isReachable())) {
           throw error;
         }
         result.failed += 1;
@@ -35,12 +36,39 @@ export class ReconcilePublishedConfigUseCase implements ReconcilePublishedConfig
     return result;
   }
 
-  async #isLost({ workspaceId, version }: WrittenVersion): Promise<boolean> {
-    const current = await this.#store.currentVersion(workspaceId);
-    return current === null || version.isHigherThan(current);
+  /** True when a new publication was requested. */
+  async #repair(publication: FinishedPublication): Promise<boolean> {
+    const { workspaceId, version } = publication;
+    const current = await this.#store.current(workspaceId);
+    if (await this.#isIntact(publication, current)) {
+      return false;
+    }
+    return this.#transaction.run(async ({ queue }) => {
+      // A change made since the first read publishes itself and explains the difference.
+      if (!(await queue.isNewest(workspaceId, version))) {
+        return false;
+      }
+      await queue.requestRepublish(workspaceId, current?.version ?? null);
+      return true;
+    });
   }
-}
 
-function isUnreachable(error: unknown): boolean {
-  return error instanceof DomainError && error.code === ErrorCodes.DEPENDENCY_UNAVAILABLE;
+  async #isIntact(
+    { workspaceId, version, publicationId, written }: FinishedPublication,
+    current: StoredPointer | null,
+  ): Promise<boolean> {
+    if (
+      !written ||
+      current === null ||
+      current.needsRetry ||
+      !current.version.equals(version) ||
+      current.publicationId !== publicationId
+    ) {
+      return false;
+    }
+    const keyHashes = await this.#transaction.run(({ source }) =>
+      source.activeKeyHashes(workspaceId, this.#clock.now()),
+    );
+    return this.#store.holds(workspaceId, version, keyHashes);
+  }
 }

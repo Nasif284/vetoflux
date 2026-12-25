@@ -1,7 +1,8 @@
 import type {
   ClaimedWorkspace,
+  FinishedPublication,
+  PendingWorkspace,
   PublicationQueueRepository,
-  WrittenVersion,
 } from "../../../../src/modules/config-publish/application/ports/repositories/publication-queue.repository.port.ts";
 import type { PublicationError } from "../../../../src/modules/config-publish/domain/enums/publication-error.enum.ts";
 import {
@@ -16,6 +17,8 @@ import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/wo
 export interface PublicationRow {
   workspaceId: WorkspaceId;
   version: bigint;
+  id: string;
+  createdAt: Date;
   status: PublicationStatus;
   error: PublicationError | null;
   hash: string | null;
@@ -23,6 +26,8 @@ export interface PublicationRow {
 
 export class InMemoryPublicationQueueRepository implements PublicationQueueRepository {
   readonly manualRequests: string[] = [];
+  /** Workspaces another publisher holds. */
+  readonly lockedElsewhere = new Set<string>();
   #rows: PublicationRow[] = [];
   #failingRequests = new Set<string>();
 
@@ -30,8 +35,14 @@ export class InMemoryPublicationQueueRepository implements PublicationQueueRepos
     workspaceId: WorkspaceId,
     version: bigint,
     status: PublicationStatus = PublicationStatuses.PENDING,
+    createdAt: Date = new Date("2026-12-24T09:59:58Z"),
   ): void {
-    this.#rows.push({ workspaceId, version, status, error: null, hash: null });
+    const id = this.publicationId(workspaceId, version);
+    this.#rows.push({ workspaceId, version, id, createdAt, status, error: null, hash: null });
+  }
+
+  publicationId(workspaceId: WorkspaceId, version: bigint): string {
+    return `publication:${workspaceId.value}:${version.toString()}`;
   }
 
   failRequestsFor(workspaceId: WorkspaceId): void {
@@ -54,21 +65,24 @@ export class InMemoryPublicationQueueRepository implements PublicationQueueRepos
     };
   }
 
+  pendingWorkspaces(): Promise<PendingWorkspace[]> {
+    const pending = this.#rows.filter((row) => row.status === PublicationStatuses.PENDING);
+    const ids = new Map(pending.map((row) => [row.workspaceId.value, row.workspaceId]));
+    return Promise.resolve([...ids.values()].map((id) => this.#claimOf(id)));
+  }
+
   claimNextWorkspace(options: { skip: readonly WorkspaceId[] }): Promise<ClaimedWorkspace | null> {
     const oldest = this.#rows.find(
       (row) =>
         row.status === PublicationStatuses.PENDING &&
+        !this.lockedElsewhere.has(row.workspaceId.value) &&
         !options.skip.some((skipped) => skipped.equals(row.workspaceId)),
     );
-    if (oldest === undefined) {
-      return Promise.resolve(null);
-    }
-    const versions = this.#pending(oldest.workspaceId).map((row) => row.version);
-    const newest = versions.reduce((a, b) => (a > b ? a : b));
-    return Promise.resolve({
-      workspaceId: oldest.workspaceId,
-      newestPending: ConfigVersion.create(newest),
-    });
+    return Promise.resolve(oldest === undefined ? null : this.#claimOf(oldest.workspaceId));
+  }
+
+  tryLockWorkspace(workspaceId: WorkspaceId): Promise<boolean> {
+    return Promise.resolve(!this.lockedElsewhere.has(workspaceId.value));
   }
 
   markWritten(
@@ -102,7 +116,7 @@ export class InMemoryPublicationQueueRepository implements PublicationQueueRepos
     return Promise.resolve();
   }
 
-  latestWritten(): Promise<WrittenVersion[]> {
+  latestFinished(): Promise<FinishedPublication[]> {
     const latest = new Map<string, PublicationRow>();
     for (const row of this.#rows) {
       const seen = latest.get(row.workspaceId.value);
@@ -112,20 +126,40 @@ export class InMemoryPublicationQueueRepository implements PublicationQueueRepos
     }
     return Promise.resolve(
       [...latest.values()]
-        .filter((row) => row.status === PublicationStatuses.WRITTEN)
+        .filter((row) => row.status !== PublicationStatuses.PENDING)
         .map((row) => ({
           workspaceId: row.workspaceId,
           version: ConfigVersion.create(row.version),
+          publicationId: row.id,
+          written: row.status === PublicationStatuses.WRITTEN,
         })),
     );
   }
 
-  requestManual(workspaceId: WorkspaceId): Promise<void> {
+  isNewest(workspaceId: WorkspaceId, version: ConfigVersion): Promise<boolean> {
+    return Promise.resolve(!this.rows(workspaceId).some((row) => row.version > version.value));
+  }
+
+  requestRepublish(workspaceId: WorkspaceId, above: ConfigVersion | null): Promise<void> {
     if (this.#failingRequests.has(workspaceId.value)) {
       return Promise.reject(new Error("could not serialize access"));
     }
     this.manualRequests.push(workspaceId.value);
+    const versions = [above?.value ?? 0n, ...this.rows(workspaceId).map((row) => row.version)];
+    this.add(workspaceId, versions.reduce((a, b) => (a > b ? a : b)) + 1n);
     return Promise.resolve();
+  }
+
+  #claimOf(workspaceId: WorkspaceId): ClaimedWorkspace {
+    const rows = this.#pending(workspaceId);
+    const newest = rows.reduce((a, b) => (a.version > b.version ? a : b));
+    const oldest = rows.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b));
+    return {
+      workspaceId,
+      newestPending: ConfigVersion.create(newest.version),
+      publicationId: newest.id,
+      oldestPendingAt: oldest.createdAt,
+    };
   }
 
   #pending(workspaceId: WorkspaceId): PublicationRow[] {

@@ -21,6 +21,10 @@ import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts"
 import type { ConfigPublishTransaction } from "./application/ports/services/config-publish-transaction.port.ts";
 import type { ConfigStore } from "./application/ports/services/config-store.port.ts";
 import {
+  APPLY_PENDING_REVOCATIONS,
+  type ApplyPendingRevocations,
+} from "./application/ports/use-cases/apply-pending-revocations.use-case.port.ts";
+import {
   PUBLISH_PENDING_CONFIG,
   type PublishPendingConfig,
 } from "./application/ports/use-cases/publish-pending-config.use-case.port.ts";
@@ -28,6 +32,7 @@ import {
   RECONCILE_PUBLISHED_CONFIG,
   type ReconcilePublishedConfig,
 } from "./application/ports/use-cases/reconcile-published-config.use-case.port.ts";
+import { ApplyPendingRevocationsUseCase } from "./application/use-cases/apply-pending-revocations.use-case.ts";
 import { PublishPendingConfigUseCase } from "./application/use-cases/publish-pending-config.use-case.ts";
 import { ReconcilePublishedConfigUseCase } from "./application/use-cases/reconcile-published-config.use-case.ts";
 import { BundleContentRules } from "./domain/services/bundle-content-rules.ts";
@@ -46,12 +51,15 @@ export interface ConfigPublishModuleOptions {
 
 const WRITE_BUDGET_MS = 4_000;
 const MAX_BACKOFF_MS = 30_000;
+const MAX_WORKSPACE_BACKOFF_MS = 5 * 60_000;
 const MAX_CONNECTIONS = 4;
+const QUERY_TIMEOUT_MS = 5_000;
+const MAX_CONNECTION_AGE_SECONDS = 60;
 
 const PUBLISHER_PRISMA = Symbol("ConfigPublisherPrismaClient");
 const PUBLISHER_REDIS = Symbol("ConfigPublisherRedisClient");
 const CONFIG_PUBLISH_TRANSACTION = Symbol("ConfigPublishTransaction");
-const CONFIG_STORE = Symbol("ConfigStore");
+const REDIS_CONFIG_STORE = Symbol("ConfigStore");
 
 export function publishTimeLimits(commandTimeoutMs: number): {
   writeBudgetMs: number;
@@ -68,6 +76,7 @@ export class ConfigPublishModule
 {
   readonly #prisma: PrismaClient;
   readonly #redis: Redis;
+  readonly #store: RedisConfigStore;
   readonly #publishJob: PublishPendingConfigJob;
   readonly #reconcileJob: ReconcilePublishedConfigJob;
   readonly #logger: Logger;
@@ -75,12 +84,14 @@ export class ConfigPublishModule
   constructor(
     @Inject(PUBLISHER_PRISMA) prisma: PrismaClient,
     @Inject(PUBLISHER_REDIS) redis: Redis,
+    @Inject(REDIS_CONFIG_STORE) store: RedisConfigStore,
     @Inject(PublishPendingConfigJob) publishJob: PublishPendingConfigJob,
     @Inject(ReconcilePublishedConfigJob) reconcileJob: ReconcilePublishedConfigJob,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.#prisma = prisma;
     this.#redis = redis;
+    this.#store = store;
     this.#publishJob = publishJob;
     this.#reconcileJob = reconcileJob;
     this.#logger = logger;
@@ -96,6 +107,9 @@ export class ConfigPublishModule
           useFactory: (): PrismaClient =>
             createPrismaClient(config.CONFIG_PUBLISHER_DATABASE_URL.reveal(), {
               maxConnections: MAX_CONNECTIONS,
+              queryTimeoutMs: QUERY_TIMEOUT_MS,
+              idleInTransactionTimeoutMs: limits.transactionTimeoutMs,
+              maxConnectionAgeSeconds: MAX_CONNECTION_AGE_SECONDS,
             }),
         },
         {
@@ -115,9 +129,18 @@ export class ConfigPublishModule
           inject: [PUBLISHER_PRISMA],
         },
         {
-          provide: CONFIG_STORE,
-          useFactory: (redis: Redis): ConfigStore => new RedisConfigStore(redis),
+          provide: REDIS_CONFIG_STORE,
+          useFactory: (redis: Redis): RedisConfigStore => new RedisConfigStore(redis),
           inject: [PUBLISHER_REDIS],
+        },
+        {
+          provide: APPLY_PENDING_REVOCATIONS,
+          useFactory: (
+            transaction: ConfigPublishTransaction,
+            store: ConfigStore,
+          ): ApplyPendingRevocations =>
+            new ApplyPendingRevocationsUseCase({ transaction, store, clock: new SystemClock() }),
+          inject: [CONFIG_PUBLISH_TRANSACTION, REDIS_CONFIG_STORE],
         },
         {
           provide: PUBLISH_PENDING_CONFIG,
@@ -143,7 +166,7 @@ export class ConfigPublishModule
               clock: new SystemClock(),
               writeBudgetMs: limits.writeBudgetMs,
             }),
-          inject: [CONFIG_PUBLISH_TRANSACTION, CONFIG_STORE],
+          inject: [CONFIG_PUBLISH_TRANSACTION, REDIS_CONFIG_STORE],
         },
         {
           provide: RECONCILE_PUBLISHED_CONFIG,
@@ -151,21 +174,27 @@ export class ConfigPublishModule
             transaction: ConfigPublishTransaction,
             store: ConfigStore,
           ): ReconcilePublishedConfig =>
-            new ReconcilePublishedConfigUseCase({ transaction, store }),
-          inject: [CONFIG_PUBLISH_TRANSACTION, CONFIG_STORE],
+            new ReconcilePublishedConfigUseCase({ transaction, store, clock: new SystemClock() }),
+          inject: [CONFIG_PUBLISH_TRANSACTION, REDIS_CONFIG_STORE],
         },
         {
           provide: PublishPendingConfigJob,
-          useFactory: (publishPendingConfig: PublishPendingConfig, logger: Logger) =>
+          useFactory: (
+            applyPendingRevocations: ApplyPendingRevocations,
+            publishPendingConfig: PublishPendingConfig,
+            logger: Logger,
+          ) =>
             new PublishPendingConfigJob({
+              applyPendingRevocations,
               publishPendingConfig,
               logger,
               settings: {
                 pollIntervalMs: config.CONFIG_PUBLISH_POLL_INTERVAL_MS,
                 maxBackoffMs: MAX_BACKOFF_MS,
+                maxWorkspaceBackoffMs: MAX_WORKSPACE_BACKOFF_MS,
               },
             }),
-          inject: [PUBLISH_PENDING_CONFIG, LOGGER],
+          inject: [APPLY_PENDING_REVOCATIONS, PUBLISH_PENDING_CONFIG, LOGGER],
         },
         {
           provide: ReconcilePublishedConfigJob,
@@ -206,7 +235,12 @@ export class ConfigPublishModule
     });
     try {
       await this.#redis.connect();
-    } catch {
+      await this.#store.prepare();
+    } catch (error) {
+      // A login without its rights could never publish, so it stops the start instead.
+      if (await this.#store.isReachable()) {
+        throw error;
+      }
       this.#logger.warn("Redis is not reachable yet; the client keeps trying");
     }
   }

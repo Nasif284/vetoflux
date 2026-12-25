@@ -29,6 +29,18 @@ export const ConfigPublishErrors = {
   storeStateInvalid: () =>
     new DomainError(ErrorCodes.INTERNAL, "The config store holds a pointer that cannot be read."),
 
+  storeAccessDenied: () =>
+    new DomainError(ErrorCodes.INTERNAL, "The config store refuses a command this login needs."),
+
+  bundleMissing: () =>
+    new DomainError(ErrorCodes.CONFLICT, "The new bundle was gone before the pointer moved."),
+
+  bundleTooLarge: () =>
+    new DomainError(ErrorCodes.PAYLOAD_TOO_LARGE, "The workspace's bundle is over the size limit."),
+
+  transactionTimedOut: () =>
+    new DomainError(ErrorCodes.INTERNAL, "The database transaction did not end in time."),
+
   pointerNotMoved: () =>
     new DomainError(ErrorCodes.CONFLICT, "Another publisher already moved the pointer."),
 
