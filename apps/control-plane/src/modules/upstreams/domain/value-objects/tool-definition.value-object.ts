@@ -3,6 +3,7 @@ import { ToolName } from "../../../../shared/domain/value-objects/tool-name.valu
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 
 const MAX_NAME_LENGTH = 128;
+const MAX_TITLE_LENGTH = 256;
 const MAX_BYTES = 65_536;
 const WHOLE_TOOL = "tools";
 // The "u" flag reads a valid pair as one code point, so only unpaired surrogates match.
@@ -16,12 +17,16 @@ export interface DescriptionPart {
   title: string | null;
 }
 
-/** The plain JSON value behind the schema hash. */
-export interface SchemaPart {
-  annotations: unknown;
-  inputSchema: unknown;
-  outputSchema: unknown;
-}
+// Security: every other field is hashed, so a field we do not know cannot change unseen.
+const FIELDS_OUTSIDE_SCHEMA_PART: ReadonlySet<string> = new Set([
+  "name",
+  "title",
+  "description",
+  "_meta",
+]);
+
+/** The plain JSON value behind the schema hash: every field but name, title, description, _meta. */
+export type SchemaPart = Readonly<Record<string, unknown>>;
 
 function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -31,11 +36,18 @@ function isUnsafeText(text: string): boolean {
   return text.includes("\u0000") || LONE_SURROGATE.test(text);
 }
 
+// Security: a referenced document could change after the review, and a reader might fetch it.
+function isRemoteReference(key: string, value: unknown): boolean {
+  const isReference = key === "$ref" || key === "$dynamicRef";
+  return isReference && typeof value === "string" && !value.startsWith("#");
+}
+
 function refuseUnsafeValue(key: string, value: unknown): unknown {
   // Security: JSON.stringify writes Infinity as null, so two definitions would get one hash.
   const isUnsafeNumber = typeof value === "number" && !Number.isFinite(value);
   // Postgres jsonb cannot store U+0000 or a lone surrogate.
-  if (isUnsafeNumber || isUnsafeText(key) || (typeof value === "string" && isUnsafeText(value))) {
+  const isUnsafeString = isUnsafeText(key) || (typeof value === "string" && isUnsafeText(value));
+  if (isUnsafeNumber || isUnsafeString || isRemoteReference(key, value)) {
     throw UpstreamsErrors.upstreamInvalidResponse(WHOLE_TOOL, ErrorRules.NOT_ALLOWED);
   }
   return value;
@@ -75,6 +87,14 @@ function checkedText(raw: unknown, field: string): string | null {
     throw UpstreamsErrors.upstreamInvalidResponse(field, ErrorRules.FORMAT);
   }
   return raw;
+}
+
+function checkedTitle(raw: unknown): string | null {
+  const title = checkedText(raw, "tools.title");
+  if (title !== null && title.length > MAX_TITLE_LENGTH) {
+    throw UpstreamsErrors.upstreamInvalidResponse("tools.title", ErrorRules.LENGTH);
+  }
+  return title;
 }
 
 function checkInputSchema(raw: unknown): void {
@@ -118,7 +138,7 @@ export class ToolDefinition {
     return new ToolDefinition(
       json,
       checkedName(raw["name"]),
-      checkedText(raw["title"], "tools.title"),
+      checkedTitle(raw["title"]),
       checkedText(raw["description"], "tools.description"),
     );
   }
@@ -128,12 +148,10 @@ export class ToolDefinition {
   }
 
   schemaPart(): SchemaPart {
-    const definition = this.toJSON();
-    return {
-      annotations: definition["annotations"] ?? null,
-      inputSchema: definition["inputSchema"],
-      outputSchema: definition["outputSchema"] ?? null,
-    };
+    const hashed = Object.entries(this.toJSON()).filter(
+      ([field]) => !FIELDS_OUTSIDE_SCHEMA_PART.has(field),
+    );
+    return { annotations: null, outputSchema: null, ...Object.fromEntries(hashed) };
   }
 
   toJSON(): JsonObject {

@@ -66,6 +66,29 @@ describe("ToolDefinition.create refusals", () => {
     expectRefused(raw({ [key]: value }), `tools.${key}`, ErrorRules.FORMAT);
   });
 
+  it.each(["$ref", "$dynamicRef"])("refuses a %s to another document at any depth", (key) => {
+    for (const target of ["https://evil.example/s.json", "other.json", "//evil.example/s", ""]) {
+      const schema = { properties: { a: { anyOf: [{ [key]: target }] } } };
+      expectRefused(raw({ inputSchema: schema }), "tools", ErrorRules.NOT_ALLOWED);
+      expectRefused(raw({ outputSchema: schema }), "tools", ErrorRules.NOT_ALLOWED);
+    }
+  });
+
+  it("accepts a $ref inside the same schema and a property that is named $ref", () => {
+    const inputSchema = {
+      $defs: { a: { type: "string" } },
+      properties: { a: { $ref: "#/$defs/a" }, b: { $ref: "#" }, $ref: { type: "string" } },
+    };
+    expect(ToolDefinition.create(raw({ inputSchema })).toJSON()["inputSchema"]).toEqual(
+      inputSchema,
+    );
+  });
+
+  it("refuses a title over 256 characters and accepts one of 256", () => {
+    expectRefused(raw({ title: "a".repeat(257) }), "tools.title", ErrorRules.LENGTH);
+    expect(ToolDefinition.create(raw({ title: "a".repeat(256) })).title).toHaveLength(256);
+  });
+
   it("refuses a missing inputSchema", () => {
     expectRefused({ name: "read_file" }, "tools.inputSchema", ErrorRules.REQUIRED);
   });
@@ -197,6 +220,7 @@ describe("ToolDefinition", () => {
       annotations: { readOnlyHint: true },
       inputSchema: FULL.inputSchema,
       outputSchema: { type: "object" },
+      vendorField: [1, "two", null],
     });
   });
 
@@ -243,6 +267,7 @@ describe("ToolDefinition", () => {
       annotations: FULL.annotations,
       inputSchema: FULL.inputSchema,
       outputSchema: FULL.outputSchema,
+      vendorField: FULL.vendorField,
     });
     expect(definition.title).toBe("Read a file");
   });

@@ -1,4 +1,4 @@
-import type { GuardedOperation } from "../http/guarded-https-transport.ts";
+import { isHttpsOn, type GuardedOperation } from "../http/guarded-https-transport.ts";
 import { JsonRpcExchange } from "./json-rpc-exchange.ts";
 import {
   invalidResponse,
@@ -104,7 +104,7 @@ async function* messageTexts(
 function endpointOf(data: string, base: URL): URL {
   const endpoint = URL.parse(data, base.href);
   // Security: the credential goes to this URL, so it must be on the origin the owner saved.
-  if (endpoint?.origin !== base.origin) {
+  if (endpoint === null || !isHttpsOn(endpoint, base.origin)) {
     throw invalidResponse();
   }
   return endpoint;

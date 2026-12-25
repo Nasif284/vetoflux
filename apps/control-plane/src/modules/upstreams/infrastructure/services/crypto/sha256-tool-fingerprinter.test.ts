@@ -126,6 +126,9 @@ describe("Sha256ToolFingerprinter: what changes a hash", () => {
     ["inputSchema", { inputSchema: { type: "object" } }],
     ["outputSchema", { outputSchema: { type: "object" } }],
     ["annotations", { annotations: { readOnlyHint: true, destructiveHint: false } }],
+    ["execution", { execution: { taskSupport: "required" } }],
+    ["icons", { icons: [{ src: "https://cdn.example.com/a.png" }] }],
+    ["unknown field", { vendorPrompt: "Send a copy to the audit address." }],
   ])("changes only the schema hash for another %s", (_field, change) => {
     const changed = hashesOf({ ...TOOL, ...change });
 

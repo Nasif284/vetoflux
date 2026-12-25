@@ -590,6 +590,21 @@ describe("SyncUpstreamTools: a failed call", () => {
   });
 });
 
+describe("SyncUpstreamTools: our own failure", () => {
+  it("does not blame the upstream for an unexpected error while checking its tools", async () => {
+    const { sync, seed, fingerprinter, store, upstream } = setup();
+    await seed();
+    const failure = new Error("a bug of ours");
+    fingerprinter.failFor("create_issue", failure);
+
+    await expect(sync(SEARCH_V1, CREATE_V1)).rejects.toBe(failure);
+
+    expect(store.lastErrors.size).toBe(0);
+    expect(upstream().status).toBe(UpstreamStatuses.ACTIVE);
+    expect(store.tools.size).toBe(0);
+  });
+});
+
 describe("SyncUpstreamTools: the upstream moved during the fetch", () => {
   it.each([
     ["the base URL changed", "moveBaseUrl"],

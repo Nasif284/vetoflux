@@ -104,6 +104,13 @@ function keyProblems(config: ConfigPublisherConfig): ConfigProblem[] {
 }
 
 function keyIdProblems(config: ConfigPublisherConfig): ConfigProblem[] {
+  // Security: the id says which key wrapped a value, so two keys must never share one.
+  if (config.LOCAL_KMS_KEY_ID === config.GATEWAY_LOCAL_KMS_KEY_ID) {
+    return [
+      { variable: "LOCAL_KMS_KEY_ID", rule: "must differ from GATEWAY_LOCAL_KMS_KEY_ID" },
+      { variable: "GATEWAY_LOCAL_KMS_KEY_ID", rule: "must differ from LOCAL_KMS_KEY_ID" },
+    ];
+  }
   return (["LOCAL_KMS_KEY_ID", "GATEWAY_LOCAL_KMS_KEY_ID"] as const)
     .filter((variable) => !LOCAL_KMS_KEY_ID_PATTERN.test(config[variable]))
     .map((variable) => ({ variable, rule: LOCAL_KMS_KEY_ID_RULE }));

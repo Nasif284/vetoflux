@@ -12,12 +12,12 @@ export class ToolName {
     this.value = value;
   }
 
-  static create(raw: string): ToolName {
+  static create(raw: string, field = "toolName"): ToolName {
     if (raw.length < 1 || raw.length > MAX_LENGTH) {
-      throw SharedErrors.toolNamesInvalid(ErrorRules.LENGTH);
+      throw SharedErrors.toolNamesInvalid(field, ErrorRules.LENGTH);
     }
     if (!TOOL_NAME_PATTERN.test(raw)) {
-      throw SharedErrors.toolNamesInvalid(ErrorRules.PATTERN);
+      throw SharedErrors.toolNamesInvalid(field, ErrorRules.PATTERN);
     }
     return new ToolName(raw);
   }
@@ -30,14 +30,14 @@ export class ToolNames {
     this.values = Object.freeze([...values]);
   }
 
-  static create(raw: readonly string[]): ToolNames {
+  static create(raw: readonly string[], field = "toolNames"): ToolNames {
     if (raw.length > MAX_NAMES) {
-      throw SharedErrors.toolNamesInvalid(ErrorRules.LENGTH);
+      throw SharedErrors.toolNamesInvalid(field, ErrorRules.LENGTH);
     }
     if (new Set(raw).size !== raw.length) {
-      throw SharedErrors.toolNamesInvalid(ErrorRules.NOT_ALLOWED);
+      throw SharedErrors.toolNamesInvalid(field, ErrorRules.NOT_ALLOWED);
     }
-    return new ToolNames(raw.map((name) => ToolName.create(name).value));
+    return new ToolNames(raw.map((name) => ToolName.create(name, field).value));
   }
 
   isEmpty(): boolean {

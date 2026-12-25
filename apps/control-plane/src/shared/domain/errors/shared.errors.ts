@@ -40,12 +40,10 @@ export const SharedErrors = {
       details: [{ field: "tokenHash", rule: ErrorRules.LENGTH }],
     }),
 
-  toolNamesInvalid: (rule: ErrorRule) =>
-    new DomainError(
-      ErrorCodes.VALIDATION_FAILED,
-      "The grant settings are not valid for this upstream.",
-      { details: [{ field: "allowedToolNames", rule }] },
-    ),
+  toolNamesInvalid: (field: string, rule: ErrorRule) =>
+    new DomainError(ErrorCodes.VALIDATION_FAILED, "Tool names are not valid.", {
+      details: [{ field, rule }],
+    }),
 
   requestValidationFailed: (details: readonly ErrorDetail[]) =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Request validation failed", { details }),

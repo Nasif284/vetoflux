@@ -5,6 +5,8 @@ const REFUSED_IPV4_RANGES: readonly Ipv4Range[] = [
   ["10.0.0.0", 8],
   ["100.64.0.0", 10],
   ["127.0.0.0", 8],
+  // Security: a public address that reaches Azure's platform services from inside Azure.
+  ["168.63.129.16", 32],
   ["169.254.0.0", 16],
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
@@ -98,7 +100,8 @@ function isPublicIpv6(groups: readonly number[]): boolean {
   const [first = 0, second = 0] = groups;
   const isGlobalUnicast = (first & 0xe000) === 0x2000;
   const isIetfProtocol = first === 0x2001 && second < 0x200;
-  const isDocumentation = first === 0x2001 && second === 0xdb8;
+  const isDocumentation =
+    (first === 0x2001 && second === 0xdb8) || (first === 0x3fff && second < 0x1000);
   const is6to4 = first === 0x2002;
   return isGlobalUnicast && !isIetfProtocol && !isDocumentation && !is6to4;
 }

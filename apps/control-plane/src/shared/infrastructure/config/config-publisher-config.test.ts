@@ -211,6 +211,18 @@ describe("loadConfigPublisherConfig", () => {
     });
   });
 
+  it("refuses the same key id for both keys and names both variables", () => {
+    const error = loadError(
+      envWith({ LOCAL_KMS_KEY_ID: "local-leak", GATEWAY_LOCAL_KMS_KEY_ID: "local-leak" }),
+    );
+
+    expect(problemVariables(error).sort()).toEqual([
+      "GATEWAY_LOCAL_KMS_KEY_ID",
+      "LOCAL_KMS_KEY_ID",
+    ]);
+    expect(error.message).not.toContain("leak");
+  });
+
   describe.each([
     ["CONFIG_PUBLISH_POLL_INTERVAL_MS", 100, 10_000],
     ["CONFIG_RECONCILE_INTERVAL_MS", 10_000, 600_000],

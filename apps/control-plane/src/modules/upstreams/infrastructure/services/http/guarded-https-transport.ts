@@ -146,7 +146,7 @@ class HttpsOperation implements GuardedOperation {
       throw this.#stopReason;
     }
     // Security: an upstream can name the next URL; the credential never leaves its own origin.
-    if (url.origin !== this.#origin) {
+    if (!isHttpsOn(url, this.#origin)) {
       throw new UpstreamRequestError(UpstreamSyncFailures.INVALID_RESPONSE);
     }
     // Security: Node calls no lookup for an IP address, so it is checked here.
@@ -192,6 +192,8 @@ class HttpsOperation implements GuardedOperation {
       outgoing.once("close", () => {
         clearTimeout(connectTimer);
         this.#openRequests.delete(outgoing);
+        // Security: Node closes a 101 answer without an error, so only this ends the wait.
+        reject(this.#asRequestError(null, UpstreamSyncFailures.INVALID_RESPONSE));
       });
       outgoing.once("response", (response) => {
         // Without a listener, a connection lost before the body is read could crash the process.
@@ -227,6 +229,10 @@ class HttpsOperation implements GuardedOperation {
         }
         yield chunk;
       }
+      // Security: a stream we cut at the deadline can look complete, so it is checked here.
+      if (this.#stopReason !== null) {
+        throw this.#stopReason;
+      }
     } catch (error) {
       throw this.#asRequestError(error, UpstreamSyncFailures.UNREACHABLE);
     }
@@ -243,6 +249,11 @@ class HttpsOperation implements GuardedOperation {
       isHttpParseError(error) ? UpstreamSyncFailures.INVALID_RESPONSE : otherwise,
     );
   }
+}
+
+/** Also checks the scheme, because `blob:https://host/x` has the origin of `https://host`. */
+export function isHttpsOn(url: URL, origin: string): boolean {
+  return url.protocol === "https:" && url.origin === origin;
 }
 
 function hostOf(url: URL): string {

@@ -2,6 +2,7 @@ import type {
   ToolsTransaction,
   ToolsTransactionRepositories,
 } from "../../../../src/modules/upstreams/application/ports/services/tools-transaction.port.ts";
+import { ToolFingerprintStatuses } from "../../../../src/modules/upstreams/domain/enums/tool-fingerprint-status.enum.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
@@ -51,25 +52,32 @@ export class InMemoryToolsTransaction implements ToolsTransaction {
     this.workspacesSeen.push({ ...scope });
     const before = this.#store.snapshot();
     this.isOpen = true;
+    this.repositories.sealedCredentials.openFor(scope.workspaceId);
     try {
       const result = await work(this.repositories);
-      this.#checkForeignKeys();
+      this.#checkAtCommit();
       return result;
     } catch (error) {
       this.#store.restore(before);
       throw error;
     } finally {
       this.isOpen = false;
+      this.repositories.sealedCredentials.openFor(null);
     }
   }
 
-  // The real foreign keys are deferred, so the database also checks them only at commit.
-  #checkForeignKeys(): void {
+  // The real foreign keys and approval trigger are deferred, so they too run only at commit.
+  #checkAtCommit(): void {
     for (const { tool } of this.#store.tools.values()) {
       for (const id of [tool.currentFingerprintId, tool.approvedFingerprintId]) {
         if (id !== null && !this.#store.fingerprints.has(id.value)) {
           throw new Error("A tool points at a fingerprint that is not stored");
         }
+      }
+      const approvedId = tool.approvedFingerprintId?.value;
+      const approved = approvedId && this.#store.fingerprints.get(approvedId)?.fingerprint;
+      if (approved && approved.status !== ToolFingerprintStatuses.APPROVED) {
+        throw new Error("A tool's approved fingerprint was never approved");
       }
     }
     for (const { fingerprint } of this.#store.fingerprints.values()) {

@@ -1,3 +1,4 @@
+import { ErrorCodes, isDomainError } from "@vetoflux/errors";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { Upstream } from "../../../domain/entities/upstream.entity.ts";
@@ -151,7 +152,10 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
         hashes: this.#deps.fingerprinter.fingerprint(definition),
       }));
     } catch (error) {
-      await this.#recordFailure(scope, source, UpstreamSyncFailures.INVALID_RESPONSE);
+      // Any other error is ours, so it says nothing about the upstream.
+      if (isDomainError(error) && error.code === ErrorCodes.UPSTREAM_INVALID_RESPONSE) {
+        await this.#recordFailure(scope, source, UpstreamSyncFailures.INVALID_RESPONSE);
+      }
       throw error;
     }
   }

@@ -57,7 +57,7 @@ function checkToolScope(input: SetAgentGrantInput): ToolNames {
   if (input.toolScope === ToolScopes.ALL && hasNames) {
     throw AgentsErrors.grantInvalid("allowedToolNames", ErrorRules.NOT_ALLOWED);
   }
-  return ToolNames.create(input.allowedToolNames);
+  return ToolNames.create(input.allowedToolNames, "allowedToolNames");
 }
 
 function checkModelLimits(input: SetAgentGrantInput): void {

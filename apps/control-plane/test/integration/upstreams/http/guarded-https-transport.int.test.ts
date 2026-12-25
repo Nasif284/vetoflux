@@ -306,6 +306,20 @@ describe("GuardedHttpsTransport broken answers", () => {
     await expectFailure(operation.request(get), UpstreamSyncFailures.INVALID_RESPONSE);
   });
 
+  it("refuses a 101 answer at once instead of waiting for ever", async () => {
+    const server = await startServer((_request, response) => {
+      response.socket?.write(
+        "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n",
+      );
+    });
+    const { operation, get } = openOperation(server.port);
+    const startedAt = Date.now();
+
+    await expectFailure(operation.request(get), UpstreamSyncFailures.INVALID_RESPONSE);
+
+    expect(Date.now() - startedAt).toBeLessThan(2000);
+  });
+
   it("fails a body that is cut off instead of returning part of it", async () => {
     const server = await startServer((_request, response) => {
       response.writeHead(200, { "content-length": "100" });
@@ -327,6 +341,21 @@ describe("GuardedHttpsTransport deadlines", () => {
 
   it("times out while reading a body that never ends", async () => {
     const server = await startServer(neverEndBody);
+    const { operation, get } = openOperation(server.port, { limits: { operationMs: 300 } });
+
+    const response = await operation.request(get);
+
+    await expectFailure(readBody(response), UpstreamSyncFailures.TIMEOUT);
+  });
+
+  it("times out in the middle of a stream without a length, never ending it as complete", async () => {
+    const server = await startServer((_request, response) => {
+      response.socket?.write("HTTP/1.1 200 OK\r\ncontent-type: text/plain\r\n\r\n");
+      const timer = setInterval(() => response.socket?.write("x".repeat(700)), 2);
+      response.socket?.once("close", () => {
+        clearInterval(timer);
+      });
+    });
     const { operation, get } = openOperation(server.port, { limits: { operationMs: 300 } });
 
     const response = await operation.request(get);
@@ -414,6 +443,7 @@ describe("GuardedHttpsTransport origin", () => {
     { name: "another host", url: (port: number) => `https://other.mcp.test:${String(port)}/mcp` },
     { name: "another port", url: (port: number) => `https://mcp.test:${String(port + 1)}/mcp` },
     { name: "plain http", url: (port: number) => `http://mcp.test:${String(port)}/mcp` },
+    { name: "a blob", url: (port: number) => `blob:https://mcp.test:${String(port)}/mcp` },
   ])("refuses a request to $name than the base URL", async ({ url }) => {
     const server = await startServer();
     const { operation, hostnames } = openOperation(server.port);

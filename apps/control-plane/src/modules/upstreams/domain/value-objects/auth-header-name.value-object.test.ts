@@ -55,6 +55,9 @@ describe("AuthHeaderName", () => {
     "X-Forwarded-Host",
     "X-Forwarded-Proto",
     "X-Real-IP",
+    "Accept",
+    "Accept-Encoding",
+    "User-Agent",
   ])("AuthHeaderName refuses the forbidden header %s", (raw) => {
     expectRefused(raw, ErrorRules.FORBIDDEN_HEADER);
   });
