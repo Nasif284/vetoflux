@@ -56,6 +56,12 @@ export const AgentsErrors = {
   keyLimitReached: () =>
     new DomainError(ErrorCodes.KEY_LIMIT, "The agent already has two active keys."),
 
+  grantLimitReached: () =>
+    new DomainError(ErrorCodes.CONFLICT, "The workspace already has 2000 grants."),
+
+  grantedToolNameLimitReached: () =>
+    new DomainError(ErrorCodes.CONFLICT, "The workspace's grants already list 10000 tool names."),
+
   versionConflict: () =>
     new DomainError(ErrorCodes.VERSION_CONFLICT, "The agent was changed by someone else."),
 

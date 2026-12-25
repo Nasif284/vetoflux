@@ -53,6 +53,10 @@ export class PrismaToolRepository implements ToolRepository {
     }));
   }
 
+  countLive(workspaceId: WorkspaceId): Promise<number> {
+    return this.#tx.tool.count({ where: { workspaceId: workspaceId.value, archivedAt: null } });
+  }
+
   async insert(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void> {
     await this.#tx.tool.createMany({
       data: tools.map((tool) => ({

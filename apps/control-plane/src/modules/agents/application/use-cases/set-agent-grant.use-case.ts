@@ -5,6 +5,7 @@ import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { GrantableUpstreamKinds } from "../../domain/enums/grantable-upstream-kind.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
+import type { AgentGrantRepository } from "../ports/repositories/agent-grant.repository.port.ts";
 import type { GrantableToolRepository } from "../ports/repositories/grantable-tool.repository.port.ts";
 import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
@@ -17,6 +18,9 @@ import type {
 import { checkedAgentId } from "./checked-agent-id.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
 import { toGrantSummary } from "./grant-summary.ts";
+
+const MAX_GRANTS = 2_000;
+const MAX_LISTED_TOOL_NAMES = 10_000;
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
@@ -40,6 +44,26 @@ async function requireKnownTools(tools: GrantableToolRepository, grant: AgentGra
   const missing = await tools.missingNames(grant.upstreamId, grant.allowedToolNames.values);
   if (missing.length > 0) {
     throw AgentsErrors.grantInvalid("allowedToolNames", ErrorRules.UNKNOWN_TOOL);
+  }
+}
+
+// Security: grants without a limit would make a bundle too large to publish, revocations included.
+async function requireWithinLimits(
+  grants: AgentGrantRepository,
+  previous: AgentGrant | null,
+  stored: AgentGrant,
+): Promise<void> {
+  const addedNames =
+    stored.allowedToolNames.values.length - (previous?.allowedToolNames.values.length ?? 0);
+  if (previous !== null && addedNames <= 0) {
+    return;
+  }
+  const usage = await grants.usageIn(stored.workspaceId);
+  if (previous === null && usage.grants > MAX_GRANTS) {
+    throw AgentsErrors.grantLimitReached();
+  }
+  if (addedNames > 0 && usage.toolNames > MAX_LISTED_TOOL_NAMES) {
+    throw AgentsErrors.grantedToolNameLimitReached();
   }
 }
 
@@ -100,6 +124,8 @@ export class SetAgentGrantUseCase implements SetAgentGrant {
       const configVersion = await repositories.configPublications.request(
         ConfigPublicationReasons.AGENT_CHANGED,
       );
+      // The request locks the workspace row, so two grants at once cannot both pass the limit.
+      await requireWithinLimits(repositories.grants, previous, stored);
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.GRANT_SET,

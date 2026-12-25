@@ -459,6 +459,18 @@ describe("PrismaToolRepository", () => {
     });
   });
 
+  it("counts the live tools of the workspace, not archived ones or another workspace's", async () => {
+    await seedTool(1);
+    await seedTool(2, { archived: true });
+    await seedTool(91, { workspaceId: WORKSPACE_B, upstreamId: UPSTREAM_B });
+
+    const count = await inWorkspaceA((repository) =>
+      repository.countLive(WorkspaceId.create(WORKSPACE_A)),
+    );
+
+    expect(count).toBe(1);
+  });
+
   describe("another workspace", () => {
     beforeEach(async () => {
       await seedTool(90, { workspaceId: WORKSPACE_B, upstreamId: UPSTREAM_B });

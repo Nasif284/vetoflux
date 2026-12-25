@@ -385,4 +385,27 @@ describe("PrismaAgentGrantRepository", () => {
       expect(String(error)).toMatch(/no workspace context|insufficient_privilege|42501/i);
     });
   });
+
+  it("counts the grants and listed names of live agents in this workspace only", async () => {
+    const archived = rowId(203);
+    await seedAdminAgent(admin, archived, WORKSPACE_A, "old-bot", { archived: true });
+    const grants = [
+      { id: GRANT_1, workspaceId: WORKSPACE_A, agentId: AGENT_1, upstreamId: UPSTREAM_1 },
+      { id: GRANT_2, workspaceId: WORKSPACE_A, agentId: AGENT_2, upstreamId: UPSTREAM_1 },
+      { id: rowId(403), workspaceId: WORKSPACE_A, agentId: archived, upstreamId: UPSTREAM_1 },
+      { id: rowId(404), workspaceId: WORKSPACE_B, agentId: AGENT_B, upstreamId: UPSTREAM_B },
+    ];
+    for (const grant of grants) {
+      await seedAdminGrant(admin, grant);
+    }
+    await admin.$executeRaw`
+      UPDATE agent_grants SET tool_scope = 'listed', allowed_tool_names = ARRAY['search', 'read']
+      WHERE id <> ${GRANT_2}::uuid`;
+
+    const usage = await withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_A }, (tx) =>
+      new PrismaAgentGrantRepository(tx).usageIn(WorkspaceId.create(WORKSPACE_A)),
+    );
+
+    expect(usage).toEqual({ grants: 2, toolNames: 2 });
+  });
 });

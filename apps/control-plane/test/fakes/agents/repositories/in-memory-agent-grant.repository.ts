@@ -1,10 +1,12 @@
 import type {
   AgentGrantRepository,
   AgentGrantWithUpstreamName,
+  GrantUsage,
 } from "../../../../src/modules/agents/application/ports/repositories/agent-grant.repository.port.ts";
 import { AgentGrant } from "../../../../src/modules/agents/domain/entities/agent-grant.entity.ts";
 import type { AgentId } from "../../../../src/modules/agents/domain/value-objects/agent-id.value-object.ts";
 import type { UpstreamId } from "../../../../src/modules/agents/domain/value-objects/upstream-id.value-object.ts";
+import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { InMemoryAgentsStore, StoredAgentGrant } from "./in-memory-agents-store.ts";
 
 function isPair(stored: StoredAgentGrant, agentId: AgentId, upstreamId: UpstreamId): boolean {
@@ -15,6 +17,8 @@ export class InMemoryAgentGrantRepository implements AgentGrantRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
   calls = 0;
+  /** Counted on top of the stored grants, so a test need not store thousands. */
+  extraUsage: GrantUsage = { grants: 0, toolNames: 0 };
 
   constructor(store: InMemoryAgentsStore) {
     this.#store = store;
@@ -68,6 +72,19 @@ export class InMemoryAgentGrantRepository implements AgentGrantRepository {
         ? [...this.#store.grants, entry]
         : this.#store.grants.map((candidate) => (candidate === existing ? entry : candidate));
     return Promise.resolve(stored);
+  }
+
+  usageIn(workspaceId: WorkspaceId): Promise<GrantUsage> {
+    const live = this.#store.grants.filter(
+      ({ grant }) =>
+        grant.workspaceId.equals(workspaceId) &&
+        this.#store.agents.get(grant.agentId.value)?.isArchived() === false,
+    );
+    const names = live.reduce((sum, { grant }) => sum + grant.allowedToolNames.values.length, 0);
+    return Promise.resolve({
+      grants: live.length + this.extraUsage.grants,
+      toolNames: names + this.extraUsage.toolNames,
+    });
   }
 
   remove(agentId: AgentId, upstreamId: UpstreamId): Promise<AgentGrant | null> {

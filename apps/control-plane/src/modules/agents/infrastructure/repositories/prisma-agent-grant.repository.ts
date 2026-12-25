@@ -1,7 +1,9 @@
+import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   AgentGrantRepository,
   AgentGrantWithUpstreamName,
+  GrantUsage,
 } from "../../application/ports/repositories/agent-grant.repository.port.ts";
 import type { AgentGrant } from "../../domain/entities/agent-grant.entity.ts";
 import type { AgentId } from "../../domain/value-objects/agent-id.value-object.ts";
@@ -49,6 +51,16 @@ export class PrismaAgentGrantRepository implements AgentGrantRepository {
       throw new Error("The upserted grant was not returned.");
     }
     return AgentGrantMapper.toDomain(row);
+  }
+
+  async usageIn(workspaceId: WorkspaceId): Promise<GrantUsage> {
+    const rows = await this.#tx.$queryRaw<GrantUsage[]>`
+      SELECT count(*)::integer AS "grants",
+             COALESCE(sum(cardinality(g.allowed_tool_names)), 0)::integer AS "toolNames"
+      FROM agent_grants AS g
+      JOIN agents AS a ON a.workspace_id = g.workspace_id AND a.id = g.agent_id
+      WHERE g.workspace_id = ${workspaceId.value}::uuid AND a.archived_at IS NULL`;
+    return rows[0] ?? { grants: 0, toolNames: 0 };
   }
 
   async remove(agentId: AgentId, upstreamId: UpstreamId): Promise<AgentGrant | null> {

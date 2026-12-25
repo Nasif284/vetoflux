@@ -16,6 +16,8 @@ import { copyTool, type InMemoryUpstreamsStore } from "./in-memory-upstreams-sto
 export class InMemoryToolRepository implements ToolRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
+  /** Counted on top of the stored tools, so a test need not store thousands. */
+  extraLive = 0;
   readonly lockedIds: string[] = [];
   readonly lockedUpstreamIds: string[] = [];
 
@@ -46,6 +48,11 @@ export class InMemoryToolRepository implements ToolRepository {
           tool.approvedFingerprintId === null ? null : this.#hashesOf(tool.approvedFingerprintId),
       }));
     return Promise.resolve(tools);
+  }
+
+  countLive(workspaceId: WorkspaceId): Promise<number> {
+    const live = this.#inWorkspace(workspaceId).filter((tool) => !tool.isArchived());
+    return Promise.resolve(live.length + this.extraLive);
   }
 
   insert(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void> {
