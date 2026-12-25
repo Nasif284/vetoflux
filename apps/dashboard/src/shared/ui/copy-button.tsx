@@ -8,6 +8,7 @@ export interface CopyButtonProps {
   readonly size?: "sm" | "md";
   readonly variant?: "ghost" | "secondary";
   readonly className?: string;
+  readonly onCopyResult?: (copied: boolean) => void;
 }
 
 export function CopyButton({
@@ -16,6 +17,7 @@ export function CopyButton({
   size = "sm",
   variant = "ghost",
   className = "",
+  onCopyResult,
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
 
@@ -35,8 +37,10 @@ export function CopyButton({
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      onCopyResult?.(true);
     } catch {
       setCopied(false);
+      onCopyResult?.(false);
     }
   }
 

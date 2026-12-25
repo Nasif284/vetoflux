@@ -14,7 +14,7 @@ export interface SidebarItemProps {
   readonly label: string;
   readonly icon?: ReactNode;
   readonly active?: boolean;
-  readonly count?: number;
+  readonly count?: ReactNode;
   readonly onClick?: () => void;
 }
 
@@ -45,11 +45,7 @@ export function SidebarItem({
     >
       {icon !== undefined ? <span className="shrink-0">{icon}</span> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count !== undefined ? (
-        <span className="flex h-[20px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-bg-muted px-6 text-small-medium text-text-secondary">
-          {count}
-        </span>
-      ) : null}
+      {count}
     </button>
   );
 }
