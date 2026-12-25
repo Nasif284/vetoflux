@@ -89,8 +89,9 @@ export class ApiError extends Error {
 }
 
 export class NetworkError extends Error {
-  constructor(cause?: unknown) {
-    super("NETWORK_ERROR", cause !== undefined ? { cause } : undefined);
+  // Security: takes no cause, because an axios error holds the request body (password, credential).
+  constructor() {
+    super("NETWORK_ERROR");
     this.name = "NetworkError";
   }
 }

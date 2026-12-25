@@ -50,7 +50,7 @@ export function attachInterceptors(instance: AxiosInstance, options: Interceptor
     (response) => response,
     async (error: unknown) => {
       if (!isAxiosError(error) || error.response === undefined) {
-        throw new NetworkError(error);
+        throw new NetworkError();
       }
 
       const apiError = buildApiErrorFromResponse(
