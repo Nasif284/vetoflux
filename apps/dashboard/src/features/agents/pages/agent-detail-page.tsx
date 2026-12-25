@@ -4,15 +4,17 @@ import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
 import { Table, TableBody } from "../../../shared/ui/table.tsx";
 import { TabPanel, Tabs } from "../../../shared/ui/tabs.tsx";
+import { parseListPage } from "../../../shared/validators/list-page.schema.ts";
 import { canManageAgents, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
 import { AgentHeader } from "../components/agent-header.tsx";
+import { AgentKeysTab } from "../components/agent-keys-tab.tsx";
 import { AgentNotFound } from "../components/agent-not-found.tsx";
 import { AgentOverviewTab } from "../components/agent-overview-tab.tsx";
 import { BackLink } from "../components/back-link.tsx";
 import { EditDetailsDialog } from "../components/edit-details-dialog.tsx";
 import { ErrorBanner } from "../components/error-banner.tsx";
 import { PauseAgentDialog } from "../components/pause-agent-dialog.tsx";
-import { AGENT_TAB_ITEMS, type AgentTab } from "../constants/agent-tabs.ts";
+import { AGENT_TAB_ITEMS, type AgentTab, AgentTabs } from "../constants/agent-tabs.ts";
 import { useAgent } from "../hooks/use-agent.ts";
 import { useUpdateAgent } from "../hooks/use-update-agent.ts";
 import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
@@ -134,15 +136,28 @@ function AgentDetail({ workspaceId, agent, canManage }: AgentDetailProps) {
       />
       <ErrorBanner error={notice} />
       <TabPanel idPrefix={tabsId} activeId={activeTab}>
-        <AgentOverviewTab
-          {...statusActions}
-          workspaceId={workspaceId}
-          agent={agent}
-          onEditDetails={() => {
-            open("details");
-          }}
-          onNotice={setNotice}
-        />
+        {activeTab === AgentTabs.OVERVIEW ? (
+          <AgentOverviewTab
+            {...statusActions}
+            workspaceId={workspaceId}
+            agent={agent}
+            onEditDetails={() => {
+              open("details");
+            }}
+            onNotice={setNotice}
+          />
+        ) : (
+          <AgentKeysTab
+            workspaceId={workspaceId}
+            agent={agent}
+            canEdit={canEdit}
+            page={parseListPage(searchParams.get("page"))}
+            onPageChange={(page) => {
+              setSearchParams({ tab: activeTab, ...(page > 1 ? { page: String(page) } : {}) });
+            }}
+            onNotice={setNotice}
+          />
+        )}
       </TabPanel>
       {openDialog === "pause" ? (
         <PauseAgentDialog workspaceId={workspaceId} agent={agent} onClose={closeDialog} />

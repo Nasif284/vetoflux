@@ -1,12 +1,15 @@
-import { screen, waitFor, within } from "@testing-library/react";
-import type { UserEvent } from "@testing-library/user-event";
+import { inspect } from "node:util";
+import type { QueryClient } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../../src/app/app.tsx";
 import {
   FakeApiServer,
   type FakeAgentRecord,
   type SeedAgentOptions,
 } from "../fakes/fake-api-server.ts";
-import { renderApp, type RenderedApp } from "../support/render-app.tsx";
+import { createTestQueryClient, renderApp, type RenderedApp } from "../support/render-app.tsx";
 
 const WS_ID = "ws_00000000-0000-4000-8000-000000000001";
 const AGENTS_API = `/api/v1/workspaces/${WS_ID}/agents`;
@@ -97,6 +100,15 @@ async function openAgent(agent: FakeAgentRecord, search = ""): Promise<RenderedA
   return app;
 }
 
+// renderApp uses a MemoryRouter, which never touches the address bar: this one uses the real one.
+function openInBrowser(path: string): { user: UserEvent; queryClient: QueryClient } {
+  window.history.replaceState(null, "", path);
+  const queryClient = createTestQueryClient();
+  const user = userEvent.setup();
+  render(<App apiBaseUrl="http://localhost:3000" queryClient={queryClient} />);
+  return { user, queryClient };
+}
+
 function button(name: RegExp | string, scope?: HTMLElement): HTMLElement {
   const queries = scope === undefined ? screen : within(scope);
   return queries.getByRole("button", { name });
@@ -119,6 +131,47 @@ async function openCreateAgent(page: Page): Promise<HTMLElement> {
   await screen.findByText(/no agents yet|daily budgets count only/i);
   await page.user.click(await screen.findByRole("button", { name: /^create agent$/i }));
   return screen.findByRole("dialog", { name: /^create agent$/i });
+}
+
+async function openCreateKey(page: Page): Promise<HTMLElement> {
+  await page.user.click(await screen.findByRole("button", { name: /^create key$/i }));
+  return screen.findByRole("dialog", { name: /^create a key for support-bot$/i });
+}
+
+async function createKey(
+  page: Page,
+  server: FakeApiServer,
+): Promise<{ readonly dialog: HTMLElement; readonly secret: string }> {
+  const form = await openCreateKey(page);
+  await page.user.click(button(/^create key$/i, form));
+  const dialog = await screen.findByRole("dialog", { name: /^key created for support-bot$/i });
+  const secret = server.issuedAgentKeys.at(-1);
+  if (secret === undefined) {
+    throw new Error("the fake issued no key");
+  }
+  return { dialog, secret };
+}
+
+function cachedState(queryClient: QueryClient): string {
+  return JSON.stringify([
+    ...queryClient
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.state),
+    ...queryClient
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => mutation.state),
+  ]);
+}
+
+/** A date input value, `days` from today in local time. */
+function dateFromToday(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${String(date.getFullYear())}-${month}-${day}`;
 }
 
 function pause(ms: number): Promise<void> {
@@ -330,6 +383,35 @@ describe("agents: detail, limits and lifecycle", () => {
     expect(server.requestCount("GET", `${AGENTS_API}/${MISSING_AGENT_ID}`)).toBe(1);
   });
 
+  it("A5: ?tab=bogus opens Overview, and switching tabs writes ?tab=keys with replace", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = openInBrowser(`${AGENTS_URL}/${agent.id}?tab=bogus`);
+
+    expect(
+      await screen.findByRole("tab", { name: /^overview and limits$/i, selected: true }),
+    ).toBeInTheDocument();
+    const entries = window.history.length;
+    const pushSpy = vi.spyOn(window.history, "pushState");
+
+    await app.user.click(screen.getByRole("tab", { name: /^keys$/i }));
+
+    expect(await screen.findByRole("heading", { name: /api keys/i })).toBeInTheDocument();
+    expect(window.location.search).toBe("?tab=keys");
+    expect(window.history.length).toBe(entries);
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+
+  it("A5: ?tab=keys opens the Keys tab", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+
+    await openAgent(agent, "?tab=keys");
+
+    expect(screen.getByRole("tab", { name: /^keys$/i, selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /api keys/i })).toBeInTheDocument();
+  });
+
   it("A9: a version conflict shows the banner and the server's new values", async () => {
     const server = setup();
     const agent = seedAgent(server);
@@ -497,7 +579,384 @@ describe("agents: detail, limits and lifecycle", () => {
   });
 });
 
+describe("agents: keys", () => {
+  it("A18: at the key limit the dialog says to revoke one first", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    server.seedAgentKey(agent);
+    server.seedAgentKey(agent);
+    const app = await openAgent(agent, "?tab=keys");
+    const dialog = await openCreateKey(app);
+
+    await app.user.click(button(/^create key$/i, dialog));
+
+    expect(await screen.findByText(/this agent already has two active keys/i)).toBeInTheDocument();
+    expect(screen.getByText(/revoke one first\./i)).toBeInTheDocument();
+    expect(server.issuedAgentKeys).toHaveLength(0);
+  });
+
+  it("A19: a double click on Create key sends one request", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const gate = createGate();
+    let posts = 0;
+    intercept(server, "POST", `${AGENTS_API}/${agent.id}/keys`, async (forward) => {
+      posts += 1;
+      await gate.wait;
+      return forward();
+    });
+    const app = await openAgent(agent, "?tab=keys");
+    const dialog = await openCreateKey(app);
+
+    await app.user.dblClick(button(/^create key$/i, dialog));
+    gate.open();
+
+    expect(
+      await screen.findByRole("dialog", { name: /^key created for support-bot$/i }),
+    ).toBeInTheDocument();
+    expect(posts).toBe(1);
+    expect(server.issuedAgentKeys).toHaveLength(1);
+  });
+
+  it("A20: after Done the key is not in the document, the query cache or the mutation cache", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    const { dialog, secret } = await createKey(app, server);
+    expect(within(dialog).getByText(secret)).toBeInTheDocument();
+
+    await app.user.click(button(/i.ve saved the key/i, dialog));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(document.documentElement.outerHTML).not.toContain(secret);
+      expect(cachedState(app.queryClient)).not.toContain(secret);
+    });
+  });
+
+  it("A21: the keys list shows the prefix only", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    expect(await screen.findByRole("heading", { name: /no keys yet/i })).toBeInTheDocument();
+    const { dialog, secret } = await createKey(app, server);
+
+    await app.user.click(button(/i.ve saved the key/i, dialog));
+
+    const prefix = secret.slice(0, 12);
+    expect(await screen.findByText(`${prefix}…`)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(secret);
+    expect(cachedState(app.queryClient)).not.toContain(secret);
+  });
+
+  it("A22: Esc and a scrim click do not close the key dialog; only Done does", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    const { dialog, secret } = await createKey(app, server);
+
+    await app.user.keyboard("{Escape}");
+    // The scrim has no role of its own: click what lies behind and around the dialog.
+    for (const outside of [dialog.previousElementSibling, dialog.parentElement, document.body]) {
+      if (outside !== null) {
+        await app.user.click(outside);
+      }
+    }
+
+    expect(
+      screen.getByRole("dialog", { name: /^key created for support-bot$/i }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(secret)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /^close/i })).not.toBeInTheDocument();
+    await app.user.click(button(/i.ve saved the key/i, dialog));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("A23: the key never reaches the URL, history, storage, title, attributes or console", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const consoleSpies = (
+      ["log", "info", "warn", "error", "debug", "trace", "dir", "table", "group"] as const
+    ).map((method) => vi.spyOn(console, method).mockImplementation(() => {}));
+    const storageSpy = vi.spyOn(Storage.prototype, "setItem");
+    const pushSpy = vi.spyOn(window.history, "pushState");
+    const replaceSpy = vi.spyOn(window.history, "replaceState");
+
+    const app = openInBrowser(`${AGENTS_URL}/${agent.id}?tab=keys`);
+    const { dialog, secret } = await createKey(app, server);
+    const attributes = [...document.querySelectorAll("*")].flatMap((element) =>
+      [...element.attributes].map((attribute) => attribute.value),
+    );
+    expect(attributes.join(" ")).not.toContain(secret);
+    await app.user.click(button(/^copy key$/i, dialog));
+    await app.user.click(button(/i.ve saved the key/i, dialog));
+
+    const written = inspect(
+      [
+        ...consoleSpies.map((spy) => spy.mock.calls),
+        storageSpy.mock.calls,
+        pushSpy.mock.calls,
+        replaceSpy.mock.calls,
+        window.location.href,
+        window.history.state,
+        document.title,
+      ],
+      {
+        depth: Infinity,
+        breakLength: Infinity,
+        maxArrayLength: Infinity,
+        maxStringLength: Infinity,
+      },
+    );
+    expect(written).not.toContain(secret);
+  });
+
+  it("A24: Copy key writes the whole key to the clipboard and says Copied", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    const { dialog, secret } = await createKey(app, server);
+
+    await app.user.click(button(/^copy key$/i, dialog));
+
+    expect(await within(dialog).findByRole("button", { name: /copied/i })).toBeInTheDocument();
+    await expect(navigator.clipboard.readText()).resolves.toBe(secret);
+  });
+
+  it.each(["rotated", "compromised"])(
+    "A25: revoke sends the reason %s and the row shows Revoked",
+    async (reason) => {
+      const server = setup();
+      const agent = seedAgent(server);
+      const key = server.seedAgentKey(agent, { keyPrefix: "vf_live_Ab3d" });
+      const app = await openAgent(agent, "?tab=keys");
+
+      await app.user.click(await screen.findByRole("button", { name: "Revoke vf_live_Ab3d…" }));
+      const dialog = await screen.findByRole("dialog", { name: "Revoke vf_live_Ab3d…?" });
+      expect(field("Reason", dialog)).toHaveValue("rotated");
+      // The default reason is sent without touching the select.
+      if (reason !== "rotated") {
+        await app.user.selectOptions(field("Reason", dialog), reason);
+      }
+      await app.user.click(button(/^revoke key$/i, dialog));
+
+      const row = await screen.findByRole("row", { name: /revoked/i });
+      expect(row).toHaveTextContent(new RegExp(`· ${reason}`, "i"));
+      expect(bodiesOf(server, "POST")).toEqual([{ reason }]);
+      expect(key.revokeReason).toBe(reason);
+    },
+  );
+
+  it("A25: revoking an already revoked key closes the dialog, says so and refetches", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const key = server.seedAgentKey(agent, { keyPrefix: "vf_live_Ab3d" });
+    const app = await openAgent(agent, "?tab=keys");
+    await app.user.click(await screen.findByRole("button", { name: "Revoke vf_live_Ab3d…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Revoke vf_live_Ab3d…?" });
+    const listPath = `${AGENTS_API}/${agent.id}/keys`;
+    const listsBefore = server.requestCount("GET", listPath);
+
+    key.revokedAt = "2026-12-12T10:00:00.000Z";
+    key.revokeReason = "compromised";
+    await app.user.click(button(/^revoke key$/i, dialog));
+
+    expect(await screen.findByText(/this key is already revoked/i)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("row", { name: /compromised/i })).toBeInTheDocument();
+    expect(server.requestCount("GET", listPath)).toBeGreaterThan(listsBefore);
+    expect(screen.queryByRole("button", { name: /^revoke /i })).not.toBeInTheDocument();
+  });
+
+  it("A26: active, expired and revoked keys are listed with their badges", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    server.seedAgentKey(agent, { keyPrefix: "vf_live_actv" });
+    server.seedAgentKey(agent, {
+      keyPrefix: "vf_test_expd",
+      mode: "test",
+      expiresAt: "2026-12-12T10:00:00.000Z",
+    });
+    server.seedAgentKey(agent, {
+      keyPrefix: "vf_live_revk",
+      revokedAt: "2026-12-12T10:00:00.000Z",
+      revokeReason: "unused",
+    });
+
+    await openAgent(agent, "?tab=keys");
+
+    const active = await screen.findByRole("row", { name: /vf_live_actv…/ });
+    expect(active).toHaveTextContent(/active/i);
+    expect(within(active).getAllByText("Never")).toHaveLength(2);
+    expect(screen.getByRole("row", { name: /vf_test_expd…/ })).toHaveTextContent(/expired/i);
+    const revoked = screen.getByRole("row", { name: /vf_live_revk…/ });
+    expect(revoked).toHaveTextContent(/revoked/i);
+    expect(revoked).toHaveTextContent(/12 Dec 2026 · Unused/);
+    for (const name of ["Key", "Mode", "Created", "Last used", "Expires", "Status"]) {
+      expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole("button", { name: /^revoke /i })).toHaveLength(1);
+  });
+
+  it("A26: the keys list shows loading, then an error with Retry, then the keys", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    server.seedAgentKey(agent, { keyPrefix: "vf_live_actv" });
+    const gate = createGate();
+    let failing = true;
+    intercept(server, "GET", `${AGENTS_API}/${agent.id}/keys`, async (forward) => {
+      await gate.wait;
+      if (failing) {
+        throw new TypeError("Failed to fetch");
+      }
+      return forward();
+    });
+    const app = await openAgent(agent, "?tab=keys");
+
+    expect(await screen.findByLabelText("Loading keys")).toBeInTheDocument();
+    gate.open();
+    expect(
+      await screen.findByText(/could not load keys/i, {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    failing = false;
+    await app.user.click(button(/^retry$/i));
+
+    expect(await screen.findByText("vf_live_actv…")).toBeInTheDocument();
+  });
+
+  it("A34: a refused clipboard says Copy failed and keeps the whole key visible", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    const { dialog, secret } = await createKey(app, server);
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+
+    await app.user.click(button(/^copy key$/i, dialog));
+
+    expect(await within(dialog).findByText(/copy failed/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/select the key and copy it by hand\./i)).toBeInTheDocument();
+    expect(within(dialog).getByText(secret)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["yesterday", -1],
+    ["366 days ahead", 366],
+  ])("A35: an expiry of %s shows the field error and sends nothing", async (_label, days) => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    const dialog = await openCreateKey(app);
+
+    fireEvent.change(field("Expires on", dialog), { target: { value: dateFromToday(days) } });
+    await app.user.click(button(/^create key$/i, dialog));
+
+    expect(
+      await within(dialog).findByText(/use a date from tomorrow to 365 days from today/i),
+    ).toBeInTheDocument();
+    expect(server.requestCount("POST", `${AGENTS_API}/${agent.id}/keys`)).toBe(0);
+  });
+
+  it("A35: a server range error on the expiry shows our copy", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    intercept(server, "POST", `${AGENTS_API}/${agent.id}/keys`, () =>
+      Promise.resolve(
+        validationResponse("SERVER_MARKER_A35", [{ field: "expiresAt", rule: "range" }]),
+      ),
+    );
+    const app = await openAgent(agent, "?tab=keys");
+    const dialog = await openCreateKey(app);
+
+    fireEvent.change(field("Expires on", dialog), { target: { value: dateFromToday(30) } });
+    await app.user.click(button(/^create key$/i, dialog));
+
+    expect(
+      await within(dialog).findByText(/use a date from tomorrow to 365 days from today/i),
+    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("SERVER_MARKER_A35");
+  });
+
+  it("A35: a test key with a valid expiry date sends the mode and a future time", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    const dialog = await openCreateKey(app);
+    expect(within(dialog).getByRole("radio", { name: /^live/i })).toBeChecked();
+
+    await app.user.click(within(dialog).getByRole("radio", { name: /^test/i }));
+    fireEvent.change(field("Expires on", dialog), { target: { value: dateFromToday(30) } });
+    await app.user.click(button(/^create key$/i, dialog));
+
+    await screen.findByRole("dialog", { name: /^key created for support-bot$/i });
+    const expiresAt = server.requests.flatMap(({ body }) =>
+      typeof body === "object" && body !== null && "expiresAt" in body ? [body.expiresAt] : [],
+    );
+    expect(expiresAt).toHaveLength(1);
+    expect(Date.parse(String(expiresAt[0]))).toBeGreaterThan(Date.now());
+    expect(bodiesOf(server, "POST")).toEqual([expect.objectContaining({ mode: "test" })]);
+    expect(server.issuedAgentKeys[0]).toMatch(/^vf_test_/);
+  });
+
+  it("A36: a lost answer warns that a key may exist and refetches the list", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const keysPath = `${AGENTS_API}/${agent.id}/keys`;
+    // The server creates the key, but its answer never arrives.
+    intercept(server, "POST", keysPath, async (forward) => {
+      await forward();
+      throw new TypeError("Failed to fetch");
+    });
+    const app = await openAgent(agent, "?tab=keys");
+    const dialog = await openCreateKey(app);
+    const listsBefore = server.requestCount("GET", keysPath);
+
+    await app.user.click(button(/^create key$/i, dialog));
+
+    expect(await within(dialog).findByText(/we lost the answer/i)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      /a key may exist that nobody has seen\. if a new key is in the list, revoke it\./i,
+    );
+    expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Expires on")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /^create key$/i })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(server.requestCount("GET", keysPath)).toBeGreaterThan(listsBefore);
+    });
+    expect(server.requestCount("POST", keysPath)).toBe(1);
+
+    const closeButtons = within(dialog).getAllByRole("button", { name: /^close$/i });
+    await app.user.click(closeButtons.at(-1) ?? document.body);
+    const prefix = (server.issuedAgentKeys[0] ?? "").slice(0, 12);
+    expect(await screen.findByText(`${prefix}…`)).toBeInTheDocument();
+  });
+});
+
 describe("agents: roles and shell", () => {
+  it.each(["viewer", "approver"] as const)(
+    "A31: a %s sees the list, the agent and its keys without any write control",
+    async (role) => {
+      const server = setup(role);
+      const agent = seedAgent(server);
+      server.seedAgentKey(agent, { keyPrefix: "vf_live_actv" });
+      const app = openList();
+      const link = await screen.findByRole("link", { name: "support-bot" });
+      const writeActions =
+        /^(create agent|pause agent|resume agent|archive|edit|save limits|create key)$/i;
+      expect(screen.queryByRole("button", { name: writeActions })).not.toBeInTheDocument();
+
+      await app.user.click(link);
+      await screen.findByRole("heading", { level: 1, name: "support-bot" });
+      expect(screen.queryByRole("button", { name: writeActions })).not.toBeInTheDocument();
+      expect(field("Calls per day")).toBeDisabled();
+      expect(field("Daily budget (USD)")).toBeDisabled();
+
+      await app.user.click(screen.getByRole("tab", { name: /^keys$/i }));
+      expect(await screen.findByText("vf_live_actv…")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: writeActions })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^revoke /i })).not.toBeInTheDocument();
+    },
+  );
+
   it("A32: the sidebar shows the live items, and the active item and breadcrumb follow the route", async () => {
     const server = setup();
     seedAgent(server);
@@ -535,6 +994,24 @@ describe("agents: roles and shell", () => {
     );
   });
 
+  it("A32: arrow keys move between the detail tabs", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent);
+    await app.user.click(screen.getByRole("tab", { name: /^overview and limits$/i }));
+
+    await app.user.keyboard("{ArrowRight}");
+    const keys = screen.getByRole("tab", { name: /^keys$/i });
+    expect(keys).toHaveAttribute("aria-selected", "true");
+    expect(keys).toHaveFocus();
+
+    await app.user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tab", { name: /^overview and limits$/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("A33: a 403 on save says the role doesn't allow it and refetches the role", async () => {
     const server = setup();
     const agent = seedAgent(server);
@@ -553,5 +1030,22 @@ describe("agents: roles and shell", () => {
       expect(server.requestCount("GET", workspacePath)).toBeGreaterThan(workspaceBefore);
     });
     expect(agent.maxCallsPerDay).toBeNull();
+  });
+
+  it("A33: a 403 on Create key says the role doesn't allow it and refetches the role", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    const dialog = await openCreateKey(app);
+    const meBefore = server.requestCount("GET", "/api/v1/me");
+
+    server.failNextWith(403, "VF_FORBIDDEN");
+    await app.user.click(button(/^create key$/i, dialog));
+
+    expect(await screen.findByText(/your role doesn.t allow this/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(server.requestCount("GET", "/api/v1/me")).toBeGreaterThan(meBefore);
+    });
+    expect(server.issuedAgentKeys).toHaveLength(0);
   });
 });
