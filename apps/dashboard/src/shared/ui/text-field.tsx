@@ -5,11 +5,14 @@ export interface TextFieldProps {
   readonly id: string;
   readonly name?: string;
   readonly label: string;
-  readonly type?: "text" | "email" | "url";
+  readonly type?: "text" | "email" | "url" | "date";
   readonly value?: string;
   readonly defaultValue?: string;
   readonly placeholder?: string;
   readonly autoComplete?: string;
+  /** Only for `type="date"`: the days the picker offers, as `yyyy-mm-dd`. */
+  readonly min?: string;
+  readonly max?: string;
   readonly help?: string;
   readonly error?: string;
   readonly disabled?: boolean;
@@ -30,6 +33,8 @@ export function TextField({
   defaultValue,
   placeholder,
   autoComplete,
+  min,
+  max,
   help,
   error,
   disabled = false,
@@ -68,6 +73,8 @@ export function TextField({
           defaultValue={defaultValue}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          min={min}
+          max={max}
           disabled={disabled}
           required={required}
           aria-invalid={hasError || undefined}

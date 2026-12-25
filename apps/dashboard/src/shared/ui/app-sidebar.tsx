@@ -26,13 +26,7 @@ export function SidebarSection({ label }: SidebarSectionProps) {
   );
 }
 
-export function SidebarItem({
-  label,
-  icon,
-  active = false,
-  count,
-  onClick,
-}: SidebarItemProps) {
+export function SidebarItem({ label, icon, active = false, count, onClick }: SidebarItemProps) {
   const stateClasses = active
     ? "border border-border-default bg-bg-raised shadow-small text-body-medium text-text-primary"
     : "text-body text-text-secondary hover:bg-bg-muted hover:text-text-primary";
@@ -40,6 +34,7 @@ export function SidebarItem({
   return (
     <button
       type="button"
+      aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={`flex h-[32px] w-full items-center gap-8 rounded-md px-8 py-6 text-left transition-colors cursor-pointer ${stateClasses}`}
     >

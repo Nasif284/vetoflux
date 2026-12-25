@@ -8,6 +8,10 @@ export interface DialogProps {
   readonly description?: string;
   readonly showCloseButton?: boolean;
   readonly headerDivider?: boolean;
+  /** In the middle of the screen, instead of 140 px from the top. */
+  readonly centered?: boolean;
+  /** `false`: Esc and a click beside the dialog do nothing; only the footer closes it. */
+  readonly dismissible?: boolean;
   readonly children?: ReactNode;
   readonly footer: ReactNode;
   readonly className?: string;
@@ -20,6 +24,8 @@ export function Dialog({
   description,
   showCloseButton = false,
   headerDivider = false,
+  centered = false,
+  dismissible = true,
   children,
   footer,
   className = "",
@@ -28,7 +34,7 @@ export function Dialog({
   const descriptionId = useId();
 
   useEffect(() => {
-    if (!open) {
+    if (!open || !dismissible) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -40,28 +46,34 @@ export function Dialog({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, dismissible, onClose]);
 
   if (!open) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto px-16 pb-16">
-      <div aria-hidden="true" className="h-[140px] w-full shrink-0" />
-      <button
-        type="button"
-        aria-label="Close dialog"
-        tabIndex={-1}
-        onClick={onClose}
-        className="fixed inset-0 bg-bg-inverse/32 cursor-default"
-      />
+    <div
+      className={`fixed inset-0 z-50 flex flex-col items-center overflow-y-auto px-16 ${centered ? "py-16" : "pb-16"}`}
+    >
+      {centered ? null : <div aria-hidden="true" className="h-[140px] w-full shrink-0" />}
+      {dismissible ? (
+        <button
+          type="button"
+          aria-label="Close dialog"
+          tabIndex={-1}
+          onClick={onClose}
+          className="fixed inset-0 bg-bg-inverse/32 cursor-default"
+        />
+      ) : (
+        <div aria-hidden="true" className="fixed inset-0 bg-bg-inverse/32" />
+      )}
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description !== undefined ? descriptionId : undefined}
-        className={`relative z-10 flex w-full max-w-[480px] flex-col overflow-hidden rounded-xl border border-border-default bg-bg-raised shadow-overlay ${className}`.trim()}
+        className={`relative z-10 flex w-full max-w-[480px] flex-col overflow-hidden rounded-xl border border-border-default bg-bg-raised shadow-overlay ${centered ? "my-auto shrink-0" : ""} ${className}`.trim()}
       >
         {headerDivider ? (
           <>
@@ -81,7 +93,7 @@ export function Dialog({
                   type="button"
                   aria-label="Close"
                   onClick={onClose}
-                  className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-md text-text-secondary transition-colors cursor-pointer hover:bg-bg-muted hover:text-text-primary"
+                  className={`flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer hover:bg-bg-muted hover:text-text-primary ${centered ? "text-text-primary" : "text-text-secondary"}`}
                 >
                   <IconX size={16} />
                 </button>
@@ -102,7 +114,9 @@ export function Dialog({
             {children}
           </div>
         )}
-        <div className="flex items-center justify-end gap-8 border-t border-border-default bg-bg-subtle px-24 py-16">
+        <div
+          className={`flex items-center justify-end gap-8 border-t border-border-default px-24 py-16 ${centered ? "" : "bg-bg-subtle"}`}
+        >
           {footer}
         </div>
       </div>

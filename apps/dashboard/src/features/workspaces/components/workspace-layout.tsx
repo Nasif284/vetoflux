@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Outlet, useNavigate, useParams } from "react-router";
+import { Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
@@ -9,22 +9,30 @@ import { CurrentWorkspaceContext } from "../hooks/use-current-workspace.ts";
 import { useMe } from "../hooks/use-me.ts";
 import { useWorkspaceBySlug } from "../hooks/use-workspace-by-slug.ts";
 import { mapWorkspaceLoadError } from "../messages/workspaces.messages.ts";
-import { WorkspaceShell } from "./workspace-shell.tsx";
+import { WorkspacePage } from "./workspace-page.tsx";
+import { type WorkspaceNavItem, WorkspaceShell } from "./workspace-shell.tsx";
 import { WorkspaceUnavailable } from "./workspace-unavailable.tsx";
 
 export interface WorkspaceLayoutProps {
   readonly appPath: string;
   readonly buildMembersPath: (slug: string) => string;
   readonly buildNewWorkspacePath: (slug?: string) => string;
+  readonly buildAgentsPath: (slug: string) => string;
+}
+
+function isInside(pathname: string, sectionPath: string): boolean {
+  return pathname === sectionPath || pathname.startsWith(`${sectionPath}/`);
 }
 
 export function WorkspaceLayout({
   appPath,
   buildMembersPath,
   buildNewWorkspacePath,
+  buildAgentsPath,
 }: WorkspaceLayoutProps) {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const meQuery = useMe();
   const resolution = useWorkspaceBySlug(slug);
@@ -67,6 +75,7 @@ export function WorkspaceLayout({
         workspace={null}
         workspaces={meQuery.data.workspaces}
         user={meQuery.data.user}
+        activeItem={null}
         onSelectWorkspace={(nextSlug) => {
           void navigate(buildMembersPath(nextSlug));
         }}
@@ -77,11 +86,13 @@ export function WorkspaceLayout({
           void navigate(appPath);
         }}
       >
-        <WorkspaceUnavailable
-          onGoHome={() => {
-            void navigate(appPath, { replace: true });
-          }}
-        />
+        <WorkspacePage>
+          <WorkspaceUnavailable
+            onGoHome={() => {
+              void navigate(appPath, { replace: true });
+            }}
+          />
+        </WorkspacePage>
       </WorkspaceShell>
     );
   }
@@ -116,6 +127,7 @@ export function WorkspaceLayout({
           workspace={null}
           workspaces={meQuery.data.workspaces}
           user={meQuery.data.user}
+          activeItem={null}
           onSelectWorkspace={(nextSlug) => {
             void navigate(buildMembersPath(nextSlug));
           }}
@@ -126,7 +138,7 @@ export function WorkspaceLayout({
             void navigate(appPath);
           }}
         >
-          {errorBanner}
+          <WorkspacePage>{errorBanner}</WorkspacePage>
         </WorkspaceShell>
       );
     }
@@ -150,6 +162,11 @@ export function WorkspaceLayout({
   }
 
   const workspace = resolution.workspace;
+  const activeItem: WorkspaceNavItem | null = isInside(pathname, buildAgentsPath(workspace.slug))
+    ? "agents"
+    : isInside(pathname, buildMembersPath(workspace.slug))
+      ? "settings"
+      : null;
 
   return (
     <CurrentWorkspaceContext.Provider value={workspace}>
@@ -157,6 +174,7 @@ export function WorkspaceLayout({
         workspace={workspace}
         workspaces={meQuery.data.workspaces}
         user={meQuery.data.user}
+        activeItem={activeItem}
         onSelectWorkspace={(nextSlug) => {
           void navigate(buildMembersPath(nextSlug));
         }}
@@ -165,6 +183,9 @@ export function WorkspaceLayout({
         }}
         onNavigateMembers={() => {
           void navigate(buildMembersPath(workspace.slug));
+        }}
+        onNavigateAgents={() => {
+          void navigate(buildAgentsPath(workspace.slug));
         }}
       >
         <Outlet />

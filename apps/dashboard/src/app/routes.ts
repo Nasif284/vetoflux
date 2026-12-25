@@ -11,6 +11,8 @@ export const ROUTES = {
   inviteTeam: "/new/:slug/invite",
   workspace: "/w/:slug",
   workspaceMembers: "/w/:slug/settings/members",
+  agents: "/w/:slug/agents",
+  agent: "/w/:slug/agents/:agentId",
   acceptInvite: "/invite",
 } as const;
 
@@ -31,4 +33,12 @@ export function workspacePath(slug: string): string {
 
 export function workspaceMembersPath(slug: string): string {
   return `/w/${slug}/settings/members`;
+}
+
+export function agentsPath(slug: string): string {
+  return `/w/${slug}/agents`;
+}
+
+export function agentPath(slug: string, agentId: string): string {
+  return `/w/${slug}/agents/${agentId}`;
 }

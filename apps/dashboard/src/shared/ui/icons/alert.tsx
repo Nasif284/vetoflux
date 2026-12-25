@@ -4,6 +4,9 @@ export interface IconProps {
 }
 
 export function IconAlert({ size = 22, className }: IconProps) {
+  // Figma keeps the stroke at 1.33 px whatever the icon size is.
+  const strokeWidth = (22 / size) * 1.33333;
+
   return (
     <svg
       width={size}
@@ -17,7 +20,7 @@ export function IconAlert({ size = 22, className }: IconProps) {
       <path
         d="M11 9.16667V12.8333M11 15.5833V15.5925M11 3.66667L2.29167 18.3333H19.7083L11 3.66667Z"
         stroke="currentColor"
-        strokeWidth="1.33333"
+        strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

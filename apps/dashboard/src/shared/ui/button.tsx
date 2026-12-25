@@ -5,6 +5,8 @@ export interface ButtonProps {
   readonly variant?: "primary" | "secondary" | "ghost" | "danger";
   readonly size?: "md" | "sm";
   readonly type?: "button" | "submit" | "reset";
+  /** The id of the form a submit button belongs to, when it is outside that form. */
+  readonly form?: string;
   readonly disabled?: boolean;
   readonly loading?: boolean;
   readonly icon?: ReactNode;
@@ -30,6 +32,7 @@ export function Button({
   variant = "primary",
   size = "md",
   type = "button",
+  form,
   disabled = false,
   loading = false,
   icon,
@@ -43,6 +46,7 @@ export function Button({
   return (
     <button
       type={type}
+      form={form}
       disabled={isDisabled}
       aria-busy={loading || undefined}
       aria-label={ariaLabel}

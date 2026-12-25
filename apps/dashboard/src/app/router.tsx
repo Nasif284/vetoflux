@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router";
 import { AcceptInvitePage } from "../features/accept-invite/index.ts";
+import { AgentDetailPage, AgentsPage } from "../features/agents/index.ts";
 import {
   CompleteSignUpPage,
   ForgotPasswordPage,
@@ -19,7 +20,14 @@ import {
 } from "../features/workspaces/index.ts";
 import { RequireAuth } from "./require-auth.tsx";
 import { RequireGuest } from "./require-guest.tsx";
-import { inviteTeamPath, newWorkspaceFromPath, ROUTES, workspaceMembersPath } from "./routes.ts";
+import {
+  agentPath,
+  agentsPath,
+  inviteTeamPath,
+  newWorkspaceFromPath,
+  ROUTES,
+  workspaceMembersPath,
+} from "./routes.ts";
 
 export function AppRouter() {
   return (
@@ -60,9 +68,7 @@ export function AppRouter() {
         />
         <Route
           path={ROUTES.inviteTeam}
-          element={
-            <InviteTeamPage buildMembersPath={workspaceMembersPath} appPath={ROUTES.app} />
-          }
+          element={<InviteTeamPage buildMembersPath={workspaceMembersPath} appPath={ROUTES.app} />}
         />
         <Route
           path={ROUTES.workspace}
@@ -71,11 +77,17 @@ export function AppRouter() {
               appPath={ROUTES.app}
               buildMembersPath={workspaceMembersPath}
               buildNewWorkspacePath={newWorkspaceFromPath}
+              buildAgentsPath={agentsPath}
             />
           }
         >
           <Route index element={<Navigate to="settings/members" replace />} />
           <Route path="settings/members" element={<MembersPage />} />
+          <Route path="agents" element={<AgentsPage buildAgentPath={agentPath} />} />
+          <Route
+            path="agents/:agentId"
+            element={<AgentDetailPage buildAgentsPath={agentsPath} />}
+          />
         </Route>
       </Route>
       <Route element={<RequireGuest />}>
