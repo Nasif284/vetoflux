@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { formatDate } from "../../../shared/lib/format-date.ts";
+import { Banner } from "../../../shared/ui/banner.tsx";
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
 import { Table, TableBody } from "../../../shared/ui/table.tsx";
 import { TabPanel, Tabs } from "../../../shared/ui/tabs.tsx";
@@ -10,6 +12,7 @@ import { AgentHeader } from "../components/agent-header.tsx";
 import { AgentKeysTab } from "../components/agent-keys-tab.tsx";
 import { AgentNotFound } from "../components/agent-not-found.tsx";
 import { AgentOverviewTab } from "../components/agent-overview-tab.tsx";
+import { ArchiveAgentDialog } from "../components/archive-agent-dialog.tsx";
 import { BackLink } from "../components/back-link.tsx";
 import { EditDetailsDialog } from "../components/edit-details-dialog.tsx";
 import { ErrorBanner } from "../components/error-banner.tsx";
@@ -65,6 +68,7 @@ export function AgentDetailPage({ buildAgentsPath }: AgentDetailPageProps) {
           workspaceId={workspace.workspaceId}
           agent={agentQuery.data}
           canManage={canManageAgents(workspace.myRole)}
+          agentsPath={agentsPath}
         />
       ) : null}
     </WorkspacePage>
@@ -75,12 +79,14 @@ interface AgentDetailProps {
   readonly workspaceId: string;
   readonly agent: AgentSummary;
   readonly canManage: boolean;
+  readonly agentsPath: string;
 }
 
-type OpenDialog = "none" | "pause" | "details";
+type OpenDialog = "none" | "pause" | "archive" | "details";
 
-function AgentDetail({ workspaceId, agent, canManage }: AgentDetailProps) {
+function AgentDetail({ workspaceId, agent, canManage, agentsPath }: AgentDetailProps) {
   const tabsId = useId();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const resumeAgent = useUpdateAgent(workspaceId, agent.id);
   const [openDialog, setOpenDialog] = useState<OpenDialog>("none");
@@ -126,7 +132,13 @@ function AgentDetail({ workspaceId, agent, canManage }: AgentDetailProps) {
 
   return (
     <>
-      <AgentHeader {...statusActions} agent={agent} />
+      <AgentHeader
+        {...statusActions}
+        agent={agent}
+        onArchive={() => {
+          open("archive");
+        }}
+      />
       <Tabs
         idPrefix={tabsId}
         label="Agent sections"
@@ -134,6 +146,13 @@ function AgentDetail({ workspaceId, agent, canManage }: AgentDetailProps) {
         activeId={activeTab}
         onSelect={selectTab}
       />
+      {agent.archivedAt !== null ? (
+        <Banner
+          tone="neutral"
+          title={`Archived on ${formatDate(agent.archivedAt)}`}
+          message="Its keys are revoked. This page is read-only."
+        />
+      ) : null}
       <ErrorBanner error={notice} />
       <TabPanel idPrefix={tabsId} activeId={activeTab}>
         {activeTab === AgentTabs.OVERVIEW ? (
@@ -164,6 +183,16 @@ function AgentDetail({ workspaceId, agent, canManage }: AgentDetailProps) {
       ) : null}
       {openDialog === "details" ? (
         <EditDetailsDialog workspaceId={workspaceId} agent={agent} onClose={closeDialog} />
+      ) : null}
+      {openDialog === "archive" ? (
+        <ArchiveAgentDialog
+          workspaceId={workspaceId}
+          agent={agent}
+          onClose={closeDialog}
+          onArchived={() => {
+            void navigate(agentsPath);
+          }}
+        />
       ) : null}
     </>
   );

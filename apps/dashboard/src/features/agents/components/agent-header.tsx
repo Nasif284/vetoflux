@@ -1,5 +1,6 @@
 import { formatDate } from "../../../shared/lib/format-date.ts";
 import { Badge } from "../../../shared/ui/badge.tsx";
+import { Button } from "../../../shared/ui/button.tsx";
 import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
 import { AgentStatusBadge } from "./agent-status-badge.tsx";
 import { PauseResumeButton } from "./pause-resume-button.tsx";
@@ -10,9 +11,17 @@ export interface AgentHeaderProps {
   readonly isResuming: boolean;
   readonly onPause: () => void;
   readonly onResume: () => void;
+  readonly onArchive: () => void;
 }
 
-export function AgentHeader({ agent, canEdit, isResuming, onPause, onResume }: AgentHeaderProps) {
+export function AgentHeader({
+  agent,
+  canEdit,
+  isResuming,
+  onPause,
+  onResume,
+  onArchive,
+}: AgentHeaderProps) {
   const created = formatDate(agent.createdAt);
 
   return (
@@ -37,6 +46,9 @@ export function AgentHeader({ agent, canEdit, isResuming, onPause, onResume }: A
             onPause={onPause}
             onResume={onResume}
           />
+          <Button variant="ghost" onClick={onArchive}>
+            Archive
+          </Button>
         </>
       ) : null}
     </div>

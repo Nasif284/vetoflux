@@ -558,6 +558,67 @@ describe("agents: detail, limits and lifecycle", () => {
     ]);
   });
 
+  it("A15: archive names the agent, and it is gone from the list", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    seedAgent(server, { name: "billing-bot" });
+    const app = await openAgent(agent);
+
+    await app.user.click(button(/^archive$/i));
+    const first = await screen.findByRole("dialog", { name: /^archive support-bot\?$/i });
+    expect(first).toHaveTextContent(/archiving revokes its keys/i);
+    await app.user.click(button(/^cancel$/i, first));
+    expect(server.requestCount("DELETE", `${AGENTS_API}/${agent.id}`)).toBe(0);
+
+    await app.user.click(button(/^archive$/i));
+    const dialog = await screen.findByRole("dialog", { name: /^archive support-bot\?$/i });
+    await app.user.click(button(/^archive agent$/i, dialog));
+
+    expect(await screen.findByRole("link", { name: "billing-bot" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("link", { name: "support-bot" })).not.toBeInTheDocument();
+    });
+    expect(server.requestCount("DELETE", `${AGENTS_API}/${agent.id}`)).toBe(1);
+  });
+
+  it("A16: an archived agent by URL shows the banner, disabled limits and no actions", async () => {
+    const server = setup();
+    const agent = seedAgent(server, { archivedAt: "2026-12-12T10:00:00.000Z" });
+    server.seedAgentKey(agent, { revokedAt: "2026-12-12T10:00:00.000Z", revokeReason: "other" });
+    const app = await openAgent(agent);
+    const writeActions = /^(pause agent|resume agent|archive|edit|save limits|create key)$/i;
+
+    expect(screen.getByText(/archived on /i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/its keys are revoked\. this page is read-only\./i),
+    ).toBeInTheDocument();
+    for (const label of ["Daily budget (USD)", "Calls per day", "Calls per minute"]) {
+      expect(field(label)).toBeDisabled();
+    }
+    expect(screen.queryByRole("button", { name: writeActions })).not.toBeInTheDocument();
+
+    await app.user.click(screen.getByRole("tab", { name: /^keys$/i }));
+    expect(await screen.findByText(/^revoked$/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: writeActions })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^revoke /i })).not.toBeInTheDocument();
+  });
+
+  it("A16: a 409 on save because the agent was archived turns the page read-only", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent);
+
+    agent.archivedAt = "2026-12-12T10:00:00.000Z";
+    await replaceText(app, field("Calls per day"), "100");
+    await app.user.click(button(/^save limits$/i));
+
+    expect(await screen.findByText(/archived on /i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(field("Calls per day")).toBeDisabled();
+    });
+    expect(screen.queryByRole("button", { name: /^save limits$/i })).not.toBeInTheDocument();
+  });
+
   it("A17: Edit details changes only description and environment", async () => {
     const server = setup();
     const agent = seedAgent(server);
@@ -956,6 +1017,19 @@ describe("agents: roles and shell", () => {
       expect(screen.queryByRole("button", { name: /^revoke /i })).not.toBeInTheDocument();
     },
   );
+
+  it("A31: an admin does get the write controls", async () => {
+    const server = setup("admin");
+    const agent = seedAgent(server);
+    server.seedAgentKey(agent, { keyPrefix: "vf_live_actv" });
+    const app = await openAgent(agent);
+
+    expect(button(/^edit$/i)).toBeInTheDocument();
+    expect(button(/^archive$/i)).toBeInTheDocument();
+    await app.user.click(screen.getByRole("tab", { name: /^keys$/i }));
+    expect(await screen.findByRole("button", { name: "Revoke vf_live_actv…" })).toBeInTheDocument();
+    expect(button(/^create key$/i)).toBeInTheDocument();
+  });
 
   it("A32: the sidebar shows the live items, and the active item and breadcrumb follow the route", async () => {
     const server = setup();
