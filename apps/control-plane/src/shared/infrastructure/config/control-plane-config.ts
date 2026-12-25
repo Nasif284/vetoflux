@@ -9,7 +9,13 @@ import {
 } from "@vetoflux/config";
 import { constantTimeEqual } from "@vetoflux/crypto";
 import { LOG_LEVELS } from "@vetoflux/logger";
-import { dashboardOriginRule, decodeKey, KEY_RULE } from "./config-checks.ts";
+import {
+  dashboardOriginRule,
+  decodeKey,
+  KEY_RULE,
+  LOCAL_KMS_KEY_ID_PATTERN,
+  LOCAL_KMS_KEY_ID_RULE,
+} from "./config-checks.ts";
 
 export const controlPlaneConfigSchema = {
   HOST: field.string(),
@@ -49,9 +55,6 @@ const KEY_VARIABLES: readonly KeyVariable[] = [
   "AGENT_KEY_HASH_KEY",
   "LOCAL_KMS_KEY",
 ];
-
-// Stored as kek_id on every credential row, so the prefix says the row was wrapped locally.
-const LOCAL_KMS_KEY_ID_PATTERN = /^local-[a-z0-9-]{1,32}$/;
 
 export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 
@@ -113,9 +116,7 @@ function checkKeysDiffer(decoded: ReadonlyMap<KeyVariable, Uint8Array>): void {
 
 function checkLocalKmsKeyId(value: string): void {
   if (!LOCAL_KMS_KEY_ID_PATTERN.test(value)) {
-    throw new ConfigError([
-      { variable: "LOCAL_KMS_KEY_ID", rule: "must match ^local-[a-z0-9-]{1,32}$" },
-    ]);
+    throw new ConfigError([{ variable: "LOCAL_KMS_KEY_ID", rule: LOCAL_KMS_KEY_ID_RULE }]);
   }
 }
 

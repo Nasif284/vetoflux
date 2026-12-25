@@ -27,7 +27,8 @@ export class UpdateUpstreamRequest {
     type: String,
     format: "uri",
     maxLength: 2048,
-    description: "A new origin needs `credential` in the same request.",
+    description:
+      "A new URL needs `credential` in the same request and holds the upstream's tools again.",
   })
   @IsOptionalNotNull()
   @IsString()

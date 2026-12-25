@@ -4,6 +4,7 @@ import { InMemoryAgentsStore } from "../../../../../test/fakes/agents/repositori
 import { InMemoryAgentsTransaction } from "../../../../../test/fakes/agents/services/in-memory-agents-transaction.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AgentEnvironments } from "../../domain/enums/agent-environment.enum.ts";
@@ -13,6 +14,7 @@ import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-t
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
 import type { CreateAgentInput } from "../ports/use-cases/create-agent.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const IP = "198.51.100.9";
@@ -60,12 +62,15 @@ describe("CreateAgent: refusals write nothing", () => {
     await createAgent.execute(input());
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(createAgent.execute(input()));
 
     expect(error.code).toBe(ErrorCodes.CONFLICT);
     expect(error.message).toBe(AgentsErrors.agentNameTaken().message);
     expect(store.agents.size).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("allows the same name in another workspace", async () => {
@@ -131,9 +136,14 @@ describe("CreateAgent: refusals write nothing", () => {
     const { createAgent, input, store, transaction } = setup();
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(createAgent.execute(input())).rejects.toThrow("outbox down");
 
     expect(store.isEmpty()).toBe(true);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -219,6 +229,34 @@ describe("CreateAgent: success", () => {
     expect(change?.actorIp).toBe(IP);
     expect(change?.changedFields).toStrictEqual([]);
     expect(change?.occurredAt).toStrictEqual(T0);
-    expect(JSON.stringify(change)).not.toContain(DESCRIPTION);
+    expect(jsonText(change)).not.toContain(DESCRIPTION);
+  });
+});
+
+describe("CreateAgent: publication request", () => {
+  it("requests one agent_changed publication and puts its version in the event", async () => {
+    const { createAgent, input, store } = setup();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await createAgent.execute(input());
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.AGENT_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("rolls the agent back and records no event when the publication request fails", async () => {
+    const { createAgent, input, store, transaction } = setup();
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(createAgent.execute(input())).rejects.toThrow("publication down");
+
+    expect(store.isEmpty()).toBe(true);
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

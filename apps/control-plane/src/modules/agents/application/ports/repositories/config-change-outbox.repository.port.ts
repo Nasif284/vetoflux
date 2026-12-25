@@ -14,6 +14,7 @@ export interface ConfigChange {
   changedFields: readonly string[];
   summary: string;
   occurredAt: Date;
+  configVersion: bigint;
 }
 
 export interface ConfigChangeOutboxRepository {

@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
 import type { UpstreamSettingsPatch } from "../../domain/entities/upstream.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
@@ -90,6 +91,13 @@ export class UpdateUpstreamUseCase implements UpdateUpstream {
         await repositories.credentials.insert(rekey.sealed);
       }
       await repositories.upstreams.update(upstream);
+      // Security: a person approved the tools of the old URL, not what the new one serves.
+      const clearedApprovals = changedFields.includes("baseUrl")
+        ? await repositories.tools.clearApprovals(workspaceId, upstreamId, now)
+        : 0;
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.UPSTREAM_CHANGED,
+      );
       const record = (eventType: ConfigChangeEventType, fields: string[], summary: string) =>
         repositories.configChanges.record({
           workspaceId,
@@ -102,8 +110,11 @@ export class UpdateUpstreamUseCase implements UpdateUpstream {
           changedFields: fields,
           summary,
           occurredAt: now,
+          configVersion,
         });
-      await record(ConfigChangeEventTypes.UPSTREAM_UPDATED, changedFields, "Upstream updated.");
+      const allChanges =
+        clearedApprovals === 0 ? changedFields : [...changedFields, "toolApprovals"];
+      await record(ConfigChangeEventTypes.UPSTREAM_UPDATED, allChanges, "Upstream updated.");
       if (rekey !== null) {
         await record(
           ConfigChangeEventTypes.CREDENTIAL_ROTATED,

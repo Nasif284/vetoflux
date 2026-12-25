@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
@@ -78,6 +79,9 @@ export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential
         await repositories.credentials.insert(sealed);
       }
       await repositories.upstreams.update(upstream);
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.UPSTREAM_CHANGED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.CREDENTIAL_ROTATED,
@@ -89,6 +93,7 @@ export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential
         changedFields,
         summary: "Upstream credential rotated.",
         occurredAt: now,
+        configVersion,
       });
       return toUpstreamSummary(upstream, sealed?.metadata ?? null);
     });

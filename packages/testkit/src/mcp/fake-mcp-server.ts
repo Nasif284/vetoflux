@@ -1,0 +1,347 @@
+import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
+import { createServer, type Server } from "node:https";
+import type { AddressInfo, Socket } from "node:net";
+
+export const FakeMcpBehaviours = Object.freeze({
+  REDIRECT: "redirect",
+  HUGE_BODY: "huge_body",
+  NEVER_ANSWER: "never_answer",
+  DUPLICATE_NAMES: "duplicate_names",
+  DUPLICATE_KEY: "duplicate_key",
+  FOREIGN_ENDPOINT: "foreign_endpoint",
+  SERVER_REQUEST: "server_request",
+  SERVER_REQUEST_FLOOD: "server_request_flood",
+  REPEATED_CURSOR: "repeated_cursor",
+  ENDLESS_PAGES: "endless_pages",
+  LONG_CURSOR: "long_cursor",
+  RPC_ERROR: "rpc_error",
+  SERVER_ERROR: "server_error",
+  UNAUTHORIZED: "unauthorized",
+  FORBIDDEN: "forbidden",
+  WRONG_ID: "wrong_id",
+  NOT_JSON: "not_json",
+  WRONG_CONTENT_TYPE: "wrong_content_type",
+  HANGS_ON_DELETE: "hangs_on_delete",
+  STREAM_ENDS_EARLY: "stream_ends_early",
+} as const);
+
+export type FakeMcpBehaviour = (typeof FakeMcpBehaviours)[keyof typeof FakeMcpBehaviours];
+
+export type FakeMcpTransport = "streamable_http" | "sse";
+
+export type FakeMcpAnswerMode = "json" | "event_stream";
+
+export interface FakeMcpServerOptions {
+  key: string;
+  cert: string;
+  transport: FakeMcpTransport;
+  /** The tool list, one inner array for each `tools/list` page. */
+  pages?: readonly (readonly unknown[])[];
+  /** Streamable HTTP only. */
+  answerAs?: FakeMcpAnswerMode;
+  /** What `initialize` answers; by default the version the client asked for. */
+  protocolVersion?: string;
+  behaviour?: FakeMcpBehaviour;
+}
+
+export interface FakeMcpRequest {
+  method: string;
+  url: string;
+  headers: IncomingHttpHeaders;
+  /** The parsed JSON body; `null` when there is none. */
+  body: unknown;
+}
+
+const SESSION_ID = "session-1";
+const MESSAGES_PATH = "/messages?session=1";
+const SERVER_REQUEST_ID = "srv-1";
+const FLOOD_SIZE = 1000;
+const HUGE_BYTES = 5 * 1024 * 1024;
+const LONG_CURSOR_LENGTH = 1025;
+
+const DEFAULT_PAGES = [[{ name: "echo", inputSchema: { type: "object" } }]];
+
+const REFUSALS: Partial<Record<FakeMcpBehaviour, number>> = {
+  redirect: 302,
+  unauthorized: 401,
+  forbidden: 403,
+  server_error: 500,
+};
+
+type Message = Record<string, unknown>;
+
+function isMessage(value: unknown): value is Message {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function eventOf(event: string, data: string): string {
+  return `event: ${event}\ndata: ${data}\n\n`;
+}
+
+function serverRequest(id: string): string {
+  const request = { jsonrpc: "2.0", id, method: "sampling/createMessage", params: {} };
+  return eventOf("message", JSON.stringify(request));
+}
+
+function openStream(response: ServerResponse): void {
+  response.writeHead(200, { "content-type": "text/event-stream" });
+  response.flushHeaders();
+}
+
+function write(stream: ServerResponse, text: string): void {
+  if (!stream.writableEnded && !stream.destroyed) stream.write(text);
+}
+
+/** An MCP server over TLS on 127.0.0.1 that can misbehave in one chosen way. */
+export class FakeMcpServer {
+  readonly #options: FakeMcpServerOptions;
+  readonly #server: Server;
+  readonly #sockets = new Set<Socket>();
+  #sseStream: ServerResponse | null = null;
+  #afterServerError: (() => void) | null = null;
+  #listCalls = 0;
+  readonly requests: FakeMcpRequest[] = [];
+
+  private constructor(options: FakeMcpServerOptions) {
+    this.#options = options;
+    this.#server = createServer({ key: options.key, cert: options.cert }, (request, response) => {
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        this.#handle(request, response, Buffer.concat(chunks).toString("utf8"));
+      });
+    });
+    this.#server.on("connection", (socket: Socket) => {
+      this.#sockets.add(socket);
+      socket.on("close", () => this.#sockets.delete(socket));
+    });
+  }
+
+  static async start(options: FakeMcpServerOptions): Promise<FakeMcpServer> {
+    const server = new FakeMcpServer(options);
+    await new Promise<void>((resolve) => server.#server.listen(0, "127.0.0.1", resolve));
+    return server;
+  }
+
+  get port(): number {
+    return (this.#server.address() as AddressInfo).port;
+  }
+
+  async close(): Promise<void> {
+    for (const socket of this.#sockets) socket.destroy();
+    await new Promise<void>((resolve) =>
+      this.#server.close(() => {
+        resolve();
+      }),
+    );
+  }
+
+  #handle(request: IncomingMessage, response: ServerResponse, text: string): void {
+    const method = request.method ?? "";
+    const url = request.url ?? "";
+    const body: unknown = text === "" ? null : JSON.parse(text);
+    this.requests.push({ method, url, headers: request.headers, body });
+    const { behaviour, transport } = this.#options;
+    if (behaviour === FakeMcpBehaviours.NEVER_ANSWER) return;
+    const refusal = behaviour === undefined ? undefined : REFUSALS[behaviour];
+    if (refusal !== undefined) {
+      response.writeHead(refusal, refusal === 302 ? { location: "/elsewhere" } : {}).end();
+      return;
+    }
+    if (transport === "sse") {
+      this.#handleSse(method, url, response, body);
+    } else {
+      this.#handleStreamable(request, response, body);
+    }
+  }
+
+  #handleSse(method: string, url: string, response: ServerResponse, body: unknown): void {
+    if (method === "GET" && url === "/mcp") {
+      openStream(response);
+      this.#sseStream = response;
+      const foreign = this.#options.behaviour === FakeMcpBehaviours.FOREIGN_ENDPOINT;
+      const endpoint = foreign
+        ? `https://evil.mcp.test:${String(this.port)}/messages`
+        : MESSAGES_PATH;
+      write(response, eventOf("endpoint", endpoint));
+      return;
+    }
+    const stream = this.#sseStream;
+    if (method !== "POST" || url !== MESSAGES_PATH || stream === null || !isMessage(body)) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(202).end();
+    if (this.#receiveNotificationOrResponse(body)) return;
+    this.#answer(body, stream);
+  }
+
+  #handleStreamable(request: IncomingMessage, response: ServerResponse, body: unknown): void {
+    const initialize = isMessage(body) && body.method === "initialize";
+    if (!initialize && request.headers["mcp-session-id"] !== SESSION_ID) {
+      response.writeHead(400).end();
+      return;
+    }
+    if (request.method === "DELETE") {
+      if (this.#options.behaviour !== FakeMcpBehaviours.HANGS_ON_DELETE) {
+        response.writeHead(200).end();
+      }
+      return;
+    }
+    if (request.method !== "POST" || !isMessage(body)) {
+      response.writeHead(405).end();
+      return;
+    }
+    if (this.#receiveNotificationOrResponse(body)) {
+      response.writeHead(202).end();
+      return;
+    }
+    if (initialize) response.setHeader("mcp-session-id", SESSION_ID);
+    this.#answer(body, response);
+  }
+
+  #receiveNotificationOrResponse(message: Message): boolean {
+    if (typeof message.method === "string" && message.id !== undefined) return false;
+    if (message.id === SERVER_REQUEST_ID && isMessage(message.error)) {
+      this.#afterServerError?.();
+      this.#afterServerError = null;
+    }
+    return true;
+  }
+
+  // `target` is the SSE stream, or the response to the POST for Streamable HTTP.
+  #answer(request: Message, target: ServerResponse): void {
+    if (request.method === "initialize") {
+      this.#send(target, JSON.stringify(this.#initializeAnswer(request)));
+      return;
+    }
+    if (request.method !== "tools/list") {
+      const error = { code: -32601, message: "method not found" };
+      this.#send(target, JSON.stringify({ jsonrpc: "2.0", id: request.id, error }));
+      return;
+    }
+    this.#answerToolsList(request, target);
+  }
+
+  #answerToolsList(request: Message, target: ServerResponse): void {
+    this.#listCalls += 1;
+    const answer = JSON.stringify({
+      jsonrpc: "2.0",
+      id: request.id,
+      result: this.#toolsPage(request),
+    });
+    const sse = this.#options.transport === "sse";
+    switch (this.#options.behaviour) {
+      case FakeMcpBehaviours.RPC_ERROR: {
+        const error = { code: -32603, message: "made-up upstream error text" };
+        this.#send(target, JSON.stringify({ jsonrpc: "2.0", id: request.id, error }));
+        return;
+      }
+      case FakeMcpBehaviours.WRONG_ID: {
+        const other = { jsonrpc: "2.0", id: "another-id", result: this.#toolsPage(request) };
+        this.#send(target, JSON.stringify(other));
+        // Ends the stream, so a client that skips unknown ids does not wait for the deadline.
+        if (!target.writableEnded) target.end();
+        return;
+      }
+      case FakeMcpBehaviours.DUPLICATE_KEY: {
+        const schema = '{"type":"object","properties":{"a":{"type":"string","type":"number"}}}';
+        const tools = `[{"name":"twice","inputSchema":${schema}}]`;
+        const id = JSON.stringify(request.id);
+        this.#send(target, `{"jsonrpc":"2.0","id":${id},"result":{"tools":${tools}}}`);
+        return;
+      }
+      case FakeMcpBehaviours.NOT_JSON:
+        this.#send(target, "<html>");
+        return;
+      case FakeMcpBehaviours.WRONG_CONTENT_TYPE:
+        if (sse) this.#send(target, answer);
+        else target.writeHead(200, { "content-type": "text/html" }).end(answer);
+        return;
+      case FakeMcpBehaviours.STREAM_ENDS_EARLY:
+        if (!sse) openStream(target);
+        target.end();
+        return;
+      case FakeMcpBehaviours.SERVER_REQUEST:
+        if (this.#listCalls === 1) this.#askFirst(target, answer);
+        else this.#send(target, answer);
+        return;
+      case FakeMcpBehaviours.SERVER_REQUEST_FLOOD:
+        if (!sse) openStream(target);
+        for (let index = 1; index <= FLOOD_SIZE; index += 1) {
+          write(target, serverRequest(`srv-${String(index)}`));
+        }
+        return;
+      default:
+        this.#send(target, answer);
+    }
+  }
+
+  #askFirst(target: ServerResponse, answer: string): void {
+    const sse = this.#options.transport === "sse";
+    // A plain JSON answer has no room for a server request.
+    if (!sse && this.#options.answerAs !== "event_stream") {
+      this.#send(target, answer);
+      return;
+    }
+    if (!sse) openStream(target);
+    this.#afterServerError = () => {
+      write(target, eventOf("message", answer));
+      if (!sse) target.end();
+    };
+    write(target, serverRequest(SERVER_REQUEST_ID));
+    const notification = { jsonrpc: "2.0", method: "notifications/vetoflux_unknown" };
+    write(target, eventOf("message", JSON.stringify(notification)));
+  }
+
+  #send(target: ServerResponse, text: string): void {
+    if (this.#options.transport === "sse") {
+      write(target, eventOf("message", text));
+    } else if (this.#options.answerAs === "event_stream") {
+      openStream(target);
+      target.end(eventOf("message", text));
+    } else {
+      target.writeHead(200, { "content-type": "application/json" }).end(text);
+    }
+  }
+
+  #initializeAnswer(request: Message): Message {
+    const asked = isMessage(request.params) ? request.params.protocolVersion : undefined;
+    return {
+      jsonrpc: "2.0",
+      id: request.id,
+      result: {
+        protocolVersion: this.#options.protocolVersion ?? asked,
+        capabilities: { tools: {} },
+        serverInfo: { name: "fake-mcp", version: "0.0.0" },
+      },
+    };
+  }
+
+  #toolsPage(request: Message): Message {
+    const pages = this.#options.pages ?? DEFAULT_PAGES;
+    const cursor = isMessage(request.params) ? request.params.cursor : undefined;
+    const index = typeof cursor === "string" ? Number(cursor.replace("page-", "")) - 1 : 0;
+    const tools = pages[index] ?? [];
+    switch (this.#options.behaviour) {
+      case FakeMcpBehaviours.HUGE_BODY: {
+        const huge = { name: "huge", description: "a".repeat(HUGE_BYTES), inputSchema: {} };
+        return { tools: [huge] };
+      }
+      case FakeMcpBehaviours.DUPLICATE_NAMES: {
+        const twin = { name: "twin", inputSchema: { type: "object" } };
+        return { tools: [twin, twin] };
+      }
+      case FakeMcpBehaviours.REPEATED_CURSOR:
+        return { tools, nextCursor: "page-2" };
+      case FakeMcpBehaviours.ENDLESS_PAGES:
+        return { tools: [], nextCursor: `page-${String(this.#listCalls + 1)}` };
+      case FakeMcpBehaviours.LONG_CURSOR:
+        return { tools, nextCursor: "c".repeat(LONG_CURSOR_LENGTH) };
+      default:
+        return index + 1 < pages.length
+          ? { tools, nextCursor: `page-${String(index + 2)}` }
+          : { tools };
+    }
+  }
+}

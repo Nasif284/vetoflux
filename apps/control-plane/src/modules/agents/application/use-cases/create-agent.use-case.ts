@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { Agent } from "../../domain/entities/agent.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
@@ -46,6 +47,9 @@ export class CreateAgentUseCase implements CreateAgent {
 
     return this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
       await repositories.agents.insert(agent);
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.AGENT_CHANGED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.AGENT_CREATED,
@@ -57,6 +61,7 @@ export class CreateAgentUseCase implements CreateAgent {
         changedFields: [],
         summary: "Agent created.",
         occurredAt: now,
+        configVersion,
       });
       return toAgentSummary(agent);
     });

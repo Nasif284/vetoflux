@@ -5,6 +5,9 @@ import type {
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
+import { InMemoryConfigPublicationRepository } from "../repositories/in-memory-config-publication.repository.ts";
+import { InMemoryToolChangeOutboxRepository } from "../repositories/in-memory-tool-change-outbox.repository.ts";
+import { InMemoryToolRepository } from "../repositories/in-memory-tool.repository.ts";
 import { InMemoryUpstreamCredentialRepository } from "../repositories/in-memory-upstream-credential.repository.ts";
 import { InMemoryUpstreamGrantRepository } from "../repositories/in-memory-upstream-grant.repository.ts";
 import { InMemoryUpstreamRepository } from "../repositories/in-memory-upstream.repository.ts";
@@ -17,7 +20,10 @@ export class InMemoryUpstreamsTransaction implements UpstreamsTransaction {
     upstreams: InMemoryUpstreamRepository;
     credentials: InMemoryUpstreamCredentialRepository;
     grants: InMemoryUpstreamGrantRepository;
+    configPublications: InMemoryConfigPublicationRepository;
     configChanges: InMemoryConfigChangeOutboxRepository;
+    tools: InMemoryToolRepository;
+    toolChanges: InMemoryToolChangeOutboxRepository;
   };
 
   isOpen = false;
@@ -28,7 +34,10 @@ export class InMemoryUpstreamsTransaction implements UpstreamsTransaction {
       upstreams: new InMemoryUpstreamRepository(store),
       credentials: new InMemoryUpstreamCredentialRepository(store),
       grants: new InMemoryUpstreamGrantRepository(store),
+      configPublications: new InMemoryConfigPublicationRepository(store),
       configChanges: new InMemoryConfigChangeOutboxRepository(store),
+      tools: new InMemoryToolRepository(store),
+      toolChanges: new InMemoryToolChangeOutboxRepository(store),
     };
   }
 

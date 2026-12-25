@@ -1,0 +1,28 @@
+// CHECK constraints, the pending-rows index, row-level security, the grants and
+// config_request_publication cannot be written in a Prisma schema: they are hand-written SQL in
+// the config_publications migration.
+
+// One row per config version a workspace asked to publish to Redis. s4_app only reads it.
+model ConfigPublication {
+  id              String    @id @db.Uuid
+  workspaceId     String    @map("workspace_id") @db.Uuid
+  configVersion   BigInt    @map("config_version")
+  policyVersionId String?   @map("policy_version_id") @db.Uuid
+  reason          String
+  // SHA-256 of the bundle; null until the row is written.
+  bundleHash      Bytes?    @map("bundle_hash")
+  redisStatus     String    @map("redis_status")
+  // A category, never text from Redis or an exception.
+  error           String?
+  // Null means the system.
+  publishedBy     String?   @map("published_by") @db.Uuid
+  publishedAt     DateTime? @map("published_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_config_publications__workspace_id")
+  publisher User?     @relation("ConfigPublicationPublisher", fields: [publishedBy], references: [id], onDelete: SetNull, map: "fk_config_publications__published_by")
+
+  @@unique([workspaceId, configVersion], map: "uq_config_publications__workspace_id__config_version")
+  @@index([publishedBy], map: "ix_config_publications__published_by")
+  @@map("config_publications")
+}

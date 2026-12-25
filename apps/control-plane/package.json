@@ -33,6 +33,7 @@
     "@vetoflux/logger": "workspace:*",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
+    "ioredis": "6.2.0",
     "jose": "6.2.19",
     "nodemailer": "10.6.4",
     "openid-client": "6.9.1",

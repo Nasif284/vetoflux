@@ -18,6 +18,7 @@ import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.
 import type { RemoveAgentGrantInput } from "../ports/use-cases/remove-agent-grant.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { RemoveAgentGrantUseCase } from "./remove-agent-grant.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const T1 = new Date("2026-12-20T11:00:00Z");
@@ -136,11 +137,14 @@ describe("RemoveAgentGrant: not found", () => {
     const id = await seed();
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(removeGrant.execute(input(id)));
 
     expect(error.code).toBe(ErrorCodes.NOT_FOUND);
     expect(error.message).toBe(AgentsErrors.grantNotFound().message);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 });
 
@@ -167,10 +171,15 @@ describe("RemoveAgentGrant: refusals change nothing", () => {
     const eventsBefore = store.configChanges.length;
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(removeGrant.execute(input(id))).rejects.toThrow("outbox down");
 
     expect(store.grants).toHaveLength(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -211,5 +220,37 @@ describe("RemoveAgentGrant: success", () => {
 
     expect(store.grants).toHaveLength(1);
     expect(store.grants[0]?.grant.id).toBe(otherGrantId);
+  });
+});
+
+describe("RemoveAgentGrant: publication request", () => {
+  it("requests one agent_changed publication and puts its version in the event", async () => {
+    const { removeGrant, input, seed, addGrant, store } = setup();
+    const id = await seed();
+    addGrant(id);
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await removeGrant.execute(input(id));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.AGENT_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("keeps the grant and records no event when the publication request fails", async () => {
+    const { removeGrant, input, seed, addGrant, store, transaction } = setup();
+    const id = await seed();
+    addGrant(id);
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(removeGrant.execute(input(id))).rejects.toThrow("publication down");
+
+    expect(store.grants).toHaveLength(1);
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

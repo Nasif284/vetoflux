@@ -1,7 +1,11 @@
+import { ErrorRules } from "@vetoflux/errors";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { AgentGrant } from "../../domain/entities/agent-grant.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
+import { GrantableUpstreamKinds } from "../../domain/enums/grantable-upstream-kind.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
+import type { GrantableToolRepository } from "../ports/repositories/grantable-tool.repository.port.ts";
 import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
 import type { Clock } from "../ports/services/clock.port.ts";
 import type { IdGenerator } from "../ports/services/id-generator.port.ts";
@@ -27,6 +31,16 @@ function changedFieldsOf(before: AgentGrant, after: AgentGrant): string[] {
   if (!sameList(before.allowedModels, after.allowedModels)) changed.push("allowedModels");
   if (before.maxOutputTokens !== after.maxOutputTokens) changed.push("maxOutputTokens");
   return changed;
+}
+
+async function requireKnownTools(tools: GrantableToolRepository, grant: AgentGrant): Promise<void> {
+  if (grant.allowedToolNames.isEmpty()) {
+    return;
+  }
+  const missing = await tools.missingNames(grant.upstreamId, grant.allowedToolNames.values);
+  if (missing.length > 0) {
+    throw AgentsErrors.grantInvalid("allowedToolNames", ErrorRules.UNKNOWN_TOOL);
+  }
 }
 
 export class SetAgentGrantUseCase implements SetAgentGrant {
@@ -74,11 +88,18 @@ export class SetAgentGrantUseCase implements SetAgentGrant {
         actor: userId,
         now,
       });
+      // Security: mcp_local tools are never synced; a refusal would push admins to the wider all scope.
+      if (upstream.kind !== GrantableUpstreamKinds.MCP_LOCAL) {
+        await requireKnownTools(repositories.tools, requested);
+      }
       const changedFields = previous === null ? [] : changedFieldsOf(previous, requested);
       if (previous !== null && changedFields.length === 0) {
         return toGrantSummary(previous, upstream.name);
       }
       const stored = await repositories.grants.upsert(requested);
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.AGENT_CHANGED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.GRANT_SET,
@@ -90,6 +111,7 @@ export class SetAgentGrantUseCase implements SetAgentGrant {
         changedFields,
         summary: "Agent grant set.",
         occurredAt: now,
+        configVersion,
       });
       return toGrantSummary(stored, upstream.name);
     });

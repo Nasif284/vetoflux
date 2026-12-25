@@ -1,0 +1,72 @@
+// A tool on an upstream was discovered, changed, reviewed or removed. Sent on topic
+// vf.tool-changes.v1, keyed by workspace_id. Producers: S4 through its outbox, and S1 when a live
+// definition differs from the approved one. Consumers: S5, S6, S4.
+// Source: docs/plan/db/events.txt, "ToolChanged", which groups several fields under one number;
+// here each field has its own.
+// Field numbers are permanent within v1: never renumber, retype or rename a field, and put
+// removed numbers and names in `reserved`.
+//
+// Security: this message reaches the audit ledger. It never carries the tool's definition, only
+// its hashes; the definition stays in S4's tool_fingerprints. tool_name and excerpt come from the
+// upstream server, so consumers treat them as untrusted text.
+syntax = "proto3";
+
+package vetoflux.events.v1;
+
+enum ToolChangeType {
+  // Never sent; a consumer rejects the event.
+  TOOL_CHANGE_TYPE_UNSPECIFIED = 0;
+  TOOL_CHANGE_TYPE_DISCOVERED = 1;
+  TOOL_CHANGE_TYPE_DEFINITION_CHANGED = 2;
+  TOOL_CHANGE_TYPE_APPROVED = 3;
+  TOOL_CHANGE_TYPE_REJECTED = 4;
+  TOOL_CHANGE_TYPE_REMOVED = 5;
+}
+
+enum ToolChangeDetector {
+  // Never sent; a consumer rejects the event.
+  TOOL_CHANGE_DETECTOR_UNSPECIFIED = 0;
+  // S1, at call time.
+  TOOL_CHANGE_DETECTOR_GATEWAY = 1;
+  // S4's tool sync.
+  TOOL_CHANGE_DETECTOR_SYNC_JOB = 2;
+  // A reviewer.
+  TOOL_CHANGE_DETECTOR_PERSON = 3;
+}
+
+message ToolChanged {
+  // Required.
+  ToolChangeType change_type = 1;
+  // A UUID. Empty when S1 detects a tool that S4 has never seen.
+  string tool_id = 2;
+  // Required. As the MCP server names it.
+  string tool_name = 3;
+  // Required. A UUID.
+  string upstream_id = 4;
+  // Required. The upstream's name when the event was made, so the ledger reads well after a rename.
+  string upstream_name_at_event = 5;
+  // SHA-256, 32 bytes each. A hash is empty when there is no such definition.
+  bytes old_description_hash = 6;
+  bytes new_description_hash = 7;
+  bytes old_schema_hash = 8;
+  bytes new_schema_hash = 9;
+  // Required.
+  ToolChangeDetector detected_by = 10;
+  // S2's injection scan of the description. Empty can also mean "not scanned".
+  repeated Finding scan_findings = 11;
+  // The person (a UUID) who reviewed the tool or archived its upstream; empty otherwise.
+  string actor_user_id = 12;
+  // True if the tool is now blocked pending review.
+  bool tool_held = 13;
+  // The config version this change produced; 0 when it requested no publication.
+  uint64 config_version = 14;
+  // The caller's IP address when a person made the change; empty otherwise.
+  string actor_ip = 15;
+}
+
+message Finding {
+  string kind = 1;
+  string severity = 2;
+  // At most 200 characters of the description.
+  string excerpt = 3;
+}

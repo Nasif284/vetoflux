@@ -190,6 +190,12 @@ async function setup() {
     return id;
   }
 
+  function seedTools(...names: string[]): void {
+    for (const name of names) {
+      store.tools.push({ upstreamId: UPSTREAM_UUID, name, archived: false });
+    }
+  }
+
   async function seedGrant(agentId: string): Promise<void> {
     await setGrant.execute({
       workspaceId: WorkspaceId.create(workspaceUuid(WS)),
@@ -217,6 +223,7 @@ async function setup() {
     grantRole,
     seedAgent,
     seedUpstream,
+    seedTools,
     seedGrant,
     archive,
     put: (
@@ -516,11 +523,33 @@ describe("PUT /workspaces/:ws/agents/:agentId/grants/:upstreamId", () => {
     expect(store.grants).toHaveLength(1);
   });
 
-  it("sets a listed grant with tool names", async () => {
-    const { put, grantRole, seedAgent, seedUpstream } = await setup();
+  it("returns 400 VF_VALIDATION_FAILED with rule unknown_tool for a tool the upstream does not have", async () => {
+    const { put, grantRole, seedAgent, seedUpstream, seedTools, store } = await setup();
     grantRole("admin");
     const agentId = await seedAgent();
     seedUpstream();
+    seedTools("search");
+
+    const response = await put(grantPath(agentId), {
+      toolScope: "listed",
+      allowedToolNames: ["search", "read_file"],
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(errorOf(response)["code"]).toBe("VF_VALIDATION_FAILED");
+    expect(errorOf(response)["details"]).toStrictEqual([
+      { field: "allowedToolNames", rule: "unknown_tool" },
+    ]);
+    expect(response.body).not.toContain("read_file");
+    expect(store.grants).toHaveLength(0);
+  });
+
+  it("sets a listed grant with tool names", async () => {
+    const { put, grantRole, seedAgent, seedUpstream, seedTools } = await setup();
+    grantRole("admin");
+    const agentId = await seedAgent();
+    seedUpstream();
+    seedTools("search", "read_file");
 
     const response = await put(grantPath(agentId), {
       toolScope: "listed",
@@ -554,10 +583,11 @@ describe("PUT /workspaces/:ws/agents/:agentId/grants/:upstreamId", () => {
   });
 
   it("replaces an existing grant instead of adding a second one", async () => {
-    const { put, grantRole, seedAgent, seedUpstream, store } = await setup();
+    const { put, grantRole, seedAgent, seedUpstream, seedTools, store } = await setup();
     grantRole("admin");
     const agentId = await seedAgent();
     seedUpstream();
+    seedTools("search");
     await put(grantPath(agentId), { toolScope: "all" });
 
     const response = await put(grantPath(agentId), {

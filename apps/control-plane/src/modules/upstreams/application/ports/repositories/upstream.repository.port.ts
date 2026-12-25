@@ -3,6 +3,7 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import type { CredentialVersion } from "../../../domain/entities/credential-version.entity.ts";
 import type { Upstream } from "../../../domain/entities/upstream.entity.ts";
 import type { UpstreamKind } from "../../../domain/enums/upstream-kind.enum.ts";
+import type { UpstreamSyncFailure } from "../../../domain/enums/upstream-sync-failure.enum.ts";
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 
 export interface UpstreamWithCredential {
@@ -14,6 +15,9 @@ export interface UpstreamsPage {
   items: UpstreamWithCredential[];
   totalItems: number;
 }
+
+export type UpstreamSyncResult =
+  { outcome: "synced"; syncedAt: Date } | { outcome: "failed"; failure: UpstreamSyncFailure };
 
 export interface UpstreamRepository {
   insert(upstream: Upstream): Promise<void>;
@@ -29,4 +33,11 @@ export interface UpstreamRepository {
   ): Promise<UpstreamsPage>;
 
   update(upstream: Upstream): Promise<void>;
+
+  /** Moves the status between active and unreachable; a disabled upstream stays disabled. */
+  markSyncResult(
+    workspaceId: WorkspaceId,
+    id: UpstreamId,
+    result: UpstreamSyncResult,
+  ): Promise<void>;
 }

@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
 import { Upstream } from "../../domain/entities/upstream.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
@@ -75,6 +76,9 @@ export class AddUpstreamUseCase implements AddUpstream {
       if (sealed !== null) {
         await repositories.credentials.insert(sealed);
       }
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.UPSTREAM_CHANGED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.UPSTREAM_CREATED,
@@ -86,6 +90,7 @@ export class AddUpstreamUseCase implements AddUpstream {
         changedFields: [],
         summary: "Upstream created.",
         occurredAt: now,
+        configVersion,
       });
       return toUpstreamSummary(upstream, sealed?.metadata ?? null);
     });

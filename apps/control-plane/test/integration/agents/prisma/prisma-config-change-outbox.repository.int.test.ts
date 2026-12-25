@@ -43,6 +43,7 @@ function aChange(overrides: Partial<ConfigChange> = {}): ConfigChange {
     changedFields: ["status"],
     summary: "Agent key created.",
     occurredAt: new Date("2026-12-21T09:00:00Z"),
+    configVersion: 42n,
     ...overrides,
   };
 }
@@ -113,7 +114,7 @@ describe("PrismaConfigChangeOutboxRepository (agents)", () => {
       actorIp: "203.0.113.7",
       changedFields: ["status"],
       summary: "Agent key created.",
-      configVersion: 0n,
+      configVersion: 42n,
       policyVersionNo: 0,
     });
   });

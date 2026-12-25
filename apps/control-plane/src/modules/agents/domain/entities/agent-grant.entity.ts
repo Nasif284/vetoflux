@@ -1,4 +1,5 @@
 import { ErrorRules } from "@vetoflux/errors";
+import { ToolNames } from "../../../../shared/domain/value-objects/tool-name.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import {
@@ -8,7 +9,6 @@ import {
 import { ToolScopes, type ToolScope } from "../enums/tool-scope.enum.ts";
 import { AgentsErrors } from "../errors/agents.errors.ts";
 import type { AgentId } from "../value-objects/agent-id.value-object.ts";
-import { ToolNames } from "../value-objects/tool-name.value-object.ts";
 import type { UpstreamId } from "../value-objects/upstream-id.value-object.ts";
 
 const MAX_OUTPUT_TOKENS = 200_000;
@@ -57,7 +57,7 @@ function checkToolScope(input: SetAgentGrantInput): ToolNames {
   if (input.toolScope === ToolScopes.ALL && hasNames) {
     throw AgentsErrors.grantInvalid("allowedToolNames", ErrorRules.NOT_ALLOWED);
   }
-  return ToolNames.create(input.allowedToolNames);
+  return ToolNames.create(input.allowedToolNames, "allowedToolNames");
 }
 
 function checkModelLimits(input: SetAgentGrantInput): void {

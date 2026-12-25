@@ -11,14 +11,7 @@ import { AuthHeaderName } from "../../../domain/value-objects/auth-header-name.v
 import { UpstreamBaseUrl } from "../../../domain/value-objects/upstream-base-url.value-object.ts";
 import { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 import { UpstreamName } from "../../../domain/value-objects/upstream-name.value-object.ts";
-
-function oneOf<T extends string>(allowed: readonly T[], raw: string, column: string): T {
-  const found = allowed.find((value) => value === raw);
-  if (found === undefined) {
-    throw new Error(`Unknown ${column} value.`);
-  }
-  return found;
-}
+import { oneOf } from "./stored-value.ts";
 
 function oneOfOrNull<T extends string>(
   allowed: readonly T[],

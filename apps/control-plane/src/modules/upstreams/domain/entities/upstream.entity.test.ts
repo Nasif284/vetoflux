@@ -289,11 +289,6 @@ describe("Upstream.changeSettings", () => {
     expect(upstream.baseUrl?.value).toBe("https://mcp.example.com/v1");
     expect(upstream.version).toBe(1);
 
-    const samePath = UpstreamBaseUrl.create("https://mcp.example.com/v2");
-    expect(upstream.changeSettings({ baseUrl: samePath }, 1, ACTOR, T1).changedFields).toEqual([
-      "baseUrl",
-    ]);
-
     const rotated = existing();
     const result = rotated.changeSettings(
       { baseUrl: other, credential: UpstreamCredential.bearer("new-value") },
@@ -304,19 +299,21 @@ describe("Upstream.changeSettings", () => {
     expect(result.changedFields).toEqual(["baseUrl", "credential"]);
   });
 
-  it("Upstream.changeSettings treats a different port as a different origin", () => {
+  it.each([
+    ["port", "https://mcp.example.com:8443/v1"],
+    ["path", "https://mcp.example.com/tenant-b"],
+  ])("Upstream.changeSettings requires a credential when only the %s changes", (_part, url) => {
     const upstream = existing();
     expectRefused(
-      () =>
-        upstream.changeSettings(
-          { baseUrl: UpstreamBaseUrl.create("https://mcp.example.com:8443/v1") },
-          1,
-          ACTOR,
-          T1,
-        ),
+      () => upstream.changeSettings({ baseUrl: UpstreamBaseUrl.create(url) }, 1, ACTOR, T1),
       ErrorCodes.VALIDATION_FAILED,
       { field: "credential", rule: ErrorRules.REQUIRED },
     );
+  });
+
+  it("Upstream.changeSettings needs no credential when the base URL is sent unchanged", () => {
+    const baseUrl = UpstreamBaseUrl.create("https://mcp.example.com/v1");
+    expect(existing().changeSettings({ baseUrl }, 1, ACTOR, T1).changedFields).toEqual([]);
   });
 
   it("Upstream.changeSettings refuses a stale version with VF_VERSION_CONFLICT and changes nothing", () => {
@@ -432,12 +429,13 @@ describe("Upstream.changeSettings", () => {
         status: UpstreamStatuses.DISABLED,
         transport: UpstreamTransports.SSE,
         baseUrl: UpstreamBaseUrl.create("https://mcp.example.com/v3"),
+        credential: UpstreamCredential.bearer("another-value"),
       },
       1,
       ACTOR,
       T1,
     );
-    expect(result.changedFields).toEqual(["baseUrl", "transport", "status"]);
+    expect(result.changedFields).toEqual(["baseUrl", "transport", "status", "credential"]);
     expect(upstream.status).toBe(UpstreamStatuses.DISABLED);
     expect(upstream.transport).toBe(UpstreamTransports.SSE);
     expect(upstream.baseUrl?.value).toBe("https://mcp.example.com/v3");

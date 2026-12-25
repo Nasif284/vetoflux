@@ -594,6 +594,61 @@
         ],
         "type": "object"
       },
+      "ConnectionTestResponse": {
+        "properties": {
+          "durationMs": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reachable": {
+            "description": "A failed test answers 422 instead.",
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "toolCount": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "transport": {
+            "enum": [
+              "streamable_http",
+              "sse",
+              "stdio"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reachable",
+          "toolCount",
+          "durationMs",
+          "transport"
+        ],
+        "type": "object"
+      },
+      "ConnectionTestResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ConnectionTestResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "CreateAgentKeyRequest": {
         "properties": {
           "expiresAt": {
@@ -876,11 +931,15 @@
               "VF_CONFLICT",
               "VF_IN_USE",
               "VF_KEY_LIMIT",
+              "VF_ALREADY_REVIEWED",
               "VF_LAST_OWNER",
               "VF_INVITE_EXPIRED",
               "VF_PAYLOAD_TOO_LARGE",
               "VF_RULE_INVALID",
               "VF_DRAFT_NOT_VALIDATED",
+              "VF_UPSTREAM_UNREACHABLE",
+              "VF_CREDENTIAL_REJECTED",
+              "VF_UPSTREAM_INVALID_RESPONSE",
               "VF_RATE_LIMITED",
               "VF_INTERNAL",
               "VF_GATEWAY_UNAVAILABLE",
@@ -1894,6 +1953,556 @@
         ],
         "type": "object"
       },
+      "SyncResultResponse": {
+        "properties": {
+          "added": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changed": {
+            "description": "Includes tools that returned to their approved definition.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "durationMs": {
+            "description": "Time the upstream took to answer.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "held": {
+            "description": "Every listed tool that waits for a review now, not only those this sync held.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "removed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "restored": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "syncedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "toolCount": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unchanged": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "changed",
+          "removed",
+          "restored",
+          "unchanged",
+          "held",
+          "toolCount",
+          "durationMs",
+          "syncedAt"
+        ],
+        "type": "object"
+      },
+      "SyncResultResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SyncResultResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "TestUpstreamConnectionRequest": {
+        "properties": {
+          "authHeaderName": {
+            "description": "Required for custom_header.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "authType": {
+            "enum": [
+              "none",
+              "bearer",
+              "custom_header",
+              "basic"
+            ],
+            "type": "string"
+          },
+          "baseUrl": {
+            "description": "Public https URL without credentials, query or fragment.",
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "credential": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CredentialRequest"
+              }
+            ],
+            "description": "Required unless authType is none. Dropped after the test."
+          },
+          "kind": {
+            "enum": [
+              "mcp_remote"
+            ],
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "streamable_http",
+              "sse",
+              "stdio"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "baseUrl",
+          "transport",
+          "authType"
+        ],
+        "type": "object"
+      },
+      "ToolDetailResponse": {
+        "properties": {
+          "approvedFingerprintId": {
+            "description": "Null until a definition is approved.",
+            "pattern": "^fp_[0-9a-f-]{36}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currentDefinition": {
+            "additionalProperties": true,
+            "description": "Untrusted JSON as the upstream sent it. Show its text as plain text only.",
+            "type": "object"
+          },
+          "currentFingerprintId": {
+            "pattern": "^fp_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "firstSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "heldReason": {
+            "description": "Null unless the status is held.",
+            "enum": [
+              "new",
+              "changed",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "pattern": "^tool_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "labelSource": {
+            "description": "`confirmed` once a person has set a label.",
+            "enum": [
+              "suggested",
+              "confirmed"
+            ],
+            "type": "string"
+          },
+          "labels": {
+            "$ref": "#/components/schemas/ToolLabelsResponse"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "held",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Untrusted text from the upstream. Show it as plain text only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "upstreamId": {
+            "pattern": "^up_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "upstreamId",
+          "name",
+          "title",
+          "status",
+          "heldReason",
+          "labels",
+          "labelSource",
+          "currentFingerprintId",
+          "approvedFingerprintId",
+          "firstSeenAt",
+          "lastSeenAt",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "currentDefinition"
+        ],
+        "type": "object"
+      },
+      "ToolDetailResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ToolDetailResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "ToolFingerprintResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definition": {
+            "additionalProperties": true,
+            "description": "Untrusted JSON as the upstream sent it. Show its text as plain text only.",
+            "type": "object"
+          },
+          "descriptionHash": {
+            "description": "SHA-256 of the title and description.",
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^fp_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "isApproved": {
+            "description": "Calls are checked against this definition.",
+            "type": "boolean"
+          },
+          "isCurrent": {
+            "description": "The upstream served this definition last.",
+            "type": "boolean"
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewedBy": {
+            "description": "Null until a person approves or rejects this definition.",
+            "pattern": "^usr_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scanFindings": {
+            "description": "Always null for now: definitions are not scanned yet, so null is not a pass.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "schemaHash": {
+            "description": "SHA-256 of the schemas and annotations.",
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_review",
+              "approved",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "toolId": {
+            "pattern": "^tool_[0-9a-f-]{36}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "toolId",
+          "descriptionHash",
+          "schemaHash",
+          "definition",
+          "scanFindings",
+          "status",
+          "reviewedBy",
+          "reviewedAt",
+          "createdAt",
+          "isCurrent",
+          "isApproved"
+        ],
+        "type": "object"
+      },
+      "ToolFingerprintResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ToolFingerprintResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "ToolLabelsResponse": {
+        "properties": {
+          "canReceivePii": {
+            "type": "boolean"
+          },
+          "readsPrivate": {
+            "type": "boolean"
+          },
+          "readsUntrusted": {
+            "type": "boolean"
+          },
+          "sendsExternal": {
+            "type": "boolean"
+          },
+          "writesData": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "readsPrivate",
+          "readsUntrusted",
+          "sendsExternal",
+          "writesData",
+          "canReceivePii"
+        ],
+        "type": "object"
+      },
+      "ToolResponse": {
+        "properties": {
+          "approvedFingerprintId": {
+            "description": "Null until a definition is approved.",
+            "pattern": "^fp_[0-9a-f-]{36}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currentFingerprintId": {
+            "pattern": "^fp_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "firstSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "heldReason": {
+            "description": "Null unless the status is held.",
+            "enum": [
+              "new",
+              "changed",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "pattern": "^tool_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "labelSource": {
+            "description": "`confirmed` once a person has set a label.",
+            "enum": [
+              "suggested",
+              "confirmed"
+            ],
+            "type": "string"
+          },
+          "labels": {
+            "$ref": "#/components/schemas/ToolLabelsResponse"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "held",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Untrusted text from the upstream. Show it as plain text only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "upstreamId": {
+            "pattern": "^up_[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "upstreamId",
+          "name",
+          "title",
+          "status",
+          "heldReason",
+          "labels",
+          "labelSource",
+          "currentFingerprintId",
+          "approvedFingerprintId",
+          "firstSeenAt",
+          "lastSeenAt",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ToolResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ToolResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "ToolResponsePage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ToolResponse"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "UpdateAgentRequest": {
         "properties": {
           "dailyBudgetMicros": {
@@ -1985,10 +2594,46 @@
         ],
         "type": "object"
       },
+      "UpdateToolRequest": {
+        "properties": {
+          "canReceivePii": {
+            "type": "boolean"
+          },
+          "readsPrivate": {
+            "type": "boolean"
+          },
+          "readsUntrusted": {
+            "type": "boolean"
+          },
+          "sendsExternal": {
+            "type": "boolean"
+          },
+          "status": {
+            "description": "`active` means not disabled: a tool that waits for a review answers `held`.",
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "The tool's `version` as last read.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "writesData": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "UpdateUpstreamRequest": {
         "properties": {
           "baseUrl": {
-            "description": "A new origin needs `credential` in the same request.",
+            "description": "A new URL needs `credential` in the same request and holds the upstream's tools again.",
             "format": "uri",
             "maxLength": 2048,
             "type": "string"
@@ -5814,6 +6459,672 @@
         ]
       }
     },
+    "/api/v1/workspaces/{ws}/tools": {
+      "get": {
+        "operationId": "ToolsController_list",
+        "parameters": [
+          {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, 1–100; default 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "upstreamId",
+            "required": false,
+            "schema": {
+              "pattern": "^up_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Archived tools are never listed.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "held",
+                "disabled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponsePage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/tools/{toolId}": {
+      "get": {
+        "operationId": "ToolsController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "toolId",
+            "required": true,
+            "schema": {
+              "pattern": "^tool_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolDetailResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tools"
+        ]
+      },
+      "patch": {
+        "operationId": "ToolsController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "toolId",
+            "required": true,
+            "schema": {
+              "pattern": "^tool_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VERSION_CONFLICT"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_PAYLOAD_TOO_LARGE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/tools/{toolId}/fingerprints": {
+      "get": {
+        "operationId": "ToolFingerprintsController_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "toolId",
+            "required": true,
+            "schema": {
+              "pattern": "^tool_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, 1–10000; default 1.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,5}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, 1–20; default 20.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolFingerprintResponsePage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/tools/{toolId}/fingerprints/{fingerprintId}/approve": {
+      "post": {
+        "operationId": "ToolFingerprintsController_approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "toolId",
+            "required": true,
+            "schema": {
+              "pattern": "^tool_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fingerprintId",
+            "required": true,
+            "schema": {
+              "pattern": "^fp_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponseEnvelope"
+                }
+              }
+            },
+            "description": "Only the definition the upstream serves now can be approved. A rejection is final. A definition approved before can be approved again when the upstream goes back to it."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_ALREADY_REVIEWED, VF_CONFLICT"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/tools/{toolId}/fingerprints/{fingerprintId}/reject": {
+      "post": {
+        "operationId": "ToolFingerprintsController_reject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "toolId",
+            "required": true,
+            "schema": {
+              "pattern": "^tool_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fingerprintId",
+            "required": true,
+            "schema": {
+              "pattern": "^fp_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponseEnvelope"
+                }
+              }
+            },
+            "description": "The tool stays held. A review is final."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_ALREADY_REVIEWED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tools"
+        ]
+      }
+    },
     "/api/v1/workspaces/{ws}/upstreams": {
       "get": {
         "operationId": "UpstreamsController_list",
@@ -6037,6 +7348,143 @@
               }
             },
             "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/upstreams/test": {
+      "post": {
+        "operationId": "UpstreamConnectionsController_test",
+        "parameters": [
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestUpstreamConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionTestResponseEnvelope"
+                }
+              }
+            },
+            "description": "Lists the tools once and saves nothing. Shares its rate limit with sync-tools."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VALIDATION_FAILED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_PAYLOAD_TOO_LARGE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UPSTREAM_UNREACHABLE, VF_CREDENTIAL_REJECTED, VF_UPSTREAM_INVALID_RESPONSE"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_DEPENDENCY_UNAVAILABLE"
           }
         },
         "security": [
@@ -6467,6 +7915,132 @@
               }
             },
             "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "upstreams"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/upstreams/{upstreamId}/sync-tools": {
+      "post": {
+        "operationId": "UpstreamConnectionsController_syncTools",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upstreamId",
+            "required": true,
+            "schema": {
+              "pattern": "^up_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResultResponseEnvelope"
+                }
+              }
+            },
+            "description": "Holds every new or changed tool until a person approves its definition."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_CONFLICT, VF_VERSION_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UPSTREAM_UNREACHABLE, VF_CREDENTIAL_REJECTED, VF_UPSTREAM_INVALID_RESPONSE"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_DEPENDENCY_UNAVAILABLE"
           }
         },
         "security": [

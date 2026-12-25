@@ -33,12 +33,16 @@ export function withWorkspace<T>(
   prisma: PrismaClient,
   context: { workspaceId: string; userId: string },
   work: (tx: TransactionClient) => Promise<T>,
+  options: { timeoutMs?: number } = {},
 ): Promise<T> {
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT set_config('app.workspace_id', ${context.workspaceId}, true)`;
-    await tx.$queryRaw`SELECT set_config('app.user_id', ${context.userId}, true)`;
-    return work(tx);
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.workspace_id', ${context.workspaceId}, true)`;
+      await tx.$queryRaw`SELECT set_config('app.user_id', ${context.userId}, true)`;
+      return work(tx);
+    },
+    { timeout: options.timeoutMs },
+  );
 }
 
 // Only the invite token holder's view: no app.user_id and no app.workspace_id.

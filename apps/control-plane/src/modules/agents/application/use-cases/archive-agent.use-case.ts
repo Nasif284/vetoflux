@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { KeyRevokeReasons } from "../../domain/enums/key-revoke-reason.enum.ts";
@@ -39,6 +40,9 @@ export class ArchiveAgentUseCase implements ArchiveAgent {
         activeKey.revoke(userId, KeyRevokeReasons.OTHER, now);
         await repositories.keys.markRevoked(activeKey);
       }
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.AGENT_CHANGED,
+      );
       const common = {
         workspaceId,
         entityNameAtEvent: agent.name.value,
@@ -46,6 +50,7 @@ export class ArchiveAgentUseCase implements ArchiveAgent {
         actorIp: input.ip,
         changedFields: [],
         occurredAt: now,
+        configVersion,
       };
       await repositories.configChanges.record({
         ...common,

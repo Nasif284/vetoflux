@@ -71,6 +71,10 @@ codes:
     http_status: 409
     retryable: false
     description: The agent already has two active keys (s4-agents-upstreams §2.5)
+  - code: VF_ALREADY_REVIEWED
+    http_status: 409
+    retryable: false
+    description: The tool definition was already approved or rejected (s4-tools-config-publish §2.6)
   - code: VF_LAST_OWNER
     http_status: 409
     retryable: false
@@ -88,6 +92,18 @@ codes:
   - code: VF_DRAFT_NOT_VALIDATED
     http_status: 422
     description: The policy draft must be validated before this action
+  - code: VF_UPSTREAM_UNREACHABLE
+    http_status: 422
+    retryable: true
+    description: The upstream could not be reached (s4-tools-config-publish §2.6)
+  - code: VF_CREDENTIAL_REJECTED
+    http_status: 422
+    retryable: false
+    description: The upstream refused the credential (s4-tools-config-publish §2.6)
+  - code: VF_UPSTREAM_INVALID_RESPONSE
+    http_status: 422
+    retryable: false
+    description: The upstream's answer is not valid MCP or passes a limit (s4-tools-config-publish §2.6)
   - code: VF_RATE_LIMITED
     http_status: 429
     # api.md: too fast; the client waits for Retry-After and tries again.

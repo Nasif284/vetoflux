@@ -16,6 +16,7 @@ const CHECKED = new Set([
   "pattern",
   "format",
   "minimum",
+  "maximum",
   "minLength",
   "maxLength",
 ]);
@@ -127,6 +128,11 @@ export function schemaProblems(
       problems.push(`${at}: below ${String(schema["minimum"])}`);
     }
   }
+  if (typeof value === "number" && typeof schema["maximum"] === "number") {
+    if (value > schema["maximum"]) {
+      problems.push(`${at}: above ${String(schema["maximum"])}`);
+    }
+  }
   if (Array.isArray(value) && isRecord(schema["items"])) {
     const items = schema["items"];
     value.forEach((item, index) => {
@@ -172,7 +178,7 @@ function objectProblems(
       problems.push(...schemaProblems(document, propertySchema, item, `${at}.${name}`));
     } else if (isRecord(extra)) {
       problems.push(...schemaProblems(document, extra, item, `${at}.${name}`));
-    } else {
+    } else if (extra !== true) {
       problems.push(`${at}.${name}: is not documented`);
     }
   }

@@ -1,0 +1,139 @@
+import { ErrorRules } from "@vetoflux/errors";
+import type {
+  ListToolsResult,
+  McpTarget,
+  UpstreamMcpClient,
+} from "../../../application/ports/services/upstream-mcp-client.port.ts";
+import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
+import { UpstreamTransports } from "../../../domain/enums/upstream-transport.enum.ts";
+import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
+import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
+import type { GuardedHttpsTransport, GuardedOperation } from "../http/guarded-https-transport.ts";
+import { UpstreamRequestError } from "../http/upstream-request-error.ts";
+import { invalidResponse } from "./json-rpc-messages.ts";
+import type { McpSession } from "./mcp-session.ts";
+import { SseSession } from "./sse-session.ts";
+import { StreamableHttpSession } from "./streamable-http-session.ts";
+
+const CLIENT_INFO = { name: "vetoflux-sync", version: "1" };
+
+export interface McpClientLimits {
+  /** Data of one server-sent event. */
+  maxEventBytes: number;
+  maxPages: number;
+  maxTools: number;
+  maxCursorLength: number;
+  /** Requests from the server that are answered with "method not found" before giving up. */
+  maxServerRequests: number;
+  /** How long to wait for the server to confirm the end of a session. */
+  endSessionMs: number;
+}
+
+export interface HttpMcpClientDeps {
+  transport: GuardedHttpsTransport;
+  limits: McpClientLimits;
+}
+
+/** Only `initialize` and `tools/list`; it never calls a tool. */
+export class HttpMcpClient implements UpstreamMcpClient {
+  readonly #transport: GuardedHttpsTransport;
+  readonly #limits: McpClientLimits;
+
+  constructor(deps: HttpMcpClientDeps) {
+    this.#transport = deps.transport;
+    this.#limits = deps.limits;
+  }
+
+  async listTools(
+    target: McpTarget,
+    credential: UpstreamCredential | null,
+  ): Promise<ListToolsResult> {
+    const startedAt = performance.now();
+    const operation = this.#transport.open(target, credential);
+    try {
+      const session = await this.#openSession(operation, target);
+      try {
+        await initialize(session);
+        const tools = await this.#readPages(session);
+        return { outcome: "listed", tools, durationMs: Math.round(performance.now() - startedAt) };
+      } finally {
+        await this.#end(session);
+      }
+    } catch (error) {
+      if (error instanceof UpstreamRequestError) {
+        return { outcome: "failed", failure: error.failure };
+      }
+      throw error;
+    } finally {
+      operation.close();
+    }
+  }
+
+  async #openSession(operation: GuardedOperation, target: McpTarget): Promise<McpSession> {
+    const url = new URL(target.baseUrl.value);
+    switch (target.transport) {
+      case UpstreamTransports.STREAMABLE_HTTP:
+        return new StreamableHttpSession(operation, url, this.#limits);
+      case UpstreamTransports.SSE:
+        return SseSession.open(operation, url, this.#limits);
+      case UpstreamTransports.STDIO:
+        throw UpstreamsErrors.settingsInvalid("transport", ErrorRules.ONE_OF);
+    }
+  }
+
+  async #readPages(session: McpSession): Promise<unknown[]> {
+    const { maxPages, maxTools, maxCursorLength } = this.#limits;
+    const tools: unknown[] = [];
+    const seenCursors = new Set<string>();
+    let params: { cursor?: string } = {};
+    for (let page = 1; page <= maxPages; page += 1) {
+      const { tools: listed, nextCursor } = await session.request("tools/list", params);
+      if (!Array.isArray(listed)) {
+        throw invalidResponse();
+      }
+      if (tools.length + listed.length > maxTools) {
+        throw new UpstreamRequestError(UpstreamSyncFailures.TOO_LARGE);
+      }
+      tools.push(...(listed as unknown[]));
+      // Some servers send null instead of leaving the last cursor out.
+      if (nextCursor === undefined || nextCursor === null) {
+        return tools;
+      }
+      if (
+        typeof nextCursor !== "string" ||
+        nextCursor.length > maxCursorLength ||
+        seenCursors.has(nextCursor)
+      ) {
+        throw invalidResponse();
+      }
+      seenCursors.add(nextCursor);
+      params = { cursor: nextCursor };
+    }
+    // Security: a cut list would archive the tools it leaves out, so too many pages is a failure.
+    throw new UpstreamRequestError(UpstreamSyncFailures.TOO_LARGE);
+  }
+
+  // The tools are already known, so a server that cannot end the session changes nothing.
+  async #end(session: McpSession): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeLimit = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, this.#limits.endSessionMs);
+    });
+    await Promise.race([session.end().catch(() => undefined), timeLimit]);
+    clearTimeout(timer);
+  }
+}
+
+async function initialize(session: McpSession): Promise<void> {
+  const { protocolVersion } = await session.request("initialize", {
+    protocolVersion: session.protocolVersions[0],
+    capabilities: {},
+    clientInfo: CLIENT_INFO,
+  });
+  const agreed = session.protocolVersions.find((version) => version === protocolVersion);
+  if (agreed === undefined) {
+    throw invalidResponse();
+  }
+  session.useProtocolVersion(agreed);
+  await session.notify("notifications/initialized");
+}

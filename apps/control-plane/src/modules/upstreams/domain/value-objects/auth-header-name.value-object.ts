@@ -4,7 +4,7 @@ import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 const MAX_LENGTH = 64;
 const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
-// Security: headers that change how S1 frames or routes the request, or that S1 sets itself.
+// Security: headers that change how S1 or S4 frames or routes the request, or that they set.
 const FORBIDDEN_NAMES: ReadonlySet<string> = new Set([
   "host",
   "content-length",
@@ -27,6 +27,9 @@ const FORBIDDEN_NAMES: ReadonlySet<string> = new Set([
   "x-forwarded-host",
   "x-forwarded-proto",
   "x-real-ip",
+  "accept",
+  "accept-encoding",
+  "user-agent",
 ]);
 const FORBIDDEN_PREFIXES = ["x-vetoflux-", "x-vf-"] as const;
 

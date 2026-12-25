@@ -4,6 +4,7 @@ import { PrismaUpstreamRepository } from "../../../../src/modules/upstreams/infr
 import { AuthTypes } from "../../../../src/modules/upstreams/domain/enums/auth-type.enum.ts";
 import { UpstreamKinds } from "../../../../src/modules/upstreams/domain/enums/upstream-kind.enum.ts";
 import { UpstreamStatuses } from "../../../../src/modules/upstreams/domain/enums/upstream-status.enum.ts";
+import { UpstreamSyncFailures } from "../../../../src/modules/upstreams/domain/enums/upstream-sync-failure.enum.ts";
 import { UpstreamTransports } from "../../../../src/modules/upstreams/domain/enums/upstream-transport.enum.ts";
 import { UpstreamBaseUrl } from "../../../../src/modules/upstreams/domain/value-objects/upstream-base-url.value-object.ts";
 import { UpstreamId } from "../../../../src/modules/upstreams/domain/value-objects/upstream-id.value-object.ts";
@@ -423,6 +424,128 @@ describe("PrismaUpstreamRepository", () => {
       expect(row.archivedAt).toEqual(new Date("2026-12-22T09:00:00Z"));
       expect(row.version).toBe(2);
     });
+  });
+
+  describe("markSyncResult", () => {
+    const SEEDED_AT = new Date("2026-12-21T09:00:00Z");
+    const SYNCED_BEFORE = new Date("2026-12-22T09:00:00Z");
+    const SYNCED_AT = new Date("2026-12-24T09:00:00Z");
+    const SYNCED = { outcome: "synced", syncedAt: SYNCED_AT } as const;
+    const FAILED = { outcome: "failed", failure: UpstreamSyncFailures.TIMEOUT } as const;
+
+    interface SyncState {
+      status: string;
+      lastSyncedAt: Date | null;
+      lastError: string | null;
+      version: number;
+      updatedBy: string;
+    }
+
+    async function seedSynced(
+      id: string,
+      workspaceId: string,
+      status: string,
+      lastError: string | null,
+    ): Promise<void> {
+      await seedAdminUpstream(admin, id, workspaceId, "github-mcp", {
+        createdAt: SEEDED_AT.toISOString(),
+      });
+      await admin.$executeRaw`
+        UPDATE upstreams
+        SET status = ${status}, last_error = ${lastError},
+            last_synced_at = ${SYNCED_BEFORE.toISOString()}::timestamptz
+        WHERE id = ${id}::uuid`;
+    }
+
+    async function syncState(id: string): Promise<SyncState | undefined> {
+      const rows = await admin.$queryRaw<SyncState[]>`
+        SELECT status, last_synced_at AS "lastSyncedAt", last_error AS "lastError", version,
+               updated_by::text AS "updatedBy"
+        FROM upstreams WHERE id = ${id}::uuid`;
+      return rows[0];
+    }
+
+    // Runs as user B, so a write of updated_by would show against the seeded user A.
+    function mark(upstreamId: string, result: typeof SYNCED | typeof FAILED): Promise<void> {
+      return withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_B }, (tx) =>
+        new PrismaUpstreamRepository(tx).markSyncResult(
+          WorkspaceId.create(WORKSPACE_A),
+          UpstreamId.create(upstreamId),
+          result,
+        ),
+      );
+    }
+
+    it("sets last_synced_at, clears last_error and makes an unreachable upstream active", async () => {
+      await seedSynced(
+        UPSTREAM_1,
+        WORKSPACE_A,
+        UpstreamStatuses.UNREACHABLE,
+        UpstreamSyncFailures.TIMEOUT,
+      );
+
+      await mark(UPSTREAM_1, SYNCED);
+
+      expect(await syncState(UPSTREAM_1)).toEqual({
+        status: UpstreamStatuses.ACTIVE,
+        lastSyncedAt: SYNCED_AT,
+        lastError: null,
+        version: 1,
+        updatedBy: USER_A,
+      });
+    });
+
+    it("records the category and unreachable on a failure, keeping last_synced_at", async () => {
+      await seedSynced(UPSTREAM_1, WORKSPACE_A, UpstreamStatuses.ACTIVE, null);
+
+      await mark(UPSTREAM_1, FAILED);
+
+      expect(await syncState(UPSTREAM_1)).toEqual({
+        status: UpstreamStatuses.UNREACHABLE,
+        lastSyncedAt: SYNCED_BEFORE,
+        lastError: UpstreamSyncFailures.TIMEOUT,
+        version: 1,
+        updatedBy: USER_A,
+      });
+    });
+
+    it("leaves a disabled upstream disabled after a success", async () => {
+      await seedSynced(UPSTREAM_1, WORKSPACE_A, UpstreamStatuses.DISABLED, null);
+
+      await mark(UPSTREAM_1, SYNCED);
+
+      expect(await syncState(UPSTREAM_1)).toMatchObject({
+        status: UpstreamStatuses.DISABLED,
+        lastSyncedAt: SYNCED_AT,
+        version: 1,
+      });
+    });
+
+    it("leaves a disabled upstream disabled after a failure", async () => {
+      await seedSynced(UPSTREAM_1, WORKSPACE_A, UpstreamStatuses.DISABLED, null);
+
+      await mark(UPSTREAM_1, FAILED);
+
+      expect(await syncState(UPSTREAM_1)).toMatchObject({
+        status: UpstreamStatuses.DISABLED,
+        lastError: UpstreamSyncFailures.TIMEOUT,
+        version: 1,
+      });
+    });
+
+    it.each([SYNCED, FAILED])(
+      "rejects another workspace's upstream and leaves it unchanged ($outcome)",
+      async (result) => {
+        await seedSynced(UPSTREAM_B, WORKSPACE_B, UpstreamStatuses.ACTIVE, null);
+        const before = await syncState(UPSTREAM_B);
+
+        const error = await rejectionOf(mark(UPSTREAM_B, result));
+
+        // A missing method also rejects, and would leave the row unchanged.
+        expect(error).not.toBeInstanceOf(TypeError);
+        expect(await syncState(UPSTREAM_B)).toEqual(before);
+      },
+    );
   });
 
   it('throws "A stored upstream row is not valid." for a row the domain refuses', async () => {

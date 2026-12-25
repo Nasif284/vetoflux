@@ -5,6 +5,8 @@ import { AGENT_KEY_MODE_VALUES } from "../../../src/modules/agents/domain/enums/
 import { AGENT_STATUS_VALUES } from "../../../src/modules/agents/domain/enums/agent-status.enum.ts";
 import { KEY_REVOKE_REASON_VALUES } from "../../../src/modules/agents/domain/enums/key-revoke-reason.enum.ts";
 import { TOOL_SCOPE_VALUES } from "../../../src/modules/agents/domain/enums/tool-scope.enum.ts";
+import { PUBLICATION_ERROR_VALUES } from "../../../src/modules/config-publish/domain/enums/publication-error.enum.ts";
+import { PUBLICATION_STATUS_VALUES } from "../../../src/modules/config-publish/domain/enums/publication-status.enum.ts";
 import { EMAIL_FAILURE_CATEGORY_VALUES } from "../../../src/modules/email-delivery/domain/enums/email-failure-category.enum.ts";
 import { ACTION_TOKEN_PURPOSE_VALUES } from "../../../src/modules/identity/domain/enums/action-token-purpose.enum.ts";
 import { EXTERNAL_LOGIN_PROVIDER_VALUES } from "../../../src/modules/identity/domain/enums/external-login-provider.enum.ts";
@@ -15,9 +17,13 @@ import { ROLE_VALUES } from "../../../src/modules/workspaces/domain/enums/role.e
 import { WORKSPACE_STATUS_VALUES } from "../../../src/modules/workspaces/domain/enums/workspace-status.enum.ts";
 import { AUTH_TYPE_VALUES } from "../../../src/modules/upstreams/domain/enums/auth-type.enum.ts";
 import { LLM_PROVIDER_VALUES } from "../../../src/modules/upstreams/domain/enums/llm-provider.enum.ts";
+import { LABEL_SOURCE_VALUES } from "../../../src/modules/upstreams/domain/enums/label-source.enum.ts";
+import { TOOL_FINGERPRINT_STATUS_VALUES } from "../../../src/modules/upstreams/domain/enums/tool-fingerprint-status.enum.ts";
+import { TOOL_STATUS_VALUES } from "../../../src/modules/upstreams/domain/enums/tool-status.enum.ts";
 import { UPSTREAM_KIND_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-kind.enum.ts";
 import { UPSTREAM_STATUS_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-status.enum.ts";
 import { UPSTREAM_TRANSPORT_VALUES } from "../../../src/modules/upstreams/domain/enums/upstream-transport.enum.ts";
+import { CONFIG_PUBLICATION_REASON_VALUES } from "../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 import { EMAIL_TEMPLATE_VALUES } from "../../../src/shared/domain/enums/email-template.enum.ts";
 import { OUTBOUND_EMAIL_STATUS_VALUES } from "../../../src/shared/domain/enums/outbound-email-status.enum.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -44,6 +50,12 @@ const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
   { name: "ck_agent_keys__mode", values: AGENT_KEY_MODE_VALUES },
   { name: "ck_agent_keys__revoke_reason", values: KEY_REVOKE_REASON_VALUES },
   { name: "ck_agent_grants__tool_scope", values: TOOL_SCOPE_VALUES },
+  { name: "ck_config_publications__reason", values: CONFIG_PUBLICATION_REASON_VALUES },
+  { name: "ck_config_publications__redis_status", values: PUBLICATION_STATUS_VALUES },
+  { name: "ck_config_publications__error", values: PUBLICATION_ERROR_VALUES },
+  { name: "ck_tools__status", values: TOOL_STATUS_VALUES },
+  { name: "ck_tools__label_source", values: LABEL_SOURCE_VALUES },
+  { name: "ck_tool_fingerprints__status", values: TOOL_FINGERPRINT_STATUS_VALUES },
 ];
 
 interface DefinitionRow {

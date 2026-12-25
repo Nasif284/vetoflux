@@ -10,6 +10,8 @@ import { PrismaAgentGrantRepository } from "../../repositories/prisma-agent-gran
 import { PrismaAgentKeyRepository } from "../../repositories/prisma-agent-key.repository.ts";
 import { PrismaAgentRepository } from "../../repositories/prisma-agent.repository.ts";
 import { PrismaConfigChangeOutboxRepository } from "../../repositories/prisma-config-change-outbox.repository.ts";
+import { PrismaConfigPublicationRepository } from "../../repositories/prisma-config-publication.repository.ts";
+import { PrismaGrantableToolRepository } from "../../repositories/prisma-grantable-tool.repository.ts";
 import { PrismaGrantableUpstreamRepository } from "../../repositories/prisma-grantable-upstream.repository.ts";
 
 export interface AgentsTransactionSettings {
@@ -36,6 +38,8 @@ export class PrismaAgentsTransaction implements AgentsTransaction {
         keys: new PrismaAgentKeyRepository(tx),
         grants: new PrismaAgentGrantRepository(tx),
         upstreams: new PrismaGrantableUpstreamRepository(tx),
+        tools: new PrismaGrantableToolRepository(tx),
+        configPublications: new PrismaConfigPublicationRepository(tx),
         configChanges: new PrismaConfigChangeOutboxRepository(tx, { newId: this.#settings.newId }),
       }),
     );

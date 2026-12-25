@@ -43,6 +43,7 @@ function aChange(overrides: Partial<ConfigChange> = {}): ConfigChange {
     changedFields: ["baseUrl", "status"],
     summary: "Upstream created.",
     occurredAt: new Date("2026-12-21T09:00:00Z"),
+    configVersion: 42n,
     ...overrides,
   };
 }
@@ -127,7 +128,7 @@ describe("PrismaConfigChangeOutboxRepository (upstreams)", () => {
       actorIp: "203.0.113.7",
       changedFields: ["baseUrl", "status"],
       summary: "Upstream credential rotated.",
-      configVersion: 0n,
+      configVersion: 42n,
       policyVersionNo: 0,
     });
   });

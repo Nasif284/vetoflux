@@ -30,6 +30,7 @@ export class PrismaConfigChangeOutboxRepository implements ConfigChangeOutboxRep
       actorIp: change.actorIp,
       changedFields: change.changedFields,
       summary: change.summary,
+      configVersion: change.configVersion,
     });
   }
 }

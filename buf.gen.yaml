@@ -10,8 +10,10 @@ plugins:
     out: gen/ts
     opt:
       - esModuleInterop=true
-      # NodeNext module resolution needs explicit file extensions on relative imports.
-      - importSuffix=.js
+      # Node runs this code by stripping types: imports must name the real .ts file, and a
+      # TypeScript enum is a syntax error, so enums become const objects.
+      - importSuffix=.ts
+      - enumsAsLiterals=true
       # Keep google.protobuf.Timestamp as { seconds, nanos }: a JS Date drops nanoseconds,
       # and audit events are hashed byte for byte.
       - useDate=false

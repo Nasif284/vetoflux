@@ -1,9 +1,9 @@
-# buf v2 workspace (spec Q1): gRPC contracts in packages/proto, Kafka events in packages/events.
+# buf v2 workspace (spec Q1): gRPC contracts and the Redis config bundle in packages/proto,
+# Kafka events in packages/events.
 version: v2
 modules:
-  # packages/proto/proto (gRPC) joins here with its first .proto (S2 spec, week 2):
-  # buf rejects a module with no .proto files.
   - path: packages/events/proto
+  - path: packages/proto/proto
 lint:
   use:
     # STANDARD includes ENUM_ZERO_VALUE_SUFFIX: every enum's 0 value is *_UNSPECIFIED, so an unset

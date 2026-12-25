@@ -35,6 +35,8 @@ model User {
   revokedAgentKeys           AgentKey[]           @relation("AgentKeyRevoker")
   createdAgentKeys           AgentKey[]           @relation("AgentKeyCreator")
   createdAgentGrants         AgentGrant[]         @relation("AgentGrantCreator")
+  configPublications         ConfigPublication[]  @relation("ConfigPublicationPublisher")
+  reviewedToolFingerprints   ToolFingerprint[]    @relation("ToolFingerprintReviewer")
 
   @@map("users")
 }

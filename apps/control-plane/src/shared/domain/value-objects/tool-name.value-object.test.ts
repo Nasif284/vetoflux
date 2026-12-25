@@ -12,10 +12,10 @@ function thrown(fn: () => unknown): DomainError {
   throw new Error("expected the call to throw");
 }
 
-function expectRefused(fn: () => unknown, rule: string): void {
+function expectRefused(fn: () => unknown, rule: string, field = "toolNames"): void {
   const error = thrown(fn);
   expect(error.code).toBe(ErrorCodes.VALIDATION_FAILED);
-  expect(error.details).toEqual([{ field: "allowedToolNames", rule }]);
+  expect(error.details).toEqual([{ field, rule }]);
 }
 
 describe("ToolName", () => {
@@ -28,7 +28,7 @@ describe("ToolName", () => {
     ["a non-ASCII letter", "lés", ErrorRules.PATTERN],
     ["a star", "read*", ErrorRules.PATTERN],
   ])("refuses %s", (_label, raw, rule) => {
-    expectRefused(() => ToolName.create(raw), rule);
+    expectRefused(() => ToolName.create(raw), rule, "toolName");
   });
 
   it("accepts a name of 1 character and a name of 128 characters", () => {
@@ -59,6 +59,16 @@ describe("ToolNames", () => {
   it("refuses a name that breaks the single name rules", () => {
     expectRefused(() => ToolNames.create(["read", "bad name"]), ErrorRules.PATTERN);
     expectRefused(() => ToolNames.create(["read", ""]), ErrorRules.LENGTH);
+  });
+
+  it("names the field the caller gives, for a bad list and for a bad name", () => {
+    const field = "allowedToolNames";
+    expectRefused(() => ToolNames.create(["a", "a"], field), ErrorRules.NOT_ALLOWED, field);
+    expectRefused(() => ToolNames.create(["bad name"], field), ErrorRules.PATTERN, field);
+  });
+
+  it("does not speak of agent grants, because listed upstream tools use it too", () => {
+    expect(thrown(() => ToolName.create("bad name")).message).not.toContain("grant");
   });
 
   it("keeps the names in the given order", () => {

@@ -21,12 +21,13 @@ model Workspace {
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   version               Int       @default(1)
 
-  creator     User?         @relation("WorkspaceCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_workspaces__created_by")
-  memberships Membership[]
-  invites     Invite[]
-  emails      EmailOutbox[]
-  upstreams   Upstream[]
-  agents      Agent[]
+  creator            User?               @relation("WorkspaceCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_workspaces__created_by")
+  memberships        Membership[]
+  invites            Invite[]
+  emails             EmailOutbox[]
+  upstreams          Upstream[]
+  agents             Agent[]
+  configPublications ConfigPublication[]
 
   @@index([createdBy], map: "ix_workspaces__created_by")
   @@map("workspaces")

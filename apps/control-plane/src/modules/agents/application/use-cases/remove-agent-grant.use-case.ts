@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
@@ -36,6 +37,9 @@ export class RemoveAgentGrantUseCase implements RemoveAgentGrant {
       if (removed === null) {
         throw AgentsErrors.grantNotFound();
       }
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.AGENT_CHANGED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.GRANT_REMOVED,
@@ -47,6 +51,7 @@ export class RemoveAgentGrantUseCase implements RemoveAgentGrant {
         changedFields: [],
         summary: "Agent grant removed.",
         occurredAt: this.#clock.now(),
+        configVersion,
       });
     });
   }

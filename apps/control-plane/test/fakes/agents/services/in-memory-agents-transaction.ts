@@ -9,6 +9,8 @@ import { InMemoryAgentKeyRepository } from "../repositories/in-memory-agent-key.
 import { InMemoryAgentRepository } from "../repositories/in-memory-agent.repository.ts";
 import type { InMemoryAgentsStore } from "../repositories/in-memory-agents-store.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
+import { InMemoryConfigPublicationRepository } from "../repositories/in-memory-config-publication.repository.ts";
+import { InMemoryGrantableToolRepository } from "../repositories/in-memory-grantable-tool.repository.ts";
 import { InMemoryGrantableUpstreamRepository } from "../repositories/in-memory-grantable-upstream.repository.ts";
 
 export class InMemoryAgentsTransaction implements AgentsTransaction {
@@ -19,6 +21,8 @@ export class InMemoryAgentsTransaction implements AgentsTransaction {
     keys: InMemoryAgentKeyRepository;
     grants: InMemoryAgentGrantRepository;
     upstreams: InMemoryGrantableUpstreamRepository;
+    tools: InMemoryGrantableToolRepository;
+    configPublications: InMemoryConfigPublicationRepository;
     configChanges: InMemoryConfigChangeOutboxRepository;
   };
 
@@ -31,6 +35,8 @@ export class InMemoryAgentsTransaction implements AgentsTransaction {
       keys: new InMemoryAgentKeyRepository(store),
       grants: new InMemoryAgentGrantRepository(store),
       upstreams: new InMemoryGrantableUpstreamRepository(store),
+      tools: new InMemoryGrantableToolRepository(store),
+      configPublications: new InMemoryConfigPublicationRepository(store),
       configChanges: new InMemoryConfigChangeOutboxRepository(store),
     };
   }

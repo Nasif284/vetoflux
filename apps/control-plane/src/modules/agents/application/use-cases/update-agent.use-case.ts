@@ -1,3 +1,4 @@
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import type { AgentSettingsPatch } from "../../domain/entities/agent.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
@@ -46,6 +47,9 @@ export class UpdateAgentUseCase implements UpdateAgent {
         return toAgentSummary(agent);
       }
       await repositories.agents.update(agent);
+      const configVersion = await repositories.configPublications.request(
+        ConfigPublicationReasons.AGENT_CHANGED,
+      );
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.AGENT_UPDATED,
@@ -57,6 +61,7 @@ export class UpdateAgentUseCase implements UpdateAgent {
         changedFields,
         summary: "Agent updated.",
         occurredAt: now,
+        configVersion,
       });
       return toAgentSummary(agent);
     });

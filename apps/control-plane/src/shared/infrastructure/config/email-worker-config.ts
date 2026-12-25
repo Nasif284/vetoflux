@@ -8,7 +8,7 @@ import {
   type Secret,
 } from "@vetoflux/config";
 import { LOG_LEVELS } from "@vetoflux/logger";
-import { dashboardOriginRule, decodeKey, KEY_RULE } from "./config-checks.ts";
+import { dashboardOriginRule, decodeKey, KEY_RULE, LOCAL_HOSTS } from "./config-checks.ts";
 
 export const emailWorkerConfigSchema = {
   LOG_LEVEL: field.enum({ values: LOG_LEVELS, default: "info" }),
@@ -30,7 +30,6 @@ export type EmailWorkerConfig = Config<typeof emailWorkerConfigSchema> & {
   readonly SMTP_PASSWORD: Secret | null;
 };
 
-const LOCAL_HOSTS: readonly string[] = ["localhost", "127.0.0.1", "::1"];
 const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+$/;
 
 export function loadEmailWorkerConfig(env: Env): EmailWorkerConfig {

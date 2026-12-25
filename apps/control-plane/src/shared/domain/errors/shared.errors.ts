@@ -4,6 +4,7 @@ import {
   ErrorRules,
   type DomainErrorOptions,
   type ErrorDetail,
+  type ErrorRule,
 } from "@vetoflux/errors";
 
 type CauseOption = Pick<DomainErrorOptions, "cause">;
@@ -39,6 +40,11 @@ export const SharedErrors = {
       details: [{ field: "tokenHash", rule: ErrorRules.LENGTH }],
     }),
 
+  toolNamesInvalid: (field: string, rule: ErrorRule) =>
+    new DomainError(ErrorCodes.VALIDATION_FAILED, "Tool names are not valid.", {
+      details: [{ field, rule }],
+    }),
+
   requestValidationFailed: (details: readonly ErrorDetail[]) =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Request validation failed", { details }),
 
@@ -58,6 +64,9 @@ export const SharedErrors = {
       ErrorCodes.INTERNAL,
       "@CurrentWorkspace used on a route without an authorized workspace",
     ),
+
+  configVersionMissing: () =>
+    new DomainError(ErrorCodes.INTERNAL, "The publication request returned no version"),
 
   transactionScopeAlreadyOpen: () =>
     new DomainError(ErrorCodes.INTERNAL, "A transaction scope is already open"),

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./postgres": "./src/postgres/index.ts"
+    "./mcp": "./src/mcp/index.ts",
+    "./postgres": "./src/postgres/index.ts",
+    "./redis": "./src/redis/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

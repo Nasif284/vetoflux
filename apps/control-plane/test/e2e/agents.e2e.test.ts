@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { ErrorRules } from "@vetoflux/errors";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
+import { seedAdminTool } from "../integration/upstreams/tools-seed.ts";
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
 import {
   addUpstream,
@@ -513,11 +515,23 @@ describe("agents e2e", () => {
   });
 
   describe("grants", () => {
+    // Stored directly, because this suite has no MCP server to sync from.
+    function seedSearchTool(workspace: WorkspaceBody, upstream: { id: string }): Promise<void> {
+      return seedAdminTool(admin, {
+        id: randomUUID(),
+        workspaceId: workspace.id.replace("ws_", ""),
+        upstreamId: upstream.id.replace("up_", ""),
+        fingerprintId: randomUUID(),
+        name: "search",
+      });
+    }
+
     it("sets, updates and removes a grant, and removing a missing grant answers 404", async () => {
       const { owner, workspace } = await ownerWithWorkspace();
       const agent = await createAgent(world, owner, workspace);
       const upstream = await addUpstream(world, owner, workspace);
       const url = `/workspaces/${workspace.id}/agents/${agent.id}/grants/${upstream.id}`;
+      await seedSearchTool(workspace, upstream);
 
       const listed = await call(world, owner, "PUT", url, {
         toolScope: "listed",
@@ -542,6 +556,36 @@ describe("agents e2e", () => {
       const missing = await call(world, owner, "DELETE", url);
       expect(missing.statusCode).toBe(404);
       expect(missing.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
+    });
+
+    it("a listed grant naming an unknown tool answers 400 unknown_tool and does not echo it", async () => {
+      const { owner, workspace } = await ownerWithWorkspace();
+      const agent = await createAgent(world, owner, workspace);
+      const upstream = await addUpstream(world, owner, workspace);
+      const url = `/workspaces/${workspace.id}/agents/${agent.id}/grants/${upstream.id}`;
+      await seedSearchTool(workspace, upstream);
+      // The known name is accepted first, so the refusal below is about the unknown one.
+      const known = await call(world, owner, "PUT", url, {
+        toolScope: "listed",
+        allowedToolNames: ["search"],
+      });
+      expect(known.statusCode).toBe(200);
+
+      const unknown = await call(world, owner, "PUT", url, {
+        toolScope: "listed",
+        allowedToolNames: ["search", "no_such_tool_7f3k"],
+      });
+
+      expect(unknown.statusCode).toBe(400);
+      expect(unknown.json()).toMatchObject({
+        error: {
+          code: "VF_VALIDATION_FAILED",
+          details: [{ field: "allowedToolNames", rule: ErrorRules.UNKNOWN_TOOL }],
+        },
+      });
+      expect(unknown.body).not.toContain("no_such_tool_7f3k");
+      const [grant] = (await agentDetail(owner, workspace, agent)).grants;
+      expect(grant).toMatchObject({ toolScope: "listed", allowedToolNames: ["search"] });
     });
   });
 

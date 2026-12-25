@@ -4,6 +4,7 @@ import { InMemoryAgentsStore } from "../../../../../test/fakes/agents/repositori
 import { InMemoryAgentsTransaction } from "../../../../../test/fakes/agents/services/in-memory-agents-transaction.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AgentKey } from "../../domain/entities/agent-key.entity.ts";
@@ -20,6 +21,7 @@ import { AgentKeyPrefix } from "../../domain/value-objects/agent-key-prefix.valu
 import type { ArchiveAgentInput } from "../ports/use-cases/archive-agent.use-case.port.ts";
 import { ArchiveAgentUseCase } from "./archive-agent.use-case.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const T1 = new Date("2026-12-20T11:00:00Z");
@@ -144,12 +146,15 @@ describe("ArchiveAgent: refusals change nothing", () => {
     const versionBefore = store.agents.get(id)?.version;
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(archiveAgent.execute(input(id)));
 
     expect(error.code).toBe(ErrorCodes.CONFLICT);
     expect(error.message).toBe(AgentsErrors.agentArchived().message);
     expect(store.agents.get(id)?.version).toBe(versionBefore);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("rolls back everything when the outbox write fails", async () => {
@@ -160,6 +165,8 @@ describe("ArchiveAgent: refusals change nothing", () => {
     const eventsBefore = store.configChanges.length;
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(archiveAgent.execute(input(id))).rejects.toThrow("outbox down");
 
     expect(store.agents.get(id)?.isArchived()).toBe(false);
@@ -167,6 +174,9 @@ describe("ArchiveAgent: refusals change nothing", () => {
     expect(keyById(KEY_1)?.revokedAt).toBeNull();
     expect(keyById(KEY_2)?.revokedAt).toBeNull();
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 
   it("rolls the archive back when revoking a key fails", async () => {
@@ -333,8 +343,61 @@ describe("ArchiveAgent: success", () => {
 
     await archiveAgent.execute(input(id));
 
-    const text = JSON.stringify(store.configChanges);
+    const text = jsonText(store.configChanges);
     expect(text).not.toContain("vf_live_");
     expect(text).not.toContain("Answers tickets");
+  });
+});
+
+describe("ArchiveAgent: publication request", () => {
+  it("requests one agent_changed publication and puts its version in the event", async () => {
+    const { archiveAgent, input, seed, store } = setup();
+    const id = await seed();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await archiveAgent.execute(input(id));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.AGENT_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("requests one publication for the agent and two keys, one version in all three events", async () => {
+    const { archiveAgent, input, seed, issueKey, store } = setup();
+    const id = await seed();
+    issueKey(id, KEY_1);
+    issueKey(id, KEY_2, { hashByte: 2 });
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await archiveAgent.execute(input(id));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.AGENT_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n, 42n, 42n]);
+  });
+
+  it("rolls back the archive and the revocations when the publication request fails", async () => {
+    const { archiveAgent, input, seed, issueKey, keyById, store, transaction } = setup();
+    const id = await seed();
+    issueKey(id, KEY_1);
+    issueKey(id, KEY_2, { hashByte: 2 });
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(archiveAgent.execute(input(id))).rejects.toThrow("publication down");
+
+    expect(store.agents.get(id)?.isArchived()).toBe(false);
+    expect(store.agents.get(id)?.version).toBe(1);
+    expect(keyById(KEY_1)?.revokedAt).toBeNull();
+    expect(keyById(KEY_2)?.revokedAt).toBeNull();
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });

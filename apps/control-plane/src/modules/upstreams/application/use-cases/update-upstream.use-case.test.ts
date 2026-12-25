@@ -5,8 +5,17 @@ import { InMemoryUpstreamsTransaction } from "../../../../../test/fakes/upstream
 import { RecordingCredentialSealer } from "../../../../../test/fakes/upstreams/services/recording-credential-sealer.ts";
 import { FixedClock } from "../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../../../../test/fakes/shared/services/sequential-id-generator.ts";
+import { jsonText } from "../../../../../test/unit/json-text.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
+import { FakeToolFingerprinter } from "../../../../../test/fakes/upstreams/services/fake-tool-fingerprinter.ts";
+import { ToolFingerprint } from "../../domain/entities/tool-fingerprint.entity.ts";
+import { Tool } from "../../domain/entities/tool.entity.ts";
+import { ToolStatuses } from "../../domain/enums/tool-status.enum.ts";
+import { ToolDefinition } from "../../domain/value-objects/tool-definition.value-object.ts";
+import { ToolFingerprintId } from "../../domain/value-objects/tool-fingerprint-id.value-object.ts";
+import { ToolId } from "../../domain/value-objects/tool-id.value-object.ts";
+import { ToolLabels } from "../../domain/value-objects/tool-labels.value-object.ts";
 import { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
 import { AuthTypes } from "../../domain/enums/auth-type.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
@@ -20,12 +29,13 @@ import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.
 import type { UpdateUpstreamInput } from "../ports/use-cases/update-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { UpdateUpstreamUseCase } from "./update-upstream.use-case.ts";
+import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
 const T0 = new Date("2026-12-20T10:00:00Z");
 const T1 = new Date("2026-12-20T11:00:00Z");
 const IP = "198.51.100.9";
 const BASE_URL = "https://mcp.example.com/v1";
-const SAME_ORIGIN_URL = "https://mcp.example.com/v2";
+const NEW_PATH_URL = "https://mcp.example.com/v2";
 const NEW_ORIGIN_URL = "https://other.example.org/v1";
 const WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01");
 const OTHER_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f02");
@@ -191,16 +201,19 @@ describe("UpdateUpstream: not found", () => {
 
 describe("UpdateUpstream: refusals change nothing", () => {
   it("answers VF_VERSION_CONFLICT for a stale version, with no change and no event", async () => {
-    const { updateUpstream, input, seedRemote, observe } = setup();
+    const { store, updateUpstream, input, seedRemote, observe } = setup();
     const id = await seedRemote();
     const before = observe(id);
 
+    const publicationsBefore = store.publications.length;
     const error = await failureOf(
-      updateUpstream.execute(input(id, { version: 7, baseUrl: SAME_ORIGIN_URL })),
+      updateUpstream.execute(input(id, { version: 7, baseUrl: NEW_PATH_URL })),
     );
 
     expect(error.code).toBe(ErrorCodes.VERSION_CONFLICT);
     expect(observe(id)).toBe(before);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 
   it("answers VF_CONFLICT for an archived upstream", async () => {
@@ -232,16 +245,19 @@ describe("UpdateUpstream: refusals change nothing", () => {
     expect(observe(id)).toBe(before);
   });
 
-  it("refuses an origin change without a credential and seals nothing", async () => {
+  it.each([
+    ["origin", NEW_ORIGIN_URL],
+    ["path", NEW_PATH_URL],
+  ])("refuses another %s without a credential and seals nothing", async (_part, baseUrl) => {
     const { updateUpstream, input, seedRemote, sealer, observe } = setup();
     const id = await seedRemote();
     sealer.sealedWhileTransactionOpen.length = 0;
     const before = observe(id);
 
-    const error = await failureOf(updateUpstream.execute(input(id, { baseUrl: NEW_ORIGIN_URL })));
+    const error = await failureOf(updateUpstream.execute(input(id, { baseUrl })));
 
     expect(error.code).toBe(ErrorCodes.VALIDATION_FAILED);
-    expect(error.details).toStrictEqual(UpstreamsErrors.credentialRequiredForNewOrigin().details);
+    expect(error.details).toStrictEqual([{ field: "credential", rule: ErrorRules.REQUIRED }]);
     expect(sealer.sealedWhileTransactionOpen).toStrictEqual([]);
     expect(observe(id)).toBe(before);
   });
@@ -313,29 +329,39 @@ describe("UpdateUpstream: failures while storing", () => {
   });
 
   it("rolls back the update when recording the event fails", async () => {
-    const { updateUpstream, input, seedRemote, transaction, observe } = setup();
+    const { store, updateUpstream, input, seedRemote, transaction, observe } = setup();
     const id = await seedRemote();
     const before = observe(id);
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
-    await expect(updateUpstream.execute(input(id, { baseUrl: SAME_ORIGIN_URL }))).rejects.toThrow(
-      "outbox down",
-    );
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
+    await expect(
+      updateUpstream.execute(input(id, { transport: UpstreamTransports.SSE })),
+    ).rejects.toThrow("outbox down");
 
     expect(observe(id)).toBe(before);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 
   it("rolls back the retired and inserted credential when recording the event fails", async () => {
-    const { updateUpstream, input, seedRemote, transaction, observe } = setup();
+    const { store, updateUpstream, input, seedRemote, transaction, observe } = setup();
     const id = await seedRemote();
     const before = observe(id);
     transaction.repositories.configChanges.failWith(new Error("outbox down"));
 
+    const configVersionBefore = store.configVersion;
+    const publicationsBefore = [...store.publications];
     await expect(
       updateUpstream.execute(input(id, { credential: { secret: NEW_SECRET } })),
     ).rejects.toThrow("outbox down");
 
     expect(observe(id)).toBe(before);
+
+    expect(store.configVersion).toBe(configVersionBefore);
+    expect(store.publications).toStrictEqual(publicationsBefore);
   });
 });
 
@@ -346,17 +372,17 @@ describe("UpdateUpstream: a patch without a credential", () => {
     transaction.workspacesSeen.length = 0;
     clock.advanceSeconds(3600);
 
-    const result = await updateUpstream.execute(input(id, { baseUrl: SAME_ORIGIN_URL }));
+    const result = await updateUpstream.execute(input(id, { transport: UpstreamTransports.SSE }));
 
     expect(transaction.workspacesSeen).toHaveLength(1);
     expect(transaction.workspacesSeen[0]?.workspaceId.equals(WORKSPACE_ID)).toBe(true);
     expect(transaction.workspacesSeen[0]?.userId.value).toBe(USER_ID.value);
     expect(transaction.repositories.upstreams.lockedIds).toContain(id);
-    expect(result.baseUrl).toBe(SAME_ORIGIN_URL);
+    expect(result.transport).toBe(UpstreamTransports.SSE);
     expect(result.version).toBe(2);
     expect(result.updatedAt).toStrictEqual(T1);
     expect(store.upstreams.get(id)?.version).toBe(2);
-    expect(store.upstreams.get(id)?.baseUrl?.value).toBe(SAME_ORIGIN_URL);
+    expect(store.upstreams.get(id)?.transport).toBe(UpstreamTransports.SSE);
   });
 
   it("seals nothing and keeps the current credential", async () => {
@@ -364,7 +390,7 @@ describe("UpdateUpstream: a patch without a credential", () => {
     const id = await seedRemote();
     sealer.sealedWhileTransactionOpen.length = 0;
 
-    const result = await updateUpstream.execute(input(id, { baseUrl: SAME_ORIGIN_URL }));
+    const result = await updateUpstream.execute(input(id, { transport: UpstreamTransports.SSE }));
 
     expect(sealer.sealedWhileTransactionOpen).toStrictEqual([]);
     expect(store.credentials).toHaveLength(1);
@@ -377,17 +403,17 @@ describe("UpdateUpstream: a patch without a credential", () => {
     const id = await seedRemote();
     const eventsBefore = store.configChanges.length;
 
-    await updateUpstream.execute(input(id, { baseUrl: SAME_ORIGIN_URL }));
+    await updateUpstream.execute(input(id, { transport: UpstreamTransports.SSE }));
 
     expect(store.configChanges).toHaveLength(eventsBefore + 1);
     const change = store.configChanges[eventsBefore];
     expect(change?.eventType).toBe(ConfigChangeEventTypes.UPSTREAM_UPDATED);
     expect(change?.entityType).toBe(ConfigChangeEntityTypes.UPSTREAM);
     expect(change?.entityId).toBe(id);
-    expect(change?.changedFields).toStrictEqual(["baseUrl"]);
+    expect(change?.changedFields).toStrictEqual(["transport"]);
     expect(change?.actorUserId?.value).toBe(USER_ID.value);
     expect(change?.actorIp).toBe(IP);
-    const text = JSON.stringify(store.configChanges.slice(eventsBefore));
+    const text = jsonText(store.configChanges.slice(eventsBefore));
     expect(text).not.toContain("example.com");
     expect(text).not.toContain("example.org");
   });
@@ -409,11 +435,14 @@ describe("UpdateUpstream: a patch without a credential", () => {
     const id = await seedRemote();
     const eventsBefore = store.configChanges.length;
 
+    const publicationsBefore = store.publications.length;
     const result = await updateUpstream.execute(input(id, { baseUrl: BASE_URL }));
 
     expect(result.version).toBe(1);
     expect(store.upstreams.get(id)?.version).toBe(1);
     expect(store.configChanges).toHaveLength(eventsBefore);
+
+    expect(store.publications).toHaveLength(publicationsBefore);
   });
 });
 
@@ -503,11 +532,160 @@ describe("UpdateUpstream: a patch with a credential", () => {
       input(id, { baseUrl: NEW_ORIGIN_URL, credential: { secret: NEW_SECRET } }),
     );
 
-    const events = JSON.stringify(store.configChanges);
+    const events = jsonText(store.configChanges);
     expect(JSON.stringify(result)).not.toContain(NEW_SECRET);
     expect(events).not.toContain(NEW_SECRET);
     expect(events).not.toContain(OLD_SECRET);
     expect(events).not.toContain(NEW_SECRET.slice(-4));
     expect(events).not.toContain("example.org");
+  });
+});
+
+describe("UpdateUpstream: the tool approvals", () => {
+  const TOOL_IDS = [1, 2, 3].map((n) => `0193a5e0-7b1c-7d2e-8f3a-00000000000${String(n)}`);
+
+  function seedApprovedTool(
+    store: InMemoryUpstreamsStore,
+    upstreamId: string,
+    toolId: string,
+    change: (tool: Tool) => void = () => undefined,
+  ): void {
+    const definition = ToolDefinition.create({
+      name: `tool_${toolId.slice(-1)}`,
+      inputSchema: { type: "object" },
+    });
+    const fingerprint = ToolFingerprint.record({
+      id: ToolFingerprintId.create(toolId.replace("8f3a", "8f3b")),
+      toolId: ToolId.create(toolId),
+      hashes: new FakeToolFingerprinter().fingerprint(definition),
+      definition,
+      now: T0,
+    });
+    const tool = Tool.discover({
+      id: ToolId.create(toolId),
+      upstreamId: UpstreamId.create(upstreamId),
+      fingerprint,
+      labels: ToolLabels.conservativeDefault(),
+      now: T0,
+    });
+    fingerprint.approve(USER_ID, T0);
+    tool.approve(fingerprint.id, T0);
+    change(tool);
+    const workspaceId = WORKSPACE_ID.value;
+    store.fingerprints.set(fingerprint.id.value, { workspaceId, fingerprint });
+    store.tools.set(toolId, { workspaceId, tool });
+  }
+
+  it.each([
+    ["origin", NEW_ORIGIN_URL],
+    ["path", NEW_PATH_URL],
+  ])("holds every tool again when the base URL gets another %s", async (_part, baseUrl) => {
+    const { updateUpstream, input, seedRemote, store, clock } = setup();
+    const id = await seedRemote();
+    const [active = "", disabled = "", archived = ""] = TOOL_IDS;
+    seedApprovedTool(store, id, active);
+    seedApprovedTool(store, id, disabled, (tool) => {
+      tool.changeSettings({ status: ToolStatuses.DISABLED }, tool.version, T0);
+    });
+    seedApprovedTool(store, id, archived, (tool) => {
+      tool.archive(T0);
+    });
+    const versionBefore = store.tools.get(active)?.tool.version ?? 0;
+    clock.advanceSeconds(3600);
+
+    await updateUpstream.execute(input(id, { baseUrl, credential: { secret: NEW_SECRET } }));
+
+    const after = TOOL_IDS.map((toolId) => store.tools.get(toolId)?.tool);
+    expect(after.map((tool) => tool?.approvedFingerprintId)).toStrictEqual([null, null, null]);
+    expect(after.map((tool) => tool?.status)).toStrictEqual([
+      ToolStatuses.HELD,
+      ToolStatuses.DISABLED,
+      ToolStatuses.HELD,
+    ]);
+    expect(after[0]?.version).toBe(versionBefore + 1);
+    expect(after[0]?.updatedAt).toStrictEqual(T1);
+    const updated = store.configChanges.findLast(
+      (change) => change.eventType === ConfigChangeEventTypes.UPSTREAM_UPDATED,
+    );
+    expect(updated?.changedFields).toStrictEqual(["baseUrl", "credential", "toolApprovals"]);
+  });
+
+  it("keeps the approvals of another upstream's tools", async () => {
+    const { updateUpstream, input, seedRemote, store } = setup();
+    const id = await seedRemote();
+    const [toolId = ""] = TOOL_IDS;
+    seedApprovedTool(store, UNKNOWN_ID, toolId);
+
+    await updateUpstream.execute(
+      input(id, { baseUrl: NEW_ORIGIN_URL, credential: { secret: NEW_SECRET } }),
+    );
+
+    expect(store.tools.get(toolId)?.tool.status).toBe(ToolStatuses.ACTIVE);
+  });
+
+  it("keeps the approvals when the base URL stays the same", async () => {
+    const { updateUpstream, input, seedRemote, store } = setup();
+    const id = await seedRemote();
+    const [toolId = ""] = TOOL_IDS;
+    seedApprovedTool(store, id, toolId);
+
+    await updateUpstream.execute(
+      input(id, {
+        baseUrl: BASE_URL,
+        transport: UpstreamTransports.SSE,
+        credential: { secret: NEW_SECRET },
+      }),
+    );
+
+    expect(store.tools.get(toolId)?.tool.status).toBe(ToolStatuses.ACTIVE);
+  });
+});
+
+describe("UpdateUpstream: publication request", () => {
+  it("requests one upstream_changed publication and puts its version in the event", async () => {
+    const { updateUpstream, input, seedRemote, store } = setup();
+    const id = await seedRemote();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await updateUpstream.execute(input(id, { transport: UpstreamTransports.SSE }));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.UPSTREAM_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n]);
+  });
+
+  it("requests one publication for a patch with a credential, one version in both events", async () => {
+    const { updateUpstream, input, seedRemote, store } = setup();
+    const id = await seedRemote();
+    store.configVersion = 41n;
+    const publicationsBefore = store.publications.length;
+    const eventsBefore = store.configChanges.length;
+
+    await updateUpstream.execute(input(id, { credential: { secret: NEW_SECRET } }));
+
+    expect(store.publications.slice(publicationsBefore)).toStrictEqual([
+      { reason: ConfigPublicationReasons.UPSTREAM_CHANGED, configVersion: 42n },
+    ]);
+    const events = store.configChanges.slice(eventsBefore);
+    expect(events.map((event) => event.configVersion)).toStrictEqual([42n, 42n]);
+  });
+
+  it("rolls back the patch and the new credential when the publication request fails", async () => {
+    const { updateUpstream, input, seedRemote, transaction, store, observe } = setup();
+    const id = await seedRemote();
+    const before = observe(id);
+    const eventsBefore = store.configChanges.length;
+    transaction.repositories.configPublications.failWith(new Error("publication down"));
+
+    await expect(
+      updateUpstream.execute(input(id, { credential: { secret: NEW_SECRET } })),
+    ).rejects.toThrow("publication down");
+
+    expect(observe(id)).toBe(before);
+    expect(store.configChanges).toHaveLength(eventsBefore);
   });
 });
