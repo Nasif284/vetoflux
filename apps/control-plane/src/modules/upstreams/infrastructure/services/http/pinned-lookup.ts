@@ -5,7 +5,7 @@ import { UpstreamRequestError } from "./upstream-request-error.ts";
 
 export type AddressPolicy = (ip: string) => boolean;
 
-/** Returns every address of a host; `dns.lookup` in production. */
+/** Returns every address of a host; `resolveWithDns` in production. */
 export type ResolveHost = (
   hostname: string,
   options: { all: true },

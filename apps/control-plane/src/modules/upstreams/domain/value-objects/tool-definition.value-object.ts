@@ -54,8 +54,17 @@ function refuseUnsafeValue(key: string, value: unknown): unknown {
 }
 
 function serialise(raw: JsonObject): string {
+  // Every value takes at least one byte and every character of a string another one.
+  let leastBytes = 0;
   try {
-    return JSON.stringify(raw, refuseUnsafeValue);
+    return JSON.stringify(raw, (key, value: unknown) => {
+      leastBytes += 1 + (typeof value === "string" ? value.length : 0);
+      // Security: stops early, so a huge tool costs no more than one at the limit.
+      if (leastBytes > MAX_BYTES) {
+        throw UpstreamsErrors.upstreamInvalidResponse(WHOLE_TOOL, ErrorRules.LENGTH);
+      }
+      return refuseUnsafeValue(key, value);
+    });
   } catch (error) {
     // Nesting deep enough to overflow the stack is the upstream's fault, not an internal error.
     throw isDomainError(error)

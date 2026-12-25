@@ -1,11 +1,16 @@
 import { inspect } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
 import { UpstreamRequestError } from "../http/upstream-request-error.ts";
 import { parseStrictJson } from "./strict-json.ts";
 
 const MARKER = "made-up-marker-7731";
-const DEPTH = 100_000;
+const MAX_DEPTH = 100;
+const MAX_VALUES = 100_000;
+
+function nestedArrays(depth: number, inner = ""): string {
+  return `${"[".repeat(depth)}${inner}${"]".repeat(depth)}`;
+}
 
 function refusalOf(text: string): UpstreamRequestError {
   let reason: unknown;
@@ -41,9 +46,29 @@ describe("parseStrictJson refusals", () => {
     expect(inspect(error, { depth: null, showHidden: true })).not.toContain(MARKER);
   });
 
-  it("refuses a duplicate key below 100000 levels of nesting", () => {
-    const text = `${"[".repeat(DEPTH)}{"a":1,"a":2}${"]".repeat(DEPTH)}`;
+  it("refuses a duplicate key at the deepest level allowed", () => {
+    const text = nestedArrays(MAX_DEPTH - 1, '{"a":1,"a":2}');
 
+    expect(refusalOf(text).failure).toBe(UpstreamSyncFailures.INVALID_RESPONSE);
+  });
+
+  it.each([
+    { name: "101 levels of arrays", text: nestedArrays(MAX_DEPTH + 1) },
+    { name: "101 levels of objects", text: `${'{"a":'.repeat(MAX_DEPTH + 1)}1` },
+    { name: "100000 levels that never close", text: "[".repeat(100_000) },
+    { name: "more than 100000 values", text: `[${"1,".repeat(MAX_VALUES)}1]` },
+    { name: "more than 100000 empty objects", text: `[${"{},".repeat(MAX_VALUES)}{}]` },
+  ])("refuses $name before parsing it", ({ text }) => {
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      expect(refusalOf(text).failure).toBe(UpstreamSyncFailures.TOO_LARGE);
+      expect(parse).not.toHaveBeenCalled();
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it.each(['{"a', '"\\', '{"a":"\\"', '["'])("refuses the unfinished string in %s", (text) => {
     expect(refusalOf(text).failure).toBe(UpstreamSyncFailures.INVALID_RESPONSE);
   });
 });
@@ -69,14 +94,14 @@ describe("parseStrictJson accepted text", () => {
     expect(parseStrictJson(text)).toStrictEqual(JSON.parse(text));
   });
 
-  it("reads a 100000-level nested array without overflowing the stack", () => {
-    let value = parseStrictJson(`${"[".repeat(DEPTH)}${"]".repeat(DEPTH)}`);
-
-    let levels = 0;
-    while (Array.isArray(value)) {
-      levels += 1;
-      value = value[0];
-    }
-    expect(levels).toBe(DEPTH);
+  it.each([
+    { name: "100 levels of nesting", text: nestedArrays(MAX_DEPTH) },
+    { name: "many values below the limit", text: `[${"1,".repeat(MAX_VALUES - 10)}1]` },
+    {
+      name: "brackets and commas inside a long string",
+      text: JSON.stringify({ a: "[{,".repeat(MAX_VALUES) }),
+    },
+  ])("reads $name", ({ text }) => {
+    expect(parseStrictJson(text)).toStrictEqual(JSON.parse(text));
   });
 });

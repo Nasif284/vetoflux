@@ -19,6 +19,7 @@ import { WorkspaceId } from "../../../src/shared/domain/value-objects/workspace-
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { FixedClock } from "../../fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../fakes/shared/services/sequential-id-generator.ts";
+import { FakeConnectionSlots } from "../../fakes/upstreams/services/fake-connection-slots.ts";
 import { FakeConnectionRateLimiter } from "../../fakes/upstreams/services/fake-connection-rate-limiter.ts";
 import { FakeCredentialOpener } from "../../fakes/upstreams/services/fake-credential-opener.ts";
 import { FakeToolFingerprinter } from "../../fakes/upstreams/services/fake-tool-fingerprinter.ts";
@@ -108,6 +109,7 @@ describe("tool sync races", () => {
   function syncUseCase(client: UpstreamMcpClient): SyncUpstreamToolsUseCase {
     return new SyncUpstreamToolsUseCase({
       transaction: toolsTransaction(),
+      slots: new FakeConnectionSlots(),
       rateLimiter: new FakeConnectionRateLimiter(),
       opener: new FakeCredentialOpener(),
       client,
@@ -176,6 +178,31 @@ describe("tool sync races", () => {
     const [raced] = await Promise.allSettled([started]);
     return { synced, raced };
   }
+
+  it("adds, changes and archives 1000 tools, each well within the transaction limit", async () => {
+    const TRANSACTION_LIMIT_MS = 10_000;
+    const upstreamId = await seedUpstream(0);
+    const names = Array.from({ length: 1000 }, (_, n) => `tool_${String(n)}`);
+    const listed = (description: string) =>
+      names.map((name) => ({ name, description, inputSchema: { type: "object" } }));
+    const timed = async <T>(work: Promise<T>): Promise<T> => {
+      const startedAt = performance.now();
+      const result = await work;
+      expect(performance.now() - startedAt).toBeLessThan(TRANSACTION_LIMIT_MS);
+      return result;
+    };
+
+    expect(await timed(sync(upstreamId, listed("one")))).toMatchObject({ added: 1000, held: 1000 });
+    clock.advanceSeconds(60);
+    expect(await timed(sync(upstreamId, listed("two")))).toMatchObject({ changed: 1000 });
+    clock.advanceSeconds(60);
+    expect(await timed(sync(upstreamId, []))).toMatchObject({ removed: 1000 });
+
+    expect(await fingerprintCounts(upstreamId)).toEqual({ total: 2000n, unique: 2000n });
+    const events = await admin.$queryRaw<{ total: bigint }[]>`
+      SELECT count(*) AS total FROM outbox_events WHERE topic = 'vf.tool-changes.v1'`;
+    expect(events[0]?.total).toBe(3000n);
+  }, 60_000);
 
   it("two parallel syncs of the same new tools leave one set of tools and fingerprints", async () => {
     const names = ["delete_file", "read_file", "search"];

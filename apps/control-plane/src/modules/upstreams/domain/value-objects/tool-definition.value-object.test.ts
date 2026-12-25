@@ -149,6 +149,19 @@ describe("ToolDefinition.create refusals", () => {
     );
   });
 
+  it("stops reading an oversized definition at the limit", () => {
+    let reads = 0;
+    const counted = {
+      get value() {
+        reads += 1;
+        return "a".repeat(1000);
+      },
+    };
+
+    expectRefused(raw({ _meta: Array(10_000).fill(counted) }), "tools", ErrorRules.LENGTH);
+    expect(reads).toBeLessThan(100);
+  });
+
   it("refuses nesting too deep to serialise", () => {
     const depth = 20_000;
     const nested = JSON.parse(`${'{"a":'.repeat(depth)}1${"}".repeat(depth)}`) as unknown;

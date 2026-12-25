@@ -7,6 +7,7 @@ import {
   copyUpstream,
   InMemoryUpstreamsStore,
 } from "../../../../../../test/fakes/upstreams/repositories/in-memory-upstreams-store.ts";
+import { FakeConnectionSlots } from "../../../../../../test/fakes/upstreams/services/fake-connection-slots.ts";
 import { FakeConnectionRateLimiter } from "../../../../../../test/fakes/upstreams/services/fake-connection-rate-limiter.ts";
 import {
   FakeCredentialOpener,
@@ -172,6 +173,7 @@ async function setup() {
   const ids = new SequentialIdGenerator();
   const client = new ScriptedMcpClient();
   const rateLimiter = new FakeConnectionRateLimiter();
+  const slots = new FakeConnectionSlots();
   const opener = new FakeCredentialOpener();
   const grants: { userId: string; workspaceId: string; action: string }[] = [];
   const authorizer = new FakeWorkspaceAuthorizer(["read", "manage_agents"], grants);
@@ -190,12 +192,13 @@ async function setup() {
     providers: [
       {
         provide: TEST_UPSTREAM_CONNECTION,
-        useValue: new TestUpstreamConnectionUseCase({ rateLimiter, client }),
+        useValue: new TestUpstreamConnectionUseCase({ slots, rateLimiter, client }),
       },
       {
         provide: SYNC_UPSTREAM_TOOLS,
         useValue: new SyncUpstreamToolsUseCase({
           transaction: toolsTransaction,
+          slots,
           rateLimiter,
           opener,
           client,

@@ -1,6 +1,5 @@
 import { Module } from "@nestjs/common";
 import { LocalKeyEncryptionKey, type KeyEncryptionKey } from "@vetoflux/crypto";
-import { lookup } from "node:dns";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { CONFIG } from "../../shared/infrastructure/config/config.module.ts";
 import {
@@ -13,6 +12,7 @@ import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts"
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
 import type { Clock } from "./application/ports/services/clock.port.ts";
 import type { ConnectionRateLimiter } from "./application/ports/services/connection-rate-limiter.port.ts";
+import type { ConnectionSlots } from "./application/ports/services/connection-slots.port.ts";
 import type { CredentialOpener } from "./application/ports/services/credential-opener.port.ts";
 import type { CredentialSealer } from "./application/ports/services/credential-sealer.port.ts";
 import type { IdGenerator } from "./application/ports/services/id-generator.port.ts";
@@ -94,10 +94,15 @@ import { isPublicAddress } from "./domain/services/address-classifier.ts";
 import { EnvelopeCredentialOpener } from "./infrastructure/services/crypto/envelope-credential-opener.ts";
 import { EnvelopeCredentialSealer } from "./infrastructure/services/crypto/envelope-credential-sealer.ts";
 import { Sha256ToolFingerprinter } from "./infrastructure/services/crypto/sha256-tool-fingerprinter.ts";
+import { resolveWithDns } from "./infrastructure/services/http/dns-resolver.ts";
 import {
   GuardedHttpsTransport,
   type GuardedHttpsTransportDeps,
 } from "./infrastructure/services/http/guarded-https-transport.ts";
+import {
+  InProcessConnectionSlots,
+  type ConnectionSlotLimits,
+} from "./infrastructure/services/in-process-connection-slots.ts";
 import {
   HttpMcpClient,
   type McpClientLimits,
@@ -124,6 +129,7 @@ const KEY_ENCRYPTION_KEY = Symbol("KeyEncryptionKey");
 const CREDENTIAL_OPENER = Symbol("CredentialOpener");
 const TOOL_FINGERPRINTER = Symbol("ToolFingerprinter");
 const TOOLS_TRANSACTION = Symbol("ToolsTransaction");
+const CONNECTION_SLOTS = Symbol("ConnectionSlots");
 const CONNECTION_RATE_LIMITER = Symbol("ConnectionRateLimiter");
 const UPSTREAM_MCP_CLIENT = Symbol("UpstreamMcpClient");
 
@@ -131,10 +137,13 @@ const MEBIBYTE = 1024 * 1024;
 
 // Security: only public addresses, checked on the addresses the socket then connects to.
 const TRANSPORT_SETTINGS: GuardedHttpsTransportDeps = {
-  resolveHost: lookup,
+  resolveHost: resolveWithDns,
   isAllowedAddress: isPublicAddress,
-  limits: { connectMs: 5_000, operationMs: 15_000, maxResponseBytes: 4 * MEBIBYTE },
+  limits: { connectMs: 5_000, operationMs: 15_000, maxResponseBytes: 2 * MEBIBYTE },
 };
+
+// Security: each call can hold a database connection and megabytes of an upstream's answer.
+const SLOT_LIMITS: ConnectionSlotLimits = { perWorkspace: 1, perUser: 2, total: 8 };
 
 const CLIENT_LIMITS: McpClientLimits = {
   maxEventBytes: MEBIBYTE,
@@ -187,6 +196,10 @@ const CLIENT_LIMITS: McpClientLimits = {
       ): UpstreamMcpClient =>
         new HttpMcpClient({ transport: new GuardedHttpsTransport(settings), limits }),
       inject: [UPSTREAM_TRANSPORT_SETTINGS, MCP_CLIENT_LIMITS],
+    },
+    {
+      provide: CONNECTION_SLOTS,
+      useFactory: (): ConnectionSlots => new InProcessConnectionSlots(SLOT_LIMITS),
     },
     {
       provide: CONNECTION_RATE_LIMITER,
@@ -256,15 +269,18 @@ const CLIENT_LIMITS: McpClientLimits = {
     {
       provide: TEST_UPSTREAM_CONNECTION,
       useFactory: (
+        slots: ConnectionSlots,
         rateLimiter: ConnectionRateLimiter,
         client: UpstreamMcpClient,
-      ): TestUpstreamConnection => new TestUpstreamConnectionUseCase({ rateLimiter, client }),
-      inject: [CONNECTION_RATE_LIMITER, UPSTREAM_MCP_CLIENT],
+      ): TestUpstreamConnection =>
+        new TestUpstreamConnectionUseCase({ slots, rateLimiter, client }),
+      inject: [CONNECTION_SLOTS, CONNECTION_RATE_LIMITER, UPSTREAM_MCP_CLIENT],
     },
     {
       provide: SYNC_UPSTREAM_TOOLS,
       useFactory: (
         transaction: ToolsTransaction,
+        slots: ConnectionSlots,
         rateLimiter: ConnectionRateLimiter,
         opener: CredentialOpener,
         client: UpstreamMcpClient,
@@ -274,6 +290,7 @@ const CLIENT_LIMITS: McpClientLimits = {
       ): SyncUpstreamTools =>
         new SyncUpstreamToolsUseCase({
           transaction,
+          slots,
           rateLimiter,
           opener,
           client,
@@ -283,6 +300,7 @@ const CLIENT_LIMITS: McpClientLimits = {
         }),
       inject: [
         TOOLS_TRANSACTION,
+        CONNECTION_SLOTS,
         CONNECTION_RATE_LIMITER,
         CREDENTIAL_OPENER,
         UPSTREAM_MCP_CLIENT,

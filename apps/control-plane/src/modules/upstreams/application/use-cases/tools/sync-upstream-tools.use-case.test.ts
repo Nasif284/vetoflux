@@ -1,6 +1,7 @@
 import { DomainError, ErrorCodes, ErrorRules } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { InMemoryUpstreamsStore } from "../../../../../../test/fakes/upstreams/repositories/in-memory-upstreams-store.ts";
+import { FakeConnectionSlots } from "../../../../../../test/fakes/upstreams/services/fake-connection-slots.ts";
 import { FakeConnectionRateLimiter } from "../../../../../../test/fakes/upstreams/services/fake-connection-rate-limiter.ts";
 import {
   FakeCredentialOpener,
@@ -81,6 +82,7 @@ function setup() {
   const store = new InMemoryUpstreamsStore();
   const transaction = new InMemoryToolsTransaction(store);
   const rateLimiter = new FakeConnectionRateLimiter();
+  const slots = new FakeConnectionSlots();
   const opener = new FakeCredentialOpener();
   const client = new ScriptedMcpClient();
   opener.watchTransaction(() => transaction.isOpen);
@@ -90,6 +92,7 @@ function setup() {
   const clock = new FixedClock(T0);
   const useCase = new SyncUpstreamToolsUseCase({
     transaction,
+    slots,
     rateLimiter,
     opener,
     client,
@@ -260,6 +263,7 @@ function setup() {
   return {
     store,
     transaction,
+    slots,
     rateLimiter,
     opener,
     client,
@@ -757,6 +761,34 @@ describe("SyncUpstreamTools: overlapping syncs", () => {
 
     expect(result).toMatchObject({ unchanged: 1 });
     expect(upstream().lastSyncedAt).toStrictEqual(clock.now());
+  });
+});
+
+describe("SyncUpstreamTools: slots", () => {
+  it("refuses at once when no slot is free, before reading or calling anything", async () => {
+    const { useCase, input, seed, client, slots, rateLimiter, opener } = setup();
+    await seed();
+    slots.isFull = true;
+
+    const error = await failureOf(useCase.execute(input()));
+
+    expect(error.code).toBe(ErrorCodes.RATE_LIMITED);
+    expect(error.retryAfterSeconds).toBeGreaterThan(0);
+    expect(rateLimiter.countOf(WORKSPACE_ID)).toBe(0);
+    expect(opener.opened).toHaveLength(0);
+    expect(client.calls).toStrictEqual([]);
+  });
+
+  it("frees the slot after a sync and after a failure", async () => {
+    const { useCase, input, sync, seed, client, slots } = setup();
+    await seed();
+
+    await sync(SEARCH_V1);
+    expect(slots.held).toStrictEqual([]);
+
+    client.willFail(UpstreamSyncFailures.TIMEOUT);
+    await failureOf(useCase.execute(input()));
+    expect(slots.held).toStrictEqual([]);
   });
 });
 

@@ -2633,7 +2633,7 @@
       "UpdateUpstreamRequest": {
         "properties": {
           "baseUrl": {
-            "description": "A new origin needs `credential` in the same request.",
+            "description": "A new URL needs `credential` in the same request and holds the upstream's tools again.",
             "format": "uri",
             "maxLength": 2048,
             "type": "string"
@@ -6957,7 +6957,7 @@
                 }
               }
             },
-            "description": "Only the definition the upstream serves now can be approved. A review is final."
+            "description": "Only the definition the upstream serves now can be approved. A rejection is final. A definition approved before can be approved again when the upstream goes back to it."
           },
           "401": {
             "content": {

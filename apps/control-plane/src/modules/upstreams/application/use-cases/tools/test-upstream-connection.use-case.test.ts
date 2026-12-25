@@ -1,11 +1,13 @@
 import { DomainError, ErrorCodes, ErrorRules, type ErrorRule } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { FakeConnectionRateLimiter } from "../../../../../../test/fakes/upstreams/services/fake-connection-rate-limiter.ts";
+import { FakeConnectionSlots } from "../../../../../../test/fakes/upstreams/services/fake-connection-slots.ts";
 import {
   SCRIPTED_DURATION_MS,
   ScriptedMcpClient,
 } from "../../../../../../test/fakes/upstreams/services/scripted-mcp-client.ts";
 import { jsonText } from "../../../../../../test/unit/json-text.ts";
+import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { AuthTypes } from "../../../domain/enums/auth-type.enum.ts";
 import { UpstreamKinds } from "../../../domain/enums/upstream-kind.enum.ts";
@@ -22,6 +24,7 @@ const RATE_LIMIT = 10;
 const RETRY_AFTER_SECONDS = 17;
 const WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01");
 const OTHER_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f02");
+const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f03");
 const HOST = "mcp.example.com";
 const BASE_URL = `https://${HOST}/v1`;
 const HEADER_NAME = "x-api-key";
@@ -37,13 +40,15 @@ function setup() {
   const rateLimiter = new FakeConnectionRateLimiter();
   rateLimiter.retryAfterSeconds = RETRY_AFTER_SECONDS;
   const client = new ScriptedMcpClient();
-  const useCase = new TestUpstreamConnectionUseCase({ rateLimiter, client });
+  const slots = new FakeConnectionSlots();
+  const useCase = new TestUpstreamConnectionUseCase({ slots, rateLimiter, client });
 
   function input(
     overrides: Partial<TestUpstreamConnectionInput> = {},
   ): TestUpstreamConnectionInput {
     return {
       workspaceId: WORKSPACE_ID,
+      userId: USER_ID,
       kind: UpstreamKinds.MCP_REMOTE,
       baseUrl: BASE_URL,
       transport: UpstreamTransports.STREAMABLE_HTTP,
@@ -53,7 +58,7 @@ function setup() {
     };
   }
 
-  return { rateLimiter, client, useCase, input };
+  return { slots, rateLimiter, client, useCase, input };
 }
 
 async function failureOf(work: Promise<unknown>): Promise<DomainError> {
@@ -146,6 +151,46 @@ describe("TestUpstreamConnection: invalid input", () => {
   );
 });
 
+describe("TestUpstreamConnection: slots", () => {
+  it("refuses at once when no slot is free, without counting or calling", async () => {
+    const { slots, rateLimiter, client, useCase, input } = setup();
+    slots.isFull = true;
+
+    const error = await failureOf(useCase.execute(input()));
+
+    expect(error.code).toBe(ErrorCodes.RATE_LIMITED);
+    expect(error.retryAfterSeconds).toBeGreaterThan(0);
+    expect(rateLimiter.countOf(WORKSPACE_ID)).toBe(0);
+    expect(client.calls).toStrictEqual([]);
+  });
+
+  it("holds the caller's slot during the call and frees it after success and failure", async () => {
+    const { slots, rateLimiter, client, useCase, input } = setup();
+    client.willList([]);
+    client.duringNextCall(() => {
+      expect(slots.held).toStrictEqual([{ workspaceId: WORKSPACE_ID, userId: USER_ID }]);
+      return Promise.resolve();
+    });
+    await useCase.execute(input());
+    expect(slots.held).toStrictEqual([]);
+
+    client.willFail(UpstreamSyncFailures.TIMEOUT);
+    await failureOf(useCase.execute(input()));
+    rateLimiter.failWith(new Error("limiter down"));
+    await expect(useCase.execute(input())).rejects.toThrow("limiter down");
+    expect(slots.held).toStrictEqual([]);
+  });
+
+  it("counts the call for the user as well as the workspace", async () => {
+    const { rateLimiter, client, useCase, input } = setup();
+    client.willList([]);
+
+    await useCase.execute(input());
+
+    expect(rateLimiter.callers).toStrictEqual([{ workspaceId: WORKSPACE_ID, userId: USER_ID }]);
+  });
+});
+
 describe("TestUpstreamConnection: rate limit", () => {
   it("fails with VF_RATE_LIMITED after 10 calls in a minute", async () => {
     const { useCase, input, client } = setup();
@@ -164,7 +209,7 @@ describe("TestUpstreamConnection: rate limit", () => {
   it("shares the rate limit with sync", async () => {
     const { useCase, input, client, rateLimiter } = setup();
     for (let call = 0; call < RATE_LIMIT; call += 1) {
-      await rateLimiter.hit(WORKSPACE_ID);
+      await rateLimiter.hit({ workspaceId: WORKSPACE_ID, userId: USER_ID });
     }
 
     const error = await failureOf(useCase.execute(input()));
@@ -176,7 +221,7 @@ describe("TestUpstreamConnection: rate limit", () => {
   it("does not count another workspace's calls", async () => {
     const { useCase, input, client, rateLimiter } = setup();
     for (let call = 0; call < RATE_LIMIT; call += 1) {
-      await rateLimiter.hit(OTHER_WORKSPACE_ID);
+      await rateLimiter.hit({ workspaceId: OTHER_WORKSPACE_ID, userId: USER_ID });
     }
     client.willList([]);
 

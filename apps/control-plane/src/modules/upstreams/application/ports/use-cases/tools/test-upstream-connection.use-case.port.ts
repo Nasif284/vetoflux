@@ -1,3 +1,4 @@
+import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { AuthType } from "../../../../domain/enums/auth-type.enum.ts";
 import type { UpstreamKind } from "../../../../domain/enums/upstream-kind.enum.ts";
@@ -6,6 +7,7 @@ import type { CredentialInput } from "../add-upstream.use-case.port.ts";
 
 export interface TestUpstreamConnectionInput {
   workspaceId: WorkspaceId;
+  userId: UserId;
   kind: UpstreamKind;
   baseUrl: string;
   transport: UpstreamTransport;

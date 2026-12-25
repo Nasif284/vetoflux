@@ -1,4 +1,4 @@
-import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
+import type { ConnectionCaller } from "./connection-slots.port.ts";
 
 export interface ConnectionRateLimitAnswer {
   allowed: boolean;
@@ -6,6 +6,6 @@ export interface ConnectionRateLimitAnswer {
 }
 
 export interface ConnectionRateLimiter {
-  /** Counts one connection test or sync; both share the workspace's limit. */
-  hit(workspaceId: WorkspaceId): Promise<ConnectionRateLimitAnswer>;
+  /** Counts one connection test or sync against the user's limit and the workspace's. */
+  hit(caller: ConnectionCaller): Promise<ConnectionRateLimitAnswer>;
 }

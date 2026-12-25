@@ -1,10 +1,10 @@
-import { lookup } from "node:dns";
 import { Test, type TestingModule } from "@nestjs/testing";
 import { ErrorCodes } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { aConfig } from "../../../test/builders/config.builder.ts";
 import { ConfigModule } from "../../shared/infrastructure/config/config.module.ts";
 import { PRISMA_CLIENT, PrismaModule } from "../../shared/infrastructure/prisma/prisma.module.ts";
+import { UserId } from "../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceId } from "../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { ADD_UPSTREAM } from "./application/ports/use-cases/add-upstream.use-case.port.ts";
 import { ARCHIVE_UPSTREAM } from "./application/ports/use-cases/archive-upstream.use-case.port.ts";
@@ -41,6 +41,7 @@ import { AuthTypes } from "./domain/enums/auth-type.enum.ts";
 import { UpstreamKinds } from "./domain/enums/upstream-kind.enum.ts";
 import { UpstreamTransports } from "./domain/enums/upstream-transport.enum.ts";
 import { isPublicAddress } from "./domain/services/address-classifier.ts";
+import { resolveWithDns } from "./infrastructure/services/http/dns-resolver.ts";
 import type { GuardedHttpsTransportDeps } from "./infrastructure/services/http/guarded-https-transport.ts";
 import type { ResolveHost } from "./infrastructure/services/http/pinned-lookup.ts";
 import type { McpClientLimits } from "./infrastructure/services/mcp/http-mcp-client.ts";
@@ -111,19 +112,19 @@ describe("UpstreamsModule", () => {
     expect(controllers).toEqual([...CONTROLLERS]);
   });
 
-  it("reaches upstreams only through dns.lookup and public addresses, within limits", async () => {
+  it("reaches upstreams only through the cancellable resolver and public addresses, within limits", async () => {
     const moduleRef = await compile();
 
     const settings = moduleRef.get<GuardedHttpsTransportDeps>(UPSTREAM_TRANSPORT_SETTINGS, {
       strict: false,
     });
 
-    expect(settings.resolveHost).toBe(lookup);
+    expect(settings.resolveHost).toBe(resolveWithDns);
     expect(settings.isAllowedAddress).toBe(isPublicAddress);
     expect(settings.limits).toEqual({
       connectMs: 5000,
       operationMs: 15000,
-      maxResponseBytes: 4 * 1024 * 1024,
+      maxResponseBytes: 2 * 1024 * 1024,
     });
     await moduleRef.close();
   });
@@ -172,6 +173,7 @@ describe("UpstreamsModule", () => {
 
     const attempt = testConnection.execute({
       workspaceId: WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01"),
+      userId: UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f02"),
       kind: UpstreamKinds.MCP_REMOTE,
       baseUrl: "https://mcp.example.com/mcp",
       transport: UpstreamTransports.STREAMABLE_HTTP,

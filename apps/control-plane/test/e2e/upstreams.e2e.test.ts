@@ -140,7 +140,10 @@ describe("upstreams e2e", () => {
       ]);
     });
 
-    it("changing the base URL origin without a credential answers 400", async () => {
+    it.each([
+      ["origin", "https://attacker.example.net/mcp"],
+      ["path", "/another-tenant"],
+    ])("changing the base URL %s without a credential answers 400", async (_part, target) => {
       const { owner, workspace } = await ownerWithWorkspace();
       const upstream = await addUpstream(world, owner, workspace);
 
@@ -149,12 +152,12 @@ describe("upstreams e2e", () => {
         owner,
         "PATCH",
         `/workspaces/${workspace.id}/upstreams/${upstream.id}`,
-        { version: 1, baseUrl: "https://attacker.example.net/mcp" },
+        { version: 1, baseUrl: new URL(target, upstream.baseUrl ?? undefined).toString() },
       );
 
       expect(response.statusCode).toBe(400);
       expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
-      expect(response.body).not.toContain("attacker.example.net");
+      expect(response.body).not.toContain(target);
     });
   });
 

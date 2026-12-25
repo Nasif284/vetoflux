@@ -45,7 +45,7 @@ export class UpstreamConnectionsController {
     @CurrentWorkspaceContext() context: WorkspaceContext,
   ): Promise<ConnectionTestResponse> {
     const result = await this.#testConnection.execute({
-      workspaceId: context.workspaceId,
+      ...context,
       kind: body.kind,
       baseUrl: body.baseUrl,
       transport: body.transport,

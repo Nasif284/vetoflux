@@ -17,7 +17,6 @@ import type { UpstreamCredential } from "../../../domain/value-objects/upstream-
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 import type { CurrentSealedCredential } from "../../ports/repositories/sealed-credential.repository.port.ts";
 import type { Clock } from "../../ports/services/clock.port.ts";
-import type { ConnectionRateLimiter } from "../../ports/services/connection-rate-limiter.port.ts";
 import type { CredentialOpener } from "../../ports/services/credential-opener.port.ts";
 import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
 import type { ToolFingerprinter } from "../../ports/services/tool-fingerprinter.port.ts";
@@ -36,6 +35,7 @@ import type {
 } from "../../ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
 import { checkedUpstreamId } from "../checked-upstream-id.ts";
 import { applyToolSync } from "./apply-tool-sync.ts";
+import { runLimited, type ConnectionLimits } from "./limited-connection.ts";
 
 interface SyncScope {
   workspaceId: WorkspaceId;
@@ -48,9 +48,8 @@ interface SyncSource {
   credential: CurrentSealedCredential | null;
 }
 
-export interface SyncUpstreamToolsDeps {
+export interface SyncUpstreamToolsDeps extends ConnectionLimits {
   transaction: ToolsTransaction;
-  rateLimiter: ConnectionRateLimiter;
   opener: CredentialOpener;
   client: UpstreamMcpClient;
   fingerprinter: ToolFingerprinter;
@@ -90,11 +89,10 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
   async execute(input: SyncUpstreamToolsInput): Promise<SyncUpstreamToolsResult> {
     const upstreamId = checkedUpstreamId(input.upstreamId);
     const scope = { workspaceId: input.workspaceId, userId: input.userId };
-    const { allowed, retryAfterSeconds } = await this.#deps.rateLimiter.hit(scope.workspaceId);
-    if (!allowed) {
-      throw UpstreamsErrors.connectionRateLimited(retryAfterSeconds);
-    }
+    return runLimited(this.#deps, scope, () => this.#sync(scope, upstreamId));
+  }
 
+  async #sync(scope: SyncScope, upstreamId: UpstreamId): Promise<SyncUpstreamToolsResult> {
     const source = await this.#loadSource(scope, upstreamId);
     const credential = await this.#openCredential(scope, source);
     const answer = await this.#deps.client.listTools(source.target, credential);

@@ -37,7 +37,9 @@ export const ToolFingerprintsEndpoints = {
     message: UpstreamsMessages.TOOL_DEFINITION_APPROVED,
     params: [TOOL_ID_PARAM, FINGERPRINT_ID_PARAM],
     response: ToolResponseDoc,
-    description: "Only the definition the upstream serves now can be approved. A review is final.",
+    description:
+      "Only the definition the upstream serves now can be approved. A rejection is final. A " +
+      "definition approved before can be approved again when the upstream goes back to it.",
     errors: [ErrorCodes.ALREADY_REVIEWED, ErrorCodes.CONFLICT],
   },
   reject: {

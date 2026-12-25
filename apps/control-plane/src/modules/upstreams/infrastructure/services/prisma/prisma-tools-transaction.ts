@@ -15,8 +15,8 @@ import { PrismaToolRepository } from "../../repositories/prisma-tool.repository.
 import { PrismaUpstreamCredentialRepository } from "../../repositories/prisma-upstream-credential.repository.ts";
 import { PrismaUpstreamRepository } from "../../repositories/prisma-upstream.repository.ts";
 
-// Saving a sync of 1000 tools takes longer than Prisma's default of 5 seconds.
-const TRANSACTION_TIMEOUT_MS = 30_000;
+// Saving a sync of 1000 tools may pass Prisma's default of 5 seconds on a busy database.
+const TRANSACTION_TIMEOUT_MS = 10_000;
 
 export interface ToolsTransactionSettings {
   newId: () => string;

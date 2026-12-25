@@ -14,8 +14,8 @@ import { PrismaUpstreamCredentialRepository } from "../../repositories/prisma-up
 import { PrismaUpstreamGrantRepository } from "../../repositories/prisma-upstream-grant.repository.ts";
 import { PrismaUpstreamRepository } from "../../repositories/prisma-upstream.repository.ts";
 
-// Archiving an upstream with 1000 tools takes longer than Prisma's default of 5 seconds.
-const TRANSACTION_TIMEOUT_MS = 30_000;
+// Archiving an upstream with 1000 tools may pass Prisma's default of 5 seconds on a busy database.
+const TRANSACTION_TIMEOUT_MS = 10_000;
 
 export interface UpstreamsTransactionSettings {
   newId: () => string;
