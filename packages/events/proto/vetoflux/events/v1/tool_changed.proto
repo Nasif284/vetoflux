@@ -54,10 +54,14 @@ message ToolChanged {
   ToolChangeDetector detected_by = 10;
   // S2's injection scan of the description. Empty can also mean "not scanned".
   repeated Finding scan_findings = 11;
-  // The reviewer (a UUID), for approved and rejected.
+  // The person (a UUID) who reviewed the tool or archived its upstream; empty otherwise.
   string actor_user_id = 12;
   // True if the tool is now blocked pending review.
   bool tool_held = 13;
+  // The config version this change produced; 0 when it requested no publication.
+  uint64 config_version = 14;
+  // The caller's IP address when a person made the change; empty otherwise.
+  string actor_ip = 15;
 }
 
 message Finding {

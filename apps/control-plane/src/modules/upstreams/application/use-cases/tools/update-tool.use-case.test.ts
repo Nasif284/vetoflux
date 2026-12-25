@@ -74,8 +74,8 @@ function setup() {
     await transaction.asWorkspace(
       { workspaceId, userId: USER_ID },
       async ({ tools, fingerprints }) => {
-        await tools.insert(workspaceId, tool);
-        await fingerprints.insert(workspaceId, fingerprint);
+        await tools.insert(workspaceId, [tool]);
+        await fingerprints.insert(workspaceId, [fingerprint]);
       },
     );
     return id.value;
@@ -96,7 +96,7 @@ function setup() {
         throw new Error("expected the tool");
       }
       change(tool);
-      await tools.update(WORKSPACE_ID, tool);
+      await tools.update(WORKSPACE_ID, [tool]);
     });
   }
 
@@ -112,7 +112,7 @@ function setup() {
       fingerprint.approve(USER_ID, T0);
       await fingerprints.markReviewed(WORKSPACE_ID, fingerprint);
       tool.approve(fingerprint.id, T0);
-      await tools.update(WORKSPACE_ID, tool);
+      await tools.update(WORKSPACE_ID, [tool]);
     });
   }
 
@@ -124,9 +124,9 @@ function setup() {
       if (tool === null) {
         throw new Error("expected the tool");
       }
-      await fingerprints.insert(WORKSPACE_ID, fingerprint);
+      await fingerprints.insert(WORKSPACE_ID, [fingerprint]);
       tool.observe(fingerprint, now);
-      await tools.update(WORKSPACE_ID, tool);
+      await tools.update(WORKSPACE_ID, [tool]);
     });
     return fingerprint.id.value;
   }

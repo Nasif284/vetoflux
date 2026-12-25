@@ -220,7 +220,7 @@ describe("tool sync races", () => {
       client.willList(listing(["search"], "changed definition"));
 
       const { synced, raced } = await race(round, client, upstreamId, () =>
-        approve.execute({ workspaceId, userId, ...seeded }),
+        approve.execute({ workspaceId, userId, ip: null, ...seeded }),
       );
 
       expect(synced.status).toBe("fulfilled");

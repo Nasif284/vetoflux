@@ -9,7 +9,12 @@ import {
   type ToolChangeType,
 } from "../../../domain/enums/tool-change-type.enum.ts";
 import { ToolStatuses } from "../../../domain/enums/tool-status.enum.ts";
-import { ToolSyncPlan, type ListedToolState } from "../../../domain/services/tool-sync-plan.ts";
+import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
+import {
+  ToolSyncPlan,
+  type ListedToolState,
+  type ToolSyncStep,
+} from "../../../domain/services/tool-sync-plan.ts";
 import type { FingerprintHashes } from "../../../domain/value-objects/fingerprint-hashes.value-object.ts";
 import { ToolFingerprintId } from "../../../domain/value-objects/tool-fingerprint-id.value-object.ts";
 import { ToolId } from "../../../domain/value-objects/tool-id.value-object.ts";
@@ -17,6 +22,8 @@ import { ToolLabels } from "../../../domain/value-objects/tool-labels.value-obje
 import type { ToolWithHashes } from "../../ports/repositories/tool.repository.port.ts";
 import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
 import type { ToolsTransactionRepositories } from "../../ports/services/tools-transaction.port.ts";
+
+const MAX_STORED_DEFINITIONS = 10_000;
 
 export interface ToolSyncContext {
   workspaceId: WorkspaceId;
@@ -42,6 +49,22 @@ interface SyncedChange {
   newHashes: FingerprintHashes | null;
 }
 
+/** What one sync writes, collected first so that each table is written once. */
+interface PendingWrites {
+  newTools: Tool[];
+  newFingerprints: ToolFingerprint[];
+  changedTools: Tool[];
+  unchangedIds: ToolId[];
+  changes: SyncedChange[];
+}
+
+type StoredFingerprints = ReadonlyMap<string, ToolFingerprint>;
+
+function fingerprintKey(toolId: ToolId, { description, schema }: FingerprintHashes): string {
+  const hex = (hash: Uint8Array) => Buffer.from(hash).toString("hex");
+  return `${toolId.value}|${hex(description)}|${hex(schema)}`;
+}
+
 function newFingerprint(
   toolId: ToolId,
   { definition, hashes }: ListedToolState,
@@ -51,61 +74,86 @@ function newFingerprint(
   return ToolFingerprint.record({ id, toolId, hashes, definition, now });
 }
 
-async function addTool(
-  repositories: ToolsTransactionRepositories,
-  listed: ListedToolState,
-  context: ToolSyncContext,
-): Promise<SyncedChange> {
-  const { workspaceId, upstream, ids, now } = context;
+function addTool(writes: PendingWrites, listed: ListedToolState, context: ToolSyncContext): void {
+  const { upstream, ids, now } = context;
   const id = ToolId.create(ids.newId());
   const fingerprint = newFingerprint(id, listed, context);
   const labels = ToolLabels.conservativeDefault();
   const tool = Tool.discover({ id, upstreamId: upstream.id, fingerprint, labels, now });
-  await repositories.tools.insert(workspaceId, tool);
-  await repositories.fingerprints.insert(workspaceId, fingerprint);
-  return {
+  writes.newTools.push(tool);
+  writes.newFingerprints.push(fingerprint);
+  writes.changes.push({
     tool,
     changeType: ToolChangeTypes.DISCOVERED,
     oldHashes: null,
     newHashes: listed.hashes,
-  };
+  });
 }
 
-/** Moves a stored tool to the listed definition, reusing its fingerprint if it was served before. */
-async function observeTool(
-  repositories: ToolsTransactionRepositories,
-  stored: ToolWithHashes,
+/** Moves a stored tool to the listed definition; one served before keeps its fingerprint. */
+function observeTool(
+  writes: PendingWrites,
+  { tool, current }: ToolWithHashes,
   listed: ListedToolState,
+  served: StoredFingerprints,
   context: ToolSyncContext,
-): Promise<SyncedChange> {
-  const { workspaceId, now } = context;
-  const { tool } = stored;
+): void {
+  const { now } = context;
   const changeType = tool.isArchived()
     ? ToolChangeTypes.DISCOVERED
     : ToolChangeTypes.DEFINITION_CHANGED;
-  let fingerprint = await repositories.fingerprints.findByHashes(
-    workspaceId,
-    tool.id,
-    listed.hashes,
-  );
-  if (fingerprint === null) {
+  let fingerprint = served.get(fingerprintKey(tool.id, listed.hashes));
+  if (fingerprint === undefined) {
     fingerprint = newFingerprint(tool.id, listed, context);
-    await repositories.fingerprints.insert(workspaceId, fingerprint);
+    writes.newFingerprints.push(fingerprint);
   }
   tool.restoreListing(now);
   tool.observe(fingerprint, now);
-  await repositories.tools.update(workspaceId, tool);
-  return { tool, changeType, oldHashes: stored.current, newHashes: listed.hashes };
+  writes.changedTools.push(tool);
+  writes.changes.push({ tool, changeType, oldHashes: current, newHashes: listed.hashes });
 }
 
-async function removeTool(
-  repositories: ToolsTransactionRepositories,
-  { tool, current }: ToolWithHashes,
-  { workspaceId, now }: ToolSyncContext,
-): Promise<SyncedChange> {
+function removeTool(writes: PendingWrites, { tool, current }: ToolWithHashes, now: Date): void {
   tool.archive(now);
-  await repositories.tools.update(workspaceId, tool);
-  return { tool, changeType: ToolChangeTypes.REMOVED, oldHashes: current, newHashes: null };
+  writes.changedTools.push(tool);
+  writes.changes.push({
+    tool,
+    changeType: ToolChangeTypes.REMOVED,
+    oldHashes: current,
+    newHashes: null,
+  });
+}
+
+async function servedBefore(
+  repositories: ToolsTransactionRepositories,
+  plan: readonly ToolSyncStep[],
+  { workspaceId }: ToolSyncContext,
+): Promise<StoredFingerprints> {
+  const wanted = plan.flatMap((step) =>
+    step.kind === "changed" || step.kind === "reverted" || step.kind === "restored"
+      ? [{ toolId: step.stored.toolId, hashes: step.listed.hashes }]
+      : [],
+  );
+  const found = await repositories.fingerprints.findByHashes(workspaceId, wanted);
+  return new Map(found.map((entry) => [fingerprintKey(entry.toolId, entry.hashes), entry]));
+}
+
+async function save(
+  repositories: ToolsTransactionRepositories,
+  { newTools, newFingerprints, changedTools, unchangedIds }: PendingWrites,
+  { workspaceId, upstream, now }: ToolSyncContext,
+): Promise<void> {
+  if (newFingerprints.length > 0) {
+    const stored = await repositories.fingerprints.countForUpstream(workspaceId, upstream.id);
+    // Security: definitions are never deleted, so an upstream must not fill the database with them.
+    if (stored + newFingerprints.length > MAX_STORED_DEFINITIONS) {
+      throw UpstreamsErrors.tooManyToolDefinitions();
+    }
+  }
+  await repositories.tools.insert(workspaceId, newTools);
+  await repositories.fingerprints.insert(workspaceId, newFingerprints);
+  await repositories.tools.update(workspaceId, changedTools);
+  await repositories.tools.markSeen(workspaceId, unchangedIds, now);
 }
 
 async function publishChanges(
@@ -119,8 +167,8 @@ async function publishChanges(
   const configVersion = await repositories.configPublications.request(
     ConfigPublicationReasons.TOOL_CHANGED,
   );
-  for (const { tool, changeType, oldHashes, newHashes } of changes) {
-    await repositories.toolChanges.record({
+  await repositories.toolChanges.record(
+    changes.map(({ tool, changeType, oldHashes, newHashes }) => ({
       workspaceId,
       changeType,
       toolId: tool.id,
@@ -131,11 +179,12 @@ async function publishChanges(
       newHashes,
       detectedBy: ToolChangeDetectors.SYNC_JOB,
       actorUserId: null,
+      actorIp: null,
       toolHeld: tool.status === ToolStatuses.HELD,
       occurredAt: now,
       configVersion,
-    });
-  }
+    })),
+  );
 }
 
 /** Saves one listing of an upstream; call it with the upstream row locked. */
@@ -144,7 +193,11 @@ export async function applyToolSync(
   context: ToolSyncContext,
 ): Promise<ToolSyncCounts> {
   const { workspaceId, upstream, listed, now } = context;
-  const stored = await repositories.tools.listForUpstreamForUpdate(workspaceId, upstream.id);
+  const stored = await repositories.tools.listForUpstreamForUpdate(
+    workspaceId,
+    upstream.id,
+    listed.map(({ definition }) => definition.name.value),
+  );
   const storedById = new Map(stored.map((entry) => [entry.tool.id.value, entry]));
   const plan = ToolSyncPlan.create(
     stored.map(({ tool, current, approved }) => ({
@@ -156,16 +209,21 @@ export async function applyToolSync(
     })),
     listed,
   );
+  const served = await servedBefore(repositories, plan, context);
 
   const counts = { added: 0, changed: 0, removed: 0, restored: 0, unchanged: 0, held: 0 };
-  const changes: SyncedChange[] = [];
-  const unchangedIds: ToolId[] = [];
+  const writes: PendingWrites = {
+    newTools: [],
+    newFingerprints: [],
+    changedTools: [],
+    unchangedIds: [],
+    changes: [],
+  };
   for (const step of plan) {
     if (step.kind === "added") {
-      const change = await addTool(repositories, step.listed, context);
+      addTool(writes, step.listed, context);
       counts.added += 1;
       counts.held += 1;
-      changes.push(change);
       continue;
     }
     const entry = storedById.get(step.stored.toolId.value);
@@ -173,14 +231,14 @@ export async function applyToolSync(
       throw new Error("The sync plan names a tool that is not stored.");
     }
     if (step.kind === "removed") {
-      changes.push(await removeTool(repositories, entry, context));
+      removeTool(writes, entry, now);
       counts.removed += 1;
       continue;
     }
     if (step.kind === "unchanged") {
-      unchangedIds.push(entry.tool.id);
+      writes.unchangedIds.push(entry.tool.id);
     } else {
-      changes.push(await observeTool(repositories, entry, step.listed, context));
+      observeTool(writes, entry, step.listed, served, context);
     }
     counts[step.kind === "reverted" ? "changed" : step.kind] += 1;
     if (entry.tool.status === ToolStatuses.HELD) {
@@ -188,14 +246,12 @@ export async function applyToolSync(
     }
   }
 
-  if (unchangedIds.length > 0) {
-    await repositories.tools.markSeen(workspaceId, unchangedIds, now);
-  }
+  await save(repositories, writes, context);
   await repositories.upstreams.markSyncResult(workspaceId, upstream.id, {
     outcome: "synced",
     syncedAt: now,
   });
   // The publication locks the workspace row, so it comes after every other lock.
-  await publishChanges(repositories, changes, context);
+  await publishChanges(repositories, writes.changes, context);
   return counts;
 }

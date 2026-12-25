@@ -4,18 +4,24 @@ import type { ToolFingerprint } from "../../../domain/entities/tool-fingerprint.
 import type { FingerprintHashes } from "../../../domain/value-objects/fingerprint-hashes.value-object.ts";
 import type { ToolFingerprintId } from "../../../domain/value-objects/tool-fingerprint-id.value-object.ts";
 import type { ToolId } from "../../../domain/value-objects/tool-id.value-object.ts";
+import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 
 export interface ToolFingerprintsPage {
   items: ToolFingerprint[];
   totalItems: number;
 }
 
+export interface ToolHashes {
+  toolId: ToolId;
+  hashes: FingerprintHashes;
+}
+
 export interface ToolFingerprintRepository {
-  findByHashes(
-    workspaceId: WorkspaceId,
-    toolId: ToolId,
-    hashes: FingerprintHashes,
-  ): Promise<ToolFingerprint | null>;
+  /** The stored ones among the given pairs, in no particular order. */
+  findByHashes(workspaceId: WorkspaceId, wanted: readonly ToolHashes[]): Promise<ToolFingerprint[]>;
+
+  /** Counts the definitions of all the upstream's tools, archived ones too. */
+  countForUpstream(workspaceId: WorkspaceId, upstreamId: UpstreamId): Promise<number>;
 
   /** Null for another tool's fingerprint. */
   findById(
@@ -38,7 +44,7 @@ export interface ToolFingerprintRepository {
     pagination: Pagination,
   ): Promise<ToolFingerprintsPage>;
 
-  insert(workspaceId: WorkspaceId, fingerprint: ToolFingerprint): Promise<void>;
+  insert(workspaceId: WorkspaceId, fingerprints: readonly ToolFingerprint[]): Promise<void>;
 
   /** Saves the review; throws `fingerprintAlreadyReviewed` if the stored one is not pending. */
   markReviewed(workspaceId: WorkspaceId, fingerprint: ToolFingerprint): Promise<void>;

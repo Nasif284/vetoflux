@@ -40,7 +40,7 @@ export class UpdateToolUseCase implements UpdateTool {
       if (changedFields.length === 0) {
         return toToolSummary(tool);
       }
-      await repositories.tools.update(workspaceId, tool);
+      await repositories.tools.update(workspaceId, [tool]);
       const configVersion = await repositories.configPublications.request(
         ConfigPublicationReasons.TOOL_CHANGED,
       );

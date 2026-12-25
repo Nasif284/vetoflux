@@ -118,6 +118,11 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
         throw UpstreamsErrors.upstreamDisabled();
       }
       const credential = await repositories.sealedCredentials.currentFor(upstreamId);
+      // Security: a move between the two reads would send the new credential to the old URL.
+      const latest = await repositories.upstreams.findById(scope.workspaceId, upstreamId);
+      if (latest?.version !== upstream.version) {
+        throw UpstreamsErrors.upstreamChangedDuringSync();
+      }
       return { upstream, target, credential };
     });
   }

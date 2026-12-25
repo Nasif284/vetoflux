@@ -1,9 +1,10 @@
 import {
   ToolChangeDetector as WireDetector,
   ToolChangeType as WireChangeType,
+  type ToolChanged,
 } from "@vetoflux/events";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
-import { writeToolChange } from "../../../../shared/infrastructure/prisma/tool-change-outbox-writer.ts";
+import { writeToolChanges } from "../../../../shared/infrastructure/prisma/tool-change-outbox-writer.ts";
 import type {
   ToolChange,
   ToolChangeOutboxRepository,
@@ -32,6 +33,26 @@ function hashBytes(hash: Uint8Array | undefined): Buffer {
   return Buffer.from(hash ?? []);
 }
 
+function toMessage(change: ToolChange): ToolChanged {
+  return {
+    changeType: WIRE_CHANGE_TYPES[change.changeType],
+    toolId: change.toolId.value,
+    toolName: change.toolName,
+    upstreamId: change.upstreamId.value,
+    upstreamNameAtEvent: change.upstreamNameAtEvent,
+    oldDescriptionHash: hashBytes(change.oldHashes?.description),
+    newDescriptionHash: hashBytes(change.newHashes?.description),
+    oldSchemaHash: hashBytes(change.oldHashes?.schema),
+    newSchemaHash: hashBytes(change.newHashes?.schema),
+    detectedBy: WIRE_DETECTORS[change.detectedBy],
+    scanFindings: [],
+    actorUserId: change.actorUserId?.value ?? "",
+    toolHeld: change.toolHeld,
+    configVersion: change.configVersion,
+    actorIp: change.actorIp ?? "",
+  };
+}
+
 export interface ToolChangeOutboxSettings {
   newId: () => string;
 }
@@ -45,26 +66,13 @@ export class PrismaToolChangeOutboxRepository implements ToolChangeOutboxReposit
     this.#newId = settings.newId;
   }
 
-  async record(change: ToolChange): Promise<void> {
-    await writeToolChange(this.#tx, {
+  async record(changes: readonly ToolChange[]): Promise<void> {
+    const records = changes.map((change) => ({
       id: this.#newId(),
       workspaceId: change.workspaceId.value,
       eventType: `tool.${change.changeType}`,
-      change: {
-        changeType: WIRE_CHANGE_TYPES[change.changeType],
-        toolId: change.toolId.value,
-        toolName: change.toolName,
-        upstreamId: change.upstreamId.value,
-        upstreamNameAtEvent: change.upstreamNameAtEvent,
-        oldDescriptionHash: hashBytes(change.oldHashes?.description),
-        newDescriptionHash: hashBytes(change.newHashes?.description),
-        oldSchemaHash: hashBytes(change.oldHashes?.schema),
-        newSchemaHash: hashBytes(change.newHashes?.schema),
-        detectedBy: WIRE_DETECTORS[change.detectedBy],
-        scanFindings: [],
-        actorUserId: change.actorUserId?.value ?? "",
-        toolHeld: change.toolHeld,
-      },
-    });
+      change: toMessage(change),
+    }));
+    await writeToolChanges(this.#tx, records);
   }
 }

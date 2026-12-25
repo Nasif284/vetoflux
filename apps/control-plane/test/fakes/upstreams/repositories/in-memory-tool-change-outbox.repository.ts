@@ -16,11 +16,11 @@ export class InMemoryToolChangeOutboxRepository implements ToolChangeOutboxRepos
     this.#failure = error;
   }
 
-  record(change: ToolChange): Promise<void> {
+  record(changes: readonly ToolChange[]): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    this.#store.toolChanges.push({ ...change });
+    this.#store.toolChanges.push(...changes.map((change) => ({ ...change })));
     return Promise.resolve();
   }
 }

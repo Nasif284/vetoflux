@@ -18,11 +18,12 @@ export interface ToolChange {
   newHashes: FingerprintHashes | null;
   detectedBy: ToolChangeDetector;
   actorUserId: UserId | null;
+  actorIp: string | null;
   toolHeld: boolean;
   occurredAt: Date;
   configVersion: bigint;
 }
 
 export interface ToolChangeOutboxRepository {
-  record(change: ToolChange): Promise<void>;
+  record(changes: readonly ToolChange[]): Promise<void>;
 }

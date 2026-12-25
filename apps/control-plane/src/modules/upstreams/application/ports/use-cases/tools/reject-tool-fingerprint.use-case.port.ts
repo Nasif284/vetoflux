@@ -5,6 +5,7 @@ import type { ToolSummary } from "./get-tool.use-case.port.ts";
 export interface RejectToolFingerprintInput {
   workspaceId: WorkspaceId;
   userId: UserId;
+  ip: string | null;
   toolId: string;
   fingerprintId: string;
 }

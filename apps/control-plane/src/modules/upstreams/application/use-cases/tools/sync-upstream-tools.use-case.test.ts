@@ -161,7 +161,10 @@ function setup() {
   const moveBaseUrl = () =>
     changeUpstream((current) => {
       current.changeSettings(
-        { baseUrl: UpstreamBaseUrl.create("https://mcp.example.com/v2") },
+        {
+          baseUrl: UpstreamBaseUrl.create("https://mcp.example.com/v2"),
+          credential: UpstreamCredential.bearer("sk-moved-credential-5678"),
+        },
         current.version,
         USER_ID,
         clock.now(),
@@ -224,7 +227,7 @@ function setup() {
       fingerprint.approve(USER_ID, clock.now());
       await fingerprints.markReviewed(WORKSPACE_ID, fingerprint);
       current.approve(fingerprint.id, clock.now());
-      await tools.update(WORKSPACE_ID, current);
+      await tools.update(WORKSPACE_ID, [current]);
     });
   }
 
@@ -236,7 +239,7 @@ function setup() {
         throw new Error("expected the tool");
       }
       current.changeSettings({ status: ToolStatuses.DISABLED }, current.version, clock.now());
-      await tools.update(WORKSPACE_ID, current);
+      await tools.update(WORKSPACE_ID, [current]);
     });
   }
 
@@ -590,6 +593,34 @@ describe("SyncUpstreamTools: a failed call", () => {
   });
 });
 
+describe("SyncUpstreamTools: stored definitions", () => {
+  const ALMOST_FULL = 9_999;
+
+  it("refuses a sync that would store more than 10000 definitions, and changes nothing", async () => {
+    const { sync, seed, transaction, store, upstream } = setup();
+    await seed();
+    transaction.repositories.fingerprints.extraStored = ALMOST_FULL;
+
+    const error = await failureOf(sync(SEARCH_V1, CREATE_V1));
+
+    expectError(error, UpstreamsErrors.tooManyToolDefinitions());
+    expect(error.code).toBe(ErrorCodes.CONFLICT);
+    expect(store.tools.size).toBe(0);
+    expect(store.publications).toStrictEqual([]);
+    expect(upstream().status).toBe(UpstreamStatuses.ACTIVE);
+  });
+
+  it("stores the 10000th definition and still syncs a full upstream that adds none", async () => {
+    const { sync, seed, transaction } = setup();
+    await seed();
+    transaction.repositories.fingerprints.extraStored = ALMOST_FULL;
+
+    await expect(sync(SEARCH_V1)).resolves.toMatchObject({ added: 1 });
+    await expect(sync(SEARCH_V1)).resolves.toMatchObject({ unchanged: 1 });
+    await expect(sync()).resolves.toMatchObject({ removed: 1 });
+  });
+});
+
 describe("SyncUpstreamTools: our own failure", () => {
   it("does not blame the upstream for an unexpected error while checking its tools", async () => {
     const { sync, seed, fingerprinter, store, upstream } = setup();
@@ -620,6 +651,18 @@ describe("SyncUpstreamTools: the upstream moved during the fetch", () => {
 
     expectError(error, UpstreamsErrors.upstreamChangedDuringSync());
     expectNothingWritten();
+  });
+
+  it("never sends a new credential to the old URL when the upstream moves while it is read", async () => {
+    const { useCase, input, seed, transaction, moveBaseUrl, client, opener } = setup();
+    await seed();
+    transaction.repositories.sealedCredentials.duringNextRead(moveBaseUrl);
+
+    const error = await failureOf(useCase.execute(input()));
+
+    expectError(error, UpstreamsErrors.upstreamChangedDuringSync());
+    expect(opener.opened).toStrictEqual([]);
+    expect(client.calls).toStrictEqual([]);
   });
 
   it("fails with VF_NOT_FOUND and writes nothing when archived during the fetch", async () => {
@@ -956,6 +999,7 @@ describe("SyncUpstreamTools: publication and events", () => {
         upstreamNameAtEvent: UPSTREAM_NAME,
         detectedBy: ToolChangeDetectors.SYNC_JOB,
         actorUserId: null,
+        actorIp: null,
         toolHeld: true,
         occurredAt: clock.now(),
         configVersion: version,

@@ -38,12 +38,16 @@ export class ArchiveUpstreamUseCase implements ArchiveUpstream {
       const now = this.#clock.now();
       upstream.archive(now, grantCount, userId);
       await repositories.upstreams.update(upstream);
-      const stored = await repositories.tools.listForUpstreamForUpdate(workspaceId, upstreamId);
-      const liveTools = stored.filter(({ tool }) => !tool.isArchived());
-      for (const { tool } of liveTools) {
+      const liveTools = await repositories.tools.listForUpstreamForUpdate(
+        workspaceId,
+        upstreamId,
+        [],
+      );
+      const tools = liveTools.map(({ tool }) => tool);
+      for (const tool of tools) {
         tool.archive(now);
-        await repositories.tools.update(workspaceId, tool);
       }
+      await repositories.tools.update(workspaceId, tools);
       const configVersion = await repositories.configPublications.request(
         ConfigPublicationReasons.UPSTREAM_CHANGED,
       );
@@ -60,8 +64,8 @@ export class ArchiveUpstreamUseCase implements ArchiveUpstream {
         occurredAt: now,
         configVersion,
       });
-      for (const { tool, current } of liveTools) {
-        await repositories.toolChanges.record({
+      await repositories.toolChanges.record(
+        liveTools.map(({ tool, current }) => ({
           workspaceId,
           changeType: ToolChangeTypes.REMOVED,
           toolId: tool.id,
@@ -72,11 +76,12 @@ export class ArchiveUpstreamUseCase implements ArchiveUpstream {
           newHashes: null,
           detectedBy: ToolChangeDetectors.PERSON,
           actorUserId: userId,
+          actorIp: input.ip,
           toolHeld: tool.status === ToolStatuses.HELD,
           occurredAt: now,
           configVersion,
-        });
-      }
+        })),
+      );
       const credential = await repositories.credentials.currentFor(upstreamId);
       return toUpstreamSummary(upstream, credential);
     });

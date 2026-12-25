@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Param, Post } from "@nestjs/common";
+import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { ValidQuery } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
@@ -28,6 +28,10 @@ import { toToolResponse } from "../presenters/tool.presenter.ts";
 import { ListToolFingerprintsRequest } from "../schemas/list-tool-fingerprints.request.ts";
 import type { ToolFingerprintResponse } from "../schemas/tool-fingerprint.response.ts";
 import type { ToolResponse } from "../schemas/tool.response.ts";
+
+interface ClientRequest {
+  ip: string;
+}
 
 @ApiTags("tools")
 @Controller("workspaces/:ws/tools/:toolId/fingerprints")
@@ -67,9 +71,11 @@ export class ToolFingerprintsController {
     @Param("toolId") rawToolId: string,
     @Param("fingerprintId") rawFingerprintId: string,
     @CurrentWorkspaceContext() context: WorkspaceContext,
+    @Req() request: ClientRequest,
   ): Promise<ToolResponse> {
     const result = await this.#approveToolFingerprint.execute({
       ...context,
+      ip: request.ip === "" ? null : request.ip,
       toolId: parseToolId(rawToolId),
       fingerprintId: parseToolFingerprintId(rawFingerprintId),
     });
@@ -82,9 +88,11 @@ export class ToolFingerprintsController {
     @Param("toolId") rawToolId: string,
     @Param("fingerprintId") rawFingerprintId: string,
     @CurrentWorkspaceContext() context: WorkspaceContext,
+    @Req() request: ClientRequest,
   ): Promise<ToolResponse> {
     const result = await this.#rejectToolFingerprint.execute({
       ...context,
+      ip: request.ip === "" ? null : request.ip,
       toolId: parseToolId(rawToolId),
       fingerprintId: parseToolFingerprintId(rawFingerprintId),
     });

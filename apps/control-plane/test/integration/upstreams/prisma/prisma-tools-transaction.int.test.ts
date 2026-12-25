@@ -111,8 +111,8 @@ describe("PrismaToolsTransaction", () => {
       }),
     });
     const fingerprint = buildFingerprint({ id: fingerprintId(1), toolId: TOOL_1 });
-    await repositories.tools.insert(workspaceA, buildTool(fingerprint, UPSTREAM_1));
-    await repositories.fingerprints.insert(workspaceA, fingerprint);
+    await repositories.tools.insert(workspaceA, [buildTool(fingerprint, UPSTREAM_1)]);
+    await repositories.fingerprints.insert(workspaceA, [fingerprint]);
     const configVersion = await repositories.configPublications.request(
       ConfigPublicationReasons.TOOL_CHANGED,
     );
@@ -129,7 +129,7 @@ describe("PrismaToolsTransaction", () => {
       occurredAt: NOW,
       configVersion,
     });
-    await repositories.toolChanges.record({
+    const change = {
       workspaceId: workspaceA,
       changeType: ToolChangeTypes.DISCOVERED,
       toolId: ToolId.create(TOOL_1),
@@ -140,10 +140,12 @@ describe("PrismaToolsTransaction", () => {
       newHashes: fingerprint.hashes,
       detectedBy: ToolChangeDetectors.SYNC_JOB,
       actorUserId: null,
+      actorIp: null,
       toolHeld: true,
       occurredAt: NOW,
       configVersion,
-    });
+    };
+    await repositories.toolChanges.record([change]);
     const sealed = await repositories.sealedCredentials.currentFor(upstreamId);
     expect(sealed?.version).toBe(1);
   }

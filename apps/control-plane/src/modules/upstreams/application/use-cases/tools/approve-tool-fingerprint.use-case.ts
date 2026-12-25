@@ -30,16 +30,20 @@ export class ApproveToolFingerprintUseCase implements ApproveToolFingerprint {
       const ids = { workspaceId, toolId, fingerprintId };
       const review = await loadToolReview(repositories, ids);
       const { tool, fingerprint } = review;
-      fingerprint.approve(userId, now);
+      // The first review stays as it was; the event names the person who approves it again.
+      if (!tool.isBackTo(fingerprint)) {
+        fingerprint.approve(userId, now);
+        await repositories.fingerprints.markReviewed(workspaceId, fingerprint);
+      }
       tool.approve(fingerprintId, now);
-      await repositories.fingerprints.markReviewed(workspaceId, fingerprint);
-      await repositories.tools.update(workspaceId, tool);
+      await repositories.tools.update(workspaceId, [tool]);
       const configVersion = await repositories.configPublications.request(
         ConfigPublicationReasons.TOOL_APPROVED,
       );
       await recordToolReview(repositories, review, {
         workspaceId,
         userId,
+        ip: input.ip,
         changeType: ToolChangeTypes.APPROVED,
         now,
         configVersion,

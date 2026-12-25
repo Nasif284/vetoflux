@@ -10,6 +10,7 @@ export class InMemorySealedCredentialRepository implements SealedCredentialRepos
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
   #openWorkspace: WorkspaceId | null = null;
+  #duringNextRead: (() => Promise<void>) | null = null;
 
   constructor(store: InMemoryUpstreamsStore) {
     this.#store = store;
@@ -19,25 +20,35 @@ export class InMemorySealedCredentialRepository implements SealedCredentialRepos
     this.#failure = error;
   }
 
+  /** Runs once in the middle of a read, as another request that commits at that moment. */
+  duringNextRead(work: () => Promise<void>): void {
+    this.#duringNextRead = work;
+  }
+
   /** What row-level security does in the database; the transaction fake calls it. */
   openFor(workspaceId: WorkspaceId | null): void {
     this.#openWorkspace = workspaceId;
   }
 
-  currentFor(upstreamId: UpstreamId): Promise<CurrentSealedCredential | null> {
+  async currentFor(upstreamId: UpstreamId): Promise<CurrentSealedCredential | null> {
+    const openWorkspace = this.#openWorkspace;
+    const work = this.#duringNextRead;
+    this.#duringNextRead = null;
+    await work?.();
+    this.#openWorkspace = openWorkspace;
     if (this.#failure !== null) {
-      return Promise.reject(this.#failure);
+      throw this.#failure;
     }
     const upstream = this.#store.upstreams.get(upstreamId.value);
     if (this.#openWorkspace === null || !upstream?.workspaceId.equals(this.#openWorkspace)) {
-      return Promise.resolve(null);
+      return null;
     }
     const current = this.#store.credentials.find(
       (stored) => stored.upstreamId.equals(upstreamId) && stored.metadata.isCurrent,
     );
     if (upstream.isArchived() || current === undefined) {
-      return Promise.resolve(null);
+      return null;
     }
-    return Promise.resolve({ version: current.metadata.version, sealed: { ...current.sealed } });
+    return { version: current.metadata.version, sealed: { ...current.sealed } };
   }
 }

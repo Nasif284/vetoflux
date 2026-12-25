@@ -91,6 +91,10 @@ export class UpdateUpstreamUseCase implements UpdateUpstream {
         await repositories.credentials.insert(rekey.sealed);
       }
       await repositories.upstreams.update(upstream);
+      // Security: a person approved the tools of the old URL, not what the new one serves.
+      const clearedApprovals = changedFields.includes("baseUrl")
+        ? await repositories.tools.clearApprovals(workspaceId, upstreamId, now)
+        : 0;
       const configVersion = await repositories.configPublications.request(
         ConfigPublicationReasons.UPSTREAM_CHANGED,
       );
@@ -108,7 +112,9 @@ export class UpdateUpstreamUseCase implements UpdateUpstream {
           occurredAt: now,
           configVersion,
         });
-      await record(ConfigChangeEventTypes.UPSTREAM_UPDATED, changedFields, "Upstream updated.");
+      const allChanges =
+        clearedApprovals === 0 ? changedFields : [...changedFields, "toolApprovals"];
+      await record(ConfigChangeEventTypes.UPSTREAM_UPDATED, allChanges, "Upstream updated.");
       if (rekey !== null) {
         await record(
           ConfigChangeEventTypes.CREDENTIAL_ROTATED,

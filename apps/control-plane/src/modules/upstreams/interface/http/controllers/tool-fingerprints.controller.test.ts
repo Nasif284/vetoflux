@@ -47,6 +47,7 @@ import { UpstreamId } from "../../../domain/value-objects/upstream-id.value-obje
 import { UpstreamName } from "../../../domain/value-objects/upstream-name.value-object.ts";
 import { ToolFingerprintsController } from "./tool-fingerprints.controller.ts";
 
+const IP = "203.0.113.7";
 const T0 = new Date("2026-12-24T10:00:00Z");
 const USER_ID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const PUBLIC_USER_ID = `usr_${USER_ID.replaceAll("-", "")}`;
@@ -261,8 +262,8 @@ async function setup() {
       now: clock.now(),
     });
     await transaction.asWorkspace({ workspaceId, userId }, async ({ tools, fingerprints }) => {
-      await tools.insert(workspaceId, tool);
-      await fingerprints.insert(workspaceId, fingerprint);
+      await tools.insert(workspaceId, [tool]);
+      await fingerprints.insert(workspaceId, [fingerprint]);
     });
     return { toolId: id.value, fingerprintId: fingerprint.id.value };
   }
@@ -290,14 +291,14 @@ async function setup() {
         throw new Error("expected the tool");
       }
       change(tool);
-      await tools.update(scope.workspaceId, tool);
+      await tools.update(scope.workspaceId, [tool]);
     });
   }
 
   async function redefine(toolId: string, raw: unknown): Promise<string> {
     const fingerprint = fingerprintFor(ToolId.create(toolId), raw);
     await transaction.asWorkspace(scope, ({ fingerprints }) =>
-      fingerprints.insert(scope.workspaceId, fingerprint),
+      fingerprints.insert(scope.workspaceId, [fingerprint]),
     );
     await changeTool(toolId, (tool) => {
       tool.observe(fingerprint, clock.now());
@@ -326,7 +327,7 @@ async function setup() {
       await fingerprints.markReviewed(workspaceId, fingerprint);
       if (decision === "approve") {
         tool.approve(fingerprint.id, clock.now());
-        await tools.update(workspaceId, tool);
+        await tools.update(workspaceId, [tool]);
       }
     });
   }
@@ -366,7 +367,7 @@ async function setup() {
     get: (url: string, headers: Record<string, string> = AUTH): Promise<LightMyRequestResponse> =>
       created.inject({ method: "GET", url, headers }),
     post: (url: string, headers: Record<string, string> = AUTH): Promise<LightMyRequestResponse> =>
-      created.inject({ method: "POST", url, headers }),
+      created.inject({ method: "POST", url, headers, remoteAddress: IP }),
   };
 }
 
@@ -704,6 +705,7 @@ describe("POST .../fingerprints/:fingerprintId/approve", () => {
     expect(change?.changeType).toBe(ToolChangeTypes.APPROVED);
     expect(change?.toolId.value).toBe(toolId);
     expect(change?.actorUserId?.value).toBe(USER_ID);
+    expect(change?.actorIp).toBe(IP);
   });
 
   it("shows the caller as the reviewer in the list", async () => {
@@ -769,5 +771,6 @@ describe("POST .../fingerprints/:fingerprintId/reject", () => {
     expect(change?.changeType).toBe(ToolChangeTypes.REJECTED);
     expect(change?.toolId.value).toBe(toolId);
     expect(change?.actorUserId?.value).toBe(USER_ID);
+    expect(change?.actorIp).toBe(IP);
   });
 });

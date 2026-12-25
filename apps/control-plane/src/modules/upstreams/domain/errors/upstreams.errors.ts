@@ -56,9 +56,9 @@ export const UpstreamsErrors = {
   credentialNotAllowed: () =>
     invalid("Auth type none takes no credential.", "credential", ErrorRules.NOT_ALLOWED),
 
-  credentialRequiredForNewOrigin: () =>
+  credentialRequiredForNewUrl: () =>
     invalid(
-      "A new credential is required when the base URL moves to another origin.",
+      "A new credential is required when the base URL changes.",
       "credential",
       ErrorRules.REQUIRED,
     ),
@@ -110,6 +110,12 @@ export const UpstreamsErrors = {
 
   syncNotSupported: () =>
     new DomainError(ErrorCodes.CONFLICT, "Tools can be synced from remote MCP servers only."),
+
+  tooManyToolDefinitions: () =>
+    new DomainError(
+      ErrorCodes.CONFLICT,
+      "This upstream has changed its tools too often. Archive it and add it again.",
+    ),
 
   upstreamDisabled: () => new DomainError(ErrorCodes.CONFLICT, "The upstream is disabled."),
 

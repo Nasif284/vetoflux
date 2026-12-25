@@ -6,6 +6,7 @@ import { ToolFingerprintStatuses } from "../../../../src/modules/upstreams/domai
 import { ToolDefinition } from "../../../../src/modules/upstreams/domain/value-objects/tool-definition.value-object.ts";
 import { ToolFingerprintId } from "../../../../src/modules/upstreams/domain/value-objects/tool-fingerprint-id.value-object.ts";
 import { ToolId } from "../../../../src/modules/upstreams/domain/value-objects/tool-id.value-object.ts";
+import { UpstreamId } from "../../../../src/modules/upstreams/domain/value-objects/upstream-id.value-object.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
@@ -143,7 +144,7 @@ describe("PrismaToolFingerprintRepository", () => {
         now: SEEDED_AT,
       });
 
-      await inWorkspaceA((repository) => repository.insert(workspaceA, fingerprint));
+      await inWorkspaceA((repository) => repository.insert(workspaceA, [fingerprint]));
       const found = await existing(SECOND);
 
       expect(found.id.value).toBe(SECOND);
@@ -167,19 +168,57 @@ describe("PrismaToolFingerprintRepository", () => {
 
     function findByHashes(description: number, schema: number) {
       return inWorkspaceA((repository) =>
-        repository.findByHashes(workspaceA, ToolId.create(TOOL_1), hashesOf(description, schema)),
+        repository.findByHashes(workspaceA, [
+          { toolId: ToolId.create(TOOL_1), hashes: hashesOf(description, schema) },
+        ]),
       );
     }
 
     it("returns the fingerprint when both hashes match", async () => {
-      expect((await findByHashes(5, 5))?.id.value).toBe(SECOND);
+      expect((await findByHashes(5, 5)).map(({ id }) => id.value)).toEqual([SECOND]);
     });
 
     it.each([
       [5, 6],
       [6, 5],
-    ])("returns null when only one hash matches (%i, %i)", async (description, schema) => {
-      expect(await findByHashes(description, schema)).toBeNull();
+    ])("returns nothing when only one hash matches (%i, %i)", async (description, schema) => {
+      expect(await findByHashes(description, schema)).toEqual([]);
+    });
+
+    it("finds several at once, and never the same hashes of another tool or workspace", async () => {
+      const wanted = [
+        { toolId: ToolId.create(TOOL_1), hashes: hashesOf(5) },
+        { toolId: ToolId.create(TOOL_1), hashes: hashesOf(77) },
+        { toolId: ToolId.create(TOOL_B), hashes: hashesOf(5) },
+      ];
+      await seedAdminFingerprint(admin, {
+        id: fingerprintId(91),
+        toolId: TOOL_B,
+        workspaceId: WORKSPACE_B,
+        hashByte: 5,
+      });
+      await seedAdminFingerprint(admin, { id: fingerprintId(77), toolId: TOOL_1, hashByte: 77 });
+
+      const found = await inWorkspaceA((repository) => repository.findByHashes(workspaceA, wanted));
+
+      expect(found.map(({ id }) => id.value).sort()).toEqual([SECOND, fingerprintId(77)].sort());
+      expect(await inWorkspaceA((repository) => repository.findByHashes(workspaceA, []))).toEqual(
+        [],
+      );
+    });
+  });
+
+  describe("countForUpstream", () => {
+    it("counts every definition of the upstream's tools, and none of another workspace", async () => {
+      const count = (upstreamId: string) =>
+        inWorkspaceA((repository) =>
+          repository.countForUpstream(workspaceA, UpstreamId.create(upstreamId)),
+        );
+      const before = await count(UPSTREAM_1);
+      await seedAdminFingerprint(admin, { id: SECOND, toolId: TOOL_1, hashByte: 5 });
+
+      expect(await count(UPSTREAM_1)).toBe(before + 1);
+      expect(await count(UPSTREAM_B)).toBe(0);
     });
   });
 

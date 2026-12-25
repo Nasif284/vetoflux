@@ -1,6 +1,7 @@
 import { ErrorRules } from "@vetoflux/errors";
 import type { ToolName } from "../../../../shared/domain/value-objects/tool-name.value-object.ts";
 import { LabelSources, type LabelSource } from "../enums/label-source.enum.ts";
+import { ToolFingerprintStatuses } from "../enums/tool-fingerprint-status.enum.ts";
 import { ToolHeldReasons, type ToolHeldReason } from "../enums/tool-held-reason.enum.ts";
 import { ToolStatuses, type ToolStatus } from "../enums/tool-status.enum.ts";
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
@@ -190,6 +191,16 @@ export class Tool {
     this.#state.currentFingerprintId = fingerprint.id;
     this.#state.title = title;
     this.#touch(now);
+  }
+
+  /** True when the upstream went back to a definition that was approved, but is not any more. */
+  isBackTo(fingerprint: ToolFingerprint): boolean {
+    const { currentFingerprintId, approvedFingerprintId } = this.#state;
+    return (
+      fingerprint.status === ToolFingerprintStatuses.APPROVED &&
+      fingerprint.id.equals(currentFingerprintId) &&
+      approvedFingerprintId?.equals(currentFingerprintId) !== true
+    );
   }
 
   approve(fingerprintId: ToolFingerprintId, now: Date): void {

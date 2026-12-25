@@ -30,6 +30,7 @@ export class InMemoryToolRepository implements ToolRepository {
   listForUpstreamForUpdate(
     workspaceId: WorkspaceId,
     upstreamId: UpstreamId,
+    archivedNames: readonly string[],
   ): Promise<ToolWithHashes[]> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -37,6 +38,7 @@ export class InMemoryToolRepository implements ToolRepository {
     this.lockedUpstreamIds.push(upstreamId.value);
     const tools = this.#inWorkspace(workspaceId)
       .filter((tool) => tool.upstreamId.equals(upstreamId))
+      .filter((tool) => !tool.isArchived() || archivedNames.includes(tool.name.value))
       .map((tool) => ({
         tool: copyTool(tool),
         current: this.#hashesOf(tool.currentFingerprintId),
@@ -46,33 +48,51 @@ export class InMemoryToolRepository implements ToolRepository {
     return Promise.resolve(tools);
   }
 
-  insert(workspaceId: WorkspaceId, tool: Tool): Promise<void> {
+  insert(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    const hasSameName = this.#inWorkspace(workspaceId).some(
-      (stored) =>
-        stored.upstreamId.equals(tool.upstreamId) && stored.name.value === tool.name.value,
-    );
-    if (hasSameName) {
-      return Promise.reject(new Error("Duplicate tool name for the upstream"));
+    for (const tool of tools) {
+      const hasSameName = this.#inWorkspace(workspaceId).some(
+        (stored) =>
+          stored.upstreamId.equals(tool.upstreamId) && stored.name.value === tool.name.value,
+      );
+      if (hasSameName) {
+        return Promise.reject(new Error("Duplicate tool name for the upstream"));
+      }
+      if (this.#store.tools.has(tool.id.value)) {
+        return Promise.reject(new Error("Duplicate tool id"));
+      }
+      this.#save(workspaceId, copyTool(tool));
     }
-    if (this.#store.tools.has(tool.id.value)) {
-      return Promise.reject(new Error("Duplicate tool id"));
-    }
-    this.#store.tools.set(tool.id.value, { workspaceId: workspaceId.value, tool: copyTool(tool) });
     return Promise.resolve();
   }
 
-  update(workspaceId: WorkspaceId, tool: Tool): Promise<void> {
+  update(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    if (this.#find(workspaceId, tool.id) === null) {
-      return Promise.reject(new Error("Unknown tool id"));
+    for (const tool of tools) {
+      if (this.#find(workspaceId, tool.id) === null) {
+        return Promise.reject(new Error("Unknown tool id"));
+      }
+      this.#save(workspaceId, copyTool(tool));
     }
-    this.#store.tools.set(tool.id.value, { workspaceId: workspaceId.value, tool: copyTool(tool) });
     return Promise.resolve();
+  }
+
+  clearApprovals(workspaceId: WorkspaceId, upstreamId: UpstreamId, now: Date): Promise<number> {
+    if (this.#failure !== null) {
+      return Promise.reject(this.#failure);
+    }
+    const approved = this.#inWorkspace(workspaceId).filter(
+      (tool) => tool.upstreamId.equals(upstreamId) && tool.approvedFingerprintId !== null,
+    );
+    for (const tool of approved) {
+      const changes = { approvedFingerprintId: null, updatedAt: now, version: tool.version + 1 };
+      this.#save(workspaceId, copyTool(tool, changes));
+    }
+    return Promise.resolve(approved.length);
   }
 
   markSeen(workspaceId: WorkspaceId, ids: readonly ToolId[], seenAt: Date): Promise<void> {
@@ -121,6 +141,10 @@ export class InMemoryToolRepository implements ToolRepository {
       .slice(pagination.offset, pagination.offset + pagination.limit)
       .map((tool) => copyTool(tool));
     return Promise.resolve({ items, totalItems: matching.length });
+  }
+
+  #save(workspaceId: WorkspaceId, tool: Tool): void {
+    this.#store.tools.set(tool.id.value, { workspaceId: workspaceId.value, tool });
   }
 
   #inWorkspace(workspaceId: WorkspaceId): Tool[] {

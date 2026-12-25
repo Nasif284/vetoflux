@@ -439,6 +439,7 @@ describe("ArchiveUpstream: the upstream's tools", () => {
         newHashes: null,
         detectedBy: ToolChangeDetectors.PERSON,
         actorUserId: USER_ID,
+        actorIp: IP,
         toolHeld,
         occurredAt: T1,
         configVersion: 42n,

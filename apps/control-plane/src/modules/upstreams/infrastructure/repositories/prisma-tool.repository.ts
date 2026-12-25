@@ -9,6 +9,7 @@ import type {
   ToolWithHashes,
 } from "../../application/ports/repositories/tool.repository.port.ts";
 import type { Tool } from "../../domain/entities/tool.entity.ts";
+import { ToolStatuses } from "../../domain/enums/tool-status.enum.ts";
 import type { ToolId } from "../../domain/value-objects/tool-id.value-object.ts";
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 import {
@@ -27,15 +28,17 @@ export class PrismaToolRepository implements ToolRepository {
   async listForUpstreamForUpdate(
     workspaceId: WorkspaceId,
     upstreamId: UpstreamId,
+    archivedNames: readonly string[],
   ): Promise<ToolWithHashes[]> {
     // Prisma has no FOR UPDATE, so lock, then read. One order for all, so two callers cannot deadlock.
-    await this.#tx.$queryRaw`
+    const locked = await this.#tx.$queryRaw<{ id: string }[]>`
       SELECT id::text AS id FROM tools
       WHERE workspace_id = ${workspaceId.value}::uuid AND upstream_id = ${upstreamId.value}::uuid
+        AND (archived_at IS NULL OR name = ANY(${[...archivedNames]}::text[]))
       ORDER BY id
       FOR UPDATE`;
     const rows = await this.#tx.tool.findMany({
-      where: { workspaceId: workspaceId.value, upstreamId: upstreamId.value },
+      where: { workspaceId: workspaceId.value, id: { in: locked.map(({ id }) => id) } },
       orderBy: { id: "asc" },
       include: {
         currentFingerprint: { select: FINGERPRINT_HASHES_SELECT },
@@ -50,9 +53,9 @@ export class PrismaToolRepository implements ToolRepository {
     }));
   }
 
-  async insert(workspaceId: WorkspaceId, tool: Tool): Promise<void> {
+  async insert(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void> {
     await this.#tx.tool.createMany({
-      data: {
+      data: tools.map((tool) => ({
         id: tool.id.value,
         workspaceId: workspaceId.value,
         upstreamId: tool.upstreamId.value,
@@ -60,18 +63,57 @@ export class PrismaToolRepository implements ToolRepository {
         firstSeenAt: tool.firstSeenAt,
         createdAt: tool.createdAt,
         ...changeableColumns(tool),
-      },
+      })),
     });
   }
 
-  async update(workspaceId: WorkspaceId, tool: Tool): Promise<void> {
-    const result = await this.#tx.tool.updateMany({
-      where: { id: tool.id.value, workspaceId: workspaceId.value },
-      data: changeableColumns(tool),
-    });
-    if (result.count !== 1) {
-      throw new Error("The tool to update was not found.");
+  async update(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void> {
+    if (tools.length === 0) {
+      return;
     }
+    const rows = tools.map((tool) => ({ id: tool.id.value, ...changeableColumns(tool) }));
+    // Raw, because Prisma has no update of many rows with different values.
+    const updated = await this.#tx.$executeRaw`
+      UPDATE tools SET
+        title = r.title,
+        current_fingerprint_id = r."currentFingerprintId",
+        approved_fingerprint_id = r."approvedFingerprintId",
+        status = r.status,
+        reads_private = r."readsPrivate",
+        reads_untrusted = r."readsUntrusted",
+        sends_external = r."sendsExternal",
+        writes_data = r."writesData",
+        can_receive_pii = r."canReceivePii",
+        label_source = r."labelSource",
+        last_seen_at = r."lastSeenAt",
+        archived_at = r."archivedAt",
+        updated_at = r."updatedAt",
+        version = r.version
+      FROM json_to_recordset(${JSON.stringify(rows)}::json) AS r(
+        id uuid, title text, "currentFingerprintId" uuid, "approvedFingerprintId" uuid,
+        status text, "readsPrivate" boolean, "readsUntrusted" boolean, "sendsExternal" boolean,
+        "writesData" boolean, "canReceivePii" boolean, "labelSource" text,
+        "lastSeenAt" timestamptz, "archivedAt" timestamptz, "updatedAt" timestamptz,
+        version integer)
+      WHERE tools.id = r.id AND tools.workspace_id = ${workspaceId.value}::uuid`;
+    if (updated !== tools.length) {
+      throw new Error("A tool to update was not found.");
+    }
+  }
+
+  async clearApprovals(
+    workspaceId: WorkspaceId,
+    upstreamId: UpstreamId,
+    now: Date,
+  ): Promise<number> {
+    return this.#tx.$executeRaw`
+      UPDATE tools SET
+        approved_fingerprint_id = NULL,
+        status = CASE status WHEN ${ToolStatuses.ACTIVE} THEN ${ToolStatuses.HELD} ELSE status END,
+        updated_at = ${now}::timestamptz,
+        version = version + 1
+      WHERE workspace_id = ${workspaceId.value}::uuid AND upstream_id = ${upstreamId.value}::uuid
+        AND approved_fingerprint_id IS NOT NULL`;
   }
 
   async markSeen(workspaceId: WorkspaceId, ids: readonly ToolId[], seenAt: Date): Promise<void> {

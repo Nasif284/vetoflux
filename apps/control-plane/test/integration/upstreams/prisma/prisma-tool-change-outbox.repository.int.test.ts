@@ -55,6 +55,7 @@ function aChange(overrides: Partial<ToolChange> = {}): ToolChange {
     newHashes: hashesOf(3, 4),
     detectedBy: ToolChangeDetectors.SYNC_JOB,
     actorUserId: UserId.create(USER_A),
+    actorIp: "203.0.113.7",
     toolHeld: true,
     occurredAt: new Date("2026-12-24T09:00:00Z"),
     configVersion: 7n,
@@ -89,10 +90,14 @@ describe("PrismaToolChangeOutboxRepository", () => {
     });
   });
 
-  function record(change: ToolChange, ids = new SequentialIdGenerator()): Promise<void> {
+  function recordAll(changes: ToolChange[], ids = new SequentialIdGenerator()): Promise<void> {
     return withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_A }, (tx) =>
-      new PrismaToolChangeOutboxRepository(tx, { newId: () => ids.newId() }).record(change),
+      new PrismaToolChangeOutboxRepository(tx, { newId: () => ids.newId() }).record(changes),
     );
+  }
+
+  function record(change: ToolChange, ids?: SequentialIdGenerator): Promise<void> {
+    return recordAll([change], ids);
   }
 
   async function onlyEvent(): Promise<StoredEvent> {
@@ -162,10 +167,20 @@ describe("PrismaToolChangeOutboxRepository", () => {
     expect(message.toolHeld).toBe(true);
     expect(message.actorUserId).toBe(USER_A);
     expect(message.scanFindings).toEqual([]);
+    expect(message.configVersion).toBe(7n);
+    expect(message.actorIp).toBe("203.0.113.7");
   });
 
   it("stores empty hashes and an empty actor for null values", async () => {
-    await record(aChange({ oldHashes: null, newHashes: null, actorUserId: null, toolHeld: false }));
+    await record(
+      aChange({
+        oldHashes: null,
+        newHashes: null,
+        actorUserId: null,
+        actorIp: null,
+        toolHeld: false,
+      }),
+    );
 
     const message = await decoded();
 
@@ -174,7 +189,28 @@ describe("PrismaToolChangeOutboxRepository", () => {
     expect(message.newDescriptionHash).toHaveLength(0);
     expect(message.newSchemaHash).toHaveLength(0);
     expect(message.actorUserId).toBe("");
+    expect(message.actorIp).toBe("");
     expect(message.toolHeld).toBe(false);
+  });
+
+  it("stores one row for each change of a list, and none for an empty list", async () => {
+    await recordAll([]);
+    await recordAll([
+      aChange({ toolName: "first" }),
+      aChange({ toolName: "second", changeType: ToolChangeTypes.REMOVED }),
+    ]);
+
+    const rows = await admin.$queryRaw<{ eventType: string; payload: Uint8Array }[]>`
+      SELECT event_type AS "eventType", payload FROM outbox_events ORDER BY id`;
+    expect(
+      rows.map(({ eventType, payload }) => [
+        eventType,
+        decodeToolChanged(new Uint8Array(payload)).toolName,
+      ]),
+    ).toEqual([
+      ["tool.definition_changed", "first"],
+      ["tool.removed", "second"],
+    ]);
   });
 
   it("never puts the tool's definition in the payload", async () => {

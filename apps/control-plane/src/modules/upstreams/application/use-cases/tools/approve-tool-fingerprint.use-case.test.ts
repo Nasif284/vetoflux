@@ -28,6 +28,7 @@ import { UpstreamId } from "../../../domain/value-objects/upstream-id.value-obje
 import { UpstreamName } from "../../../domain/value-objects/upstream-name.value-object.ts";
 import { ApproveToolFingerprintUseCase } from "./approve-tool-fingerprint.use-case.ts";
 
+const IP = "203.0.113.7";
 const T0 = new Date("2026-12-24T10:00:00Z");
 const REVIEWED_AT = new Date("2026-12-24T10:01:00Z");
 const WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01");
@@ -91,8 +92,8 @@ async function setup() {
       now: clock.now(),
     });
     await transaction.asWorkspace(scope, async ({ tools, fingerprints }) => {
-      await tools.insert(WORKSPACE_ID, tool);
-      await fingerprints.insert(WORKSPACE_ID, fingerprint);
+      await tools.insert(WORKSPACE_ID, [tool]);
+      await fingerprints.insert(WORKSPACE_ID, [fingerprint]);
     });
   }
 
@@ -119,14 +120,14 @@ async function setup() {
         throw new Error("expected the tool");
       }
       change(tool);
-      await tools.update(WORKSPACE_ID, tool);
+      await tools.update(WORKSPACE_ID, [tool]);
     });
   }
 
   async function serveNew(fingerprintId: string, definition: ToolDefinition): Promise<void> {
     const fingerprint = fingerprintOf(fingerprintId, TOOL_ID, definition);
     await transaction.asWorkspace(scope, ({ fingerprints }) =>
-      fingerprints.insert(WORKSPACE_ID, fingerprint),
+      fingerprints.insert(WORKSPACE_ID, [fingerprint]),
     );
     await changeTool((tool) => {
       tool.observe(fingerprint, clock.now());
@@ -153,7 +154,7 @@ async function setup() {
       await fingerprints.markReviewed(WORKSPACE_ID, fingerprint);
       if (outcome === "approve") {
         tool.approve(id, clock.now());
-        await tools.update(WORKSPACE_ID, tool);
+        await tools.update(WORKSPACE_ID, [tool]);
       }
     });
   }
@@ -169,7 +170,7 @@ async function setup() {
     });
 
   function input(toolId = TOOL_ID, fingerprintId = V1) {
-    return { workspaceId: WORKSPACE_ID, userId: REVIEWER_ID, toolId, fingerprintId };
+    return { workspaceId: WORKSPACE_ID, userId: REVIEWER_ID, ip: IP, toolId, fingerprintId };
   }
 
   function written() {
@@ -320,11 +321,22 @@ describe("ApproveToolFingerprint: refusals", () => {
     expect(written()).toStrictEqual(before);
   });
 
-  it("fails with VF_ALREADY_REVIEWED for an older approved definition served again", async () => {
-    const { useCase, input, serveNew, serveAgain, review, storedTool, written } = await setup();
+  it("fails with VF_ALREADY_REVIEWED for an approved definition that is no longer current", async () => {
+    const { useCase, input, serveNew, review, written } = await setup();
     await review(V1, "approve");
     await serveNew(V2, SEARCH_V2);
-    await review(V2, "approve");
+    const before = written();
+
+    const error = await failureOf(useCase.execute(input(TOOL_ID, V1)));
+
+    expectError(error, UpstreamsErrors.fingerprintAlreadyReviewed());
+    expect(written()).toStrictEqual(before);
+  });
+
+  it("keeps a rejection final when the rejected definition is served again", async () => {
+    const { useCase, input, serveNew, serveAgain, review, storedTool, written } = await setup();
+    await review(V1, "reject");
+    await serveNew(V2, SEARCH_V2);
     await serveAgain(V1);
     const before = written();
 
@@ -333,6 +345,32 @@ describe("ApproveToolFingerprint: refusals", () => {
     expectError(error, UpstreamsErrors.fingerprintAlreadyReviewed());
     expect(storedTool().status).toBe(ToolStatuses.HELD);
     expect(written()).toStrictEqual(before);
+  });
+});
+
+describe("ApproveToolFingerprint: a definition approved before", () => {
+  it("approves it again when the upstream went back to it, and keeps the first review", async () => {
+    const { useCase, input, serveNew, serveAgain, review, store, storedTool, storedFingerprint } =
+      await setup();
+    await review(V1, "approve");
+    await serveNew(V2, SEARCH_V2);
+    await review(V2, "approve");
+    await serveAgain(V1);
+    expect(storedTool().status).toBe(ToolStatuses.HELD);
+
+    const result = await useCase.execute(input(TOOL_ID, V1));
+
+    expect(result.status).toBe(ToolStatuses.ACTIVE);
+    expect(storedTool().approvedFingerprintId?.value).toBe(V1);
+    expect(storedFingerprint(V1).reviewedBy?.value).toBe(AUTHOR_ID.value);
+    expect(store.publications.map(({ reason }) => reason)).toStrictEqual([
+      ConfigPublicationReasons.TOOL_APPROVED,
+    ]);
+    const [change] = store.toolChanges;
+    expect(change?.changeType).toBe(ToolChangeTypes.APPROVED);
+    expect(change?.actorUserId?.value).toBe(REVIEWER_ID.value);
+    expect(hex(change?.oldHashes ?? null)).toStrictEqual(hexOf(SEARCH_V2));
+    expect(hex(change?.newHashes ?? null)).toStrictEqual(hexOf(SEARCH_V1));
   });
 });
 
@@ -392,6 +430,7 @@ describe("ApproveToolFingerprint: success", () => {
     expect(change?.upstreamNameAtEvent).toBe(UPSTREAM_NAME);
     expect(change?.detectedBy).toBe(ToolChangeDetectors.PERSON);
     expect(change?.actorUserId?.value).toBe(REVIEWER_ID.value);
+    expect(change?.actorIp).toBe(IP);
     expect(change?.toolHeld).toBe(false);
     expect(change?.occurredAt).toStrictEqual(REVIEWED_AT);
     expect(change?.configVersion).toBe(store.publications[0]?.configVersion);

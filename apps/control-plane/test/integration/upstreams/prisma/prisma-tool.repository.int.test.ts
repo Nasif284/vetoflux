@@ -145,7 +145,7 @@ describe("PrismaToolRepository", () => {
       const tool = buildTool(fingerprint, UPSTREAM_1);
 
       await withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_A }, async (tx) => {
-        await new PrismaToolRepository(tx).insert(workspaceA, tool);
+        await new PrismaToolRepository(tx).insert(workspaceA, [tool]);
         await insertFingerprintRow(tx, fingerprint);
       });
       const found = await existing(TOOL_1);
@@ -176,18 +176,33 @@ describe("PrismaToolRepository", () => {
   });
 
   describe("listForUpstreamForUpdate", () => {
-    function listFor(upstreamId: string) {
+    function listFor(upstreamId: string, archivedNames: string[] = []) {
       return inWorkspaceA((repository) =>
-        repository.listForUpstreamForUpdate(workspaceA, UpstreamId.create(upstreamId)),
+        repository.listForUpstreamForUpdate(
+          workspaceA,
+          UpstreamId.create(upstreamId),
+          archivedNames,
+        ),
       );
     }
 
-    it("returns the upstream's tools, archived ones too, with current and approved hashes", async () => {
+    it("leaves out archived tools that are not named", async () => {
+      await seedTool(1);
+      await seedTool(2, { archived: true });
+      await seedTool(3, { archived: true });
+
+      const listed = await listFor(UPSTREAM_1, ["tool_3", "tool_1", "unknown"]);
+
+      expect(listed.map(({ tool }) => tool.id.value).sort()).toEqual([TOOL_1, TOOL_3]);
+      expect((await listFor(UPSTREAM_1)).map(({ tool }) => tool.id.value)).toEqual([TOOL_1]);
+    });
+
+    it("returns the upstream's tools and named archived ones, with current and approved hashes", async () => {
       await seedTool(1, { approved: true, hashByte: 11 });
       await seedTool(2, { archived: true, hashByte: 12 });
       await seedTool(3, { upstreamId: UPSTREAM_2 });
 
-      const listed = await listFor(UPSTREAM_1);
+      const listed = await listFor(UPSTREAM_1, ["tool_2"]);
 
       const byId = new Map(listed.map((entry) => [entry.tool.id.value, entry]));
       expect([...byId.keys()].sort()).toEqual([TOOL_1, TOOL_2]);
@@ -217,7 +232,8 @@ describe("PrismaToolRepository", () => {
       await seedTool(2, { archived: true });
 
       await inWorkspaceA(async (repository) => {
-        await repository.listForUpstreamForUpdate(workspaceA, UpstreamId.create(UPSTREAM_1));
+        const upstreamId = UpstreamId.create(UPSTREAM_1);
+        await repository.listForUpstreamForUpdate(workspaceA, upstreamId, ["tool_2"]);
         await expectRowLocked(admin, "tools", TOOL_1);
         await expectRowLocked(admin, "tools", TOOL_2);
       });
@@ -256,7 +272,7 @@ describe("PrismaToolRepository", () => {
       });
       const changed = rewritten(await existing(TOOL_1), fingerprintId(2));
 
-      await inWorkspaceA((repository) => repository.update(workspaceA, changed));
+      await inWorkspaceA((repository) => repository.update(workspaceA, [changed]));
 
       const found = await existing(TOOL_1);
       expect(found.title).toBe("A new title");
@@ -277,7 +293,7 @@ describe("PrismaToolRepository", () => {
       const tool = await existing(TOOL_1);
       tool.changeSettings({ status: ToolStatuses.DISABLED }, 1, LATER);
 
-      await inWorkspaceA((repository) => repository.update(workspaceA, tool));
+      await inWorkspaceA((repository) => repository.update(workspaceA, [tool]));
 
       expect((await storedRow(TOOL_1))?.["status"]).toBe(ToolStatuses.DISABLED);
     });
@@ -287,8 +303,69 @@ describe("PrismaToolRepository", () => {
       const tool = buildTool(fingerprint, UPSTREAM_1);
 
       await expect(
-        inWorkspaceA((repository) => repository.update(workspaceA, tool)),
+        inWorkspaceA((repository) => repository.update(workspaceA, [tool])),
       ).rejects.toThrow();
+    });
+  });
+
+  describe("many tools at once", () => {
+    it("inserts and updates each tool with its own values", async () => {
+      const build = (n: number) =>
+        buildFingerprint({ id: fingerprintId(n), toolId: toolId(n), name: `tool_${String(n)}` });
+      const fingerprints = [build(1), build(2)];
+      await withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_A }, async (tx) => {
+        const tools = fingerprints.map((fingerprint) => buildTool(fingerprint, UPSTREAM_1));
+        await new PrismaToolRepository(tx).insert(workspaceA, tools);
+        for (const fingerprint of fingerprints) await insertFingerprintRow(tx, fingerprint);
+      });
+      const [first, second] = [await existing(TOOL_1), await existing(TOOL_2)];
+      first.archive(LATER);
+      second.changeSettings(
+        { status: ToolStatuses.DISABLED, labels: { readsPrivate: false } },
+        1,
+        LATER,
+      );
+
+      await inWorkspaceA((repository) => repository.update(workspaceA, [first, second]));
+
+      const [savedFirst, savedSecond] = [await existing(TOOL_1), await existing(TOOL_2)];
+      expect(savedFirst.archivedAt).toEqual(LATER);
+      expect(savedFirst.status).toBe(ToolStatuses.HELD);
+      expect(savedFirst.title).toBeNull();
+      expect(savedSecond.archivedAt).toBeNull();
+      expect(savedSecond.status).toBe(ToolStatuses.DISABLED);
+      expect(savedSecond.labels.readsPrivate).toBe(false);
+      expect(savedSecond.approvedFingerprintId).toBeNull();
+    });
+
+    it("accepts empty lists", async () => {
+      await inWorkspaceA(async (repository) => {
+        await repository.insert(workspaceA, []);
+        await repository.update(workspaceA, []);
+      });
+    });
+  });
+
+  describe("clearApprovals", () => {
+    it("holds the upstream's active tools, keeps disabled ones disabled, and counts them", async () => {
+      await seedTool(1, { approved: true });
+      await seedTool(2, { approved: true, disabled: true });
+      await seedTool(3, { approved: true, archived: true });
+      await seedTool(4);
+      await seedTool(5, { approved: true, upstreamId: UPSTREAM_2 });
+      const untouched = [await storedRow(toolId(4)), await storedRow(toolId(5))];
+
+      const cleared = await inWorkspaceA((repository) =>
+        repository.clearApprovals(workspaceA, UpstreamId.create(UPSTREAM_1), LATER),
+      );
+
+      expect(cleared).toBe(3);
+      const rows = [await storedRow(TOOL_1), await storedRow(TOOL_2), await storedRow(TOOL_3)];
+      expect(rows.map((row) => row?.["approved_fingerprint_id"])).toEqual([null, null, null]);
+      expect(rows.map((row) => row?.["status"])).toEqual(["held", "disabled", "held"]);
+      expect(rows.map((row) => row?.["version"])).toEqual([2, 2, 2]);
+      expect(rows[0]?.["updated_at"]).toEqual(LATER);
+      expect([await storedRow(toolId(4)), await storedRow(toolId(5))]).toEqual(untouched);
     });
   });
 
@@ -395,6 +472,7 @@ describe("PrismaToolRepository", () => {
         ofUpstream: await repository.listForUpstreamForUpdate(
           workspaceB,
           UpstreamId.create(UPSTREAM_B),
+          ["tool_90"],
         ),
         page: await repository.list(workspaceB, NO_FILTER, FIRST_PAGE),
       }));
@@ -429,10 +507,22 @@ describe("PrismaToolRepository", () => {
       });
 
       await expect(
-        inWorkspaceA((repository) => repository.update(workspaceB, foreign)),
+        inWorkspaceA((repository) => repository.update(workspaceB, [foreign])),
       ).rejects.toThrow();
 
       expect(await storedRow(TOOL_B)).toEqual(before);
+    });
+
+    it("never clears the approvals of workspace B", async () => {
+      await seedTool(91, { workspaceId: WORKSPACE_B, upstreamId: UPSTREAM_B, approved: true });
+      const before = await storedRow(toolId(91));
+
+      const cleared = await inWorkspaceA((repository) =>
+        repository.clearApprovals(workspaceB, UpstreamId.create(UPSTREAM_B), LATER),
+      );
+
+      expect(cleared).toBe(0);
+      expect(await storedRow(toolId(91))).toEqual(before);
     });
 
     it("never marks workspace B's tool as seen", async () => {

@@ -60,25 +60,29 @@ export async function recordToolReview(
   decision: {
     workspaceId: WorkspaceId;
     userId: UserId;
+    ip: string | null;
     changeType: ToolChangeType;
     now: Date;
     configVersion: bigint;
   },
 ): Promise<void> {
   const { tool, fingerprint, upstreamName, approvedBefore } = review;
-  await repositories.toolChanges.record({
-    workspaceId: decision.workspaceId,
-    changeType: decision.changeType,
-    toolId: tool.id,
-    toolName: tool.name.value,
-    upstreamId: tool.upstreamId,
-    upstreamNameAtEvent: upstreamName,
-    oldHashes: approvedBefore,
-    newHashes: fingerprint.hashes,
-    detectedBy: ToolChangeDetectors.PERSON,
-    actorUserId: decision.userId,
-    toolHeld: tool.status === ToolStatuses.HELD,
-    occurredAt: decision.now,
-    configVersion: decision.configVersion,
-  });
+  await repositories.toolChanges.record([
+    {
+      workspaceId: decision.workspaceId,
+      changeType: decision.changeType,
+      toolId: tool.id,
+      toolName: tool.name.value,
+      upstreamId: tool.upstreamId,
+      upstreamNameAtEvent: upstreamName,
+      oldHashes: approvedBefore,
+      newHashes: fingerprint.hashes,
+      detectedBy: ToolChangeDetectors.PERSON,
+      actorUserId: decision.userId,
+      actorIp: decision.ip,
+      toolHeld: tool.status === ToolStatuses.HELD,
+      occurredAt: decision.now,
+      configVersion: decision.configVersion,
+    },
+  ]);
 }

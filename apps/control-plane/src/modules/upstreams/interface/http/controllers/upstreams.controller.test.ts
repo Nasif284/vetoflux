@@ -1041,8 +1041,8 @@ describe("PATCH /workspaces/:ws/upstreams/:upstreamId", () => {
     expectNoCredentialMaterial(response);
   });
 
-  it("changes the path of the base URL on the same origin without a credential", async () => {
-    const { patch, grant, seed } = await setup();
+  it("returns 400 when only the path of the base URL changes without a credential", async () => {
+    const { patch, grant, seed, store } = await setup();
     grant("manage_agents");
     const upstream = await seed();
 
@@ -1051,12 +1051,9 @@ describe("PATCH /workspaces/:ws/upstreams/:upstreamId", () => {
       baseUrl: "https://mcp.example.com/v2",
     });
 
-    expect(response.statusCode).toBe(200);
-    expect(dataOf(response)).toMatchObject({
-      baseUrl: "https://mcp.example.com/v2",
-      version: 2,
-      credentialVersion: 1,
-    });
+    expect(response.statusCode).toBe(400);
+    expect(errorOf(response)["details"]).toEqual([{ field: "credential", rule: "required" }]);
+    expect(store.upstreams.get(upstream.id)?.baseUrl?.value).toBe(BASE_URL);
   });
 
   it("moves to another origin with a new credential and rotates it", async () => {

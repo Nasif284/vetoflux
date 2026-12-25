@@ -28,6 +28,7 @@ import { UpstreamId } from "../../../domain/value-objects/upstream-id.value-obje
 import { UpstreamName } from "../../../domain/value-objects/upstream-name.value-object.ts";
 import { RejectToolFingerprintUseCase } from "./reject-tool-fingerprint.use-case.ts";
 
+const IP = "203.0.113.7";
 const T0 = new Date("2026-12-24T10:00:00Z");
 const REVIEWED_AT = new Date("2026-12-24T10:01:00Z");
 const WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01");
@@ -91,8 +92,8 @@ async function setup() {
       now: clock.now(),
     });
     await transaction.asWorkspace(scope, async ({ tools, fingerprints }) => {
-      await tools.insert(WORKSPACE_ID, tool);
-      await fingerprints.insert(WORKSPACE_ID, fingerprint);
+      await tools.insert(WORKSPACE_ID, [tool]);
+      await fingerprints.insert(WORKSPACE_ID, [fingerprint]);
     });
   }
 
@@ -119,14 +120,14 @@ async function setup() {
         throw new Error("expected the tool");
       }
       change(tool);
-      await tools.update(WORKSPACE_ID, tool);
+      await tools.update(WORKSPACE_ID, [tool]);
     });
   }
 
   async function serveNew(fingerprintId: string, definition: ToolDefinition): Promise<void> {
     const fingerprint = fingerprintOf(fingerprintId, TOOL_ID, definition);
     await transaction.asWorkspace(scope, ({ fingerprints }) =>
-      fingerprints.insert(WORKSPACE_ID, fingerprint),
+      fingerprints.insert(WORKSPACE_ID, [fingerprint]),
     );
     await changeTool((tool) => {
       tool.observe(fingerprint, clock.now());
@@ -153,7 +154,7 @@ async function setup() {
       await fingerprints.markReviewed(WORKSPACE_ID, fingerprint);
       if (outcome === "approve") {
         tool.approve(id, clock.now());
-        await tools.update(WORKSPACE_ID, tool);
+        await tools.update(WORKSPACE_ID, [tool]);
       }
     });
   }
@@ -169,7 +170,7 @@ async function setup() {
     });
 
   function input(toolId = TOOL_ID, fingerprintId = V1) {
-    return { workspaceId: WORKSPACE_ID, userId: REVIEWER_ID, toolId, fingerprintId };
+    return { workspaceId: WORKSPACE_ID, userId: REVIEWER_ID, ip: IP, toolId, fingerprintId };
   }
 
   function written() {
@@ -367,6 +368,7 @@ describe("RejectToolFingerprint: success", () => {
     expect(change?.upstreamNameAtEvent).toBe(UPSTREAM_NAME);
     expect(change?.detectedBy).toBe(ToolChangeDetectors.PERSON);
     expect(change?.actorUserId?.value).toBe(REVIEWER_ID.value);
+    expect(change?.actorIp).toBe(IP);
     expect(change?.toolHeld).toBe(true);
     expect(change?.occurredAt).toStrictEqual(REVIEWED_AT);
     expect(change?.configVersion).toBe(0n);

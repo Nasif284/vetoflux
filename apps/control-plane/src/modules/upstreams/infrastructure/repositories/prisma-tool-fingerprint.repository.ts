@@ -4,6 +4,7 @@ import type { TransactionClient } from "../../../../shared/infrastructure/prisma
 import type {
   ToolFingerprintRepository,
   ToolFingerprintsPage,
+  ToolHashes,
 } from "../../application/ports/repositories/tool-fingerprint.repository.port.ts";
 import type { ToolFingerprint } from "../../domain/entities/tool-fingerprint.entity.ts";
 import { ToolFingerprintStatuses } from "../../domain/enums/tool-fingerprint-status.enum.ts";
@@ -11,7 +12,15 @@ import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
 import type { FingerprintHashes } from "../../domain/value-objects/fingerprint-hashes.value-object.ts";
 import type { ToolFingerprintId } from "../../domain/value-objects/tool-fingerprint-id.value-object.ts";
 import type { ToolId } from "../../domain/value-objects/tool-id.value-object.ts";
+import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 import { ToolFingerprintMapper } from "./mappers/tool-fingerprint.mapper.ts";
+
+function hexOf({ description, schema }: FingerprintHashes) {
+  return {
+    description: Buffer.from(description).toString("hex"),
+    schema: Buffer.from(schema).toString("hex"),
+  };
+}
 
 export class PrismaToolFingerprintRepository implements ToolFingerprintRepository {
   readonly #tx: TransactionClient;
@@ -22,18 +31,30 @@ export class PrismaToolFingerprintRepository implements ToolFingerprintRepositor
 
   async findByHashes(
     workspaceId: WorkspaceId,
-    toolId: ToolId,
-    hashes: FingerprintHashes,
-  ): Promise<ToolFingerprint | null> {
-    const row = await this.#tx.toolFingerprint.findFirst({
-      where: {
-        workspaceId: workspaceId.value,
-        toolId: toolId.value,
-        descriptionHash: Buffer.from(hashes.description),
-        schemaHash: Buffer.from(hashes.schema),
-      },
+    wanted: readonly ToolHashes[],
+  ): Promise<ToolFingerprint[]> {
+    if (wanted.length === 0) {
+      return [];
+    }
+    const pairs = wanted.map(({ toolId, hashes }) => ({ toolId: toolId.value, ...hexOf(hashes) }));
+    const found = await this.#tx.$queryRaw<{ id: string }[]>`
+      SELECT f.id::text AS id
+      FROM json_to_recordset(${JSON.stringify(pairs)}::json)
+        AS w("toolId" uuid, description text, schema text)
+      JOIN tool_fingerprints f ON f.tool_id = w."toolId"
+        AND f.description_hash = decode(w.description, 'hex')
+        AND f.schema_hash = decode(w.schema, 'hex')
+      WHERE f.workspace_id = ${workspaceId.value}::uuid`;
+    const rows = await this.#tx.toolFingerprint.findMany({
+      where: { workspaceId: workspaceId.value, id: { in: found.map(({ id }) => id) } },
     });
-    return row === null ? null : ToolFingerprintMapper.toDomain(row);
+    return rows.map((row) => ToolFingerprintMapper.toDomain(row));
+  }
+
+  countForUpstream(workspaceId: WorkspaceId, upstreamId: UpstreamId): Promise<number> {
+    return this.#tx.toolFingerprint.count({
+      where: { workspaceId: workspaceId.value, tool: { upstreamId: upstreamId.value } },
+    });
   }
 
   async findById(
@@ -77,16 +98,26 @@ export class PrismaToolFingerprintRepository implements ToolFingerprintRepositor
     return { items: rows.map((row) => ToolFingerprintMapper.toDomain(row)), totalItems };
   }
 
-  async insert(workspaceId: WorkspaceId, fingerprint: ToolFingerprint): Promise<void> {
-    const { hashes } = fingerprint;
-    const definition = JSON.stringify(fingerprint.definition.toJSON());
+  async insert(workspaceId: WorkspaceId, fingerprints: readonly ToolFingerprint[]): Promise<void> {
+    if (fingerprints.length === 0) {
+      return;
+    }
+    const rows = fingerprints.map((fingerprint) => ({
+      id: fingerprint.id.value,
+      toolId: fingerprint.toolId.value,
+      ...hexOf(fingerprint.hashes),
+      definition: fingerprint.definition.toJSON(),
+      status: fingerprint.status,
+      createdAt: fingerprint.createdAt,
+    }));
     await this.#tx.$executeRaw`
       INSERT INTO tool_fingerprints (id, workspace_id, tool_id, description_hash, schema_hash,
                                      definition, status, created_at)
-      VALUES (${fingerprint.id.value}::uuid, ${workspaceId.value}::uuid,
-              ${fingerprint.toolId.value}::uuid, ${hashes.description}::bytea,
-              ${hashes.schema}::bytea, ${definition}::jsonb, ${fingerprint.status},
-              ${fingerprint.createdAt}::timestamptz)`;
+      SELECT r.id, ${workspaceId.value}::uuid, r."toolId", decode(r.description, 'hex'),
+             decode(r.schema, 'hex'), r.definition, r.status, r."createdAt"
+      FROM json_to_recordset(${JSON.stringify(rows)}::json)
+        AS r(id uuid, "toolId" uuid, description text, schema text, definition jsonb,
+             status text, "createdAt" timestamptz)`;
   }
 
   async markReviewed(workspaceId: WorkspaceId, fingerprint: ToolFingerprint): Promise<void> {

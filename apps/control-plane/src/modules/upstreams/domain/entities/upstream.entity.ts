@@ -317,18 +317,16 @@ export class Upstream {
     const transport = patch.transport === undefined ? this.#state.transport : patch.transport;
     const status = patch.status ?? this.#state.status;
     checkShape({ ...this.#state, baseUrl, transport });
-    const current = this.#state.baseUrl;
-    // Security: the old credential must not follow the upstream to another server (Q9).
-    const originMoved =
-      current !== null && baseUrl !== null && current.origin() !== baseUrl.origin();
+    const urlChanged = !sameUrl(baseUrl, this.#state.baseUrl);
     const holdsCredential = this.#state.authType !== AuthTypes.NONE;
-    if (originMoved && holdsCredential && patch.credential === undefined) {
-      throw UpstreamsErrors.credentialRequiredForNewOrigin();
+    // Security: a path can name another tenant's server, so the credential never follows a new URL.
+    if (urlChanged && holdsCredential && patch.credential === undefined) {
+      throw UpstreamsErrors.credentialRequiredForNewUrl();
     }
     checkCredential(this.#state.authType, patch.credential ?? null, false);
 
     const changedFields: string[] = [];
-    if (!sameUrl(baseUrl, this.#state.baseUrl)) changedFields.push("baseUrl");
+    if (urlChanged) changedFields.push("baseUrl");
     if (transport !== this.#state.transport) changedFields.push("transport");
     if (status !== this.#state.status) changedFields.push("status");
     if (patch.credential !== undefined) changedFields.push("credential");

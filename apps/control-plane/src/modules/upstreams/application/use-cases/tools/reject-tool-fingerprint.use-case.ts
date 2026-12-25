@@ -36,6 +36,7 @@ export class RejectToolFingerprintUseCase implements RejectToolFingerprint {
       await recordToolReview(repositories, review, {
         workspaceId,
         userId,
+        ip: input.ip,
         changeType: ToolChangeTypes.REJECTED,
         now,
         configVersion: NO_CONFIG_VERSION,

@@ -13,14 +13,24 @@ export interface ToolChangeRecord {
   change: ToolChanged;
 }
 
-export async function writeToolChange(
+/** One statement for all of them, because a sync can change 1000 tools at once. */
+export async function writeToolChanges(
   tx: TransactionClient,
-  record: ToolChangeRecord,
+  records: readonly ToolChangeRecord[],
 ): Promise<void> {
-  const payload = encodeToolChanged(record.change);
-
+  if (records.length === 0) {
+    return;
+  }
+  const rows = records.map(({ id, workspaceId, eventType, change }) => ({
+    id,
+    workspace_id: workspaceId,
+    event_type: eventType,
+    payload: Buffer.from(encodeToolChanged(change)).toString("base64"),
+  }));
   await tx.$executeRaw`
     INSERT INTO outbox_events (id, workspace_id, topic, event_type, schema_version, payload)
-    VALUES (${record.id}::uuid, ${record.workspaceId}::uuid, ${TOOL_CHANGES_TOPIC},
-            ${record.eventType}, ${TOOL_CHANGED_SCHEMA_VERSION}, ${payload}::bytea)`;
+    SELECT r.id, r.workspace_id, ${TOOL_CHANGES_TOPIC}, r.event_type,
+           ${TOOL_CHANGED_SCHEMA_VERSION}::integer, decode(r.payload, 'base64')
+    FROM json_to_recordset(${JSON.stringify(rows)}::json)
+      AS r(id uuid, workspace_id uuid, event_type text, payload text)`;
 }

@@ -35,6 +35,8 @@ function emptyMessage(): ToolChanged {
     scanFindings: [],
     actorUserId: "",
     toolHeld: false,
+    configVersion: 0n,
+    actorIp: "",
   };
 }
 
@@ -53,6 +55,8 @@ function everyFieldSet(): ToolChanged {
     scanFindings: [{ kind: "hidden_instruction", severity: "high", excerpt: "ignore the user" }],
     actorUserId: "0190a5b2-7c1e-7a3b-9d4e-333333333333",
     toolHeld: true,
+    configVersion: 9_007_199_254_740_993n,
+    actorIp: "203.0.113.7",
   };
 }
 
@@ -122,6 +126,8 @@ describe("@vetoflux/events ToolChanged", () => {
     ],
     ["actorUserId", 12, LENGTH_DELIMITED, { actorUserId: "x" }],
     ["toolHeld", 13, VARINT, { toolHeld: true }],
+    ["configVersion", 14, VARINT, { configVersion: 1n }],
+    ["actorIp", 15, LENGTH_DELIMITED, { actorIp: "x" }],
   ])("encodes %s as field %i", (_name, fieldNumber, wireType, value) => {
     const bytes = encodeToolChanged({ ...emptyMessage(), ...value });
 

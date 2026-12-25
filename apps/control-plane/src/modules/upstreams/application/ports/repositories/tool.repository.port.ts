@@ -23,16 +23,20 @@ export interface ToolsPage {
 }
 
 export interface ToolRepository {
-  /** Every tool of the upstream, archived ones too, locked until the transaction ends. */
+  /** The live tools and the archived ones with a given name, locked until the transaction ends. */
   listForUpstreamForUpdate(
     workspaceId: WorkspaceId,
     upstreamId: UpstreamId,
+    archivedNames: readonly string[],
   ): Promise<ToolWithHashes[]>;
 
-  /** The tool's fingerprint may be inserted after it, in the same transaction. */
-  insert(workspaceId: WorkspaceId, tool: Tool): Promise<void>;
+  /** The tools' fingerprints may be inserted after them, in the same transaction. */
+  insert(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void>;
 
-  update(workspaceId: WorkspaceId, tool: Tool): Promise<void>;
+  update(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void>;
+
+  /** Withdraws every approval of the upstream's tools, archived ones too; returns how many. */
+  clearApprovals(workspaceId: WorkspaceId, upstreamId: UpstreamId, now: Date): Promise<number>;
 
   /** Sets only the last-seen time, for tools whose definition did not change. */
   markSeen(workspaceId: WorkspaceId, ids: readonly ToolId[], seenAt: Date): Promise<void>;
