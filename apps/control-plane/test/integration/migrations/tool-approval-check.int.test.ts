@@ -38,10 +38,11 @@ function insertTool(
 ): Promise<number> {
   return db.$executeRaw`
     INSERT INTO tools (id, workspace_id, upstream_id, name, current_fingerprint_id,
-      approved_fingerprint_id, status, label_source, first_seen_at, last_seen_at, updated_at)
+      approved_fingerprint_id, status, label_source, first_seen_at, last_seen_at, updated_at,
+      reads_private, reads_untrusted, sends_external, writes_data)
     VALUES (${id}::uuid, ${WORKSPACE_A}::uuid, ${UPSTREAM}::uuid, ${`tool_${id.slice(-3)}`},
       ${fingerprintId}::uuid, ${approvedFingerprintId}::uuid, ${ToolStatuses.HELD},
-      ${LabelSources.SUGGESTED}, now(), now(), now())`;
+      ${LabelSources.SUGGESTED}, now(), now(), now(), false, false, false, false)`;
 }
 
 function insertFingerprint(db: Queryable, id: string, toolId: string): Promise<number> {

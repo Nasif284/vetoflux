@@ -143,12 +143,14 @@ export async function seedAdminTool(admin: PrismaClient, options: SeedTool): Pro
     await tx.$executeRaw`
       INSERT INTO tools (id, workspace_id, upstream_id, name, current_fingerprint_id,
                          approved_fingerprint_id, status, label_source, first_seen_at,
-                         last_seen_at, created_at, updated_at, archived_at)
+                         last_seen_at, created_at, updated_at, archived_at,
+                         reads_private, reads_untrusted, sends_external, writes_data)
       VALUES (${options.id}::uuid, ${workspaceId}::uuid, ${options.upstreamId}::uuid, ${name},
               ${options.fingerprintId}::uuid, ${approved ? options.fingerprintId : null}::uuid,
               ${statusOf(options)}, ${LabelSources.SUGGESTED}, ${createdAt}::timestamptz,
               ${createdAt}::timestamptz, ${createdAt}::timestamptz, ${createdAt}::timestamptz,
-              ${options.archived === true ? createdAt : null}::timestamptz)`;
+              ${options.archived === true ? createdAt : null}::timestamptz,
+              false, false, false, false)`;
     await seedAdminFingerprint(tx, {
       id: options.fingerprintId,
       workspaceId,

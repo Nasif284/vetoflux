@@ -114,10 +114,12 @@ message Tool {
   string id = 1;
   string name = 2;
   ToolStatus status = 3;
-  bool reads_private = 4;
-  bool reads_untrusted = 5;
-  bool sends_external = 6;
-  bool writes_data = 7;
+  // Security: a reader treats an unset label as true, the value that restricts the tool.
+  optional bool reads_private = 4;
+  optional bool reads_untrusted = 5;
+  optional bool sends_external = 6;
+  optional bool writes_data = 7;
+  // Unset means false: the tool may not receive personal data.
   bool can_receive_pii = 8;
   // SHA-256, 32 bytes each. Empty means no definition was ever approved.
   bytes approved_description_hash = 9;

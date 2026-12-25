@@ -25,7 +25,7 @@ const INSUFFICIENT_PRIVILEGE = /42501|insufficient_privilege/i;
 const INVALID_PARAMETER = /22023|invalid_parameter_value/i;
 
 const FUNCTION_NAME = "config_request_publication_for";
-const SIGNATURE = "config_request_publication_for(uuid, text)";
+const SIGNATURE = "config_request_publication_for(uuid, text, bigint)";
 
 const TENANTS = [
   { workspaceId: WORKSPACE_A, n: 1 },
@@ -118,7 +118,7 @@ const READABLE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     "archived_at",
   ],
   tool_fingerprints: ["id", "workspace_id", "tool_id", "description_hash", "schema_hash"],
-  config_publications: ["workspace_id", "config_version", "redis_status", "created_at"],
+  config_publications: ["id", "workspace_id", "config_version", "redis_status", "created_at"],
 };
 
 const UPDATABLE_COLUMNS = ["bundle_hash", "error", "published_at", "redis_status"];
@@ -195,9 +195,15 @@ describe("config_publisher migration: the s4_publisher login", () => {
     return rows[0]?.config_version;
   }
 
-  function requestFor(db: TransactionClient, workspaceId: string | null, reason: string | null) {
+  function requestFor(
+    db: TransactionClient,
+    workspaceId: string | null,
+    reason: string | null,
+    above: bigint | null = 0n,
+  ) {
     return db.$queryRaw<{ version: bigint }[]>`
-      SELECT config_request_publication_for(${workspaceId}::uuid, ${reason}::text) AS version`;
+      SELECT config_request_publication_for(
+        ${workspaceId}::uuid, ${reason}::text, ${above}::bigint) AS version`;
   }
 
   beforeAll(() => {
@@ -322,13 +328,32 @@ describe("config_publisher migration: the s4_publisher login", () => {
     it("s4_publisher finishes a pending publication", async () => {
       await insertPublication(admin, 1, WORKSPACE_A, PublicationStatuses.PENDING);
 
-      const count = await publisher.$executeRaw`
-        UPDATE config_publications
-        SET redis_status = ${PublicationStatuses.WRITTEN}, published_at = now(),
-            bundle_hash = ${Buffer.alloc(32, 2)}::bytea
-        WHERE workspace_id = ${WORKSPACE_A}::uuid AND config_version = 1`;
+      const count = await inWorkspace(
+        WORKSPACE_A,
+        (tx) => tx.$executeRaw`
+          UPDATE config_publications
+          SET redis_status = ${PublicationStatuses.WRITTEN}, published_at = now(),
+              bundle_hash = ${Buffer.alloc(32, 2)}::bytea
+          WHERE workspace_id = ${WORKSPACE_A}::uuid AND config_version = 1`,
+      );
 
       expect(count).toBe(1);
+    });
+
+    it("s4_publisher cannot finish another workspace's publication, or any without a context", async () => {
+      await insertPublication(admin, 1, WORKSPACE_A, PublicationStatuses.PENDING);
+      await insertPublication(admin, 2, WORKSPACE_B, PublicationStatuses.PENDING);
+      const failAll = (db: TransactionClient): Promise<number> =>
+        db.$executeRaw`
+          UPDATE config_publications SET redis_status = ${PublicationStatuses.FAILED}`;
+
+      expect(await failAll(publisher)).toBe(0);
+      expect(await inWorkspace(WORKSPACE_A, failAll)).toBe(1);
+
+      expect(await publicationRows()).toMatchObject([
+        { workspace_id: WORKSPACE_A, redis_status: PublicationStatuses.FAILED },
+        { workspace_id: WORKSPACE_B, redis_status: PublicationStatuses.PENDING },
+      ]);
     });
 
     it.each([
@@ -339,10 +364,13 @@ describe("config_publisher migration: the s4_publisher login", () => {
       await insertPublication(admin, 1, WORKSPACE_A, status);
       const before = await publicationRows();
 
-      const count = await publisher.$executeRaw`
-        UPDATE config_publications
-        SET redis_status = ${PublicationStatuses.FAILED}, bundle_hash = NULL
-        WHERE workspace_id = ${WORKSPACE_A}::uuid`;
+      const count = await inWorkspace(
+        WORKSPACE_A,
+        (tx) => tx.$executeRaw`
+          UPDATE config_publications
+          SET redis_status = ${PublicationStatuses.FAILED}, bundle_hash = NULL
+          WHERE workspace_id = ${WORKSPACE_A}::uuid`,
+      );
 
       expect(count).toBe(0);
       expect(await publicationRows()).toEqual(before);
@@ -352,7 +380,10 @@ describe("config_publisher migration: the s4_publisher login", () => {
       await insertPublication(admin, 1, WORKSPACE_A, PublicationStatuses.PENDING);
 
       await expect(
-        publisher.$executeRaw`UPDATE config_publications SET published_at = now()`,
+        inWorkspace(
+          WORKSPACE_A,
+          (tx) => tx.$executeRaw`UPDATE config_publications SET published_at = now()`,
+        ),
       ).rejects.toThrow(RLS_VIOLATION);
     });
   });
@@ -378,6 +409,30 @@ describe("config_publisher migration: the s4_publisher login", () => {
           published_at: null,
         },
       ]);
+    });
+
+    it.each([
+      { own: 4n, above: 57n, next: 58n },
+      { own: 57n, above: 4n, next: 58n },
+      { own: 57n, above: 57n, next: 58n },
+    ])("goes above both $own (its own) and $above (Redis's)", async ({ own, above, next }) => {
+      await admin.$executeRaw`
+        UPDATE workspaces SET config_version = ${own}::bigint WHERE id = ${WORKSPACE_A}::uuid`;
+
+      const versions = await inWorkspace(WORKSPACE_A, (tx) =>
+        requestFor(tx, WORKSPACE_A, ConfigPublicationReasons.MANUAL, above),
+      );
+
+      expect(versions).toEqual([{ version: next }]);
+      expect(await configVersion(WORKSPACE_A)).toBe(next);
+    });
+
+    it.each([null, -1n])("refuses the version %s", async (above) => {
+      await expect(
+        inWorkspace(WORKSPACE_A, (tx) =>
+          requestFor(tx, WORKSPACE_A, ConfigPublicationReasons.MANUAL, above),
+        ),
+      ).rejects.toThrow(INVALID_PARAMETER);
     });
 
     it("refuses a workspace other than the one in context, NULL, and no context", async () => {

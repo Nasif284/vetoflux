@@ -46,6 +46,7 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
     version: ConfigVersion,
     outcome: { hash: BundleHash; publishedAt: Date },
   ): Promise<void> {
+    await this.#setContext(workspaceId);
     const count = await this.#tx.$executeRaw`
       UPDATE config_publications
       SET redis_status = ${PublicationStatuses.WRITTEN},
@@ -60,6 +61,7 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
   }
 
   async markSuperseded(workspaceId: WorkspaceId, below: ConfigVersion): Promise<void> {
+    await this.#setContext(workspaceId);
     await this.#tx.$executeRaw`
       UPDATE config_publications
       SET redis_status = ${PublicationStatuses.SUPERSEDED}
@@ -69,6 +71,7 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
   }
 
   async markFailed(workspaceId: WorkspaceId, error: PublicationError): Promise<void> {
+    await this.#setContext(workspaceId);
     await this.#tx.$executeRaw`
       UPDATE config_publications
       SET redis_status = ${PublicationStatuses.FAILED}, error = ${error}
@@ -96,7 +99,7 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
     await this.#setContext(workspaceId);
     await this.#tx.$queryRaw`
       SELECT config_request_publication_for(
-        ${workspaceId.value}::uuid, ${ConfigPublicationReasons.MANUAL}::text)`;
+        ${workspaceId.value}::uuid, ${ConfigPublicationReasons.MANUAL}::text, 0::bigint)`;
   }
 
   async #tryLock(workspaceId: string): Promise<boolean> {

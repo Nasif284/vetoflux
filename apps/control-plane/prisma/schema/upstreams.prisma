@@ -71,10 +71,10 @@ model Tool {
   currentFingerprintId  String    @map("current_fingerprint_id") @db.Uuid
   approvedFingerprintId String?   @map("approved_fingerprint_id") @db.Uuid
   status                String
-  readsPrivate          Boolean   @default(false) @map("reads_private")
-  readsUntrusted        Boolean   @default(false) @map("reads_untrusted")
-  sendsExternal         Boolean   @default(false) @map("sends_external")
-  writesData            Boolean   @default(false) @map("writes_data")
+  readsPrivate          Boolean   @map("reads_private")
+  readsUntrusted        Boolean   @map("reads_untrusted")
+  sendsExternal         Boolean   @map("sends_external")
+  writesData            Boolean   @map("writes_data")
   canReceivePii         Boolean   @default(false) @map("can_receive_pii")
   labelSource           String    @map("label_source")
   firstSeenAt           DateTime  @map("first_seen_at") @db.Timestamptz
