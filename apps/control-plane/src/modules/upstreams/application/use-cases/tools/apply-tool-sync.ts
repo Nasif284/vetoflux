@@ -24,6 +24,7 @@ import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
 import type { ToolsTransactionRepositories } from "../../ports/services/tools-transaction.port.ts";
 
 const MAX_STORED_DEFINITIONS = 10_000;
+const MAX_LIVE_TOOLS = 5_000;
 
 export interface ToolSyncContext {
   workspaceId: WorkspaceId;
@@ -167,6 +168,12 @@ async function publishChanges(
   const configVersion = await repositories.configPublications.request(
     ConfigPublicationReasons.TOOL_CHANGED,
   );
+  if (changes.some(({ changeType }) => changeType === ToolChangeTypes.DISCOVERED)) {
+    // Security: checked under the workspace lock, so bundles stay small enough to publish.
+    if ((await repositories.tools.countLive(workspaceId)) > MAX_LIVE_TOOLS) {
+      throw UpstreamsErrors.tooManyTools();
+    }
+  }
   await repositories.toolChanges.record(
     changes.map(({ tool, changeType, oldHashes, newHashes }) => ({
       workspaceId,

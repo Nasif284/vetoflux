@@ -440,6 +440,57 @@ describe("SetAgentGrant: publication request", () => {
   });
 });
 
+describe("SetAgentGrant: workspace limits", () => {
+  it("refuses the 2001st grant of the workspace and changes nothing", async () => {
+    const { setGrant, input, seed, addUpstream, store, transaction } = setup();
+    const id = await seed();
+    addUpstream();
+    transaction.repositories.grants.extraUsage = { grants: 2_000, toolNames: 0 };
+    const publicationsBefore = store.publications.length;
+
+    const error = await failureOf(setGrant.execute(input(id)));
+
+    expect(error.code).toBe(ErrorCodes.CONFLICT);
+    expect(error.message).toBe(AgentsErrors.grantLimitReached().message);
+    expect(store.grants).toHaveLength(0);
+    expect(store.publications).toHaveLength(publicationsBefore);
+  });
+
+  it("refuses more than 10000 listed tool names in the workspace", async () => {
+    const { setGrant, input, seed, addUpstream, addTools, store, transaction } = setup();
+    const id = await seed();
+    addUpstream();
+    addTools(["search", "read"]);
+    const listed = { toolScope: ToolScopes.LISTED };
+    transaction.repositories.grants.extraUsage = { grants: 0, toolNames: 9_999 };
+
+    const error = await failureOf(
+      setGrant.execute(input(id, { ...listed, allowedToolNames: ["search", "read"] })),
+    );
+
+    expect(error.code).toBe(ErrorCodes.CONFLICT);
+    expect(error.message).toBe(AgentsErrors.grantedToolNameLimitReached().message);
+    expect(store.grants).toHaveLength(0);
+    await expect(
+      setGrant.execute(input(id, { ...listed, allowedToolNames: ["search"] })),
+    ).resolves.toMatchObject({ allowedToolNames: ["search"] });
+  });
+
+  it("still narrows a grant in a workspace that is over a limit", async () => {
+    const { setGrant, input, seed, addUpstream, addTools, transaction } = setup();
+    const id = await seed();
+    addUpstream();
+    addTools(["search", "read"]);
+    const listed = { toolScope: ToolScopes.LISTED };
+    await setGrant.execute(input(id, { ...listed, allowedToolNames: ["search", "read"] }));
+    transaction.repositories.grants.extraUsage = { grants: 5_000, toolNames: 50_000 };
+
+    await expect(
+      setGrant.execute(input(id, { ...listed, allowedToolNames: ["read"] })),
+    ).resolves.toMatchObject({ allowedToolNames: ["read"] });
+  });
+});
+
 describe("SetAgentGrant: listed tool names", () => {
   const listed = (allowedToolNames: string[]): Partial<SetAgentGrantInput> => ({
     toolScope: ToolScopes.LISTED,

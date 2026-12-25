@@ -233,6 +233,28 @@ describe("WorkspaceConfig", () => {
     expect(decoded.upstreams[0]?.tools[0]?.status).toBe(ToolStatus.TOOL_STATUS_UNSPECIFIED);
   });
 
+  it("a tool's risk labels are absent when nothing set them, not false", () => {
+    const [tool] = decodeWorkspaceConfig(bytesWithEmptySubMessages()).upstreams[0]?.tools ?? [];
+
+    expect(tool).toBeDefined();
+    expect(tool?.readsPrivate).toBeUndefined();
+    expect(tool?.readsUntrusted).toBeUndefined();
+    expect(tool?.sendsExternal).toBeUndefined();
+    expect(tool?.writesData).toBeUndefined();
+    expect(tool?.canReceivePii).toBe(false);
+  });
+
+  it("a risk label set to false is still there after decoding", () => {
+    const config = fullConfig();
+    const [upstream] = config.upstreams;
+    if (upstream === undefined) {
+      throw new Error("test setup: no upstream");
+    }
+    upstream.tools = [{ ...fullTool(), writesData: false }];
+
+    expect(roundTrip(config).upstreams[0]?.tools[0]?.writesData).toBe(false);
+  });
+
   it.each<[string, Record<string, number>, string, string[]]>([
     ["FailMode", FailMode, "FAIL_MODE", ["CLOSED", "OPEN"]],
     ["WorkspaceStatus", WorkspaceStatus, "WORKSPACE_STATUS", ["ACTIVE", "SUSPENDED", "ARCHIVED"]],

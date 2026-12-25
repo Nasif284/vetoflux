@@ -20,6 +20,7 @@ services:
       S4_MIGRATOR_PASSWORD: ${S4_MIGRATOR_PASSWORD:?set S4_MIGRATOR_PASSWORD in .env}
       S4_APP_PASSWORD: ${S4_APP_PASSWORD:?set S4_APP_PASSWORD in .env}
       S4_SYSTEM_PASSWORD: ${S4_SYSTEM_PASSWORD:?set S4_SYSTEM_PASSWORD in .env}
+      S4_PUBLISHER_PASSWORD: ${S4_PUBLISHER_PASSWORD:?set S4_PUBLISHER_PASSWORD in .env}
     ports:
       # Host port is configurable in case another Postgres already uses 5432.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
@@ -39,13 +40,16 @@ services:
     image: redis:7.2.17-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
-    # A password is always required. The shell reads it from the environment, so it is not
-    # written into this file.
-    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes']
+      # The config publisher's login; it can write cfg:* and nothing else.
+      REDIS_S4_CONTROL_PASSWORD: ${REDIS_S4_CONTROL_PASSWORD:?set REDIS_S4_CONTROL_PASSWORD in .env}
+    # A password is always required. The script reads both from the environment, so they are not
+    # written into this file or the container's command.
+    command: ["sh", "/usr/local/etc/redis/start-with-acl.sh"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
+      - ./docker/redis/start-with-acl.sh:/usr/local/etc/redis/start-with-acl.sh:ro
     healthcheck:
       # REDISCLI_AUTH keeps the password off the redis-cli command line.
       test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']

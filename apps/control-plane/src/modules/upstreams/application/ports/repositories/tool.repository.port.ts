@@ -30,6 +30,9 @@ export interface ToolRepository {
     archivedNames: readonly string[],
   ): Promise<ToolWithHashes[]>;
 
+  /** Every upstream's tools, without the archived ones. */
+  countLive(workspaceId: WorkspaceId): Promise<number>;
+
   /** The tools' fingerprints may be inserted after them, in the same transaction. */
   insert(workspaceId: WorkspaceId, tools: readonly Tool[]): Promise<void>;
 

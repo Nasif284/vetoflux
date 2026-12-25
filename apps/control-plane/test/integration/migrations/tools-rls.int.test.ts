@@ -164,10 +164,11 @@ function insertTool(
   const row = { ...VALID_TOOL, ...overrides };
   return db.$executeRaw`
     INSERT INTO tools (id, workspace_id, upstream_id, name, current_fingerprint_id,
-      approved_fingerprint_id, status, label_source, first_seen_at, last_seen_at, updated_at)
+      approved_fingerprint_id, status, label_source, first_seen_at, last_seen_at, updated_at,
+      reads_private, reads_untrusted, sends_external, writes_data)
     VALUES (${id}::uuid, ${workspaceId}::uuid, ${upstreamId}::uuid, ${row.name},
       ${currentFingerprintId}::uuid, ${row.approvedFingerprintId}::uuid, ${row.status},
-      ${row.labelSource}, now(), now(), now())`;
+      ${row.labelSource}, now(), now(), now(), false, false, false, false)`;
 }
 
 function insertFingerprint(
@@ -353,6 +354,17 @@ describe("tools migration: tools, tool_fingerprints, RLS, grants and functions",
       { name: "tools", enabled: true, forced: true },
     ]);
   });
+
+  it.each(["reads_private", "reads_untrusted", "sends_external", "writes_data"])(
+    "has no default for %s, so a tool cannot be stored as safe by accident",
+    async (column) => {
+      const rows = await admin.$queryRaw<{ value: string | null }[]>`
+        SELECT column_default AS value FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'tools' AND column_name = ${column}`;
+
+      expect(rows).toEqual([{ value: null }]);
+    },
+  );
 
   it("a reviewed fingerprint cannot be updated again, and reviewed_by must equal app.user_id", async () => {
     await seedTool(TOOL_A, WORKSPACE_A, UPSTREAM_A, FINGERPRINT_A);

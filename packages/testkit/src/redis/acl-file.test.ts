@@ -33,7 +33,7 @@ describe("buildAclFile", () => {
     expect(file).toBe(
       `user default on >${ADMIN} ~* &* +@all\n` +
         `user s4_control on >${S4_CONTROL} resetchannels -@all ~cfg:* &cfg:v1:changed ` +
-        "+set +hset +hget +del +expire +evalsha +script|load +publish +ping\n",
+        "+set +hset +hget +hmget +exists +del +expire +persist +evalsha +script|load +publish +ping\n",
     );
   });
 

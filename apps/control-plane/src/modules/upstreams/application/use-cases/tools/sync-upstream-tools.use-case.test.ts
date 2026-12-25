@@ -625,6 +625,34 @@ describe("SyncUpstreamTools: stored definitions", () => {
   });
 });
 
+describe("SyncUpstreamTools: tools in the workspace", () => {
+  it("refuses a sync that would leave more than 5000 tools, and changes nothing", async () => {
+    const { sync, seed, transaction, store, upstream } = setup();
+    await seed();
+    transaction.repositories.tools.extraLive = 4_999;
+
+    const error = await failureOf(sync(SEARCH_V1, CREATE_V1));
+
+    expectError(error, UpstreamsErrors.tooManyTools());
+    expect(error.code).toBe(ErrorCodes.CONFLICT);
+    expect(store.tools.size).toBe(0);
+    expect(store.publications).toStrictEqual([]);
+    expect(upstream().status).toBe(UpstreamStatuses.ACTIVE);
+  });
+
+  it("allows the 5000th tool, and a removal in a workspace that is over the limit", async () => {
+    const { sync, seed, transaction } = setup();
+    await seed();
+    transaction.repositories.tools.extraLive = 4_999;
+    await expect(sync(SEARCH_V1)).resolves.toMatchObject({ added: 1 });
+
+    transaction.repositories.tools.extraLive = 6_000;
+
+    await expect(sync(SEARCH_V2)).resolves.toMatchObject({ changed: 1 });
+    await expect(sync()).resolves.toMatchObject({ removed: 1 });
+  });
+});
+
 describe("SyncUpstreamTools: our own failure", () => {
   it("does not blame the upstream for an unexpected error while checking its tools", async () => {
     const { sync, seed, fingerprinter, store, upstream } = setup();

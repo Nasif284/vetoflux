@@ -45,6 +45,11 @@ export function withWorkspace<T>(
   );
 }
 
+/** For a login whose row-level security needs only the workspace, such as the publisher's. */
+export async function setWorkspace(tx: TransactionClient, workspaceId: string): Promise<void> {
+  await tx.$queryRaw`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
+}
+
 // Only the invite token holder's view: no app.user_id and no app.workspace_id.
 export function withInviteToken<T>(
   prisma: PrismaClient,

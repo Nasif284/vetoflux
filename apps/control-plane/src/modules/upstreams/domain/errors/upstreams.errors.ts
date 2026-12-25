@@ -117,6 +117,12 @@ export const UpstreamsErrors = {
       "This upstream has changed its tools too often. Archive it and add it again.",
     ),
 
+  tooManyTools: () =>
+    new DomainError(
+      ErrorCodes.CONFLICT,
+      "The workspace would have more than 5000 tools. Archive an upstream you do not need.",
+    ),
+
   upstreamDisabled: () => new DomainError(ErrorCodes.CONFLICT, "The upstream is disabled."),
 
   upstreamChangedDuringSync: () =>
