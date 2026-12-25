@@ -13,6 +13,9 @@ regexes = [
   '''^tok-SECRET-abc123XYZ$''',
   '''^tok-SIGNUP-SECRET-xyz789$''',
   '''^0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01$''',
+  '''^sk-live-0123456789abcdefWXYZ$''',
+  '''^p4ssw0rd-very-private$''',
+  '''^p4ssw0rd-very-private-9876$''',
 ]
 
 [[allowlists]]
