@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --max-warnings=0 .",
     "test": "vitest run --project unit --coverage",
-    "test:integration": "vitest run --project integration --coverage --coverage.include=src/postgres/start-postgres.ts --coverage.include=src/postgres/create-login.ts --coverage.include=src/postgres/command-migration.ts --coverage.include=src/redis/start-redis.ts --coverage.exclude=**/*.test.ts --coverage.reportsDirectory=coverage/integration"
+    "test:integration": "vitest run --project integration --coverage --coverage.include=src/postgres/start-postgres.ts --coverage.include=src/postgres/create-login.ts --coverage.include=src/postgres/command-migration.ts --coverage.exclude=**/*.test.ts --coverage.reportsDirectory=coverage/integration"
   },
   "dependencies": {
     "@testcontainers/postgresql": "12.2.2",
