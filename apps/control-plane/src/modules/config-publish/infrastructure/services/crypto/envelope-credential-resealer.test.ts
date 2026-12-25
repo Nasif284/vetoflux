@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { ResealBinding } from "../../../application/ports/services/credential-resealer.port.ts";
-import type { SealedCredential } from "../../../domain/value-objects/config-snapshot.ts";
+import type { SealedCredential } from "../../../domain/value-objects/config-snapshot.value-object.ts";
 import { EnvelopeCredentialResealer } from "./envelope-credential-resealer.ts";
 
 const STORED_KEK = new LocalKeyEncryptionKey("local-test-1", new Uint8Array(32).fill(5));

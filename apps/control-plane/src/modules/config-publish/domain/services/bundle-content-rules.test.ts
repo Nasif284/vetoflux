@@ -7,7 +7,7 @@ import {
   SNAPSHOT_AGENT_ID,
   SNAPSHOT_UPSTREAM_ID,
 } from "../../../../../test/builders/config-snapshot.builder.ts";
-import type { SnapshotKey } from "../value-objects/config-snapshot.ts";
+import type { SnapshotKey } from "../value-objects/config-snapshot.value-object.ts";
 import { BundleContentRules } from "./bundle-content-rules.ts";
 
 const NOW = new Date("2026-12-24T10:00:00Z");

@@ -1,5 +1,5 @@
-import type { BundleAgent } from "../value-objects/bundle-content.ts";
-import type { ConfigSnapshot, SnapshotKey } from "../value-objects/config-snapshot.ts";
+import type { BundleAgent } from "../value-objects/bundle-content.value-object.ts";
+import type { ConfigSnapshot, SnapshotKey } from "../value-objects/config-snapshot.value-object.ts";
 
 export interface KeyIndexEntry {
   keyHash: Uint8Array;

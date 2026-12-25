@@ -26,13 +26,13 @@ import type {
   BundleContent,
   BundleKey,
   BundleUpstream,
-} from "../../../domain/value-objects/bundle-content.ts";
+} from "../../../domain/value-objects/bundle-content.value-object.ts";
 import { BundleHash } from "../../../domain/value-objects/bundle-hash.value-object.ts";
 import type {
   SealedCredential,
   SnapshotGrant,
   SnapshotTool,
-} from "../../../domain/value-objects/config-snapshot.ts";
+} from "../../../domain/value-objects/config-snapshot.value-object.ts";
 import { bundleValues } from "./bundle-values.ts";
 
 const NO_BYTES = Buffer.alloc(0);

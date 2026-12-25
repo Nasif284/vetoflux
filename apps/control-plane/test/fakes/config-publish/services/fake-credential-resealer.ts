@@ -2,7 +2,7 @@ import type {
   CredentialResealer,
   ResealBinding,
 } from "../../../../src/modules/config-publish/application/ports/services/credential-resealer.port.ts";
-import type { SealedCredential } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.ts";
+import type { SealedCredential } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
 
 /** "Seals" by naming the binding, so a test can see what each result belongs to. */
 export class FakeCredentialResealer implements CredentialResealer {

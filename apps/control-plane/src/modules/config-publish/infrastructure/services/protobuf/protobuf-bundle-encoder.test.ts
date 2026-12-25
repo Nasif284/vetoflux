@@ -32,8 +32,8 @@ import type {
   BundleAgent,
   BundleContent,
   BundleUpstream,
-} from "../../../domain/value-objects/bundle-content.ts";
-import type { SnapshotWorkspace } from "../../../domain/value-objects/config-snapshot.ts";
+} from "../../../domain/value-objects/bundle-content.value-object.ts";
+import type { SnapshotWorkspace } from "../../../domain/value-objects/config-snapshot.value-object.ts";
 import { ProtobufBundleEncoder } from "./protobuf-bundle-encoder.ts";
 
 const PUBLISHED_AT = new Date("2026-12-24T10:00:00.123Z");

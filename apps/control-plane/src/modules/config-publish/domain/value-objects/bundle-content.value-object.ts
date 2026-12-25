@@ -5,7 +5,7 @@ import type {
   SnapshotKey,
   SnapshotUpstream,
   SnapshotWorkspace,
-} from "./config-snapshot.ts";
+} from "./config-snapshot.value-object.ts";
 
 export type BundleKey = Pick<SnapshotKey, "keyHash" | "mode" | "expiresAt">;
 

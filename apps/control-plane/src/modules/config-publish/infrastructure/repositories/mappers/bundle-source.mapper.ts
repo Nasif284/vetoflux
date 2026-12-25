@@ -7,7 +7,7 @@ import type {
   SnapshotTool,
   SnapshotUpstream,
   SnapshotWorkspace,
-} from "../../../domain/value-objects/config-snapshot.ts";
+} from "../../../domain/value-objects/config-snapshot.value-object.ts";
 import { ConfigVersion } from "../../../domain/value-objects/config-version.value-object.ts";
 
 // Stored by the upstreams module, whose enum this module may not import.

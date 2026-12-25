@@ -3,7 +3,7 @@ import type {
   CredentialResealer,
   ResealBinding,
 } from "../../../application/ports/services/credential-resealer.port.ts";
-import type { SealedCredential } from "../../../domain/value-objects/config-snapshot.ts";
+import type { SealedCredential } from "../../../domain/value-objects/config-snapshot.value-object.ts";
 
 // Must equal CredentialBinding.associatedData in the upstreams module, which sealed these.
 const STORED_LABEL = "vetoflux:upstream-credential:v1";

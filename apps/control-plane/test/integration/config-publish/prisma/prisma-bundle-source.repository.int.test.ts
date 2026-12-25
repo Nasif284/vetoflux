@@ -1,7 +1,7 @@
 import { ErrorCodes } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
-import type { ConfigSnapshot } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.ts";
+import type { ConfigSnapshot } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
 import { PrismaConfigPublishTransaction } from "../../../../src/modules/config-publish/infrastructure/services/prisma/prisma-config-publish-transaction.ts";
 import {
   AUTH_TYPE_VALUES,

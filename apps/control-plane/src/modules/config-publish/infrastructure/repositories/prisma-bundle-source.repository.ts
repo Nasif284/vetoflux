@@ -2,7 +2,7 @@ import type { WorkspaceId } from "../../../../shared/domain/value-objects/worksp
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { BundleSourceRepository } from "../../application/ports/repositories/bundle-source.repository.port.ts";
 import { ConfigPublishErrors } from "../../domain/errors/config-publish.errors.ts";
-import type { ConfigSnapshot } from "../../domain/value-objects/config-snapshot.ts";
+import type { ConfigSnapshot } from "../../domain/value-objects/config-snapshot.value-object.ts";
 import {
   AGENT_COLUMNS,
   BundleSourceMapper,

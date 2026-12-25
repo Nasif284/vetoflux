@@ -3,7 +3,7 @@ import type {
   EncodedBundle,
 } from "../../../../src/modules/config-publish/application/ports/services/bundle-encoder.port.ts";
 import { ConfigPublishErrors } from "../../../../src/modules/config-publish/domain/errors/config-publish.errors.ts";
-import type { BundleContent } from "../../../../src/modules/config-publish/domain/value-objects/bundle-content.ts";
+import type { BundleContent } from "../../../../src/modules/config-publish/domain/value-objects/bundle-content.value-object.ts";
 import { BundleHash } from "../../../../src/modules/config-publish/domain/value-objects/bundle-hash.value-object.ts";
 
 export class FakeBundleEncoder implements BundleEncoder {

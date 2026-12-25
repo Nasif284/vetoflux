@@ -11,12 +11,12 @@ import type {
   KeyIndexEntry,
   SelectedContent,
 } from "../../domain/services/bundle-content-rules.ts";
-import type { BundleUpstream } from "../../domain/value-objects/bundle-content.ts";
+import type { BundleUpstream } from "../../domain/value-objects/bundle-content.value-object.ts";
 import type {
   ConfigSnapshot,
   SealedCredential,
   SnapshotUpstream,
-} from "../../domain/value-objects/config-snapshot.ts";
+} from "../../domain/value-objects/config-snapshot.value-object.ts";
 import type { ConfigVersion } from "../../domain/value-objects/config-version.value-object.ts";
 import type { ClaimedWorkspace } from "../ports/repositories/publication-queue.repository.port.ts";
 import type { BundleEncoder } from "../ports/services/bundle-encoder.port.ts";

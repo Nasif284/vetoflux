@@ -6,7 +6,7 @@ import type {
   SnapshotTool,
   SnapshotUpstream,
   SnapshotWorkspace,
-} from "../../src/modules/config-publish/domain/value-objects/config-snapshot.ts";
+} from "../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
 import { ConfigVersion } from "../../src/modules/config-publish/domain/value-objects/config-version.value-object.ts";
 import { WorkspaceId } from "../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 

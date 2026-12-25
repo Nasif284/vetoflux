@@ -1,5 +1,5 @@
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { SealedCredential } from "../../../domain/value-objects/config-snapshot.ts";
+import type { SealedCredential } from "../../../domain/value-objects/config-snapshot.value-object.ts";
 
 export interface ResealBinding {
   workspaceId: WorkspaceId;

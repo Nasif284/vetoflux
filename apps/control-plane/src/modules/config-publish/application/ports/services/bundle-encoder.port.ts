@@ -1,4 +1,4 @@
-import type { BundleContent } from "../../../domain/value-objects/bundle-content.ts";
+import type { BundleContent } from "../../../domain/value-objects/bundle-content.value-object.ts";
 import type { BundleHash } from "../../../domain/value-objects/bundle-hash.value-object.ts";
 
 export interface EncodedBundle {
