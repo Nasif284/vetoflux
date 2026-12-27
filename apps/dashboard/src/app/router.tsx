@@ -11,7 +11,7 @@ import {
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
-import { AddUpstreamPage, UpstreamsPage } from "../features/upstreams/index.ts";
+import { AddUpstreamPage, UpstreamDetailPage, UpstreamsPage } from "../features/upstreams/index.ts";
 import {
   AppRedirectPage,
   CreateWorkspacePage,
@@ -109,6 +109,12 @@ export function AppRouter() {
                 buildUpstreamsPath={upstreamsPath}
                 buildUpstreamPath={upstreamPath}
               />
+            }
+          />
+          <Route
+            path="upstreams/:upstreamId"
+            element={
+              <UpstreamDetailPage buildUpstreamsPath={upstreamsPath} buildAgentPath={agentPath} />
             }
           />
         </Route>
