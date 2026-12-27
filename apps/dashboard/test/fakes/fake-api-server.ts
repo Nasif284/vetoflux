@@ -13,6 +13,22 @@ import {
   UPSTREAM_KINDS,
   upstreamSettingsFrom,
 } from "./fake-upstreams.ts";
+import {
+  applySync,
+  approveFingerprint,
+  currentFingerprint,
+  type FakeSyncFailure,
+  type FakeToolRecord,
+  LABEL_FIELDS,
+  newToolRecord,
+  rejectFingerprint,
+  type SeedToolOptions,
+  TOOL_STATUSES,
+  type ToolDefinition,
+  toFingerprintResponse,
+  toToolResponse,
+  touchTool,
+} from "./fake-tools.ts";
 
 type AcceptInviteRequest = components["schemas"]["AcceptInviteRequest"];
 type AcceptInviteResponseEnvelope = components["schemas"]["AcceptInviteResponseEnvelope"];
@@ -51,6 +67,11 @@ type SessionResponse = components["schemas"]["SessionResponse"];
 type SessionResponseEnvelope = components["schemas"]["SessionResponseEnvelope"];
 type SignInRequest = components["schemas"]["SignInRequest"];
 type StartSignUpRequest = components["schemas"]["StartSignUpRequest"];
+type SyncResultEnvelope = components["schemas"]["SyncResultResponseEnvelope"];
+type ToolDetailResponseEnvelope = components["schemas"]["ToolDetailResponseEnvelope"];
+type ToolFingerprintResponsePage = components["schemas"]["ToolFingerprintResponsePage"];
+type ToolResponseEnvelope = components["schemas"]["ToolResponseEnvelope"];
+type ToolResponsePage = components["schemas"]["ToolResponsePage"];
 type UpstreamDetailResponseEnvelope = components["schemas"]["UpstreamDetailResponseEnvelope"];
 type UpstreamResponseEnvelope = components["schemas"]["UpstreamResponseEnvelope"];
 type UpstreamResponsePage = components["schemas"]["UpstreamResponsePage"];
@@ -66,6 +87,7 @@ type AgentKeyMode = AgentKeyResponse["mode"];
 type KeyRevokeReason = NonNullable<AgentKeyResponse["revokeReason"]>;
 
 export type { FakeUpstreamRecord, SeedUpstreamOptions } from "./fake-upstreams.ts";
+export type { FakeToolRecord, SeedToolOptions, ToolDefinition } from "./fake-tools.ts";
 
 export interface FakeUserRecord {
   readonly id: string;
@@ -433,6 +455,9 @@ export class FakeApiServer {
   readonly #agentKeys: FakeAgentKeyRecord[] = [];
   readonly #issuedAgentKeys: string[] = [];
   readonly #upstreams: FakeUpstreamRecord[] = [];
+  readonly #tools: FakeToolRecord[] = [];
+  readonly #servedTools = new Map<string, readonly ToolDefinition[]>();
+  readonly #syncFailures = new Map<string, FakeSyncFailure>();
   readonly #idempotencyResponses = new Map<string, { status: number; body: unknown }>();
   readonly #inbox: FakeInboxMessage[] = [];
   readonly #usedRefreshTokens = new Set<string>();
@@ -663,6 +688,28 @@ export class FakeApiServer {
     const upstream = newUpstreamRecord(workspaceId, createdAt, options);
     this.#upstreams.push(upstream);
     return upstream;
+  }
+
+  /** Returns the stored record: changing it is a change made by somebody else. */
+  seedTool(workspaceId: string, options: SeedToolOptions): FakeToolRecord {
+    const createdAt = new Date(Date.UTC(2026, 10, 1, 10, 0, this.#tools.length)).toISOString();
+    const tool = newToolRecord(workspaceId, createdAt, options);
+    this.#tools.push(tool);
+    return tool;
+  }
+
+  /** What the upstream's server lists at the next sync. */
+  serveTools(upstreamId: string, definitions: readonly ToolDefinition[]): void {
+    this.#servedTools.set(upstreamId, definitions);
+  }
+
+  /** Every sync of this upstream fails like this, until it is called again with null. */
+  failSync(upstreamId: string, failure: FakeSyncFailure | null): void {
+    if (failure === null) {
+      this.#syncFailures.delete(upstreamId);
+    } else {
+      this.#syncFailures.set(upstreamId, failure);
+    }
   }
 
   getWorkspace(workspaceId: string): FakeWorkspaceRecord | undefined {
@@ -944,6 +991,55 @@ export class FakeApiServer {
         rotateMatch[1] ?? "",
         rotateMatch[2] ?? "",
         body,
+      );
+    }
+
+    const syncMatch = /^\/api\/v1\/workspaces\/([^/]+)\/upstreams\/(up_[^/]+)\/sync-tools$/.exec(
+      url.pathname,
+    );
+    if (syncMatch !== null && method === "POST") {
+      return this.#handleSyncTools(authorization, syncMatch[1] ?? "", syncMatch[2] ?? "");
+    }
+
+    const toolsMatch = /^\/api\/v1\/workspaces\/([^/]+)\/tools$/.exec(url.pathname);
+    if (toolsMatch !== null && method === "GET") {
+      return this.#handleListTools(authorization, toolsMatch[1] ?? "", url.searchParams);
+    }
+
+    const toolMatch = /^\/api\/v1\/workspaces\/([^/]+)\/tools\/([^/]+)$/.exec(url.pathname);
+    if (toolMatch !== null) {
+      const workspaceId = toolMatch[1] ?? "";
+      const toolId = toolMatch[2] ?? "";
+      if (method === "GET") {
+        return this.#handleGetTool(authorization, workspaceId, toolId);
+      }
+      if (method === "PATCH") {
+        return this.#handleUpdateTool(authorization, workspaceId, toolId, body);
+      }
+    }
+
+    const fingerprintsMatch =
+      /^\/api\/v1\/workspaces\/([^/]+)\/tools\/([^/]+)\/fingerprints$/.exec(url.pathname);
+    if (fingerprintsMatch !== null && method === "GET") {
+      return this.#handleListFingerprints(
+        authorization,
+        fingerprintsMatch[1] ?? "",
+        fingerprintsMatch[2] ?? "",
+        url.searchParams,
+      );
+    }
+
+    const reviewMatch =
+      /^\/api\/v1\/workspaces\/([^/]+)\/tools\/([^/]+)\/fingerprints\/([^/]+)\/(approve|reject)$/.exec(
+        url.pathname,
+      );
+    if (reviewMatch !== null && method === "POST") {
+      return this.#handleReviewFingerprint(
+        authorization,
+        reviewMatch[1] ?? "",
+        reviewMatch[2] ?? "",
+        reviewMatch[3] ?? "",
+        reviewMatch[4] === "approve" ? approveFingerprint : rejectFingerprint,
       );
     }
 
@@ -1994,6 +2090,12 @@ export class FakeApiServer {
           }
         : {},
     );
+    if (urlChanged) {
+      for (const tool of this.#toolsOf(upstreamId)) {
+        tool.approvedFingerprintId = null;
+        touchTool(tool);
+      }
+    }
     this.#touchUpstream(upstream);
     return this.#upstreamJson(200, "Upstream updated.", upstream);
   }
@@ -2053,8 +2155,240 @@ export class FakeApiServer {
       return this.#errorJson(409, "VF_IN_USE", `req_${this.#nextSeq()}`);
     }
     upstream.archivedAt = new Date().toISOString();
+    for (const tool of this.#toolsOf(upstreamId)) {
+      tool.archived = true;
+    }
     this.#touchUpstream(upstream);
     return this.#upstreamJson(200, "Upstream archived.", upstream);
+  }
+
+  #toolsOf(upstreamId: string): FakeToolRecord[] {
+    return this.#tools.filter((tool) => tool.upstreamId === upstreamId);
+  }
+
+  #findTool(workspaceId: string, toolId: string): FakeToolRecord | undefined {
+    return this.#tools.find(
+      (tool) => tool.workspaceId === workspaceId && tool.id === toolId && !tool.archived,
+    );
+  }
+
+  #handleSyncTools(
+    authorization: string | null,
+    workspaceId: string,
+    upstreamId: string,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const upstream = this.#writableUpstream(workspaceId, upstreamId);
+    if (upstream instanceof Response) {
+      return upstream;
+    }
+    if (upstream.kind !== "mcp_remote" || upstream.status === "disabled") {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    const failure = this.#syncFailures.get(upstreamId);
+    if (failure !== undefined) {
+      if (failure.status === 422) {
+        upstream.status = "unreachable";
+        this.#touchUpstream(upstream);
+      }
+      return this.#errorJson(
+        failure.status,
+        failure.code,
+        `req_${this.#nextSeq()}`,
+        failure.details,
+        failure.retryAfterSeconds,
+      );
+    }
+    const result = applySync(
+      this.#toolsOf(upstreamId),
+      this.#servedTools.get(upstreamId) ?? [],
+      (name, definition) => this.seedTool(workspaceId, { upstreamId, name, versions: [{ definition }] }),
+    );
+    upstream.status = "active";
+    upstream.lastSyncedAt = result.syncedAt;
+    this.#touchUpstream(upstream);
+    const envelope: SyncResultEnvelope = {
+      statusCode: 200,
+      message: "Tools synced.",
+      data: result,
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleListTools(
+    authorization: string | null,
+    workspaceId: string,
+    searchParams: URLSearchParams,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const page = parsePageParam(searchParams.get("page"), 1, 1, 10000);
+    const limit = parsePageParam(searchParams.get("limit"), 50, 1, 100);
+    const status = searchParams.get("status");
+    const upstreamId = searchParams.get("upstreamId");
+    if (page === null || limit === null || (status !== null && !isOneOf(TOOL_STATUSES, status))) {
+      return this.#validationJson([]);
+    }
+    const tools = this.#tools
+      .filter(
+        (tool) =>
+          tool.workspaceId === workspaceId &&
+          !tool.archived &&
+          (upstreamId === null || tool.upstreamId === upstreamId),
+      )
+      .map(toToolResponse)
+      .filter((tool) => status === null || tool.status === status);
+    const start = (page - 1) * limit;
+    const envelope: ToolResponsePage = {
+      statusCode: 200,
+      message: "Tools retrieved.",
+      data: tools.slice(start, start + limit),
+      meta: {
+        page,
+        limit,
+        totalItems: tools.length,
+        totalPages: Math.ceil(tools.length / limit),
+      },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleGetTool(authorization: string | null, workspaceId: string, toolId: string): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const tool = this.#findTool(workspaceId, toolId);
+    if (tool === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const envelope: ToolDetailResponseEnvelope = {
+      statusCode: 200,
+      message: "Tool retrieved.",
+      data: { ...toToolResponse(tool), currentDefinition: currentFingerprint(tool).definition },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleUpdateTool(
+    authorization: string | null,
+    workspaceId: string,
+    toolId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const details = unknownFieldDetails(parsed, ["version", "status", ...LABEL_FIELDS]);
+    const { version, status } = parsed;
+    if (typeof version !== "number") {
+      details.push({ field: "version", rule: "isInt" });
+    }
+    if (status !== undefined && status !== "active" && status !== "disabled") {
+      details.push({ field: "status", rule: "isIn" });
+    }
+    if (details.length > 0) {
+      return this.#validationJson(details);
+    }
+    const tool = this.#findTool(workspaceId, toolId);
+    if (tool === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    if (version !== tool.version) {
+      return this.#errorJson(409, "VF_VERSION_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    for (const field of LABEL_FIELDS) {
+      const value = parsed[field];
+      if (typeof value === "boolean") {
+        tool.labels = { ...tool.labels, [field]: value };
+        tool.labelSource = "confirmed";
+      }
+    }
+    if (status !== undefined) {
+      tool.disabled = status === "disabled";
+    }
+    touchTool(tool);
+    const envelope: ToolResponseEnvelope = {
+      statusCode: 200,
+      message: "Tool updated.",
+      data: toToolResponse(tool),
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleListFingerprints(
+    authorization: string | null,
+    workspaceId: string,
+    toolId: string,
+    searchParams: URLSearchParams,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const page = parsePageParam(searchParams.get("page"), 1, 1, 10000);
+    const limit = parsePageParam(searchParams.get("limit"), 20, 1, 20);
+    if (page === null || limit === null) {
+      return this.#validationJson([]);
+    }
+    const tool = this.#findTool(workspaceId, toolId);
+    if (tool === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const newestFirst = [...tool.fingerprints].reverse();
+    const start = (page - 1) * limit;
+    const envelope: ToolFingerprintResponsePage = {
+      statusCode: 200,
+      message: "Definitions retrieved.",
+      data: newestFirst
+        .slice(start, start + limit)
+        .map((fingerprint) => toFingerprintResponse(tool, fingerprint)),
+      meta: {
+        page,
+        limit,
+        totalItems: newestFirst.length,
+        totalPages: Math.ceil(newestFirst.length / limit),
+      },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleReviewFingerprint(
+    authorization: string | null,
+    workspaceId: string,
+    toolId: string,
+    fingerprintId: string,
+    review: typeof approveFingerprint,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const tool = this.#findTool(workspaceId, toolId);
+    const fingerprint = tool?.fingerprints.find(({ id }) => id === fingerprintId);
+    if (tool === undefined || fingerprint === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const errorCode = review(tool, fingerprint, this.#activeSession?.userId ?? "");
+    if (errorCode !== null) {
+      return this.#errorJson(409, errorCode, `req_${this.#nextSeq()}`);
+    }
+    const envelope: ToolResponseEnvelope = {
+      statusCode: 200,
+      message: "Definition reviewed.",
+      data: toToolResponse(tool),
+    };
+    return this.#json(200, envelope);
   }
 
   /** Null when the member may change agents, keys and upstreams, else the 403 (or access error). */
