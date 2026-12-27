@@ -25,6 +25,8 @@ export function isLong(sides: readonly (DefinitionPart | null)[]): boolean {
 export interface ApprovalBlockInput {
   readonly current: ToolVersion;
   readonly isReplaced: boolean;
+  /** The definition on screen is the one that its version holds. */
+  readonly isVersionShown: boolean;
   readonly required: readonly RequiredPart[];
   readonly changes: DefinitionChanges | null;
   readonly isOpen: (field: string) => boolean;
@@ -34,6 +36,7 @@ export interface ApprovalBlockInput {
 export function approvalBlock({
   current,
   isReplaced,
+  isVersionShown,
   required,
   changes,
   isOpen,
@@ -44,7 +47,10 @@ export function approvalBlock({
   if (current.hasScanFindings) {
     return "Its scan findings can’t be shown.";
   }
-  if (required.some(({ sides }) => sides.some((side) => side !== null && side.text === null))) {
+  if (
+    !isVersionShown ||
+    required.some(({ sides }) => sides.some((side) => side !== null && side.text === null))
+  ) {
     return "Part of this definition can’t be shown.";
   }
   if (changes?.hasUnseenChange === true) {

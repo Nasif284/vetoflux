@@ -14,5 +14,7 @@ export function useToolReview(workspaceId: string, tool: ToolSummary) {
     queryFn: ({ signal }) =>
       toolsService.findReview(workspaceId, id, currentFingerprintId, approvedFingerprintId, signal),
     retry: retryUnlessClientError,
+    // Security: sharing would copy the answer key by key and lose a field named `__proto__`.
+    structuralSharing: false,
   });
 }

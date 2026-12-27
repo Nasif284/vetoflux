@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { ToolDetail, ToolReview } from "../interfaces/tools.interfaces.ts";
 import { approvalBlock, requiredParts } from "../lib/approval-block.ts";
 import { compareVersions } from "../lib/definition-changes.ts";
-import { definitionParts } from "../lib/definition-parts.ts";
+import { definitionParts, isSameDefinition } from "../lib/definition-parts.ts";
 import { comparedVersion, reviewState } from "../lib/review-state.ts";
 import { useOpenParts } from "./use-open-parts.ts";
 
@@ -24,6 +24,10 @@ export function useToolDecision(
         : compareVersions(approved, { ...current, definition: currentDefinition }),
     [approved, current, currentDefinition],
   );
+  const isVersionShown = useMemo(
+    () => current !== null && isSameDefinition(current.definition, currentDefinition),
+    [current, currentDefinition],
+  );
   const openParts = useOpenParts(`${approved?.id ?? "full"}|${tool.currentFingerprintId}`);
   const approveBlock =
     current === null
@@ -31,6 +35,7 @@ export function useToolDecision(
       : approvalBlock({
           current,
           isReplaced,
+          isVersionShown,
           changes,
           required: requiredParts(parts, changes),
           isOpen: openParts.isOpen,

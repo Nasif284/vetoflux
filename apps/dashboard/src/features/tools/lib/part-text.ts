@@ -1,4 +1,5 @@
 import type { DefinitionPart } from "./definition-parts.ts";
+import { findLookAlikes } from "./look-alikes.ts";
 import { FOLDED_HEAD_LINES, markEmptyRuns, toLines } from "./text-lines.ts";
 import { countHiddenCharacters, type TextSegment, toVisibleLine } from "./visible-text.ts";
 
@@ -34,10 +35,14 @@ export function partSegments(text: string, part: DefinitionPart, isFolded: boole
   return joined;
 }
 
+function countIn(parts: readonly DefinitionPart[], count: (text: string) => number): number {
+  return parts.reduce((total, { field, text }) => total + count(field) + count(text ?? ""), 0);
+}
+
 export function countHiddenIn(parts: readonly DefinitionPart[]): number {
-  return parts.reduce(
-    (total, { field, text }) =>
-      total + countHiddenCharacters(field) + countHiddenCharacters(text ?? ""),
-    0,
-  );
+  return countIn(parts, countHiddenCharacters);
+}
+
+export function countLookAlikesIn(parts: readonly DefinitionPart[]): number {
+  return countIn(parts, (text) => findLookAlikes(text).length);
 }

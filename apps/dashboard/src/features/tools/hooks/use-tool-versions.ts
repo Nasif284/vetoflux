@@ -10,5 +10,7 @@ export function useToolVersions(workspaceId: string, toolId: string, page: numbe
     queryKey: toolsQueryKeys.versions(workspaceId, toolId, page),
     queryFn: ({ signal }) => toolsService.listVersions(workspaceId, toolId, page, signal),
     retry: retryUnlessClientError,
+    // Security: sharing would copy the answer key by key and lose a field named `__proto__`.
+    structuralSharing: false,
   });
 }

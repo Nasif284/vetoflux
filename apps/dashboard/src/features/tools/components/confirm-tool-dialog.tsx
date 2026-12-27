@@ -28,6 +28,7 @@ export function ConfirmToolDialog({
     <Dialog
       open
       onClose={onCancel}
+      isBusy={isPending}
       title={title}
       description={description}
       showCloseButton
@@ -45,7 +46,7 @@ export function ConfirmToolDialog({
       }
     >
       <ErrorBanner error={error} />
-      <p className="text-body text-text-secondary">{message}</p>
+      <p className="text-body wrap-anywhere text-text-secondary">{message}</p>
     </Dialog>
   );
 }

@@ -75,6 +75,8 @@ export interface ToolReview {
   /** Null when it is not among the newest 200 versions. */
   readonly current: ToolVersion | null;
   readonly approved: ToolVersion | null;
+  /** The newest rejected version before the current one, among the versions that were read. */
+  readonly lastRejected: ToolVersion | null;
 }
 
 /** Only the fields to change; `version` is the tool's version as last read. */

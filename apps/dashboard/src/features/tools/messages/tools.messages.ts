@@ -1,5 +1,6 @@
 import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
+import { lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 
 const ROLE_REFUSED_COPY: DisplayError = {
   tone: "blocked",
@@ -33,6 +34,17 @@ export function isNotFound(error: unknown): boolean {
   return classified.kind === "api" && classified.error.status === 404;
 }
 
+export function isVersionConflict(error: unknown): boolean {
+  const classified = classifyError(error);
+  return classified.kind === "api" && classified.error.code === "VF_VERSION_CONFLICT";
+}
+
+export const NOT_SERVED_COPY: DisplayError = {
+  tone: "held",
+  title: "The server no longer serves this version",
+  message: "Review the current one.",
+};
+
 /** The server no longer serves the version that was sent for approval. */
 export function isNotServedAnymore(error: unknown): boolean {
   const classified = classifyError(error);
@@ -51,16 +63,17 @@ export function isReviewOutdated(error: unknown): boolean {
 /** For approve, reject, labels, and turning a tool off or on. */
 export function mapToolWriteError(error: unknown): DisplayError {
   const classified = classifyError(error);
+  if (classified.kind === "network") {
+    return lostAnswerCopy(
+      "The change may be saved. Check what this page shows before you try again.",
+    );
+  }
   if (classified.kind !== "api") {
     return defaultErrorCopy(error);
   }
   switch (classified.error.code) {
     case "VF_CONFLICT":
-      return {
-        tone: "held",
-        title: "The server no longer serves this version",
-        message: "Review the current one.",
-      };
+      return NOT_SERVED_COPY;
     case "VF_ALREADY_REVIEWED":
       return {
         tone: "info",

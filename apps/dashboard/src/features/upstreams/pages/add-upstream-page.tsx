@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { isLostAnswer } from "../../../shared/errors/lost-answer.ts";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { canManageUpstreams, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
 import { AddUpstreamForm } from "../components/add-upstream-form.tsx";
@@ -17,7 +18,10 @@ export interface AddUpstreamPageProps {
   readonly buildUpstreamPath: (slug: string, upstreamId: string) => string;
 }
 
-function subtitle(kind: UpstreamKind, syncError: DisplayError | null): string {
+function subtitle(kind: UpstreamKind, syncError: DisplayError | null, maySync: boolean): string {
+  if (maySync) {
+    return "The upstream is saved. Open its page to see its tools.";
+  }
   if (syncError !== null) {
     return "The upstream is saved. Fix the problem on its page, then sync again.";
   }
@@ -33,6 +37,7 @@ export function AddUpstreamPage({ buildUpstreamsPath, buildUpstreamPath }: AddUp
   // Once this is set the form is gone, so nobody can add the same upstream twice.
   const [added, setAdded] = useState<UpstreamSummary | null>(null);
   const [syncError, setSyncError] = useState<DisplayError | null>(null);
+  const [maySync, setMaySync] = useState(false);
   const syncTools = useSyncTools(workspace.workspaceId);
   const upstreamsPath = buildUpstreamsPath(workspace.slug);
 
@@ -53,6 +58,7 @@ export function AddUpstreamPage({ buildUpstreamsPath, buildUpstreamPath }: AddUp
       },
       onError: (error) => {
         setSyncError(mapSyncError(error));
+        setMaySync(isLostAnswer(error));
       },
     });
   }
@@ -90,6 +96,7 @@ export function AddUpstreamPage({ buildUpstreamsPath, buildUpstreamPath }: AddUp
       <UpstreamAddedPanel
         name={added.name}
         syncError={syncError}
+        maySync={maySync}
         onOpen={() => {
           openUpstream(added);
         }}
@@ -102,7 +109,7 @@ export function AddUpstreamPage({ buildUpstreamsPath, buildUpstreamPath }: AddUp
       <BackLink to={upstreamsPath} label="Upstreams" />
       <div className="flex w-full flex-col gap-4">
         <h1 className="text-heading-1 text-text-primary">Add upstream</h1>
-        <p className="text-body text-text-secondary">{subtitle(kind, syncError)}</p>
+        <p className="text-body text-text-secondary">{subtitle(kind, syncError, maySync)}</p>
       </div>
       {renderContent()}
     </WorkspacePage>

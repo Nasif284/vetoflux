@@ -15,7 +15,9 @@ export function CodeBlock({ title, code, copyLabel, children }: CodeBlockProps) 
   return (
     <div className="w-full overflow-hidden rounded-lg bg-bg-inverse">
       <div className="flex items-center gap-16 border-b border-text-secondary px-16 py-8">
-        <span className="min-w-0 flex-1 font-mono text-mono-small text-text-tertiary">{title}</span>
+        <span className="min-w-0 flex-1 font-mono text-mono-small wrap-anywhere text-text-tertiary">
+          {title}
+        </span>
         <CopyButton value={code} label={copyLabel} className="-my-6 -mr-6 text-text-tertiary" />
       </div>
       <pre

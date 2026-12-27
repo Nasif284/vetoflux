@@ -4,6 +4,8 @@ import type { DefinitionPart } from "./definition-parts.ts";
 export const FOLD_ABOVE_LINES = 200;
 export const FOLDED_HEAD_LINES = 12;
 const MAX_EMPTY_LINES = 5;
+// Security: not `trim()`, which also takes away odd spaces that must show as codes.
+const EMPTY_LINE = /^[ \t]*$/;
 
 export function toLines(text: string): string[] {
   return text.split("\n");
@@ -40,7 +42,7 @@ export function markEmptyRuns<TRow extends TextRow>(rows: readonly TRow[]): Mark
   }
 
   for (const row of rows) {
-    const isEmpty = row.text.trim() === "";
+    const isEmpty = EMPTY_LINE.test(row.text);
     if (!isEmpty || run[0]?.kind !== row.kind) {
       endRun();
     }

@@ -2,6 +2,7 @@ import { formatDate, formatTime, isToday } from "../../../shared/lib/format-date
 import { MAX_REVIEW_VERSIONS } from "../constants/review-limits.ts";
 import { ToolStatuses } from "../constants/tool-statuses.ts";
 import type { ToolSummary, ToolVersion } from "../interfaces/tools.interfaces.ts";
+import { toVisibleString } from "../lib/visible-text.ts";
 import { comparedVersion, type ReviewState, versionLabel } from "../lib/review-state.ts";
 
 export interface ReasonCopy {
@@ -18,7 +19,7 @@ export function reviewerName(
   // Security: an id is never shown, so a missing name becomes a neutral word.
   return memberNames === undefined
     ? "a workspace member"
-    : (memberNames.get(userId) ?? "a former member");
+    : toVisibleString(memberNames.get(userId) ?? "a former member");
 }
 
 function reviewTime(iso: string | null): string {
@@ -59,23 +60,38 @@ function disabledCopy(state: ReviewState): ReasonCopy | null {
         title,
         message: "Nobody has reviewed its definition yet. Approving keeps it turned off.",
       };
+    case "rejected":
+      return {
+        title,
+        message: `${versionLabel(state.current)} was rejected. A review is final, so this version can’t be approved.`,
+      };
     case "went-back":
     case "approvals-cleared":
+    case "approved-not-shown":
       return {
         title,
         message: "Its definition also needs a new approval. Approving keeps it turned off.",
       };
     case "approved":
       return { title, message: "No agent can call it until someone turns it on again." };
-    default:
+    case "unknown":
       return null;
   }
+}
+
+/** Names a version that was refused after the approved one; empty when there is none. */
+function earlierRejection(state: ReviewState, lastRejected: ToolVersion | null): string {
+  const approvedNumber = comparedVersion(state)?.number ?? 0;
+  return lastRejected !== null && lastRejected.number > approvedNumber
+    ? ` ${versionLabel(lastRejected)} was rejected.`
+    : "";
 }
 
 /** The box under the title: why no agent can call the tool. Null when there is nothing to say. */
 export function reasonCopy(
   tool: ToolSummary,
   state: ReviewState,
+  lastRejected: ToolVersion | null,
   memberNames: ReadonlyMap<string, string> | undefined,
 ): ReasonCopy | null {
   if (tool.status === ToolStatuses.DISABLED) {
@@ -89,12 +105,14 @@ export function reasonCopy(
       return {
         title: WHY_HELD,
         message:
-          "This tool is new, so nobody has reviewed it yet. No agent can call it until someone approves it.",
+          state.current.number === 1
+            ? "This tool is new, so nobody has reviewed it yet. No agent can call it until someone approves it."
+            : `No definition of this tool is approved now.${earlierRejection(state, lastRejected)} No agent can call it until someone approves ${versionLabel(state.current)}.`,
       };
     case "changed":
       return {
         title: WHY_HELD,
-        message: `Its definition changed since it was approved. No agent can call it until someone approves ${versionLabel(state.current)}.`,
+        message: `Its definition changed since it was approved.${earlierRejection(state, lastRejected)} No agent can call it until someone approves ${versionLabel(state.current)}.`,
       };
     case "went-back": {
       const version = versionLabel(state.current);

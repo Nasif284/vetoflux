@@ -55,6 +55,15 @@ export function definitionParts(definition: ToolDefinition): DefinitionPart[] {
     .filter((part) => part !== null);
 }
 
+/** True when both hold the same text in every part that an approval covers. */
+export function isSameDefinition(left: ToolDefinition, right: ToolDefinition): boolean {
+  const toText = (definition: ToolDefinition) =>
+    JSON.stringify(
+      definitionParts(definition).map(({ field, format, text }) => [field, format, text]),
+    );
+  return toText(left) === toText(right);
+}
+
 export function metaPart(definition: ToolDefinition): DefinitionPart | null {
   return toPart(definition, "_meta");
 }

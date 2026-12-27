@@ -16,6 +16,7 @@ import { footerNote, reasonCopy } from "../messages/review.messages.ts";
 import {
   isNotServedAnymore,
   mapToolWriteError,
+  NOT_SERVED_COPY,
   STILL_HELD_COPY,
 } from "../messages/tools.messages.ts";
 import { DefinitionHistoryCard } from "./definition-history-card.tsx";
@@ -45,7 +46,7 @@ export function ToolDetailView({
   upstreamName,
   canManage,
 }: ToolDetailViewProps) {
-  const { shown, isReplaced, showLatest } = usePinnedTool(tool);
+  const { shown, isReplaced, showLatest, readLatestId } = usePinnedTool(workspaceId, tool);
   const reviewQuery = useToolReview(workspaceId, shown);
   // Security: after a failed reload the old status is not trusted, so nothing can be decided.
   const review = reviewQuery.isError ? undefined : reviewQuery.data;
@@ -62,16 +63,21 @@ export function ToolDetailView({
   // An id and not a flag: a dialog never stays open for a definition that came later.
   const [rejectingId, setRejectingId] = useState<string | null>(null);
 
-  const reason = reasonCopy(tool, state, membersQuery.data);
+  const reason = reasonCopy(tool, state, review?.lastRejected ?? null, membersQuery.data);
   const note = canManage ? footerNote(tool, state) : VIEWER_NOTE;
+  const awaitsNewReview =
+    state.kind !== "unknown" && state.kind !== "approved" && state.current.number > 1;
   const isUnknown = !reviewQuery.isPending && state.kind === "unknown";
 
   function showOutdated(error: unknown): void {
     setRejectingId(null);
-    setNotice(mapToolWriteError(error));
-    if (isNotServedAnymore(error)) {
+    // An old version approved before is "already reviewed", also when the server moved on.
+    if (isNotServedAnymore(error) || readLatestId() !== shown.currentFingerprintId) {
+      setNotice(NOT_SERVED_COPY);
       showLatest();
+      return;
     }
+    setNotice(mapToolWriteError(error));
   }
 
   function approve(): void {
@@ -164,6 +170,7 @@ export function ToolDetailView({
             workspaceId={workspaceId}
             tool={tool}
             canManage={canManage}
+            awaitsNewReview={awaitsNewReview}
             onNotice={setNotice}
           />
           {isUnknown ? null : (

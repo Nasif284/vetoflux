@@ -79,7 +79,7 @@ export function UpstreamDetailView({
         if (activeTab !== UpstreamTabs.TOOLS) {
           selectTab(UpstreamTabs.TOOLS);
         }
-        setSyncError(mapSyncErrorAboveTools(error));
+        setSyncError(mapSyncErrorAboveTools(error, upstream.lastSyncedAt));
       },
     });
   }

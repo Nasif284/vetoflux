@@ -75,11 +75,11 @@ export function mapSyncError(error: unknown): DisplayError {
 }
 
 /** For the Tools tab, which still lists what the last good sync found. */
-export function mapSyncErrorAboveTools(error: unknown): DisplayError {
+export function mapSyncErrorAboveTools(error: unknown, lastSyncedAt: string | null): DisplayError {
   const copy = mapSyncError(error);
   const classified = classifyError(error);
   const isServerProblem = classified.kind === "api" && classified.error.status === 422;
-  return isServerProblem
+  return isServerProblem && lastSyncedAt !== null
     ? { ...copy, message: [copy.message, OLD_TOOLS_COPY].filter(Boolean).join(" ") }
     : copy;
 }

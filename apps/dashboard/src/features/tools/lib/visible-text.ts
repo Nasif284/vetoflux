@@ -1,3 +1,5 @@
+import { findLookAlikes } from "./look-alikes.ts";
+
 export type TextFormat = "text" | "json";
 
 export interface TextSegment {
@@ -12,9 +14,9 @@ export interface VisibleOptions {
   readonly showNonAscii?: boolean;
 }
 
-// Security: control, format, bidi and unassigned characters, odd spaces, and blank glyphs.
+// Security: control, format and unassigned characters, odd spaces, and marks that strike out text.
 const HIDDEN =
-  /(?![\n\t ])[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+  /(?![\n\t ])[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Z}\p{Me}\p{Default_Ignorable_Code_Point}\u2800\ufffc]|[\u0334-\u0338]|(?<=\p{M}\p{M})\p{M}/gu;
 const HIDDEN_OR_NON_ASCII = /(?![\n\t ])(?:\p{Cc}|\P{ASCII})/gu;
 const LONG_BLANK_RUN = /[ \t]{21,}/g;
 const NOT_PRINTABLE_ASCII = /[^\n\t\x20-\x7e]/g;
@@ -24,15 +26,22 @@ function characterCode(character: string): string {
   return `⟨U+${code.toString(16).toUpperCase().padStart(4, "0")}⟩`;
 }
 
-function splitBy(text: string, pattern: RegExp, toCode: (match: string) => string): TextSegment[] {
+interface CodedMatch {
+  readonly index: number;
+  readonly length: number;
+  readonly code: string;
+}
+
+/** `matches` in the order of the text; the text between them stays as it is. */
+function splitAt(text: string, matches: readonly CodedMatch[]): TextSegment[] {
   const segments: TextSegment[] = [];
   let end = 0;
-  for (const match of text.matchAll(pattern)) {
-    if (match.index > end) {
-      segments.push({ kind: "text", text: text.slice(end, match.index) });
+  for (const { index, length, code } of matches) {
+    if (index > end) {
+      segments.push({ kind: "text", text: text.slice(end, index) });
     }
-    segments.push({ kind: "code", text: toCode(match[0]) });
-    end = match.index + match[0].length;
+    segments.push({ kind: "code", text: code });
+    end = index + length;
   }
   if (end < text.length) {
     segments.push({ kind: "text", text: text.slice(end) });
@@ -40,15 +49,36 @@ function splitBy(text: string, pattern: RegExp, toCode: (match: string) => strin
   return segments;
 }
 
-/** One line, with everything a person would not see turned into a code. */
+function codedCharacters(text: string, hidden: RegExp): CodedMatch[] {
+  const found = new Map(findLookAlikes(text).map(({ index, character }) => [index, character]));
+  for (const { 0: character, index } of text.matchAll(hidden)) {
+    found.set(index, character);
+  }
+  return [...found]
+    .sort(([left], [right]) => left - right)
+    .map(([index, character]) => ({
+      index,
+      length: character.length,
+      code: characterCode(character),
+    }));
+}
+
+function longBlankRuns(text: string): CodedMatch[] {
+  return [...text.matchAll(LONG_BLANK_RUN)].map(({ 0: run, index }) => ({
+    index,
+    length: run.length,
+    code: `⟨${String(run.length)} spaces⟩`,
+  }));
+}
+
+/** One line, with everything a person would not see or would misread turned into a code. */
 export function toVisibleLine(line: string, options: VisibleOptions): TextSegment[] {
   // In printed JSON the spaces at the start of a line are our own indentation.
   const indent = options.format === "json" ? (/^ */.exec(line)?.[0] ?? "") : "";
   const hidden = options.showNonAscii === true ? HIDDEN_OR_NON_ASCII : HIDDEN;
-  const segments = splitBy(line.slice(indent.length), hidden, characterCode).flatMap((segment) =>
-    segment.kind === "code"
-      ? [segment]
-      : splitBy(segment.text, LONG_BLANK_RUN, (run) => `⟨${String(run.length)} spaces⟩`),
+  const text = line.slice(indent.length);
+  const segments = splitAt(text, codedCharacters(text, hidden)).flatMap((segment) =>
+    segment.kind === "code" ? [segment] : splitAt(segment.text, longBlankRuns(segment.text)),
   );
   return indent === "" ? segments : [{ kind: "text", text: indent }, ...segments];
 }

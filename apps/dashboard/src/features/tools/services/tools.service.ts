@@ -143,17 +143,20 @@ export function createToolsService(http: HttpClient) {
     ): Promise<ToolReview> {
       let current: ToolVersion | null = null;
       let approved: ToolVersion | null = null;
+      let lastRejected: ToolVersion | null = null;
       let totalPages = 1;
       for (let page = 1; page <= Math.min(totalPages, MAX_REVIEW_PAGES); page += 1) {
         const { items, meta } = await listVersions(workspaceId, toolId, page, signal);
         current ??= items.find(({ id }) => id === currentId) ?? null;
         approved ??= items.find(({ id }) => id === approvedId) ?? null;
+        lastRejected ??=
+          items.find(({ id, status }) => id !== currentId && status === "rejected") ?? null;
         if (current !== null && (approvedId === null || approved !== null)) {
           break;
         }
         totalPages = meta.totalPages;
       }
-      return { current, approved };
+      return { current, approved, lastRejected };
     },
     approve: (workspaceId: string, toolId: string, fingerprintId: string) =>
       review(workspaceId, toolId, fingerprintId, "approve"),

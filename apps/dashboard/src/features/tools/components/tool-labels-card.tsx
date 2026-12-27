@@ -6,12 +6,14 @@ import { Checkbox } from "../../../shared/ui/checkbox.tsx";
 import { TOOL_LABELS } from "../constants/tool-labels.ts";
 import { useUpdateTool } from "../hooks/use-update-tool.ts";
 import type { ToolLabels, ToolSummary } from "../interfaces/tools.interfaces.ts";
-import { mapToolWriteError } from "../messages/tools.messages.ts";
+import { isVersionConflict, mapToolWriteError } from "../messages/tools.messages.ts";
 
 export interface ToolLabelsCardProps {
   readonly workspaceId: string;
   readonly tool: ToolSummary;
   readonly canManage: boolean;
+  /** A later definition than the first one is not approved yet. */
+  readonly awaitsNewReview: boolean;
   readonly onNotice: (notice: DisplayError | null) => void;
 }
 
@@ -20,11 +22,18 @@ interface EditedLabels {
   readonly labels: ToolLabels;
 }
 
-export function ToolLabelsCard({ workspaceId, tool, canManage, onNotice }: ToolLabelsCardProps) {
+export function ToolLabelsCard({
+  workspaceId,
+  tool,
+  canManage,
+  awaitsNewReview,
+  onNotice,
+}: ToolLabelsCardProps) {
   const updateTool = useUpdateTool(workspaceId, tool.id);
   const savedKey = JSON.stringify([tool.labels, tool.labelSource]);
   // Edits count only on top of the values they were made on, so no newer ones are overwritten.
   const [edited, setEdited] = useState<EditedLabels | null>(null);
+  const [confirmedId, setConfirmedId] = useState<string | null>(null);
   const labels = edited?.savedKey === savedKey ? edited.labels : tool.labels;
 
   function save(): void {
@@ -32,14 +41,29 @@ export function ToolLabelsCard({ workspaceId, tool, canManage, onNotice }: ToolL
     updateTool.mutate(
       { version: tool.version, ...labels },
       {
+        onSuccess: ({ currentFingerprintId }) => {
+          setConfirmedId(currentFingerprintId);
+          setEdited(null);
+        },
         onError: (error) => {
           onNotice(mapToolWriteError(error));
-        },
-        onSettled: () => {
-          setEdited(null);
+          if (isVersionConflict(error)) {
+            setEdited(null);
+          }
         },
       },
     );
+  }
+
+  function sourceText(): string {
+    if (tool.labelSource === "confirmed") {
+      return awaitsNewReview && confirmedId !== tool.currentFingerprintId
+        ? "Confirmed by a person, maybe for an earlier definition."
+        : "Confirmed by a person.";
+    }
+    return canManage
+      ? "Set to the safe default. Saving confirms them."
+      : "Set to the safe default.";
   }
 
   return (
@@ -59,13 +83,7 @@ export function ToolLabelsCard({ workspaceId, tool, canManage, onNotice }: ToolL
           }}
         />
       ))}
-      <p className="text-small text-text-tertiary">
-        {tool.labelSource === "confirmed"
-          ? "Confirmed by a person."
-          : canManage
-            ? "Set to the safe default. Saving confirms them."
-            : "Set to the safe default."}
-      </p>
+      <p className="text-small text-text-tertiary">{sourceText()}</p>
       {canManage ? (
         <div className="flex w-full justify-end">
           <Button variant="secondary" size="sm" loading={updateTool.isPending} onClick={save}>

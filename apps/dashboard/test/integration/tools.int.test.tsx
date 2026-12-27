@@ -144,6 +144,45 @@ describe("tools: sync", () => {
     expect(requestsTo(server, "POST", "/sync-tools")).toBe(1);
   });
 
+  it("T2: a double click on Add upstream adds one upstream", async () => {
+    const { server } = setupTools();
+    const app = renderApp({ initialEntries: [`${UPSTREAMS_URL}/new`] });
+    await app.user.type(await screen.findByLabelText("Name"), "acme-helpdesk");
+    await app.user.type(screen.getByLabelText("Server URL"), "https://mcp.example.com/mcp");
+    await app.user.type(screen.getByLabelText("Bearer token"), "sk-test-token-1234567");
+
+    await app.user.dblClick(button(/^add upstream$/i));
+
+    await screen.findByRole("heading", { level: 1, name: "acme-helpdesk" });
+    expect(requestsTo(server, "POST", "/upstreams")).toBe(1);
+  });
+
+  it("T1: a failed first sync does not speak of tools from an earlier one", async () => {
+    const world = setupTools("owner", { lastSyncedAt: null });
+    world.server.failSync(world.upstream.id, { status: 422, code: "VF_CREDENTIAL_REJECTED" });
+    const app = await openUpstream(world);
+
+    await app.user.click(await screen.findByRole("button", { name: /^sync tools now$/i }));
+
+    await screen.findByText(/^the credential was refused$/i);
+    expect(document.body).not.toHaveTextContent(/last good sync/i);
+  });
+
+  it("T55: after a lost answer the page does not say that the tools did not sync", async () => {
+    const { server } = setupTools();
+    intercept(
+      server,
+      (method, url) => method === "POST" && url.pathname.endsWith("/sync-tools"),
+      () => Promise.reject(new TypeError("Failed to fetch")),
+    );
+    const app = renderApp({ initialEntries: [`${UPSTREAMS_URL}/new`] });
+
+    await addRemoteUpstream(app, "acme-helpdesk");
+
+    expect(await screen.findByText(/we lost the answer/i)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/did not sync/i);
+  });
+
   it("T3: add, then sync: the Tools tab opens with the tools and a toast with the counts", async () => {
     const { server } = setupTools();
     intercept(
