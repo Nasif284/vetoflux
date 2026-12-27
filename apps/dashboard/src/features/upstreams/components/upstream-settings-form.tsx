@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
@@ -65,6 +65,7 @@ export function UpstreamSettingsForm({ upstream, isSaving, onSave }: UpstreamSet
     handleSubmit,
     reset,
     setError,
+    setValue,
     formState: { errors },
   } = useForm<UpdateUpstreamFormValues, unknown, UpstreamChanges>({
     resolver,
@@ -72,6 +73,15 @@ export function UpstreamSettingsForm({ upstream, isSaving, onSave }: UpstreamSet
   });
   const urlChanged = isUrlChanged(upstream, useWatch({ control, name: "baseUrl" }));
   const isRemoteMcp = upstream.kind === UpstreamKinds.MCP_REMOTE;
+
+  useEffect(() => {
+    // Security: a credential typed for one address must not come back for the next one.
+    if (!urlChanged) {
+      setValue("secret", "");
+      setValue("username", "");
+      setValue("password", "");
+    }
+  }, [urlChanged, setValue]);
 
   function submit(changes: UpstreamChanges): void {
     onSave(changes, (fieldErrors) => {

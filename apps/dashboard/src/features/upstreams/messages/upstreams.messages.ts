@@ -7,8 +7,10 @@ import {
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { type FieldMapping, toFieldErrors } from "../../../shared/errors/field-errors.ts";
+import { lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 import { AuthTypes } from "../constants/auth-types.ts";
 import type { AuthType } from "../interfaces/upstreams.interfaces.ts";
+import { RotationTargetChangedError, RotationTargetUnknownError } from "../lib/rotation-target.ts";
 import type { AddUpstreamField } from "../validators/add-upstream.schema.ts";
 import type { RotateCredentialField } from "../validators/rotate-credential.schema.ts";
 import type { UpdateUpstreamField } from "../validators/update-upstream.schema.ts";
@@ -83,9 +85,28 @@ export function isStillGranted(error: unknown): boolean {
   return hasCode(error, "VF_IN_USE");
 }
 
+export const ROTATION_TARGET_CHANGED_COPY: DisplayError = {
+  tone: "held",
+  title: "This upstream changed",
+  message: "The latest address is shown. Check it before you enter the credential.",
+};
+
+const ROTATION_TARGET_UNKNOWN_COPY: DisplayError = {
+  tone: "blocked",
+  title: "Could not check the address",
+  message: "The credential was not sent. Try again.",
+};
+
+const UPSTREAM_LOST_ANSWER_COPY = lostAnswerCopy(
+  "The change may be saved. Check what this page shows before you try again.",
+);
+
 /** For any write to an existing upstream: settings, status, credential, archive. */
 export function mapUpstreamWriteError(error: unknown): DisplayError {
   const classified = classifyError(error);
+  if (classified.kind === "network") {
+    return UPSTREAM_LOST_ANSWER_COPY;
+  }
   if (classified.kind !== "api") {
     return defaultErrorCopy(error);
   }
@@ -158,6 +179,13 @@ export function mapAddUpstreamError(
   authType: AuthType,
 ): FormError<AddUpstreamField> {
   const classified = classifyError(error);
+  if (classified.kind === "network") {
+    return {
+      banner: lostAnswerCopy(
+        "The upstream may have been added. Check the list before you try again.",
+      ),
+    };
+  }
   if (classified.kind === "api") {
     switch (classified.error.code) {
       case "VF_CONFLICT":
@@ -199,6 +227,12 @@ export function mapRotateCredentialError(
   error: unknown,
   authType: AuthType,
 ): FormError<RotateCredentialField> {
+  if (error instanceof RotationTargetChangedError) {
+    return { banner: ROTATION_TARGET_CHANGED_COPY };
+  }
+  if (error instanceof RotationTargetUnknownError) {
+    return { banner: ROTATION_TARGET_UNKNOWN_COPY };
+  }
   return mapUpstreamFormError(error, { ...AUTH_MAPPINGS, ...credentialMappings(authType) });
 }
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { UpstreamStatuses } from "../constants/upstream-statuses.ts";
-import { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
+import type { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
 import type { UpstreamChanges, UpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
 import {
   isVersionConflict,
@@ -15,7 +15,9 @@ import { type SettingsFieldErrors, UpstreamSettingsForm } from "./upstream-setti
 import { UpstreamStatusCard } from "./upstream-status-card.tsx";
 
 export interface UpstreamSettingsTabProps {
-  readonly workspaceId: string;
+  /** From the page: a tab switch unmounts this tab, and a failed write must still be shown. */
+  readonly settingsUpdate: ReturnType<typeof useUpdateUpstream>;
+  readonly statusUpdate: ReturnType<typeof useUpdateUpstream>;
   readonly upstream: UpstreamDetail;
   readonly canManage: boolean;
   readonly buildAgentPath: (agentId: string) => string;
@@ -24,19 +26,14 @@ export interface UpstreamSettingsTabProps {
 }
 
 export function UpstreamSettingsTab({
-  workspaceId,
+  settingsUpdate,
+  statusUpdate,
   upstream,
   canManage,
   buildAgentPath,
   onDisable,
   onNotice,
 }: UpstreamSettingsTabProps) {
-  // Kept here and not in the form: a conflict remounts the form before the answer is handled.
-  const { run: saveSettings, isPending: isSaving } = useUpdateUpstream(workspaceId, upstream.id);
-  const { run: enableUpstream, isPending: isEnabling } = useUpdateUpstream(
-    workspaceId,
-    upstream.id,
-  );
   // A new form after every save and conflict, so no typed credential outlives its request.
   const [formNumber, setFormNumber] = useState(0);
 
@@ -52,7 +49,7 @@ export function UpstreamSettingsTab({
     if (Object.keys(changes).length === 0) {
       return;
     }
-    saveSettings(
+    settingsUpdate.run(
       { version: upstream.version, ...changes },
       {
         onDone: renewForm,
@@ -70,7 +67,7 @@ export function UpstreamSettingsTab({
 
   function enable(): void {
     onNotice(null);
-    enableUpstream(
+    statusUpdate.run(
       { version: upstream.version, status: UpstreamStatuses.ACTIVE },
       {
         onDone: () => undefined,
@@ -88,7 +85,7 @@ export function UpstreamSettingsTab({
           <UpstreamSettingsForm
             key={[formNumber, upstream.baseUrl, upstream.transport, upstream.authType].join("|")}
             upstream={upstream}
-            isSaving={isSaving}
+            isSaving={settingsUpdate.isPending}
             onSave={save}
           />
         ) : (
@@ -99,7 +96,7 @@ export function UpstreamSettingsTab({
         <UpstreamStatusCard
           upstream={upstream}
           canManage={canManage}
-          isEnabling={isEnabling}
+          isEnabling={statusUpdate.isPending}
           onDisable={onDisable}
           onEnable={enable}
         />

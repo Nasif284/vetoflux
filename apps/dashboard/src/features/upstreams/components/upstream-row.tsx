@@ -6,6 +6,7 @@ import { PROVIDER_LABELS } from "../constants/providers.ts";
 import { TRANSPORT_LABELS } from "../constants/transports.ts";
 import { KIND_LABELS } from "../constants/upstream-kinds.ts";
 import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import { visibleAddress } from "../lib/visible-address.ts";
 import { authLabel } from "../messages/credential-label.messages.ts";
 import { UpstreamStatusBadge } from "./upstream-status-badge.tsx";
 
@@ -44,7 +45,7 @@ export function UpstreamRow({ upstream, path }: UpstreamRowProps) {
       <TableCell type="custom" className="py-12">
         <div className="flex w-full max-w-[376px] flex-col gap-4">
           <span className="truncate font-mono text-mono-small text-text-primary">
-            {upstream.baseUrl ?? NONE}
+            {upstream.baseUrl !== null ? visibleAddress(upstream.baseUrl) : NONE}
           </span>
           <span className="text-small text-text-tertiary">
             {authLabel(upstream.kind, upstream.authType)}

@@ -2,6 +2,7 @@ import { Badge } from "../../../shared/ui/badge.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { KIND_LABELS } from "../constants/upstream-kinds.ts";
 import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import { visibleAddress } from "../lib/visible-address.ts";
 import { UpstreamStatusBadge } from "./upstream-status-badge.tsx";
 
 export interface UpstreamHeaderProps {
@@ -20,7 +21,9 @@ export function UpstreamHeader({ upstream, canManage, onArchive }: UpstreamHeade
           <UpstreamStatusBadge status={upstream.status} />
         </div>
         <p className="text-body wrap-anywhere text-text-secondary">
-          {upstream.baseUrl ?? "stdio · runs next to your agent through the wrapper"}
+          {upstream.baseUrl !== null
+            ? visibleAddress(upstream.baseUrl)
+            : "stdio · runs next to your agent through the wrapper"}
         </p>
       </div>
       {canManage ? (

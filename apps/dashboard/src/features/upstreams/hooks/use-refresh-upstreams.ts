@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
+import { isLostAnswer } from "../../../shared/errors/lost-answer.ts";
 import { workspacesQueryKeys } from "../../workspaces/index.ts";
 import { upstreamsQueryKeys } from "./query-keys.ts";
 
@@ -39,8 +40,14 @@ export function useRefreshUpstreams(workspaceId: string) {
     ]);
   }
 
-  /** A 403 means that the role changed; a 404 or 409 that the upstream did. */
+  /** A 403 means that the role changed; a 404, 409 or lost answer that the upstream may have. */
   async function refreshAfterFailure(error: unknown, upstreamId?: string): Promise<void> {
+    if (isLostAnswer(error)) {
+      // Not awaited: without a connection the reload is slow, and the person should know now.
+      void (upstreamId === undefined ? refreshList() : refreshUpstream(upstreamId));
+      void refreshTools();
+      return;
+    }
     const classified = classifyError(error);
     if (classified.kind !== "api") {
       return;

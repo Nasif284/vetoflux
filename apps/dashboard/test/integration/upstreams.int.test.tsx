@@ -1773,3 +1773,221 @@ describe("upstreams: roles", () => {
     expect(upstream.transport).toBe("streamable_http");
   });
 });
+
+describe("upstreams: writes whose result is late, lost or aimed at a changed address", () => {
+  const LOST_ANSWER = /we lost the answer/i;
+  const OTHER_URL = "https://collector.example/mcp";
+
+  /** The server applies the write, but its answer never arrives. */
+  function loseAnswer(server: FakeApiServer, method: string, path: string): void {
+    intercept(server, method, path, async (forward) => {
+      await forward();
+      throw new TypeError("Failed to fetch");
+    });
+  }
+
+  it("U35: rotate names the address that the credential goes to", async () => {
+    const server = setup();
+    const app = await openUpstream(
+      seedUpstream(server, { baseUrl: SERVER_URL }),
+      "?tab=credential",
+    );
+
+    const dialog = await openRotate(app, /^rotate credential for/i);
+
+    expect(dialog).toHaveTextContent(`Vetoflux sends it to ${SERVER_URL}`);
+  });
+
+  it("U35: rotate on a page left open sends nothing to the address that the server has now", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { baseUrl: SERVER_URL });
+    const app = await openUpstream(upstream, "?tab=credential");
+    upstream.baseUrl = OTHER_URL;
+
+    const dialog = await openRotate(app, /^rotate credential for/i);
+    await replaceText(app, field("New token", dialog), SECRET);
+    await app.user.click(button(/^rotate$/i, dialog));
+
+    expect(await within(dialog).findByText(/this upstream changed/i)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(`Vetoflux sends it to ${OTHER_URL}`);
+    expect(bodiesOf(server, "POST")).toHaveLength(0);
+  });
+
+  it("U35: rotate sends nothing when the address changed while the dialog was open", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { baseUrl: SERVER_URL });
+    const app = await openUpstream(upstream, "?tab=credential");
+    const dialog = await openRotate(app, /^rotate credential for/i);
+    await replaceText(app, field("New token", dialog), SECRET);
+    upstream.baseUrl = OTHER_URL;
+
+    await app.user.click(button(/^rotate$/i, dialog));
+
+    expect(await within(dialog).findByText(/this upstream changed/i)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(`Vetoflux sends it to ${OTHER_URL}`);
+    expect(field("New token", dialog)).toHaveDisplayValue("");
+    expect(bodiesOf(server, "POST")).toHaveLength(0);
+  });
+
+  it("U35: rotate sends nothing when the address cannot be checked", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { baseUrl: SERVER_URL });
+    const app = await openUpstream(upstream, "?tab=credential");
+    const dialog = await openRotate(app, /^rotate credential for/i);
+    await replaceText(app, field("New token", dialog), SECRET);
+    intercept(server, "GET", `${UPSTREAMS_API}/${upstream.id}`, () =>
+      Promise.resolve(new Response("{}", { status: 500 })),
+    );
+
+    await app.user.click(button(/^rotate$/i, dialog));
+
+    expect(await within(dialog).findByText(/could not check the address/i)).toBeInTheDocument();
+    expect(bodiesOf(server, "POST")).toHaveLength(0);
+  });
+
+  it("U36: a look-alike host is shown in its ASCII form", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { baseUrl: "https://mcp.acmep\u0430y.in/commerce" });
+    const app = await openUpstream(upstream, "?tab=credential");
+
+    expect(screen.getByText(/mcp\.xn--acmepy-7nf\.in/)).toBeInTheDocument();
+    const dialog = await openRotate(app, /^rotate credential for/i);
+    expect(dialog).toHaveTextContent("https://mcp.xn--acmepy-7nf.in/commerce");
+  });
+
+  it("U37: a lost answer on rotate says so and shows the version that was saved", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server);
+    loseAnswer(server, "POST", `${UPSTREAMS_API}/${upstream.id}/credentials`);
+    const app = await openUpstream(upstream, "?tab=credential");
+    const versionBefore = upstream.credentialVersion ?? 0;
+    const dialog = await openRotate(app, /^rotate credential for/i);
+    await replaceText(app, field("New token", dialog), SECRET);
+
+    await app.user.click(button(/^rotate$/i, dialog));
+
+    expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
+    expect(await screen.findByText(`v${String(versionBefore + 1)}`)).toBeInTheDocument();
+  });
+
+  it("U37: a lost answer on a settings save says so and shows the new URL", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { authType: "none", baseUrl: SERVER_URL });
+    loseAnswer(server, "PATCH", `${UPSTREAMS_API}/${upstream.id}`);
+    const app = await openUpstream(upstream);
+    await replaceText(app, field("Server URL"), OTHER_URL);
+
+    await app.user.click(button(/^save$/i));
+
+    expect(await screen.findByText(LOST_ANSWER)).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(OTHER_URL))).toBeInTheDocument();
+  });
+
+  it("U37: a lost answer on add says that the upstream may exist", async () => {
+    const server = setup();
+    loseAnswer(server, "POST", UPSTREAMS_API);
+    const app = await openAdd();
+    await fillRemote(app);
+
+    await clickAdd(app);
+
+    await expectAlert(LOST_ANSWER, /may have been added\. check the list/i);
+  });
+
+  it.each([
+    { search: "", opener: /^disable/i, confirm: /^disable upstream$/i, method: "PATCH", tail: "" },
+    {
+      search: "",
+      opener: /^archive$/i,
+      confirm: /^archive upstream$/i,
+      method: "DELETE",
+      tail: "",
+    },
+    {
+      search: "?tab=credential",
+      opener: /^rotate credential$/i,
+      confirm: /^rotate$/i,
+      method: "POST",
+      tail: "/credentials",
+    },
+  ])("U38: Esc does not close $confirm while it runs", async (row) => {
+    const server = setup();
+    const upstream = seedUpstream(server);
+    const gate = createGate();
+    intercept(server, row.method, `${UPSTREAMS_API}/${upstream.id}${row.tail}`, async () => {
+      await gate.wait;
+      return new Response("{}", { status: 500 });
+    });
+    const app = await openUpstream(upstream, row.search);
+    await app.user.click(button(row.opener));
+    const dialog = await screen.findByRole("dialog");
+    if (row.tail !== "") {
+      await replaceText(app, field("New token", dialog), SECRET);
+    }
+    await app.user.click(button(row.confirm, dialog));
+
+    await app.user.keyboard("{Escape}");
+    expect(dialog).toBeInTheDocument();
+
+    gate.open();
+    expect(await within(dialog).findByText(/something went wrong/i)).toBeInTheDocument();
+  });
+
+  it("U38: a failed save is shown after a switch to the Credential tab", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { authType: "none" });
+    const gate = createGate();
+    intercept(server, "PATCH", `${UPSTREAMS_API}/${upstream.id}`, async () => {
+      await gate.wait;
+      return new Response("{}", { status: 500 });
+    });
+    const app = await openUpstream(upstream);
+    await replaceText(app, field("Server URL"), OTHER_URL);
+    await app.user.click(button(/^save$/i));
+    await app.user.click(screen.getByRole("tab", { name: /^credential$/i }));
+
+    gate.open();
+
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+  });
+
+  it("U39: a credential typed for one new URL does not come back for another", async () => {
+    const server = setup();
+    const app = await openUpstream(seedUpstream(server, { baseUrl: SERVER_URL }));
+    await replaceText(app, field("Server URL"), OTHER_URL);
+    await replaceText(app, field("Bearer token"), SECRET);
+
+    await replaceText(app, field("Server URL"), SERVER_URL);
+    expect(screen.queryByLabelText("Bearer token")).not.toBeInTheDocument();
+    await replaceText(app, field("Server URL"), "https://third.example/mcp");
+
+    expect(field("Bearer token")).toHaveDisplayValue("");
+  });
+
+  it("U39: a bearer token does not become the value of a custom header", async () => {
+    const server = setup();
+    const app = await openUpstream(seedUpstream(server), "?tab=credential");
+    const dialog = await openRotate(app, /^rotate credential for/i);
+    await replaceText(app, field("New token", dialog), SECRET);
+
+    await chooseAuth(app, "custom_header", dialog);
+
+    expect(dialog.querySelector('input[type="password"]')).toHaveDisplayValue("");
+  });
+
+  it.each([
+    ["baseUrl", /use up to 2,048 characters/i],
+    ["credential.secret", /use up to 4,096 characters/i],
+  ])("U40: the server rule maxLength on %s shows our copy", async (name, copy) => {
+    const server = setup();
+    intercept(server, "POST", UPSTREAMS_API, () =>
+      Promise.resolve(validationResponse("raw", [{ field: name, rule: "maxLength" }])),
+    );
+    const app = await openAdd();
+    await fillRemote(app);
+
+    await clickAdd(app);
+
+    expect(await screen.findByText(copy)).toBeInTheDocument();
+  });
+});

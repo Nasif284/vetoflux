@@ -28,6 +28,7 @@ export function ConfirmUpstreamDialog({
     <Dialog
       open
       onClose={onCancel}
+      isBusy={isPending}
       title={title}
       description={description}
       showCloseButton

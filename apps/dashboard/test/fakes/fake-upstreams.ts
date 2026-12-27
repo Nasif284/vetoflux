@@ -44,7 +44,7 @@ function isOneOf<TValue extends string>(
 
 function baseUrlRule(raw: string): string | null {
   if (raw.length > 2048) {
-    return "length";
+    return "maxLength";
   }
   if (!URL.canParse(raw)) {
     return "format";
@@ -73,7 +73,10 @@ function valueRule(raw: unknown): string | null {
   if (typeof raw !== "string") {
     return "required";
   }
-  if (raw.length < 1 || raw.length > 4096) {
+  if (raw.length > 4096) {
+    return "maxLength";
+  }
+  if (raw.length < 1) {
     return "length";
   }
   if (!PRINTABLE_ASCII.test(raw)) {

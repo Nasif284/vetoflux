@@ -22,6 +22,7 @@ export function urlCopy(rule: string): string {
     case "private_address":
       return "Use a public address.";
     case "length":
+    case "maxLength":
       return "Use up to 2,048 characters.";
     default:
       return "Use a URL without credentials, query or fragment.";
@@ -41,6 +42,7 @@ export function credentialCopy(rule: string): string {
     case "not_allowed":
       return UPSTREAM_FIELD_COPY.credentialSpaces;
     case "length":
+    case "maxLength":
       return UPSTREAM_FIELD_COPY.credentialLength;
     default:
       return UPSTREAM_FIELD_COPY.credentialRequired;
@@ -52,6 +54,7 @@ export function usernameCopy(rule: string): string {
     case "not_allowed":
       return UPSTREAM_FIELD_COPY.usernameNotAllowed;
     case "length":
+    case "maxLength":
       return UPSTREAM_FIELD_COPY.usernameLength;
     default:
       return credentialCopy(rule);

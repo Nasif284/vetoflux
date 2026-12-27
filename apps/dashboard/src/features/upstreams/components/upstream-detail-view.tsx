@@ -10,6 +10,7 @@ import {
   type UpstreamTab,
   UpstreamTabs,
 } from "../constants/upstream-tabs.ts";
+import { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
 import type { UpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
 import { LAST_SYNC_FAILED_COPY } from "../messages/upstreams.messages.ts";
 import { parseUpstreamTab } from "../validators/upstream-tab.schema.ts";
@@ -41,6 +42,8 @@ export function UpstreamDetailView({
   const tabsId = useId();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const settingsUpdate = useUpdateUpstream(workspaceId, upstream.id);
+  const statusUpdate = useUpdateUpstream(workspaceId, upstream.id);
   const [openDialog, setOpenDialog] = useState<OpenDialog>("none");
   const [notice, setNotice] = useState<DisplayError | null>(null);
 
@@ -84,7 +87,8 @@ export function UpstreamDetailView({
       <TabPanel idPrefix={tabsId} activeId={activeTab}>
         {activeTab === UpstreamTabs.SETTINGS ? (
           <UpstreamSettingsTab
-            workspaceId={workspaceId}
+            settingsUpdate={settingsUpdate}
+            statusUpdate={statusUpdate}
             upstream={upstream}
             canManage={canManage}
             buildAgentPath={buildAgentPath}

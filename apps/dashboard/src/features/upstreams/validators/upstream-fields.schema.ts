@@ -5,7 +5,7 @@ import { UPSTREAM_FIELD_COPY, urlCopy } from "../messages/upstream-field.message
 
 const HEADER_NAME_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/;
 
-/** What the credential inputs hold; the hidden ones stay empty. */
+/** What the credential inputs hold; the forms empty them when they hide them. */
 export const credentialFieldsSchema = z.object({
   secret: z.string(),
   username: z.string(),

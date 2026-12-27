@@ -26,6 +26,12 @@ export function UpstreamCredentialCard({ idPrefix, kind, form }: UpstreamCredent
   const isProvider = kind === UpstreamKinds.LLM_PROVIDER;
   const authType = isProvider ? AuthTypes.BEARER : chosenAuthType;
 
+  function clearCredential(): void {
+    form.setValue("secret", "");
+    form.setValue("username", "");
+    form.setValue("password", "");
+  }
+
   const credentialFields = (
     <CredentialFields
       idPrefix={idPrefix}
@@ -62,7 +68,7 @@ export function UpstreamCredentialCard({ idPrefix, kind, form }: UpstreamCredent
     >
       <div className="flex w-full items-start gap-16">
         <Select
-          {...selectProps(register("authType"))}
+          {...selectProps(register("authType", { onChange: clearCredential }))}
           id={`${idPrefix}-auth-type`}
           label="Authentication"
           options={AUTH_TYPE_OPTIONS}
