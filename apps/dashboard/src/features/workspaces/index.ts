@@ -1,6 +1,7 @@
 export {
   canManageAgents,
   canManageMembers,
+  canManageUpstreams,
   canRemove,
   rolesICanAssign,
 } from "./constants/role-permissions.ts";

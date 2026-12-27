@@ -18,6 +18,7 @@ export interface WorkspaceLayoutProps {
   readonly buildMembersPath: (slug: string) => string;
   readonly buildNewWorkspacePath: (slug?: string) => string;
   readonly buildAgentsPath: (slug: string) => string;
+  readonly buildUpstreamsPath: (slug: string) => string;
 }
 
 function isInside(pathname: string, sectionPath: string): boolean {
@@ -29,6 +30,7 @@ export function WorkspaceLayout({
   buildMembersPath,
   buildNewWorkspacePath,
   buildAgentsPath,
+  buildUpstreamsPath,
 }: WorkspaceLayoutProps) {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -162,11 +164,12 @@ export function WorkspaceLayout({
   }
 
   const workspace = resolution.workspace;
-  const activeItem: WorkspaceNavItem | null = isInside(pathname, buildAgentsPath(workspace.slug))
-    ? "agents"
-    : isInside(pathname, buildMembersPath(workspace.slug))
-      ? "settings"
-      : null;
+  const sections: readonly { readonly item: WorkspaceNavItem; readonly path: string }[] = [
+    { item: "agents", path: buildAgentsPath(workspace.slug) },
+    { item: "upstreams", path: buildUpstreamsPath(workspace.slug) },
+    { item: "settings", path: buildMembersPath(workspace.slug) },
+  ];
+  const activeItem = sections.find(({ path }) => isInside(pathname, path))?.item ?? null;
 
   return (
     <CurrentWorkspaceContext.Provider value={workspace}>
@@ -186,6 +189,9 @@ export function WorkspaceLayout({
         }}
         onNavigateAgents={() => {
           void navigate(buildAgentsPath(workspace.slug));
+        }}
+        onNavigateUpstreams={() => {
+          void navigate(buildUpstreamsPath(workspace.slug));
         }}
       >
         <Outlet />

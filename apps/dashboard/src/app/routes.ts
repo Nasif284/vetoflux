@@ -13,6 +13,9 @@ export const ROUTES = {
   workspaceMembers: "/w/:slug/settings/members",
   agents: "/w/:slug/agents",
   agent: "/w/:slug/agents/:agentId",
+  upstreams: "/w/:slug/upstreams",
+  addUpstream: "/w/:slug/upstreams/new",
+  upstream: "/w/:slug/upstreams/:upstreamId",
   acceptInvite: "/invite",
 } as const;
 
@@ -41,4 +44,16 @@ export function agentsPath(slug: string): string {
 
 export function agentPath(slug: string, agentId: string): string {
   return `/w/${slug}/agents/${agentId}`;
+}
+
+export function upstreamsPath(slug: string): string {
+  return `/w/${slug}/upstreams`;
+}
+
+export function addUpstreamPath(slug: string): string {
+  return `/w/${slug}/upstreams/new`;
+}
+
+export function upstreamPath(slug: string, upstreamId: string): string {
+  return `/w/${slug}/upstreams/${upstreamId}`;
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AppSidebar, SidebarItem, SidebarSection } from "../../../shared/ui/app-sidebar.tsx";
 import { IconAgents } from "../../../shared/ui/icons/agents.tsx";
 import { IconSettings } from "../../../shared/ui/icons/settings.tsx";
+import { IconUpstreams } from "../../../shared/ui/icons/upstreams.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
 import type {
   CurrentWorkspace,
@@ -11,7 +12,7 @@ import type {
 import { AccountMenu } from "./account-menu.tsx";
 import { WorkspaceSwitcherMenu } from "./workspace-switcher-menu.tsx";
 
-export type WorkspaceNavItem = "agents" | "settings";
+export type WorkspaceNavItem = "agents" | "upstreams" | "settings";
 
 export interface WorkspaceShellProps {
   readonly workspace: CurrentWorkspace | null;
@@ -23,6 +24,7 @@ export interface WorkspaceShellProps {
   readonly onNavigateMembers: () => void;
   /** Left out when no workspace is open: then there are no agents to go to. */
   readonly onNavigateAgents?: () => void;
+  readonly onNavigateUpstreams?: () => void;
   readonly children: ReactNode;
 }
 
@@ -35,6 +37,7 @@ export function WorkspaceShell({
   onCreateWorkspace,
   onNavigateMembers,
   onNavigateAgents,
+  onNavigateUpstreams,
   children,
 }: WorkspaceShellProps) {
   const displayWorkspaceName = workspace?.name ?? workspaces[0]?.name ?? "Select workspace";
@@ -69,6 +72,12 @@ export function WorkspaceShell({
               icon={<IconAgents size={16} />}
               active={activeItem === "agents"}
               onClick={onNavigateAgents}
+            />
+            <SidebarItem
+              label="Upstreams"
+              icon={<IconUpstreams size={16} />}
+              active={activeItem === "upstreams"}
+              onClick={onNavigateUpstreams}
             />
           </>
         ) : null}
