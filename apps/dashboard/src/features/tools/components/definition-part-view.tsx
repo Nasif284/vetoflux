@@ -1,0 +1,51 @@
+import { CodeBlock } from "../../../shared/ui/code-block.tsx";
+import { isLong } from "../lib/approval-block.ts";
+import type { DefinitionPart } from "../lib/definition-parts.ts";
+import { partSegments } from "../lib/part-text.ts";
+import { lineCount } from "../lib/text-lines.ts";
+import { escapeForCopy, toVisibleString } from "../lib/visible-text.ts";
+import { PartHeading } from "./part-heading.tsx";
+import { ShowAllLines } from "./show-all-lines.tsx";
+import { UntrustedText } from "./untrusted-text.tsx";
+
+export interface DefinitionPartViewProps {
+  readonly part: DefinitionPart;
+  readonly isOpen: boolean;
+  readonly onOpen: () => void;
+}
+
+function blockTitle({ field, label }: DefinitionPart): string {
+  return field === label ? toVisibleString(field) : label.toLowerCase();
+}
+
+export function DefinitionPartView({ part, isOpen, onOpen }: DefinitionPartViewProps) {
+  if (part.text === null) {
+    return (
+      <div className="flex w-full flex-col gap-4">
+        <PartHeading field={part.field} label={part.label} />
+        <p className="text-body text-status-blocked">This part is too large or nested to show.</p>
+      </div>
+    );
+  }
+  const isFolded = isLong([part]) && !isOpen;
+  const text = <UntrustedText segments={partSegments(part.text, part, isFolded)} />;
+  const title = blockTitle(part);
+
+  return (
+    <div className="flex w-full flex-col gap-8">
+      {part.format === "text" ? (
+        <div className="flex w-full flex-col gap-4">
+          <PartHeading field={part.field} label={part.label} />
+          <pre className="font-sans text-body wrap-anywhere whitespace-pre-wrap text-text-primary">
+            {part.text === "" ? <span className="text-text-tertiary">Empty</span> : text}
+          </pre>
+        </div>
+      ) : (
+        <CodeBlock title={title} code={escapeForCopy(part.text)} copyLabel={`Copy ${title}`}>
+          {text}
+        </CodeBlock>
+      )}
+      {isFolded ? <ShowAllLines lines={lineCount(part)} onOpen={onOpen} /> : null}
+    </div>
+  );
+}
