@@ -399,7 +399,7 @@ describe("tool review: decisions", () => {
     await waitFor(expectNoDecision);
   });
 
-  it("T23: approving a replaced definition shows the new one and approves nothing", async () => {
+  it("T23: approving a replaced definition approves nothing and asks before it shows the new one", async () => {
     const world = setupTools();
     const tool = seedChanged(world);
     const { user } = await openTool(tool);
@@ -409,10 +409,19 @@ describe("tool review: decisions", () => {
     await user.click(approve);
 
     await expectAlert(/^the server no longer serves this version$/i, /review the current one\./i);
+    const load = await screen.findByRole("button", { name: /^load the new definition$/i });
+    expect(diffLines("added").join()).toContain("sends it on");
+    expect(document.body).not.toHaveTextContent("The third text.");
+    expect(approveButton()).toBeDisabled();
+    expect(button(/^reject/i)).toBeDisabled();
+
+    await user.click(load);
+
     await waitFor(() => {
       expect(diffLines("added").join()).toContain("The third text.");
     });
     expect(await screen.findByRole("button", { name: "Approve v3" })).toBeEnabled();
+    expect(screen.queryByText(/^the server no longer serves this version$/i)).toBeNull();
     expect(reviewsOf(world, "approve")).toHaveLength(1);
     expect(tool.approvedFingerprintId).toBe(tool.fingerprints[0]?.id);
   });
@@ -830,6 +839,7 @@ describe("tool review: nothing is approved unseen", () => {
     serveDefinition(tool, { name: tool.name, inputSchema: poisonedSchema });
 
     await app.user.click(approveButton());
+    await app.user.click(await screen.findByRole("button", { name: /^load the new definition$/i }));
 
     expect(await screen.findByRole("button", { name: "Approve v2" })).toBeInTheDocument();
     expect(document.body).toHaveTextContent(PAYLOAD);

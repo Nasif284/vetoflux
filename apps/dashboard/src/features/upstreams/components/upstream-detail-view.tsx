@@ -9,7 +9,7 @@ import { useSyncTools } from "../hooks/use-sync-tools.ts";
 import { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
 import type { RenderToolsTab } from "../interfaces/tools-tab.interfaces.ts";
 import type { UpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
-import { mapSyncErrorAboveTools } from "../messages/sync.messages.ts";
+import { mapSyncError, mapSyncErrorAboveTools } from "../messages/sync.messages.ts";
 import { LAST_SYNC_FAILED_COPY } from "../messages/upstreams.messages.ts";
 import { parseUpstreamTab } from "../validators/upstream-tab.schema.ts";
 import { ArchiveUpstreamDialog } from "./archive-upstream-dialog.tsx";
@@ -47,7 +47,7 @@ export function UpstreamDetailView({
   const [openDialog, setOpenDialog] = useState<OpenDialog>("none");
   const [notice, setNotice] = useState<DisplayError | null>(null);
 
-  const [syncError, setSyncError] = useState<DisplayError | null>(null);
+  const [syncError, setSyncError] = useState<unknown>(null);
   const syncTools = useSyncTools(workspaceId);
 
   const activeTab = parseUpstreamTab(searchParams.get("tab"), upstream.kind);
@@ -76,12 +76,18 @@ export function UpstreamDetailView({
     setSyncError(null);
     syncTools.mutate(upstream, {
       onError: (error) => {
-        if (activeTab !== UpstreamTabs.TOOLS) {
-          selectTab(UpstreamTabs.TOOLS);
-        }
-        setSyncError(mapSyncErrorAboveTools(error, upstream.lastSyncedAt));
+        setSyncError(error);
       },
     });
+  }
+
+  function syncErrorCopy(): DisplayError | null {
+    if (syncError === null) {
+      return null;
+    }
+    return activeTab === UpstreamTabs.TOOLS
+      ? mapSyncErrorAboveTools(syncError, upstream.lastSyncedAt)
+      : mapSyncError(syncError);
   }
 
   const syncProps = {
@@ -144,7 +150,7 @@ export function UpstreamDetailView({
       {upstream.status === UpstreamStatuses.UNREACHABLE && syncError === null ? (
         <ErrorBanner error={LAST_SYNC_FAILED_COPY} />
       ) : null}
-      <ErrorBanner error={syncError} />
+      <ErrorBanner error={syncErrorCopy()} />
       <ErrorBanner error={notice} />
       <TabPanel idPrefix={tabsId} activeId={activeTab}>
         {renderTab()}

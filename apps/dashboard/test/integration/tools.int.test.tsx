@@ -84,15 +84,21 @@ describe("tools: sync", () => {
     },
   );
 
-  it("T1: a sync that fails from the Settings tab shows its reason on the Tools tab", async () => {
-    const world = setupTools();
+  it("T1: a sync that fails from the Settings tab says why there and keeps unsaved edits", async () => {
+    const world = setupTools("owner", { lastSyncedAt: "2026-11-02T09:00:00.000Z" });
     world.server.failSync(world.upstream.id, { status: 422, code: "VF_CREDENTIAL_REJECTED" });
     const app = await openUpstream(world, "");
+    const url = screen.getByLabelText("Server URL");
+    await app.user.clear(url);
+    await app.user.type(url, "https://mcp.example.com/unsaved");
 
     await app.user.click(button(/^sync tools now$/i));
 
     await expectAlert(/^the credential was refused$/i, /the server refused the credential\./i);
-    expect(await screen.findByRole("tab", { name: "Tools", selected: true })).toBeInTheDocument();
+    expect(await screen.findAllByText("Unreachable")).not.toHaveLength(0);
+    expect(screen.getByRole("tab", { name: "Settings", selected: true })).toBeInTheDocument();
+    expect(screen.getByLabelText("Server URL")).toHaveValue("https://mcp.example.com/unsaved");
+    expect(document.body).not.toHaveTextContent(/the tools below/i);
   });
 
   it("T2: add works and sync fails: the form is gone, so the upstream is added once", async () => {

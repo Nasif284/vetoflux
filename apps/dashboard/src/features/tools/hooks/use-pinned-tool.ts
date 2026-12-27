@@ -8,6 +8,7 @@ export interface PinnedTool {
   readonly shown: ToolDetail;
   /** The server serves another definition by now. */
   readonly isReplaced: boolean;
+  /** Only for a click of the reviewer: new text never comes with Approve on by itself. */
   readonly showLatest: () => void;
   /** The newest definition that was loaded, also when this render does not have it yet. */
   readonly readLatestId: () => string;
@@ -17,11 +18,7 @@ export interface PinnedTool {
 export function usePinnedTool(workspaceId: string, latest: ToolDetail): PinnedTool {
   const queryClient = useQueryClient();
   const [pinned, setPinned] = useState(latest);
-  // Security: the one definition that was asked for, so that a later one does not come with it.
-  const [requestedId, setRequestedId] = useState<string | null>(null);
-  const isReplaced =
-    pinned.currentFingerprintId !== latest.currentFingerprintId &&
-    latest.currentFingerprintId !== requestedId;
+  const isReplaced = pinned.currentFingerprintId !== latest.currentFingerprintId;
   if (pinned !== latest && !isReplaced) {
     setPinned(latest);
   }
@@ -37,7 +34,7 @@ export function usePinnedTool(workspaceId: string, latest: ToolDetail): PinnedTo
     shown: isReplaced ? pinned : latest,
     isReplaced,
     showLatest: () => {
-      setRequestedId(readLatestId());
+      setPinned(latest);
     },
     readLatestId,
   };

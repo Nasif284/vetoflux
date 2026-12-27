@@ -74,10 +74,14 @@ export function ToolDetailView({
     // An old version approved before is "already reviewed", also when the server moved on.
     if (isNotServedAnymore(error) || readLatestId() !== shown.currentFingerprintId) {
       setNotice(NOT_SERVED_COPY);
-      showLatest();
       return;
     }
     setNotice(mapToolWriteError(error));
+  }
+
+  function loadNewDefinition(): void {
+    setNotice(null);
+    showLatest();
   }
 
   function approve(): void {
@@ -129,7 +133,7 @@ export function ToolDetailView({
           title="The server changed this tool while you were reading"
           message={`The text below is the older ${state.kind === "unknown" ? "version" : versionLabel(state.current)}. Load the new definition to review it.`}
           action={
-            <Button variant="ghost" size="sm" onClick={showLatest}>
+            <Button variant="ghost" size="sm" onClick={loadNewDefinition}>
               Load the new definition
             </Button>
           }
