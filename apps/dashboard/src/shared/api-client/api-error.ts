@@ -38,6 +38,10 @@ const API_ERROR_CODE_MAP = {
   VF_CALL_LIMIT_REACHED: true,
   VF_TOOL_DISABLED: true,
   VF_KEY_LIMIT: true,
+  VF_UPSTREAM_UNREACHABLE: true,
+  VF_CREDENTIAL_REJECTED: true,
+  VF_UPSTREAM_INVALID_RESPONSE: true,
+  VF_ALREADY_REVIEWED: true,
 } as const satisfies Record<ApiErrorCode, true>;
 
 function isApiErrorCode(raw: string): raw is ApiErrorCode {

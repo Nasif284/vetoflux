@@ -420,6 +420,86 @@ export interface paths {
         patch: operations["MembersController_changeRole"];
         trace?: never;
     };
+    "/api/v1/workspaces/{ws}/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ToolsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/tools/{toolId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ToolsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ToolsController_update"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/tools/{toolId}/fingerprints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ToolFingerprintsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/tools/{toolId}/fingerprints/{fingerprintId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ToolFingerprintsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/tools/{toolId}/fingerprints/{fingerprintId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ToolFingerprintsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{ws}/upstreams": {
         parameters: {
             query?: never;
@@ -430,6 +510,22 @@ export interface paths {
         get: operations["UpstreamsController_list"];
         put?: never;
         post: operations["UpstreamsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/upstreams/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UpstreamConnectionsController_test"];
         delete?: never;
         options?: never;
         head?: never;
@@ -462,6 +558,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["UpstreamCredentialsController_rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/upstreams/{upstreamId}/sync-tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UpstreamConnectionsController_syncTools"];
         delete?: never;
         options?: never;
         head?: never;
@@ -668,6 +780,23 @@ export interface components {
             /** @description From the `#token=` fragment of the emailed link. */
             token: string;
         };
+        ConnectionTestResponse: {
+            durationMs: number;
+            /**
+             * @description A failed test answers 422 instead.
+             * @enum {boolean}
+             */
+            reachable: true;
+            toolCount: number;
+            /** @enum {string} */
+            transport: "streamable_http" | "sse" | "stdio";
+        };
+        ConnectionTestResponseEnvelope: {
+            data: components["schemas"]["ConnectionTestResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
         CreateAgentKeyRequest: {
             /**
              * Format: date-time
@@ -747,7 +876,7 @@ export interface components {
         };
         ErrorBody: {
             /** @enum {string} */
-            code: "VF_VALIDATION_FAILED" | "VF_OAUTH_STATE_INVALID" | "VF_OAUTH_EMAIL_UNVERIFIED" | "VF_TOKEN_INVALID" | "VF_UNAUTHENTICATED" | "VF_KEY_INVALID" | "VF_TOKEN_EXPIRED" | "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" | "VF_REFRESH_REUSED" | "VF_FORBIDDEN" | "VF_UPSTREAM_NOT_GRANTED" | "VF_NOT_FOUND" | "VF_VERSION_CONFLICT" | "VF_CONFLICT" | "VF_IN_USE" | "VF_KEY_LIMIT" | "VF_LAST_OWNER" | "VF_INVITE_EXPIRED" | "VF_PAYLOAD_TOO_LARGE" | "VF_RULE_INVALID" | "VF_DRAFT_NOT_VALIDATED" | "VF_RATE_LIMITED" | "VF_INTERNAL" | "VF_GATEWAY_UNAVAILABLE" | "VF_DEPENDENCY_UNAVAILABLE" | "VF_POLICY_BLOCKED" | "VF_APPROVAL_PENDING" | "VF_BUDGET_EXCEEDED" | "VF_LOOP_DETECTED" | "VF_TOOL_HELD" | "VF_APPROVAL_REJECTED" | "VF_CALL_LIMIT_REACHED" | "VF_TOOL_DISABLED";
+            code: "VF_VALIDATION_FAILED" | "VF_OAUTH_STATE_INVALID" | "VF_OAUTH_EMAIL_UNVERIFIED" | "VF_TOKEN_INVALID" | "VF_UNAUTHENTICATED" | "VF_KEY_INVALID" | "VF_TOKEN_EXPIRED" | "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" | "VF_REFRESH_REUSED" | "VF_FORBIDDEN" | "VF_UPSTREAM_NOT_GRANTED" | "VF_NOT_FOUND" | "VF_VERSION_CONFLICT" | "VF_CONFLICT" | "VF_IN_USE" | "VF_KEY_LIMIT" | "VF_ALREADY_REVIEWED" | "VF_LAST_OWNER" | "VF_INVITE_EXPIRED" | "VF_PAYLOAD_TOO_LARGE" | "VF_RULE_INVALID" | "VF_DRAFT_NOT_VALIDATED" | "VF_UPSTREAM_UNREACHABLE" | "VF_CREDENTIAL_REJECTED" | "VF_UPSTREAM_INVALID_RESPONSE" | "VF_RATE_LIMITED" | "VF_INTERNAL" | "VF_GATEWAY_UNAVAILABLE" | "VF_DEPENDENCY_UNAVAILABLE" | "VF_POLICY_BLOCKED" | "VF_APPROVAL_PENDING" | "VF_BUDGET_EXCEEDED" | "VF_LOOP_DETECTED" | "VF_TOOL_HELD" | "VF_APPROVAL_REJECTED" | "VF_CALL_LIMIT_REACHED" | "VF_TOOL_DISABLED";
             details?: components["schemas"]["ErrorDetailResponse"][];
             /** @description Also in the `x-request-id` response header. */
             requestId: string;
@@ -1023,6 +1152,173 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        SyncResultResponse: {
+            added: number;
+            /** @description Includes tools that returned to their approved definition. */
+            changed: number;
+            /** @description Time the upstream took to answer. */
+            durationMs: number;
+            /** @description Every listed tool that waits for a review now, not only those this sync held. */
+            held: number;
+            removed: number;
+            restored: number;
+            /** Format: date-time */
+            syncedAt: string;
+            toolCount: number;
+            unchanged: number;
+        };
+        SyncResultResponseEnvelope: {
+            data: components["schemas"]["SyncResultResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        TestUpstreamConnectionRequest: {
+            /** @description Required for custom_header. */
+            authHeaderName?: string;
+            /** @enum {string} */
+            authType: "none" | "bearer" | "custom_header" | "basic";
+            /**
+             * Format: uri
+             * @description Public https URL without credentials, query or fragment.
+             */
+            baseUrl: string;
+            /** @description Required unless authType is none. Dropped after the test. */
+            credential?: components["schemas"]["CredentialRequest"];
+            /** @enum {string} */
+            kind: "mcp_remote";
+            /** @enum {string} */
+            transport: "streamable_http" | "sse" | "stdio";
+        };
+        ToolDetailResponse: {
+            /** @description Null until a definition is approved. */
+            approvedFingerprintId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Untrusted JSON as the upstream sent it. Show its text as plain text only. */
+            currentDefinition: {
+                [key: string]: unknown;
+            };
+            currentFingerprintId: string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /**
+             * @description Null unless the status is held.
+             * @enum {string|null}
+             */
+            heldReason: "new" | "changed" | null;
+            id: string;
+            /**
+             * @description `confirmed` once a person has set a label.
+             * @enum {string}
+             */
+            labelSource: "suggested" | "confirmed";
+            labels: components["schemas"]["ToolLabelsResponse"];
+            /** Format: date-time */
+            lastSeenAt: string;
+            name: string;
+            /** @enum {string} */
+            status: "active" | "held" | "disabled";
+            /** @description Untrusted text from the upstream. Show it as plain text only. */
+            title: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            upstreamId: string;
+            version: number;
+        };
+        ToolDetailResponseEnvelope: {
+            data: components["schemas"]["ToolDetailResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        ToolFingerprintResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Untrusted JSON as the upstream sent it. Show its text as plain text only. */
+            definition: {
+                [key: string]: unknown;
+            };
+            /** @description SHA-256 of the title and description. */
+            descriptionHash: string;
+            id: string;
+            /** @description Calls are checked against this definition. */
+            isApproved: boolean;
+            /** @description The upstream served this definition last. */
+            isCurrent: boolean;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** @description Null until a person approves or rejects this definition. */
+            reviewedBy: string | null;
+            /** @description Always null for now: definitions are not scanned yet, so null is not a pass. */
+            scanFindings: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description SHA-256 of the schemas and annotations. */
+            schemaHash: string;
+            /** @enum {string} */
+            status: "pending_review" | "approved" | "rejected";
+            toolId: string;
+        };
+        ToolFingerprintResponsePage: {
+            data: components["schemas"]["ToolFingerprintResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        ToolLabelsResponse: {
+            canReceivePii: boolean;
+            readsPrivate: boolean;
+            readsUntrusted: boolean;
+            sendsExternal: boolean;
+            writesData: boolean;
+        };
+        ToolResponse: {
+            /** @description Null until a definition is approved. */
+            approvedFingerprintId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            currentFingerprintId: string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /**
+             * @description Null unless the status is held.
+             * @enum {string|null}
+             */
+            heldReason: "new" | "changed" | null;
+            id: string;
+            /**
+             * @description `confirmed` once a person has set a label.
+             * @enum {string}
+             */
+            labelSource: "suggested" | "confirmed";
+            labels: components["schemas"]["ToolLabelsResponse"];
+            /** Format: date-time */
+            lastSeenAt: string;
+            name: string;
+            /** @enum {string} */
+            status: "active" | "held" | "disabled";
+            /** @description Untrusted text from the upstream. Show it as plain text only. */
+            title: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            upstreamId: string;
+            version: number;
+        };
+        ToolResponseEnvelope: {
+            data: components["schemas"]["ToolResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        ToolResponsePage: {
+            data: components["schemas"]["ToolResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
         UpdateAgentRequest: {
             /** @description Micros per day; null means no cap. */
             dailyBudgetMicros?: number | null;
@@ -1046,10 +1342,24 @@ export interface components {
             /** @description The user's version from GET /me; a stale one answers 409. */
             version: number;
         };
+        UpdateToolRequest: {
+            canReceivePii?: boolean;
+            readsPrivate?: boolean;
+            readsUntrusted?: boolean;
+            sendsExternal?: boolean;
+            /**
+             * @description `active` means not disabled: a tool that waits for a review answers `held`.
+             * @enum {string}
+             */
+            status?: "active" | "disabled";
+            /** @description The tool's `version` as last read. */
+            version: number;
+            writesData?: boolean;
+        };
         UpdateUpstreamRequest: {
             /**
              * Format: uri
-             * @description A new origin needs `credential` in the same request.
+             * @description A new URL needs `credential` in the same request and holds the upstream's tools again.
              */
             baseUrl?: string;
             credential?: components["schemas"]["CredentialRequest"];
@@ -3580,6 +3890,443 @@ export interface operations {
             };
         };
     };
+    ToolsController_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
+                /** @description Page size, 1–100; default 50. */
+                limit?: string;
+                upstreamId?: string;
+                /** @description Archived tools are never listed. */
+                status?: "active" | "held" | "disabled";
+            };
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolResponsePage"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ToolsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                toolId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolDetailResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ToolsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                toolId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateToolRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ToolFingerprintsController_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
+                /** @description Page size, 1–20; default 20. */
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                toolId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolFingerprintResponsePage"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ToolFingerprintsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                toolId: string;
+                fingerprintId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Only the definition the upstream serves now can be approved. A rejection is final. A definition approved before can be approved again when the upstream goes back to it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_ALREADY_REVIEWED, VF_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ToolFingerprintsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                toolId: string;
+                fingerprintId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tool stays held. A review is final. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_ALREADY_REVIEWED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     UpstreamsController_list: {
         parameters: {
             query?: {
@@ -3733,6 +4480,114 @@ export interface operations {
             };
             /** @description VF_INTERNAL */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpstreamConnectionsController_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestUpstreamConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Lists the tools once and saves nothing. Shares its rate limit with sync-tools. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionTestResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UPSTREAM_UNREACHABLE, VF_CREDENTIAL_REJECTED, VF_UPSTREAM_INVALID_RESPONSE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_DEPENDENCY_UNAVAILABLE */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4040,6 +4895,102 @@ export interface operations {
             };
             /** @description VF_INTERNAL */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpstreamConnectionsController_syncTools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upstreamId: string;
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Holds every new or changed tool until a person approves its definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResultResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_CONFLICT, VF_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UPSTREAM_UNREACHABLE, VF_CREDENTIAL_REJECTED, VF_UPSTREAM_INVALID_RESPONSE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_DEPENDENCY_UNAVAILABLE */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
