@@ -416,6 +416,22 @@ describe("tool review: decisions", () => {
     expect(tool.approvedFingerprintId).toBe(tool.fingerprints[0]?.id);
   });
 
+  it("T24: a tool that changed since the last visit opens with its new definition", async () => {
+    const world = setupTools();
+    const tool = seedChanged(world);
+    const { user } = await openTool(tool);
+    await screen.findByRole("button", { name: "Approve v2" });
+    await user.click(screen.getByRole("link", { name: "Tools" }));
+    const link = await screen.findByRole("link", { name: tool.name });
+    serveDefinition(tool, { name: tool.name, description: "The third text." });
+
+    await user.click(link);
+
+    expect(await screen.findByRole("button", { name: "Approve v3" })).toBeEnabled();
+    expect(diffLines("added").join()).toContain("The third text.");
+    expect(screen.queryByText(/changed this tool while you were reading/i)).not.toBeInTheDocument();
+  });
+
   it("T24: a refetch with a new definition changes no text and blocks both decisions", async () => {
     const world = setupTools();
     const tool = seedChanged(world);
@@ -659,6 +675,27 @@ describe("tool page: labels, turn off and roles", () => {
       canReceivePii: false,
     });
     expect(within(labels).getByRole("checkbox", { name: "Sends data out" })).not.toBeChecked();
+  });
+
+  it("T34: an unsaved tick never overwrites labels that someone else saved meanwhile", async () => {
+    const world = setupTools();
+    const tool = seedTool(world, { labels: { writesData: false, readsPrivate: false } });
+    const { user, queryClient } = await openTool(tool);
+    await user.click(await screen.findByRole("checkbox", { name: "Writes or changes data" }));
+    tool.labels = { ...tool.labels, readsPrivate: true };
+    tool.version += 1;
+
+    await queryClient.invalidateQueries();
+
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: "Reads private data" })).toBeChecked();
+    });
+    expect(screen.getByRole("checkbox", { name: "Writes or changes data" })).not.toBeChecked();
+    await user.click(button("Save labels"));
+    await waitFor(() => {
+      expect(tool.labelSource).toBe("confirmed");
+    });
+    expect(tool.labels).toMatchObject({ readsPrivate: true, writesData: false });
   });
 
   it("T35: labels changed by someone else show a banner and the fresh values", async () => {

@@ -2,7 +2,7 @@ import { IconCheck } from "./icons/check.tsx";
 
 export interface CheckboxProps {
   readonly label: string;
-  /** A second line in the mono font, such as the name the API uses. */
+  /** Shown at the end of the line in the mono font, such as the name the API uses. */
   readonly code?: string;
   readonly checked: boolean;
   readonly disabled?: boolean;
@@ -12,7 +12,7 @@ export interface CheckboxProps {
 export function Checkbox({ label, code, checked, disabled = false, onChange }: CheckboxProps) {
   return (
     <label
-      className={`flex items-start gap-8 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action-primary ${
+      className={`flex w-full items-start gap-8 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action-primary ${
         disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
       }`}
     >
@@ -36,12 +36,10 @@ export function Checkbox({ label, code, checked, disabled = false, onChange }: C
       >
         {checked ? <IconCheck size={12} /> : null}
       </span>
-      <span className="flex min-w-0 flex-col gap-2">
-        <span className="text-body text-text-primary">{label}</span>
-        {code !== undefined ? (
-          <span className="font-mono text-mono-small text-text-tertiary">{code}</span>
-        ) : null}
-      </span>
+      <span className="min-w-0 flex-1 text-body text-text-primary">{label}</span>
+      {code !== undefined ? (
+        <span className="self-center font-mono text-mono-small text-text-tertiary">{code}</span>
+      ) : null}
     </label>
   );
 }

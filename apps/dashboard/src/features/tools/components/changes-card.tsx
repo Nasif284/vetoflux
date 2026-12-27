@@ -69,8 +69,8 @@ export function ChangesCard({
         />
       ) : null}
       {changes.unchanged.length > 0 && !changes.hasUnseenChange ? (
-        <div className="flex w-full items-center gap-12">
-          <p className="min-w-0 flex-1 text-small wrap-anywhere text-text-tertiary">
+        <div className="flex w-full flex-col items-start gap-16">
+          <p className="w-full text-small wrap-anywhere text-text-tertiary">
             {unchangedText(changes.unchanged)}
           </p>
           <Button

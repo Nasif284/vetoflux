@@ -15,11 +15,17 @@ export interface ToolLabelsCardProps {
   readonly onNotice: (notice: DisplayError | null) => void;
 }
 
+interface EditedLabels {
+  readonly savedKey: string;
+  readonly labels: ToolLabels;
+}
+
 export function ToolLabelsCard({ workspaceId, tool, canManage, onNotice }: ToolLabelsCardProps) {
   const updateTool = useUpdateTool(workspaceId, tool.id);
-  // Null while nothing is edited: then the ticks follow the saved values.
-  const [edited, setEdited] = useState<ToolLabels | null>(null);
-  const labels = edited ?? tool.labels;
+  const savedKey = JSON.stringify([tool.labels, tool.labelSource]);
+  // Edits count only on top of the values they were made on, so no newer ones are overwritten.
+  const [edited, setEdited] = useState<EditedLabels | null>(null);
+  const labels = edited?.savedKey === savedKey ? edited.labels : tool.labels;
 
   function save(): void {
     onNotice(null);
@@ -49,7 +55,7 @@ export function ToolLabelsCard({ workspaceId, tool, canManage, onNotice }: ToolL
           checked={labels[field]}
           disabled={!canManage || updateTool.isPending}
           onChange={(checked) => {
-            setEdited({ ...labels, [field]: checked });
+            setEdited({ savedKey, labels: { ...labels, [field]: checked } });
           }}
         />
       ))}

@@ -89,7 +89,7 @@ export function DefinitionDiff({
   const isFolded = isLong([before, after]) && !isOpen;
 
   return (
-    <div className="flex w-full flex-col gap-8">
+    <div className="flex w-full flex-col gap-16">
       <PartHeading field={field} label={label} />
       <div className="flex w-full items-start gap-16">
         <DiffSide heading={leftHeading} part={before} rows={diff.left} isFolded={isFolded} />

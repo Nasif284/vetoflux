@@ -14,5 +14,7 @@ export function useTool(workspaceId: string, toolId: string | null) {
         ? skipToken
         : ({ signal }) => toolsService.getTool(workspaceId, toolId, signal),
     retry: retryUnlessClientError,
+    // Not kept after the page closes: a reopened tool must not start with an old definition.
+    gcTime: 0,
   });
 }

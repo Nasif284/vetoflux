@@ -21,7 +21,7 @@ function blockTitle({ field, label }: DefinitionPart): string {
 export function DefinitionPartView({ part, isOpen, onOpen }: DefinitionPartViewProps) {
   if (part.text === null) {
     return (
-      <div className="flex w-full flex-col gap-4">
+      <div className="flex w-full flex-col gap-16">
         <PartHeading field={part.field} label={part.label} />
         <p className="text-body text-status-blocked">This part is too large or nested to show.</p>
       </div>
@@ -32,9 +32,9 @@ export function DefinitionPartView({ part, isOpen, onOpen }: DefinitionPartViewP
   const title = blockTitle(part);
 
   return (
-    <div className="flex w-full flex-col gap-8">
+    <div className="flex w-full flex-col gap-16">
       {part.format === "text" ? (
-        <div className="flex w-full flex-col gap-4">
+        <div className="flex w-full flex-col gap-16">
           <PartHeading field={part.field} label={part.label} />
           <pre className="font-sans text-body wrap-anywhere whitespace-pre-wrap text-text-primary">
             {part.text === "" ? <span className="text-text-tertiary">Empty</span> : text}
