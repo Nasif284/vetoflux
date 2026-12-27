@@ -6,7 +6,11 @@ import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { useAddUpstream } from "../hooks/use-add-upstream.ts";
-import type { AddUpstreamInput, UpstreamKind } from "../interfaces/upstreams.interfaces.ts";
+import type {
+  AddUpstreamInput,
+  UpstreamKind,
+  UpstreamSummary,
+} from "../interfaces/upstreams.interfaces.ts";
 import { mapAddUpstreamError } from "../messages/upstreams.messages.ts";
 import {
   type AddUpstreamField,
@@ -27,7 +31,7 @@ export interface AddUpstreamFormProps {
   readonly kind: UpstreamKind;
   readonly onKindChange: (kind: UpstreamKind) => void;
   readonly onCancel: () => void;
-  readonly onAdded: (upstreamId: string) => void;
+  readonly onAdded: (upstream: UpstreamSummary) => void;
 }
 
 const FIELD_ORDER: readonly AddUpstreamField[] = [
@@ -69,7 +73,7 @@ export function AddUpstreamForm({
     addUpstream(input, {
       onDone: (upstream) => {
         form.reset(emptyAddUpstreamForm(kind));
-        onAdded(upstream.id);
+        onAdded(upstream);
       },
       onFailed: (error) => {
         const mapped = mapAddUpstreamError(error, input.authType);

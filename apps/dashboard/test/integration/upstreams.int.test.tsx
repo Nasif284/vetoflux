@@ -106,6 +106,9 @@ function createGate(): { readonly wait: Promise<void>; readonly open: () => void
   return { wait, open };
 }
 
+/** The tool sync that follows adding a remote MCP server sends no body. */
+const NO_BODY = undefined;
+
 function bodiesOf(server: FakeApiServer, method: string): unknown[] {
   return server.requests
     .filter((req) => req.method === method && req.path.startsWith(`/api/v1/workspaces/${WS_ID}/`))
@@ -644,6 +647,7 @@ describe("upstreams: add", () => {
         authType: "bearer",
         credential: { secret: SECRET },
       },
+      NO_BODY,
     ]);
   });
 
@@ -670,6 +674,7 @@ describe("upstreams: add", () => {
         authHeaderName: "X-Api-Token",
         credential: { secret: SECRET },
       },
+      NO_BODY,
     ]);
   });
 
@@ -689,6 +694,7 @@ describe("upstreams: add", () => {
         authType: "basic",
         credential: { username: "arjun", password: SECRET },
       }),
+      NO_BODY,
     ]);
   });
 
@@ -712,6 +718,7 @@ describe("upstreams: add", () => {
         baseUrl: SERVER_URL,
         authType: "none",
       },
+      NO_BODY,
     ]);
   });
 
@@ -786,7 +793,7 @@ describe("upstreams: add", () => {
     expect(screen.queryByRole("button", { name: /copy/i })).not.toBeInTheDocument();
   });
 
-  it("U14: adding opens the new upstream, with no Tools tab and no Sync yet", async () => {
+  it("U14: adding opens the new upstream on its Tools tab, after one sync", async () => {
     const server = setup();
     const app = openInBrowser(NEW_URL);
     await screen.findByRole("heading", { level: 1, name: "Add upstream" });
@@ -796,11 +803,12 @@ describe("upstreams: add", () => {
 
     await screen.findByRole("heading", { level: 1, name: "acme-helpdesk" });
     expect(window.location.pathname).toMatch(/^\/w\/acme-pay\/upstreams\/up_[0-9a-f-]{36}$/);
-    expect(screen.getByRole("tab", { name: "Settings", selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Tools", selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Credential" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: /tools/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /sync/i })).not.toBeInTheDocument();
     expect(server.requestCount("POST", UPSTREAMS_API)).toBe(1);
+    const syncs = server.requests.filter(({ path }) => path.endsWith("/sync-tools"));
+    expect(syncs).toHaveLength(1);
   });
 
   it("U14: Cancel goes back to the list and sends nothing", async () => {
@@ -966,7 +974,7 @@ describe("upstreams: test connection", () => {
     await expectAlert("Test not started", message);
   });
 
-  it("U33: the test request times out after 45 s, every other request after 15 s", async () => {
+  it("U33: the test and the sync time out after 45 s, every other request after 15 s", async () => {
     setup();
     const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
     const app = await openAdd();
@@ -981,7 +989,7 @@ describe("upstreams: test connection", () => {
     await clickAdd(app);
     await screen.findByRole("heading", { level: 1, name: "acme-helpdesk" });
     expect(timeoutSpy.mock.calls.length).toBeGreaterThan(0);
-    expect(timeoutSpy.mock.calls.filter(([ms]) => ms !== 15_000)).toEqual([]);
+    expect(timeoutSpy.mock.calls.filter(([ms]) => ms !== 15_000)).toEqual([[45_000]]);
   });
 });
 

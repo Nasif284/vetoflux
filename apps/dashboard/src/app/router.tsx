@@ -11,6 +11,12 @@ import {
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
+import {
+  HeldToolsCount,
+  ToolDetailPage,
+  ToolsPage,
+  UpstreamToolsTab,
+} from "../features/tools/index.ts";
 import { AddUpstreamPage, UpstreamDetailPage, UpstreamsPage } from "../features/upstreams/index.ts";
 import {
   AppRedirectPage,
@@ -28,6 +34,8 @@ import {
   inviteTeamPath,
   newWorkspaceFromPath,
   ROUTES,
+  toolPath,
+  toolsPath,
   upstreamPath,
   upstreamsPath,
   workspaceMembersPath,
@@ -83,6 +91,8 @@ export function AppRouter() {
               buildNewWorkspacePath={newWorkspaceFromPath}
               buildAgentsPath={agentsPath}
               buildUpstreamsPath={upstreamsPath}
+              buildToolsPath={toolsPath}
+              toolsCount={<HeldToolsCount />}
             />
           }
         >
@@ -114,9 +124,21 @@ export function AppRouter() {
           <Route
             path="upstreams/:upstreamId"
             element={
-              <UpstreamDetailPage buildUpstreamsPath={upstreamsPath} buildAgentPath={agentPath} />
+              <UpstreamDetailPage
+                buildUpstreamsPath={upstreamsPath}
+                buildAgentPath={agentPath}
+                renderToolsTab={(context) => (
+                  <UpstreamToolsTab
+                    {...context}
+                    buildToolsPath={toolsPath}
+                    buildToolPath={toolPath}
+                  />
+                )}
+              />
             }
           />
+          <Route path="tools" element={<ToolsPage buildToolPath={toolPath} />} />
+          <Route path="tools/:toolId" element={<ToolDetailPage buildToolsPath={toolsPath} />} />
         </Route>
       </Route>
       <Route element={<RequireGuest />}>
