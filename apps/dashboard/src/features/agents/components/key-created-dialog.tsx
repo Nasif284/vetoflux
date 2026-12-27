@@ -3,6 +3,7 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { Dialog } from "../../../shared/ui/dialog.tsx";
 import { IconAlert } from "../../../shared/ui/icons/alert.tsx";
 import { SecretRevealField } from "../../../shared/ui/secret-reveal-field.tsx";
+import { useWarnBeforeLeaving } from "../hooks/use-warn-before-leaving.ts";
 import type { CreatedAgentKey } from "../interfaces/agents.interfaces.ts";
 
 export interface KeyCreatedDialogProps {
@@ -12,6 +13,7 @@ export interface KeyCreatedDialogProps {
 }
 
 export function KeyCreatedDialog({ agentName, createdKey, onDone }: KeyCreatedDialogProps) {
+  useWarnBeforeLeaving();
   const expiry =
     createdKey.expiresAt === null ? "never expires" : `expires ${formatDate(createdKey.expiresAt)}`;
 

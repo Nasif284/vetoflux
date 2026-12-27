@@ -31,6 +31,7 @@ export function ConfirmAgentDialog({
     <Dialog
       open
       onClose={onCancel}
+      isBusy={isPending}
       title={title}
       description={agent.environment}
       showCloseButton

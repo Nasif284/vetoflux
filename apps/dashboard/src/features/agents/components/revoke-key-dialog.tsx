@@ -53,6 +53,7 @@ export function RevokeKeyDialog({
     <Dialog
       open
       onClose={onClose}
+      isBusy={revokeKey.isPending}
       title={`Revoke ${agentKey.keyPrefix}…?`}
       description={`${agentName} · ${agentKey.mode} key · created ${formatDate(agentKey.createdAt)}`}
       showCloseButton

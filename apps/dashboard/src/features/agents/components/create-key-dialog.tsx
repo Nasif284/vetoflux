@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
+import { isLostAnswer } from "../../../shared/errors/lost-answer.ts";
 import { textFieldProps } from "../../../shared/lib/field-props.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -12,7 +13,7 @@ import { TextField } from "../../../shared/ui/text-field.tsx";
 import { KEY_MODE_OPTIONS, KeyModes } from "../constants/key-modes.ts";
 import { useCreateAgentKey } from "../hooks/use-create-agent-key.ts";
 import type { CreateAgentKeyInput, CreatedAgentKey } from "../interfaces/agents.interfaces.ts";
-import { isLostAnswer, mapCreateKeyError } from "../messages/agents.messages.ts";
+import { mapCreateKeyError } from "../messages/agents.messages.ts";
 import {
   type CreateKeyField,
   type CreateKeyFormValues,

@@ -17,6 +17,8 @@ function createDefaultQueryClient(): QueryClient {
       },
       mutations: {
         retry: false,
+        // Security: an offline write fails now; the default would send it later, unasked.
+        networkMode: "always",
       },
     },
   });

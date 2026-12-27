@@ -89,6 +89,7 @@ function AgentDetail({ workspaceId, agent, canManage, agentsPath }: AgentDetailP
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const resumeAgent = useUpdateAgent(workspaceId, agent.id);
+  const limitsUpdate = useUpdateAgent(workspaceId, agent.id);
   const [openDialog, setOpenDialog] = useState<OpenDialog>("none");
   const [notice, setNotice] = useState<DisplayError | null>(null);
 
@@ -158,7 +159,7 @@ function AgentDetail({ workspaceId, agent, canManage, agentsPath }: AgentDetailP
         {activeTab === AgentTabs.OVERVIEW ? (
           <AgentOverviewTab
             {...statusActions}
-            workspaceId={workspaceId}
+            limitsUpdate={limitsUpdate}
             agent={agent}
             onEditDetails={() => {
               open("details");

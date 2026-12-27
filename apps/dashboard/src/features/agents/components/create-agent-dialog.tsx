@@ -70,6 +70,7 @@ export function CreateAgentDialog({ workspaceId, onClose }: CreateAgentDialogPro
     <Dialog
       open
       onClose={onClose}
+      isBusy={createAgent.isPending}
       title="Create agent"
       description="One AI application in your code. You can change limits later on the agent page."
       showCloseButton

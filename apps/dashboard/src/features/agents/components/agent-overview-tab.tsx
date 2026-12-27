@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
-import { useUpdateAgent } from "../hooks/use-update-agent.ts";
+import type { useUpdateAgent } from "../hooks/use-update-agent.ts";
 import type { AgentLimits, AgentSummary } from "../interfaces/agents.interfaces.ts";
 import { isVersionConflict, mapSaveLimitsError } from "../messages/agents.messages.ts";
 import { AgentDetailsCard } from "./agent-details-card.tsx";
@@ -8,7 +8,8 @@ import { AgentLimitsForm, type LimitsFieldErrors } from "./agent-limits-form.tsx
 import { AgentStatusCard } from "./agent-status-card.tsx";
 
 export interface AgentOverviewTabProps {
-  readonly workspaceId: string;
+  /** From the page: a tab switch unmounts this tab, and a failed save must still be shown. */
+  readonly limitsUpdate: ReturnType<typeof useUpdateAgent>;
   readonly agent: AgentSummary;
   readonly canEdit: boolean;
   readonly isResuming: boolean;
@@ -30,7 +31,7 @@ function savedLimitsKey(agent: AgentSummary): string {
 }
 
 export function AgentOverviewTab({
-  workspaceId,
+  limitsUpdate,
   agent,
   canEdit,
   isResuming,
@@ -39,8 +40,6 @@ export function AgentOverviewTab({
   onEditDetails,
   onNotice,
 }: AgentOverviewTabProps) {
-  // Kept here and not in the form: a conflict remounts the form before the answer is handled.
-  const updateAgent = useUpdateAgent(workspaceId, agent.id);
   const [conflictCount, setConflictCount] = useState(0);
 
   function saveLimits(
@@ -51,7 +50,7 @@ export function AgentOverviewTab({
     if (Object.keys(changes).length === 0) {
       return;
     }
-    updateAgent.mutate(
+    limitsUpdate.mutate(
       { version: agent.version, ...changes },
       {
         onError: (error) => {
@@ -73,7 +72,7 @@ export function AgentOverviewTab({
           key={`${String(conflictCount)}:${savedLimitsKey(agent)}`}
           agent={agent}
           canEdit={canEdit}
-          isSaving={updateAgent.isPending}
+          isSaving={limitsUpdate.isPending}
           onSave={saveLimits}
         />
       </div>

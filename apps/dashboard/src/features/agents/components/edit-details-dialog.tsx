@@ -76,6 +76,7 @@ export function EditDetailsDialog({ workspaceId, agent, onClose }: EditDetailsDi
     <Dialog
       open
       onClose={onClose}
+      isBusy={updateAgent.isPending}
       title="Edit details"
       description="The name can’t be changed, because rules use it."
       showCloseButton

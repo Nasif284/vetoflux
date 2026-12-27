@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import type { QueryClient } from "@tanstack/react-query";
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1121,5 +1121,228 @@ describe("agents: roles and shell", () => {
       expect(server.requestCount("GET", "/api/v1/me")).toBeGreaterThan(meBefore);
     });
     expect(server.issuedAgentKeys).toHaveLength(0);
+  });
+});
+
+describe("agents: writes whose result is late, lost or unknown", () => {
+  const LOST_ANSWER = /we lost the answer/i;
+
+  /** The server applies the write, but its answer never arrives. */
+  function loseAnswer(server: FakeApiServer, method: string, path: string): void {
+    intercept(server, method, path, async (forward) => {
+      await forward();
+      throw new TypeError("Failed to fetch");
+    });
+  }
+
+  it("A42: revoke cannot be closed while it runs, so its failure is shown", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const key = server.seedAgentKey(agent, { keyPrefix: "vf_live_Ab3d" });
+    const gate = createGate();
+    intercept(server, "POST", `/api/v1/workspaces/${WS_ID}/keys/${key.id}/revoke`, async () => {
+      await gate.wait;
+      return new Response("{}", { status: 500 });
+    });
+    const app = await openAgent(agent, "?tab=keys");
+    await app.user.click(await screen.findByRole("button", { name: "Revoke vf_live_Ab3d…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Revoke vf_live_Ab3d…?" });
+    await app.user.click(button(/^revoke key$/i, dialog));
+
+    await app.user.keyboard("{Escape}");
+    await app.user.click(button(/^close$/i, dialog));
+    expect(dialog).toBeInTheDocument();
+
+    gate.open();
+    expect(await within(dialog).findByText(/something went wrong/i)).toBeInTheDocument();
+    await app.user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { open: "Pause agent", confirm: /^pause agent$/i, method: "PATCH" },
+    { open: "Archive", confirm: /^archive agent$/i, method: "DELETE" },
+    { open: "Edit", confirm: /^save details$/i, method: "PATCH" },
+  ])("A42: Esc does not close $open while it runs", async ({ open, confirm, method }) => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const gate = createGate();
+    intercept(server, method, `${AGENTS_API}/${agent.id}`, async () => {
+      await gate.wait;
+      return new Response("{}", { status: 500 });
+    });
+    const app = await openAgent(agent);
+    const [opener] = screen.getAllByRole("button", { name: new RegExp(`^${open}`, "i") });
+    await app.user.click(opener ?? document.body);
+    const dialog = await screen.findByRole("dialog");
+    if (open === "Edit") {
+      await replaceText(app, field("Description", dialog), "Answers tickets");
+    }
+    await app.user.click(button(confirm, dialog));
+
+    await app.user.keyboard("{Escape}");
+    expect(dialog).toBeInTheDocument();
+
+    gate.open();
+    expect(await within(dialog).findByText(/something went wrong/i)).toBeInTheDocument();
+  });
+
+  it("A42: Esc does not close Create agent while it runs", async () => {
+    const server = setup();
+    const gate = createGate();
+    intercept(server, "POST", AGENTS_API, async () => {
+      await gate.wait;
+      return new Response("{}", { status: 500 });
+    });
+    const app = openList();
+    const dialog = await openCreateAgent(app);
+    await replaceText(app, field("Name", dialog), "billing-bot");
+    await app.user.click(button(/^create agent$/i, dialog));
+
+    await app.user.keyboard("{Escape}");
+    expect(dialog).toBeInTheDocument();
+
+    gate.open();
+    expect(await within(dialog).findByText(/something went wrong/i)).toBeInTheDocument();
+  });
+
+  it("A42: a failed save of the limits is shown after a switch to the Keys tab", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const gate = createGate();
+    intercept(server, "PATCH", `${AGENTS_API}/${agent.id}`, async () => {
+      await gate.wait;
+      return new Response("{}", { status: 500 });
+    });
+    const app = await openAgent(agent);
+    await replaceText(app, field("Calls per day"), "100");
+    await app.user.click(button(/^save limits$/i));
+    await app.user.click(screen.getByRole("tab", { name: /^keys$/i }));
+
+    gate.open();
+
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+  });
+
+  it("A43: a lost answer on resume does not claim failure, and the page shows the real status", async () => {
+    const server = setup();
+    const agent = seedAgent(server, { status: "paused" });
+    loseAnswer(server, "PATCH", `${AGENTS_API}/${agent.id}`);
+    const app = await openAgent(agent);
+
+    await app.user.click(
+      screen.getAllByRole("button", { name: /^resume agent$/i })[0] ?? document.body,
+    );
+
+    expect(await screen.findByText(LOST_ANSWER)).toBeInTheDocument();
+    expect(screen.queryByText(/can.t reach vetoflux/i)).not.toBeInTheDocument();
+    expect(await screen.findAllByRole("button", { name: /^pause agent$/i })).toHaveLength(2);
+  });
+
+  it("A43: a lost answer on revoke refetches the keys", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const key = server.seedAgentKey(agent, { keyPrefix: "vf_live_Ab3d" });
+    loseAnswer(server, "POST", `/api/v1/workspaces/${WS_ID}/keys/${key.id}/revoke`);
+    const app = await openAgent(agent, "?tab=keys");
+    await app.user.click(await screen.findByRole("button", { name: "Revoke vf_live_Ab3d…" }));
+    const dialog = await screen.findByRole("dialog");
+
+    await app.user.click(button(/^revoke key$/i, dialog));
+
+    expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
+    expect(await screen.findByRole("row", { name: /revoked/i })).toBeInTheDocument();
+  });
+
+  it("A43: a lost answer on create refetches the list behind the dialog", async () => {
+    const server = setup();
+    loseAnswer(server, "POST", AGENTS_API);
+    const app = openList();
+    const dialog = await openCreateAgent(app);
+    await replaceText(app, field("Name", dialog), "billing-bot");
+
+    await app.user.click(button(/^create agent$/i, dialog));
+
+    expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "billing-bot" })).toBeInTheDocument();
+  });
+
+  it("A44: a 504 on Create key warns that a key may exist and offers no second try", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    intercept(server, "POST", `${AGENTS_API}/${agent.id}/keys`, async (forward) => {
+      await forward();
+      return new Response("<html>gateway timeout</html>", { status: 504 });
+    });
+    const app = await openAgent(agent, "?tab=keys");
+    const dialog = await openCreateKey(app);
+
+    await app.user.click(button(/^create key$/i, dialog));
+
+    expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /^create key$/i })).not.toBeInTheDocument();
+  });
+
+  it("A45: an archive confirmed offline fails at once and is never sent later", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    // The app's own query client: its defaults are what this test checks.
+    render(
+      <App initialEntries={[`${AGENTS_URL}/${agent.id}`]} apiBaseUrl="http://localhost:3000" />,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^archive/i }));
+    const dialog = await screen.findByRole("dialog");
+    try {
+      onlineManager.setOnline(false);
+      server.setUnreachable(true);
+      await user.click(button(/^archive agent$/i, dialog));
+      expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
+    } finally {
+      server.setUnreachable(false);
+      onlineManager.setOnline(true);
+    }
+
+    await pause(200);
+    expect(agent.archivedAt).toBeNull();
+  });
+
+  it.each(["/api/v1/me", `/api/v1/workspaces/${WS_ID}`])(
+    "A46: a failed background reload of %s keeps the new key on screen",
+    async (path) => {
+      const server = setup();
+      const agent = seedAgent(server);
+      const app = await openAgent(agent, "?tab=keys");
+      const { secret } = await createKey(app, server);
+      const failed = vi.fn(() => Promise.resolve(new Response("{}", { status: 500 })));
+      intercept(server, "GET", path, failed);
+
+      await app.queryClient.refetchQueries();
+
+      await waitFor(() => {
+        expect(failed).toHaveBeenCalled();
+      });
+      await pause(50);
+      expect(screen.getByText(secret)).toBeInTheDocument();
+    },
+  );
+
+  it("A46: leaving the site asks first while the new key is shown, and not after", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const app = await openAgent(agent, "?tab=keys");
+    const { dialog } = await createKey(app, server);
+
+    expect(fireEvent(window, new Event("beforeunload", { cancelable: true }))).toBe(false);
+    await app.user.click(button(/i.ve saved the key/i, dialog));
+    expect(fireEvent(window, new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+
+  it("A46: the new key is marked so that page translation leaves it alone", async () => {
+    const server = setup();
+    const app = await openAgent(seedAgent(server), "?tab=keys");
+    const { secret } = await createKey(app, server);
+
+    expect(screen.getByText(secret)).toHaveAttribute("translate", "no");
   });
 });

@@ -6,6 +6,7 @@ import {
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { type FieldMapping, toFieldErrors } from "../../../shared/errors/field-errors.ts";
+import { lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 import { CALL_LIMIT_RANGES } from "../constants/agent-limits.ts";
 import type { AgentDetailsField } from "../validators/agent-details.schema.ts";
 import type { AgentLimitsField } from "../validators/agent-limits.schema.ts";
@@ -54,9 +55,16 @@ export function isVersionConflict(error: unknown): boolean {
   return classified.kind === "api" && classified.error.code === "VF_VERSION_CONFLICT";
 }
 
+const AGENT_LOST_ANSWER_COPY = lostAnswerCopy(
+  "The change may be saved. Check what this page shows before you try again.",
+);
+
 /** For any write to an existing agent: limits, details, status, archive. */
 export function mapAgentWriteError(error: unknown): DisplayError {
   const classified = classifyError(error);
+  if (classified.kind === "network") {
+    return AGENT_LOST_ANSWER_COPY;
+  }
   if (classified.kind !== "api") {
     return defaultErrorCopy(error);
   }
@@ -131,6 +139,11 @@ const LIMITS_FIELDS: FieldMappings<AgentLimitsField> = {
 
 export function mapCreateAgentError(error: unknown): FormError<CreateAgentField> {
   const classified = classifyError(error);
+  if (classified.kind === "network") {
+    return {
+      banner: lostAnswerCopy("The agent may exist. Check the list before you try again."),
+    };
+  }
   if (classified.kind === "api") {
     switch (classified.error.code) {
       case "VF_CONFLICT":
@@ -170,11 +183,6 @@ const CREATE_KEY_FIELDS: FieldMappings<CreateKeyField> = {
   expiresAt: { field: "expiresAt", message: () => AGENT_FIELD_COPY.keyExpiry },
 };
 
-/** True when nobody can tell whether the server made the key. */
-export function isLostAnswer(error: unknown): boolean {
-  return classifyError(error).kind !== "api";
-}
-
 export function mapCreateKeyError(error: unknown): FormError<CreateKeyField> {
   const classified = classifyError(error);
   if (classified.kind === "api" && classified.error.code === "VF_KEY_LIMIT") {
@@ -202,6 +210,9 @@ export function isAlreadyRevoked(error: unknown): boolean {
 
 export function mapRevokeKeyError(error: unknown): DisplayError {
   const classified = classifyError(error);
+  if (classified.kind === "network") {
+    return lostAnswerCopy("The key may be revoked. Check the list before you try again.");
+  }
   if (classified.kind === "api") {
     if (classified.error.code === "VF_FORBIDDEN") {
       return ROLE_REFUSED_COPY;

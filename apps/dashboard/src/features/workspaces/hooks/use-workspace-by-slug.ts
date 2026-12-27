@@ -57,7 +57,8 @@ export function useWorkspaceBySlug(slug: string | undefined): WorkspaceResolutio
   if (meQuery.isPending) {
     return { status: "loading" };
   }
-  if (meQuery.isError) {
+  // A failed reload keeps the page: it may be showing a new key that nobody has copied yet.
+  if (meQuery.isError && meQuery.data === undefined) {
     return {
       status: "error",
       error: meQuery.error,
@@ -72,7 +73,7 @@ export function useWorkspaceBySlug(slug: string | undefined): WorkspaceResolutio
   if (workspaceQuery.isPending) {
     return { status: "loading" };
   }
-  if (workspaceQuery.isError) {
+  if (workspaceQuery.data === undefined) {
     return {
       status: "error",
       error: workspaceQuery.error,

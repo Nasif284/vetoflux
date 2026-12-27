@@ -12,6 +12,8 @@ export interface DialogProps {
   readonly centered?: boolean;
   /** `false`: Esc and a click beside the dialog do nothing; only the footer closes it. */
   readonly dismissible?: boolean;
+  /** Nothing closes the dialog while its request runs, or a failure would go unseen. */
+  readonly isBusy?: boolean;
   readonly children?: ReactNode;
   readonly footer: ReactNode;
   readonly className?: string;
@@ -26,6 +28,7 @@ export function Dialog({
   headerDivider = false,
   centered = false,
   dismissible = true,
+  isBusy = false,
   children,
   footer,
   className = "",
@@ -34,7 +37,7 @@ export function Dialog({
   const descriptionId = useId();
 
   useEffect(() => {
-    if (!open || !dismissible) {
+    if (!open || !dismissible || isBusy) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -46,7 +49,7 @@ export function Dialog({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, dismissible, onClose]);
+  }, [open, dismissible, isBusy, onClose]);
 
   if (!open) {
     return null;
@@ -62,6 +65,7 @@ export function Dialog({
           type="button"
           aria-label="Close dialog"
           tabIndex={-1}
+          disabled={isBusy}
           onClick={onClose}
           className="fixed inset-0 bg-bg-inverse/32 cursor-default"
         />
@@ -92,6 +96,7 @@ export function Dialog({
                 <button
                   type="button"
                   aria-label="Close"
+                  disabled={isBusy}
                   onClick={onClose}
                   className={`flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer hover:bg-bg-muted hover:text-text-primary ${centered ? "text-text-primary" : "text-text-secondary"}`}
                 >

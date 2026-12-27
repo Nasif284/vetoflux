@@ -25,7 +25,10 @@ export function SecretRevealField({
         className="flex min-h-control w-full items-center gap-8 rounded-md border border-border-strong bg-bg-subtle px-12 py-2"
       >
         {/* Security: always the whole value, as text only; a cut-off key would be lost for good. */}
-        <span className="min-w-0 flex-1 font-mono text-mono break-all text-text-primary select-all">
+        <span
+          translate="no"
+          className="min-w-0 flex-1 font-mono text-mono break-all text-text-primary select-all"
+        >
           {value}
         </span>
         <CopyButton
