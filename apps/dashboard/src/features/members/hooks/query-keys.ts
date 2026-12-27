@@ -5,6 +5,8 @@ export const membersQueryKeys = {
     [...workspacesQueryKeys.scope(workspaceId), "members", { page }] as const,
   membersAll: (workspaceId: string) =>
     [...workspacesQueryKeys.scope(workspaceId), "members"] as const,
+  memberNames: (workspaceId: string) =>
+    [...workspacesQueryKeys.scope(workspaceId), "members", "names"] as const,
   invites: (workspaceId: string, page: number) =>
     [...workspacesQueryKeys.scope(workspaceId), "invites", { page }] as const,
   invitesAll: (workspaceId: string) =>

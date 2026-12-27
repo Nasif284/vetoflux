@@ -1,0 +1,177 @@
+import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import { MAX_REVIEW_PAGES, VERSIONS_PER_PAGE } from "../constants/review-limits.ts";
+import type {
+  ToolDetail,
+  ToolDetailResponse,
+  ToolFingerprintResponse,
+  ToolFingerprintResponsePage,
+  ToolResponse,
+  ToolResponsePage,
+  ToolReview,
+  ToolsFilter,
+  ToolsPageData,
+  ToolSummary,
+  ToolVersion,
+  ToolVersionsPageData,
+  UpdateToolInput,
+  UpdateToolRequest,
+} from "../interfaces/tools.interfaces.ts";
+import { versionNumber } from "../lib/version-number.ts";
+import { FINGERPRINT_ID_PATTERN, TOOL_ID_PATTERN } from "../validators/tool-id.schema.ts";
+
+function toToolSummary(tool: ToolResponse): ToolSummary {
+  return {
+    id: tool.id,
+    name: tool.name,
+    upstreamId: tool.upstreamId,
+    status: tool.status,
+    heldReason: tool.heldReason,
+    labels: tool.labels,
+    labelSource: tool.labelSource,
+    currentFingerprintId: tool.currentFingerprintId,
+    approvedFingerprintId: tool.approvedFingerprintId,
+    firstSeenAt: tool.firstSeenAt,
+    lastSeenAt: tool.lastSeenAt,
+    version: tool.version,
+  };
+}
+
+function toToolVersion(fingerprint: ToolFingerprintResponse, number: number): ToolVersion {
+  return {
+    id: fingerprint.id,
+    number,
+    definition: fingerprint.definition,
+    descriptionHash: fingerprint.descriptionHash,
+    schemaHash: fingerprint.schemaHash,
+    status: fingerprint.status,
+    reviewedBy: fingerprint.reviewedBy,
+    reviewedAt: fingerprint.reviewedAt,
+    createdAt: fingerprint.createdAt,
+    isCurrent: fingerprint.isCurrent,
+    hasScanFindings: fingerprint.scanFindings !== null,
+  };
+}
+
+function toolsUrl(workspaceId: string): string {
+  return `/api/v1/workspaces/${workspaceId}/tools`;
+}
+
+function toolUrl(workspaceId: string, toolId: string): string {
+  if (!TOOL_ID_PATTERN.test(toolId)) {
+    throw new Error("Invalid tool id");
+  }
+  return `${toolsUrl(workspaceId)}/${toolId}`;
+}
+
+function toFilterQuery({ status, upstreamId }: ToolsFilter): string {
+  return [
+    status === null ? "" : `&status=${status}`,
+    upstreamId === null ? "" : `&upstreamId=${upstreamId}`,
+  ].join("");
+}
+
+export function createToolsService(http: HttpClient) {
+  async function listVersions(
+    workspaceId: string,
+    toolId: string,
+    page: number,
+    signal?: AbortSignal,
+  ): Promise<ToolVersionsPageData> {
+    const { data, meta } = await http.request<ToolFingerprintResponsePage>(
+      `${toolUrl(workspaceId, toolId)}/fingerprints?page=${String(page)}&limit=${String(VERSIONS_PER_PAGE)}`,
+      { signal },
+    );
+    return {
+      items: data.map((item, index) => toToolVersion(item, versionNumber(meta, index))),
+      meta,
+    };
+  }
+
+  async function review(
+    workspaceId: string,
+    toolId: string,
+    fingerprintId: string,
+    decision: "approve" | "reject",
+  ): Promise<void> {
+    if (!FINGERPRINT_ID_PATTERN.test(fingerprintId)) {
+      throw new Error("Invalid fingerprint id");
+    }
+    await http.request<ToolResponse>(
+      `${toolUrl(workspaceId, toolId)}/fingerprints/${fingerprintId}/${decision}`,
+      { method: "POST" },
+    );
+  }
+
+  return {
+    listVersions,
+    async listTools(
+      workspaceId: string,
+      filter: ToolsFilter,
+      page: number,
+      signal?: AbortSignal,
+    ): Promise<ToolsPageData> {
+      const response = await http.request<ToolResponsePage>(
+        `${toolsUrl(workspaceId)}?page=${String(page)}&limit=50${toFilterQuery(filter)}`,
+        { signal },
+      );
+      return { items: response.data.map(toToolSummary), meta: response.meta };
+    },
+    async countTools(
+      workspaceId: string,
+      filter: ToolsFilter,
+      signal?: AbortSignal,
+    ): Promise<number> {
+      const response = await http.request<ToolResponsePage>(
+        `${toolsUrl(workspaceId)}?page=1&limit=1${toFilterQuery(filter)}`,
+        { signal },
+      );
+      return response.meta.totalItems;
+    },
+    async getTool(workspaceId: string, toolId: string, signal?: AbortSignal): Promise<ToolDetail> {
+      const response = await http.request<ToolDetailResponse>(toolUrl(workspaceId, toolId), {
+        signal,
+      });
+      return { ...toToolSummary(response), currentDefinition: response.currentDefinition };
+    },
+    /** Reads the versions, newest first, until both are found or the page limit is reached. */
+    async findReview(
+      workspaceId: string,
+      toolId: string,
+      currentId: string,
+      approvedId: string | null,
+      signal?: AbortSignal,
+    ): Promise<ToolReview> {
+      let current: ToolVersion | null = null;
+      let approved: ToolVersion | null = null;
+      let totalPages = 1;
+      for (let page = 1; page <= Math.min(totalPages, MAX_REVIEW_PAGES); page += 1) {
+        const { items, meta } = await listVersions(workspaceId, toolId, page, signal);
+        current ??= items.find(({ id }) => id === currentId) ?? null;
+        approved ??= items.find(({ id }) => id === approvedId) ?? null;
+        if (current !== null && (approvedId === null || approved !== null)) {
+          break;
+        }
+        totalPages = meta.totalPages;
+      }
+      return { current, approved };
+    },
+    approve: (workspaceId: string, toolId: string, fingerprintId: string) =>
+      review(workspaceId, toolId, fingerprintId, "approve"),
+    reject: (workspaceId: string, toolId: string, fingerprintId: string) =>
+      review(workspaceId, toolId, fingerprintId, "reject"),
+    async updateTool(
+      workspaceId: string,
+      toolId: string,
+      input: UpdateToolInput,
+    ): Promise<ToolSummary> {
+      const body: UpdateToolRequest = input;
+      const response = await http.request<ToolResponse>(toolUrl(workspaceId, toolId), {
+        method: "PATCH",
+        body,
+      });
+      return toToolSummary(response);
+    },
+  };
+}
+
+export type ToolsService = ReturnType<typeof createToolsService>;

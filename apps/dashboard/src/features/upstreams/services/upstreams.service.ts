@@ -6,6 +6,8 @@ import type {
   ConnectionTestResponse,
   ConnectionTestResult,
   RotateUpstreamCredentialRequest,
+  SyncResult,
+  SyncResultResponse,
   TestConnectionInput,
   TestUpstreamConnectionRequest,
   UpdateUpstreamInput,
@@ -21,7 +23,7 @@ import type {
 } from "../interfaces/upstreams.interfaces.ts";
 import { UPSTREAM_ID_PATTERN } from "../validators/upstream-id.schema.ts";
 
-// The API may wait 15 s for the server under test, so the usual limit would cut it off.
+// Test and sync wait for the upstream's own server, so the usual limit would cut them off.
 const CONNECTION_TIMEOUT_MS = 45_000;
 
 export function toUpstreamSummary(upstream: UpstreamResponse): UpstreamSummary {
@@ -65,6 +67,22 @@ export function createUpstreamsService(http: HttpClient) {
       );
       return { items: response.data.map(toUpstreamSummary), meta: response.meta };
     },
+    async listAllUpstreams(
+      workspaceId: string,
+      signal?: AbortSignal,
+    ): Promise<readonly UpstreamSummary[]> {
+      const upstreams: UpstreamSummary[] = [];
+      let totalPages = 1;
+      for (let page = 1; page <= totalPages; page += 1) {
+        const response = await http.request<UpstreamResponsePage>(
+          `/api/v1/workspaces/${workspaceId}/upstreams?page=${String(page)}&limit=100`,
+          { signal },
+        );
+        upstreams.push(...response.data.map(toUpstreamSummary));
+        totalPages = response.meta.totalPages;
+      }
+      return upstreams;
+    },
     async getUpstream(
       workspaceId: string,
       upstreamId: string,
@@ -100,6 +118,20 @@ export function createUpstreamsService(http: HttpClient) {
         { method: "POST", body, timeoutMs: CONNECTION_TIMEOUT_MS },
       );
       return { toolCount: response.toolCount, durationMs: response.durationMs };
+    },
+    async syncTools(workspaceId: string, upstreamId: string): Promise<SyncResult> {
+      const response = await http.request<SyncResultResponse>(
+        `${upstreamUrl(workspaceId, upstreamId)}/sync-tools`,
+        { method: "POST", timeoutMs: CONNECTION_TIMEOUT_MS },
+      );
+      return {
+        added: response.added,
+        changed: response.changed,
+        removed: response.removed,
+        restored: response.restored,
+        held: response.held,
+        toolCount: response.toolCount,
+      };
     },
     async updateUpstream(
       workspaceId: string,

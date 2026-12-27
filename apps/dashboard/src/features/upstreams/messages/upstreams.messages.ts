@@ -37,7 +37,7 @@ type FieldMappings<TField extends string> = Readonly<
 
 const SHORT_WAIT_SECONDS = 60;
 
-const ROLE_REFUSED_COPY: DisplayError = {
+export const ROLE_REFUSED_COPY: DisplayError = {
   tone: "blocked",
   title: "Your role doesn't allow this",
   message: "Your role may have changed. The page now shows what you can do.",
@@ -249,7 +249,7 @@ export function mapRotateCredentialError(
   return mapUpstreamFormError(error, { ...AUTH_MAPPINGS, ...credentialMappings(authType) });
 }
 
-function toolListProblem(error: ApiError): string | undefined {
+export function toolListProblem(error: ApiError): string | undefined {
   const detail = error.details[0];
   if (detail?.field === "tools.name") {
     return "A tool name is missing, repeated or has characters Vetoflux refuses.";
@@ -263,13 +263,13 @@ function toolListProblem(error: ApiError): string | undefined {
   return undefined;
 }
 
-function tooManyTestsCopy(error: ApiError): DisplayError {
+export function tooManyCallsCopy(error: ApiError, title: string): DisplayError {
   const seconds = error.retryAfterSeconds;
   const longWait =
     seconds !== null && seconds >= SHORT_WAIT_SECONDS ? formatTryAgainSentence(seconds) : undefined;
   return {
     tone: "blocked",
-    title: "Test not started",
+    title,
     message:
       longWait ??
       "Another test or sync is running, or there were too many. Try again in a few seconds.",
@@ -322,7 +322,7 @@ export function mapTestConnectionError(
       };
     }
     case "VF_RATE_LIMITED":
-      return { banner: tooManyTestsCopy(classified.error) };
+      return { banner: tooManyCallsCopy(classified.error, "Test not started") };
     case "VF_VALIDATION_FAILED":
       return toFormError(classified.error, addUpstreamMappings(authType));
     case "VF_FORBIDDEN":
