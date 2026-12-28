@@ -1,8 +1,13 @@
 import { useState } from "react";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { useIsMounted } from "../../../shared/hooks/use-is-mounted.ts";
 import type { useUpdateAgent } from "../hooks/use-update-agent.ts";
 import type { AgentLimits, AgentSummary } from "../interfaces/agents.interfaces.ts";
-import { isVersionConflict, mapSaveLimitsError } from "../messages/agents.messages.ts";
+import {
+  isVersionConflict,
+  limitsNotSavedCopy,
+  mapSaveLimitsError,
+} from "../messages/agents.messages.ts";
 import { AgentDetailsCard } from "./agent-details-card.tsx";
 import { AgentLimitsForm, type LimitsFieldErrors } from "./agent-limits-form.tsx";
 import { AgentStatusCard } from "./agent-status-card.tsx";
@@ -41,6 +46,7 @@ export function AgentOverviewTab({
   onNotice,
 }: AgentOverviewTabProps) {
   const [conflictCount, setConflictCount] = useState(0);
+  const isMounted = useIsMounted();
 
   function saveLimits(
     changes: Partial<AgentLimits>,
@@ -55,8 +61,12 @@ export function AgentOverviewTab({
       {
         onError: (error) => {
           const mapped = mapSaveLimitsError(error);
-          onNotice(mapped.banner ?? null);
-          showFieldErrors(mapped.fieldErrors);
+          if (isMounted.current || mapped.fieldErrors === undefined) {
+            onNotice(mapped.banner ?? null);
+            showFieldErrors(mapped.fieldErrors);
+          } else {
+            onNotice(limitsNotSavedCopy(mapped.fieldErrors));
+          }
           if (isVersionConflict(error)) {
             setConflictCount((count) => count + 1);
           }

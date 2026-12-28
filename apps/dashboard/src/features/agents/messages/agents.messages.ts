@@ -6,7 +6,7 @@ import {
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { type FieldMapping, toFieldErrors } from "../../../shared/errors/field-errors.ts";
-import { lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
+import { hasNoApiAnswer, lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 import { CALL_LIMIT_RANGES } from "../constants/agent-limits.ts";
 import type { AgentDetailsField } from "../validators/agent-details.schema.ts";
 import type { AgentLimitsField } from "../validators/agent-limits.schema.ts";
@@ -62,7 +62,7 @@ const AGENT_LOST_ANSWER_COPY = lostAnswerCopy(
 /** For any write to an existing agent: limits, details, status, archive. */
 export function mapAgentWriteError(error: unknown): DisplayError {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
+  if (hasNoApiAnswer(error)) {
     return AGENT_LOST_ANSWER_COPY;
   }
   if (classified.kind !== "api") {
@@ -139,7 +139,7 @@ const LIMITS_FIELDS: FieldMappings<AgentLimitsField> = {
 
 export function mapCreateAgentError(error: unknown): FormError<CreateAgentField> {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
+  if (hasNoApiAnswer(error)) {
     return {
       banner: lostAnswerCopy("The agent may exist. Check the list before you try again."),
     };
@@ -178,6 +178,15 @@ export function mapSaveDetailsError(error: unknown): FormError<AgentDetailsField
   return mapAgentFormError(error, DETAILS_FIELDS);
 }
 
+/** For a refused save whose form is gone, so its fields can't show the reasons. */
+export function limitsNotSavedCopy(fieldErrors: Partial<Record<string, string>>): DisplayError {
+  return {
+    tone: "blocked",
+    title: "The limits were not saved",
+    message: [...new Set(Object.values(fieldErrors))].join(" "),
+  };
+}
+
 const CREATE_KEY_FIELDS: FieldMappings<CreateKeyField> = {
   mode: { field: "mode", message: () => AGENT_FIELD_COPY.keyMode },
   expiresAt: { field: "expiresAt", message: () => AGENT_FIELD_COPY.keyExpiry },
@@ -210,7 +219,7 @@ export function isAlreadyRevoked(error: unknown): boolean {
 
 export function mapRevokeKeyError(error: unknown): DisplayError {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
+  if (hasNoApiAnswer(error)) {
     return lostAnswerCopy("The key may be revoked. Check the list before you try again.");
   }
   if (classified.kind === "api") {

@@ -1224,6 +1224,24 @@ describe("agents: writes whose result is late, lost or unknown", () => {
     expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
   });
 
+  it("A42: limits refused by the server are shown after a switch to the Keys tab", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const gate = createGate();
+    intercept(server, "PATCH", `${AGENTS_API}/${agent.id}`, async () => {
+      await gate.wait;
+      return validationResponse("refused", [{ field: "maxCallsPerDay", rule: "range" }]);
+    });
+    const app = await openAgent(agent);
+    await replaceText(app, field("Calls per day"), "100");
+    await app.user.click(button(/^save limits$/i));
+    await app.user.click(screen.getByRole("tab", { name: /^keys$/i }));
+
+    gate.open();
+
+    expect(await screen.findByText("The limits were not saved")).toBeInTheDocument();
+  });
+
   it("A43: a lost answer on resume does not claim failure, and the page shows the real status", async () => {
     const server = setup();
     const agent = seedAgent(server, { status: "paused" });
@@ -1265,6 +1283,46 @@ describe("agents: writes whose result is late, lost or unknown", () => {
 
     expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "billing-bot" })).toBeInTheDocument();
+  });
+
+  it.each([502, 503, 504])(
+    "A43: a %i from a proxy on resume does not claim failure, because the change may be saved",
+    async (status) => {
+      const server = setup();
+      const agent = seedAgent(server, { status: "paused" });
+      intercept(server, "PATCH", `${AGENTS_API}/${agent.id}`, async (forward) => {
+        await forward();
+        return new Response("<html>proxy error</html>", { status });
+      });
+      const app = await openAgent(agent);
+
+      await app.user.click(
+        screen.getAllByRole("button", { name: /^resume agent$/i })[0] ?? document.body,
+      );
+
+      expect(await screen.findByText(LOST_ANSWER)).toBeInTheDocument();
+      expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+    },
+  );
+
+  it("A43: a 504 on revoke and on create does not claim failure", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const key = server.seedAgentKey(agent, { keyPrefix: "vf_live_Ab3d" });
+    const gatewayTimeout = () => Promise.resolve(new Response("", { status: 504 }));
+    intercept(server, "POST", `/api/v1/workspaces/${WS_ID}/keys/${key.id}/revoke`, gatewayTimeout);
+    const app = await openAgent(agent, "?tab=keys");
+    await app.user.click(await screen.findByRole("button", { name: "Revoke vf_live_Ab3d…" }));
+    await app.user.click(button(/^revoke key$/i, await screen.findByRole("dialog")));
+    expect(await screen.findByText(LOST_ANSWER)).toBeInTheDocument();
+    app.unmount();
+
+    intercept(server, "POST", AGENTS_API, gatewayTimeout);
+    const list = openList();
+    const dialog = await openCreateAgent(list);
+    await replaceText(list, field("Name", dialog), "billing-bot");
+    await list.user.click(button(/^create agent$/i, dialog));
+    expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
   });
 
   it("A44: a 504 on Create key warns that a key may exist and offers no second try", async () => {
