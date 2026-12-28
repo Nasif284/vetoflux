@@ -1,5 +1,6 @@
 import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
+import { hasNoApiAnswer } from "../../../shared/errors/lost-answer.ts";
 import type { ToastContent } from "../../../shared/ui/use-toast.ts";
 import type { SyncResult } from "../interfaces/upstreams.interfaces.ts";
 import { ROLE_REFUSED_COPY, toolListProblem, tooManyCallsCopy } from "./upstreams.messages.ts";
@@ -20,7 +21,7 @@ export function syncedToast(name: string, result: SyncResult): ToastContent {
 
 export function mapSyncError(error: unknown): DisplayError {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
+  if (hasNoApiAnswer(error)) {
     return {
       tone: "held",
       title: "We lost the answer",

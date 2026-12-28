@@ -1,4 +1,4 @@
-import { toVisibleString } from "../lib/visible-text.ts";
+import { toVisibleName } from "../lib/visible-text.ts";
 
 export interface PartHeadingProps {
   readonly field: string;
@@ -13,7 +13,7 @@ export function PartHeading({ field, label }: PartHeadingProps) {
     <h3
       className={`font-mono text-label wrap-anywhere text-text-tertiary ${isServerName ? "" : "uppercase"}`}
     >
-      {toVisibleString(label)}
+      {toVisibleName(label)}
     </h3>
   );
 }

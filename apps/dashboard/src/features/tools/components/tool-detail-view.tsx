@@ -67,7 +67,9 @@ export function ToolDetailView({
   const note = canManage ? footerNote(tool, state) : VIEWER_NOTE;
   const awaitsNewReview =
     isReplaced ||
-    (state.kind !== "unknown" && state.kind !== "approved" && state.current.number > 1);
+    (state.kind === "unknown"
+      ? tool.status !== ToolStatuses.ACTIVE
+      : state.kind !== "approved" && state.current.number > 1);
   const isUnknown = !reviewQuery.isPending && state.kind === "unknown";
 
   function showOutdated(error: unknown): void {

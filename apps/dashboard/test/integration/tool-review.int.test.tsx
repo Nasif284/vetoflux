@@ -914,6 +914,17 @@ describe("tool review: nothing is approved unseen", () => {
       "Calls \u0430\u0440\u0440\u04cf\u0435",
       "Calls ⟨U+0430⟩⟨U+0440⟩",
     ],
+    ["a host without https", "Mail billing@g\u1ecdogle.com", "g⟨U+1ECD⟩ogle.com"],
+    ["the first letter of a host", "Ask \u0137eepass.info", "⟨U+0137⟩eepass.info"],
+    ["a mark inside a host", "Ask gi\u0307thub.com", "gi⟨U+0307⟩thub.com"],
+    ["a kana slash in a host", "acme.com\u30celogin.evil.example", "com⟨U+30CE⟩login"],
+    ["an estimated sign", "Calls googl\u212e", "googl⟨U+212E⟩"],
+    ["Bengali zeros", "Calls g\u09e6\u09e6gle", "g⟨U+09E6⟩⟨U+09E6⟩gle"],
+    ["a Bengali four", "Refund up to \u09ea USD", "to ⟨U+09EA⟩ USD"],
+    ["Korean circles", "Calls g\u3147\u3147gle", "g⟨U+3147⟩⟨U+3147⟩gle"],
+    ["two wide slashes", "https\uff1a\uff0f\uff0facme", "https⟨U+FF1A⟩⟨U+FF0F⟩⟨U+FF0F⟩acme"],
+    ["a Hebrew letter in a word", "Calls g\u05e1ogle", "g⟨U+05E1⟩ogle"],
+    ["a Cyrillic word with a straight u", "\u0440\u0430\u04af\u0440\u0430\u04cf", "⟨U+04AF⟩"],
     ["an overlay mark", "Never\u20e5 send", "Never⟨U+20E5⟩ send"],
     ["a blank symbol", "Reads\u{1d159} files", "Reads⟨U+1D159⟩ files"],
   ])("T45: %s shows as a code on a first review", async (_case, description, shown) => {
@@ -961,6 +972,53 @@ describe("tool review: nothing is approved unseen", () => {
 
     expect(await card("Definition · v1")).toHaveTextContent(description);
     expect(document.body).not.toHaveTextContent("⟨U+");
+  });
+
+  it.each([
+    ["units", "The timeout is 10\u00b5s, the size 5 \u03bcm."],
+    ["Chinese after a URL", "请访问https://example.com，然后点击按钮。返回结果。"],
+    ["Chinese between hosts", "使用example.com的数据，然后访问api.example.org。"],
+    ["Hebrew and Arabic with API", "ה-API קורא קובץ. الـAPI يقرأ ١٠ ملفات."],
+    ["Russian, Tamil and Georgian with API", "Нужен API-ключ. API-ஐ API-ის"],
+    ["Hausa, Azerbaijani and Hawaiian", "ƙasa şəkil Hawaiʻi"],
+    ["marks around a host", "Visit “example.com”—it’s example.com’s page… café"],
+    ["a file name", "Opens résumé.pdf, then stops."],
+  ])("T45: %s stays readable", async (_case, description) => {
+    const world = setupTools();
+    await openTool(seedTool(world, { versions: [{ definition: { description } }] }));
+
+    expect(await card("Definition · v1")).toHaveTextContent(description);
+    expect(document.body).not.toHaveTextContent("⟨U+");
+  });
+
+  it("T45: a digit swapped for one of another script shows as a code in the comparison", async () => {
+    const world = setupTools();
+    const tool = seedChanged(world, [
+      { definition: { description: "Refund: 8" } },
+      { definition: { description: "Refund: \u09ea" } },
+    ]);
+    await openTool(tool);
+
+    await card("What changed");
+    expect(diffLines("added")).toEqual(["Refund: ⟨U+09EA⟩"]);
+  });
+
+  it("T45: the name of an unknown field shows every letter that is not ASCII", async () => {
+    const world = setupTools();
+    await openTool(seedTool(world, { versions: [{ definition: { annotatiọns: true } }] }));
+
+    expect(await screen.findByText("annotati⟨U+1ECD⟩ns")).toBeInTheDocument();
+  });
+
+  it("T45: a definition full of quotes does not freeze the page", async () => {
+    const world = setupTools();
+    const inputSchema = { type: "object", description: '"'.repeat(32_000) };
+    const start = performance.now();
+    await openTool(seedTool(world, { versions: [{ definition: { inputSchema } }] }));
+    await card("Definition · v1");
+
+    // The slow pattern needed 3 s and more for each render.
+    expect(performance.now() - start).toBeLessThan(2_500);
   });
 
   it("T45: ordinary Russian, Hindi and accented text stays readable", async () => {
@@ -1186,6 +1244,16 @@ describe("tool review: honest answers", () => {
     await user.click(button("Save labels"));
 
     expect(await screen.findByText("Confirmed by a person.")).toBeInTheDocument();
+  });
+
+  it("T52: labels are not called confirmed for this definition while its review can't be read", async () => {
+    const world = setupTools();
+    intercept(world.server, isFingerprints, () =>
+      Promise.resolve(errorResponse(400, "VF_INTERNAL")),
+    );
+    await openTool(seedTool(world, { versions: [V1, V2], approved: 1, labelSource: "confirmed" }));
+
+    expect(await screen.findByText(/maybe for an earlier definition/i)).toBeInTheDocument();
   });
 
   it("T53: a turned-off tool with a rejected version does not promise to work by itself", async () => {

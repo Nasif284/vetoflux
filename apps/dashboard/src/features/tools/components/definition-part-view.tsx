@@ -1,9 +1,10 @@
+import { useMemo } from "react";
 import { CodeBlock } from "../../../shared/ui/code-block.tsx";
 import { isLong } from "../lib/approval-block.ts";
 import type { DefinitionPart } from "../lib/definition-parts.ts";
 import { partSegments } from "../lib/part-text.ts";
 import { lineCount } from "../lib/text-lines.ts";
-import { escapeForCopy, toVisibleString } from "../lib/visible-text.ts";
+import { escapeForCopy, toVisibleName } from "../lib/visible-text.ts";
 import { PartHeading } from "./part-heading.tsx";
 import { ShowAllLines } from "./show-all-lines.tsx";
 import { UntrustedText } from "./untrusted-text.tsx";
@@ -15,10 +16,17 @@ export interface DefinitionPartViewProps {
 }
 
 function blockTitle({ field, label }: DefinitionPart): string {
-  return field === label ? toVisibleString(field) : label.toLowerCase();
+  return field === label ? toVisibleName(field) : label.toLowerCase();
 }
 
 export function DefinitionPartView({ part, isOpen, onOpen }: DefinitionPartViewProps) {
+  const isFolded = isLong([part]) && !isOpen;
+  // A definition can be long, and the page renders again at every click.
+  const segments = useMemo(
+    () => (part.text === null ? [] : partSegments(part.text, part, isFolded)),
+    [part, isFolded],
+  );
+
   if (part.text === null) {
     return (
       <div className="flex w-full flex-col gap-16">
@@ -27,8 +35,7 @@ export function DefinitionPartView({ part, isOpen, onOpen }: DefinitionPartViewP
       </div>
     );
   }
-  const isFolded = isLong([part]) && !isOpen;
-  const text = <UntrustedText segments={partSegments(part.text, part, isFolded)} />;
+  const text = <UntrustedText segments={segments} />;
   const title = blockTitle(part);
 
   return (

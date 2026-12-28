@@ -189,6 +189,28 @@ describe("tools: sync", () => {
     expect(document.body).not.toHaveTextContent(/did not sync/i);
   });
 
+  it.each([502, 503, 504])(
+    "T55: a %i from a proxy on a sync does not claim failure",
+    async (status) => {
+      const world = setupTools();
+      intercept(
+        world.server,
+        (method, url) => method === "POST" && url.pathname.endsWith("/sync-tools"),
+        async (forward) => {
+          await forward();
+          return new Response("<html>proxy error</html>", { status });
+        },
+      );
+      const app = await openUpstream(world);
+
+      await app.user.click(await screen.findByRole("button", { name: /^sync tools now$/i }));
+
+      expect(await screen.findByText(/we lost the answer/i)).toBeInTheDocument();
+      expect(screen.getByText(/the sync may still finish/i)).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/something went wrong/i);
+    },
+  );
+
   it("T3: add, then sync: the Tools tab opens with the tools and a toast with the counts", async () => {
     const { server } = setupTools();
     intercept(

@@ -8,7 +8,7 @@ import type { ToolVersion } from "../interfaces/tools.interfaces.ts";
 import type { DefinitionChanges } from "../lib/definition-changes.ts";
 import { type DefinitionPart, partLabel } from "../lib/definition-parts.ts";
 import { versionLabel } from "../lib/review-state.ts";
-import { toVisibleString } from "../lib/visible-text.ts";
+import { toVisibleName } from "../lib/visible-text.ts";
 import { currentVersionHeading } from "../messages/review.messages.ts";
 import { DefinitionDiff } from "./definition-diff.tsx";
 import { DefinitionPartView } from "./definition-part-view.tsx";
@@ -28,7 +28,7 @@ export interface ChangesCardProps {
 
 function unchangedText(unchanged: readonly DefinitionPart[]): string {
   const names = unchanged.map(({ field, label }) =>
-    partLabel(field) === field ? toVisibleString(field) : label.toLowerCase(),
+    partLabel(field) === field ? toVisibleName(field) : label.toLowerCase(),
   );
   return `Not changed: ${names.join(", ")}.`;
 }

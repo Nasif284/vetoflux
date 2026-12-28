@@ -90,6 +90,13 @@ export function toVisibleString(text: string): string {
     .join("");
 }
 
+/** Security: a name that the server chose is short and read quickly, so only ASCII stays as it is. */
+export function toVisibleName(name: string): string {
+  return toVisibleLine(name, { format: "text", showNonAscii: true })
+    .map((segment) => segment.text)
+    .join("");
+}
+
 export function countHiddenCharacters(text: string): number {
   return text.match(HIDDEN)?.length ?? 0;
 }

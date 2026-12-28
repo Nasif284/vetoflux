@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import type { DefinitionPart } from "../lib/definition-parts.ts";
 import { countHiddenIn, countLookAlikesIn } from "../lib/part-text.ts";
@@ -7,8 +8,8 @@ export interface HiddenCharactersBannerProps {
 }
 
 export function HiddenCharactersBanner({ parts }: HiddenCharactersBannerProps) {
-  const hidden = countHiddenIn(parts);
-  const lookAlikes = countLookAlikesIn(parts);
+  const hidden = useMemo(() => countHiddenIn(parts), [parts]);
+  const lookAlikes = useMemo(() => countLookAlikesIn(parts), [parts]);
 
   return (
     <>
