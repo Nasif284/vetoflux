@@ -1242,6 +1242,48 @@ describe("agents: writes whose result is late, lost or unknown", () => {
     expect(await screen.findByText("The limits were not saved")).toBeInTheDocument();
   });
 
+  it("A42: a refusal that names no known field is still explained after a tab switch", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const gate = createGate();
+    intercept(server, "PATCH", `${AGENTS_API}/${agent.id}`, async () => {
+      await gate.wait;
+      return validationResponse("refused", [{ field: "somethingNew", rule: "range" }]);
+    });
+    const app = await openAgent(agent);
+    await replaceText(app, field("Calls per day"), "100");
+    await app.user.click(button(/^save limits$/i));
+    await app.user.click(screen.getByRole("tab", { name: /^keys$/i }));
+
+    gate.open();
+
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+    expect(screen.queryByText(/were not saved/)).not.toBeInTheDocument();
+  });
+
+  it("A42: several refused limits are shown as separate sentences after a tab switch", async () => {
+    const server = setup();
+    const agent = seedAgent(server);
+    const gate = createGate();
+    intercept(server, "PATCH", `${AGENTS_API}/${agent.id}`, async () => {
+      await gate.wait;
+      return validationResponse("refused", [
+        { field: "dailyBudgetMicros", rule: "range" },
+        { field: "maxCallsPerDay", rule: "range" },
+      ]);
+    });
+    const app = await openAgent(agent);
+    await replaceText(app, field("Calls per day"), "100");
+    await app.user.click(button(/^save limits$/i));
+    await app.user.click(screen.getByRole("tab", { name: /^keys$/i }));
+
+    gate.open();
+
+    expect(
+      await screen.findByText(/like 25\.00\. Use a whole number from .*\d\.$/),
+    ).toBeInTheDocument();
+  });
+
   it("A43: a lost answer on resume does not claim failure, and the page shows the real status", async () => {
     const server = setup();
     const agent = seedAgent(server, { status: "paused" });

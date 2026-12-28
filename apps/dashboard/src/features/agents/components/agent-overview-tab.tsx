@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { hasFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { useIsMounted } from "../../../shared/hooks/use-is-mounted.ts";
 import type { useUpdateAgent } from "../hooks/use-update-agent.ts";
 import type { AgentLimits, AgentSummary } from "../interfaces/agents.interfaces.ts";
@@ -61,7 +62,7 @@ export function AgentOverviewTab({
       {
         onError: (error) => {
           const mapped = mapSaveLimitsError(error);
-          if (isMounted.current || mapped.fieldErrors === undefined) {
+          if (isMounted.current || !hasFieldErrors(mapped.fieldErrors)) {
             onNotice(mapped.banner ?? null);
             showFieldErrors(mapped.fieldErrors);
           } else {

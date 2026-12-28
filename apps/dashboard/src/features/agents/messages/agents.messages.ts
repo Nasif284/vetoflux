@@ -5,7 +5,11 @@ import {
   type DisplayError,
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
-import { type FieldMapping, toFieldErrors } from "../../../shared/errors/field-errors.ts";
+import {
+  type FieldMapping,
+  joinFieldErrors,
+  toFieldErrors,
+} from "../../../shared/errors/field-errors.ts";
 import { hasNoApiAnswer, lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 import { CALL_LIMIT_RANGES } from "../constants/agent-limits.ts";
 import type { AgentDetailsField } from "../validators/agent-details.schema.ts";
@@ -183,7 +187,7 @@ export function limitsNotSavedCopy(fieldErrors: Partial<Record<string, string>>)
   return {
     tone: "blocked",
     title: "The limits were not saved",
-    message: [...new Set(Object.values(fieldErrors))].join(" "),
+    message: joinFieldErrors(fieldErrors),
   };
 }
 

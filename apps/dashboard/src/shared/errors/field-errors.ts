@@ -29,6 +29,18 @@ export function toFieldErrors<TField extends string>(
   return { fieldErrors, hasUnknownField };
 }
 
+export function hasFieldErrors(
+  fieldErrors: Partial<Record<string, string>> | undefined,
+): fieldErrors is Partial<Record<string, string>> {
+  return fieldErrors !== undefined && Object.keys(fieldErrors).length > 0;
+}
+
+/** For a form that is gone: its messages as sentences in one text. */
+export function joinFieldErrors(fieldErrors: Partial<Record<string, string>>): string {
+  const messages = Object.values(fieldErrors).filter((message) => message !== undefined);
+  return [...new Set(messages)].map((message) => message.replace(/\.?$/, ".")).join(" ");
+}
+
 export function applyFieldErrors<TField extends string>(
   fieldErrors: Partial<Record<TField, string>> | undefined,
   fieldOrder: readonly TField[],
