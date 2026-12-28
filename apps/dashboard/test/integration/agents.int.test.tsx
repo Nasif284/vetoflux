@@ -784,9 +784,12 @@ describe("agents: keys", () => {
     await expect(navigator.clipboard.readText()).resolves.toBe(secret);
   });
 
-  it.each(["rotated", "compromised"])(
-    "A25: revoke sends the reason %s and the row shows Revoked",
-    async (reason) => {
+  it.each([
+    { reason: "rotated", shownReason: /· rotated/i },
+    { reason: "compromised", shownReason: /· compromised/i },
+  ])(
+    "A25: revoke sends the reason $reason and the row shows Revoked",
+    async ({ reason, shownReason }) => {
       const server = setup();
       const agent = seedAgent(server);
       const key = server.seedAgentKey(agent, { keyPrefix: "vf_live_Ab3d" });
@@ -802,7 +805,7 @@ describe("agents: keys", () => {
       await app.user.click(button(/^revoke key$/i, dialog));
 
       const row = await screen.findByRole("row", { name: /revoked/i });
-      expect(row).toHaveTextContent(new RegExp(`· ${reason}`, "i"));
+      expect(row).toHaveTextContent(shownReason);
       expect(bodiesOf(server, "POST")).toEqual([{ reason }]);
       expect(key.revokeReason).toBe(reason);
     },
@@ -1160,10 +1163,10 @@ describe("agents: writes whose result is late, lost or unknown", () => {
   });
 
   it.each([
-    { open: "Pause agent", confirm: /^pause agent$/i, method: "PATCH" },
-    { open: "Archive", confirm: /^archive agent$/i, method: "DELETE" },
-    { open: "Edit", confirm: /^save details$/i, method: "PATCH" },
-  ])("A42: Esc does not close $open while it runs", async ({ open, confirm, method }) => {
+    { open: "Pause agent", opens: /^pause agent/i, confirm: /^pause agent$/i, method: "PATCH" },
+    { open: "Archive", opens: /^archive/i, confirm: /^archive agent$/i, method: "DELETE" },
+    { open: "Edit", opens: /^edit/i, confirm: /^save details$/i, method: "PATCH" },
+  ])("A42: Esc does not close $open while it runs", async ({ open, opens, confirm, method }) => {
     const server = setup();
     const agent = seedAgent(server);
     const gate = createGate();
@@ -1172,7 +1175,7 @@ describe("agents: writes whose result is late, lost or unknown", () => {
       return new Response("{}", { status: 500 });
     });
     const app = await openAgent(agent);
-    const [opener] = screen.getAllByRole("button", { name: new RegExp(`^${open}`, "i") });
+    const [opener] = screen.getAllByRole("button", { name: opens });
     await app.user.click(opener ?? document.body);
     const dialog = await screen.findByRole("dialog");
     if (open === "Edit") {
