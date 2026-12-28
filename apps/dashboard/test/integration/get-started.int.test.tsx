@@ -772,6 +772,35 @@ describe("get started: agent and key", () => {
     expect(await within(drawer).findByRole("checkbox", { name: "list_orders" })).toBeChecked();
   });
 
+  it("G12: a grant form that is still loading never opens over the dialog for a new key", async () => {
+    const server = setup();
+    server.seedUpstream(WS_ID, PROVIDER);
+    const agent = server.seedAgent(WS_ID, { name: "support-bot" });
+    const { user } = await openSetup(3);
+    const open = await screen.findByRole("button", { name: "Set grant for openai" });
+    const gate = createGate();
+    let answered = 0;
+    intercept(
+      server,
+      (method, url) => method === "GET" && url.pathname.endsWith(`/agents/${agent.id}`),
+      async (forward) => {
+        await gate.wait;
+        answered += 1;
+        return forward();
+      },
+    );
+    await user.click(open);
+    await user.click(button("Create key"));
+    const dialog = await screen.findByRole("dialog", { name: "Create a key for support-bot" });
+    gate.open();
+    await waitFor(() => {
+      expect(answered).toBe(1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(screen.getAllByRole("dialog")).toEqual([dialog]);
+  });
+
   it("G12: when the agent is archived, its grant form closes and never saves for the next one", async () => {
     const server = setup();
     server.seedUpstream(WS_ID, PROVIDER);
