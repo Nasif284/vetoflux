@@ -1,7 +1,10 @@
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import { parseUpstreamId } from "../../upstreams/index.ts";
 import { NEW_AGENT_LIMITS } from "../constants/agent-limits.ts";
 import type {
+  AgentDetail,
   AgentDetailResponse,
+  AgentGrant,
   AgentKeyResponse,
   AgentKeyResponsePage,
   AgentKeysPageData,
@@ -16,8 +19,11 @@ import type {
   CreateAgentRequest,
   CreatedAgentKey,
   CreatedAgentKeyResponse,
+  GrantResponse,
   RevokeAgentKeyInput,
   RevokeAgentKeyRequest,
+  SetAgentGrantInput,
+  SetAgentGrantRequest,
   UpdateAgentInput,
   UpdateAgentRequest,
 } from "../interfaces/agents.interfaces.ts";
@@ -58,11 +64,29 @@ export function toAgentKeySummary(key: AgentKeyResponse): AgentKeySummary {
   };
 }
 
+function toAgentGrant(grant: GrantResponse): AgentGrant {
+  return {
+    upstreamId: grant.upstreamId,
+    upstreamName: grant.upstreamName,
+    toolScope: grant.toolScope,
+    allowedToolNames: grant.allowedToolNames,
+    maxOutputTokens: grant.maxOutputTokens,
+    updatedAt: grant.updatedAt,
+  };
+}
+
 function agentUrl(workspaceId: string, agentId: string): string {
   if (!AGENT_ID_PATTERN.test(agentId)) {
     throw new Error("Invalid agent id");
   }
   return `/api/v1/workspaces/${workspaceId}/agents/${agentId}`;
+}
+
+function grantUrl(workspaceId: string, agentId: string, upstreamId: string): string {
+  if (parseUpstreamId(upstreamId) === null) {
+    throw new Error("Invalid upstream id");
+  }
+  return `${agentUrl(workspaceId, agentId)}/grants/${upstreamId}`;
 }
 
 export function createAgentsService(http: HttpClient) {
@@ -82,11 +106,11 @@ export function createAgentsService(http: HttpClient) {
       workspaceId: string,
       agentId: string,
       signal?: AbortSignal,
-    ): Promise<AgentSummary> {
+    ): Promise<AgentDetail> {
       const response = await http.request<AgentDetailResponse>(agentUrl(workspaceId, agentId), {
         signal,
       });
-      return toAgentSummary(response);
+      return { ...toAgentSummary(response), grants: response.grants.map(toAgentGrant) };
     },
     async createAgent(workspaceId: string, input: CreateAgentInput): Promise<AgentSummary> {
       const body: CreateAgentRequest = { ...input, ...NEW_AGENT_LIMITS };
@@ -110,6 +134,27 @@ export function createAgentsService(http: HttpClient) {
     },
     async archiveAgent(workspaceId: string, agentId: string): Promise<void> {
       await http.request<AgentResponse>(agentUrl(workspaceId, agentId), { method: "DELETE" });
+    },
+    async setAgentGrant(
+      workspaceId: string,
+      agentId: string,
+      upstreamId: string,
+      input: SetAgentGrantInput,
+    ): Promise<void> {
+      const body: SetAgentGrantRequest = input;
+      await http.request<GrantResponse>(grantUrl(workspaceId, agentId, upstreamId), {
+        method: "PUT",
+        body,
+      });
+    },
+    async removeAgentGrant(
+      workspaceId: string,
+      agentId: string,
+      upstreamId: string,
+    ): Promise<void> {
+      await http.request<undefined>(grantUrl(workspaceId, agentId, upstreamId), {
+        method: "DELETE",
+      });
     },
     async listAgentKeys(
       workspaceId: string,

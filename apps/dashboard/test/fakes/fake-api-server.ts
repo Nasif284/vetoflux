@@ -13,6 +13,7 @@ import {
   UPSTREAM_KINDS,
   upstreamSettingsFrom,
 } from "./fake-upstreams.ts";
+import { type GrantSettings, readGrant } from "./fake-grants.ts";
 import {
   applySync,
   approveFingerprint,
@@ -49,6 +50,8 @@ type CreatedAgentKeyResponseEnvelope = components["schemas"]["CreatedAgentKeyRes
 type ErrorCode = components["schemas"]["ErrorBody"]["code"];
 type ErrorDetail = components["schemas"]["ErrorDetailResponse"];
 type ErrorResponse = components["schemas"]["ErrorResponse"];
+type GrantResponse = components["schemas"]["GrantResponse"];
+type GrantResponseEnvelope = components["schemas"]["GrantResponseEnvelope"];
 type InvitePreviewResponseEnvelope = components["schemas"]["InvitePreviewResponseEnvelope"];
 type InviteResponse = components["schemas"]["InviteResponse"];
 type InviteResponseEnvelope = components["schemas"]["InviteResponseEnvelope"];
@@ -427,7 +430,12 @@ function randomKeyPart(): string {
     .replaceAll("=", "");
 }
 
-function parsePageParam(raw: string | null, defaultValue: number, min: number, max: number): number | null {
+function parsePageParam(
+  raw: string | null,
+  defaultValue: number,
+  min: number,
+  max: number,
+): number | null {
   if (raw === null) {
     return defaultValue;
   }
@@ -592,7 +600,8 @@ export class FakeApiServer {
       displayName: user.display_name,
       role,
       version: options.version ?? 1,
-      joinedAt: options.joinedAt ?? new Date(Date.UTC(2026, 11, 10, 0, members.length)).toISOString(),
+      joinedAt:
+        options.joinedAt ?? new Date(Date.UTC(2026, 11, 10, 0, members.length)).toISOString(),
       invitedBy: options.invitedBy ?? null,
     };
     members.push(member);
@@ -660,6 +669,42 @@ export class FakeApiServer {
     };
     this.#agents.push(agent);
     return agent;
+  }
+
+  /** Gives the agent this access to the upstream, as a saved grant would. */
+  seedGrant(
+    agent: FakeAgentRecord,
+    upstream: FakeUpstreamRecord,
+    settings: Partial<GrantSettings> = {},
+  ): GrantResponse {
+    const now = new Date().toISOString();
+    const previous = agent.grants.find((grant) => grant.upstreamId === upstream.id);
+    const grant: GrantResponse = {
+      upstreamId: upstream.id,
+      upstreamName: upstream.name,
+      toolScope: "all",
+      allowedToolNames: [],
+      allowedModels: [],
+      maxOutputTokens: null,
+      ...settings,
+      createdAt: previous?.createdAt ?? now,
+      updatedAt: now,
+    };
+    this.removeGrant(agent, upstream.id);
+    agent.grants = [...agent.grants, grant];
+    upstream.grantedAgents = [
+      ...upstream.grantedAgents,
+      { agentId: agent.id, agentName: agent.name },
+    ];
+    return grant;
+  }
+
+  removeGrant(agent: FakeAgentRecord, upstreamId: string): void {
+    agent.grants = agent.grants.filter((grant) => grant.upstreamId !== upstreamId);
+    const upstream = this.#findUpstream(agent.workspaceId, upstreamId);
+    if (upstream !== undefined) {
+      upstream.grantedAgents = upstream.grantedAgents.filter(({ agentId }) => agentId !== agent.id);
+    }
   }
 
   /** Returns the stored record: changing it is a change made by somebody else. */
@@ -924,6 +969,21 @@ export class FakeApiServer {
       }
     }
 
+    const grantMatch = /^\/api\/v1\/workspaces\/([^/]+)\/agents\/([^/]+)\/grants\/(up_[^/]+)$/.exec(
+      url.pathname,
+    );
+    if (grantMatch !== null) {
+      const workspaceId = grantMatch[1] ?? "";
+      const agentId = grantMatch[2] ?? "";
+      const upstreamId = grantMatch[3] ?? "";
+      if (method === "PUT") {
+        return this.#handleSetGrant(authorization, workspaceId, agentId, upstreamId, body);
+      }
+      if (method === "DELETE") {
+        return this.#handleRemoveGrant(authorization, workspaceId, agentId, upstreamId);
+      }
+    }
+
     const agentKeysMatch = /^\/api\/v1\/workspaces\/([^/]+)\/agents\/([^/]+)\/keys$/.exec(
       url.pathname,
     );
@@ -983,8 +1043,9 @@ export class FakeApiServer {
       }
     }
 
-    const rotateMatch =
-      /^\/api\/v1\/workspaces\/([^/]+)\/upstreams\/(up_[^/]+)\/credentials$/.exec(url.pathname);
+    const rotateMatch = /^\/api\/v1\/workspaces\/([^/]+)\/upstreams\/(up_[^/]+)\/credentials$/.exec(
+      url.pathname,
+    );
     if (rotateMatch !== null && method === "POST") {
       return this.#handleRotateCredential(
         authorization,
@@ -1018,8 +1079,9 @@ export class FakeApiServer {
       }
     }
 
-    const fingerprintsMatch =
-      /^\/api\/v1\/workspaces\/([^/]+)\/tools\/([^/]+)\/fingerprints$/.exec(url.pathname);
+    const fingerprintsMatch = /^\/api\/v1\/workspaces\/([^/]+)\/tools\/([^/]+)\/fingerprints$/.exec(
+      url.pathname,
+    );
     if (fingerprintsMatch !== null && method === "GET") {
       return this.#handleListFingerprints(
         authorization,
@@ -1339,7 +1401,11 @@ export class FakeApiServer {
     authorization: string | null,
     workspaceId: string,
   ):
-    | { readonly user: FakeUserRecord; readonly workspace: FakeWorkspaceRecord; readonly member: FakeMemberRecord }
+    | {
+        readonly user: FakeUserRecord;
+        readonly workspace: FakeWorkspaceRecord;
+        readonly member: FakeMemberRecord;
+      }
     | Response {
     const auth = this.#authenticate(authorization);
     if (auth instanceof Response) {
@@ -2130,8 +2196,7 @@ export class FakeApiServer {
     Object.assign(upstream, {
       authType,
       authHeaderName: authHeaderName ?? null,
-      credentialVersion:
-        credential === undefined ? null : (upstream.credentialVersion ?? 0) + 1,
+      credentialVersion: credential === undefined ? null : (upstream.credentialVersion ?? 0) + 1,
       credentialHint: credentialHint(credential),
     });
     this.#touchUpstream(upstream);
@@ -2205,7 +2270,8 @@ export class FakeApiServer {
     const result = applySync(
       this.#toolsOf(upstreamId),
       this.#servedTools.get(upstreamId) ?? [],
-      (name, definition) => this.seedTool(workspaceId, { upstreamId, name, versions: [{ definition }] }),
+      (name, definition) =>
+        this.seedTool(workspaceId, { upstreamId, name, versions: [{ definition }] }),
     );
     upstream.status = "active";
     upstream.lastSyncedAt = result.syncedAt;
@@ -2510,6 +2576,78 @@ export class FakeApiServer {
       message: "Agent retrieved.",
       data: { ...toAgentResponse(agent), grants: agent.grants },
     };
+    return this.#json(200, envelope);
+  }
+
+  /** The agent whose grants a write may change, or the 403, 404 or 409 that the API answers. */
+  #writableAgent(
+    authorization: string | null,
+    workspaceId: string,
+    agentId: string,
+  ): FakeAgentRecord | Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const agent = this.#findAgent(workspaceId, agentId);
+    if (agent === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    if (agent.archivedAt !== null) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    return agent;
+  }
+
+  #handleSetGrant(
+    authorization: string | null,
+    workspaceId: string,
+    agentId: string,
+    upstreamId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const agent = this.#writableAgent(authorization, workspaceId, agentId);
+    if (agent instanceof Response) {
+      return agent;
+    }
+    const upstream = this.#findUpstream(workspaceId, upstreamId);
+    if (upstream === undefined || upstream.archivedAt !== null) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const listedTools = this.#toolsOf(upstreamId)
+      .filter((tool) => !tool.archived)
+      .map((tool) => tool.name);
+    const settings = readGrant(parsed, upstream.kind, listedTools);
+    if ("rule" in settings) {
+      return this.#validationJson([settings]);
+    }
+    const envelope: GrantResponseEnvelope = {
+      statusCode: 200,
+      message: "Grant saved.",
+      data: this.seedGrant(agent, upstream, settings),
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleRemoveGrant(
+    authorization: string | null,
+    workspaceId: string,
+    agentId: string,
+    upstreamId: string,
+  ): Response {
+    const agent = this.#writableAgent(authorization, workspaceId, agentId);
+    if (agent instanceof Response) {
+      return agent;
+    }
+    if (!agent.grants.some((grant) => grant.upstreamId === upstreamId)) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    this.removeGrant(agent, upstreamId);
+    const envelope: MessageResponse = { statusCode: 200, message: "Grant removed." };
     return this.#json(200, envelope);
   }
 

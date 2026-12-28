@@ -23,7 +23,7 @@ export interface FormError<TField extends string> {
   readonly banner?: DisplayError;
 }
 
-type FieldMappings<TField extends string> = Readonly<
+export type FieldMappings<TField extends string> = Readonly<
   Record<string, FieldMapping<TField> | undefined>
 >;
 
@@ -94,7 +94,7 @@ export function mapAgentWriteError(error: unknown): DisplayError {
   }
 }
 
-function toFormError<TField extends string>(
+export function toFormError<TField extends string>(
   error: ApiError,
   fields: FieldMappings<TField>,
 ): FormError<TField> {

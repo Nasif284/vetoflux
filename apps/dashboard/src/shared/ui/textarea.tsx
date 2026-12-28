@@ -11,6 +11,9 @@ export interface TextareaProps {
   readonly rows?: number;
   readonly help?: string;
   readonly error?: string;
+  /** Marks the field as wrong when its message is somewhere else, at `describedBy`. */
+  readonly isInvalid?: boolean;
+  readonly describedBy?: string;
   readonly disabled?: boolean;
   readonly required?: boolean;
   readonly className?: string;
@@ -29,6 +32,8 @@ export function Textarea({
   rows,
   help,
   error,
+  isInvalid = false,
+  describedBy = fieldDescribedBy(id, help, error),
   disabled = false,
   required = false,
   className = "",
@@ -36,7 +41,7 @@ export function Textarea({
   onChange,
   onBlur,
 }: TextareaProps) {
-  const hasError = error !== undefined;
+  const hasError = isInvalid || error !== undefined;
 
   const stateClasses = disabled
     ? "bg-bg-muted border-border-strong text-text-tertiary cursor-not-allowed resize-none"
@@ -57,7 +62,7 @@ export function Textarea({
         disabled={disabled}
         required={required}
         aria-invalid={hasError || undefined}
-        aria-describedby={fieldDescribedBy(id, help, error)}
+        aria-describedby={describedBy}
         onChange={onChange}
         onBlur={onBlur}
         className={`block min-h-[88px] w-full rounded-md border px-12 py-8 text-body placeholder:text-text-tertiary focus:outline-none ${stateClasses}`}

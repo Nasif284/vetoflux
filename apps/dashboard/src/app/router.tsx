@@ -101,7 +101,9 @@ export function AppRouter() {
           <Route path="agents" element={<AgentsPage buildAgentPath={agentPath} />} />
           <Route
             path="agents/:agentId"
-            element={<AgentDetailPage buildAgentsPath={agentsPath} />}
+            element={
+              <AgentDetailPage buildAgentsPath={agentsPath} buildUpstreamPath={upstreamPath} />
+            }
           />
           <Route
             path="upstreams"

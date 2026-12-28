@@ -8,6 +8,7 @@ import { Table, TableBody } from "../../../shared/ui/table.tsx";
 import { TabPanel, Tabs } from "../../../shared/ui/tabs.tsx";
 import { parseListPage } from "../../../shared/validators/list-page.schema.ts";
 import { canManageAgents, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
+import { AgentGrantsTab } from "../components/agent-grants-tab.tsx";
 import { AgentHeader } from "../components/agent-header.tsx";
 import { AgentKeysTab } from "../components/agent-keys-tab.tsx";
 import { AgentNotFound } from "../components/agent-not-found.tsx";
@@ -20,16 +21,17 @@ import { PauseAgentDialog } from "../components/pause-agent-dialog.tsx";
 import { AGENT_TAB_ITEMS, type AgentTab, AgentTabs } from "../constants/agent-tabs.ts";
 import { useAgent } from "../hooks/use-agent.ts";
 import { useUpdateAgent } from "../hooks/use-update-agent.ts";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { AgentDetail } from "../interfaces/agents.interfaces.ts";
 import { isNotFound, mapAgentWriteError, mapLoadError } from "../messages/agents.messages.ts";
 import { parseAgentId } from "../validators/agent-id.schema.ts";
 import { parseAgentTab } from "../validators/agent-tab.schema.ts";
 
 export interface AgentDetailPageProps {
   readonly buildAgentsPath: (slug: string) => string;
+  readonly buildUpstreamPath: (slug: string, upstreamId: string) => string;
 }
 
-export function AgentDetailPage({ buildAgentsPath }: AgentDetailPageProps) {
+export function AgentDetailPage({ buildAgentsPath, buildUpstreamPath }: AgentDetailPageProps) {
   const workspace = useCurrentWorkspace();
   const params = useParams<{ agentId: string }>();
   const agentId = parseAgentId(params.agentId);
@@ -63,28 +65,36 @@ export function AgentDetailPage({ buildAgentsPath }: AgentDetailPageProps) {
         </div>
       ) : null}
       {agentQuery.data !== undefined ? (
-        <AgentDetail
+        <AgentDetailView
           key={agentQuery.data.id}
           workspaceId={workspace.workspaceId}
           agent={agentQuery.data}
           canManage={canManageAgents(workspace.myRole)}
           agentsPath={agentsPath}
+          buildUpstreamPath={(upstreamId) => buildUpstreamPath(workspace.slug, upstreamId)}
         />
       ) : null}
     </WorkspacePage>
   );
 }
 
-interface AgentDetailProps {
+interface AgentDetailViewProps {
   readonly workspaceId: string;
-  readonly agent: AgentSummary;
+  readonly agent: AgentDetail;
   readonly canManage: boolean;
   readonly agentsPath: string;
+  readonly buildUpstreamPath: (upstreamId: string) => string;
 }
 
 type OpenDialog = "none" | "pause" | "archive" | "details";
 
-function AgentDetail({ workspaceId, agent, canManage, agentsPath }: AgentDetailProps) {
+function AgentDetailView({
+  workspaceId,
+  agent,
+  canManage,
+  agentsPath,
+  buildUpstreamPath,
+}: AgentDetailViewProps) {
   const tabsId = useId();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -143,7 +153,9 @@ function AgentDetail({ workspaceId, agent, canManage, agentsPath }: AgentDetailP
       <Tabs
         idPrefix={tabsId}
         label="Agent sections"
-        items={AGENT_TAB_ITEMS}
+        items={AGENT_TAB_ITEMS.map((item) =>
+          item.id === AgentTabs.GRANTS ? { ...item, count: agent.grants.length } : item,
+        )}
         activeId={activeTab}
         onSelect={selectTab}
       />
@@ -166,7 +178,8 @@ function AgentDetail({ workspaceId, agent, canManage, agentsPath }: AgentDetailP
             }}
             onNotice={setNotice}
           />
-        ) : (
+        ) : null}
+        {activeTab === AgentTabs.KEYS ? (
           <AgentKeysTab
             workspaceId={workspaceId}
             agent={agent}
@@ -177,7 +190,16 @@ function AgentDetail({ workspaceId, agent, canManage, agentsPath }: AgentDetailP
             }}
             onNotice={setNotice}
           />
-        )}
+        ) : null}
+        {activeTab === AgentTabs.GRANTS ? (
+          <AgentGrantsTab
+            workspaceId={workspaceId}
+            agent={agent}
+            canEdit={canEdit}
+            buildUpstreamPath={buildUpstreamPath}
+            onNotice={setNotice}
+          />
+        ) : null}
       </TabPanel>
       {openDialog === "pause" ? (
         <PauseAgentDialog workspaceId={workspaceId} agent={agent} onClose={closeDialog} />

@@ -1,4 +1,5 @@
 import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import { MAX_FULL_PAGES, TOOLS_PER_FULL_PAGE } from "../constants/list-limits.ts";
 import { MAX_REVIEW_PAGES, VERSIONS_PER_PAGE } from "../constants/review-limits.ts";
 import type {
   ToolDetail,
@@ -115,6 +116,34 @@ export function createToolsService(http: HttpClient) {
         { signal },
       );
       return { items: response.data.map(toToolSummary), meta: response.meta };
+    },
+    /** Reads every page, and throws when a tool may be missing from what it read. */
+    async listUpstreamTools(
+      workspaceId: string,
+      upstreamId: string,
+      signal?: AbortSignal,
+    ): Promise<readonly ToolSummary[]> {
+      const tools = new Map<string, ToolSummary>();
+      let totalPages = 1;
+      let totalItems = 0;
+      for (let page = 1; page <= totalPages; page += 1) {
+        const { data, meta } = await http.request<ToolResponsePage>(
+          `${toolsUrl(workspaceId)}?page=${String(page)}&limit=${String(TOOLS_PER_FULL_PAGE)}${toFilterQuery({ status: null, upstreamId })}`,
+          { signal },
+        );
+        for (const tool of data) {
+          tools.set(tool.id, toToolSummary(tool));
+        }
+        ({ totalPages, totalItems } = meta);
+        if (totalPages > MAX_FULL_PAGES) {
+          throw new Error("Too many tools to list");
+        }
+      }
+      // Security: a list that moved between two pages could hide a tool from the person who grants.
+      if (tools.size !== totalItems) {
+        throw new Error("The tool list changed while it was read");
+      }
+      return [...tools.values()];
     },
     async countTools(
       workspaceId: string,
