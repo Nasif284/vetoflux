@@ -66,7 +66,8 @@ export function ToolDetailView({
   const reason = reasonCopy(tool, state, review?.lastRejected ?? null, membersQuery.data);
   const note = canManage ? footerNote(tool, state) : VIEWER_NOTE;
   const awaitsNewReview =
-    state.kind !== "unknown" && state.kind !== "approved" && state.current.number > 1;
+    isReplaced ||
+    (state.kind !== "unknown" && state.kind !== "approved" && state.current.number > 1);
   const isUnknown = !reviewQuery.isPending && state.kind === "unknown";
 
   function showOutdated(error: unknown): void {
@@ -173,6 +174,7 @@ export function ToolDetailView({
           <ToolLabelsCard
             workspaceId={workspaceId}
             tool={tool}
+            shownId={shown.currentFingerprintId}
             canManage={canManage}
             awaitsNewReview={awaitsNewReview}
             onNotice={setNotice}

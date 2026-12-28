@@ -11,6 +11,8 @@ import { isVersionConflict, mapToolWriteError } from "../messages/tools.messages
 export interface ToolLabelsCardProps {
   readonly workspaceId: string;
   readonly tool: ToolSummary;
+  /** The definition on screen, which may be older than the tool's current one. */
+  readonly shownId: string | null;
   readonly canManage: boolean;
   /** A later definition than the first one is not approved yet. */
   readonly awaitsNewReview: boolean;
@@ -25,6 +27,7 @@ interface EditedLabels {
 export function ToolLabelsCard({
   workspaceId,
   tool,
+  shownId,
   canManage,
   awaitsNewReview,
   onNotice,
@@ -41,8 +44,8 @@ export function ToolLabelsCard({
     updateTool.mutate(
       { version: tool.version, ...labels },
       {
-        onSuccess: ({ currentFingerprintId }) => {
-          setConfirmedId(currentFingerprintId);
+        onSuccess: () => {
+          setConfirmedId(shownId);
           setEdited(null);
         },
         onError: (error) => {

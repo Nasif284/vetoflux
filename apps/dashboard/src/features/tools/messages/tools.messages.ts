@@ -1,6 +1,6 @@
 import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
-import { lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
+import { hasNoApiAnswer, lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 
 const ROLE_REFUSED_COPY: DisplayError = {
   tone: "blocked",
@@ -63,7 +63,7 @@ export function isReviewOutdated(error: unknown): boolean {
 /** For approve, reject, labels, and turning a tool off or on. */
 export function mapToolWriteError(error: unknown): DisplayError {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
+  if (hasNoApiAnswer(error)) {
     return lostAnswerCopy(
       "The change may be saved. Check what this page shows before you try again.",
     );

@@ -894,6 +894,75 @@ describe("tool review: nothing is approved unseen", () => {
     expect(diffLines("added")).toEqual(["Ask the ⟨U+0441⟩⟨U+043E⟩⟨U+0440⟩ first"]);
   });
 
+  it.each([
+    ["a script g", "Calls \u0261oogle.com", "Calls ⟨U+0261⟩oogle.com"],
+    ["a dotless i", "Calls g\u0131thub.com", "Calls g⟨U+0131⟩thub.com"],
+    ["a script a", "Calls \u0251cme.com", "Calls ⟨U+0251⟩cme.com"],
+    ["a sans-serif a", "Calls \u{1d5ba}cme.com", "Calls ⟨U+1D5BA⟩cme.com"],
+    ["a Lisu A", "Calls \ua4eecme.com", "Calls ⟨U+A4EE⟩cme.com"],
+    ["a one dot leader", "Calls acme\u2024com", "Calls acme⟨U+2024⟩com"],
+    [
+      "a division slash",
+      "https://api.acme.example\u2215v1.evil.example/",
+      "example⟨U+2215⟩v1.evil",
+    ],
+    ["a fraction slash", "Calls acme.com\u2044v1", "acme.com⟨U+2044⟩v1"],
+    ["a fullwidth slash", "Calls acme.com\uff0fv1", "acme.com⟨U+FF0F⟩v1"],
+    ["any other character of a URL", "https://acme\u3002com/x", "https://acme⟨U+3002⟩com/x"],
+    [
+      "a word of only look-alikes",
+      "Calls \u0430\u0440\u0440\u04cf\u0435",
+      "Calls ⟨U+0430⟩⟨U+0440⟩",
+    ],
+    ["an overlay mark", "Never\u20e5 send", "Never⟨U+20E5⟩ send"],
+    ["a blank symbol", "Reads\u{1d159} files", "Reads⟨U+1D159⟩ files"],
+  ])("T45: %s shows as a code on a first review", async (_case, description, shown) => {
+    const world = setupTools();
+    await openTool(seedTool(world, { versions: [{ definition: { description } }] }));
+
+    const definition = await card("Definition · v1");
+    expect(definition).toHaveTextContent(shown);
+    expect(
+      within(definition).getAllByText(/^This text has \d+ (look-alike|hidden)/).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("T45: a property name in look-alike letters shows as codes", async () => {
+    const world = setupTools();
+    const inputSchema = {
+      type: "object",
+      properties: { "\u0441\u0441": { type: "string" }, "\u0445": {}, "na\u00efve": {} },
+    };
+    await openTool(seedTool(world, { versions: [{ definition: { inputSchema } }] }));
+
+    const definition = await card("Definition · v1");
+    for (const name of ['"⟨U+0441⟩⟨U+0441⟩"', '"⟨U+0445⟩"', '"na⟨U+00EF⟩ve"']) {
+      expect(definition).toHaveTextContent(name);
+    }
+  });
+
+  it("T45: a look-alike word shows as codes when other words of the line change too", async () => {
+    const world = setupTools();
+    const tool = seedChanged(world, [
+      { definition: { description: "Ask the cop first" } },
+      { definition: { description: "Ask the \u0441\u043e\u0440 now" } },
+    ]);
+    await openTool(tool);
+
+    await card("What changed");
+    expect(diffLines("added")).toEqual(["Ask the ⟨U+0441⟩⟨U+043E⟩⟨U+0440⟩ now"]);
+  });
+
+  it("T45: ordinary Chinese, Japanese, Greek and Vietnamese text stays readable", async () => {
+    const world = setupTools();
+    const description =
+      "使用API设计（测试），完成！APIサーバーを読む。 Διαβάζει και γράφει. Đọc tệp ở đây. 10–20 m², “ok”… œuvre";
+    await openTool(seedTool(world, { versions: [{ definition: { description } }] }));
+
+    expect(await card("Definition · v1")).toHaveTextContent(description);
+    expect(document.body).not.toHaveTextContent("⟨U+");
+  });
+
   it("T45: ordinary Russian, Hindi and accented text stays readable", async () => {
     const world = setupTools();
     const description = "Читает файл. पृष्ठ पढ़ता है। Café déjà vu.";
@@ -1067,6 +1136,45 @@ describe("tool review: honest answers", () => {
     expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Sends data out" })).toBeChecked();
   });
+
+  it("T52: labels saved while an older definition is on screen do not count for the new one", async () => {
+    const world = setupTools();
+    const tool = seedTool(world, { versions: [V1], approved: 1 });
+    const app = await openTool(tool);
+    await card("Definition · v1");
+    serveDefinition(tool, { name: tool.name, description: "The second text." });
+    await app.queryClient.invalidateQueries();
+    const load = await screen.findByRole("button", { name: "Load the new definition" });
+
+    await app.user.click(button("Save labels"));
+
+    expect(await screen.findByText(/maybe for an earlier definition/i)).toBeInTheDocument();
+    await app.user.click(load);
+    await card("What changed");
+    expect(screen.getByText(/maybe for an earlier definition/i)).toBeInTheDocument();
+  });
+
+  it.each([502, 503, 504])(
+    "T50: a %i from a proxy on approve does not claim failure",
+    async (status) => {
+      const world = setupTools();
+      const { user } = await openTool(seedChanged(world));
+      const approve = await screen.findByRole("button", { name: "Approve v2" });
+      intercept(
+        world.server,
+        (method, url) => method === "POST" && url.pathname.endsWith("/approve"),
+        async (forward) => {
+          await forward();
+          return new Response("<html>proxy error</html>", { status });
+        },
+      );
+
+      await user.click(approve);
+
+      expect(await screen.findByText(/we lost the answer/i)).toBeInTheDocument();
+      expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+    },
+  );
 
   it("T52: labels confirmed before a change that waits for a review say so", async () => {
     const world = setupTools();

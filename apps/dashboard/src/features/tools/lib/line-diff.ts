@@ -1,4 +1,4 @@
-import { toLatinTwins } from "./look-alikes.ts";
+import { toAsciiTwins } from "./look-alikes.ts";
 import { withoutHiddenCharacters } from "./visible-text.ts";
 
 export interface DiffRow {
@@ -69,7 +69,7 @@ function countCommonStart(before: readonly string[], after: readonly string[]): 
 
 /** What a line looks like: a composed and a decomposed é, for example, look the same. */
 function appearance(line: string): string {
-  return toLatinTwins(withoutHiddenCharacters(line).normalize("NFKC"));
+  return toAsciiTwins(withoutHiddenCharacters(line).normalize("NFKC"));
 }
 
 function changedLooks(lines: readonly string[], isCommon: readonly boolean[]): Set<string> {

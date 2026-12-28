@@ -16,7 +16,7 @@ export interface VisibleOptions {
 
 // Security: control, format and unassigned characters, odd spaces, and marks that strike out text.
 const HIDDEN =
-  /(?![\n\t ])[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Z}\p{Me}\p{Default_Ignorable_Code_Point}\u2800\ufffc]|[\u0334-\u0338]|(?<=\p{M}\p{M})\p{M}/gu;
+  /(?![\n\t ])[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Z}\p{Me}\p{Default_Ignorable_Code_Point}\u2800\ufffc\u{13441}\u{13442}\u{1d159}]|[\u0334-\u0338]|\u{16fe4}|[\u20d2-\u20d3]|[\u20e5-\u20e6]|[\u20ea-\u20eb]|(?<=\p{M}\p{M})\p{M}/gu;
 const HIDDEN_OR_NON_ASCII = /(?![\n\t ])(?:\p{Cc}|\P{ASCII})/gu;
 const LONG_BLANK_RUN = /[ \t]{21,}/g;
 const NOT_PRINTABLE_ASCII = /[^\n\t\x20-\x7e]/g;
