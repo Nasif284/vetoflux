@@ -14,6 +14,7 @@ import type {
   AgentGrant,
   SetAgentGrantInput,
 } from "../interfaces/agents.interfaces.ts";
+import { GrantChangedError } from "../lib/grant-check.ts";
 import { grantSubtitle, toGrantFormValues } from "../lib/grant-form.ts";
 import { missingToolNames } from "../lib/missing-tool-names.ts";
 import { mapSetGrantError } from "../messages/grants.messages.ts";
@@ -57,6 +58,7 @@ export function SetGrantDrawer({
 }: SetGrantDrawerProps) {
   const formId = useId();
   const [upstream, setUpstream] = useState(edited?.upstream ?? null);
+  const [shownGrant, setShownGrant] = useState(edited?.grant ?? null);
   const setGrant = useSetAgentGrant(workspaceId, agent.id);
   const form = useForm<SetGrantFormValues, unknown, SetAgentGrantInput>({
     resolver: zodResolver(setGrantSchema),
@@ -90,6 +92,7 @@ export function SetGrantDrawer({
   function changeUpstream(next: UpstreamSummary | null): void {
     setGrant.reset();
     setUpstream(next);
+    setShownGrant(null);
     form.reset(toGrantFormValues(next));
   }
 
@@ -98,10 +101,15 @@ export function SetGrantDrawer({
       return;
     }
     setGrant.mutate(
-      { upstreamId: upstream.id, input },
+      { upstreamId: upstream.id, input, shown: shownGrant },
       {
         onSuccess: onClose,
         onError: (error) => {
+          if (error instanceof GrantChangedError) {
+            setShownGrant(error.current);
+            form.reset(toGrantFormValues(upstream, error.current ?? undefined));
+            return;
+          }
           const { fieldErrors } = mapSetGrantError(error, upstream.kind, false);
           applyFieldErrors(fieldErrors, FIELD_ORDER, (field, message, shouldFocus) => {
             form.setError(field, { message }, { shouldFocus });
@@ -119,12 +127,12 @@ export function SetGrantDrawer({
       description={grantSubtitle(agent.name, upstream, tools)}
       footer={
         <>
-          {edited !== null && canEdit ? (
+          {shownGrant !== null && canEdit ? (
             <Button
               variant="ghost"
               disabled={setGrant.isPending}
               onClick={() => {
-                onRemove(edited.grant);
+                onRemove(shownGrant);
               }}
             >
               Remove grant
@@ -152,7 +160,7 @@ export function SetGrantDrawer({
         <GrantUpstreamField
           id={`${formId}-upstream`}
           upstream={upstream}
-          choices={edited === null ? choices : null}
+          choices={shownGrant === null ? choices : null}
           disabled={setGrant.isPending}
           onChange={changeUpstream}
         />
@@ -164,18 +172,20 @@ export function SetGrantDrawer({
           />
         ) : null}
         {upstream !== null ? (
-          <GrantAccessFields
-            idPrefix={formId}
-            form={form}
-            upstream={upstream}
-            upstreamPath={buildUpstreamPath(upstream.id)}
-            savedGrant={edited?.grant}
-            tools={tools}
-            haveToolsFailed={toolsQuery.isError}
-            onReloadTools={() => {
-              void toolsQuery.refetch();
-            }}
-          />
+          <fieldset disabled={setGrant.isPending} className="contents">
+            <GrantAccessFields
+              idPrefix={formId}
+              form={form}
+              upstream={upstream}
+              upstreamPath={buildUpstreamPath(upstream.id)}
+              savedGrant={shownGrant ?? undefined}
+              tools={tools}
+              haveToolsFailed={toolsQuery.isError}
+              onReloadTools={() => {
+                void toolsQuery.refetch();
+              }}
+            />
+          </fieldset>
         ) : null}
       </form>
     </Drawer>

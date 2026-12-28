@@ -71,7 +71,7 @@ export function GrantAccessFields({
       />
       {isListed && isRemote ? (
         <GrantToolChecklist
-          key={upstream.id}
+          key={`${upstream.id}:${savedGrant?.updatedAt ?? ""}`}
           tools={tools}
           hasFailed={haveToolsFailed}
           onRetry={onReloadTools}

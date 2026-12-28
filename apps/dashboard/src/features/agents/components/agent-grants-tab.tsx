@@ -4,8 +4,11 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconAgents } from "../../../shared/ui/icons/agents.tsx";
 import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
-import { useAllUpstreams } from "../../upstreams/index.ts";
+import { Spinner } from "../../../shared/ui/spinner.tsx";
+import { useAllUpstreams, type UpstreamSummary } from "../../upstreams/index.ts";
+import { useLoadCurrentGrants } from "../hooks/use-load-current-grants.ts";
 import type { AgentDetail, AgentGrant } from "../interfaces/agents.interfaces.ts";
+import { grantFor } from "../lib/grant-check.ts";
 import { mapLoadError } from "../messages/agents.messages.ts";
 import { GRANT_ALREADY_REMOVED_COPY } from "../messages/grants.messages.ts";
 import { AgentGrantRow } from "./agent-grant-row.tsx";
@@ -39,12 +42,34 @@ export function AgentGrantsTab({
   onNotice,
 }: AgentGrantsTabProps) {
   const upstreamsQuery = useAllUpstreams(workspaceId);
+  const loadGrants = useLoadCurrentGrants(workspaceId, agent.id);
   const [panel, setPanel] = useState<OpenPanel>(CLOSED);
   const upstreams = upstreamsQuery.data;
 
-  function open(next: OpenPanel): void {
+  function openRemove(grant: AgentGrant): void {
     onNotice(null);
-    setPanel(next);
+    // Drops a form that is still loading, so it can't open over this dialog.
+    loadGrants.reset();
+    setPanel({ kind: "remove", grant });
+  }
+
+  /** `upstream` is null for a new grant. */
+  function openForm(upstream: UpstreamSummary | null): void {
+    onNotice(null);
+    loadGrants.mutate(undefined, {
+      onSuccess: (current) => {
+        const grant = upstream === null ? null : grantFor(current, upstream.id);
+        if (upstream !== null && grant === null) {
+          onNotice(GRANT_ALREADY_REMOVED_COPY);
+          return;
+        }
+        const edited = upstream !== null && grant !== null ? { grant, upstream } : null;
+        setPanel({ kind: "set", edited });
+      },
+      onError: (error) => {
+        onNotice(mapLoadError(error, "Could not load the current grants"));
+      },
+    });
   }
 
   function close(): void {
@@ -56,7 +81,7 @@ export function AgentGrantsTab({
       icon={<IconPlus size={16} />}
       disabled={upstreams === undefined}
       onClick={() => {
-        open({ kind: "set", edited: null });
+        openForm(null);
       }}
     >
       Add grant
@@ -73,6 +98,7 @@ export function AgentGrantsTab({
             grant only opens access: rules can still block a call or hold it for approval.
           </p>
         </div>
+        {loadGrants.isPending ? <Spinner size="sm" label="Loading the current grants" /> : null}
         {agent.grants.length > 0 ? addButton : null}
       </div>
       {upstreamsQuery.isError ? (
@@ -103,11 +129,11 @@ export function AgentGrantsTab({
                   canEdit={canEdit}
                   onEdit={() => {
                     if (upstream !== undefined) {
-                      open({ kind: "set", edited: { grant, upstream } });
+                      openForm(upstream);
                     }
                   }}
                   onRemove={() => {
-                    open({ kind: "remove", grant });
+                    openRemove(grant);
                   }}
                 />
               );
@@ -125,9 +151,7 @@ export function AgentGrantsTab({
           canEdit={canEdit}
           buildUpstreamPath={buildUpstreamPath}
           onClose={close}
-          onRemove={(grant) => {
-            open({ kind: "remove", grant });
-          }}
+          onRemove={openRemove}
         />
       ) : null}
       {panel.kind === "remove" ? (

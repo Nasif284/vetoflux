@@ -328,6 +328,7 @@ describe("grants: drawer", () => {
     expect(drawer).toBeVisible();
     expect(save(drawer)).toBeDisabled();
     expect(button("Cancel", drawer)).toBeDisabled();
+    expect(within(drawer).getByLabelText("Max output tokens")).toBeDisabled();
 
     gate.open();
     await expectClosed();
@@ -568,6 +569,45 @@ describe("grants: tool checklist", () => {
     expect(save(drawer)).toBeDisabled();
   });
 
+  it("no tick can change while the grant is being saved", async () => {
+    const world = setupGrants();
+    seedTools(world, ["list_orders"]);
+    const gate = createGate();
+    intercept(world.server, isGrantWrite, async (forward) => {
+      await gate.wait;
+      return forward();
+    });
+    const { user, drawer } = await openAdd(world, world.upstream);
+    await user.click(await within(drawer).findByRole("checkbox", { name: "list_orders" }));
+    await user.click(save(drawer));
+
+    expect(tick(drawer, "list_orders")).toBeDisabled();
+    for (const radio of within(drawer).getAllByRole("radio")) {
+      expect(radio).toBeDisabled();
+    }
+    gate.open();
+    await expectClosed();
+  });
+
+  it("a failed reload of the tools after a 400 blocks Save, although the old list is known", async () => {
+    const world = setupGrants();
+    seedTools(world, ["list_orders"]);
+    const refund = seedTool(world, { name: "create_refund", approved: 1 });
+    const { user, drawer } = await openAdd(world, world.upstream);
+    await user.click(await within(drawer).findByRole("checkbox", { name: "create_refund" }));
+    refund.archived = true;
+    intercept(
+      world.server,
+      (method, url) => method === "GET" && url.pathname.endsWith("/tools"),
+      () => Promise.resolve(errorResponse(400, "VF_INTERNAL")),
+    );
+    await user.click(save(drawer));
+
+    expect(await within(drawer).findByText("Could not load every tool")).toBeVisible();
+    expect(save(drawer)).toBeDisabled();
+    expect(within(drawer).queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
   it("A41: 201 ticked tools give an error and no request", async () => {
     const world = setupGrants();
     seedTools(world, numberedTools(201));
@@ -741,6 +781,32 @@ describe("grants: refused and lost saves", () => {
     expect(tick(drawer, "list_orders")).toBeChecked();
   });
 
+  it.each([502, 503, 504])("a %i from a proxy never says that it was not saved", async (status) => {
+    const world = setupOneTool();
+    intercept(world.server, isGrantWrite, async (forward) => {
+      await forward();
+      return new Response("<html>proxy error</html>", { status });
+    });
+    await saveOneTool(world);
+
+    await expectAlert("We lost the answer", /may be saved/);
+  });
+
+  it("a 504 on Remove never says that the grant is still there", async () => {
+    const world = setupOneTool();
+    world.server.seedGrant(world.agent, world.upstream);
+    intercept(
+      world.server,
+      (method) => method === "DELETE",
+      () => Promise.resolve(new Response("", { status: 504 })),
+    );
+    const user = await openGrants(world);
+    await user.click(button("Remove the grant for acme-commerce"));
+    await user.click(button("Remove grant", await screen.findByRole("dialog")));
+
+    await expectAlert("We lost the answer", /may be removed/);
+  });
+
   it("a saved grant shows on the page of the upstream too", async () => {
     const world = setupOneTool();
     const { user } = await saveOneTool(world);
@@ -752,5 +818,139 @@ describe("grants: refused and lost saves", () => {
     expect(world.server.requests.some((req) => req.path === `${WORKSPACE_API}/upstreams`)).toBe(
       true,
     );
+  });
+});
+
+describe("grants: changed by someone else", () => {
+  const LISTED = "listed" as const;
+
+  function isAgentRead(world: GrantsWorld) {
+    return (method: string, url: URL) =>
+      method === "GET" && url.pathname.endsWith(`/agents/${world.agent.id}`);
+  }
+
+  function setupTwoTools(): GrantsWorld {
+    const world = setupGrants();
+    seedTools(world, ["list_orders", "create_refund"]);
+    world.server.seedGrant(world.agent, world.upstream, {
+      toolScope: LISTED,
+      allowedToolNames: ["list_orders", "create_refund"],
+    });
+    return world;
+  }
+
+  function takeRefundAway(world: GrantsWorld): void {
+    world.server.seedGrant(world.agent, world.upstream, {
+      toolScope: LISTED,
+      allowedToolNames: ["list_orders"],
+    });
+  }
+
+  async function openOldPage(world: GrantsWorld) {
+    const user = await openGrants(world);
+    const edit = await screen.findByRole("button", { name: "Edit the grant for acme-commerce" });
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+    return { user, edit };
+  }
+
+  it("Edit on a page left open starts from the access that the server has now", async () => {
+    const world = setupTwoTools();
+    const { user, edit } = await openOldPage(world);
+    takeRefundAway(world);
+
+    await user.click(edit);
+
+    const drawer = await screen.findByRole("dialog");
+    expect(await within(drawer).findByRole("checkbox", { name: "list_orders" })).toBeChecked();
+    expect(tick(drawer, "create_refund")).not.toBeChecked();
+  });
+
+  it("Edit of a grant that someone removed opens nothing and says so", async () => {
+    const world = setupTwoTools();
+    const { user, edit } = await openOldPage(world);
+    world.server.removeGrant(world.agent, world.upstream.id);
+
+    await user.click(edit);
+
+    expect(await screen.findByText("This grant is already removed")).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("No grants yet")).toBeVisible();
+  });
+
+  it("Edit opens nothing when the current grants can't be loaded", async () => {
+    const world = setupTwoTools();
+    const { user, edit } = await openOldPage(world);
+    intercept(world.server, isAgentRead(world), () =>
+      Promise.resolve(errorResponse(500, "VF_INTERNAL")),
+    );
+
+    await user.click(edit);
+
+    expect(await screen.findByText("Could not load the current grants")).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("a tool taken away while the drawer is open does not come back with Save", async () => {
+    const world = setupTwoTools();
+    const { user, drawer } = await openEdit(world);
+    await within(drawer).findByRole("checkbox", { name: "create_refund" });
+    takeRefundAway(world);
+
+    await user.click(save(drawer));
+
+    await expectAlert("This grant changed while you were editing", /current access is shown/);
+    expect(grantBodies(world)).toHaveLength(0);
+    expect(tick(drawer, "create_refund")).not.toBeChecked();
+    expect(tick(drawer, "list_orders")).toBeChecked();
+    await user.click(save(drawer));
+    await expectClosed();
+    expect(grantBodies(world)).toEqual([
+      { toolScope: "listed", allowedToolNames: ["list_orders"] },
+    ]);
+  });
+
+  it("a grant removed while the drawer is open is not made again by Save", async () => {
+    const world = setupTwoTools();
+    const { user, drawer } = await openEdit(world);
+    await within(drawer).findByRole("checkbox", { name: "create_refund" });
+    world.server.removeGrant(world.agent, world.upstream.id);
+
+    await user.click(save(drawer));
+
+    await expectAlert("This grant changed while you were editing", /someone removed it/i);
+    expect(grantBodies(world)).toHaveLength(0);
+    expect(tick(drawer, "create_refund")).not.toBeChecked();
+    expect(within(drawer).queryByRole("button", { name: "Remove grant" })).not.toBeInTheDocument();
+  });
+
+  it("Add does not replace a grant that someone made meanwhile", async () => {
+    const world = setupGrants();
+    seedTools(world, ["list_orders", "create_refund"]);
+    const { user, drawer } = await openAdd(world, world.upstream);
+    await user.click(await within(drawer).findByRole("checkbox", { name: "create_refund" }));
+    takeRefundAway(world);
+
+    await user.click(save(drawer));
+
+    await expectAlert("This grant changed while you were editing", /current access is shown/);
+    expect(grantBodies(world)).toHaveLength(0);
+    expect(tick(drawer, "list_orders")).toBeChecked();
+    expect(tick(drawer, "create_refund")).not.toBeChecked();
+  });
+
+  it("Save sends nothing when the current grant can't be checked", async () => {
+    const world = setupTwoTools();
+    const { user, drawer } = await openEdit(world);
+    await within(drawer).findByRole("checkbox", { name: "create_refund" });
+    intercept(world.server, isAgentRead(world), () =>
+      Promise.resolve(errorResponse(500, "VF_INTERNAL")),
+    );
+
+    await user.click(save(drawer));
+
+    await expectAlert("Could not check the current grant", /nothing was saved/i);
+    expect(grantBodies(world)).toHaveLength(0);
   });
 });

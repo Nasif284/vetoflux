@@ -1,8 +1,9 @@
 import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
-import { lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
+import { hasNoApiAnswer, lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 import { type UpstreamKind, UpstreamKinds } from "../../upstreams/index.ts";
 import { OUTPUT_TOKENS_RANGE } from "../constants/grant-limits.ts";
+import { GrantChangedError, GrantUnknownError } from "../lib/grant-check.ts";
 import type { SetGrantField } from "../validators/set-grant.schema.ts";
 import { wholeNumberCopy } from "./agent-field.messages.ts";
 import { type FormError, mapAgentWriteError, toFormError } from "./agents.messages.ts";
@@ -29,14 +30,36 @@ export const GRANT_ALREADY_REMOVED_COPY: DisplayError = {
   message: "The list has been updated.",
 };
 
+const GRANT_UNKNOWN_COPY: DisplayError = {
+  tone: "blocked",
+  title: "Could not check the current grant",
+  message: "Nothing was saved. Try again.",
+};
+
+function grantChangedCopy(isStillThere: boolean): DisplayError {
+  return {
+    tone: "held",
+    title: "This grant changed while you were editing",
+    message: isStillThere
+      ? "Nothing was saved. The current access is shown; make your change again."
+      : "Nothing was saved. Someone removed it; choose the access again only if the agent still needs it.",
+  };
+}
+
 /** `isArchived`: the agent as it was read again after the error, because both cases are a 409. */
 export function mapSetGrantError(
   error: unknown,
   kind: UpstreamKind,
   isArchived: boolean,
 ): FormError<SetGrantField> {
+  if (error instanceof GrantChangedError) {
+    return { banner: grantChangedCopy(error.current !== null) };
+  }
+  if (error instanceof GrantUnknownError) {
+    return { banner: GRANT_UNKNOWN_COPY };
+  }
   const classified = classifyError(error);
-  if (classified.kind === "network") {
+  if (hasNoApiAnswer(error)) {
     return {
       banner: lostAnswerCopy("The grant may be saved. Check the list before you try again."),
     };
@@ -69,7 +92,7 @@ export function mapSetGrantError(
 }
 
 export function mapRemoveGrantError(error: unknown): DisplayError {
-  return classifyError(error).kind === "network"
+  return hasNoApiAnswer(error)
     ? lostAnswerCopy("The grant may be removed. Check the list before you try again.")
     : mapAgentWriteError(error);
 }
