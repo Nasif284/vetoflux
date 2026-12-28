@@ -4,7 +4,12 @@ import type {
   AgentGrant,
   SetAgentGrantInput,
 } from "../interfaces/agents.interfaces.ts";
-import { GrantChangedError, grantFor, GrantUnknownError } from "../lib/grant-check.ts";
+import {
+  GrantChangedError,
+  grantFor,
+  GrantUnknownError,
+  isSameAccess,
+} from "../lib/grant-check.ts";
 import { useAgentsService } from "./use-agents-service.ts";
 import { useReadAgent } from "./use-read-agent.ts";
 import { useRefreshGrants } from "./use-refresh-grants.ts";
@@ -30,13 +35,17 @@ export function useSetAgentGrant(workspaceId: string, agentId: string) {
   }
 
   return useMutation({
-    mutationFn: async ({ upstreamId, input, shown }: SetGrantVariables) => {
+    mutationFn: async ({ upstreamId, input, shown }: SetGrantVariables): Promise<void> => {
       const current = grantFor(await readCurrent(), upstreamId);
       // Security: the API has no version here, so an old form could bring removed access back.
       if (current?.updatedAt !== shown?.updatedAt) {
+        if (current !== null && isSameAccess(current, input)) {
+          // Already saved, as by an earlier try whose answer was lost.
+          return;
+        }
         throw new GrantChangedError(current);
       }
-      return agentsService.setAgentGrant(workspaceId, agentId, upstreamId, input);
+      await agentsService.setAgentGrant(workspaceId, agentId, upstreamId, input);
     },
     onSuccess: (_result, { upstreamId }) => refreshGrant(upstreamId),
     onError: (error, { upstreamId }) => refreshAfterGrantFailure(error, upstreamId),

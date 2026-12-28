@@ -30,33 +30,45 @@ export const GRANT_ALREADY_REMOVED_COPY: DisplayError = {
   message: "The list has been updated.",
 };
 
-const GRANT_UNKNOWN_COPY: DisplayError = {
-  tone: "blocked",
-  title: "Could not check the current grant",
-  message: "Nothing was saved. Try again.",
-};
+function notSentText(mayBeSaved: boolean): string {
+  return mayBeSaved
+    ? "This save was not sent, but the earlier save may have worked."
+    : "Nothing was saved.";
+}
 
-function grantChangedCopy(isStillThere: boolean): DisplayError {
+function grantUnknownCopy(mayBeSaved: boolean): DisplayError {
+  return {
+    tone: "blocked",
+    title: "Could not check the current grant",
+    message: `${notSentText(mayBeSaved)} Try again.`,
+  };
+}
+
+function grantChangedCopy(isStillThere: boolean, mayBeSaved: boolean): DisplayError {
   return {
     tone: "held",
     title: "This grant changed while you were editing",
     message: isStillThere
-      ? "Nothing was saved. The current access is shown; make your change again."
-      : "Nothing was saved. Someone removed it; choose the access again only if the agent still needs it.",
+      ? `${notSentText(mayBeSaved)} The current access is shown; make your change again.`
+      : `${notSentText(mayBeSaved)} Someone removed it. If the agent still needs access, choose it here or add a new grant.`,
   };
 }
 
-/** `isArchived`: the agent as it was read again after the error, because both cases are a 409. */
+/**
+ * `isArchived`: the agent as it was read again after the error, because both cases are a 409.
+ * `mayBeSaved`: the answer to an earlier save of this form was lost.
+ */
 export function mapSetGrantError(
   error: unknown,
   kind: UpstreamKind,
   isArchived: boolean,
+  mayBeSaved: boolean,
 ): FormError<SetGrantField> {
   if (error instanceof GrantChangedError) {
-    return { banner: grantChangedCopy(error.current !== null) };
+    return { banner: grantChangedCopy(error.current !== null, mayBeSaved) };
   }
   if (error instanceof GrantUnknownError) {
-    return { banner: GRANT_UNKNOWN_COPY };
+    return { banner: grantUnknownCopy(mayBeSaved) };
   }
   const classified = classifyError(error);
   if (hasNoApiAnswer(error)) {

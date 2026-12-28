@@ -894,6 +894,7 @@ describe("grants: changed by someone else", () => {
 
   it("a tool taken away while the drawer is open does not come back with Save", async () => {
     const world = setupTwoTools();
+    seedTools(world, ["get_customer"]);
     const { user, drawer } = await openEdit(world);
     await within(drawer).findByRole("checkbox", { name: "create_refund" });
     takeRefundAway(world);
@@ -904,10 +905,11 @@ describe("grants: changed by someone else", () => {
     expect(grantBodies(world)).toHaveLength(0);
     expect(tick(drawer, "create_refund")).not.toBeChecked();
     expect(tick(drawer, "list_orders")).toBeChecked();
+    await user.click(tick(drawer, "get_customer"));
     await user.click(save(drawer));
     await expectClosed();
     expect(grantBodies(world)).toEqual([
-      { toolScope: "listed", allowedToolNames: ["list_orders"] },
+      { toolScope: "listed", allowedToolNames: ["list_orders", "get_customer"] },
     ]);
   });
 
@@ -952,5 +954,121 @@ describe("grants: changed by someone else", () => {
 
     await expectAlert("Could not check the current grant", /nothing was saved/i);
     expect(grantBodies(world)).toHaveLength(0);
+  });
+
+  it("a second click on Save does not make a removed provider grant again without its cap", async () => {
+    const world = setupGrants();
+    const provider = world.server.seedUpstream(WS_ID, OPENAI);
+    world.server.seedGrant(world.agent, provider, { maxOutputTokens: 1000 });
+    const { user, drawer } = await openEdit(world, "openai");
+    world.server.removeGrant(world.agent, provider.id);
+
+    await user.click(save(drawer));
+    await expectAlert("This grant changed while you were editing", /someone removed it/i);
+    expect(save(drawer)).toBeDisabled();
+    await user.click(save(drawer));
+
+    expect(grantBodies(world)).toHaveLength(0);
+    await user.type(within(drawer).getByLabelText("Max output tokens"), "500");
+    expect(save(drawer)).toBeEnabled();
+  });
+
+  it("a second click on Save does not hide that the person's own change was dropped", async () => {
+    const world = setupTwoTools();
+    seedTools(world, ["get_customer"]);
+    const { user, drawer } = await openEdit(world);
+    await user.click(await within(drawer).findByRole("checkbox", { name: "create_refund" }));
+    world.server.seedGrant(world.agent, world.upstream, {
+      toolScope: LISTED,
+      allowedToolNames: ["list_orders", "create_refund", "get_customer"],
+    });
+
+    await user.click(save(drawer));
+    await expectAlert("This grant changed while you were editing", /current access is shown/);
+    expect(tick(drawer, "create_refund")).toBeChecked();
+    expect(save(drawer)).toBeDisabled();
+
+    await user.click(tick(drawer, "create_refund"));
+    await user.click(save(drawer));
+    await expectClosed();
+    expect(grantBodies(world)).toEqual([
+      { toolScope: "listed", allowedToolNames: ["list_orders", "get_customer"] },
+    ]);
+  });
+
+  it("another click while the grants load drops the form, so it never opens over a dialog", async () => {
+    const world = setupTwoTools();
+    const { user, edit } = await openOldPage(world);
+    const gate = createGate();
+    let answered = 0;
+    intercept(world.server, isAgentRead(world), async (forward) => {
+      await gate.wait;
+      answered += 1;
+      return forward();
+    });
+    await user.click(edit);
+    await user.click(button("Pause agent"));
+    const dialog = await screen.findByRole("dialog", { name: /pause/i });
+    gate.open();
+    await waitFor(() => {
+      expect(answered).toBe(1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(screen.getAllByRole("dialog")).toEqual([dialog]);
+  });
+});
+
+describe("grants: a retry after a lost answer", () => {
+  async function loseFirstSave(world: GrantsWorld) {
+    const provider = world.server.seedUpstream(WS_ID, OPENAI);
+    let saves = 0;
+    intercept(world.server, isGrantWrite, async (forward) => {
+      saves += 1;
+      await forward();
+      return new Response("", { status: 504 });
+    });
+    const { user, drawer } = await openAdd(world, provider);
+    await user.type(within(drawer).getByLabelText("Max output tokens"), "500");
+    await user.click(save(drawer));
+    await expectAlert("We lost the answer", /may be saved/);
+    return { user, drawer, provider, saves: () => saves };
+  }
+
+  it("finds the grant that the first save made, and sends nothing again", async () => {
+    const world = setupGrants();
+    const { user, drawer, saves } = await loseFirstSave(world);
+
+    await user.click(save(drawer));
+
+    await expectClosed();
+    expect(saves()).toBe(1);
+  });
+
+  it("does not say that nothing was saved when the grant is another one now", async () => {
+    const world = setupGrants();
+    const { user, drawer, provider } = await loseFirstSave(world);
+    world.server.seedGrant(world.agent, provider, { maxOutputTokens: 200 });
+
+    await user.click(save(drawer));
+
+    await expectAlert("This grant changed while you were editing", /earlier save may have worked/i);
+    expect(drawer).not.toHaveTextContent(/nothing was saved/i);
+    expect(within(drawer).getByLabelText("Max output tokens")).toHaveValue("200");
+  });
+
+  it("does not say that nothing was saved when the current grant can't be read", async () => {
+    const world = setupGrants();
+    const { user, drawer } = await loseFirstSave(world);
+    intercept(
+      world.server,
+      (method, url) => method === "GET" && url.pathname.endsWith(`/agents/${world.agent.id}`),
+      () => Promise.resolve(errorResponse(500, "VF_INTERNAL")),
+    );
+
+    await user.click(save(drawer));
+
+    await expectAlert("Could not check the current grant", /earlier save may have worked/i);
+    expect(drawer).not.toHaveTextContent(/nothing was saved/i);
   });
 });

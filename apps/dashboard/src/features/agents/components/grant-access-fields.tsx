@@ -66,7 +66,7 @@ export function GrantAccessFields({
         scope={toolScope}
         listedLabel={isRemote ? "Only the tools ticked below" : "Only the tools listed below"}
         onChange={(scope) => {
-          setValue("toolScope", scope);
+          setValue("toolScope", scope, { shouldDirty: true });
         }}
       />
       {isListed && isRemote ? (
@@ -78,7 +78,7 @@ export function GrantAccessFields({
           grantedNames={savedGrant?.allowedToolNames ?? []}
           tickedNames={tickedNames}
           onChange={(names) => {
-            setValue("tickedNames", names, { shouldValidate: isSubmitted });
+            setValue("tickedNames", names, { shouldValidate: isSubmitted, shouldDirty: true });
           }}
           error={errors.tickedNames?.message}
           upstreamPath={upstreamPath}

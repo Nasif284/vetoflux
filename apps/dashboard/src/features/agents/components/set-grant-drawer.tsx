@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
+import { isLostAnswer } from "../../../shared/errors/lost-answer.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Drawer } from "../../../shared/ui/drawer.tsx";
@@ -14,7 +15,7 @@ import type {
   AgentGrant,
   SetAgentGrantInput,
 } from "../interfaces/agents.interfaces.ts";
-import { GrantChangedError } from "../lib/grant-check.ts";
+import { GrantChangedError, GrantUnknownError } from "../lib/grant-check.ts";
 import { grantSubtitle, toGrantFormValues } from "../lib/grant-form.ts";
 import { missingToolNames } from "../lib/missing-tool-names.ts";
 import { mapSetGrantError } from "../messages/grants.messages.ts";
@@ -59,6 +60,8 @@ export function SetGrantDrawer({
   const formId = useId();
   const [upstream, setUpstream] = useState(edited?.upstream ?? null);
   const [shownGrant, setShownGrant] = useState(edited?.grant ?? null);
+  // The answer to an earlier save of this form was lost, so that one may be saved.
+  const [mayBeSaved, setMayBeSaved] = useState(false);
   const setGrant = useSetAgentGrant(workspaceId, agent.id);
   const form = useForm<SetGrantFormValues, unknown, SetAgentGrantInput>({
     resolver: zodResolver(setGrantSchema),
@@ -81,16 +84,24 @@ export function SetGrantDrawer({
     tools.length > 0 &&
     tickedNames.length <= MAX_GRANT_TOOLS &&
     missingToolNames(tools, tickedNames).length === 0;
+  const { isDirty } = form.formState;
+  // Security: a second click must not save what the person has not looked at yet.
+  const needsNewChoice = setGrant.error instanceof GrantChangedError && !isDirty;
   const canSave =
-    canEdit && upstream !== null && (!isRemote || toolScope === ToolScopes.ALL || isChecklistReady);
+    canEdit &&
+    !needsNewChoice &&
+    upstream !== null &&
+    (!isRemote || toolScope === ToolScopes.ALL || isChecklistReady);
   // Worked out here and not when the save failed: only the reloaded agent tells the 409s apart.
   const banner =
     upstream !== null && setGrant.isError
-      ? mapSetGrantError(setGrant.error, upstream.kind, agent.archivedAt !== null).banner
+      ? mapSetGrantError(setGrant.error, upstream.kind, agent.archivedAt !== null, mayBeSaved)
+          .banner
       : null;
 
   function changeUpstream(next: UpstreamSummary | null): void {
     setGrant.reset();
+    setMayBeSaved(false);
     setUpstream(next);
     setShownGrant(null);
     form.reset(toGrantFormValues(next));
@@ -99,6 +110,9 @@ export function SetGrantDrawer({
   function submit(input: SetAgentGrantInput): void {
     if (!canSave) {
       return;
+    }
+    if (setGrant.error instanceof GrantChangedError) {
+      setMayBeSaved(false);
     }
     setGrant.mutate(
       { upstreamId: upstream.id, input, shown: shownGrant },
@@ -110,7 +124,10 @@ export function SetGrantDrawer({
             form.reset(toGrantFormValues(upstream, error.current ?? undefined));
             return;
           }
-          const { fieldErrors } = mapSetGrantError(error, upstream.kind, false);
+          if (!(error instanceof GrantUnknownError) && isLostAnswer(error)) {
+            setMayBeSaved(true);
+          }
+          const { fieldErrors } = mapSetGrantError(error, upstream.kind, false, mayBeSaved);
           applyFieldErrors(fieldErrors, FIELD_ORDER, (field, message, shouldFocus) => {
             form.setError(field, { message }, { shouldFocus });
           });
