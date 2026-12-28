@@ -15,7 +15,7 @@ export const KIND_LABELS: Record<UpstreamKind, string> = {
 
 export const KIND_DESCRIPTIONS: Record<UpstreamKind, string> = {
   mcp_remote: "Remote, over Streamable HTTP or SSE",
-  mcp_local: "Runs next to your agent through the stdio wrapper (@vetoflux/wrap).",
+  mcp_local: "Runs next to your agent through the stdio wrapper.",
   llm_provider: "OpenAI, Anthropic or Gemini, with your own key. Needed for dollar budgets",
 };
 

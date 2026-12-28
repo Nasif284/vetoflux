@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { hasFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { useIsMounted } from "../../../shared/hooks/use-is-mounted.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { UpstreamStatuses } from "../constants/upstream-statuses.ts";
@@ -58,7 +59,7 @@ export function UpstreamSettingsTab({
         onDone: renewForm,
         onFailed: (error) => {
           const mapped = mapSaveSettingsError(error, upstream.authType);
-          if (isMounted.current || mapped.fieldErrors === undefined) {
+          if (isMounted.current || !hasFieldErrors(mapped.fieldErrors)) {
             onNotice(mapped.banner ?? null);
             showFieldErrors(mapped.fieldErrors);
           } else {

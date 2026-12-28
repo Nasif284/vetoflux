@@ -6,7 +6,11 @@ import {
   formatTryAgainSentence,
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
-import { type FieldMapping, toFieldErrors } from "../../../shared/errors/field-errors.ts";
+import {
+  type FieldMapping,
+  joinFieldErrors,
+  toFieldErrors,
+} from "../../../shared/errors/field-errors.ts";
 import { hasNoApiAnswer, lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 import { AuthTypes } from "../constants/auth-types.ts";
 import type { AuthType } from "../interfaces/upstreams.interfaces.ts";
@@ -228,7 +232,7 @@ export function settingsNotSavedCopy(fieldErrors: Partial<Record<string, string>
   return {
     tone: "blocked",
     title: "The settings were not saved",
-    message: [...new Set(Object.values(fieldErrors))].join(" "),
+    message: joinFieldErrors(fieldErrors),
   };
 }
 

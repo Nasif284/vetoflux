@@ -782,7 +782,7 @@ describe("upstreams: add", () => {
     await app.user.click(radio(/^Local MCP server/));
 
     expect(screen.getByText("The stdio wrapper is not available yet")).toBeInTheDocument();
-    expect(screen.queryByText(/npx/)).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/npx|@vetoflux\//);
     expect(screen.queryByRole("button", { name: /copy/i })).not.toBeInTheDocument();
   });
 
@@ -2075,6 +2075,25 @@ describe("upstreams: writes whose result is late, lost or aimed at a changed add
     gate.open();
 
     expect(await screen.findByText("The settings were not saved")).toBeInTheDocument();
+  });
+
+  it("U38: a refusal that names no known field is still explained after a tab switch", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { authType: "none" });
+    const gate = createGate();
+    intercept(server, "PATCH", `${UPSTREAMS_API}/${upstream.id}`, async () => {
+      await gate.wait;
+      return validationResponse("refused", [{ field: "somethingNew", rule: "range" }]);
+    });
+    const app = await openUpstream(upstream);
+    await replaceText(app, field("Server URL"), "https://10.0.0.5/mcp");
+    await app.user.click(button(/^save$/i));
+    await app.user.click(screen.getByRole("tab", { name: /^credential$/i }));
+
+    gate.open();
+
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+    expect(screen.queryByText(/were not saved/)).not.toBeInTheDocument();
   });
 
   it("U39: a credential typed for one new URL is cleared when that URL is edited", async () => {
