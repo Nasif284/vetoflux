@@ -98,7 +98,7 @@ export function AddUpstreamForm({
           form={form}
         />
         {kind === UpstreamKinds.MCP_LOCAL ? (
-          <RunWrapperCard control={form.control} />
+          <RunWrapperCard />
         ) : (
           <UpstreamCredentialCard
             key={`credential-${kind}-${provider}`}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { useIsMounted } from "../../../shared/hooks/use-is-mounted.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { UpstreamStatuses } from "../constants/upstream-statuses.ts";
 import type { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
@@ -8,6 +9,7 @@ import {
   isVersionConflict,
   mapSaveSettingsError,
   mapUpstreamWriteError,
+  settingsNotSavedCopy,
 } from "../messages/upstreams.messages.ts";
 import { UpstreamAgentsCard } from "./upstream-agents-card.tsx";
 import { UpstreamReadOnlySettings } from "./upstream-read-only-settings.tsx";
@@ -36,6 +38,7 @@ export function UpstreamSettingsTab({
 }: UpstreamSettingsTabProps) {
   // A new form after every save and conflict, so no typed credential outlives its request.
   const [formNumber, setFormNumber] = useState(0);
+  const isMounted = useIsMounted();
 
   function renewForm(): void {
     setFormNumber((number) => number + 1);
@@ -55,8 +58,12 @@ export function UpstreamSettingsTab({
         onDone: renewForm,
         onFailed: (error) => {
           const mapped = mapSaveSettingsError(error, upstream.authType);
-          onNotice(mapped.banner ?? null);
-          showFieldErrors(mapped.fieldErrors);
+          if (isMounted.current || mapped.fieldErrors === undefined) {
+            onNotice(mapped.banner ?? null);
+            showFieldErrors(mapped.fieldErrors);
+          } else {
+            onNotice(settingsNotSavedCopy(mapped.fieldErrors));
+          }
           if (isVersionConflict(error)) {
             renewForm();
           }

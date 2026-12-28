@@ -71,17 +71,16 @@ export function UpstreamSettingsForm({ upstream, isSaving, onSave }: UpstreamSet
     resolver,
     defaultValues: toUpdateUpstreamFormValues(upstream),
   });
-  const urlChanged = isUrlChanged(upstream, useWatch({ control, name: "baseUrl" }));
+  const typedUrl = useWatch({ control, name: "baseUrl" });
+  const urlChanged = isUrlChanged(upstream, typedUrl);
   const isRemoteMcp = upstream.kind === UpstreamKinds.MCP_REMOTE;
 
   useEffect(() => {
-    // Security: a credential typed for one address must not come back for the next one.
-    if (!urlChanged) {
-      setValue("secret", "");
-      setValue("username", "");
-      setValue("password", "");
-    }
-  }, [urlChanged, setValue]);
+    // Security: a credential typed for one address must not be sent to the next one.
+    setValue("secret", "");
+    setValue("username", "");
+    setValue("password", "");
+  }, [typedUrl, setValue]);
 
   function submit(changes: UpstreamChanges): void {
     onSave(changes, (fieldErrors) => {

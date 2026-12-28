@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import type { QueryClient } from "@tanstack/react-query";
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -773,6 +773,17 @@ describe("upstreams: add", () => {
     expect(bodiesOf(server, "POST")).toEqual([
       { name: "local-files", kind: "mcp_local", transport: "stdio", authType: "none" },
     ]);
+  });
+
+  it("U13: a local MCP server offers no command, because the wrapper is not published", async () => {
+    setup();
+    const app = await openAdd();
+
+    await app.user.click(radio(/^Local MCP server/));
+
+    expect(screen.getByText("The stdio wrapper is not available yet")).toBeInTheDocument();
+    expect(screen.queryByText(/npx/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /copy/i })).not.toBeInTheDocument();
   });
 
   it("U14: adding opens the new upstream, with no Tools tab and no Sync yet", async () => {
@@ -1845,6 +1856,70 @@ describe("upstreams: writes whose result is late, lost or aimed at a changed add
     expect(bodiesOf(server, "POST")).toHaveLength(0);
   });
 
+  it("U35: rotate confirmed offline fails at once and is never sent later", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { baseUrl: SERVER_URL });
+    // The app's own query client: its defaults are what this test checks.
+    render(
+      <App
+        initialEntries={[`${UPSTREAMS_URL}/${upstream.id}`]}
+        apiBaseUrl="http://localhost:3000"
+      />,
+    );
+    const app = { user: userEvent.setup() };
+    await screen.findByRole("heading", { level: 1, name: upstream.name });
+    try {
+      onlineManager.setOnline(false);
+      server.setUnreachable(true);
+      // The failed save starts a reload of the upstream, which waits for the connection.
+      await app.user.selectOptions(field("Transport"), "sse");
+      await app.user.click(button(/^save$/i));
+      await screen.findByText(LOST_ANSWER);
+      await app.user.click(screen.getByRole("tab", { name: /^credential$/i }));
+      const dialog = await openRotate(app, /^rotate credential for/i);
+      await replaceText(app, field("New token", dialog), SECRET);
+      await app.user.click(button(/^rotate$/i, dialog));
+
+      expect(await within(dialog).findByText(/could not check the address/i)).toBeInTheDocument();
+    } finally {
+      server.setUnreachable(false);
+      onlineManager.setOnline(true);
+    }
+
+    await pause(200);
+    expect(bodiesOf(server, "POST")).toHaveLength(0);
+  });
+
+  it("U35: rotate asks for the address again and does not join a reload that already runs", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { baseUrl: SERVER_URL });
+    const app = await openUpstream(upstream, "?tab=credential");
+    const gate = createGate();
+    let reads = 0;
+    intercept(server, "GET", `${UPSTREAMS_API}/${upstream.id}`, async (forward) => {
+      reads += 1;
+      if (reads > 1) {
+        return forward();
+      }
+      const oldAnswer = await forward();
+      await gate.wait;
+      return oldAnswer;
+    });
+    void app.queryClient.invalidateQueries();
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+    const dialog = await openRotate(app, /^rotate credential for/i);
+    await replaceText(app, field("New token", dialog), SECRET);
+    upstream.baseUrl = OTHER_URL;
+
+    await app.user.click(button(/^rotate$/i, dialog));
+
+    expect(await within(dialog).findByText(/this upstream changed/i)).toBeInTheDocument();
+    gate.open();
+    expect(bodiesOf(server, "POST")).toHaveLength(0);
+  });
+
   it("U36: a look-alike host is shown in its ASCII form", async () => {
     const server = setup();
     const upstream = seedUpstream(server, { baseUrl: "https://mcp.acmep\u0430y.in/commerce" });
@@ -1868,6 +1943,39 @@ describe("upstreams: writes whose result is late, lost or aimed at a changed add
 
     expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
     expect(await screen.findByText(`v${String(versionBefore + 1)}`)).toBeInTheDocument();
+  });
+
+  it.each([502, 503, 504])(
+    "U37: a %i from a proxy on rotate does not claim failure",
+    async (status) => {
+      const server = setup();
+      const upstream = seedUpstream(server);
+      intercept(server, "POST", `${UPSTREAMS_API}/${upstream.id}/credentials`, async (forward) => {
+        await forward();
+        return new Response("<html>proxy error</html>", { status });
+      });
+      const app = await openUpstream(upstream, "?tab=credential");
+      const dialog = await openRotate(app, /^rotate credential for/i);
+      await replaceText(app, field("New token", dialog), SECRET);
+
+      await app.user.click(button(/^rotate$/i, dialog));
+
+      expect(await within(dialog).findByText(LOST_ANSWER)).toBeInTheDocument();
+    },
+  );
+
+  it("U37: a 504 on add says that the upstream may exist", async () => {
+    const server = setup();
+    intercept(server, "POST", UPSTREAMS_API, async (forward) => {
+      await forward();
+      return new Response("", { status: 504 });
+    });
+    const app = await openAdd();
+    await fillRemote(app);
+
+    await clickAdd(app);
+
+    await expectAlert(LOST_ANSWER, /may have been added\. check the list/i);
   });
 
   it("U37: a lost answer on a settings save says so and shows the new URL", async () => {
@@ -1949,6 +2057,38 @@ describe("upstreams: writes whose result is late, lost or aimed at a changed add
     gate.open();
 
     expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+  });
+
+  it("U38: settings refused by the server are shown after a switch to the Credential tab", async () => {
+    const server = setup();
+    const upstream = seedUpstream(server, { authType: "none" });
+    const gate = createGate();
+    intercept(server, "PATCH", `${UPSTREAMS_API}/${upstream.id}`, async () => {
+      await gate.wait;
+      return validationResponse("raw", [{ field: "baseUrl", rule: "private_address" }]);
+    });
+    const app = await openUpstream(upstream);
+    await replaceText(app, field("Server URL"), "https://10.0.0.5/mcp");
+    await app.user.click(button(/^save$/i));
+    await app.user.click(screen.getByRole("tab", { name: /^credential$/i }));
+
+    gate.open();
+
+    expect(await screen.findByText("The settings were not saved")).toBeInTheDocument();
+  });
+
+  it("U39: a credential typed for one new URL is cleared when that URL is edited", async () => {
+    const server = setup();
+    const app = await openUpstream(seedUpstream(server, { baseUrl: SERVER_URL }));
+    await replaceText(app, field("Server URL"), OTHER_URL);
+    await replaceText(app, field("Bearer token"), SECRET);
+
+    await app.user.type(field("Server URL"), "x");
+
+    expect(field("Bearer token")).toHaveDisplayValue("");
+    await app.user.click(button(/^save$/i));
+    expect(await screen.findByText(NEEDS_CREDENTIAL)).toBeInTheDocument();
+    expect(bodiesOf(server, "PATCH")).toHaveLength(0);
   });
 
   it("U39: a credential typed for one new URL does not come back for another", async () => {

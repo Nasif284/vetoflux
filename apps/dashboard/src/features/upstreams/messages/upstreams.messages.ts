@@ -7,7 +7,7 @@ import {
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { type FieldMapping, toFieldErrors } from "../../../shared/errors/field-errors.ts";
-import { lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
+import { hasNoApiAnswer, lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 import { AuthTypes } from "../constants/auth-types.ts";
 import type { AuthType } from "../interfaces/upstreams.interfaces.ts";
 import { RotationTargetChangedError, RotationTargetUnknownError } from "../lib/rotation-target.ts";
@@ -104,7 +104,7 @@ const UPSTREAM_LOST_ANSWER_COPY = lostAnswerCopy(
 /** For any write to an existing upstream: settings, status, credential, archive. */
 export function mapUpstreamWriteError(error: unknown): DisplayError {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
+  if (hasNoApiAnswer(error)) {
     return UPSTREAM_LOST_ANSWER_COPY;
   }
   if (classified.kind !== "api") {
@@ -179,7 +179,7 @@ export function mapAddUpstreamError(
   authType: AuthType,
 ): FormError<AddUpstreamField> {
   const classified = classifyError(error);
-  if (classified.kind === "network") {
+  if (hasNoApiAnswer(error)) {
     return {
       banner: lostAnswerCopy(
         "The upstream may have been added. Check the list before you try again.",
@@ -221,6 +221,15 @@ export function mapSaveSettingsError(
     ...TRANSPORT_MAPPING,
     ...credentialMappings(authType),
   });
+}
+
+/** For a refused save whose form is gone, so its fields can't show the reasons. */
+export function settingsNotSavedCopy(fieldErrors: Partial<Record<string, string>>): DisplayError {
+  return {
+    tone: "blocked",
+    title: "The settings were not saved",
+    message: [...new Set(Object.values(fieldErrors))].join(" "),
+  };
 }
 
 export function mapRotateCredentialError(

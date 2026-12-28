@@ -28,12 +28,10 @@ export function useRotateUpstreamCredential(workspaceId: string, upstreamId: str
 
   async function readCurrent(): Promise<UpstreamDetail> {
     try {
-      return await queryClient.query({
-        queryKey: upstreamsQueryKeys.upstream(workspaceId, upstreamId),
-        queryFn: ({ signal }) => upstreamsService.getUpstream(workspaceId, upstreamId, signal),
-        staleTime: 0,
-        networkMode: "always",
-      });
+      // Security: not through the query, which joins a reload that is paused or began too early.
+      const current = await upstreamsService.getUpstream(workspaceId, upstreamId);
+      queryClient.setQueryData(upstreamsQueryKeys.upstream(workspaceId, upstreamId), current);
+      return current;
     } catch (error) {
       throw isLostAnswer(error) ? new RotationTargetUnknownError() : error;
     }
