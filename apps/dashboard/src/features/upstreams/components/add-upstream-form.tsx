@@ -4,6 +4,8 @@ import { useForm, useWatch } from "react-hook-form";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
+import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
+import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { useAddUpstream } from "../hooks/use-add-upstream.ts";
 import type {
@@ -24,14 +26,17 @@ import { RunWrapperCard } from "./run-wrapper-card.tsx";
 import { TestConnectionSection } from "./test-connection-section.tsx";
 import { UpstreamConnectionFields } from "./upstream-connection-fields.tsx";
 import { UpstreamCredentialCard } from "./upstream-credential-card.tsx";
+import { UpstreamKindCards } from "./upstream-kind-cards.tsx";
 import { UpstreamKindPicker } from "./upstream-kind-picker.tsx";
 
 export interface AddUpstreamFormProps {
   readonly workspaceId: string;
   readonly kind: UpstreamKind;
   readonly onKindChange: (kind: UpstreamKind) => void;
-  readonly onCancel: () => void;
+  /** Only for the cards layout: the flat one has no Cancel. */
+  readonly onCancel?: () => void;
   readonly onAdded: (upstream: UpstreamSummary) => void;
+  readonly layout?: FormLayout;
 }
 
 const FIELD_ORDER: readonly AddUpstreamField[] = [
@@ -52,6 +57,7 @@ export function AddUpstreamForm({
   onKindChange,
   onCancel,
   onAdded,
+  layout = FormLayouts.CARDS,
 }: AddUpstreamFormProps) {
   const formId = useId();
   const { run: addUpstream, isPending } = useAddUpstream(workspaceId);
@@ -85,6 +91,31 @@ export function AddUpstreamForm({
     });
   }
 
+  const isFlat = layout === FormLayouts.FLAT;
+  const KindPicker = isFlat ? UpstreamKindCards : UpstreamKindPicker;
+  const fields = (
+    <>
+      <UpstreamConnectionFields
+        key={`connection-${kind}`}
+        idPrefix={formId}
+        kind={kind}
+        form={form}
+        layout={layout}
+      />
+      {kind === UpstreamKinds.MCP_LOCAL ? (
+        <RunWrapperCard layout={layout} />
+      ) : (
+        <UpstreamCredentialCard
+          key={`credential-${kind}-${provider}`}
+          idPrefix={formId}
+          kind={kind}
+          form={form}
+          layout={layout}
+        />
+      )}
+    </>
+  );
+
   return (
     <div className="flex w-full items-start gap-24">
       <form
@@ -92,41 +123,40 @@ export function AddUpstreamForm({
         onSubmit={(event) => {
           void form.handleSubmit(submit)(event);
         }}
-        className="flex min-w-0 flex-1 flex-col gap-20"
+        className={`flex min-w-0 flex-1 flex-col ${isFlat ? "gap-24" : "gap-20"}`}
       >
-        <UpstreamKindPicker idPrefix={formId} kind={kind} onChange={changeKind} />
-        <UpstreamConnectionFields
-          key={`connection-${kind}`}
-          idPrefix={formId}
-          kind={kind}
-          form={form}
-        />
-        {kind === UpstreamKinds.MCP_LOCAL ? (
-          <RunWrapperCard />
+        <KindPicker idPrefix={formId} kind={kind} onChange={changeKind} />
+        {isFlat && kind !== UpstreamKinds.MCP_LOCAL ? (
+          <div className="flex w-full flex-col gap-12">{fields}</div>
         ) : (
-          <UpstreamCredentialCard
-            key={`credential-${kind}-${provider}`}
-            idPrefix={formId}
-            kind={kind}
-            form={form}
-          />
+          fields
         )}
         {kind === UpstreamKinds.MCP_REMOTE ? (
-          <TestConnectionSection workspaceId={workspaceId} form={form} />
+          <TestConnectionSection workspaceId={workspaceId} form={form} layout={layout} />
         ) : null}
         <ErrorBanner error={banner} />
-        <div className="flex w-full items-center justify-end gap-8">
-          <Button variant="secondary" disabled={isPending} onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={isPending}>
-            Add upstream
-          </Button>
-        </div>
+        {isFlat ? (
+          <div className="flex w-full justify-end border-t border-border-default py-16">
+            <Button type="submit" loading={isPending} icon={<IconChevronRight size={16} />}>
+              Add upstream
+            </Button>
+          </div>
+        ) : (
+          <div className="flex w-full items-center justify-end gap-8">
+            <Button variant="secondary" disabled={isPending} onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={isPending}>
+              Add upstream
+            </Button>
+          </div>
+        )}
       </form>
-      <div className="w-[340px] shrink-0">
-        <NextStepsCard kind={kind} />
-      </div>
+      {isFlat ? null : (
+        <div className="w-[340px] shrink-0">
+          <NextStepsCard kind={kind} />
+        </div>
+      )}
     </div>
   );
 }

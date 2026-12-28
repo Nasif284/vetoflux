@@ -1,4 +1,4 @@
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { useAllUpstreams } from "../../upstreams/index.ts";
 import { canManageTools, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
 import { BackLink } from "../components/back-link.tsx";
@@ -6,17 +6,20 @@ import { ErrorBanner } from "../components/error-banner.tsx";
 import { ToolDetailView } from "../components/tool-detail-view.tsx";
 import { ToolLoading } from "../components/tool-loading.tsx";
 import { ToolNotFound } from "../components/tool-not-found.tsx";
+import { FROM_GET_STARTED } from "../constants/tool-page-origin.ts";
 import { useTool } from "../hooks/use-tool.ts";
 import { isNotFound, mapLoadError } from "../messages/tools.messages.ts";
 import { parseToolId } from "../validators/tool-id.schema.ts";
 
 export interface ToolDetailPageProps {
   readonly buildToolsPath: (slug: string) => string;
+  readonly buildReviewToolsPath: (slug: string) => string;
 }
 
-export function ToolDetailPage({ buildToolsPath }: ToolDetailPageProps) {
+export function ToolDetailPage({ buildToolsPath, buildReviewToolsPath }: ToolDetailPageProps) {
   const workspace = useCurrentWorkspace();
   const params = useParams<{ toolId: string }>();
+  const [searchParams] = useSearchParams();
   const toolId = parseToolId(params.toolId);
   const toolQuery = useTool(workspace.workspaceId, toolId);
   const upstreamsQuery = useAllUpstreams(workspace.workspaceId);
@@ -31,7 +34,12 @@ export function ToolDetailPage({ buildToolsPath }: ToolDetailPageProps) {
 
   return (
     <WorkspacePage breadcrumb={{ section: "Tools", current: tool?.name ?? "Tool" }}>
-      <BackLink to={toolsPath} label="Tools" />
+      {/* Security: only one exact value counts, so the query never decides where the link goes. */}
+      {searchParams.get("from") === FROM_GET_STARTED ? (
+        <BackLink to={buildReviewToolsPath(workspace.slug)} label="Back to Get started" />
+      ) : (
+        <BackLink to={toolsPath} label="Tools" />
+      )}
       <ErrorBanner
         error={toolQuery.isError ? mapLoadError(toolQuery.error, "Could not load tool") : null}
         onRetry={() => {

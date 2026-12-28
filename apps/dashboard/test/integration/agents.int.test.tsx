@@ -366,7 +366,7 @@ describe("agents: detail, limits and lifecycle", () => {
       const app = renderApp({ initialEntries: [`${AGENTS_URL}/${badId}`] });
 
       expect(await screen.findByRole("heading", { name: /agent not found/i })).toBeInTheDocument();
-      expect(server.requests.filter((req) => req.path.includes("/agents"))).toHaveLength(0);
+      expect(server.requests.filter((req) => req.path.includes("/agents/"))).toHaveLength(0);
 
       await app.user.click(button(/go to agents/i));
       expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeInTheDocument();

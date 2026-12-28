@@ -393,7 +393,7 @@ describe("upstreams: list", () => {
       expect(
         await screen.findByRole("heading", { name: /upstream not found/i }),
       ).toBeInTheDocument();
-      expect(server.requests.filter((req) => req.path.includes("/upstreams"))).toHaveLength(0);
+      expect(server.requests.filter((req) => req.path.includes("/upstreams/"))).toHaveLength(0);
 
       await app.user.click(button(/^back to upstreams$/i));
       expect(

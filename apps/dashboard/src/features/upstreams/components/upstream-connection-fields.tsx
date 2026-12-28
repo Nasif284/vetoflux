@@ -1,13 +1,15 @@
 import type { UseFormReturn } from "react-hook-form";
 import { selectProps, textFieldProps } from "../../../shared/lib/field-props.ts";
-import { Card } from "../../../shared/ui/card.tsx";
+import { IconGlobe } from "../../../shared/ui/icons/globe.tsx";
 import { Select } from "../../../shared/ui/select.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
+import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 import { PROVIDER_DEFAULTS, PROVIDER_OPTIONS } from "../constants/providers.ts";
 import { LOCAL_TRANSPORT_OPTIONS, REMOTE_TRANSPORT_OPTIONS } from "../constants/transports.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import type { AddUpstreamInput, UpstreamKind } from "../interfaces/upstreams.interfaces.ts";
 import type { AddUpstreamFormValues } from "../validators/add-upstream.schema.ts";
+import { FormSection } from "./form-section.tsx";
 
 export type AddUpstreamForm = UseFormReturn<AddUpstreamFormValues, unknown, AddUpstreamInput>;
 
@@ -15,6 +17,7 @@ export interface UpstreamConnectionFieldsProps {
   readonly idPrefix: string;
   readonly kind: UpstreamKind;
   readonly form: AddUpstreamForm;
+  readonly layout?: FormLayout;
 }
 
 const NAME_HELP = "Lowercase letters, numbers, - and _. It can’t be changed later.";
@@ -22,7 +25,12 @@ const LOCAL_NAME_HELP =
   "Lowercase letters, numbers, - and _. The wrapper passes this name when it starts. It can’t be changed later.";
 const URL_HELP = "Must start with https://";
 
-export function UpstreamConnectionFields({ idPrefix, kind, form }: UpstreamConnectionFieldsProps) {
+export function UpstreamConnectionFields({
+  idPrefix,
+  kind,
+  form,
+  layout = FormLayouts.CARDS,
+}: UpstreamConnectionFieldsProps) {
   const {
     register,
     resetField,
@@ -30,6 +38,7 @@ export function UpstreamConnectionFields({ idPrefix, kind, form }: UpstreamConne
     formState: { errors },
   } = form;
 
+  const isFlat = layout === FormLayouts.FLAT;
   const nameField = (
     <TextField
       {...textFieldProps(register("name"))}
@@ -46,6 +55,7 @@ export function UpstreamConnectionFields({ idPrefix, kind, form }: UpstreamConne
       id={`${idPrefix}-url`}
       label={kind === UpstreamKinds.LLM_PROVIDER ? "Base URL" : "Server URL"}
       autoComplete="off"
+      icon={isFlat ? <IconGlobe size={16} /> : undefined}
       help={URL_HELP}
       error={errors.baseUrl?.message}
     />
@@ -60,7 +70,7 @@ export function UpstreamConnectionFields({ idPrefix, kind, form }: UpstreamConne
       },
     });
     return (
-      <Card title="2 · Provider">
+      <FormSection layout={layout} title="2 · Provider" flatTitle="Provider">
         <div className="flex w-full items-start gap-16">
           <Select
             {...selectProps(provider)}
@@ -72,31 +82,50 @@ export function UpstreamConnectionFields({ idPrefix, kind, form }: UpstreamConne
           {nameField}
         </div>
         {urlField}
-      </Card>
+      </FormSection>
+    );
+  }
+
+  const isLocal = kind === UpstreamKinds.MCP_LOCAL;
+  const transportField = isLocal ? (
+    <Select
+      id={`${idPrefix}-local-transport`}
+      label="Transport"
+      options={LOCAL_TRANSPORT_OPTIONS}
+    />
+  ) : (
+    <Select
+      {...selectProps(register("transport"))}
+      id={`${idPrefix}-transport`}
+      label="Transport"
+      options={REMOTE_TRANSPORT_OPTIONS}
+      error={errors.transport?.message}
+    />
+  );
+
+  if (isFlat) {
+    return (
+      <FormSection layout={layout} title="2 · Connection" flatTitle="Server">
+        <div className="flex w-full items-start gap-16">
+          {nameField}
+          {transportField}
+        </div>
+        {isLocal ? null : urlField}
+      </FormSection>
     );
   }
 
   return (
-    <Card title="2 · Connection">
+    <FormSection layout={layout} title="2 · Connection">
       {nameField}
-      {kind === UpstreamKinds.MCP_LOCAL ? (
-        <Select
-          id={`${idPrefix}-local-transport`}
-          label="Transport"
-          options={LOCAL_TRANSPORT_OPTIONS}
-        />
+      {isLocal ? (
+        transportField
       ) : (
         <div className="flex w-full items-start gap-16">
-          <Select
-            {...selectProps(register("transport"))}
-            id={`${idPrefix}-transport`}
-            label="Transport"
-            options={REMOTE_TRANSPORT_OPTIONS}
-            error={errors.transport?.message}
-          />
+          {transportField}
           {urlField}
         </div>
       )}
-    </Card>
+    </FormSection>
   );
 }

@@ -38,6 +38,8 @@ export interface SetGrantDrawerProps {
   readonly agent: AgentDetail;
   /** Null for a new grant. */
   readonly edited: EditedGrant | null;
+  /** For a new grant: the upstream that is chosen when the drawer opens. */
+  readonly startUpstream?: UpstreamSummary;
   readonly upstreams: readonly UpstreamSummary[];
   readonly canEdit: boolean;
   readonly buildUpstreamPath: (upstreamId: string) => string;
@@ -51,6 +53,7 @@ export function SetGrantDrawer({
   workspaceId,
   agent,
   edited,
+  startUpstream,
   upstreams,
   canEdit,
   buildUpstreamPath,
@@ -58,7 +61,7 @@ export function SetGrantDrawer({
   onRemove,
 }: SetGrantDrawerProps) {
   const formId = useId();
-  const [upstream, setUpstream] = useState(edited?.upstream ?? null);
+  const [upstream, setUpstream] = useState(edited?.upstream ?? startUpstream ?? null);
   const [shownGrant, setShownGrant] = useState(edited?.grant ?? null);
   // The answer to an earlier save of this form was lost, so that one may be saved.
   const [mayBeSaved, setMayBeSaved] = useState(false);
