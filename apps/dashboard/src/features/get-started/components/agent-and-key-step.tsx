@@ -1,11 +1,13 @@
 import type { Ref } from "react";
 import { Link } from "react-router";
+import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import type { AgentDetail, AgentKeySummary } from "../../agents/index.ts";
 import type { UpstreamSummary } from "../../upstreams/index.ts";
 import { type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
+import { useReplacedAgent } from "../hooks/use-replaced-agent.ts";
 import { AgentAccessSection } from "./agent-access-section.tsx";
 import { AgentKeySection } from "./agent-key-section.tsx";
 import { CreateSetupAgentForm } from "./create-setup-agent-form.tsx";
@@ -52,6 +54,8 @@ export function AgentAndKeyStep({
   onManageKeys,
   onOpenStep,
 }: AgentAndKeyStepProps) {
+  const replacedName = useReplacedAgent(agent);
+
   function renderContent() {
     if (agent === undefined) {
       return <Spinner size="sm" label="Loading the agent" />;
@@ -61,6 +65,13 @@ export function AgentAndKeyStep({
     }
     return (
       <>
+        {replacedName !== null ? (
+          <Banner
+            tone="held"
+            title={`Setup is now about ${agent.name}`}
+            message={`${replacedName} was archived. Everything below belongs to ${agent.name}.`}
+          />
+        ) : null}
         {hasOtherAgents ? (
           <p className="text-small text-text-secondary">
             {`This is about ${agent.name}, your oldest agent. Set up the others on `}
@@ -70,7 +81,9 @@ export function AgentAndKeyStep({
             .
           </p>
         ) : null}
+        {/* Security: an open form must never go on for another agent. */}
         <AgentAccessSection
+          key={`access-${agent.id}`}
           workspaceId={workspaceId}
           agent={agent}
           upstreams={upstreams}
@@ -78,6 +91,7 @@ export function AgentAndKeyStep({
           onOpenStep={onOpenStep}
         />
         <AgentKeySection
+          key={`key-${agent.id}`}
           workspaceId={workspaceId}
           agent={agent}
           keys={keys}

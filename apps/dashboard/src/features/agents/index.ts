@@ -11,6 +11,7 @@ export { useAgent } from "./hooks/use-agent.ts";
 export { useAgents } from "./hooks/use-agents.ts";
 export { useAgentsService } from "./hooks/use-agents-service.ts";
 export { useCreateAgent } from "./hooks/use-create-agent.ts";
+export { useLoadCurrentGrants } from "./hooks/use-load-current-grants.ts";
 export type {
   AgentDetail,
   AgentGrant,
@@ -18,6 +19,7 @@ export type {
   CreateAgentInput,
   CreatedAgentKey,
 } from "./interfaces/agents.interfaces.ts";
+export { grantFor } from "./lib/grant-check.ts";
 export { mapCreateAgentError, mapLoadError } from "./messages/agents.messages.ts";
 export { GRANT_ALREADY_REMOVED_COPY } from "./messages/grants.messages.ts";
 export { AgentDetailPage } from "./pages/agent-detail-page.tsx";

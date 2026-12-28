@@ -440,11 +440,16 @@ describe("get started: connect an upstream", () => {
   it("G7: a failed sync says so; a reload repeats nothing, and Sync tools now works", async () => {
     const server = setup();
     let isFailing = true;
+    let syncCalls = 0;
     intercept(
       server,
       (method, url) => method === "POST" && url.pathname.endsWith("/sync-tools"),
-      (forward) =>
-        isFailing ? Promise.resolve(errorResponse(422, "VF_UPSTREAM_UNREACHABLE")) : forward(),
+      (forward) => {
+        syncCalls += 1;
+        return isFailing
+          ? Promise.resolve(errorResponse(422, "VF_UPSTREAM_UNREACHABLE"))
+          : forward();
+      },
     );
     const app = await openSetup(1);
     await fillServer(app.user);
@@ -452,18 +457,81 @@ describe("get started: connect an upstream", () => {
 
     const title = "acme-commerce is added, but its tools did not sync";
     await expectAlert(title, "The server did not answer. Check that it is running");
+    expect(syncCalls).toBe(1);
     app.unmount();
     const { user } = await openSetup(2, "");
     expect(await screen.findByText(title)).toBeVisible();
     expect(requestsTo(server, "POST", "/upstreams")).toBe(1);
-    expect(requestsTo(server, "POST", "/sync-tools")).toBe(0);
+    expect(syncCalls).toBe(1);
 
     isFailing = false;
     await user.click(button("Sync tools now"));
     await waitFor(() => {
       expect(screen.queryByText(title)).not.toBeInTheDocument();
     });
-    expect(requestsTo(server, "POST", "/sync-tools")).toBe(1);
+    expect(syncCalls).toBe(2);
+  });
+
+  it.each(["slow", "failed"])(
+    "G6: with a %s reload of the list, step 2 still knows the added server",
+    async (reload) => {
+      const server = setup();
+      const gate = createGate();
+      let isAdded = false;
+      intercept(
+        server,
+        (method, url) => method === "GET" && url.pathname === UPSTREAMS_API,
+        async (forward) => {
+          if (!isAdded) {
+            return forward();
+          }
+          if (reload === "failed") {
+            return errorResponse(400, "VF_VALIDATION_FAILED");
+          }
+          await gate.wait;
+          return forward();
+        },
+      );
+      const { user } = await openSetup(1);
+      await fillServer(user);
+      isAdded = true;
+      await user.click(button("Add upstream"));
+
+      await stepHeading(2);
+      await waitFor(() => {
+        expect(requestsTo(server, "POST", "/sync-tools")).toBe(1);
+      });
+      expect(screen.queryByText("Connect an upstream first")).not.toBeInTheDocument();
+      await user.click(stepButton(1));
+      expect(await screen.findByRole("row", { name: /acme-commerce/ })).toBeVisible();
+      expect(screen.queryByLabelText("Server URL")).not.toBeInTheDocument();
+      gate.open();
+    },
+  );
+
+  it("G6: leaving step 1 while the server is being added still syncs it, once", async () => {
+    const server = setup();
+    const gate = createGate();
+    intercept(
+      server,
+      (method, url) => method === "POST" && url.pathname === UPSTREAMS_API,
+      async (forward) => {
+        await gate.wait;
+        return forward();
+      },
+    );
+    const { user } = await openSetup(1);
+    await fillServer(user);
+    await user.click(button("Add upstream"));
+    await user.click(stepButton(3));
+    await stepHeading(3);
+    gate.open();
+
+    await waitFor(() => {
+      expect(requestsTo(server, "POST", "/sync-tools")).toBe(1);
+    });
+    expect(await stepHeading(3)).toBeVisible();
+    expect(requestsTo(server, "POST", "/upstreams")).toBe(1);
   });
 
   it("G7: a refused credential is named as the reason", async () => {
@@ -665,6 +733,68 @@ describe("get started: agent and key", () => {
     expect(cacheText(queryClient)).not.toContain(fullKey);
   });
 
+  it("G13: a key that nobody saw can be replaced: one more key is offered, but not a third", async () => {
+    const { server, agent } = setupReady();
+    intercept(
+      server,
+      (method, url) => method === "POST" && url.pathname.endsWith("/keys"),
+      async (forward) => {
+        await forward();
+        throw new TypeError("offline");
+      },
+    );
+    const { user } = await openSetup(3);
+
+    expect(await screen.findByText(/If nobody saved it, create another key/)).toBeVisible();
+    await user.click(button("Create another key"));
+    const form = await screen.findByRole("dialog", { name: `Create a key for ${agent.name}` });
+    await user.click(button("Create key", form));
+    await user.click(await within(form).findByText("Close"));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: /^Manage / })).toHaveLength(2);
+    });
+    expect(screen.queryByRole("button", { name: "Create another key" })).not.toBeInTheDocument();
+    expect(screen.getByText(/revoke the one that nobody saved/)).toBeVisible();
+  });
+
+  it("G12: Set grant shows access that someone gave meanwhile, not an empty form", async () => {
+    const server = setup();
+    const upstream = server.seedUpstream(WS_ID);
+    server.seedTool(WS_ID, { upstreamId: upstream.id, name: "list_orders", approved: 1 });
+    const agent = server.seedAgent(WS_ID, { name: "support-bot" });
+    const { user } = await openSetup(3);
+    const open = await screen.findByRole("button", { name: "Set grant for acme-commerce" });
+    server.seedGrant(agent, upstream, { toolScope: "listed", allowedToolNames: ["list_orders"] });
+    await user.click(open);
+
+    const drawer = await screen.findByRole("dialog", { name: "Grant for acme-commerce" });
+    expect(await within(drawer).findByRole("checkbox", { name: "list_orders" })).toBeChecked();
+  });
+
+  it("G12: when the agent is archived, its grant form closes and never saves for the next one", async () => {
+    const server = setup();
+    server.seedUpstream(WS_ID, PROVIDER);
+    const first = server.seedAgent(WS_ID, { name: "support-bot" });
+    const second = server.seedAgent(WS_ID, { name: "billing-bot" });
+    // The next agent is already loaded, so nothing but its id tells the two apart.
+    const { user, queryClient } = renderApp({
+      initialEntries: [`/w/acme-pay/agents/${second.id}`],
+    });
+    await screen.findByRole("heading", { level: 1, name: "billing-bot" });
+    await user.click(await screen.findByRole("button", { name: /^Get started/ }));
+    await user.click(stepButton(3));
+    await user.click(await screen.findByRole("button", { name: "Set grant for openai" }));
+    await screen.findByRole("dialog", { name: "Grant for openai" });
+
+    first.archivedAt = "2026-12-20T10:00:00.000Z";
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByText("Setup is now about billing-bot")).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(writes(server)).toEqual([]);
+  });
+
   it("G17: with two agents, names the oldest and links to the others", async () => {
     const server = setup();
     server.seedUpstream(WS_ID, PROVIDER);
@@ -760,6 +890,9 @@ describe("get started: connect your code", () => {
     "http://localhost.evil.example",
     "javascript:alert(1)",
     "gateway",
+    "https://$(id).dev",
+    "https://`id`.dev",
+    "https://a;id.dev",
   ])("G14: shows no snippet for the unusable gateway %s", async (gateway) => {
     vi.stubEnv("VITE_GATEWAY_URL", gateway);
     setupReady();
@@ -767,6 +900,34 @@ describe("get started: connect your code", () => {
 
     expect(screen.getByText("The gateway address is not configured")).toBeVisible();
     expect(shownCode()).toBe("");
+  });
+
+  it.each([
+    { name: "revoked", key: { revokedAt: "2026-12-12T00:00:00.000Z" } },
+    { name: "expired", key: { expiresAt: "2026-12-12T00:00:00.000Z" } },
+  ])("G15: with only a $name key, asks for a key and does not wait for a call", async ({ key }) => {
+    const server = setup();
+    const agent = server.seedAgent(WS_ID, { name: "support-bot" });
+    server.seedGrant(agent, server.seedUpstream(WS_ID));
+    server.seedAgentKey(agent, key);
+    await openSetup(4);
+
+    expect(await screen.findByText("Set a grant and create a key first")).toBeVisible();
+    expect(screen.queryByText("Waiting for the first call")).not.toBeInTheDocument();
+    expect(shownCode()).toBe("");
+  });
+
+  it("G15: a key that was used and then revoked still counts as the first call", async () => {
+    const server = setup();
+    const agent = server.seedAgent(WS_ID, { name: "support-bot" });
+    server.seedGrant(agent, server.seedUpstream(WS_ID));
+    server.seedAgentKey(agent, {
+      lastUsedAt: "2026-12-11T00:00:00.000Z",
+      revokedAt: "2026-12-12T00:00:00.000Z",
+    });
+    await openSetup(4);
+
+    expect(await screen.findByText("First call received")).toBeVisible();
   });
 
   it("G14: copies only the new lines, and says so", async () => {

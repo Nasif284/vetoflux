@@ -1,13 +1,17 @@
 import { useState } from "react";
 import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import { Spinner } from "../../../shared/ui/spinner.tsx";
 import {
   type AgentDetail,
   type AgentGrant,
   type EditedGrant,
   ErrorBanner,
   GRANT_ALREADY_REMOVED_COPY,
+  grantFor,
+  mapLoadError,
   RemoveGrantDialog,
   SetGrantDrawer,
+  useLoadCurrentGrants,
 } from "../../agents/index.ts";
 import type { UpstreamSummary } from "../../upstreams/index.ts";
 import { type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
@@ -41,6 +45,7 @@ export function AgentAccessSection({
   buildUpstreamPath,
   onOpenStep,
 }: AgentAccessSectionProps) {
+  const loadGrants = useLoadCurrentGrants(workspaceId, agent.id);
   const [panel, setPanel] = useState<OpenPanel>(CLOSED);
   const [notice, setNotice] = useState<DisplayError | null>(null);
 
@@ -48,9 +53,29 @@ export function AgentAccessSection({
     setPanel(CLOSED);
   }
 
+  function openForm(upstream: UpstreamSummary, shown: AgentGrant | undefined): void {
+    setNotice(null);
+    loadGrants.mutate(undefined, {
+      onSuccess: (current) => {
+        const grant = grantFor(current, upstream.id);
+        if (shown !== undefined && grant === null) {
+          setNotice(GRANT_ALREADY_REMOVED_COPY);
+          return;
+        }
+        setPanel({ kind: "set", upstream, edited: grant === null ? null : { grant, upstream } });
+      },
+      onError: (error) => {
+        setNotice(mapLoadError(error, "Could not load the current grants"));
+      },
+    });
+  }
+
   return (
     <div className="flex w-full flex-col gap-12">
-      <h3 className="text-heading-3 text-text-primary">Can reach</h3>
+      <div className="flex items-center gap-8">
+        <h3 className="text-heading-3 text-text-primary">Can reach</h3>
+        {loadGrants.isPending ? <Spinner size="sm" label="Loading the current grants" /> : null}
+      </div>
       <ErrorBanner error={notice} />
       {upstreams.length === 0 ? (
         <EarlierStepNotice
@@ -59,15 +84,7 @@ export function AgentAccessSection({
           onOpenStep={onOpenStep}
         />
       ) : (
-        <AgentAccessTable
-          grants={agent.grants}
-          upstreams={upstreams}
-          onOpen={(upstream, grant) => {
-            setNotice(null);
-            const edited = grant === undefined ? null : { grant, upstream };
-            setPanel({ kind: "set", upstream, edited });
-          }}
-        />
+        <AgentAccessTable grants={agent.grants} upstreams={upstreams} onOpen={openForm} />
       )}
       {panel.kind === "set" ? (
         <SetGrantDrawer

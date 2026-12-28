@@ -21,7 +21,20 @@ export interface AgentKeySectionProps {
 
 const BEFORE_TEXT =
   "The key is shown once, right after you create it. Have your secrets manager ready.";
-const AFTER_TEXT = "This is only the start of the key. The full key was shown once.";
+const ONE_KEY_TEXT =
+  "This is only the start of the key. The full key was shown once. If nobody saved it, create another key, then revoke this one.";
+const ALL_KEYS_TEXT =
+  "These are only the starts of the keys. Each full key was shown once; revoke the one that nobody saved.";
+
+/** The API allows an agent this many active keys at a time. */
+const MAX_ACTIVE_KEYS = 2;
+
+function describeKeys(activeCount: number): string {
+  if (activeCount === 0) {
+    return BEFORE_TEXT;
+  }
+  return activeCount < MAX_ACTIVE_KEYS ? ONE_KEY_TEXT : ALL_KEYS_TEXT;
+}
 
 export function AgentKeySection({ workspaceId, agent, keys, onManageKeys }: AgentKeySectionProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -33,26 +46,28 @@ export function AgentKeySection({ workspaceId, agent, keys, onManageKeys }: Agen
     if (activeKeys === undefined) {
       return <Spinner size="sm" label="Loading keys" />;
     }
-    if (activeKeys.length > 0) {
-      return (
-        <ActiveKeysTable
-          keys={activeKeys}
-          onManage={() => {
-            onManageKeys(agent.id);
-          }}
-        />
-      );
-    }
     return (
-      <Button
-        variant="secondary"
-        className="self-start"
-        onClick={() => {
-          setIsCreateOpen(true);
-        }}
-      >
-        Create key
-      </Button>
+      <>
+        {activeKeys.length > 0 ? (
+          <ActiveKeysTable
+            keys={activeKeys}
+            onManage={() => {
+              onManageKeys(agent.id);
+            }}
+          />
+        ) : null}
+        {activeKeys.length < MAX_ACTIVE_KEYS ? (
+          <Button
+            variant="secondary"
+            className="self-start"
+            onClick={() => {
+              setIsCreateOpen(true);
+            }}
+          >
+            {activeKeys.length === 0 ? "Create key" : "Create another key"}
+          </Button>
+        ) : null}
+      </>
     );
   }
 
@@ -60,9 +75,7 @@ export function AgentKeySection({ workspaceId, agent, keys, onManageKeys }: Agen
     <div className="flex w-full flex-col gap-12">
       <div className="flex w-full flex-col gap-4">
         <h3 className="text-heading-3 text-text-primary">API key</h3>
-        <p className="text-small text-text-secondary">
-          {activeKeys !== undefined && activeKeys.length > 0 ? AFTER_TEXT : BEFORE_TEXT}
-        </p>
+        <p className="text-small text-text-secondary">{describeKeys(activeKeys?.length ?? 0)}</p>
       </div>
       {renderKeys()}
       {isCreateOpen ? (

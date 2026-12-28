@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ErrorBanner } from "../../agents/index.ts";
 import { UpstreamKinds, type UpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
-import { type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
+import type { SetupStep } from "../constants/setup-steps.ts";
 import { useFocusOnStepChange } from "../hooks/use-focus-on-step-change.ts";
 import type { SetupProgress } from "../hooks/use-setup-progress.ts";
 import { firstUnfinishedStep } from "../lib/setup-progress.ts";
@@ -29,7 +29,14 @@ export function SetupGuide({
 }: SetupGuideProps) {
   const [, setSearchParams] = useSearchParams();
   const syncTools = useSyncTools(workspaceId);
-  const { status, done, upstreams } = progress;
+  const { status, done } = progress;
+  // Kept until the list has it: its reload can be slow or fail, and the form must not come back.
+  const [savedUpstream, setSavedUpstream] = useState<UpstreamSummary | null>(null);
+  if (savedUpstream !== null && progress.upstreams?.some(({ id }) => id === savedUpstream.id)) {
+    setSavedUpstream(null);
+  }
+  const upstreams =
+    savedUpstream === null ? progress.upstreams : [...(progress.upstreams ?? []), savedUpstream];
   // Once open, the step stays through reloads: it may hold a dialog with a key.
   const [hasOpened, setHasOpened] = useState(false);
   if (!hasOpened && status === "known") {
@@ -51,8 +58,8 @@ export function SetupGuide({
     setSearchParams({ step: String(next) });
   }
 
-  function handleAdded(upstream: UpstreamSummary): void {
-    openStep(SetupSteps.REVIEW_TOOLS);
+  function handleUpstreamSaved(upstream: UpstreamSummary): void {
+    setSavedUpstream(upstream);
     if (upstream.kind === UpstreamKinds.MCP_REMOTE) {
       syncTools.mutate(upstream);
     }
@@ -76,7 +83,7 @@ export function SetupGuide({
             gatewayUrl={gatewayUrl}
             paths={paths}
             headingRef={headingRef}
-            onAdded={handleAdded}
+            onUpstreamSaved={handleUpstreamSaved}
             onOpenStep={openStep}
           />
         </div>

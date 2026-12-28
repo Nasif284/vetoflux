@@ -1,0 +1,14 @@
+import { useState } from "react";
+import type { AgentDetail } from "../../agents/index.ts";
+
+/** The name of the agent that the step was about before this one; null when it didn't change. */
+export function useReplacedAgent(agent: AgentDetail | null | undefined): string | null {
+  const [shown, setShown] = useState<AgentDetail | null>(null);
+  const [replacedName, setReplacedName] = useState<string | null>(null);
+
+  if (agent !== undefined && agent?.id !== shown?.id) {
+    setShown(agent);
+    setReplacedName(agent !== null && shown !== null ? shown.name : null);
+  }
+  return replacedName;
+}

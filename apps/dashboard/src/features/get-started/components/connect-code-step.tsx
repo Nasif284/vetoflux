@@ -6,7 +6,7 @@ import { Spinner } from "../../../shared/ui/spinner.tsx";
 import type { AgentDetail, AgentKeySummary } from "../../agents/index.ts";
 import type { UpstreamSummary } from "../../upstreams/index.ts";
 import { SETUP_STEP_VALUES, type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
-import { lastUse } from "../lib/setup-progress.ts";
+import { isActiveKey, lastUse } from "../lib/setup-progress.ts";
 import { firstCallCopy } from "../messages/get-started.messages.ts";
 import { ClientSnippet } from "./client-snippet.tsx";
 import { EarlierStepNotice } from "./earlier-step-notice.tsx";
@@ -42,7 +42,10 @@ export function ConnectCodeStep({
     if (agent === undefined || keys === undefined) {
       return <Spinner size="sm" label="Loading the agent" />;
     }
-    if (agent === null || agent.grants.length === 0 || keys.length === 0) {
+    const usedAt = lastUse(keys);
+    // No call can come without an active key, unless the first one is already here.
+    const needsKey = usedAt === null && !keys.some(isActiveKey);
+    if (agent === null || agent.grants.length === 0 || needsKey) {
       return (
         <EarlierStepNotice
           title={agent === null ? "Create an agent first" : "Set a grant and create a key first"}
@@ -51,7 +54,6 @@ export function ConnectCodeStep({
         />
       );
     }
-    const usedAt = lastUse(keys);
     const granted = upstreams.filter(({ id }) =>
       agent.grants.some(({ upstreamId }) => upstreamId === id),
     );

@@ -35,7 +35,10 @@ export interface AddUpstreamFormProps {
   readonly onKindChange: (kind: UpstreamKind) => void;
   /** Only for the cards layout: the flat one has no Cancel. */
   readonly onCancel?: () => void;
+  /** Runs only while the form is still on screen. */
   readonly onAdded: (upstream: UpstreamSummary) => void;
+  /** Runs for every added upstream, also when the person left the form meanwhile. */
+  readonly onSaved?: (upstream: UpstreamSummary) => void;
   readonly layout?: FormLayout;
 }
 
@@ -57,10 +60,11 @@ export function AddUpstreamForm({
   onKindChange,
   onCancel,
   onAdded,
+  onSaved,
   layout = FormLayouts.CARDS,
 }: AddUpstreamFormProps) {
   const formId = useId();
-  const { run: addUpstream, isPending } = useAddUpstream(workspaceId);
+  const { run: addUpstream, isPending } = useAddUpstream(workspaceId, onSaved);
   const [banner, setBanner] = useState<DisplayError | null>(null);
   const form = useForm<AddUpstreamFormValues, unknown, AddUpstreamInput>({
     resolver: zodResolver(addUpstreamSchema),

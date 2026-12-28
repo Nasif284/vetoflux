@@ -27,7 +27,7 @@ export interface OpenSetupStepProps {
   readonly gatewayUrl: string | null;
   readonly paths: SetupPaths;
   readonly headingRef: Ref<HTMLHeadingElement>;
-  readonly onAdded: (upstream: UpstreamSummary) => void;
+  readonly onUpstreamSaved: (upstream: UpstreamSummary) => void;
   readonly onOpenStep: (step: SetupStep) => void;
 }
 
@@ -40,7 +40,7 @@ export function OpenSetupStep({
   gatewayUrl,
   paths,
   headingRef,
-  onAdded,
+  onUpstreamSaved,
   onOpenStep,
 }: OpenSetupStepProps) {
   const navigate = useNavigate();
@@ -53,7 +53,7 @@ export function OpenSetupStep({
           workspaceId={workspaceId}
           upstreams={upstreams}
           headingRef={headingRef}
-          onAdded={onAdded}
+          onSaved={onUpstreamSaved}
           onAddAnother={() => {
             void navigate(paths.addUpstream);
           }}

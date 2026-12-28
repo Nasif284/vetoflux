@@ -26,7 +26,7 @@ export interface ConnectUpstreamStepProps {
   readonly workspaceId: string;
   readonly upstreams: readonly UpstreamSummary[];
   readonly headingRef: Ref<HTMLHeadingElement>;
-  readonly onAdded: (upstream: UpstreamSummary) => void;
+  readonly onSaved: (upstream: UpstreamSummary) => void;
   readonly onAddAnother: () => void;
   readonly onContinue: () => void;
 }
@@ -38,7 +38,7 @@ export function ConnectUpstreamStep({
   workspaceId,
   upstreams,
   headingRef,
-  onAdded,
+  onSaved,
   onAddAnother,
   onContinue,
 }: ConnectUpstreamStepProps) {
@@ -55,7 +55,8 @@ export function ConnectUpstreamStep({
           workspaceId={workspaceId}
           kind={kind}
           onKindChange={setKind}
-          onAdded={onAdded}
+          onSaved={onSaved}
+          onAdded={onContinue}
           layout={FormLayouts.FLAT}
         />
       ) : (
