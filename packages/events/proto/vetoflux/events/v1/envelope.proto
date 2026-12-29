@@ -11,6 +11,7 @@ package vetoflux.events.v1;
 
 import "google/protobuf/timestamp.proto";
 import "vetoflux/events/v1/config_changed.proto";
+import "vetoflux/events/v1/tool_changed.proto";
 
 message EventEnvelope {
   // Required. UUIDv7, unique per event; consumers drop duplicates by it.
@@ -27,14 +28,15 @@ message EventEnvelope {
   google.protobuf.Timestamp produced_at = 6;
   // Required. Who sent it.
   Producer producer = 7;
-  // Required. OpenTelemetry trace ID, so the event links to the request's trace.
+  // Optional. OpenTelemetry trace ID, so the event links to the request's trace. Empty when the
+  // producer has no trace: consumers must accept that, and a producer never invents one.
   string trace_id = 8;
   // Optional. The request_id of the agent call this event belongs to.
   string correlation_id = 9;
   // Optional. The event_id that caused this one, if any.
   string causation_id = 10;
-  // Required. OpenTelemetry span ID. events.txt lists it with trace_id under number 8; it takes
-  // the next free number so no other field moves (spec Q2b).
+  // Optional. OpenTelemetry span ID; empty together with trace_id. events.txt lists it with
+  // trace_id under number 8; it takes the next free number so no other field moves (spec Q2b).
   string span_id = 11;
 
   // The event itself, one message per topic. Numbers 20 and up are kept for it; adding a
@@ -42,6 +44,7 @@ message EventEnvelope {
   // rejects the event rather than process it with defaults.
   oneof payload {
     ConfigChanged config_changed = 20;
+    ToolChanged tool_changed = 21;
   }
 }
 
