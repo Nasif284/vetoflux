@@ -8,10 +8,7 @@ import type { OutboxEvent } from "../../domain/entities/outbox-event.entity.ts";
 import type { RelayFailureReason } from "../../domain/enums/relay-failure-reason.enum.ts";
 import { EventRelayErrors } from "../../domain/errors/event-relay.errors.ts";
 import { EventStream } from "../../domain/value-objects/event-stream.value-object.ts";
-import {
-  toOutboxEvent,
-  type IOutboxEventRow,
-} from "./mappers/outbox-event.mapper.ts";
+import { toOutboxEvent, type IOutboxEventRow } from "./mappers/outbox-event.mapper.ts";
 
 const MAX_CANDIDATES = 20;
 
@@ -22,16 +19,10 @@ export class PrismaOutboxEventRepository implements IOutboxEventRepository {
     this.#tx = tx;
   }
 
-  async claimNextStream({
-    skip,
-  }: {
-    skip: readonly EventStream[];
-  }): Promise<EventStream | null> {
+  async claimNextStream({ skip }: { skip: readonly EventStream[] }): Promise<EventStream | null> {
     const skippedWorkspaces = skip.map((stream) => stream.workspaceId.value);
     const skippedTopics = skip.map((stream) => stream.topic);
-    const candidates = await this.#tx.$queryRaw<
-      { workspaceId: string; topic: string }[]
-    >`
+    const candidates = await this.#tx.$queryRaw<{ workspaceId: string; topic: string }[]>`
       SELECT e.workspace_id::text AS "workspaceId", e.topic
       FROM outbox_events AS e
       WHERE e.published_at IS NULL
@@ -74,10 +65,7 @@ export class PrismaOutboxEventRepository implements IOutboxEventRepository {
     }
   }
 
-  async recordFailure(
-    eventId: string,
-    reason: RelayFailureReason,
-  ): Promise<void> {
+  async recordFailure(eventId: string, reason: RelayFailureReason): Promise<void> {
     const count = await this.#tx.$executeRaw`
       UPDATE outbox_events SET attempts = attempts + 1, last_error = ${reason}
       WHERE id = ${eventId}::uuid AND published_at IS NULL`;
@@ -87,9 +75,7 @@ export class PrismaOutboxEventRepository implements IOutboxEventRepository {
   }
 
   async backlog(): Promise<IOutboxBacklog> {
-    const rows = await this.#tx.$queryRaw<
-      { pending: bigint; oldest: Date | null }[]
-    >`
+    const rows = await this.#tx.$queryRaw<{ pending: bigint; oldest: Date | null }[]>`
       SELECT count(*) AS "pending", min(created_at) AS "oldest"
       FROM outbox_events WHERE published_at IS NULL`;
     return {

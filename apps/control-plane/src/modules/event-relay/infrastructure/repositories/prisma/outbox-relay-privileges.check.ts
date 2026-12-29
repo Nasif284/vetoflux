@@ -6,9 +6,7 @@ interface IPrivilegeRow {
   can_mark_sent: boolean;
 }
 
-export async function checkOutboxRelayPrivileges(
-  prisma: PrismaClient,
-): Promise<void> {
+export async function checkOutboxRelayPrivileges(prisma: PrismaClient): Promise<void> {
   const rows = await prisma.$queryRaw<IPrivilegeRow[]>`
     SELECT has_column_privilege(current_user, 'outbox_events', 'payload', 'SELECT')
              AS can_read_events,

@@ -1,7 +1,4 @@
-import {
-  Prisma,
-  type PrismaClient,
-} from "../../../../../generated/prisma/client.ts";
+import { Prisma, type PrismaClient } from "../../../../../generated/prisma/client.ts";
 import type {
   IEventRelayRepositories,
   IEventRelayTransaction,
@@ -22,11 +19,8 @@ export class PrismaEventRelayTransaction implements IEventRelayTransaction {
   }
 
   // Prisma's own timeout waits for the rollback, which never returns on a silent connection.
-  async run<T>(
-    work: (repositories: IEventRelayRepositories) => Promise<T>,
-  ): Promise<T> {
-    const limitMs =
-      MAX_CONNECTION_WAIT_MS + this.#timeoutMs + ROLLBACK_GRACE_MS;
+  async run<T>(work: (repositories: IEventRelayRepositories) => Promise<T>): Promise<T> {
+    const limitMs = MAX_CONNECTION_WAIT_MS + this.#timeoutMs + ROLLBACK_GRACE_MS;
     let timer: NodeJS.Timeout | undefined;
     const tooLate = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
@@ -40,9 +34,7 @@ export class PrismaEventRelayTransaction implements IEventRelayTransaction {
     }
   }
 
-  #transaction<T>(
-    work: (repositories: IEventRelayRepositories) => Promise<T>,
-  ): Promise<T> {
+  #transaction<T>(work: (repositories: IEventRelayRepositories) => Promise<T>): Promise<T> {
     return this.#prisma.$transaction(
       (tx) => work({ outboxEvents: new PrismaOutboxEventRepository(tx) }),
       {

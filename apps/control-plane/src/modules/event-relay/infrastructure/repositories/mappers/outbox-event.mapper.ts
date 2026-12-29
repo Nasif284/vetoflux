@@ -10,10 +10,7 @@ export interface IOutboxEventRow {
   attempts: number;
 }
 
-export function toOutboxEvent(
-  row: IOutboxEventRow,
-  stream: EventStream,
-): OutboxEvent {
+export function toOutboxEvent(row: IOutboxEventRow, stream: EventStream): OutboxEvent {
   return OutboxEvent.restore({
     id: row.id,
     stream,
