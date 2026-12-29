@@ -33,7 +33,7 @@ module.exports = {
       from: { path: L("application") },
       to: {
         dependencyTypes: ["npm"],
-        path: "node_modules/(fastify|@nestjs|@prisma|prisma|ioredis|@grpc|@confluentinc|@slack|postgres|@aws-sdk|pg-boss|tsyringe|inversify|class-validator|class-transformer)",
+        path: "node_modules/(fastify|@nestjs|@prisma|prisma|ioredis|@grpc|@confluentinc|@platformatic|@slack|postgres|@aws-sdk|pg-boss|tsyringe|inversify|class-validator|class-transformer)",
       },
     },
     {
