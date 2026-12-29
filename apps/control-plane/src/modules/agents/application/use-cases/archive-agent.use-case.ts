@@ -10,7 +10,7 @@ import type {
   ArchiveAgentInput,
   ArchiveAgentResult,
 } from "../ports/use-cases/archive-agent.use-case.port.ts";
-import { toAgentSummary } from "./agent-summary.ts";
+import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 
 export class ArchiveAgentUseCase implements ArchiveAgent {

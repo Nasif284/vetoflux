@@ -13,7 +13,7 @@ import type {
   ArchiveUpstreamResult,
 } from "../ports/use-cases/archive-upstream.use-case.port.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
-import { toUpstreamSummary } from "./upstream-summary.ts";
+import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
 export class ArchiveUpstreamUseCase implements ArchiveUpstream {
   readonly #transaction: UpstreamsTransaction;

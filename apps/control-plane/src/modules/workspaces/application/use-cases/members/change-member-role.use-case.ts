@@ -15,6 +15,7 @@ import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 import { WorkspaceActions } from "../../../../../shared/domain/enums/workspace-action.enum.ts";
+import { toChangeMemberRoleResult } from "../../mappers/change-member-role-result.mapper.ts";
 
 const MANAGE_MEMBERS = WorkspaceAction.create(WorkspaceActions.MANAGE_MEMBERS);
 
@@ -115,13 +116,7 @@ export class ChangeMemberRoleUseCase implements ChangeMemberRole {
         }
       }
 
-      return {
-        membershipId: target.id.value,
-        userId: target.userId.value,
-        role: target.role.value,
-        version: newVersion,
-        joinedAt: target.createdAt,
-      };
+      return toChangeMemberRoleResult(target, newVersion);
     });
   }
 }

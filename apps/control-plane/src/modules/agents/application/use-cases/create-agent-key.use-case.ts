@@ -16,7 +16,7 @@ import type {
   CreateAgentKeyInput,
   CreateAgentKeyResult,
 } from "../ports/use-cases/create-agent-key.use-case.port.ts";
-import { toAgentKeySummary } from "./agent-key-summary.ts";
+import { toAgentKeySummary } from "../mappers/agent-key-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 
 export class CreateAgentKeyUseCase implements CreateAgentKey {

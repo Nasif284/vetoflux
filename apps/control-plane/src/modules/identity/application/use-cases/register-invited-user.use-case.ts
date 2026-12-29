@@ -15,6 +15,7 @@ import type {
   RegisterInvitedUserInput,
   RegisterInvitedUserResult,
 } from "../ports/use-cases/register-invited-user.use-case.port.ts";
+import { toRegisteredInvitedUser } from "../mappers/registered-invited-user.mapper.ts";
 
 export class RegisterInvitedUserUseCase implements RegisterInvitedUser {
   readonly #transaction: IdentityTransaction;
@@ -78,12 +79,7 @@ export class RegisterInvitedUserUseCase implements RegisterInvitedUser {
         repositories,
       });
       return {
-        user: {
-          userId: user.id.value,
-          email: user.email.value,
-          displayName: user.displayName.value,
-          emailVerifiedAt: user.emailVerifiedAt,
-        },
+        user: toRegisteredInvitedUser(user),
         session,
         joined,
       };

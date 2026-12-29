@@ -6,7 +6,7 @@ import type {
   ListToolsInput,
   ListToolsResult,
 } from "../../ports/use-cases/tools/list-tools.use-case.port.ts";
-import { toToolSummary } from "./tool-summary.ts";
+import { toToolSummary } from "../../mappers/tool-summary.mapper.ts";
 
 export class ListToolsUseCase implements ListTools {
   readonly #transaction: ToolsTransaction;

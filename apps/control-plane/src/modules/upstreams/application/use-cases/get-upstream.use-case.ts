@@ -6,7 +6,7 @@ import type {
   GetUpstreamResult,
 } from "../ports/use-cases/get-upstream.use-case.port.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
-import { toUpstreamSummary } from "./upstream-summary.ts";
+import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
 export class GetUpstreamUseCase implements GetUpstream {
   readonly #transaction: UpstreamsTransaction;

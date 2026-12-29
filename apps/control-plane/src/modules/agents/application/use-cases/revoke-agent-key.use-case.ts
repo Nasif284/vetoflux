@@ -11,7 +11,7 @@ import type {
   RevokeAgentKeyInput,
   RevokeAgentKeyResult,
 } from "../ports/use-cases/revoke-agent-key.use-case.port.ts";
-import { toAgentKeySummary } from "./agent-key-summary.ts";
+import { toAgentKeySummary } from "../mappers/agent-key-summary.mapper.ts";
 
 // Security: a malformed id answers the same 404 as an unknown one or another workspace's.
 function checkedKeyId(raw: string): AgentKeyId {

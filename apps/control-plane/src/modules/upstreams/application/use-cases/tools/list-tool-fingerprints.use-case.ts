@@ -1,15 +1,13 @@
 import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
-import type { ToolFingerprint } from "../../../domain/entities/tool-fingerprint.entity.ts";
-import type { Tool } from "../../../domain/entities/tool.entity.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
 import type { ToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
 import type {
   ListToolFingerprints,
   ListToolFingerprintsInput,
   ListToolFingerprintsResult,
-  ToolFingerprintSummary,
 } from "../../ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
 import { checkedToolId } from "./checked-tool-ids.ts";
+import { toToolFingerprintSummary } from "../../mappers/tool-fingerprint-summary.mapper.ts";
 
 // Each definition can be 64 KB, so a page holds fewer rows than other lists.
 const MAX_LIMIT = 20;
@@ -20,23 +18,6 @@ function checkedLimit(limit: number | undefined): number {
     throw UpstreamsErrors.fingerprintLimitOutOfRange();
   }
   return checked;
-}
-
-function toSummary(fingerprint: ToolFingerprint, tool: Tool): ToolFingerprintSummary {
-  return {
-    id: fingerprint.id.value,
-    toolId: fingerprint.toolId.value,
-    descriptionHash: fingerprint.hashes.description,
-    schemaHash: fingerprint.hashes.schema,
-    definition: fingerprint.definition.toJSON(),
-    status: fingerprint.status,
-    reviewedBy: fingerprint.reviewedBy?.value ?? null,
-    reviewedAt: fingerprint.reviewedAt,
-    createdAt: fingerprint.createdAt,
-    isCurrent: fingerprint.id.equals(tool.currentFingerprintId),
-    isApproved:
-      tool.approvedFingerprintId !== null && fingerprint.id.equals(tool.approvedFingerprintId),
-  };
 }
 
 export class ListToolFingerprintsUseCase implements ListToolFingerprints {
@@ -62,7 +43,7 @@ export class ListToolFingerprintsUseCase implements ListToolFingerprints {
         pagination,
       );
       return {
-        items: items.map((fingerprint) => toSummary(fingerprint, tool)),
+        items: items.map((fingerprint) => toToolFingerprintSummary(fingerprint, tool)),
         ...pagination.pageInfo(totalItems),
       };
     });

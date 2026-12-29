@@ -66,6 +66,20 @@ module.exports = {
       to: { path: "/application/use-cases/" },
     },
     {
+      name: "mappers-only-in-use-cases",
+      comment: "application mappers build use case results; outer code gets them through the port",
+      severity: "error",
+      from: { path: "^apps/[^/]+/src/", pathNot: "/application/(use-cases|mappers)/" },
+      to: { path: "/application/mappers/" },
+    },
+    {
+      name: "application-mappers-are-pure",
+      comment: "a mapper loads nothing and calls nothing: no use case, no service port",
+      severity: "error",
+      from: { path: "/application/mappers/" },
+      to: { path: "/application/(use-cases|ports/services)/" },
+    },
+    {
       name: "interface-not-infrastructure",
       comment: "inbound adapters call use cases, not outbound adapters",
       severity: "error",

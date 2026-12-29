@@ -18,7 +18,7 @@ import type {
 } from "../ports/use-cases/add-upstream.use-case.port.ts";
 import { credentialFromInput } from "./credential-from-input.ts";
 import { sealCredential } from "./seal-credential.ts";
-import { toUpstreamSummary } from "./upstream-summary.ts";
+import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
 export class AddUpstreamUseCase implements AddUpstream {
   readonly #transaction: UpstreamsTransaction;

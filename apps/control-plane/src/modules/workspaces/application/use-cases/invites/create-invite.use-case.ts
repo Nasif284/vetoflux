@@ -17,6 +17,7 @@ import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
+import { toCreateInviteResult } from "../../mappers/create-invite-result.mapper.ts";
 
 export interface CreateInviteSettings {
   dashboardOrigin: string;
@@ -30,17 +31,6 @@ const STRING_FIELDS = ["id", "email", "expiresAt", "createdAt", "createdBy"] as 
 
 function idempotencyScope(workspaceId: WorkspaceId): string {
   return `POST /workspaces/${workspaceId.value}/invites`;
-}
-
-function toResult(invite: Invite): CreateInviteResult {
-  return {
-    id: invite.id.value,
-    email: invite.email.value,
-    role: invite.role.value,
-    expiresAt: invite.expiresAt.toISOString(),
-    createdAt: invite.createdAt.toISOString(),
-    createdBy: invite.createdBy.value,
-  };
 }
 
 function isCreateInviteResult(value: unknown): value is CreateInviteResult {
@@ -167,7 +157,7 @@ export class CreateInviteUseCase implements CreateInvite {
         occurredAt: now,
       });
 
-      const result = toResult(invite);
+      const result = toCreateInviteResult(invite);
       if (claimedKeyId !== null) {
         await repositories.idempotencyKeys.complete(claimedKeyId, result);
       }
