@@ -1044,9 +1044,8 @@ describe("agents: roles and shell", () => {
     expect(button(/^settings$/i)).toHaveAttribute("aria-current", "page");
     expect(button(/^agents$/i)).not.toHaveAttribute("aria-current");
     expect(breadcrumb()).toHaveTextContent(/^Settings\s*Members$/);
-    expect(
-      screen.queryByRole("button", { name: /^(upstreams|tools|policies)/i }),
-    ).not.toBeInTheDocument();
+    expect(button(/^upstreams$/i)).not.toHaveAttribute("aria-current");
+    expect(screen.queryByRole("button", { name: /^(tools|policies)/i })).not.toBeInTheDocument();
 
     await app.user.click(button(/^agents$/i));
     const link = await screen.findByRole("link", { name: "support-bot" });

@@ -77,6 +77,10 @@ const API_ERROR_COPY_TABLE = {
   VF_CALL_LIMIT_REACHED: null,
   VF_TOOL_DISABLED: null,
   VF_KEY_LIMIT: null,
+  VF_UPSTREAM_UNREACHABLE: null,
+  VF_CREDENTIAL_REJECTED: null,
+  VF_UPSTREAM_INVALID_RESPONSE: null,
+  VF_ALREADY_REVIEWED: null,
   UNKNOWN_ERROR: null,
 } as const satisfies Record<ApiErrorCode | "UNKNOWN_ERROR", ErrorCopyEntry>;
 

@@ -1,4 +1,18 @@
 import type { components } from "../../src/shared/api-client/schema.gen.ts";
+import {
+  addUpstreamDetails,
+  authDetails,
+  baseUrlDetails,
+  credentialDetails,
+  credentialHint,
+  type FakeUpstreamRecord,
+  newUpstreamRecord,
+  type SeedUpstreamOptions,
+  testConnectionDetails,
+  toUpstreamResponse,
+  UPSTREAM_KINDS,
+  upstreamSettingsFrom,
+} from "./fake-upstreams.ts";
 
 type AcceptInviteRequest = components["schemas"]["AcceptInviteRequest"];
 type AcceptInviteResponseEnvelope = components["schemas"]["AcceptInviteResponseEnvelope"];
@@ -12,6 +26,7 @@ type AgentResponseEnvelope = components["schemas"]["AgentResponseEnvelope"];
 type AgentResponsePage = components["schemas"]["AgentResponsePage"];
 type ChangeMemberRoleRequest = components["schemas"]["ChangeMemberRoleRequest"];
 type CompleteSignUpRequest = components["schemas"]["CompleteSignUpRequest"];
+type ConnectionTestResponseEnvelope = components["schemas"]["ConnectionTestResponseEnvelope"];
 type CreateInviteRequest = components["schemas"]["CreateInviteRequest"];
 type CreateWorkspaceRequest = components["schemas"]["CreateWorkspaceRequest"];
 type CreatedAgentKeyResponseEnvelope = components["schemas"]["CreatedAgentKeyResponseEnvelope"];
@@ -36,6 +51,9 @@ type SessionResponse = components["schemas"]["SessionResponse"];
 type SessionResponseEnvelope = components["schemas"]["SessionResponseEnvelope"];
 type SignInRequest = components["schemas"]["SignInRequest"];
 type StartSignUpRequest = components["schemas"]["StartSignUpRequest"];
+type UpstreamDetailResponseEnvelope = components["schemas"]["UpstreamDetailResponseEnvelope"];
+type UpstreamResponseEnvelope = components["schemas"]["UpstreamResponseEnvelope"];
+type UpstreamResponsePage = components["schemas"]["UpstreamResponsePage"];
 type WorkspaceResponse = components["schemas"]["WorkspaceResponse"];
 type WorkspaceResponseEnvelope = components["schemas"]["WorkspaceResponseEnvelope"];
 
@@ -46,6 +64,8 @@ type AgentEnvironment = AgentResponse["environment"];
 type AgentStatus = AgentResponse["status"];
 type AgentKeyMode = AgentKeyResponse["mode"];
 type KeyRevokeReason = NonNullable<AgentKeyResponse["revokeReason"]>;
+
+export type { FakeUpstreamRecord, SeedUpstreamOptions } from "./fake-upstreams.ts";
 
 export interface FakeUserRecord {
   readonly id: string;
@@ -146,6 +166,8 @@ export type SeedAgentKeyOptions = Partial<Omit<AgentKeyResponse, "state" | "agen
 export interface RecordedRequest {
   readonly method: string;
   readonly path: string;
+  /** The query string with its `?`, or empty. */
+  readonly search: string;
   readonly credentials: RequestCredentials | undefined;
   readonly authorization: string | null;
   readonly contentType: string | null;
@@ -410,6 +432,7 @@ export class FakeApiServer {
   readonly #agents: FakeAgentRecord[] = [];
   readonly #agentKeys: FakeAgentKeyRecord[] = [];
   readonly #issuedAgentKeys: string[] = [];
+  readonly #upstreams: FakeUpstreamRecord[] = [];
   readonly #idempotencyResponses = new Map<string, { status: number; body: unknown }>();
   readonly #inbox: FakeInboxMessage[] = [];
   readonly #usedRefreshTokens = new Set<string>();
@@ -634,6 +657,14 @@ export class FakeApiServer {
     return key;
   }
 
+  /** Returns the stored record: changing it is a change made by somebody else. */
+  seedUpstream(workspaceId: string, options: SeedUpstreamOptions = {}): FakeUpstreamRecord {
+    const createdAt = new Date(Date.UTC(2026, 10, 1, 9, 0, this.#upstreams.length)).toISOString();
+    const upstream = newUpstreamRecord(workspaceId, createdAt, options);
+    this.#upstreams.push(upstream);
+    return upstream;
+  }
+
   getWorkspace(workspaceId: string): FakeWorkspaceRecord | undefined {
     return this.#workspacesById.get(workspaceId);
   }
@@ -701,6 +732,7 @@ export class FakeApiServer {
     this.#requests.push({
       method,
       path: url.pathname,
+      search: url.search,
       credentials,
       authorization,
       contentType,
@@ -867,6 +899,50 @@ export class FakeApiServer {
         authorization,
         revokeKeyMatch[1] ?? "",
         revokeKeyMatch[2] ?? "",
+        body,
+      );
+    }
+
+    const upstreamsMatch = /^\/api\/v1\/workspaces\/([^/]+)\/upstreams$/.exec(url.pathname);
+    if (upstreamsMatch !== null) {
+      const workspaceId = upstreamsMatch[1] ?? "";
+      if (method === "GET") {
+        return this.#handleListUpstreams(authorization, workspaceId, url.searchParams);
+      }
+      if (method === "POST") {
+        return this.#handleAddUpstream(authorization, workspaceId, body);
+      }
+    }
+
+    const testMatch = /^\/api\/v1\/workspaces\/([^/]+)\/upstreams\/test$/.exec(url.pathname);
+    if (testMatch !== null && method === "POST") {
+      return this.#handleTestConnection(authorization, testMatch[1] ?? "", body);
+    }
+
+    const upstreamMatch = /^\/api\/v1\/workspaces\/([^/]+)\/upstreams\/(up_[^/]+)$/.exec(
+      url.pathname,
+    );
+    if (upstreamMatch !== null) {
+      const workspaceId = upstreamMatch[1] ?? "";
+      const upstreamId = upstreamMatch[2] ?? "";
+      if (method === "GET") {
+        return this.#handleGetUpstream(authorization, workspaceId, upstreamId);
+      }
+      if (method === "PATCH") {
+        return this.#handleUpdateUpstream(authorization, workspaceId, upstreamId, body);
+      }
+      if (method === "DELETE") {
+        return this.#handleArchiveUpstream(authorization, workspaceId, upstreamId);
+      }
+    }
+
+    const rotateMatch =
+      /^\/api\/v1\/workspaces\/([^/]+)\/upstreams\/(up_[^/]+)\/credentials$/.exec(url.pathname);
+    if (rotateMatch !== null && method === "POST") {
+      return this.#handleRotateCredential(
+        authorization,
+        rotateMatch[1] ?? "",
+        rotateMatch[2] ?? "",
         body,
       );
     }
@@ -1682,7 +1758,306 @@ export class FakeApiServer {
     return this.#json(200, envelope);
   }
 
-  /** Null when the member may change agents and keys, else the 403 (or the access error). */
+  #validationJson(details: readonly ErrorDetail[]): Response {
+    return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, details);
+  }
+
+  #findUpstream(workspaceId: string, upstreamId: string): FakeUpstreamRecord | undefined {
+    return this.#upstreams.find((u) => u.workspaceId === workspaceId && u.id === upstreamId);
+  }
+
+  /** The upstream a write may change, or the 404 or 409 that the API answers. */
+  #writableUpstream(workspaceId: string, upstreamId: string): FakeUpstreamRecord | Response {
+    const upstream = this.#findUpstream(workspaceId, upstreamId);
+    if (upstream === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    if (upstream.archivedAt !== null) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    return upstream;
+  }
+
+  #upstreamJson(status: number, message: string, upstream: FakeUpstreamRecord): Response {
+    const envelope: UpstreamResponseEnvelope = {
+      statusCode: status,
+      message,
+      data: toUpstreamResponse(upstream),
+    };
+    return this.#json(status, envelope);
+  }
+
+  #touchUpstream(upstream: FakeUpstreamRecord): void {
+    upstream.version += 1;
+    upstream.updatedAt = new Date().toISOString();
+  }
+
+  #handleListUpstreams(
+    authorization: string | null,
+    workspaceId: string,
+    searchParams: URLSearchParams,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+
+    const page = parsePageParam(searchParams.get("page"), 1, 1, 10000);
+    const limit = parsePageParam(searchParams.get("limit"), 50, 1, 100);
+    const kind = searchParams.get("kind");
+    if (page === null || limit === null || (kind !== null && !isOneOf(UPSTREAM_KINDS, kind))) {
+      return this.#validationJson([]);
+    }
+
+    const upstreams = this.#upstreams.filter(
+      (upstream) =>
+        upstream.workspaceId === workspaceId &&
+        upstream.archivedAt === null &&
+        (kind === null || upstream.kind === kind),
+    );
+    const totalItems = upstreams.length;
+    const start = (page - 1) * limit;
+    const envelope: UpstreamResponsePage = {
+      statusCode: 200,
+      message: "Upstreams retrieved.",
+      data: upstreams.slice(start, start + limit).map(toUpstreamResponse),
+      meta: { page, limit, totalItems, totalPages: Math.ceil(totalItems / limit) },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleAddUpstream(
+    authorization: string | null,
+    workspaceId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const details = [
+      ...unknownFieldDetails(parsed, [
+        "name",
+        "kind",
+        "provider",
+        "baseUrl",
+        "transport",
+        "authType",
+        "authHeaderName",
+        "credential",
+      ]),
+      ...addUpstreamDetails(parsed),
+    ];
+    if (details.length > 0) {
+      return this.#validationJson(details);
+    }
+    const nameTaken = this.#upstreams.some(
+      (upstream) =>
+        upstream.workspaceId === workspaceId &&
+        upstream.archivedAt === null &&
+        upstream.name === parsed["name"],
+    );
+    if (nameTaken) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    const upstream = this.seedUpstream(workspaceId, upstreamSettingsFrom(parsed));
+    return this.#upstreamJson(201, "Upstream added.", upstream);
+  }
+
+  #handleTestConnection(
+    authorization: string | null,
+    workspaceId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const details = [
+      ...unknownFieldDetails(parsed, [
+        "kind",
+        "baseUrl",
+        "transport",
+        "authType",
+        "authHeaderName",
+        "credential",
+      ]),
+      ...testConnectionDetails(parsed),
+    ];
+    if (details.length > 0) {
+      return this.#validationJson(details);
+    }
+    const envelope: ConnectionTestResponseEnvelope = {
+      statusCode: 200,
+      message: "Upstream reachable.",
+      data: {
+        reachable: true,
+        toolCount: 6,
+        durationMs: 140,
+        transport: parsed["transport"] === "sse" ? "sse" : "streamable_http",
+      },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleGetUpstream(
+    authorization: string | null,
+    workspaceId: string,
+    upstreamId: string,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const upstream = this.#findUpstream(workspaceId, upstreamId);
+    if (upstream === undefined || upstream.archivedAt !== null) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const envelope: UpstreamDetailResponseEnvelope = {
+      statusCode: 200,
+      message: "Upstream retrieved.",
+      data: { ...toUpstreamResponse(upstream), grantedAgents: upstream.grantedAgents },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleUpdateUpstream(
+    authorization: string | null,
+    workspaceId: string,
+    upstreamId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const { version, baseUrl, transport, status, credential } = parsed;
+    const details = unknownFieldDetails(parsed, [
+      "version",
+      "baseUrl",
+      "transport",
+      "status",
+      "credential",
+    ]);
+    if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
+      details.push({ field: "version", rule: "isInt" });
+    }
+    if (status !== undefined && status !== "active" && status !== "disabled") {
+      details.push({ field: "status", rule: "isIn" });
+    }
+    if (transport !== undefined && transport !== "streamable_http" && transport !== "sse") {
+      details.push({ field: "transport", rule: "isIn" });
+    }
+    if (baseUrl !== undefined) {
+      details.push(...baseUrlDetails(baseUrl));
+    }
+    if (details.length > 0) {
+      return this.#validationJson(details);
+    }
+
+    const upstream = this.#writableUpstream(workspaceId, upstreamId);
+    if (upstream instanceof Response) {
+      return upstream;
+    }
+    if (version !== upstream.version) {
+      return this.#errorJson(409, "VF_VERSION_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    const urlChanged = baseUrl !== undefined && baseUrl !== upstream.baseUrl;
+    if (credential !== undefined || (urlChanged && upstream.authType !== "none")) {
+      const refusedCredential = credentialDetails(upstream.authType, credential);
+      if (refusedCredential.length > 0) {
+        return this.#validationJson(refusedCredential);
+      }
+    }
+
+    Object.assign(
+      upstream,
+      baseUrl !== undefined ? { baseUrl } : {},
+      transport !== undefined ? { transport } : {},
+      status !== undefined ? { status } : {},
+      credential !== undefined
+        ? {
+            credentialVersion: (upstream.credentialVersion ?? 0) + 1,
+            credentialHint: credentialHint(credential),
+          }
+        : {},
+    );
+    this.#touchUpstream(upstream);
+    return this.#upstreamJson(200, "Upstream updated.", upstream);
+  }
+
+  #handleRotateCredential(
+    authorization: string | null,
+    workspaceId: string,
+    upstreamId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const details = [
+      ...unknownFieldDetails(parsed, ["authType", "authHeaderName", "credential"]),
+      ...authDetails(parsed),
+    ];
+    if (details.length > 0) {
+      return this.#validationJson(details);
+    }
+    const upstream = this.#writableUpstream(workspaceId, upstreamId);
+    if (upstream instanceof Response) {
+      return upstream;
+    }
+
+    const { authType, authHeaderName, credential } = parsed;
+    Object.assign(upstream, {
+      authType,
+      authHeaderName: authHeaderName ?? null,
+      credentialVersion:
+        credential === undefined ? null : (upstream.credentialVersion ?? 0) + 1,
+      credentialHint: credentialHint(credential),
+    });
+    this.#touchUpstream(upstream);
+    return this.#upstreamJson(201, "Credential rotated.", upstream);
+  }
+
+  #handleArchiveUpstream(
+    authorization: string | null,
+    workspaceId: string,
+    upstreamId: string,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const upstream = this.#writableUpstream(workspaceId, upstreamId);
+    if (upstream instanceof Response) {
+      return upstream;
+    }
+    if (upstream.grantedAgents.length > 0) {
+      return this.#errorJson(409, "VF_IN_USE", `req_${this.#nextSeq()}`);
+    }
+    upstream.archivedAt = new Date().toISOString();
+    this.#touchUpstream(upstream);
+    return this.#upstreamJson(200, "Upstream archived.", upstream);
+  }
+
+  /** Null when the member may change agents, keys and upstreams, else the 403 (or access error). */
   #refuseUnlessAgentManager(authorization: string | null, workspaceId: string): Response | null {
     const ctx = this.#authorizeWorkspace(authorization, workspaceId);
     if (ctx instanceof Response) {

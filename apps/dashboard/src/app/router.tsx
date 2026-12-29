@@ -11,6 +11,7 @@ import {
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
+import { AddUpstreamPage, UpstreamDetailPage, UpstreamsPage } from "../features/upstreams/index.ts";
 import {
   AppRedirectPage,
   CreateWorkspacePage,
@@ -21,11 +22,14 @@ import {
 import { RequireAuth } from "./require-auth.tsx";
 import { RequireGuest } from "./require-guest.tsx";
 import {
+  addUpstreamPath,
   agentPath,
   agentsPath,
   inviteTeamPath,
   newWorkspaceFromPath,
   ROUTES,
+  upstreamPath,
+  upstreamsPath,
   workspaceMembersPath,
 } from "./routes.ts";
 
@@ -78,6 +82,7 @@ export function AppRouter() {
               buildMembersPath={workspaceMembersPath}
               buildNewWorkspacePath={newWorkspaceFromPath}
               buildAgentsPath={agentsPath}
+              buildUpstreamsPath={upstreamsPath}
             />
           }
         >
@@ -87,6 +92,30 @@ export function AppRouter() {
           <Route
             path="agents/:agentId"
             element={<AgentDetailPage buildAgentsPath={agentsPath} />}
+          />
+          <Route
+            path="upstreams"
+            element={
+              <UpstreamsPage
+                buildUpstreamPath={upstreamPath}
+                buildAddUpstreamPath={addUpstreamPath}
+              />
+            }
+          />
+          <Route
+            path="upstreams/new"
+            element={
+              <AddUpstreamPage
+                buildUpstreamsPath={upstreamsPath}
+                buildUpstreamPath={upstreamPath}
+              />
+            }
+          />
+          <Route
+            path="upstreams/:upstreamId"
+            element={
+              <UpstreamDetailPage buildUpstreamsPath={upstreamsPath} buildAgentPath={agentPath} />
+            }
           />
         </Route>
       </Route>

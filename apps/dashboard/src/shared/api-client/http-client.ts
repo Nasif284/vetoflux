@@ -15,6 +15,7 @@ export interface HttpRequestOptions {
   readonly body?: unknown;
   readonly idempotencyKey?: string;
   readonly signal?: AbortSignal;
+  readonly timeoutMs?: number;
 }
 
 export interface HttpClient {
@@ -41,7 +42,7 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
 
   return {
     async request<TResponse>(path: string, options: HttpRequestOptions = {}): Promise<TResponse> {
-      const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+      const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS);
       const signal =
         options.signal !== undefined
           ? AbortSignal.any([options.signal, timeoutSignal])
