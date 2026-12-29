@@ -180,11 +180,16 @@ describe("PrismaOutboxEventRepository", () => {
       await admin.$executeRaw`ANALYZE outbox_events`;
 
       const { stream, rowsRead } = await relay.$transaction(async (tx) => {
+        const rowsReadSoFar = async (): Promise<number> => {
+          const rows = await tx.$queryRaw<{ n: bigint }[]>`
+            SELECT seq_tup_read + idx_tup_fetch AS n
+            FROM pg_stat_xact_user_tables WHERE relname = 'outbox_events'`;
+          return Number(rows[0]?.n);
+        };
+        // The counter can still hold reads of earlier transactions on this connection.
+        const before = await rowsReadSoFar();
         const claimed = await new PrismaOutboxEventRepository(tx).claimNextStream({ skip: [B] });
-        const rows = await tx.$queryRaw<{ n: bigint }[]>`
-          SELECT seq_tup_read + idx_tup_fetch AS n
-          FROM pg_stat_xact_user_tables WHERE relname = 'outbox_events'`;
-        return { stream: claimed, rowsRead: Number(rows[0]?.n) };
+        return { stream: claimed, rowsRead: (await rowsReadSoFar()) - before };
       });
 
       expect(stream?.key).toBe(A.key);

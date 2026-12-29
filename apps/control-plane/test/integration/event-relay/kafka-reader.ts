@@ -17,6 +17,8 @@ export async function readMessages(
     clientId: "relay-test-reader",
     groupId: `relay-test-${randomUUID()}`,
     bootstrapBrokers: [{ host, port: Number(port) }],
+    // A new broker refuses consumer groups until its group storage is ready.
+    retries: 20,
   });
   const messages: Message[] = [];
   try {

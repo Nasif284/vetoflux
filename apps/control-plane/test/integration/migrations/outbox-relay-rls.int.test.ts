@@ -236,7 +236,7 @@ describe("outbox_relay migration: rights on outbox_events", () => {
     ["workspace_id", { workspaceId: "00000000-0000-0000-0000-000000000001" }],
   ])("refuses an event the relay could not read: a bad %s", async (column, bad) => {
     await expect(insertOutboxRow(admin, { id: rowId(9), ...bad })).rejects.toThrow(
-      new RegExp(`ck_outbox_events__${column}`),
+      `ck_outbox_events__${column}`,
     );
   });
 
