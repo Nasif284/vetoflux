@@ -10,12 +10,15 @@ export type AgentKeyResponsePage = components["schemas"]["AgentKeyResponsePage"]
 export type CreateAgentKeyRequest = components["schemas"]["CreateAgentKeyRequest"];
 export type CreatedAgentKeyResponse = components["schemas"]["CreatedAgentKeyResponse"];
 export type RevokeAgentKeyRequest = components["schemas"]["RevokeAgentKeyRequest"];
+export type GrantResponse = components["schemas"]["GrantResponse"];
+export type SetAgentGrantRequest = components["schemas"]["SetAgentGrantRequest"];
 export type PageMeta = components["schemas"]["PageMeta"];
 
 export type AgentEnvironment = AgentResponse["environment"];
 export type AgentStatus = AgentResponse["status"];
 export type AgentKeyMode = AgentKeyResponse["mode"];
 export type AgentKeyState = AgentKeyResponse["state"];
+export type GrantToolScope = GrantResponse["toolScope"];
 export type RevokeReason = RevokeAgentKeyRequest["reason"];
 
 /** Budgets are in micros (1 dollar = 1,000,000); null means no cap. */
@@ -37,6 +40,29 @@ export interface AgentSummary extends AgentLimits {
   readonly createdAt: string;
   readonly archivedAt: string | null;
   readonly version: number;
+}
+
+/** What the agent may reach on one upstream. */
+export interface AgentGrant {
+  readonly upstreamId: string;
+  readonly upstreamName: string;
+  readonly toolScope: GrantToolScope;
+  /** Empty when the scope is all. */
+  readonly allowedToolNames: readonly string[];
+  /** Only for model providers; null means no cap. */
+  readonly maxOutputTokens: number | null;
+  readonly updatedAt: string;
+}
+
+export interface AgentDetail extends AgentSummary {
+  readonly grants: readonly AgentGrant[];
+}
+
+/** Replaces the whole grant. */
+export interface SetAgentGrantInput {
+  readonly toolScope: GrantToolScope;
+  readonly allowedToolNames?: string[];
+  readonly maxOutputTokens?: number | null;
 }
 
 export interface AgentsPageData {

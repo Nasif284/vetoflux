@@ -6,6 +6,8 @@ export const toolsQueryKeys = {
   toolsAll: upstreamsQueryKeys.toolsAll,
   tools: (workspaceId: string, filter: ToolsFilter, page: number) =>
     [...upstreamsQueryKeys.toolsAll(workspaceId), { ...filter, page }] as const,
+  ofUpstream: (workspaceId: string, upstreamId: string | null) =>
+    [...upstreamsQueryKeys.toolsAll(workspaceId), "of-upstream", upstreamId] as const,
   count: (workspaceId: string, filter: ToolsFilter) =>
     [...upstreamsQueryKeys.toolsAll(workspaceId), "count", filter] as const,
   tool: (workspaceId: string, toolId: string | null) =>

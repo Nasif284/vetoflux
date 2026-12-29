@@ -7,6 +7,8 @@ import { ErrorBanner } from "./error-banner.tsx";
 export interface ConfirmAgentDialogProps {
   readonly agent: AgentSummary;
   readonly title: string;
+  /** The environment of the agent when it is left out. */
+  readonly description?: string;
   readonly message: string;
   readonly confirmLabel: string;
   readonly confirmVariant: "primary" | "danger";
@@ -19,6 +21,7 @@ export interface ConfirmAgentDialogProps {
 export function ConfirmAgentDialog({
   agent,
   title,
+  description = agent.environment,
   message,
   confirmLabel,
   confirmVariant,
@@ -33,7 +36,7 @@ export function ConfirmAgentDialog({
       onClose={onCancel}
       isBusy={isPending}
       title={title}
-      description={agent.environment}
+      description={description}
       showCloseButton
       headerDivider
       centered
@@ -49,7 +52,7 @@ export function ConfirmAgentDialog({
       }
     >
       <ErrorBanner error={error} />
-      <p className="text-body text-text-secondary">{message}</p>
+      <p className="text-body wrap-anywhere text-text-secondary">{message}</p>
     </Dialog>
   );
 }
