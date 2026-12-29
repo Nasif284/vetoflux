@@ -58,7 +58,7 @@ const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
   { name: "ck_tool_fingerprints__status", values: TOOL_FINGERPRINT_STATUS_VALUES },
 ];
 
-interface DefinitionRow {
+interface IDefinitionRow {
   definition: string;
 }
 
@@ -85,7 +85,7 @@ describe("CHECK constraints list exactly the values of their domain enums", () =
   });
 
   async function valuesOf(constraint: string): Promise<string[]> {
-    const rows = await admin.$queryRaw<DefinitionRow[]>`
+    const rows = await admin.$queryRaw<IDefinitionRow[]>`
       SELECT pg_get_constraintdef(oid) AS definition
       FROM pg_constraint
       WHERE conname = ${constraint} AND contype = 'c'`;

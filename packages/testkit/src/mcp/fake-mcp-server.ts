@@ -31,7 +31,7 @@ export type FakeMcpTransport = "streamable_http" | "sse";
 
 export type FakeMcpAnswerMode = "json" | "event_stream";
 
-export interface FakeMcpServerOptions {
+export interface IFakeMcpServerOptions {
   key: string;
   cert: string;
   transport: FakeMcpTransport;
@@ -44,7 +44,7 @@ export interface FakeMcpServerOptions {
   behaviour?: FakeMcpBehaviour;
 }
 
-export interface FakeMcpRequest {
+export interface IFakeMcpRequest {
   method: string;
   url: string;
   headers: IncomingHttpHeaders;
@@ -94,15 +94,15 @@ function write(stream: ServerResponse, text: string): void {
 
 /** An MCP server over TLS on 127.0.0.1 that can misbehave in one chosen way. */
 export class FakeMcpServer {
-  readonly #options: FakeMcpServerOptions;
+  readonly #options: IFakeMcpServerOptions;
   readonly #server: Server;
   readonly #sockets = new Set<Socket>();
   #sseStream: ServerResponse | null = null;
   #afterServerError: (() => void) | null = null;
   #listCalls = 0;
-  readonly requests: FakeMcpRequest[] = [];
+  readonly requests: IFakeMcpRequest[] = [];
 
-  private constructor(options: FakeMcpServerOptions) {
+  private constructor(options: IFakeMcpServerOptions) {
     this.#options = options;
     this.#server = createServer({ key: options.key, cert: options.cert }, (request, response) => {
       const chunks: Buffer[] = [];
@@ -117,7 +117,7 @@ export class FakeMcpServer {
     });
   }
 
-  static async start(options: FakeMcpServerOptions): Promise<FakeMcpServer> {
+  static async start(options: IFakeMcpServerOptions): Promise<FakeMcpServer> {
     const server = new FakeMcpServer(options);
     await new Promise<void>((resolve) => server.#server.listen(0, "127.0.0.1", resolve));
     return server;

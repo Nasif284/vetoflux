@@ -6,16 +6,16 @@ import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
 import {
   dataOf,
-  type ErrorBody,
-  type TestUser,
+  type IErrorBody,
+  type ITestUser,
   WorkspaceWorld,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
-interface MeBody {
+interface IMeBody {
   user: { id: string; email: string; displayName: string; version: number };
 }
 
-interface ProfileBody {
+interface IProfileBody {
   id: string;
   email: string;
   displayName: string;
@@ -39,10 +39,10 @@ describe("profile e2e", () => {
   let admin: PrismaClient;
   let world: WorkspaceWorld;
 
-  async function me(user: TestUser): Promise<MeBody["user"]> {
+  async function me(user: ITestUser): Promise<IMeBody["user"]> {
     const response = await world.request(user, "GET", "/me");
     expect(response.statusCode).toBe(200);
-    return dataOf<MeBody>(response).user;
+    return dataOf<IMeBody>(response).user;
   }
 
   beforeAll(() => {
@@ -73,7 +73,7 @@ describe("profile e2e", () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(response.json<ErrorBody>().error.code).toBe("VF_UNAUTHENTICATED");
+    expect(response.json<IErrorBody>().error.code).toBe("VF_UNAUTHENTICATED");
   });
 
   it("PATCH /me with a stale version answers 409 and changes nothing", async () => {
@@ -85,7 +85,7 @@ describe("profile e2e", () => {
     });
 
     expect(response.statusCode).toBe(409);
-    expect(response.json<ErrorBody>().error.code).toBe("VF_VERSION_CONFLICT");
+    expect(response.json<IErrorBody>().error.code).toBe("VF_VERSION_CONFLICT");
     expect(await me(user)).toEqual(before);
   });
 
@@ -98,7 +98,7 @@ describe("profile e2e", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    const profile = dataOf<ProfileBody>(response);
+    const profile = dataOf<IProfileBody>(response);
     expect(profile).toEqual({
       id: user.publicId,
       email: user.email,
@@ -126,7 +126,7 @@ describe("profile e2e", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(dataOf<ProfileBody>(response).version).toBe(before.version);
+    expect(dataOf<IProfileBody>(response).version).toBe(before.version);
     expect(await me(user)).toEqual(before);
   });
 
@@ -139,7 +139,7 @@ describe("profile e2e", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
+    expect(response.json<IErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
     expect(await me(user)).toEqual(before);
   });
 
@@ -154,7 +154,7 @@ describe("profile e2e", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(dataOf<ProfileBody>(response).id).toBe(ada.publicId);
+    expect(dataOf<IProfileBody>(response).id).toBe(ada.publicId);
     expect(await me(grace)).toEqual(graceBefore);
   });
 });

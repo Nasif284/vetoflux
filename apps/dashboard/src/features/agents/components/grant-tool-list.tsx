@@ -1,9 +1,9 @@
 import { type ReactNode, useId } from "react";
 import { Checkbox } from "../../../shared/ui/checkbox.tsx";
-import { ToolMarks, type ToolSummary } from "../../tools/index.ts";
+import { ToolMarks, type IToolSummary } from "../../tools/index.ts";
 
-export interface GrantToolListProps {
-  readonly tools: readonly ToolSummary[];
+export interface IGrantToolListProps {
+  readonly tools: readonly IToolSummary[];
   readonly tickedNames: readonly string[];
   readonly onToggle: (name: string, isTicked: boolean) => void;
 }
@@ -16,7 +16,7 @@ function Row({ children }: { readonly children: ReactNode }) {
   );
 }
 
-export function GrantToolList({ tools, tickedNames, onToggle }: GrantToolListProps) {
+export function GrantToolList({ tools, tickedNames, onToggle }: IGrantToolListProps) {
   const id = useId();
   const ticked = new Set(tickedNames);
 

@@ -3,9 +3,9 @@ import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/
 import type { AuthType } from "../../../../domain/enums/auth-type.enum.ts";
 import type { UpstreamKind } from "../../../../domain/enums/upstream-kind.enum.ts";
 import type { UpstreamTransport } from "../../../../domain/enums/upstream-transport.enum.ts";
-import type { CredentialInput } from "../add-upstream.use-case.port.ts";
+import type { ICredentialInput } from "../add-upstream.use-case.port.ts";
 
-export interface TestUpstreamConnectionInput {
+export interface ITestUpstreamConnectionInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   kind: UpstreamKind;
@@ -13,17 +13,17 @@ export interface TestUpstreamConnectionInput {
   transport: UpstreamTransport;
   authType: AuthType;
   authHeaderName?: string;
-  credential?: CredentialInput;
+  credential?: ICredentialInput;
 }
 
-export interface TestUpstreamConnectionResult {
+export interface ITestUpstreamConnectionResult {
   toolCount: number;
   durationMs: number;
   transport: UpstreamTransport;
 }
 
-export interface TestUpstreamConnection {
-  execute(input: TestUpstreamConnectionInput): Promise<TestUpstreamConnectionResult>;
+export interface ITestUpstreamConnection {
+  execute(input: ITestUpstreamConnectionInput): Promise<ITestUpstreamConnectionResult>;
 }
 
 export const TEST_UPSTREAM_CONNECTION = Symbol("TestUpstreamConnection");

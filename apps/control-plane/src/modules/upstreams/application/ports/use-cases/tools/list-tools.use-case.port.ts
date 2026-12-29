@@ -1,10 +1,10 @@
-import type { PageInfo } from "../../../../../../shared/domain/value-objects/pagination.value-object.ts";
+import type { IPageInfo } from "../../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { ToolListFilter } from "../../../../domain/enums/tool-list-filter.enum.ts";
-import type { ToolSummary } from "./get-tool.use-case.port.ts";
+import type { IToolSummary } from "./get-tool.use-case.port.ts";
 
-export interface ListToolsInput {
+export interface IListToolsInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   upstreamId?: string;
@@ -13,12 +13,12 @@ export interface ListToolsInput {
   limit?: number;
 }
 
-export interface ListToolsResult extends PageInfo {
-  items: ToolSummary[];
+export interface IListToolsResult extends IPageInfo {
+  items: IToolSummary[];
 }
 
-export interface ListTools {
-  execute(input: ListToolsInput): Promise<ListToolsResult>;
+export interface IListTools {
+  execute(input: IListToolsInput): Promise<IListToolsResult>;
 }
 
 export const LIST_TOOLS = Symbol("ListTools");

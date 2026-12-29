@@ -1,6 +1,6 @@
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { NewCredentialVersion } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-credential.repository.port.ts";
+import type { INewCredentialVersion } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-credential.repository.port.ts";
 import { CredentialVersion } from "../../../../src/modules/upstreams/domain/entities/credential-version.entity.ts";
 import { UpstreamId } from "../../../../src/modules/upstreams/domain/value-objects/upstream-id.value-object.ts";
 import { PrismaUpstreamCredentialRepository } from "../../../../src/modules/upstreams/infrastructure/repositories/prisma-upstream-credential.repository.ts";
@@ -26,7 +26,7 @@ const UPSTREAM_1 = rowId(101);
 const UPSTREAM_B = rowId(190);
 const CREATED_AT = new Date("2026-12-21T09:00:00Z");
 
-interface StoredCredential {
+interface IStoredCredential {
   id: string;
   workspaceId: string;
   upstreamId: string;
@@ -43,7 +43,7 @@ interface StoredCredential {
 function aNewVersion(
   version: number,
   overrides: { workspaceId?: string; upstreamId?: string; hint?: string } = {},
-): NewCredentialVersion {
+): INewCredentialVersion {
   return {
     workspaceId: WorkspaceId.create(overrides.workspaceId ?? WORKSPACE_A),
     upstreamId: UpstreamId.create(overrides.upstreamId ?? UPSTREAM_1),
@@ -102,8 +102,8 @@ describe("PrismaUpstreamCredentialRepository", () => {
     return inWorkspace(WORKSPACE_A, work);
   }
 
-  function storedRows(): Promise<StoredCredential[]> {
-    return admin.$queryRaw<StoredCredential[]>`
+  function storedRows(): Promise<IStoredCredential[]> {
+    return admin.$queryRaw<IStoredCredential[]>`
       SELECT id::text AS id, workspace_id::text AS "workspaceId", upstream_id::text AS "upstreamId",
              credential_version AS version, ciphertext, nonce, wrapped_dek AS "wrappedDek",
              kek_id AS "kekId", is_current AS "isCurrent", credential_hint AS hint,

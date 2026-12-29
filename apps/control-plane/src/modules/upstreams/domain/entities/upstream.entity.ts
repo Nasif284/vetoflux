@@ -13,7 +13,7 @@ import type { UpstreamCredential } from "../value-objects/upstream-credential.va
 import type { UpstreamId } from "../value-objects/upstream-id.value-object.ts";
 import type { UpstreamName } from "../value-objects/upstream-name.value-object.ts";
 
-interface UpstreamState {
+interface IUpstreamState {
   id: UpstreamId;
   workspaceId: WorkspaceId;
   name: UpstreamName;
@@ -33,7 +33,7 @@ interface UpstreamState {
   version: number;
 }
 
-export interface CreateUpstreamInput {
+export interface ICreateUpstreamInput {
   id: UpstreamId;
   workspaceId: WorkspaceId;
   name: UpstreamName;
@@ -48,22 +48,22 @@ export interface CreateUpstreamInput {
   now: Date;
 }
 
-export type RestoreUpstreamInput = UpstreamState;
+export type RestoreUpstreamInput = IUpstreamState;
 
-export interface UpstreamSettingsPatch {
+export interface IUpstreamSettingsPatch {
   baseUrl?: UpstreamBaseUrl | null;
   transport?: UpstreamTransport | null;
   status?: UpstreamStatus;
   credential?: UpstreamCredential;
 }
 
-export interface UpstreamAuthChange {
+export interface IUpstreamAuthChange {
   authType: AuthType;
   authHeaderName: AuthHeaderName | null;
   credential: UpstreamCredential | null;
 }
 
-interface Shape {
+interface IShape {
   kind: UpstreamKind;
   provider: LlmProvider | null;
   baseUrl: UpstreamBaseUrl | null;
@@ -71,7 +71,7 @@ interface Shape {
   authType: AuthType;
 }
 
-export interface UpstreamSettings extends Shape {
+export interface IUpstreamSettings extends IShape {
   authHeaderName: AuthHeaderName | null;
   credential: UpstreamCredential | null;
 }
@@ -91,7 +91,7 @@ function copyDate(date: Date | null): Date | null {
   return date === null ? null : new Date(date.getTime());
 }
 
-function checkLlmShape(shape: Shape): void {
+function checkLlmShape(shape: IShape): void {
   if (shape.provider === null) {
     throw UpstreamsErrors.settingsInvalid("provider", ErrorRules.REQUIRED);
   }
@@ -103,7 +103,7 @@ function checkLlmShape(shape: Shape): void {
   }
 }
 
-function checkRemoteShape(shape: Shape): void {
+function checkRemoteShape(shape: IShape): void {
   if (shape.baseUrl === null) {
     throw UpstreamsErrors.settingsInvalid("baseUrl", ErrorRules.REQUIRED);
   }
@@ -118,7 +118,7 @@ function checkRemoteShape(shape: Shape): void {
   }
 }
 
-function checkLocalShape(shape: Shape): void {
+function checkLocalShape(shape: IShape): void {
   if (shape.baseUrl !== null) {
     throw UpstreamsErrors.settingsInvalid("baseUrl", ErrorRules.NOT_ALLOWED);
   }
@@ -136,7 +136,7 @@ function checkLocalShape(shape: Shape): void {
   }
 }
 
-function checkShape(shape: Shape): void {
+function checkShape(shape: IShape): void {
   if (shape.kind === UpstreamKinds.LLM_PROVIDER) {
     checkLlmShape(shape);
   } else if (shape.kind === UpstreamKinds.MCP_REMOTE) {
@@ -182,20 +182,20 @@ function sameUrl(a: UpstreamBaseUrl | null, b: UpstreamBaseUrl | null): boolean 
 }
 
 export class Upstream {
-  readonly #state: UpstreamState;
+  readonly #state: IUpstreamState;
 
-  private constructor(state: UpstreamState) {
+  private constructor(state: IUpstreamState) {
     this.#state = state;
   }
 
   /** The rules for a new upstream; a connection test uses them without creating one. */
-  static checkSettings(settings: UpstreamSettings): void {
+  static checkSettings(settings: IUpstreamSettings): void {
     checkShape(settings);
     checkHeaderName(settings.authType, settings.authHeaderName);
     checkCredential(settings.authType, settings.credential, true);
   }
 
-  static create(input: CreateUpstreamInput): Upstream {
+  static create(input: ICreateUpstreamInput): Upstream {
     Upstream.checkSettings(input);
     return new Upstream({
       id: input.id,
@@ -301,7 +301,7 @@ export class Upstream {
   }
 
   changeSettings(
-    patch: UpstreamSettingsPatch,
+    patch: IUpstreamSettingsPatch,
     expectedVersion: number,
     actor: UserId,
     now: Date,
@@ -340,7 +340,7 @@ export class Upstream {
     return { changedFields };
   }
 
-  changeAuth(change: UpstreamAuthChange, actor: UserId, now: Date): void {
+  changeAuth(change: IUpstreamAuthChange, actor: UserId, now: Date): void {
     this.#assertNotArchived();
     checkShape({ ...this.#state, authType: change.authType });
     checkHeaderName(change.authType, change.authHeaderName);

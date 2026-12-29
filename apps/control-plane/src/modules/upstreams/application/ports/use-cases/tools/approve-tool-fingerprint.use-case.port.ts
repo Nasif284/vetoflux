@@ -1,8 +1,8 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { ToolSummary } from "./get-tool.use-case.port.ts";
+import type { IToolSummary } from "./get-tool.use-case.port.ts";
 
-export interface ApproveToolFingerprintInput {
+export interface IApproveToolFingerprintInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
@@ -10,10 +10,10 @@ export interface ApproveToolFingerprintInput {
   fingerprintId: string;
 }
 
-export type ApproveToolFingerprintResult = ToolSummary;
+export type ApproveToolFingerprintResult = IToolSummary;
 
-export interface ApproveToolFingerprint {
-  execute(input: ApproveToolFingerprintInput): Promise<ApproveToolFingerprintResult>;
+export interface IApproveToolFingerprint {
+  execute(input: IApproveToolFingerprintInput): Promise<ApproveToolFingerprintResult>;
 }
 
 export const APPROVE_TOOL_FINGERPRINT = Symbol("ApproveToolFingerprint");

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import type { AgentKeyHasher } from "../../../../src/modules/agents/application/ports/services/agent-key-hasher.port.ts";
+import type { IAgentKeyHasher } from "../../../../src/modules/agents/application/ports/services/agent-key-hasher.port.ts";
 import { AgentKeyHash } from "../../../../src/modules/agents/domain/value-objects/agent-key-hash.value-object.ts";
 import type { SecretText } from "../../../../src/shared/domain/value-objects/secret-text.value-object.ts";
 
-export class FakeAgentKeyHasher implements AgentKeyHasher {
+export class FakeAgentKeyHasher implements IAgentKeyHasher {
   readonly hashedKeys: string[] = [];
 
   hash(fullKey: SecretText): AgentKeyHash {

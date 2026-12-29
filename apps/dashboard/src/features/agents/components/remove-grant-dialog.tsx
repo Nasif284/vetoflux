@@ -1,15 +1,15 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { useRemoveAgentGrant } from "../hooks/use-remove-agent-grant.ts";
-import type { AgentGrant, AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentGrant, IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import { isNotFound } from "../messages/agents.messages.ts";
 import { mapRemoveGrantError } from "../messages/grants.messages.ts";
 import { ConfirmAgentDialog } from "./confirm-agent-dialog.tsx";
 
-export interface RemoveGrantDialogProps {
+export interface IRemoveGrantDialogProps {
   readonly workspaceId: string;
-  readonly agent: AgentSummary;
-  readonly grant: AgentGrant;
+  readonly agent: IAgentSummary;
+  readonly grant: IAgentGrant;
   readonly onClose: () => void;
   readonly onAlreadyRemoved: () => void;
 }
@@ -20,9 +20,9 @@ export function RemoveGrantDialog({
   grant,
   onClose,
   onAlreadyRemoved,
-}: RemoveGrantDialogProps) {
+}: IRemoveGrantDialogProps) {
   const removeGrant = useRemoveAgentGrant(workspaceId, agent.id);
-  const [error, setError] = useState<DisplayError | null>(null);
+  const [error, setError] = useState<IDisplayError | null>(null);
 
   return (
     <ConfirmAgentDialog

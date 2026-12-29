@@ -26,14 +26,14 @@ function hex(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("hex");
 }
 
-interface StoredCounter {
+interface IStoredCounter {
   keyHex: string;
   hits: number;
   rowText: string;
 }
 
-function readCounters(admin: PrismaClient): Promise<StoredCounter[]> {
-  return admin.$queryRaw<StoredCounter[]>`
+function readCounters(admin: PrismaClient): Promise<IStoredCounter[]> {
+  return admin.$queryRaw<IStoredCounter[]>`
     SELECT encode(key_hash, 'hex') AS "keyHex", hits AS "hits", t::text AS "rowText"
     FROM rate_limit_counters t ORDER BY key_hash`;
 }

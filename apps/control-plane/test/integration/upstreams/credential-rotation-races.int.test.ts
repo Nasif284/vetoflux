@@ -18,7 +18,7 @@ import { USER_A, WORKSPACE_A, requireUrl, seedUsersAndWorkspaces } from "./upstr
 
 const KEK = new LocalKeyEncryptionKey("local-test-1", new Uint8Array(32).fill(5));
 
-interface CredentialRow {
+interface ICredentialRow {
   version: number;
   isCurrent: boolean;
 }
@@ -95,7 +95,7 @@ describe("credential rotation races", () => {
     expect(reason).toBeInstanceOf(DomainError);
     expect((reason as DomainError).code).toBe(ErrorCodes.VERSION_CONFLICT);
 
-    const rows = await admin.$queryRaw<CredentialRow[]>`
+    const rows = await admin.$queryRaw<ICredentialRow[]>`
       SELECT credential_version AS version, is_current AS "isCurrent"
       FROM upstream_credentials ORDER BY credential_version`;
     expect(rows).toEqual([

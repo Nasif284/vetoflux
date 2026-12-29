@@ -9,7 +9,7 @@ export const CREDENTIAL_METADATA_SELECT = {
   createdAt: true,
 } as const;
 
-export interface CredentialMetadataRow {
+export interface ICredentialMetadataRow {
   credentialVersion: number;
   credentialHint: string;
   kekId: string;
@@ -18,7 +18,7 @@ export interface CredentialMetadataRow {
 }
 
 export const CredentialVersionMapper = {
-  toDomain(row: CredentialMetadataRow): CredentialVersion {
+  toDomain(row: ICredentialMetadataRow): CredentialVersion {
     return CredentialVersion.restore({
       version: row.credentialVersion,
       hint: row.credentialHint,

@@ -4,12 +4,12 @@ import type { Agent } from "../../../domain/entities/agent.entity.ts";
 import type { AgentListFilter } from "../../../domain/enums/agent-list-filter.enum.ts";
 import type { AgentId } from "../../../domain/value-objects/agent-id.value-object.ts";
 
-export interface AgentsPage {
+export interface IAgentsPage {
   items: Agent[];
   totalItems: number;
 }
 
-export interface AgentRepository {
+export interface IAgentRepository {
   insert(agent: Agent): Promise<void>;
 
   findById(workspaceId: WorkspaceId, id: AgentId): Promise<Agent | null>;
@@ -20,7 +20,7 @@ export interface AgentRepository {
     workspaceId: WorkspaceId,
     filter: { status: AgentListFilter | null },
     pagination: Pagination,
-  ): Promise<AgentsPage>;
+  ): Promise<IAgentsPage>;
 
   update(agent: Agent): Promise<void>;
 }

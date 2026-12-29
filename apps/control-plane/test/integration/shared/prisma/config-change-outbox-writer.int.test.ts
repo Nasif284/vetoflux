@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "v
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import {
   writeConfigChange,
-  type ConfigChangeRecord,
+  type IConfigChangeRecord,
 } from "../../../../src/shared/infrastructure/prisma/config-change-outbox-writer.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { withWorkspace } from "../../../../src/shared/infrastructure/prisma/rls-context.ts";
@@ -18,7 +18,7 @@ const WORKSPACE_B = "0190a1b2-0000-7000-8000-0000000000bb";
 const EVENT_ID = "0190a1b2-0000-7000-8000-0000000000d1";
 const ENTITY_ID = "0190a1b2-0000-7000-8000-0000000000e1";
 
-interface StoredEvent {
+interface IStoredEvent {
   id: string;
   workspaceId: string;
   topic: string;
@@ -35,7 +35,7 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-function aRecord(overrides: Partial<ConfigChangeRecord> = {}): ConfigChangeRecord {
+function aRecord(overrides: Partial<IConfigChangeRecord> = {}): IConfigChangeRecord {
   return {
     id: EVENT_ID,
     workspaceId: WORKSPACE_A,
@@ -88,14 +88,14 @@ describe("writeConfigChange", () => {
              (${WORKSPACE_B}::uuid, 'workspace-b', 'Workspace B', 'active', ${USER_A}::uuid, now())`;
   });
 
-  async function storedEvents(): Promise<StoredEvent[]> {
-    return admin.$queryRaw<StoredEvent[]>`
+  async function storedEvents(): Promise<IStoredEvent[]> {
+    return admin.$queryRaw<IStoredEvent[]>`
       SELECT id::text AS id, workspace_id::text AS "workspaceId", topic,
              event_type AS "eventType", schema_version AS "schemaVersion", payload
       FROM outbox_events ORDER BY created_at, id`;
   }
 
-  async function onlyEvent(): Promise<StoredEvent> {
+  async function onlyEvent(): Promise<IStoredEvent> {
     const events = await storedEvents();
     expect(events).toHaveLength(1);
     const [event] = events;
@@ -105,7 +105,7 @@ describe("writeConfigChange", () => {
     return event;
   }
 
-  function inWorkspaceA(record: ConfigChangeRecord): Promise<void> {
+  function inWorkspaceA(record: IConfigChangeRecord): Promise<void> {
     return withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_A }, (tx) =>
       writeConfigChange(tx, record),
     );

@@ -1,8 +1,8 @@
-export interface PkcePair {
+export interface IPkcePair {
   verifier: string;
   challenge: string;
 }
 
-export interface PkceGenerator {
-  create(): PkcePair;
+export interface IPkceGenerator {
+  create(): IPkcePair;
 }

@@ -1,21 +1,21 @@
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
-import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type { IUpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
 import type {
-  GetUpstream,
-  GetUpstreamInput,
-  GetUpstreamResult,
+  IGetUpstream,
+  IGetUpstreamInput,
+  IGetUpstreamResult,
 } from "../ports/use-cases/get-upstream.use-case.port.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
 import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
-export class GetUpstreamUseCase implements GetUpstream {
-  readonly #transaction: UpstreamsTransaction;
+export class GetUpstreamUseCase implements IGetUpstream {
+  readonly #transaction: IUpstreamsTransaction;
 
-  constructor(deps: { transaction: UpstreamsTransaction }) {
+  constructor(deps: { transaction: IUpstreamsTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: GetUpstreamInput): Promise<GetUpstreamResult> {
+  async execute(input: IGetUpstreamInput): Promise<IGetUpstreamResult> {
     const upstreamId = checkedUpstreamId(input.upstreamId);
     const { workspaceId, userId } = input;
 

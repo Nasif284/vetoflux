@@ -1,12 +1,12 @@
 import type {
-  GrantableUpstream,
-  GrantableUpstreamRepository,
+  IGrantableUpstream,
+  IGrantableUpstreamRepository,
 } from "../../../../src/modules/agents/application/ports/repositories/grantable-upstream.repository.port.ts";
 import type { UpstreamId } from "../../../../src/modules/agents/domain/value-objects/upstream-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { InMemoryAgentsStore } from "./in-memory-agents-store.ts";
 
-export class InMemoryGrantableUpstreamRepository implements GrantableUpstreamRepository {
+export class InMemoryGrantableUpstreamRepository implements IGrantableUpstreamRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
   readonly lockedIds: string[] = [];
@@ -22,7 +22,7 @@ export class InMemoryGrantableUpstreamRepository implements GrantableUpstreamRep
   lockForGrant(
     workspaceId: WorkspaceId,
     upstreamId: UpstreamId,
-  ): Promise<GrantableUpstream | null> {
+  ): Promise<IGrantableUpstream | null> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

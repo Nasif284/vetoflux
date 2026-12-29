@@ -2,13 +2,13 @@ import type { ChangeEventHandler, FocusEventHandler, Ref } from "react";
 import { fieldDescribedBy, FormField } from "./form-field.tsx";
 import { IconChevronsUpDown } from "./icons/chevrons-up-down.tsx";
 
-export interface SelectOption {
+export interface ISelectOption {
   readonly value: string;
   readonly label: string;
   readonly disabled?: boolean;
 }
 
-export interface SelectProps {
+export interface ISelectProps {
   readonly id: string;
   readonly name?: string;
   readonly label?: string;
@@ -19,14 +19,14 @@ export interface SelectProps {
   readonly help?: string;
   readonly error?: string;
   readonly size?: "md" | "sm";
-  readonly options: readonly SelectOption[];
+  readonly options: readonly ISelectOption[];
   readonly selectRef?: Ref<HTMLSelectElement>;
   readonly onChange?: ChangeEventHandler<HTMLSelectElement>;
   readonly onBlur?: FocusEventHandler<HTMLSelectElement>;
   readonly className?: string;
 }
 
-const SIZE_CLASSES: Record<NonNullable<SelectProps["size"]>, string> = {
+const SIZE_CLASSES: Record<NonNullable<ISelectProps["size"]>, string> = {
   md: "h-control px-12 py-8 text-body",
   sm: "h-control-sm px-8 py-4 text-small",
 };
@@ -47,7 +47,7 @@ export function Select({
   onChange,
   onBlur,
   className = "",
-}: SelectProps) {
+}: ISelectProps) {
   const hasError = error !== undefined;
   const describedBy = fieldDescribedBy(id, help, error);
 

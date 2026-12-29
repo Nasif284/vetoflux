@@ -1,12 +1,12 @@
 import { SharedErrors } from "../../../../src/shared/domain/errors/shared.errors.ts";
 import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 import type {
-  InviteTokenHolderRepositories,
-  InviteTokenRepositories,
-  NewWorkspaceRepositories,
-  UserRepositories,
-  WorkspaceRepositories,
-  WorkspacesTransaction,
+  IInviteTokenHolderRepositories,
+  IInviteTokenRepositories,
+  INewWorkspaceRepositories,
+  IUserRepositories,
+  IWorkspaceRepositories,
+  IWorkspacesTransaction,
 } from "../../../../src/modules/workspaces/application/ports/services/workspaces-transaction.port.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
@@ -22,7 +22,7 @@ import { InMemoryMembershipRepository } from "../repositories/in-memory-membersh
 import { InMemoryWorkspaceRepository } from "../repositories/in-memory-workspace.repository.ts";
 import type { InMemoryWorkspacesStore } from "../repositories/in-memory-workspaces-store.ts";
 
-export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
+export class InMemoryWorkspacesTransaction implements IWorkspacesTransaction {
   readonly newWorkspacesSeen: [WorkspaceId, UserId][] = [];
   readonly usersSeen: UserId[] = [];
   readonly inviteTokensSeen: [UserId, TokenHash][] = [];
@@ -60,7 +60,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
     };
   }
 
-  asUser<T>(userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T> {
+  asUser<T>(userId: UserId, work: (repositories: IUserRepositories) => Promise<T>): Promise<T> {
     this.usersSeen.push(userId);
     this.repositories.myInvites.actAs(userId);
     return this.#run(work).finally(() => {
@@ -70,7 +70,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
 
   asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
-    work: (repositories: WorkspaceRepositories) => Promise<T>,
+    work: (repositories: IWorkspaceRepositories) => Promise<T>,
   ): Promise<T> {
     this.workspacesSeen.push({ ...scope });
     return this.#run(work);
@@ -79,7 +79,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
   asNewWorkspace<T>(
     workspaceId: WorkspaceId,
     userId: UserId,
-    work: (repositories: NewWorkspaceRepositories) => Promise<T>,
+    work: (repositories: INewWorkspaceRepositories) => Promise<T>,
   ): Promise<T> {
     this.newWorkspacesSeen.push([workspaceId, userId]);
     return this.#run(work);
@@ -88,7 +88,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
   asInviteToken<T>(
     userId: UserId,
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenRepositories) => Promise<T>,
   ): Promise<T> {
     this.inviteTokensSeen.push([userId, tokenHash]);
     return this.#run(work);
@@ -96,7 +96,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
 
   asInviteTokenHolder<T>(
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenHolderRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenHolderRepositories) => Promise<T>,
   ): Promise<T> {
     this.inviteTokenHoldersSeen.push(tokenHash);
     this.repositories.inviters.hold(tokenHash);
@@ -116,7 +116,7 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
   withinInviteSignUp<T>(
     userId: UserId,
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenRepositories) => Promise<T>,
   ): Promise<T> {
     this.inviteSignUpsSeen.push([userId, tokenHash]);
     if (this.#inviteSignUpScope === null) {
@@ -137,11 +137,11 @@ export class InMemoryWorkspacesTransaction implements WorkspacesTransaction {
 
   async #run<T>(
     work: (
-      repositories: NewWorkspaceRepositories &
-        WorkspaceRepositories &
-        InviteTokenRepositories &
-        InviteTokenHolderRepositories &
-        UserRepositories,
+      repositories: INewWorkspaceRepositories &
+        IWorkspaceRepositories &
+        IInviteTokenRepositories &
+        IInviteTokenHolderRepositories &
+        IUserRepositories,
     ) => Promise<T>,
   ): Promise<T> {
     const before = this.#store.snapshot();

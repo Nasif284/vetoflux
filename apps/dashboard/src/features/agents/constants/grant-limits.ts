@@ -1,5 +1,5 @@
 import type { GrantToolScope } from "../interfaces/agents.interfaces.ts";
-import type { LimitRange } from "./agent-limits.ts";
+import type { ILimitRange } from "./agent-limits.ts";
 
 export const ToolScopes = {
   ALL: "all",
@@ -8,4 +8,4 @@ export const ToolScopes = {
 
 export const MAX_GRANT_TOOLS = 200;
 export const MAX_TOOL_NAME_LENGTH = 128;
-export const OUTPUT_TOKENS_RANGE: LimitRange = { min: 1, max: 200_000 };
+export const OUTPUT_TOKENS_RANGE: ILimitRange = { min: 1, max: 200_000 };

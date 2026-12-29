@@ -1,12 +1,12 @@
-import type { ToolSummary } from "../../tools/index.ts";
-import { KIND_LABELS, UpstreamKinds, type UpstreamSummary } from "../../upstreams/index.ts";
+import type { IToolSummary } from "../../tools/index.ts";
+import { KIND_LABELS, UpstreamKinds, type IUpstreamSummary } from "../../upstreams/index.ts";
 import { ToolScopes } from "../constants/grant-limits.ts";
-import type { AgentGrant } from "../interfaces/agents.interfaces.ts";
+import type { IAgentGrant } from "../interfaces/agents.interfaces.ts";
 import type { SetGrantFormValues } from "../validators/set-grant.schema.ts";
 
 export function toGrantFormValues(
-  upstream: UpstreamSummary | null,
-  grant?: AgentGrant,
+  upstream: IUpstreamSummary | null,
+  grant?: IAgentGrant,
 ): SetGrantFormValues {
   const names = grant?.allowedToolNames ?? [];
   return {
@@ -28,8 +28,8 @@ function toolCountText(count: number): string {
 /** `"support-bot · MCP server · 9 tools"`; the number is left out until every tool is loaded. */
 export function grantSubtitle(
   agentName: string,
-  upstream: UpstreamSummary | null,
-  tools: readonly ToolSummary[] | undefined,
+  upstream: IUpstreamSummary | null,
+  tools: readonly IToolSummary[] | undefined,
 ): string {
   if (upstream === null) {
     return agentName;

@@ -1,12 +1,12 @@
 import { CLIENT_LABELS, type SnippetClient } from "../constants/snippet-clients.ts";
 
-export interface ClientChoiceProps {
+export interface IClientChoiceProps {
   readonly clients: readonly SnippetClient[];
   readonly chosen: SnippetClient;
   readonly onChoose: (client: SnippetClient) => void;
 }
 
-export function ClientChoice({ clients, chosen, onChoose }: ClientChoiceProps) {
+export function ClientChoice({ clients, chosen, onChoose }: IClientChoiceProps) {
   return (
     <div role="group" aria-label="How your code connects" className="flex flex-wrap gap-8">
       {clients.map((client) => (

@@ -7,7 +7,7 @@ import { UpstreamRequestError } from "../http/upstream-request-error.ts";
 const DEFAULT_EVENT = "message";
 const LINE_END = /\r\n|\r|\n/;
 
-export interface ServerSentEvent {
+export interface IServerSentEvent {
   /** The event type; `message` when the stream names none. */
   event: string;
   data: string;
@@ -17,7 +17,7 @@ export interface ServerSentEvent {
 export async function* readServerSentEvents(
   body: AsyncIterable<Uint8Array>,
   maxEventBytes: number,
-): AsyncGenerator<ServerSentEvent, void, undefined> {
+): AsyncGenerator<IServerSentEvent, void, undefined> {
   let event = "";
   let data: string[] = [];
   let eventBytes = 0;

@@ -1,7 +1,7 @@
 import type { ChangeEventHandler, FocusEventHandler, Ref } from "react";
 import { fieldDescribedBy, FormField } from "./form-field.tsx";
 
-export interface TextareaProps {
+export interface ITextareaProps {
   readonly id: string;
   readonly name?: string;
   readonly label: string;
@@ -40,7 +40,7 @@ export function Textarea({
   inputRef,
   onChange,
   onBlur,
-}: TextareaProps) {
+}: ITextareaProps) {
   const hasError = isInvalid || error !== undefined;
 
   const stateClasses = disabled

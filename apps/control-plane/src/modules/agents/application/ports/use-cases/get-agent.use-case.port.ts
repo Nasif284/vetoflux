@@ -1,15 +1,15 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { ToolScope } from "../../../domain/enums/tool-scope.enum.ts";
-import type { AgentSummary } from "./create-agent.use-case.port.ts";
+import type { IAgentSummary } from "./create-agent.use-case.port.ts";
 
-export interface GetAgentInput {
+export interface IGetAgentInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   agentId: string;
 }
 
-export interface GrantSummary {
+export interface IGrantSummary {
   upstreamId: string;
   upstreamName: string;
   toolScope: ToolScope;
@@ -20,12 +20,12 @@ export interface GrantSummary {
   updatedAt: Date;
 }
 
-export interface GetAgentResult extends AgentSummary {
-  grants: GrantSummary[];
+export interface IGetAgentResult extends IAgentSummary {
+  grants: IGrantSummary[];
 }
 
-export interface GetAgent {
-  execute(input: GetAgentInput): Promise<GetAgentResult>;
+export interface IGetAgent {
+  execute(input: IGetAgentInput): Promise<IGetAgentResult>;
 }
 
 export const GET_AGENT = Symbol("GetAgent");

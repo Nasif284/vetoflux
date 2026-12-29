@@ -1,6 +1,6 @@
 import { parse } from "yaml";
 
-export interface CatalogEntry {
+export interface ICatalogEntry {
   code: string;
   description: string;
   httpStatus: number | null;
@@ -31,7 +31,7 @@ function isIntegerIn(value: unknown, min: number, max: number): value is number 
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 }
 
-export function parseCatalog(source: string): CatalogEntry[] {
+export function parseCatalog(source: string): ICatalogEntry[] {
   let root: unknown;
   try {
     // Set on purpose: a repeated key is an error, so the last value never silently wins.
@@ -58,7 +58,7 @@ export function parseCatalog(source: string): CatalogEntry[] {
     throw new CatalogError(problems);
   }
 
-  const entries: CatalogEntry[] = [];
+  const entries: ICatalogEntry[] = [];
   const seenCodes = new Set<string>();
   const seenRpcCodes = new Map<number, string>();
 
@@ -132,7 +132,7 @@ export function parseCatalog(source: string): CatalogEntry[] {
   return entries;
 }
 
-export function renderCodes(entries: readonly CatalogEntry[]): string {
+export function renderCodes(entries: readonly ICatalogEntry[]): string {
   // Security: every value goes through JSON.stringify, so catalog text cannot become code.
   const lines = entries.map((entry) => {
     const fields = [

@@ -1,8 +1,8 @@
 import { AuthTypes } from "../constants/auth-types.ts";
-import type { AuthType, UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { AuthType, IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 
 /** What saving the dialog does to the calls that follow. */
-export function rotationEffect(upstream: UpstreamSummary, nextAuthType: AuthType): string {
+export function rotationEffect(upstream: IUpstreamSummary, nextAuthType: AuthType): string {
   const version = upstream.credentialVersion;
   if (nextAuthType === AuthTypes.NONE) {
     return version === null

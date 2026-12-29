@@ -3,12 +3,12 @@ import { ErrorCodes, isDomainError } from "@vetoflux/errors";
 import type { Logger } from "@vetoflux/logger";
 import { toErrorResponse } from "./error-response.mapper.ts";
 
-interface RequestWithId {
+interface IRequestWithId {
   id: string;
 }
-interface JsonReply {
-  status(statusCode: number): JsonReply;
-  header(name: string, value: string): JsonReply;
+interface IJsonReply {
+  status(statusCode: number): IJsonReply;
+  header(name: string, value: string): IJsonReply;
   send(payload: unknown): unknown;
 }
 
@@ -22,7 +22,7 @@ export class GlobalErrorFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
-    const requestId = http.getRequest<RequestWithId>().id;
+    const requestId = http.getRequest<IRequestWithId>().id;
     const { status, body, unexpected } = toErrorResponse(exception, requestId);
 
     if (unexpected) {
@@ -43,7 +43,7 @@ export class GlobalErrorFilter implements ExceptionFilter {
       }
     }
 
-    const reply = http.getResponse<JsonReply>();
+    const reply = http.getResponse<IJsonReply>();
     const retryAfter = retryAfterOf(exception);
     if (retryAfter !== undefined) {
       reply.header("Retry-After", String(retryAfter));

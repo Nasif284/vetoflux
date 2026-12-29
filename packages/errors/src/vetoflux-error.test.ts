@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { VetofluxError, isVetofluxError, ERROR_CODES } from "./index.ts";
-import type { ErrorDetail } from "./index.ts";
+import type { IErrorDetail } from "./index.ts";
 
 describe("VetofluxError", () => {
   it("toJSON returns exactly code, message, rule_id, request_id, retryable", () => {
@@ -150,7 +150,7 @@ describe("VetofluxError", () => {
   });
 
   it("changing the caller's array after construction does not change details", () => {
-    const input: ErrorDetail[] = [{ field: "email", rule: "isEmail" }];
+    const input: IErrorDetail[] = [{ field: "email", rule: "isEmail" }];
     const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
       requestId: "req_1",
       details: input,

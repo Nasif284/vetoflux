@@ -7,18 +7,18 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useCompleteSignUp } from "../hooks/use-complete-sign-up.ts";
-import { mapCompleteSignUpError, type DisplayError } from "../messages/auth.messages.ts";
+import { mapCompleteSignUpError, type IDisplayError } from "../messages/auth.messages.ts";
 import {
   completeSignUpSchema,
   type CompleteSignUpFormValues,
 } from "../validators/complete-sign-up.schema.ts";
 
-export interface CompleteSignUpFormProps {
+export interface ICompleteSignUpFormProps {
   readonly token: string;
   readonly onProblem: (kind: "expired" | "conflict") => void;
 }
 
-export function CompleteSignUpForm({ token, onProblem }: CompleteSignUpFormProps) {
+export function CompleteSignUpForm({ token, onProblem }: ICompleteSignUpFormProps) {
   const {
     register,
     handleSubmit,
@@ -29,7 +29,7 @@ export function CompleteSignUpForm({ token, onProblem }: CompleteSignUpFormProps
     defaultValues: { displayName: "", password: "", confirmPassword: "" },
   });
 
-  const [bannerError, setBannerError] = useState<DisplayError | null>(null);
+  const [bannerError, setBannerError] = useState<IDisplayError | null>(null);
 
   const mutation = useCompleteSignUp(token);
   const nameField = register("displayName");

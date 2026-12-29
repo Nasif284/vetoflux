@@ -1,6 +1,6 @@
 import type {
-  UpstreamRepository,
-  UpstreamsPage,
+  IUpstreamRepository,
+  IUpstreamsPage,
   UpstreamSyncResult,
 } from "../../../../src/modules/upstreams/application/ports/repositories/upstream.repository.port.ts";
 import type { Upstream } from "../../../../src/modules/upstreams/domain/entities/upstream.entity.ts";
@@ -12,7 +12,7 @@ import type { Pagination } from "../../../../src/shared/domain/value-objects/pag
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { copyUpstream, type InMemoryUpstreamsStore } from "./in-memory-upstreams-store.ts";
 
-export class InMemoryUpstreamRepository implements UpstreamRepository {
+export class InMemoryUpstreamRepository implements IUpstreamRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
   readonly lockedIds: string[] = [];
@@ -61,7 +61,7 @@ export class InMemoryUpstreamRepository implements UpstreamRepository {
     workspaceId: WorkspaceId,
     filter: { kind: UpstreamKind | null },
     pagination: Pagination,
-  ): Promise<UpstreamsPage> {
+  ): Promise<IUpstreamsPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

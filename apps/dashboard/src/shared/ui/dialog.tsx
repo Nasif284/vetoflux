@@ -1,7 +1,7 @@
 import { useEffect, useId, type ReactNode } from "react";
 import { IconX } from "./icons/x.tsx";
 
-export interface DialogProps {
+export interface IDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly title: string;
@@ -32,7 +32,7 @@ export function Dialog({
   children,
   footer,
   className = "",
-}: DialogProps) {
+}: IDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
 

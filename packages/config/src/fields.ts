@@ -1,79 +1,80 @@
 import { ConfigError } from "./config-error.ts";
 import type { Secret } from "./secret.ts";
 
-export interface StringField {
+export interface IStringField {
   readonly kind: "string";
   readonly default?: string;
 }
 
-export interface IntField {
+export interface IIntField {
   readonly kind: "int";
   readonly min?: number;
   readonly max?: number;
   readonly default?: number;
 }
 
-export interface BoolField {
+export interface IBoolField {
   readonly kind: "bool";
   readonly default?: boolean;
 }
 
-export interface EnumField<Value extends string> {
+export interface IEnumField<Value extends string> {
   readonly kind: "enum";
   readonly values: readonly Value[];
   readonly default?: Value;
 }
 
-export interface UrlField {
+export interface IUrlField {
   readonly kind: "url";
   readonly protocols: readonly string[];
   readonly default?: string;
 }
 
-export interface SecretField {
+export interface ISecretField {
   readonly kind: "secret";
 }
 
-export type Field = StringField | IntField | BoolField | EnumField<string> | UrlField | SecretField;
+export type Field =
+  IStringField | IIntField | IBoolField | IEnumField<string> | IUrlField | ISecretField;
 
-export type FieldValue<F extends Field> = F extends StringField
+export type FieldValue<F extends Field> = F extends IStringField
   ? string
-  : F extends IntField
+  : F extends IIntField
     ? number
-    : F extends BoolField
+    : F extends IBoolField
       ? boolean
-      : F extends EnumField<infer Value>
+      : F extends IEnumField<infer Value>
         ? Value
-        : F extends UrlField
+        : F extends IUrlField
           ? string
           : Secret;
 
 export const field = {
-  string(options: { default?: string } = {}): StringField {
+  string(options: { default?: string } = {}): IStringField {
     return Object.freeze({ kind: "string", ...options });
   },
 
-  int(options: { min?: number; max?: number; default?: number } = {}): IntField {
+  int(options: { min?: number; max?: number; default?: number } = {}): IIntField {
     return Object.freeze({ kind: "int", ...options });
   },
 
-  bool(options: { default?: boolean } = {}): BoolField {
+  bool(options: { default?: boolean } = {}): IBoolField {
     return Object.freeze({ kind: "bool", ...options });
   },
 
   enum<const Value extends string>(options: {
     values: readonly Value[];
     default?: NoInfer<Value>;
-  }): EnumField<Value> {
+  }): IEnumField<Value> {
     return Object.freeze({ kind: "enum", ...options });
   },
 
-  url(options: { protocols: readonly string[]; default?: string }): UrlField {
+  url(options: { protocols: readonly string[]; default?: string }): IUrlField {
     return Object.freeze({ kind: "url", ...options });
   },
 
   // Security: also catches plain JS or a cast; a default secret would ship a known password.
-  secret(...rejected: never[]): SecretField {
+  secret(...rejected: never[]): ISecretField {
     if (rejected.length > 0) {
       throw new ConfigError([
         { variable: "(schema)", rule: "a secret field takes no options and never has a default" },

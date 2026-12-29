@@ -4,36 +4,36 @@ import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoi
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import {
   CurrentWorkspaceContext,
-  type WorkspaceContext,
+  type IWorkspaceContext,
 } from "../../../../../shared/interface/http/decorators/workspace-context.decorator.ts";
 import {
   REMOVE_AGENT_GRANT,
-  type RemoveAgentGrant,
+  type IRemoveAgentGrant,
 } from "../../../application/ports/use-cases/remove-agent-grant.use-case.port.ts";
 import {
   SET_AGENT_GRANT,
-  type SetAgentGrant,
+  type ISetAgentGrant,
 } from "../../../application/ports/use-cases/set-agent-grant.use-case.port.ts";
 import { AgentGrantsEndpoints } from "../endpoints/agent-grants.endpoints.ts";
 import { parseAgentId } from "../ids/agent-id.ts";
 import { parseUpstreamId } from "../ids/upstream-id.ts";
 import { toGrantResponse } from "../presenters/grant.presenter.ts";
-import type { GrantResponse } from "../schemas/grant.response.ts";
+import type { IGrantResponse } from "../schemas/grant.response.ts";
 import { SetAgentGrantRequest } from "../schemas/set-agent-grant.request.ts";
 
-interface ClientRequest {
+interface IClientRequest {
   ip: string;
 }
 
 @ApiTags("agent-grants")
 @Controller("workspaces/:ws/agents/:agentId/grants")
 export class AgentGrantsController {
-  readonly #setAgentGrant: SetAgentGrant;
-  readonly #removeAgentGrant: RemoveAgentGrant;
+  readonly #setAgentGrant: ISetAgentGrant;
+  readonly #removeAgentGrant: IRemoveAgentGrant;
 
   constructor(
-    @Inject(SET_AGENT_GRANT) setAgentGrant: SetAgentGrant,
-    @Inject(REMOVE_AGENT_GRANT) removeAgentGrant: RemoveAgentGrant,
+    @Inject(SET_AGENT_GRANT) setAgentGrant: ISetAgentGrant,
+    @Inject(REMOVE_AGENT_GRANT) removeAgentGrant: IRemoveAgentGrant,
   ) {
     this.#setAgentGrant = setAgentGrant;
     this.#removeAgentGrant = removeAgentGrant;
@@ -45,9 +45,9 @@ export class AgentGrantsController {
     @Param("agentId") rawAgentId: string,
     @Param("upstreamId") rawUpstreamId: string,
     @ValidBody(SetAgentGrantRequest) body: SetAgentGrantRequest,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-    @Req() request: ClientRequest,
-  ): Promise<GrantResponse> {
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+    @Req() request: IClientRequest,
+  ): Promise<IGrantResponse> {
     const result = await this.#setAgentGrant.execute({
       ...context,
       ip: request.ip === "" ? null : request.ip,
@@ -66,8 +66,8 @@ export class AgentGrantsController {
   async remove(
     @Param("agentId") rawAgentId: string,
     @Param("upstreamId") rawUpstreamId: string,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-    @Req() request: ClientRequest,
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+    @Req() request: IClientRequest,
   ): Promise<void> {
     await this.#removeAgentGrant.execute({
       ...context,

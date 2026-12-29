@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { isLostAnswer } from "../../../shared/errors/lost-answer.ts";
 import { textFieldProps } from "../../../shared/lib/field-props.ts";
@@ -12,7 +12,7 @@ import { Radio } from "../../../shared/ui/radio.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { KEY_MODE_OPTIONS, KeyModes } from "../constants/key-modes.ts";
 import { useCreateAgentKey } from "../hooks/use-create-agent-key.ts";
-import type { CreateAgentKeyInput, CreatedAgentKey } from "../interfaces/agents.interfaces.ts";
+import type { ICreateAgentKeyInput, ICreatedAgentKey } from "../interfaces/agents.interfaces.ts";
 import { mapCreateKeyError } from "../messages/agents.messages.ts";
 import {
   type CreateKeyField,
@@ -22,12 +22,12 @@ import {
 } from "../validators/create-key.schema.ts";
 import { ErrorBanner } from "./error-banner.tsx";
 
-export interface CreateKeyDialogProps {
+export interface ICreateKeyDialogProps {
   readonly workspaceId: string;
   readonly agentId: string;
   readonly agentName: string;
   readonly onClose: () => void;
-  readonly onCreated: (createdKey: CreatedAgentKey) => void;
+  readonly onCreated: (createdKey: ICreatedAgentKey) => void;
 }
 
 const FIELD_ORDER: readonly CreateKeyField[] = ["mode", "expiresAt"];
@@ -38,10 +38,10 @@ export function CreateKeyDialog({
   agentName,
   onClose,
   onCreated,
-}: CreateKeyDialogProps) {
+}: ICreateKeyDialogProps) {
   const formId = useId();
   const { createKey, isPending } = useCreateAgentKey(workspaceId, agentId);
-  const [banner, setBanner] = useState<DisplayError | null>(null);
+  const [banner, setBanner] = useState<IDisplayError | null>(null);
   const [answerLost, setAnswerLost] = useState(false);
   const [expiryBounds] = useState(keyExpiryBounds);
   const {
@@ -50,12 +50,12 @@ export function CreateKeyDialog({
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<CreateKeyFormValues, unknown, CreateAgentKeyInput>({
+  } = useForm<CreateKeyFormValues, unknown, ICreateAgentKeyInput>({
     resolver: zodResolver(createKeySchema),
     defaultValues: { mode: KeyModes.LIVE, expiresAt: "" },
   });
 
-  function submit(input: CreateAgentKeyInput): void {
+  function submit(input: ICreateAgentKeyInput): void {
     setBanner(null);
     createKey(input, {
       onCreated,

@@ -21,7 +21,7 @@ import { SYNC_UPSTREAM_TOOLS } from "./application/ports/use-cases/tools/sync-up
 import { UPDATE_TOOL } from "./application/ports/use-cases/tools/update-tool.use-case.port.ts";
 import {
   TEST_UPSTREAM_CONNECTION,
-  type TestUpstreamConnection,
+  type ITestUpstreamConnection,
 } from "./application/ports/use-cases/tools/test-upstream-connection.use-case.port.ts";
 import { AddUpstreamUseCase } from "./application/use-cases/add-upstream.use-case.ts";
 import { ArchiveUpstreamUseCase } from "./application/use-cases/archive-upstream.use-case.ts";
@@ -42,9 +42,9 @@ import { UpstreamKinds } from "./domain/enums/upstream-kind.enum.ts";
 import { UpstreamTransports } from "./domain/enums/upstream-transport.enum.ts";
 import { isPublicAddress } from "./domain/services/address-classifier.ts";
 import { resolveWithDns } from "./infrastructure/services/http/dns-resolver.ts";
-import type { GuardedHttpsTransportDeps } from "./infrastructure/services/http/guarded-https-transport.ts";
+import type { IGuardedHttpsTransportDeps } from "./infrastructure/services/http/guarded-https-transport.ts";
 import type { ResolveHost } from "./infrastructure/services/http/pinned-lookup.ts";
-import type { McpClientLimits } from "./infrastructure/services/mcp/http-mcp-client.ts";
+import type { IMcpClientLimits } from "./infrastructure/services/mcp/http-mcp-client.ts";
 import { ToolFingerprintsController } from "./interface/http/controllers/tool-fingerprints.controller.ts";
 import { ToolsController } from "./interface/http/controllers/tools.controller.ts";
 import { UpstreamConnectionsController } from "./interface/http/controllers/upstream-connections.controller.ts";
@@ -115,7 +115,7 @@ describe("UpstreamsModule", () => {
   it("reaches upstreams only through the cancellable resolver and public addresses, within limits", async () => {
     const moduleRef = await compile();
 
-    const settings = moduleRef.get<GuardedHttpsTransportDeps>(UPSTREAM_TRANSPORT_SETTINGS, {
+    const settings = moduleRef.get<IGuardedHttpsTransportDeps>(UPSTREAM_TRANSPORT_SETTINGS, {
       strict: false,
     });
 
@@ -132,7 +132,7 @@ describe("UpstreamsModule", () => {
   it("limits how much of an upstream's answer the MCP client reads", async () => {
     const moduleRef = await compile();
 
-    expect(moduleRef.get<McpClientLimits>(MCP_CLIENT_LIMITS, { strict: false })).toEqual({
+    expect(moduleRef.get<IMcpClientLimits>(MCP_CLIENT_LIMITS, { strict: false })).toEqual({
       maxEventBytes: 1024 * 1024,
       maxPages: 20,
       maxTools: 1000,
@@ -149,7 +149,7 @@ describe("UpstreamsModule", () => {
       resolved.push(hostname);
       callback(null, [{ address: "10.0.0.1", family: 4 }]);
     };
-    const settings: GuardedHttpsTransportDeps = {
+    const settings: IGuardedHttpsTransportDeps = {
       resolveHost,
       isAllowedAddress: isPublicAddress,
       limits: { connectMs: 1000, operationMs: 2000, maxResponseBytes: 1024 },
@@ -167,7 +167,7 @@ describe("UpstreamsModule", () => {
       .overrideProvider(PRISMA_CLIENT)
       .useValue(prisma)
       .compile();
-    const testConnection = moduleRef.get<TestUpstreamConnection>(TEST_UPSTREAM_CONNECTION, {
+    const testConnection = moduleRef.get<ITestUpstreamConnection>(TEST_UPSTREAM_CONNECTION, {
       strict: false,
     });
 

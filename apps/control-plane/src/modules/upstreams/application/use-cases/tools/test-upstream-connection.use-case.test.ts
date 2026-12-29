@@ -17,7 +17,7 @@ import {
 } from "../../../domain/enums/upstream-sync-failure.enum.ts";
 import { UpstreamTransports } from "../../../domain/enums/upstream-transport.enum.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
-import type { TestUpstreamConnectionInput } from "../../ports/use-cases/tools/test-upstream-connection.use-case.port.ts";
+import type { ITestUpstreamConnectionInput } from "../../ports/use-cases/tools/test-upstream-connection.use-case.port.ts";
 import { TestUpstreamConnectionUseCase } from "./test-upstream-connection.use-case.ts";
 
 const RATE_LIMIT = 10;
@@ -44,8 +44,8 @@ function setup() {
   const useCase = new TestUpstreamConnectionUseCase({ slots, rateLimiter, client });
 
   function input(
-    overrides: Partial<TestUpstreamConnectionInput> = {},
-  ): TestUpstreamConnectionInput {
+    overrides: Partial<ITestUpstreamConnectionInput> = {},
+  ): ITestUpstreamConnectionInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: USER_ID,
@@ -85,7 +85,7 @@ function errorParts(error: DomainError): unknown[] {
 }
 
 describe("TestUpstreamConnection: invalid input", () => {
-  const cases: [string, Partial<TestUpstreamConnectionInput>, string, ErrorRule][] = [
+  const cases: [string, Partial<ITestUpstreamConnectionInput>, string, ErrorRule][] = [
     ["kind mcp_local", { kind: UpstreamKinds.MCP_LOCAL }, "kind", ErrorRules.ONE_OF],
     ["kind llm_provider", { kind: UpstreamKinds.LLM_PROVIDER }, "kind", ErrorRules.ONE_OF],
     [

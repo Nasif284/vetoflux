@@ -18,19 +18,19 @@ import { LOGGER } from "../../shared/infrastructure/logging/logger.module.ts";
 import { checkDatabaseRole } from "../../shared/infrastructure/prisma/database-role.check.ts";
 import { createPrismaClient } from "../../shared/infrastructure/prisma/prisma-client.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
-import type { ConfigPublishTransaction } from "./application/ports/services/config-publish-transaction.port.ts";
-import type { ConfigStore } from "./application/ports/services/config-store.port.ts";
+import type { IConfigPublishTransaction } from "./application/ports/services/config-publish-transaction.port.ts";
+import type { IConfigStore } from "./application/ports/services/config-store.port.ts";
 import {
   APPLY_PENDING_REVOCATIONS,
-  type ApplyPendingRevocations,
+  type IApplyPendingRevocations,
 } from "./application/ports/use-cases/apply-pending-revocations.use-case.port.ts";
 import {
   PUBLISH_PENDING_CONFIG,
-  type PublishPendingConfig,
+  type IPublishPendingConfig,
 } from "./application/ports/use-cases/publish-pending-config.use-case.port.ts";
 import {
   RECONCILE_PUBLISHED_CONFIG,
-  type ReconcilePublishedConfig,
+  type IReconcilePublishedConfig,
 } from "./application/ports/use-cases/reconcile-published-config.use-case.port.ts";
 import { ApplyPendingRevocationsUseCase } from "./application/use-cases/apply-pending-revocations.use-case.ts";
 import { PublishPendingConfigUseCase } from "./application/use-cases/publish-pending-config.use-case.ts";
@@ -45,7 +45,7 @@ import { RedisConfigStore } from "./infrastructure/services/redis/redis-config-s
 import { PublishPendingConfigJob } from "./interface/jobs/publish-pending-config.job.ts";
 import { ReconcilePublishedConfigJob } from "./interface/jobs/reconcile-published-config.job.ts";
 
-export interface ConfigPublishModuleOptions {
+export interface IConfigPublishModuleOptions {
   config: ConfigPublisherConfig;
 }
 
@@ -97,7 +97,7 @@ export class ConfigPublishModule
     this.#logger = logger;
   }
 
-  static register({ config }: ConfigPublishModuleOptions): DynamicModule {
+  static register({ config }: IConfigPublishModuleOptions): DynamicModule {
     const limits = publishTimeLimits(config.REDIS_COMMAND_TIMEOUT_MS);
     return {
       module: ConfigPublishModule,
@@ -124,7 +124,7 @@ export class ConfigPublishModule
         },
         {
           provide: CONFIG_PUBLISH_TRANSACTION,
-          useFactory: (prisma: PrismaClient): ConfigPublishTransaction =>
+          useFactory: (prisma: PrismaClient): IConfigPublishTransaction =>
             new PrismaConfigPublishTransaction(prisma, { timeoutMs: limits.transactionTimeoutMs }),
           inject: [PUBLISHER_PRISMA],
         },
@@ -136,18 +136,18 @@ export class ConfigPublishModule
         {
           provide: APPLY_PENDING_REVOCATIONS,
           useFactory: (
-            transaction: ConfigPublishTransaction,
-            store: ConfigStore,
-          ): ApplyPendingRevocations =>
+            transaction: IConfigPublishTransaction,
+            store: IConfigStore,
+          ): IApplyPendingRevocations =>
             new ApplyPendingRevocationsUseCase({ transaction, store, clock: new SystemClock() }),
           inject: [CONFIG_PUBLISH_TRANSACTION, REDIS_CONFIG_STORE],
         },
         {
           provide: PUBLISH_PENDING_CONFIG,
           useFactory: (
-            transaction: ConfigPublishTransaction,
-            store: ConfigStore,
-          ): PublishPendingConfig =>
+            transaction: IConfigPublishTransaction,
+            store: IConfigStore,
+          ): IPublishPendingConfig =>
             new PublishPendingConfigUseCase({
               transaction,
               store,
@@ -171,17 +171,17 @@ export class ConfigPublishModule
         {
           provide: RECONCILE_PUBLISHED_CONFIG,
           useFactory: (
-            transaction: ConfigPublishTransaction,
-            store: ConfigStore,
-          ): ReconcilePublishedConfig =>
+            transaction: IConfigPublishTransaction,
+            store: IConfigStore,
+          ): IReconcilePublishedConfig =>
             new ReconcilePublishedConfigUseCase({ transaction, store, clock: new SystemClock() }),
           inject: [CONFIG_PUBLISH_TRANSACTION, REDIS_CONFIG_STORE],
         },
         {
           provide: PublishPendingConfigJob,
           useFactory: (
-            applyPendingRevocations: ApplyPendingRevocations,
-            publishPendingConfig: PublishPendingConfig,
+            applyPendingRevocations: IApplyPendingRevocations,
+            publishPendingConfig: IPublishPendingConfig,
             logger: Logger,
           ) =>
             new PublishPendingConfigJob({
@@ -198,7 +198,7 @@ export class ConfigPublishModule
         },
         {
           provide: ReconcilePublishedConfigJob,
-          useFactory: (reconcilePublishedConfig: ReconcilePublishedConfig, logger: Logger) =>
+          useFactory: (reconcilePublishedConfig: IReconcilePublishedConfig, logger: Logger) =>
             new ReconcilePublishedConfigJob({
               reconcilePublishedConfig,
               logger,

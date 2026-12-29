@@ -1,16 +1,16 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import {
   createIdempotencyKeyTracker,
-  type IdempotencyKeyTracker,
+  type IIdempotencyKeyTracker,
 } from "../../../shared/lib/idempotency-key.ts";
 import type { InviteRole } from "../interfaces/workspaces.interfaces.ts";
 import { mapCreateInviteError } from "../messages/workspaces.messages.ts";
 import { workspacesQueryKeys } from "./query-keys.ts";
 import { useWorkspacesService } from "./use-workspaces-service.ts";
 
-export interface TeamInviteDraftRow {
+export interface ITeamInviteDraftRow {
   readonly id: string;
   readonly email: string;
   readonly role: InviteRole;
@@ -18,15 +18,15 @@ export interface TeamInviteDraftRow {
   readonly roleError?: string;
 }
 
-export interface TeamInviteRowError {
+export interface ITeamInviteRowError {
   readonly field: "email" | "role";
   readonly message: string;
 }
 
-export interface SendTeamInvitesResult {
+export interface ISendTeamInvitesResult {
   readonly sentIds: ReadonlySet<string>;
-  readonly rowErrors: ReadonlyMap<string, TeamInviteRowError>;
-  readonly bannerError: DisplayError | null;
+  readonly rowErrors: ReadonlyMap<string, ITeamInviteRowError>;
+  readonly bannerError: IDisplayError | null;
   readonly rateLimited: boolean;
 }
 
@@ -34,13 +34,13 @@ export function useSendTeamInvites(workspaceId: string) {
   const queryClient = useQueryClient();
   const workspacesService = useWorkspacesService();
   const [isSending, setIsSending] = useState(false);
-  const trackersRef = useRef(new Map<string, IdempotencyKeyTracker>());
+  const trackersRef = useRef(new Map<string, IIdempotencyKeyTracker>());
 
-  async function sendRows(rows: readonly TeamInviteDraftRow[]): Promise<SendTeamInvitesResult> {
+  async function sendRows(rows: readonly ITeamInviteDraftRow[]): Promise<ISendTeamInvitesResult> {
     setIsSending(true);
     const sentIds = new Set<string>();
-    const rowErrors = new Map<string, TeamInviteRowError>();
-    let bannerError: DisplayError | null = null;
+    const rowErrors = new Map<string, ITeamInviteRowError>();
+    let bannerError: IDisplayError | null = null;
     let rateLimited = false;
     let forbidden = false;
 

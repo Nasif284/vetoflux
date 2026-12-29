@@ -1,8 +1,8 @@
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
-import type { InviterRepository } from "../../application/ports/repositories/inviter.repository.port.ts";
+import type { IInviterRepository } from "../../application/ports/repositories/inviter.repository.port.ts";
 
 // Reads through workspaces_held_invite_inviter_name, keyed on the transaction's held token only.
-export class PrismaInviterRepository implements InviterRepository {
+export class PrismaInviterRepository implements IInviterRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {

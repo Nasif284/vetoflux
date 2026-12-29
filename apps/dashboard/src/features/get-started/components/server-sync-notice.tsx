@@ -2,12 +2,12 @@ import { isLostAnswer } from "../../../shared/errors/lost-answer.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
-import type { UpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
+import type { IUpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
 import { notSyncedCopy } from "../messages/get-started.messages.ts";
 import { StepActions } from "./step-actions.tsx";
 
-export interface ServerSyncNoticeProps {
-  readonly server: UpstreamSummary;
+export interface IServerSyncNoticeProps {
+  readonly server: IUpstreamSummary;
   readonly sync: ReturnType<typeof useSyncTools>;
   /** False when the last sync worked and found nothing. */
   readonly isUnsynced: boolean;
@@ -20,7 +20,7 @@ export function ServerSyncNotice({
   sync,
   isUnsynced,
   onOpenUpstream,
-}: ServerSyncNoticeProps) {
+}: IServerSyncNoticeProps) {
   const openUpstream = (
     <Button
       variant="ghost"

@@ -5,7 +5,7 @@ import type { AgentKeyMode } from "../../../domain/enums/agent-key-mode.enum.ts"
 import type { AgentKeyState } from "../../../domain/enums/agent-key-state.enum.ts";
 import type { KeyRevokeReason } from "../../../domain/enums/key-revoke-reason.enum.ts";
 
-export interface CreateAgentKeyInput {
+export interface ICreateAgentKeyInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
@@ -14,7 +14,7 @@ export interface CreateAgentKeyInput {
   expiresAt?: Date;
 }
 
-export interface AgentKeySummary {
+export interface IAgentKeySummary {
   id: string;
   agentId: string;
   mode: AgentKeyMode;
@@ -28,12 +28,12 @@ export interface AgentKeySummary {
 }
 
 /** `secret` is the full key: returned this once and never stored. */
-export interface CreateAgentKeyResult extends AgentKeySummary {
+export interface ICreateAgentKeyResult extends IAgentKeySummary {
   secret: SecretText;
 }
 
-export interface CreateAgentKey {
-  execute(input: CreateAgentKeyInput): Promise<CreateAgentKeyResult>;
+export interface ICreateAgentKey {
+  execute(input: ICreateAgentKeyInput): Promise<ICreateAgentKeyResult>;
 }
 
 export const CREATE_AGENT_KEY = Symbol("CreateAgentKey");

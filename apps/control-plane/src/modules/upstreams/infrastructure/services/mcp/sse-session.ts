@@ -1,4 +1,4 @@
-import { isHttpsOn, type GuardedOperation } from "../http/guarded-https-transport.ts";
+import { isHttpsOn, type IGuardedOperation } from "../http/guarded-https-transport.ts";
 import { JsonRpcExchange } from "./json-rpc-exchange.ts";
 import {
   invalidResponse,
@@ -12,22 +12,22 @@ import {
   EVENT_STREAM_CONTENT_TYPE,
   JSON_CONTENT_TYPE,
 } from "./mcp-responses.ts";
-import type { McpSession } from "./mcp-session.ts";
-import { readServerSentEvents, type ServerSentEvent } from "./sse-parser.ts";
-import type { McpSessionLimits } from "./streamable-http-session.ts";
+import type { IMcpSession } from "./mcp-session.ts";
+import { readServerSentEvents, type IServerSentEvent } from "./sse-parser.ts";
+import type { IMcpSessionLimits } from "./streamable-http-session.ts";
 
 /** Protocol 2024-11-05: answers arrive on one event stream, messages go to a second URL. */
-export class SseSession implements McpSession {
+export class SseSession implements IMcpSession {
   readonly protocolVersions = ["2024-11-05"] as const;
-  readonly #operation: GuardedOperation;
+  readonly #operation: IGuardedOperation;
   readonly #endpoint: URL;
   readonly #answers: AsyncGenerator<string, void, undefined>;
   readonly #exchange: JsonRpcExchange;
 
   private constructor(
-    operation: GuardedOperation,
+    operation: IGuardedOperation,
     endpoint: URL,
-    events: AsyncIterable<ServerSentEvent>,
+    events: AsyncIterable<IServerSentEvent>,
     maxServerRequests: number,
   ) {
     this.#operation = operation;
@@ -37,9 +37,9 @@ export class SseSession implements McpSession {
   }
 
   static async open(
-    operation: GuardedOperation,
+    operation: IGuardedOperation,
     url: URL,
-    limits: McpSessionLimits,
+    limits: IMcpSessionLimits,
   ): Promise<SseSession> {
     const response = await operation.request({
       method: "GET",
@@ -94,7 +94,7 @@ export class SseSession implements McpSession {
 }
 
 async function* messageTexts(
-  events: AsyncIterable<ServerSentEvent>,
+  events: AsyncIterable<IServerSentEvent>,
 ): AsyncGenerator<string, void, undefined> {
   for await (const { event, data } of events) {
     if (event === "message") yield data;

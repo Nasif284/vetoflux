@@ -1,14 +1,14 @@
 export type LoginKind = "migrator" | "app";
 
-export interface LoginSpec {
+export interface ILoginSpec {
   name: string;
   kind: LoginKind;
   bypassRls?: boolean;
 }
 
-export interface StartPostgresOptions {
+export interface IStartPostgresOptions {
   database: string;
-  logins: readonly LoginSpec[];
+  logins: readonly ILoginSpec[];
   migrate?: { as: string; run: (databaseUrl: string) => Promise<void> };
   startupTimeoutMs?: number;
 }
@@ -24,7 +24,7 @@ const IDENTIFIER = /^[a-z][a-z0-9_]{0,62}$/;
 const IDENTIFIER_RULE =
   "must be lowercase letters, digits and underscores, start with a letter, at most 63 characters";
 
-export function validateStartPostgresOptions(options: StartPostgresOptions): void {
+export function validateStartPostgresOptions(options: IStartPostgresOptions): void {
   const problems: string[] = [];
 
   if (!IDENTIFIER.test(options.database)) {

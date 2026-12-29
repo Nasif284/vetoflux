@@ -1,16 +1,16 @@
 import type { DynamicModule, Type } from "@nestjs/common";
-import type { DependencyProbe } from "./modules/health/index.ts";
-import type { GoogleIdentity } from "./modules/identity/index.ts";
-import type { MembershipRepository } from "./modules/workspaces/index.ts";
-import type { RequestAuthenticator } from "./shared/interface/http/guards/authentication.guard.ts";
-import type { WorkspaceAuthorizer } from "./shared/interface/http/guards/workspace-access.guard.ts";
+import type { IDependencyProbe } from "./modules/health/index.ts";
+import type { IGoogleIdentity } from "./modules/identity/index.ts";
+import type { IMembershipRepository } from "./modules/workspaces/index.ts";
+import type { IRequestAuthenticator } from "./shared/interface/http/guards/authentication.guard.ts";
+import type { IWorkspaceAuthorizer } from "./shared/interface/http/guards/workspace-access.guard.ts";
 
-export interface AppOverrides {
-  authenticator?: RequestAuthenticator;
-  authorizer?: WorkspaceAuthorizer;
+export interface IAppOverrides {
+  authenticator?: IRequestAuthenticator;
+  authorizer?: IWorkspaceAuthorizer;
   logDestination?: { write(line: string): void };
-  dependencyProbes?: readonly DependencyProbe[];
-  memberships?: MembershipRepository;
-  googleIdentity?: GoogleIdentity;
+  dependencyProbes?: readonly IDependencyProbe[];
+  memberships?: IMembershipRepository;
+  googleIdentity?: IGoogleIdentity;
   extraModules?: readonly (Type | DynamicModule)[];
 }

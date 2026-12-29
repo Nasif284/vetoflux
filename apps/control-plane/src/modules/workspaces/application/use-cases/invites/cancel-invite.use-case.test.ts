@@ -11,7 +11,7 @@ import { InviteId } from "../../../domain/value-objects/invite-id.value-object.t
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { CancelInviteUseCase } from "./cancel-invite.use-case.ts";
-import type { CancelInviteInput } from "../../ports/use-cases/invites/cancel-invite.use-case.port.ts";
+import type { ICancelInviteInput } from "../../ports/use-cases/invites/cancel-invite.use-case.port.ts";
 
 const NOW = new Date("2026-12-09T08:30:00Z");
 const WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-000000000001");
@@ -53,12 +53,12 @@ function setup() {
 
   function requestFor(
     inviteId: string,
-    overrides: Partial<CancelInviteInput> = {},
-  ): CancelInviteInput {
+    overrides: Partial<ICancelInviteInput> = {},
+  ): ICancelInviteInput {
     return { workspaceId: WORKSPACE_ID, userId: CALLER_ID, inviteId, ip: IP, ...overrides };
   }
 
-  async function failureOf(request: CancelInviteInput): Promise<DomainError> {
+  async function failureOf(request: ICancelInviteInput): Promise<DomainError> {
     try {
       await cancelInvite.execute(request);
     } catch (error) {

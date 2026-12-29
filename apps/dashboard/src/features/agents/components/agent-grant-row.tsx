@@ -3,11 +3,11 @@ import { Badge } from "../../../shared/ui/badge.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { TableCell, TableRow } from "../../../shared/ui/table.tsx";
 import { KIND_LABELS, type UpstreamKind } from "../../upstreams/index.ts";
-import type { AgentGrant } from "../interfaces/agents.interfaces.ts";
+import type { IAgentGrant } from "../interfaces/agents.interfaces.ts";
 import { GrantAccess } from "./grant-access.tsx";
 
-export interface AgentGrantRowProps {
-  readonly grant: AgentGrant;
+export interface IAgentGrantRowProps {
+  readonly grant: IAgentGrant;
   /** Undefined while the upstreams are not loaded; the grant can't be edited before that. */
   readonly kind: UpstreamKind | undefined;
   readonly canEdit: boolean;
@@ -15,7 +15,7 @@ export interface AgentGrantRowProps {
   readonly onRemove: () => void;
 }
 
-export function AgentGrantRow({ grant, kind, canEdit, onEdit, onRemove }: AgentGrantRowProps) {
+export function AgentGrantRow({ grant, kind, canEdit, onEdit, onRemove }: IAgentGrantRowProps) {
   return (
     <TableRow>
       <TableCell type="strong" className="py-12 wrap-anywhere">

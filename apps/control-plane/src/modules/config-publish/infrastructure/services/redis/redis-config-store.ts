@@ -1,12 +1,12 @@
 import type { ChainableCommander, Redis } from "ioredis";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type {
-  ConfigStore,
-  PointerTarget,
-  StoredPointer,
+  IConfigStore,
+  IPointerTarget,
+  IStoredPointer,
 } from "../../../application/ports/services/config-store.port.ts";
 import { ConfigPublishErrors } from "../../../domain/errors/config-publish.errors.ts";
-import type { KeyIndexEntry } from "../../../domain/services/bundle-content-rules.ts";
+import type { IKeyIndexEntry } from "../../../domain/services/bundle-content-rules.ts";
 import { BundleHash } from "../../../domain/value-objects/bundle-hash.value-object.ts";
 import { ConfigVersion } from "../../../domain/value-objects/config-version.value-object.ts";
 import {
@@ -22,7 +22,7 @@ const STARTUP_CHECK_KEY = "cfg:v1:startup-check";
 const UNREFERENCED_BUNDLE_TTL_SECONDS = 300;
 const KEYS_PER_BATCH = 500;
 
-export class RedisConfigStore implements ConfigStore {
+export class RedisConfigStore implements IConfigStore {
   readonly #redis: Redis;
   #scriptSha: string | null = null;
 
@@ -49,7 +49,7 @@ export class RedisConfigStore implements ConfigStore {
     }
   }
 
-  async current(workspaceId: WorkspaceId): Promise<StoredPointer | null> {
+  async current(workspaceId: WorkspaceId): Promise<IStoredPointer | null> {
     const [version, hash, publicationId, needsRetry] = await answered(() =>
       this.#redis.hmget(
         pointerKey(workspaceId),
@@ -98,7 +98,7 @@ export class RedisConfigStore implements ConfigStore {
   async setKeyIndex(
     workspaceId: WorkspaceId,
     version: ConfigVersion,
-    entries: readonly KeyIndexEntry[],
+    entries: readonly IKeyIndexEntry[],
   ): Promise<void> {
     await this.#inBatches(entries, (batch, { keyHash, agentId }) =>
       batch.hset(keyIndexKey(keyHash), {
@@ -112,7 +112,7 @@ export class RedisConfigStore implements ConfigStore {
   // One script, so a crash can leave neither a bundle without expiry nor a pointer to nothing.
   async movePointer(
     workspaceId: WorkspaceId,
-    target: PointerTarget,
+    target: IPointerTarget,
   ): Promise<"moved" | "not_moved"> {
     const version = target.version.toString();
     const reply = await answered(() =>

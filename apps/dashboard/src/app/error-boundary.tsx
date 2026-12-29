@@ -1,11 +1,11 @@
 import { Component, type ReactNode } from "react";
 import { SomethingWentWrongPage } from "../features/system/index.ts";
 
-export interface ErrorBoundaryProps {
+export interface IErrorBoundaryProps {
   readonly children: ReactNode;
 }
 
-interface ErrorBoundaryState {
+interface IErrorBoundaryState {
   readonly hasError: boolean;
   readonly requestId?: string;
 }
@@ -18,10 +18,10 @@ export function extractRequestId(error: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  override state: ErrorBoundaryState = { hasError: false };
+export class ErrorBoundary extends Component<IErrorBoundaryProps, IErrorBoundaryState> {
+  override state: IErrorBoundaryState = { hasError: false };
 
-  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+  static getDerivedStateFromError(error: unknown): IErrorBoundaryState {
     return {
       hasError: true,
       requestId: extractRequestId(error),

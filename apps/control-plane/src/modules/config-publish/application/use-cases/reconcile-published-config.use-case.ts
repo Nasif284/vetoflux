@@ -1,24 +1,28 @@
-import type { FinishedPublication } from "../ports/repositories/publication-queue.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { ConfigPublishTransaction } from "../ports/services/config-publish-transaction.port.ts";
-import type { ConfigStore, StoredPointer } from "../ports/services/config-store.port.ts";
+import type { IFinishedPublication } from "../ports/repositories/publication-queue.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IConfigPublishTransaction } from "../ports/services/config-publish-transaction.port.ts";
+import type { IConfigStore, IStoredPointer } from "../ports/services/config-store.port.ts";
 import type {
-  ReconcilePublishedConfig,
-  ReconcilePublishedConfigResult,
+  IReconcilePublishedConfig,
+  IReconcilePublishedConfigResult,
 } from "../ports/use-cases/reconcile-published-config.use-case.port.ts";
 
-export class ReconcilePublishedConfigUseCase implements ReconcilePublishedConfig {
-  readonly #transaction: ConfigPublishTransaction;
-  readonly #store: ConfigStore;
-  readonly #clock: Clock;
+export class ReconcilePublishedConfigUseCase implements IReconcilePublishedConfig {
+  readonly #transaction: IConfigPublishTransaction;
+  readonly #store: IConfigStore;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: ConfigPublishTransaction; store: ConfigStore; clock: Clock }) {
+  constructor(deps: {
+    transaction: IConfigPublishTransaction;
+    store: IConfigStore;
+    clock: IClock;
+  }) {
     this.#transaction = deps.transaction;
     this.#store = deps.store;
     this.#clock = deps.clock;
   }
 
-  async execute(): Promise<ReconcilePublishedConfigResult> {
+  async execute(): Promise<IReconcilePublishedConfigResult> {
     const finished = await this.#transaction.run(({ queue }) => queue.latestFinished());
     const result = { checked: finished.length, requested: 0, failed: 0 };
     for (const publication of finished) {
@@ -37,7 +41,7 @@ export class ReconcilePublishedConfigUseCase implements ReconcilePublishedConfig
   }
 
   /** True when a new publication was requested. */
-  async #repair(publication: FinishedPublication): Promise<boolean> {
+  async #repair(publication: IFinishedPublication): Promise<boolean> {
     const { workspaceId, version } = publication;
     const current = await this.#store.current(workspaceId);
     if (await this.#isIntact(publication, current)) {
@@ -54,8 +58,8 @@ export class ReconcilePublishedConfigUseCase implements ReconcilePublishedConfig
   }
 
   async #isIntact(
-    { workspaceId, version, publicationId, written }: FinishedPublication,
-    current: StoredPointer | null,
+    { workspaceId, version, publicationId, written }: IFinishedPublication,
+    current: IStoredPointer | null,
   ): Promise<boolean> {
     if (
       !written ||

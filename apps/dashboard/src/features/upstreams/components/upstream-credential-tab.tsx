@@ -10,12 +10,12 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 import { AuthTypes } from "../constants/auth-types.ts";
-import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { authLabel } from "../messages/credential-label.messages.ts";
 import { Note } from "./note.tsx";
 
-export interface UpstreamCredentialTabProps {
-  readonly upstream: UpstreamSummary;
+export interface IUpstreamCredentialTabProps {
+  readonly upstream: IUpstreamSummary;
   readonly canManage: boolean;
   readonly onRotate: () => void;
 }
@@ -24,7 +24,7 @@ export function UpstreamCredentialTab({
   upstream,
   canManage,
   onRotate,
-}: UpstreamCredentialTabProps) {
+}: IUpstreamCredentialTabProps) {
   const hasCredential = upstream.authType !== AuthTypes.NONE;
   const hint = upstream.credentialHint ?? "";
 

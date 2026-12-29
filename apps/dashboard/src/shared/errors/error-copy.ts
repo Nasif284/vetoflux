@@ -3,13 +3,13 @@ import { retryAfterMinutes } from "../lib/retry-after.ts";
 import type { BannerTone } from "../ui/banner.tsx";
 import { classifyError } from "./error-kind.ts";
 
-export interface DisplayError {
+export interface IDisplayError {
   readonly tone: BannerTone;
   readonly title: string;
   readonly message?: string;
 }
 
-export const NETWORK_ERROR_COPY: DisplayError = {
+export const NETWORK_ERROR_COPY: IDisplayError = {
   tone: "blocked",
   title: "Can't reach Vetoflux",
   message: "Check your connection, then try again.",
@@ -23,7 +23,7 @@ export function formatTryAgainSentence(seconds: number | null): string | undefin
   return minutes === 1 ? "Try again in 1 minute." : `Try again in ${String(minutes)} minutes.`;
 }
 
-export function buildGenericErrorCopy(requestId: string | null): DisplayError {
+export function buildGenericErrorCopy(requestId: string | null): IDisplayError {
   return requestId !== null
     ? {
         tone: "blocked",
@@ -33,7 +33,7 @@ export function buildGenericErrorCopy(requestId: string | null): DisplayError {
     : { tone: "blocked", title: "Something went wrong. Try again." };
 }
 
-type ErrorCopyEntry = ((error: ApiError) => DisplayError) | null;
+type ErrorCopyEntry = ((error: ApiError) => IDisplayError) | null;
 
 const API_ERROR_COPY_TABLE = {
   VF_VALIDATION_FAILED: null,
@@ -57,7 +57,7 @@ const API_ERROR_COPY_TABLE = {
   VF_PAYLOAD_TOO_LARGE: null,
   VF_RULE_INVALID: null,
   VF_DRAFT_NOT_VALIDATED: null,
-  VF_RATE_LIMITED: (error: ApiError): DisplayError => {
+  VF_RATE_LIMITED: (error: ApiError): IDisplayError => {
     const wait = formatTryAgainSentence(error.retryAfterSeconds);
     return {
       tone: "held",
@@ -84,7 +84,7 @@ const API_ERROR_COPY_TABLE = {
   UNKNOWN_ERROR: null,
 } as const satisfies Record<ApiErrorCode | "UNKNOWN_ERROR", ErrorCopyEntry>;
 
-export function defaultErrorCopy(error: unknown): DisplayError {
+export function defaultErrorCopy(error: unknown): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "network") {
     return NETWORK_ERROR_COPY;

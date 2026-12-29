@@ -1,10 +1,10 @@
 import { GoogleButton, InviteSignUpForm } from "../../auth/index.ts";
-import type { InvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
+import type { IInvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
 import { InviteSummary } from "./invite-summary.tsx";
 
-export interface AcceptInviteNewAccountProps {
+export interface IAcceptInviteNewAccountProps {
   readonly token: string;
-  readonly preview: InvitePreviewSummary;
+  readonly preview: IInvitePreviewSummary;
   readonly appPath: string;
   readonly onSignedUp: () => void;
   readonly onProblem: (kind: "conflict" | "expired" | "invalid") => void;
@@ -16,7 +16,7 @@ export function AcceptInviteNewAccount({
   appPath,
   onSignedUp,
   onProblem,
-}: AcceptInviteNewAccountProps) {
+}: IAcceptInviteNewAccountProps) {
   return (
     <div className="flex flex-col gap-20 pb-16">
       <InviteSummary preview={preview} mode="new-account" />

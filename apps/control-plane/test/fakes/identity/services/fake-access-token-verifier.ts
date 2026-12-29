@@ -1,15 +1,15 @@
 import type {
   AccessTokenVerification,
-  AccessTokenVerifier,
-  VerifiedAccessTokenClaims,
+  IAccessTokenVerifier,
+  IVerifiedAccessTokenClaims,
 } from "../../../../src/modules/identity/application/ports/services/access-token-verifier.port.ts";
 
-export class FakeAccessTokenVerifier implements AccessTokenVerifier {
+export class FakeAccessTokenVerifier implements IAccessTokenVerifier {
   readonly verified: string[] = [];
   readonly #outcomes = new Map<string, AccessTokenVerification>();
   #failure: Error | null = null;
 
-  accept(token: string, claims: VerifiedAccessTokenClaims): void {
+  accept(token: string, claims: IVerifiedAccessTokenClaims): void {
     this.#outcomes.set(token, { outcome: "valid", claims });
   }
 

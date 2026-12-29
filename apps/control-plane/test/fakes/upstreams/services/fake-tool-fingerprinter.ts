@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ToolFingerprinter } from "../../../../src/modules/upstreams/application/ports/services/tool-fingerprinter.port.ts";
+import type { IToolFingerprinter } from "../../../../src/modules/upstreams/application/ports/services/tool-fingerprinter.port.ts";
 import { FingerprintHashes } from "../../../../src/modules/upstreams/domain/value-objects/fingerprint-hashes.value-object.ts";
 import type { ToolDefinition } from "../../../../src/modules/upstreams/domain/value-objects/tool-definition.value-object.ts";
 
@@ -8,7 +8,7 @@ function hashOf(part: unknown): Uint8Array {
 }
 
 // Unlike the real one it does not sort keys, so tests must list a tool's keys in one order.
-export class FakeToolFingerprinter implements ToolFingerprinter {
+export class FakeToolFingerprinter implements IToolFingerprinter {
   readonly #failures = new Map<string, Error>();
 
   failFor(toolName: string, error: Error): void {

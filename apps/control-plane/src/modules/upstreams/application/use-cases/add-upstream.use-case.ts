@@ -7,30 +7,30 @@ import { AuthHeaderName } from "../../domain/value-objects/auth-header-name.valu
 import { UpstreamBaseUrl } from "../../domain/value-objects/upstream-base-url.value-object.ts";
 import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 import { UpstreamName } from "../../domain/value-objects/upstream-name.value-object.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { CredentialSealer } from "../ports/services/credential-sealer.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
-import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { ICredentialSealer } from "../ports/services/credential-sealer.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IUpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
 import type {
-  AddUpstream,
-  AddUpstreamInput,
+  IAddUpstream,
+  IAddUpstreamInput,
   AddUpstreamResult,
 } from "../ports/use-cases/add-upstream.use-case.port.ts";
 import { credentialFromInput } from "./credential-from-input.ts";
 import { sealCredential } from "./seal-credential.ts";
 import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
-export class AddUpstreamUseCase implements AddUpstream {
-  readonly #transaction: UpstreamsTransaction;
-  readonly #sealer: CredentialSealer;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
+export class AddUpstreamUseCase implements IAddUpstream {
+  readonly #transaction: IUpstreamsTransaction;
+  readonly #sealer: ICredentialSealer;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
 
   constructor(deps: {
-    transaction: UpstreamsTransaction;
-    sealer: CredentialSealer;
-    ids: IdGenerator;
-    clock: Clock;
+    transaction: IUpstreamsTransaction;
+    sealer: ICredentialSealer;
+    ids: IIdGenerator;
+    clock: IClock;
   }) {
     this.#transaction = deps.transaction;
     this.#sealer = deps.sealer;
@@ -38,7 +38,7 @@ export class AddUpstreamUseCase implements AddUpstream {
     this.#clock = deps.clock;
   }
 
-  async execute(input: AddUpstreamInput): Promise<AddUpstreamResult> {
+  async execute(input: IAddUpstreamInput): Promise<AddUpstreamResult> {
     const { workspaceId, userId } = input;
     const name = UpstreamName.create(input.name);
     const baseUrl = input.baseUrl === undefined ? null : UpstreamBaseUrl.create(input.baseUrl);

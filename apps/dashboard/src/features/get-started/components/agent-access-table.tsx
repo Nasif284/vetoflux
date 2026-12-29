@@ -8,18 +8,18 @@ import {
   TableHeaderCell,
   TableRow,
 } from "../../../shared/ui/table.tsx";
-import type { AgentGrant } from "../../agents/index.ts";
-import type { UpstreamSummary } from "../../upstreams/index.ts";
+import type { IAgentGrant } from "../../agents/index.ts";
+import type { IUpstreamSummary } from "../../upstreams/index.ts";
 import { grantAccessText } from "../lib/grant-access-text.ts";
 
-export interface AgentAccessTableProps {
-  readonly grants: readonly AgentGrant[];
-  readonly upstreams: readonly UpstreamSummary[];
+export interface IAgentAccessTableProps {
+  readonly grants: readonly IAgentGrant[];
+  readonly upstreams: readonly IUpstreamSummary[];
   /** `grant` is undefined when the agent has none for this upstream. */
-  readonly onOpen: (upstream: UpstreamSummary, grant: AgentGrant | undefined) => void;
+  readonly onOpen: (upstream: IUpstreamSummary, grant: IAgentGrant | undefined) => void;
 }
 
-export function AgentAccessTable({ grants, upstreams, onOpen }: AgentAccessTableProps) {
+export function AgentAccessTable({ grants, upstreams, onOpen }: IAgentAccessTableProps) {
   return (
     <Table>
       <TableHead>

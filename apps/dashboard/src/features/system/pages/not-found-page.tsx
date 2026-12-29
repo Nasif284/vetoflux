@@ -2,11 +2,11 @@ import { useNavigate } from "react-router";
 import { Button } from "../../../shared/ui/button.tsx";
 import { SystemPage } from "../../../shared/ui/system-page.tsx";
 
-export interface NotFoundPageProps {
+export interface INotFoundPageProps {
   readonly homePath?: string;
 }
 
-export function NotFoundPage({ homePath = "/" }: NotFoundPageProps) {
+export function NotFoundPage({ homePath = "/" }: INotFoundPageProps) {
   const navigate = useNavigate();
 
   return (

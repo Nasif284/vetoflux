@@ -8,9 +8,9 @@ export { useHttpClient } from "./hooks/use-http-client.ts";
 export { useSession } from "./hooks/use-session.ts";
 export { useSignOut } from "./hooks/use-sign-out.ts";
 export type {
-  SessionData,
+  ISessionData,
   SessionState,
-  SignedInUser,
+  ISignedInUser,
   UnauthenticatedReason,
 } from "./interfaces/auth.interfaces.ts";
 export { CompleteSignUpPage } from "./pages/complete-sign-up-page.tsx";

@@ -1,4 +1,4 @@
-import type { LimitRange } from "../constants/agent-limits.ts";
+import type { ILimitRange } from "../constants/agent-limits.ts";
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-US");
 
@@ -13,6 +13,6 @@ export const AGENT_FIELD_COPY = {
   keyExpiry: "Use a date from tomorrow to 365 days from today",
 } as const;
 
-export function wholeNumberCopy(range: LimitRange): string {
+export function wholeNumberCopy(range: ILimitRange): string {
   return `Use a whole number from ${NUMBER_FORMATTER.format(range.min)} to ${NUMBER_FORMATTER.format(range.max)}`;
 }

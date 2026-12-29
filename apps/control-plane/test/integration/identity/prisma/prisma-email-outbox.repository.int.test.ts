@@ -38,7 +38,7 @@ function seedUser(admin: PrismaClient, id: string, email: string): Promise<numbe
     VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
-interface StoredEmail {
+interface IStoredEmail {
   id: string;
   workspaceId: string | null;
   toEmail: string;
@@ -47,14 +47,14 @@ interface StoredEmail {
   payloadEnc: Uint8Array;
 }
 
-async function readOutbox(admin: PrismaClient): Promise<StoredEmail[]> {
-  return admin.$queryRaw<StoredEmail[]>`
+async function readOutbox(admin: PrismaClient): Promise<IStoredEmail[]> {
+  return admin.$queryRaw<IStoredEmail[]>`
     SELECT id::text AS "id", workspace_id::text AS "workspaceId", to_email::text AS "toEmail",
            template, status, payload_enc AS "payloadEnc"
     FROM email_outbox ORDER BY id`;
 }
 
-function requireRow(rows: StoredEmail[]): StoredEmail {
+function requireRow(rows: IStoredEmail[]): IStoredEmail {
   const row = rows[0];
   if (rows.length !== 1 || row === undefined) {
     throw new Error(`expected exactly one outbox row, found ${String(rows.length)}`);
@@ -141,7 +141,7 @@ describe("PrismaEmailOutboxRepository", () => {
     expect(rows).toHaveLength(2);
     const [first, second] = rows;
     expect(first?.id).not.toBe(second?.id);
-    const nonceOf = (row: StoredEmail | undefined): string =>
+    const nonceOf = (row: IStoredEmail | undefined): string =>
       Buffer.from(row?.payloadEnc.subarray(0, NONCE_BYTES) ?? new Uint8Array()).toString("hex");
     expect(nonceOf(first)).not.toBe(nonceOf(second));
   });
@@ -226,7 +226,7 @@ describe("PrismaEmailOutboxRepository", () => {
       );
     }
 
-    function byId(rows: StoredEmail[], id: string): StoredEmail {
+    function byId(rows: IStoredEmail[], id: string): IStoredEmail {
       const row = rows.find((candidate) => candidate.id === id);
       if (row === undefined) {
         throw new Error(`expected an outbox row ${id}`);

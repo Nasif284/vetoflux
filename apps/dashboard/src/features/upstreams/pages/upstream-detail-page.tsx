@@ -15,7 +15,7 @@ import {
 } from "../messages/upstreams.messages.ts";
 import { parseUpstreamId } from "../validators/upstream-id.schema.ts";
 
-export interface UpstreamDetailPageProps {
+export interface IUpstreamDetailPageProps {
   readonly buildUpstreamsPath: (slug: string) => string;
   readonly buildAgentPath: (slug: string, agentId: string) => string;
   readonly renderToolsTab: RenderToolsTab;
@@ -25,7 +25,7 @@ export function UpstreamDetailPage({
   buildUpstreamsPath,
   buildAgentPath,
   renderToolsTab,
-}: UpstreamDetailPageProps) {
+}: IUpstreamDetailPageProps) {
   const workspace = useCurrentWorkspace();
   const params = useParams<{ upstreamId: string }>();
   const upstreamId = parseUpstreamId(params.upstreamId);

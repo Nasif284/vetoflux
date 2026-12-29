@@ -21,9 +21,9 @@ import { UpstreamStatuses } from "../../domain/enums/upstream-status.enum.ts";
 import { UpstreamTransports } from "../../domain/enums/upstream-transport.enum.ts";
 import { CredentialBinding } from "../../domain/value-objects/credential-binding.value-object.ts";
 import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
-import type { CredentialSealer } from "../ports/services/credential-sealer.port.ts";
-import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
-import type { AddUpstreamInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
+import type { ICredentialSealer } from "../ports/services/credential-sealer.port.ts";
+import type { IUpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type { IAddUpstreamInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
@@ -48,7 +48,7 @@ function setup() {
   const ids = new SequentialIdGenerator();
   const addUpstream = new AddUpstreamUseCase({ transaction, sealer, ids, clock });
 
-  function input(overrides: Partial<AddUpstreamInput> = {}): AddUpstreamInput {
+  function input(overrides: Partial<IAddUpstreamInput> = {}): IAddUpstreamInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: USER_ID,
@@ -64,13 +64,13 @@ function setup() {
   }
 
   function loggedUseCase(log: string[]): AddUpstreamUseCase {
-    const loggedTransaction: UpstreamsTransaction = {
+    const loggedTransaction: IUpstreamsTransaction = {
       asWorkspace: (scope, work) => {
         log.push("transaction.asWorkspace");
         return transaction.asWorkspace(scope, work);
       },
     };
-    const loggedSealer: CredentialSealer = recordCalls(sealer, "sealer", log);
+    const loggedSealer: ICredentialSealer = recordCalls(sealer, "sealer", log);
     return new AddUpstreamUseCase({
       transaction: loggedTransaction,
       sealer: loggedSealer,
@@ -96,7 +96,7 @@ async function failureOf(work: Promise<unknown>): Promise<DomainError> {
 
 describe("AddUpstream: invalid input is refused before any I/O", () => {
   async function expectRefusedBeforeIo(
-    overrides: Partial<AddUpstreamInput>,
+    overrides: Partial<IAddUpstreamInput>,
     field: string,
     rule: string,
   ): Promise<void> {

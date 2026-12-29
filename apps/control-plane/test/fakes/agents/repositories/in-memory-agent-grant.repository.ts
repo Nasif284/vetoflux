@@ -1,24 +1,24 @@
 import type {
-  AgentGrantRepository,
-  AgentGrantWithUpstreamName,
-  GrantUsage,
+  IAgentGrantRepository,
+  IAgentGrantWithUpstreamName,
+  IGrantUsage,
 } from "../../../../src/modules/agents/application/ports/repositories/agent-grant.repository.port.ts";
 import { AgentGrant } from "../../../../src/modules/agents/domain/entities/agent-grant.entity.ts";
 import type { AgentId } from "../../../../src/modules/agents/domain/value-objects/agent-id.value-object.ts";
 import type { UpstreamId } from "../../../../src/modules/agents/domain/value-objects/upstream-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
-import type { InMemoryAgentsStore, StoredAgentGrant } from "./in-memory-agents-store.ts";
+import type { InMemoryAgentsStore, IStoredAgentGrant } from "./in-memory-agents-store.ts";
 
-function isPair(stored: StoredAgentGrant, agentId: AgentId, upstreamId: UpstreamId): boolean {
+function isPair(stored: IStoredAgentGrant, agentId: AgentId, upstreamId: UpstreamId): boolean {
   return stored.grant.agentId.equals(agentId) && stored.grant.upstreamId.equals(upstreamId);
 }
 
-export class InMemoryAgentGrantRepository implements AgentGrantRepository {
+export class InMemoryAgentGrantRepository implements IAgentGrantRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
   calls = 0;
   /** Counted on top of the stored grants, so a test need not store thousands. */
-  extraUsage: GrantUsage = { grants: 0, toolNames: 0 };
+  extraUsage: IGrantUsage = { grants: 0, toolNames: 0 };
 
   constructor(store: InMemoryAgentsStore) {
     this.#store = store;
@@ -74,7 +74,7 @@ export class InMemoryAgentGrantRepository implements AgentGrantRepository {
     return Promise.resolve(stored);
   }
 
-  usageIn(workspaceId: WorkspaceId): Promise<GrantUsage> {
+  usageIn(workspaceId: WorkspaceId): Promise<IGrantUsage> {
     const live = this.#store.grants.filter(
       ({ grant }) =>
         grant.workspaceId.equals(workspaceId) &&
@@ -100,7 +100,7 @@ export class InMemoryAgentGrantRepository implements AgentGrantRepository {
     return Promise.resolve(existing.grant);
   }
 
-  listByAgentWithUpstreamNames(agentId: AgentId): Promise<AgentGrantWithUpstreamName[]> {
+  listByAgentWithUpstreamNames(agentId: AgentId): Promise<IAgentGrantWithUpstreamName[]> {
     this.calls += 1;
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

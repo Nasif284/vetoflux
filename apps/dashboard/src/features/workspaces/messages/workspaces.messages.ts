@@ -1,7 +1,7 @@
-import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
+import { defaultErrorCopy, type IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 
-function mapWorkspaceError(error: unknown, title: string, networkMessage: string): DisplayError {
+function mapWorkspaceError(error: unknown, title: string, networkMessage: string): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "network") {
     return {
@@ -21,7 +21,7 @@ function mapWorkspaceError(error: unknown, title: string, networkMessage: string
   };
 }
 
-export function mapWorkspacesLoadError(error: unknown): DisplayError {
+export function mapWorkspacesLoadError(error: unknown): IDisplayError {
   return mapWorkspaceError(
     error,
     "Could not load workspaces",
@@ -29,7 +29,7 @@ export function mapWorkspacesLoadError(error: unknown): DisplayError {
   );
 }
 
-export function mapWorkspaceLoadError(error: unknown): DisplayError {
+export function mapWorkspaceLoadError(error: unknown): IDisplayError {
   return mapWorkspaceError(
     error,
     "Could not load the workspace",
@@ -37,13 +37,13 @@ export function mapWorkspaceLoadError(error: unknown): DisplayError {
   );
 }
 
-export function mapSignOutError(error: unknown): DisplayError {
+export function mapSignOutError(error: unknown): IDisplayError {
   return mapWorkspaceError(error, "Sign-out didn't finish", "Check your connection and try again.");
 }
 
 export type CreateWorkspaceErrorResult =
   | { readonly kind: "field"; readonly field: "name" | "slug" | "timeZone"; readonly message: string }
-  | { readonly kind: "banner"; readonly error: DisplayError };
+  | { readonly kind: "banner"; readonly error: IDisplayError };
 
 export function mapCreateWorkspaceError(error: unknown): CreateWorkspaceErrorResult {
   const classified = classifyError(error);
@@ -101,8 +101,8 @@ export function mapCreateWorkspaceError(error: unknown): CreateWorkspaceErrorRes
 
 export type CreateInviteErrorResult =
   | { readonly kind: "row"; readonly field: "email" | "role"; readonly message: string }
-  | { readonly kind: "rate-limit"; readonly banner: DisplayError }
-  | { readonly kind: "forbidden"; readonly banner: DisplayError };
+  | { readonly kind: "rate-limit"; readonly banner: IDisplayError }
+  | { readonly kind: "forbidden"; readonly banner: IDisplayError };
 
 export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
   const classified = classifyError(error);
@@ -148,7 +148,7 @@ export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
   };
 }
 
-export function mapMyInvitesLoadError(error: unknown): DisplayError {
+export function mapMyInvitesLoadError(error: unknown): IDisplayError {
   return mapWorkspaceError(
     error,
     "Could not load your invites",
@@ -156,7 +156,7 @@ export function mapMyInvitesLoadError(error: unknown): DisplayError {
   );
 }
 
-export function mapAcceptMyInviteError(error: unknown): DisplayError {
+export function mapAcceptMyInviteError(error: unknown): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "api") {
     if (classified.error.status === 404 || classified.error.code === "VF_NOT_FOUND") {

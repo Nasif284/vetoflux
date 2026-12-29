@@ -10,7 +10,7 @@ import { FAKE_AUTHORIZER_ACTIONS } from "./fixtures/fixtures.controllers.ts";
 import { FixturesModule } from "./fixtures/fixtures.module.ts";
 import { InFlightGate, slowRouteGate } from "./fixtures/in-flight-gate.ts";
 
-interface ErrorBody {
+interface IErrorBody {
   statusCode: number;
   message: string;
   error: {
@@ -71,7 +71,7 @@ describe("health and shutdown e2e", () => {
       const response = await app.inject({ method: "GET", url: "/readyz" });
 
       expect(response.statusCode).toBe(503);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
     }
     hanging.release();
   });
@@ -83,7 +83,7 @@ describe("health and shutdown e2e", () => {
 
     const response = await app.inject({ method: "GET", url: "/readyz" });
 
-    const body = response.json<ErrorBody>();
+    const body = response.json<IErrorBody>();
     expect(body.error.details).toEqual([{ field: "postgres", rule: "unavailable" }]);
     expect(body.error.requestId).toBe(response.headers["x-request-id"]);
     for (const leaked of ["hunter2", "10.0.0.5", "connect failed"]) {

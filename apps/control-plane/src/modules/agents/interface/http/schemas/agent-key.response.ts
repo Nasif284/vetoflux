@@ -3,7 +3,7 @@ import { AGENT_KEY_MODE_VALUES } from "../../../domain/enums/agent-key-mode.enum
 import { AGENT_KEY_STATE_VALUES } from "../../../domain/enums/agent-key-state.enum.ts";
 import { KEY_REVOKE_REASON_VALUES } from "../../../domain/enums/key-revoke-reason.enum.ts";
 
-export interface AgentKeyResponse {
+export interface IAgentKeyResponse {
   id: string;
   agentId: string;
   mode: string;
@@ -18,7 +18,7 @@ export interface AgentKeyResponse {
 
 // Security: no field carries the key or its hash; the prefix is the only part ever shown again.
 @ApiSchema({ name: "AgentKeyResponse" })
-export class AgentKeyResponseDoc implements AgentKeyResponse {
+export class AgentKeyResponseDoc implements IAgentKeyResponse {
   @ApiProperty({ type: String, pattern: "^key_[0-9a-f-]{36}$" })
   id!: string;
 

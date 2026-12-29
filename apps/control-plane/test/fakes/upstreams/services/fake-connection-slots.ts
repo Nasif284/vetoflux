@@ -1,13 +1,13 @@
 import type {
-  ConnectionCaller,
-  ConnectionSlots,
+  IConnectionCaller,
+  IConnectionSlots,
 } from "../../../../src/modules/upstreams/application/ports/services/connection-slots.port.ts";
 
-export class FakeConnectionSlots implements ConnectionSlots {
+export class FakeConnectionSlots implements IConnectionSlots {
   isFull = false;
-  held: ConnectionCaller[] = [];
+  held: IConnectionCaller[] = [];
 
-  acquire(caller: ConnectionCaller): (() => void) | null {
+  acquire(caller: IConnectionCaller): (() => void) | null {
     if (this.isFull) {
       return null;
     }

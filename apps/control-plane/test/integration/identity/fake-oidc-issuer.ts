@@ -9,7 +9,7 @@ export const DEFAULT_EMAIL = "alice@example.com";
 
 type Claims = Record<string, unknown>;
 
-export interface NextTokenResponse {
+export interface INextTokenResponse {
   claims?: Claims;
   signingKey?: CryptoKey;
   unsigned?: boolean;
@@ -19,7 +19,7 @@ export interface NextTokenResponse {
   delayMs?: number;
 }
 
-export interface RecordedRequest {
+export interface IRecordedRequest {
   path: string;
   authorization: string | undefined;
   form: Record<string, string>;
@@ -32,12 +32,12 @@ export class FakeOidcIssuer {
   readonly #privateKey: CryptoKey;
   readonly #publicJwk: JWK;
   readonly #timers = new Set<NodeJS.Timeout>();
-  #nextToken: NextTokenResponse = {};
+  #nextToken: INextTokenResponse = {};
   #failNextDiscovery = false;
   #jwksDown = false;
   #discoveryHits = 0;
   #lastIdToken: string | undefined;
-  readonly #tokenRequests: RecordedRequest[] = [];
+  readonly #tokenRequests: IRecordedRequest[] = [];
 
   private constructor(
     server: Server,
@@ -93,7 +93,7 @@ export class FakeOidcIssuer {
     return this.#discoveryHits;
   }
 
-  get tokenRequests(): readonly RecordedRequest[] {
+  get tokenRequests(): readonly IRecordedRequest[] {
     return this.#tokenRequests;
   }
 
@@ -105,7 +105,7 @@ export class FakeOidcIssuer {
     return `${this.#origin}/authorize`;
   }
 
-  setNextToken(next: NextTokenResponse): void {
+  setNextToken(next: INextTokenResponse): void {
     this.#nextToken = next;
   }
 
@@ -173,7 +173,7 @@ export class FakeOidcIssuer {
     return;
   }
 
-  async #answerToken(res: ServerResponse, next: NextTokenResponse): Promise<void> {
+  async #answerToken(res: ServerResponse, next: INextTokenResponse): Promise<void> {
     if (next.status !== undefined) {
       res.writeHead(next.status, { "content-type": "application/json" });
       res.end(next.body ?? "{}");
@@ -190,7 +190,7 @@ export class FakeOidcIssuer {
     sendJson(res, 200, body);
   }
 
-  async #signIdToken(next: NextTokenResponse): Promise<string> {
+  async #signIdToken(next: INextTokenResponse): Promise<string> {
     const now = Math.floor(Date.now() / 1000);
     const claims: Claims = {
       iss: this.#origin,

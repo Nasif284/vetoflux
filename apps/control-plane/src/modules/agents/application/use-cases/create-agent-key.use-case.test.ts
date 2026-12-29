@@ -21,7 +21,7 @@ import { AgentId } from "../../domain/value-objects/agent-id.value-object.ts";
 import { AgentKeyHash } from "../../domain/value-objects/agent-key-hash.value-object.ts";
 import { AgentKeyId } from "../../domain/value-objects/agent-key-id.value-object.ts";
 import { AgentKeyPrefix } from "../../domain/value-objects/agent-key-prefix.value-object.ts";
-import type { CreateAgentKeyInput } from "../ports/use-cases/create-agent-key.use-case.port.ts";
+import type { ICreateAgentKeyInput } from "../ports/use-cases/create-agent-key.use-case.port.ts";
 import { CreateAgentKeyUseCase } from "./create-agent-key.use-case.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -83,8 +83,8 @@ function setup() {
 
   function input(
     agentId: string,
-    overrides: Partial<CreateAgentKeyInput> = {},
-  ): CreateAgentKeyInput {
+    overrides: Partial<ICreateAgentKeyInput> = {},
+  ): ICreateAgentKeyInput {
     return { workspaceId: WORKSPACE_ID, userId: USER_ID, ip: IP, agentId, ...overrides };
   }
 

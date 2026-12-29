@@ -2,13 +2,13 @@ import { Segmented } from "../../../shared/ui/segmented.tsx";
 import { ALL_KINDS, KIND_FILTER_ITEMS } from "../constants/upstream-kinds.ts";
 import type { UpstreamKind } from "../interfaces/upstreams.interfaces.ts";
 
-export interface UpstreamKindFilterProps {
+export interface IUpstreamKindFilterProps {
   /** Null means every kind. */
   readonly kind: UpstreamKind | null;
   readonly onChange: (kind: UpstreamKind | null) => void;
 }
 
-export function UpstreamKindFilter({ kind, onChange }: UpstreamKindFilterProps) {
+export function UpstreamKindFilter({ kind, onChange }: IUpstreamKindFilterProps) {
   return (
     <Segmented
       label="Kind"

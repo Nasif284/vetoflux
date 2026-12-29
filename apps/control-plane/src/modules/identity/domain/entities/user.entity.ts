@@ -5,7 +5,7 @@ import type { PasswordHash } from "../value-objects/password-hash.value-object.t
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { IdentityErrors } from "../errors/identity.errors.ts";
 
-interface UserState {
+interface IUserState {
   id: UserId;
   email: EmailAddress;
   displayName: DisplayName;
@@ -19,7 +19,7 @@ interface UserState {
   version: number;
 }
 
-export interface RegisterWithPasswordInput {
+export interface IRegisterWithPasswordInput {
   id: UserId;
   email: EmailAddress;
   displayName: DisplayName;
@@ -28,11 +28,11 @@ export interface RegisterWithPasswordInput {
   now: Date;
 }
 
-export type RegisterFromGoogleInput = Omit<RegisterWithPasswordInput, "passwordHash">;
+export type RegisterFromGoogleInput = Omit<IRegisterWithPasswordInput, "passwordHash">;
 
-export type RestoreUserInput = UserState;
+export type RestoreUserInput = IUserState;
 
-export interface ResetPasswordInput {
+export interface IResetPasswordInput {
   passwordHash: PasswordHash;
   securityStamp: string;
 }
@@ -44,13 +44,13 @@ function copyDate(date: Date | null): Date | null {
 }
 
 export class User {
-  readonly #state: UserState;
+  readonly #state: IUserState;
 
-  private constructor(state: UserState) {
+  private constructor(state: IUserState) {
     this.#state = state;
   }
 
-  static registerWithPassword(input: RegisterWithPasswordInput): User {
+  static registerWithPassword(input: IRegisterWithPasswordInput): User {
     return new User({
       id: input.id,
       email: input.email,
@@ -173,7 +173,7 @@ export class User {
   }
 
   // Security: a reset proves the mailbox, so earlier failed guesses no longer lock the account.
-  resetPassword(input: ResetPasswordInput): void {
+  resetPassword(input: IResetPasswordInput): void {
     this.#state.passwordHash = input.passwordHash;
     this.#state.securityStamp = input.securityStamp;
     this.#state.failedLoginCount = 0;

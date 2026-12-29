@@ -1,14 +1,14 @@
 import { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 
-interface OpaqueToken {
+interface IOpaqueToken {
   value: string;
   hash: TokenHash;
 }
 
 export class FakeOpaqueTokenFactory {
-  readonly issued: OpaqueToken[] = [];
+  readonly issued: IOpaqueToken[] = [];
 
-  create(): OpaqueToken {
+  create(): IOpaqueToken {
     const n = this.issued.length + 1;
     const token = {
       value: `opaque-token-${String(n)}`,

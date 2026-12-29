@@ -1,21 +1,21 @@
-import type { IssuedSession } from "./issue-session.use-case.port.ts";
+import type { IIssuedSession } from "./issue-session.use-case.port.ts";
 import type { User } from "../../../domain/entities/user.entity.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface RefreshSessionInput {
+export interface IRefreshSessionInput {
   refreshToken: string | null;
   ip: string | null;
   userAgent: string | null;
 }
 
-export interface RefreshSessionResult {
+export interface IRefreshSessionResult {
   userId: UserId;
   user: User;
-  session: IssuedSession;
+  session: IIssuedSession;
 }
 
-export interface RefreshSession {
-  execute(input: RefreshSessionInput): Promise<RefreshSessionResult>;
+export interface IRefreshSession {
+  execute(input: IRefreshSessionInput): Promise<IRefreshSessionResult>;
 }
 
 export const REFRESH_SESSION = Symbol("RefreshSession");

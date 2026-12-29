@@ -4,8 +4,8 @@ import { ToolDefinition } from "../value-objects/tool-definition.value-object.ts
 import { ToolId } from "../value-objects/tool-id.value-object.ts";
 import {
   ToolSyncPlan,
-  type ListedToolState,
-  type StoredToolState,
+  type IListedToolState,
+  type IStoredToolState,
   type ToolSyncStep,
 } from "./tool-sync-plan.ts";
 
@@ -16,7 +16,7 @@ function hashes(description: number, schema = description): FingerprintHashes {
   });
 }
 
-function stored(name: string, overrides: Partial<StoredToolState> = {}): StoredToolState {
+function stored(name: string, overrides: Partial<IStoredToolState> = {}): IStoredToolState {
   return {
     toolId: ToolId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f01"),
     name,
@@ -27,7 +27,7 @@ function stored(name: string, overrides: Partial<StoredToolState> = {}): StoredT
   };
 }
 
-function listed(name: string, value: FingerprintHashes = hashes(1)): ListedToolState {
+function listed(name: string, value: FingerprintHashes = hashes(1)): IListedToolState {
   return {
     definition: ToolDefinition.create({ name, inputSchema: { type: "object" } }),
     hashes: value,
@@ -41,7 +41,7 @@ function summary(steps: readonly ToolSyncStep[]): [string, string][] {
   ]);
 }
 
-function kinds(storedState: StoredToolState, listedState: ListedToolState): [string, string][] {
+function kinds(storedState: IStoredToolState, listedState: IListedToolState): [string, string][] {
   return summary(ToolSyncPlan.create([storedState], [listedState]));
 }
 

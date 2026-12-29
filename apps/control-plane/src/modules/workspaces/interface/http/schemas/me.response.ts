@@ -1,6 +1,6 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
-export interface MeResponse {
+export interface IMeResponse {
   user: {
     id: string;
     email: string;
@@ -46,7 +46,7 @@ export class MeWorkspaceDoc {
 }
 
 @ApiSchema({ name: "MeResponse" })
-export class MeResponseDoc implements MeResponse {
+export class MeResponseDoc implements IMeResponse {
   @ApiProperty({ type: MeUserDoc })
   user!: MeUserDoc;
 

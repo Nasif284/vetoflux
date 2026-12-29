@@ -1,7 +1,7 @@
 import { open, seal } from "@vetoflux/crypto";
 import type {
-  OAuthState,
-  OAuthStateSealer,
+  IOAuthState,
+  IOAuthStateSealer,
 } from "../../../application/ports/services/oauth-state-sealer.port.ts";
 
 const KEY_BYTES = 32;
@@ -11,7 +11,7 @@ const MAX_SEALED_LENGTH = 4096;
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 const ASSOCIATED_DATA = new TextEncoder().encode("oauth_state");
 
-export class AesGcmOAuthStateSealer implements OAuthStateSealer {
+export class AesGcmOAuthStateSealer implements IOAuthStateSealer {
   readonly #key: Uint8Array;
 
   constructor(key: Uint8Array) {
@@ -21,7 +21,7 @@ export class AesGcmOAuthStateSealer implements OAuthStateSealer {
     this.#key = key.slice();
   }
 
-  seal(state: OAuthState): string {
+  seal(state: IOAuthState): string {
     const plaintext = JSON.stringify({
       state: state.state,
       nonce: state.nonce,
@@ -33,7 +33,7 @@ export class AesGcmOAuthStateSealer implements OAuthStateSealer {
     return Buffer.concat([sealed.nonce, sealed.ciphertext]).toString("base64url");
   }
 
-  open(sealed: string): OAuthState | null {
+  open(sealed: string): IOAuthState | null {
     // Security: check size and alphabet first; Node's base64url decoder skips unknown characters.
     if (sealed.length > MAX_SEALED_LENGTH || !BASE64URL.test(sealed)) {
       return null;
@@ -54,7 +54,7 @@ export class AesGcmOAuthStateSealer implements OAuthStateSealer {
   }
 }
 
-function parseState(json: string): OAuthState | null {
+function parseState(json: string): IOAuthState | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);

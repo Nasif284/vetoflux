@@ -1,17 +1,17 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Dialog } from "../../../shared/ui/dialog.tsx";
 import { KIND_LABELS } from "../constants/upstream-kinds.ts";
 import { useArchiveUpstream } from "../hooks/use-archive-upstream.ts";
-import type { UpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
 import { isStillGranted, mapUpstreamWriteError } from "../messages/upstreams.messages.ts";
 import { ConfirmUpstreamDialog } from "./confirm-upstream-dialog.tsx";
 import { GrantedAgentList } from "./granted-agent-list.tsx";
 
-export interface ArchiveUpstreamDialogProps {
+export interface IArchiveUpstreamDialogProps {
   readonly workspaceId: string;
-  readonly upstream: UpstreamDetail;
+  readonly upstream: IUpstreamDetail;
   readonly buildAgentPath: (agentId: string) => string;
   readonly onClose: () => void;
   readonly onArchived: () => void;
@@ -23,9 +23,9 @@ export function ArchiveUpstreamDialog({
   buildAgentPath,
   onClose,
   onArchived,
-}: ArchiveUpstreamDialogProps) {
+}: IArchiveUpstreamDialogProps) {
   const archiveUpstream = useArchiveUpstream(workspaceId, upstream.id);
-  const [error, setError] = useState<DisplayError | null>(null);
+  const [error, setError] = useState<IDisplayError | null>(null);
   const [stillGranted, setStillGranted] = useState(false);
 
   if (stillGranted) {

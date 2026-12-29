@@ -4,19 +4,19 @@ import { TextField } from "../../../shared/ui/text-field.tsx";
 import { PROVIDER_LABELS } from "../constants/providers.ts";
 import { TRANSPORT_LABELS } from "../constants/transports.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
-import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 
-export interface UpstreamReadOnlySettingsProps {
-  readonly upstream: UpstreamSummary;
+export interface IUpstreamReadOnlySettingsProps {
+  readonly upstream: IUpstreamSummary;
   readonly canManage: boolean;
 }
 
-export function providerText({ provider }: UpstreamSummary): string {
+export function providerText({ provider }: IUpstreamSummary): string {
   return provider === null ? "" : PROVIDER_LABELS[provider];
 }
 
 /** For people who may not change it, and for a local server, which has nothing to change. */
-export function UpstreamReadOnlySettings({ upstream, canManage }: UpstreamReadOnlySettingsProps) {
+export function UpstreamReadOnlySettings({ upstream, canManage }: IUpstreamReadOnlySettingsProps) {
   const id = useId();
   const isLocal = upstream.kind === UpstreamKinds.MCP_LOCAL;
 

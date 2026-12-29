@@ -1,15 +1,15 @@
 import { formatDate } from "../../../shared/lib/format-date.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentSummary } from "../interfaces/agents.interfaces.ts";
 
-export interface AgentDetailsCardProps {
-  readonly agent: AgentSummary;
+export interface IAgentDetailsCardProps {
+  readonly agent: IAgentSummary;
   readonly canEdit: boolean;
   readonly onEdit: () => void;
 }
 
-export function AgentDetailsCard({ agent, canEdit, onEdit }: AgentDetailsCardProps) {
+export function AgentDetailsCard({ agent, canEdit, onEdit }: IAgentDetailsCardProps) {
   const rows = [
     { label: "Name", value: agent.name },
     { label: "In rules", value: `agent.name == "${agent.name}"` },

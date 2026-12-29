@@ -1,11 +1,11 @@
 import type {
-  GrantedAgent,
-  UpstreamGrantRepository,
+  IGrantedAgent,
+  IUpstreamGrantRepository,
 } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-grant.repository.port.ts";
 import type { UpstreamId } from "../../../../src/modules/upstreams/domain/value-objects/upstream-id.value-object.ts";
 import type { InMemoryUpstreamsStore } from "./in-memory-upstreams-store.ts";
 
-export class InMemoryUpstreamGrantRepository implements UpstreamGrantRepository {
+export class InMemoryUpstreamGrantRepository implements IUpstreamGrantRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
 
@@ -27,7 +27,7 @@ export class InMemoryUpstreamGrantRepository implements UpstreamGrantRepository 
     return Promise.resolve(count.length);
   }
 
-  grantedAgents(upstreamId: UpstreamId): Promise<GrantedAgent[]> {
+  grantedAgents(upstreamId: UpstreamId): Promise<IGrantedAgent[]> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

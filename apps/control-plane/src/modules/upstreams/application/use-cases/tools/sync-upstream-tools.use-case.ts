@@ -10,54 +10,54 @@ import {
   type UpstreamSyncFailure,
 } from "../../../domain/enums/upstream-sync-failure.enum.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
-import type { ListedToolState } from "../../../domain/services/tool-sync-plan.ts";
+import type { IListedToolState } from "../../../domain/services/tool-sync-plan.ts";
 import { CredentialBinding } from "../../../domain/value-objects/credential-binding.value-object.ts";
 import { ListedTools } from "../../../domain/value-objects/listed-tools.value-object.ts";
 import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
-import type { CurrentSealedCredential } from "../../ports/repositories/sealed-credential.repository.port.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { CredentialOpener } from "../../ports/services/credential-opener.port.ts";
-import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
-import type { ToolFingerprinter } from "../../ports/services/tool-fingerprinter.port.ts";
+import type { ICurrentSealedCredential } from "../../ports/repositories/sealed-credential.repository.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { ICredentialOpener } from "../../ports/services/credential-opener.port.ts";
+import type { IIdGenerator } from "../../ports/services/id-generator.port.ts";
+import type { IToolFingerprinter } from "../../ports/services/tool-fingerprinter.port.ts";
 import type {
-  ToolsTransaction,
-  ToolsTransactionRepositories,
+  IToolsTransaction,
+  IToolsTransactionRepositories,
 } from "../../ports/services/tools-transaction.port.ts";
 import type {
-  McpTarget,
-  UpstreamMcpClient,
+  IMcpTarget,
+  IUpstreamMcpClient,
 } from "../../ports/services/upstream-mcp-client.port.ts";
 import type {
-  SyncUpstreamTools,
-  SyncUpstreamToolsInput,
-  SyncUpstreamToolsResult,
+  ISyncUpstreamTools,
+  ISyncUpstreamToolsInput,
+  ISyncUpstreamToolsResult,
 } from "../../ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
 import { checkedUpstreamId } from "../checked-upstream-id.ts";
 import { applyToolSync } from "./apply-tool-sync.ts";
-import { runLimited, type ConnectionLimits } from "./limited-connection.ts";
+import { runLimited, type IConnectionLimits } from "./limited-connection.ts";
 
-interface SyncScope {
+interface ISyncScope {
   workspaceId: WorkspaceId;
   userId: UserId;
 }
 
-interface SyncSource {
+interface ISyncSource {
   upstream: Upstream;
-  target: McpTarget;
-  credential: CurrentSealedCredential | null;
+  target: IMcpTarget;
+  credential: ICurrentSealedCredential | null;
 }
 
-export interface SyncUpstreamToolsDeps extends ConnectionLimits {
-  transaction: ToolsTransaction;
-  opener: CredentialOpener;
-  client: UpstreamMcpClient;
-  fingerprinter: ToolFingerprinter;
-  ids: IdGenerator;
-  clock: Clock;
+export interface ISyncUpstreamToolsDeps extends IConnectionLimits {
+  transaction: IToolsTransaction;
+  opener: ICredentialOpener;
+  client: IUpstreamMcpClient;
+  fingerprinter: IToolFingerprinter;
+  ids: IIdGenerator;
+  clock: IClock;
 }
 
-function targetOf(upstream: Upstream): McpTarget {
+function targetOf(upstream: Upstream): IMcpTarget {
   const { baseUrl, transport, authHeaderName } = upstream;
   if (upstream.kind !== UpstreamKinds.MCP_REMOTE || baseUrl === null || transport === null) {
     throw UpstreamsErrors.syncNotSupported();
@@ -66,8 +66,8 @@ function targetOf(upstream: Upstream): McpTarget {
 }
 
 async function isUnchangedSince(
-  repositories: ToolsTransactionRepositories,
-  source: SyncSource,
+  repositories: IToolsTransactionRepositories,
+  source: ISyncSource,
   upstream: Upstream,
 ): Promise<boolean> {
   const credential = await repositories.credentials.currentFor(upstream.id);
@@ -79,20 +79,20 @@ async function isUnchangedSince(
   );
 }
 
-export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
-  readonly #deps: SyncUpstreamToolsDeps;
+export class SyncUpstreamToolsUseCase implements ISyncUpstreamTools {
+  readonly #deps: ISyncUpstreamToolsDeps;
 
-  constructor(deps: SyncUpstreamToolsDeps) {
+  constructor(deps: ISyncUpstreamToolsDeps) {
     this.#deps = deps;
   }
 
-  async execute(input: SyncUpstreamToolsInput): Promise<SyncUpstreamToolsResult> {
+  async execute(input: ISyncUpstreamToolsInput): Promise<ISyncUpstreamToolsResult> {
     const upstreamId = checkedUpstreamId(input.upstreamId);
     const scope = { workspaceId: input.workspaceId, userId: input.userId };
     return runLimited(this.#deps, scope, () => this.#sync(scope, upstreamId));
   }
 
-  async #sync(scope: SyncScope, upstreamId: UpstreamId): Promise<SyncUpstreamToolsResult> {
+  async #sync(scope: ISyncScope, upstreamId: UpstreamId): Promise<ISyncUpstreamToolsResult> {
     const source = await this.#loadSource(scope, upstreamId);
     const credential = await this.#openCredential(scope, source);
     const answer = await this.#deps.client.listTools(source.target, credential);
@@ -105,7 +105,7 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
     return { ...saved, toolCount: listed.length, durationMs: answer.durationMs };
   }
 
-  #loadSource(scope: SyncScope, upstreamId: UpstreamId): Promise<SyncSource> {
+  #loadSource(scope: ISyncScope, upstreamId: UpstreamId): Promise<ISyncSource> {
     return this.#deps.transaction.asWorkspace(scope, async (repositories) => {
       const upstream = await repositories.upstreams.findById(scope.workspaceId, upstreamId);
       if (upstream === null || upstream.isArchived()) {
@@ -126,8 +126,8 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
   }
 
   async #openCredential(
-    scope: SyncScope,
-    { upstream, credential }: SyncSource,
+    scope: ISyncScope,
+    { upstream, credential }: ISyncSource,
   ): Promise<UpstreamCredential | null> {
     if (upstream.authType === AuthTypes.NONE) {
       return null;
@@ -145,10 +145,10 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
   }
 
   async #checkedTools(
-    scope: SyncScope,
-    source: SyncSource,
+    scope: ISyncScope,
+    source: ISyncSource,
     raw: readonly unknown[],
-  ): Promise<ListedToolState[]> {
+  ): Promise<IListedToolState[]> {
     try {
       return ListedTools.create(raw).definitions.map((definition) => ({
         definition,
@@ -164,8 +164,8 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
   }
 
   #recordFailure(
-    scope: SyncScope,
-    source: SyncSource,
+    scope: ISyncScope,
+    source: ISyncSource,
     failure: UpstreamSyncFailure,
   ): Promise<void> {
     return this.#deps.transaction.asWorkspace(scope, async (repositories) => {
@@ -183,10 +183,10 @@ export class SyncUpstreamToolsUseCase implements SyncUpstreamTools {
   }
 
   #save(
-    scope: SyncScope,
-    source: SyncSource,
-    listed: readonly ListedToolState[],
-  ): Promise<Omit<SyncUpstreamToolsResult, "toolCount" | "durationMs">> {
+    scope: ISyncScope,
+    source: ISyncSource,
+    listed: readonly IListedToolState[],
+  ): Promise<Omit<ISyncUpstreamToolsResult, "toolCount" | "durationMs">> {
     const { workspaceId } = scope;
     return this.#deps.transaction.asWorkspace(scope, async (repositories) => {
       const upstream = await repositories.upstreams.findForUpdate(workspaceId, source.upstream.id);

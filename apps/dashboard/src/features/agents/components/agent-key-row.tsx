@@ -3,17 +3,17 @@ import { Badge } from "../../../shared/ui/badge.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { TableCell, TableRow } from "../../../shared/ui/table.tsx";
 import { REVOKE_REASON_LABELS } from "../constants/revoke-reasons.ts";
-import type { AgentKeySummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentKeySummary } from "../interfaces/agents.interfaces.ts";
 
-export interface AgentKeyRowProps {
-  readonly agentKey: AgentKeySummary;
+export interface IAgentKeyRowProps {
+  readonly agentKey: IAgentKeySummary;
   readonly canEdit: boolean;
   readonly onRevoke: () => void;
 }
 
 const NEVER = "Never";
 
-function KeyStatus({ agentKey }: { readonly agentKey: AgentKeySummary }) {
+function KeyStatus({ agentKey }: { readonly agentKey: IAgentKeySummary }) {
   switch (agentKey.state) {
     case "active":
       return <Badge tone="approved" label="Active" />;
@@ -36,7 +36,7 @@ function KeyStatus({ agentKey }: { readonly agentKey: AgentKeySummary }) {
   }
 }
 
-export function AgentKeyRow({ agentKey, canEdit, onRevoke }: AgentKeyRowProps) {
+export function AgentKeyRow({ agentKey, canEdit, onRevoke }: IAgentKeyRowProps) {
   const isActive = agentKey.state === "active";
   const textClasses = `py-12 text-body ${isActive ? "text-text-primary" : "text-text-secondary"}`;
   const shownKey = `${agentKey.keyPrefix}…`;

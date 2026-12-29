@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { UpstreamSummary } from "../../../application/ports/use-cases/add-upstream.use-case.port.ts";
-import type { GetUpstreamResult } from "../../../application/ports/use-cases/get-upstream.use-case.port.ts";
-import type { ListUpstreamsResult } from "../../../application/ports/use-cases/list-upstreams.use-case.port.ts";
+import type { IUpstreamSummary } from "../../../application/ports/use-cases/add-upstream.use-case.port.ts";
+import type { IGetUpstreamResult } from "../../../application/ports/use-cases/get-upstream.use-case.port.ts";
+import type { IListUpstreamsResult } from "../../../application/ports/use-cases/list-upstreams.use-case.port.ts";
 import {
   toUpstreamDetailResponse,
   toUpstreamPage,
@@ -33,7 +33,7 @@ const PUBLIC_KEYS = [
   "version",
 ];
 
-function aSummary(overrides: Partial<UpstreamSummary> = {}): UpstreamSummary {
+function aSummary(overrides: Partial<IUpstreamSummary> = {}): IUpstreamSummary {
   return {
     id: UPSTREAM_UUID,
     name: "github",
@@ -102,7 +102,7 @@ describe("toUpstreamResponse", () => {
 
 describe("toUpstreamPage", () => {
   it("maps every item and the page meta", () => {
-    const result: ListUpstreamsResult = {
+    const result: IListUpstreamsResult = {
       items: [aSummary(), aSummary({ id: SECOND_UUID, name: "slack" })],
       page: 2,
       limit: 2,
@@ -119,7 +119,7 @@ describe("toUpstreamPage", () => {
 
 describe("toUpstreamDetailResponse", () => {
   it("adds grantedAgents with agt_ ids to the public fields", () => {
-    const result: GetUpstreamResult = {
+    const result: IGetUpstreamResult = {
       ...aSummary(),
       grantedAgents: [{ agentId: AGENT_UUID, agentName: "support-bot" }],
     };

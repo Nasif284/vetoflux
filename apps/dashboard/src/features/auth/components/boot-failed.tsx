@@ -3,11 +3,11 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
 import { BOOT_FAILED_BANNER } from "../messages/auth.messages.ts";
 
-export interface BootFailedProps {
+export interface IBootFailedProps {
   readonly onRetry: () => void;
 }
 
-export function BootFailed({ onRetry }: BootFailedProps) {
+export function BootFailed({ onRetry }: IBootFailedProps) {
   return (
     <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
       <header className="flex w-full items-center">

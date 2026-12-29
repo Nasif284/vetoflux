@@ -4,7 +4,7 @@ import { createLogin } from "@vetoflux/testkit/postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { createEmailWorker } from "../../src/email-worker/email-worker.factory.ts";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
-import type { EmailToSend } from "../../src/modules/email-delivery/application/ports/services/email-sender.port.ts";
+import type { IEmailToSend } from "../../src/modules/email-delivery/application/ports/services/email-sender.port.ts";
 import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { aConfig } from "../builders/config.builder.ts";
 import { anEmailWorkerConfig } from "../builders/email-worker-config.builder.ts";
@@ -47,7 +47,7 @@ function tokenOf(link: string): string {
   return token;
 }
 
-function linkIn(email: EmailToSend): string {
+function linkIn(email: IEmailToSend): string {
   const match = /https?:\/\/\S+#token=\S+/.exec(email.text);
   if (match === null) {
     throw new Error("test setup: the delivered email has no link");
@@ -89,7 +89,7 @@ describe("email worker e2e", () => {
     });
   }
 
-  function delivered(toEmail: string): EmailToSend | undefined {
+  function delivered(toEmail: string): IEmailToSend | undefined {
     return sender.sent.find((email) => email.to.value === toEmail);
   }
 

@@ -1,9 +1,9 @@
-export interface IconProps {
+export interface IIconProps {
   readonly size?: number;
   readonly className?: string;
 }
 
-export function IconAlert({ size = 22, className }: IconProps) {
+export function IconAlert({ size = 22, className }: IIconProps) {
   // Figma keeps the stroke at 1.33 px whatever the icon size is.
   const strokeWidth = (22 / size) * 1.33333;
 

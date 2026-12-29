@@ -2,7 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createLogin } from "../../../src/postgres/create-login.ts";
 import { startPostgres } from "../../../src/postgres/start-postgres.ts";
-import type { StartedPostgres } from "../../../src/postgres/start-postgres.ts";
+import type { IStartedPostgres } from "../../../src/postgres/start-postgres.ts";
 
 async function query(connectionString: string, sql: string): Promise<Record<string, unknown>[]> {
   const client = new pg.Client({ connectionString });
@@ -59,7 +59,7 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
 }
 
 describe("createLogin", () => {
-  let postgres: StartedPostgres;
+  let postgres: IStartedPostgres;
 
   beforeAll(async () => {
     postgres = await startPostgres({

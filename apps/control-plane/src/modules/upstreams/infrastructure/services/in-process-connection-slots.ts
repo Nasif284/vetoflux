@@ -1,24 +1,24 @@
 import type {
-  ConnectionCaller,
-  ConnectionSlots,
+  IConnectionCaller,
+  IConnectionSlots,
 } from "../../application/ports/services/connection-slots.port.ts";
 
-export interface ConnectionSlotLimits {
+export interface IConnectionSlotLimits {
   perWorkspace: number;
   perUser: number;
   total: number;
 }
 
 /** Counts in memory, so each process has its own limits. */
-export class InProcessConnectionSlots implements ConnectionSlots {
-  readonly #limits: ConnectionSlotLimits;
-  readonly #running = new Set<ConnectionCaller>();
+export class InProcessConnectionSlots implements IConnectionSlots {
+  readonly #limits: IConnectionSlotLimits;
+  readonly #running = new Set<IConnectionCaller>();
 
-  constructor(limits: ConnectionSlotLimits) {
+  constructor(limits: IConnectionSlotLimits) {
     this.#limits = limits;
   }
 
-  acquire({ workspaceId, userId }: ConnectionCaller): (() => void) | null {
+  acquire({ workspaceId, userId }: IConnectionCaller): (() => void) | null {
     const running = [...this.#running];
     const inWorkspace = running.filter((call) => call.workspaceId.equals(workspaceId));
     const byUser = running.filter((call) => call.userId.equals(userId));

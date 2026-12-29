@@ -1,8 +1,8 @@
-import type { ConfigPublicationRepository } from "../../../../src/modules/upstreams/application/ports/repositories/config-publication.repository.port.ts";
+import type { IConfigPublicationRepository } from "../../../../src/modules/upstreams/application/ports/repositories/config-publication.repository.port.ts";
 import type { ConfigPublicationReason } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 import type { InMemoryUpstreamsStore } from "./in-memory-upstreams-store.ts";
 
-export class InMemoryConfigPublicationRepository implements ConfigPublicationRepository {
+export class InMemoryConfigPublicationRepository implements IConfigPublicationRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
 

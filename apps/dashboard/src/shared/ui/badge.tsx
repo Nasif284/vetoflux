@@ -1,6 +1,6 @@
 export type BadgeTone = "neutral" | "blocked" | "held" | "approved" | "info";
 
-export interface BadgeProps {
+export interface IBadgeProps {
   readonly tone?: BadgeTone;
   readonly label: string;
   readonly showDot?: boolean;
@@ -36,7 +36,7 @@ export function Badge({
   label,
   showDot = true,
   className = "",
-}: BadgeProps) {
+}: IBadgeProps) {
   return (
     <span
       className={`inline-flex items-center gap-6 rounded-sm px-8 py-2 ${TONE_BG[tone]} ${className}`.trim()}

@@ -1,29 +1,29 @@
-export interface PageMeta {
+export interface IPageMeta {
   page: number;
   limit: number;
   totalItems: number;
   totalPages: number;
 }
 
-export interface Page<T> {
+export interface IPage<T> {
   data: T[];
-  meta: PageMeta;
+  meta: IPageMeta;
 }
 
-export interface ApiResponse<T> {
+export interface IApiResponse<T> {
   statusCode: number;
   message: string;
   data?: T;
 }
 
-export interface PaginatedApiResponse<T> {
+export interface IPaginatedApiResponse<T> {
   statusCode: number;
   message: string;
   data: T[];
-  meta: PageMeta;
+  meta: IPageMeta;
 }
 
-export interface ApiErrorBody {
+export interface IApiErrorBody {
   code: string;
   ruleId: string | null;
   requestId: string;
@@ -31,8 +31,8 @@ export interface ApiErrorBody {
   details?: { field: string; rule: string }[];
 }
 
-export interface ApiErrorResponse {
+export interface IApiErrorResponse {
   statusCode: number;
   message: string;
-  error: ApiErrorBody;
+  error: IApiErrorBody;
 }

@@ -2,12 +2,12 @@ import {
   DomainError,
   ErrorCodes,
   ErrorRules,
-  type DomainErrorOptions,
-  type ErrorDetail,
+  type IDomainErrorOptions,
+  type IErrorDetail,
   type ErrorRule,
 } from "@vetoflux/errors";
 
-type CauseOption = Pick<DomainErrorOptions, "cause">;
+type CauseOption = Pick<IDomainErrorOptions, "cause">;
 
 export const SharedErrors = {
   userIdInvalid: () =>
@@ -45,7 +45,7 @@ export const SharedErrors = {
       details: [{ field, rule }],
     }),
 
-  requestValidationFailed: (details: readonly ErrorDetail[]) =>
+  requestValidationFailed: (details: readonly IErrorDetail[]) =>
     new DomainError(ErrorCodes.VALIDATION_FAILED, "Request validation failed", { details }),
 
   authenticationRequired: (options: CauseOption = {}) =>

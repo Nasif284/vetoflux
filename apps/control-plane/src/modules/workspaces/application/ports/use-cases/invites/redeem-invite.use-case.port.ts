@@ -2,24 +2,24 @@ import type { EmailAddress } from "../../../../../../shared/domain/value-objects
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { Invite } from "../../../../domain/entities/invite.entity.ts";
 import { type RoleName } from "../../../../domain/enums/role.enum.ts";
-import type { InviteTokenRepositories } from "../../services/workspaces-transaction.port.ts";
+import type { IInviteTokenRepositories } from "../../services/workspaces-transaction.port.ts";
 
-export interface RedeemInviteInput {
+export interface IRedeemInviteInput {
   invite: Invite;
   userId: UserId;
   userEmail: EmailAddress;
   ip: string | null;
   now: Date;
-  repositories: InviteTokenRepositories;
+  repositories: IInviteTokenRepositories;
 }
 
-export interface RedeemInviteResult {
+export interface IRedeemInviteResult {
   workspaceId: string;
   role: RoleName;
 }
 
-export interface RedeemInvite {
-  execute(input: RedeemInviteInput): Promise<RedeemInviteResult>;
+export interface IRedeemInvite {
+  execute(input: IRedeemInviteInput): Promise<IRedeemInviteResult>;
 }
 
 export const REDEEM_INVITE = Symbol("RedeemInvite");

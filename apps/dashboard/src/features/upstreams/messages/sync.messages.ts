@@ -1,13 +1,13 @@
-import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
+import { defaultErrorCopy, type IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { hasNoApiAnswer } from "../../../shared/errors/lost-answer.ts";
-import type { ToastContent } from "../../../shared/ui/use-toast.ts";
-import type { SyncResult } from "../interfaces/upstreams.interfaces.ts";
+import type { IToastContent } from "../../../shared/ui/use-toast.ts";
+import type { ISyncResult } from "../interfaces/upstreams.interfaces.ts";
 import { ROLE_REFUSED_COPY, toolListProblem, tooManyCallsCopy } from "./upstreams.messages.ts";
 
 const OLD_TOOLS_COPY = "The tools below are from the last good sync.";
 
-export function syncedToast(name: string, result: SyncResult): ToastContent {
+export function syncedToast(name: string, result: ISyncResult): IToastContent {
   const counts = [
     `${String(result.added)} added`,
     `${String(result.changed)} changed`,
@@ -19,7 +19,7 @@ export function syncedToast(name: string, result: SyncResult): ToastContent {
   return { title: `Synced ${name}`, message: counts.join(" · ") };
 }
 
-export function mapSyncError(error: unknown): DisplayError {
+export function mapSyncError(error: unknown): IDisplayError {
   const classified = classifyError(error);
   if (hasNoApiAnswer(error)) {
     return {
@@ -76,7 +76,7 @@ export function mapSyncError(error: unknown): DisplayError {
 }
 
 /** For the Tools tab, which still lists what the last good sync found. */
-export function mapSyncErrorAboveTools(error: unknown, lastSyncedAt: string | null): DisplayError {
+export function mapSyncErrorAboveTools(error: unknown, lastSyncedAt: string | null): IDisplayError {
   const copy = mapSyncError(error);
   const classified = classifyError(error);
   const isServerProblem = classified.kind === "api" && classified.error.status === 422;

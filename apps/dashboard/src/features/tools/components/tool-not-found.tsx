@@ -4,11 +4,11 @@ import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconBox } from "../../../shared/ui/icons/box.tsx";
 import { WorkspacePage } from "../../workspaces/index.ts";
 
-export interface ToolNotFoundProps {
+export interface IToolNotFoundProps {
   readonly toolsPath: string;
 }
 
-export function ToolNotFound({ toolsPath }: ToolNotFoundProps) {
+export function ToolNotFound({ toolsPath }: IToolNotFoundProps) {
   const navigate = useNavigate();
 
   return (

@@ -4,7 +4,7 @@ const EMAIL_RETENTION_DAYS = 30;
 const RATE_LIMIT_WINDOW_RETENTION_DAYS = 1;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
-export interface RetentionCutoffs {
+export interface IRetentionCutoffs {
   signupRequestsCreatedBefore: Date;
   invitesFinishedBefore: Date;
   emailsFinishedBefore: Date;
@@ -13,7 +13,7 @@ export interface RetentionCutoffs {
 }
 
 export class RetentionPolicy {
-  cutoffs(now: Date): RetentionCutoffs {
+  cutoffs(now: Date): IRetentionCutoffs {
     return {
       signupRequestsCreatedBefore: daysBefore(now, SIGNUP_REQUEST_RETENTION_DAYS),
       invitesFinishedBefore: daysBefore(now, INVITE_RETENTION_DAYS),

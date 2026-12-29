@@ -12,7 +12,7 @@ import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspac
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { ListMyWorkspacesUseCase } from "./list-my-workspaces.use-case.ts";
-import type { ListMyWorkspacesInput } from "../../ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
+import type { IListMyWorkspacesInput } from "../../ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import { type WorkspaceStatus } from "../../../domain/enums/workspace-status.enum.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -72,7 +72,7 @@ function setup() {
     }
   }
 
-  async function failureOf(request: ListMyWorkspacesInput): Promise<DomainError> {
+  async function failureOf(request: IListMyWorkspacesInput): Promise<DomainError> {
     try {
       await listMyWorkspaces.execute(request);
     } catch (error) {

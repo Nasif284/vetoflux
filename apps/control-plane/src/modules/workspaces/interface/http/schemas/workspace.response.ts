@@ -4,7 +4,7 @@ import { WORKSPACE_STATUS_VALUES } from "../../../domain/enums/workspace-status.
 import { FAIL_MODE_VALUES } from "../../../domain/enums/fail-mode.enum.ts";
 import { AUDIT_RETENTION_CLASS_VALUES } from "../../../domain/enums/audit-retention-class.enum.ts";
 import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
-export interface WorkspaceResponse {
+export interface IWorkspaceResponse {
   id: string;
   slug: string;
   name: string;
@@ -22,7 +22,7 @@ export interface WorkspaceResponse {
 }
 
 @ApiSchema({ name: "WorkspaceResponse" })
-export class WorkspaceResponseDoc implements WorkspaceResponse {
+export class WorkspaceResponseDoc implements IWorkspaceResponse {
   @ApiProperty({ type: String, pattern: "^ws_[0-9a-f-]{36}$" })
   id!: string;
 

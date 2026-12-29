@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, Inject, Param, Patch, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
 import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import {
   ValidBody,
@@ -8,46 +8,46 @@ import {
 } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import {
   CHANGE_MEMBER_ROLE,
-  type ChangeMemberRole,
+  type IChangeMemberRole,
 } from "../../../application/ports/use-cases/members/change-member-role.use-case.port.ts";
 import {
   LIST_MEMBERS,
-  type ListMembers,
+  type IListMembers,
 } from "../../../application/ports/use-cases/members/list-members.use-case.port.ts";
 import {
   REMOVE_MEMBER,
-  type RemoveMember,
+  type IRemoveMember,
 } from "../../../application/ports/use-cases/members/remove-member.use-case.port.ts";
 import {
   CurrentWorkspaceContext,
-  type WorkspaceContext,
+  type IWorkspaceContext,
 } from "../../../../../shared/interface/http/decorators/workspace-context.decorator.ts";
 import { MembersEndpoints } from "../endpoints/members.endpoints.ts";
 import { parseMemberId } from "../ids/member-id.ts";
 import { toChangedMemberResponse, toMemberPage } from "../presenters/member.presenter.ts";
 import { ChangeMemberRoleRequest } from "../schemas/change-member-role.request.ts";
-import type { MemberResponse } from "../schemas/member.response.ts";
+import type { IMemberResponse } from "../schemas/member.response.ts";
 import type { MemberRoleResponse } from "../schemas/member-role.response.ts";
 import {
   PageRequest,
   paginationOf,
 } from "../../../../../shared/interface/http/schemas/page.request.ts";
 
-interface ClientRequest {
+interface IClientRequest {
   ip: string;
 }
 
 @ApiTags("members")
 @Controller("workspaces/:ws/members")
 export class MembersController {
-  readonly #listMembers: ListMembers;
-  readonly #changeMemberRole: ChangeMemberRole;
-  readonly #removeMember: RemoveMember;
+  readonly #listMembers: IListMembers;
+  readonly #changeMemberRole: IChangeMemberRole;
+  readonly #removeMember: IRemoveMember;
 
   constructor(
-    @Inject(LIST_MEMBERS) listMembers: ListMembers,
-    @Inject(CHANGE_MEMBER_ROLE) changeMemberRole: ChangeMemberRole,
-    @Inject(REMOVE_MEMBER) removeMember: RemoveMember,
+    @Inject(LIST_MEMBERS) listMembers: IListMembers,
+    @Inject(CHANGE_MEMBER_ROLE) changeMemberRole: IChangeMemberRole,
+    @Inject(REMOVE_MEMBER) removeMember: IRemoveMember,
   ) {
     this.#listMembers = listMembers;
     this.#changeMemberRole = changeMemberRole;
@@ -58,8 +58,8 @@ export class MembersController {
   @Endpoint(MembersEndpoints.list)
   async list(
     @ValidQuery(PageRequest) query: PageRequest,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-  ): Promise<Page<MemberResponse>> {
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+  ): Promise<IPage<IMemberResponse>> {
     const result = await this.#listMembers.execute({
       ...context,
       ...paginationOf(query),
@@ -72,8 +72,8 @@ export class MembersController {
   async changeRole(
     @Param("memberId") rawMemberId: string,
     @ValidBody(ChangeMemberRoleRequest) body: ChangeMemberRoleRequest,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-    @Req() request: ClientRequest,
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+    @Req() request: IClientRequest,
   ): Promise<MemberRoleResponse> {
     const result = await this.#changeMemberRole.execute({
       ...context,
@@ -89,8 +89,8 @@ export class MembersController {
   @Endpoint(MembersEndpoints.remove)
   async remove(
     @Param("memberId") rawMemberId: string,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-    @Req() request: ClientRequest,
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+    @Req() request: IClientRequest,
   ): Promise<void> {
     await this.#removeMember.execute({
       ...context,

@@ -2,7 +2,7 @@ import type { ToolDefinition } from "../interfaces/tools.interfaces.ts";
 import { printJson } from "./print-json.ts";
 import type { TextFormat } from "./visible-text.ts";
 
-export interface DefinitionPart {
+export interface IDefinitionPart {
   /** The field name in the definition. */
   readonly field: string;
   readonly label: string;
@@ -34,7 +34,7 @@ export function partLabel(field: string): string {
   return KNOWN_LABELS.get(field) ?? field;
 }
 
-function toPart(definition: ToolDefinition, field: string): DefinitionPart | null {
+function toPart(definition: ToolDefinition, field: string): IDefinitionPart | null {
   const value = Object.hasOwn(definition, field) ? definition[field] : undefined;
   if (value === undefined || (value === null && NULL_MEANS_MISSING.includes(field))) {
     return null;
@@ -46,7 +46,7 @@ function toPart(definition: ToolDefinition, field: string): DefinitionPart | nul
 }
 
 /** Every field an approval covers. Security: an unknown field is shown too, under its own name. */
-export function definitionParts(definition: ToolDefinition): DefinitionPart[] {
+export function definitionParts(definition: ToolDefinition): IDefinitionPart[] {
   const otherFields = Object.keys(definition)
     .filter((field) => !KNOWN_LABELS.has(field) && !NOT_COVERED_FIELDS.includes(field))
     .sort();
@@ -64,6 +64,6 @@ export function isSameDefinition(left: ToolDefinition, right: ToolDefinition): b
   return toText(left) === toText(right);
 }
 
-export function metaPart(definition: ToolDefinition): DefinitionPart | null {
+export function metaPart(definition: ToolDefinition): IDefinitionPart | null {
   return toPart(definition, "_meta");
 }

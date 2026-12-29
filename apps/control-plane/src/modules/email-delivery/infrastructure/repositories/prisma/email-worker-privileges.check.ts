@@ -1,13 +1,13 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
 import { DatabaseRoleError } from "../../../../../shared/infrastructure/prisma/database-role.check.ts";
 
-interface PrivilegeRow {
+interface IPrivilegeRow {
   can_select: boolean;
   can_update: boolean;
 }
 
 export async function checkEmailWorkerPrivileges(prisma: PrismaClient): Promise<void> {
-  const rows = await prisma.$queryRaw<PrivilegeRow[]>`
+  const rows = await prisma.$queryRaw<IPrivilegeRow[]>`
     SELECT has_table_privilege(current_user, 'email_outbox', 'SELECT') AS can_select,
            has_any_column_privilege(current_user, 'email_outbox', 'UPDATE') AS can_update`;
   const row = rows[0];

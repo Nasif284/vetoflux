@@ -4,7 +4,7 @@ export class DatabaseRoleError extends Error {
   override readonly name = "DatabaseRoleError";
 }
 
-interface RoleRow {
+interface IRoleRow {
   rolsuper: boolean;
   rolbypassrls: boolean;
   owned_tables: bigint;
@@ -12,7 +12,7 @@ interface RoleRow {
 }
 
 export async function checkDatabaseRole(prisma: PrismaClient): Promise<void> {
-  const rows = await prisma.$queryRaw<RoleRow[]>`
+  const rows = await prisma.$queryRaw<IRoleRow[]>`
     SELECT r.rolsuper, r.rolbypassrls,
            (SELECT count(*) FROM pg_class c
               JOIN pg_namespace n ON n.oid = c.relnamespace

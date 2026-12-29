@@ -13,7 +13,7 @@ import {
   PASSWORD,
   WorkspaceWorld,
   type InjectResponse,
-  type MemberBody,
+  type IMemberBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
 type Method = "get" | "post" | "patch" | "delete";
@@ -152,7 +152,7 @@ describe("real responses match the committed OpenAPI document", () => {
     const invites = await world.request(owner, "GET", `/workspaces/${workspace.id}/invites`);
     const accepted = await world.acceptInvite(teammate, await world.inviteTokenFor(teammate.email));
     const members = await world.request(owner, "GET", `/workspaces/${workspace.id}/members`);
-    const member = pageOf<MemberBody>(members).data.find(
+    const member = pageOf<IMemberBody>(members).data.find(
       (item) => item.userId === teammate.publicId,
     );
     const changed = await world.request(

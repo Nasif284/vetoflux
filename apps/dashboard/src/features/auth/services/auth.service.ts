@@ -1,11 +1,11 @@
-import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { IHttpClient } from "../../../shared/api-client/http-client.ts";
 import { cleanReturnPath } from "../../../shared/lib/return-path.ts";
 import type {
   CompleteSignUpRequest,
   ForgotPasswordRequest,
   InviteSignUpRequest,
   ResetPasswordRequest,
-  SessionData,
+  ISessionData,
   SessionResponse,
   SignInRequest,
   StartSignUpRequest,
@@ -17,7 +17,7 @@ import type { ResetPasswordFormValues } from "../validators/reset-password.schem
 import type { SignInFormValues } from "../validators/sign-in.schema.ts";
 import type { SignUpFormValues } from "../validators/sign-up.schema.ts";
 
-export function toSessionData(response: SessionResponse): SessionData {
+export function toSessionData(response: SessionResponse): ISessionData {
   return {
     accessToken: response.accessToken,
     expiresIn: response.expiresIn,
@@ -35,9 +35,9 @@ export function buildGoogleStartUrl(apiBaseUrl: string, returnTo: string): strin
   return `${apiBaseUrl}/api/v1/auth/google/start?returnTo=${encodeURIComponent(cleanTarget)}`;
 }
 
-export function createAuthService(http: HttpClient) {
+export function createAuthService(http: IHttpClient) {
   return {
-    async signIn(values: SignInFormValues): Promise<SessionData> {
+    async signIn(values: SignInFormValues): Promise<ISessionData> {
       const body: SignInRequest = {
         email: values.email.trim(),
         password: values.password,
@@ -78,7 +78,7 @@ export function createAuthService(http: HttpClient) {
       });
     },
 
-    async completeSignUp(token: string, values: CompleteSignUpFormValues): Promise<SessionData> {
+    async completeSignUp(token: string, values: CompleteSignUpFormValues): Promise<ISessionData> {
       const body: CompleteSignUpRequest = {
         token,
         password: values.password,
@@ -91,7 +91,7 @@ export function createAuthService(http: HttpClient) {
       return toSessionData(response);
     },
 
-    async inviteSignUp(token: string, values: InviteSignUpFormValues): Promise<SessionData> {
+    async inviteSignUp(token: string, values: InviteSignUpFormValues): Promise<ISessionData> {
       const body: InviteSignUpRequest = {
         token,
         password: values.password,

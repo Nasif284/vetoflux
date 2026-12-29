@@ -7,11 +7,11 @@ import { AuthIconHeading } from "../components/auth-icon-heading.tsx";
 import { ForgotPasswordForm } from "../components/forgot-password-form.tsx";
 import { ForgotPasswordSent } from "../components/forgot-password-sent.tsx";
 
-export interface ForgotPasswordPageProps {
+export interface IForgotPasswordPageProps {
   readonly loginPath: string;
 }
 
-export function ForgotPasswordPage({ loginPath }: ForgotPasswordPageProps) {
+export function ForgotPasswordPage({ loginPath }: IForgotPasswordPageProps) {
   // Security: the typed email lives only in this state; never in the URL, cache or storage.
   const [sentEmail, setSentEmail] = useState<string | null>(null);
 

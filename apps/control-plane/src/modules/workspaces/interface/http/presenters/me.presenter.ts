@@ -1,9 +1,9 @@
-import type { GetCurrentUserResult } from "../../../application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
-import type { MeResponse } from "../schemas/me.response.ts";
+import type { IGetCurrentUserResult } from "../../../application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
+import type { IMeResponse } from "../schemas/me.response.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 import { toPublicWorkspaceId } from "./workspace.presenter.ts";
 
-export function toMeResponse(result: GetCurrentUserResult): MeResponse {
+export function toMeResponse(result: IGetCurrentUserResult): IMeResponse {
   return {
     user: {
       id: toPublicUserId(result.user.userId.value),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
-  ListToolFingerprintsResult,
-  ToolFingerprintSummary,
+  IListToolFingerprintsResult,
+  IToolFingerprintSummary,
 } from "../../../application/ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
 import { toToolFingerprintPage, toToolFingerprintResponse } from "./tool-fingerprint.presenter.ts";
 
@@ -37,7 +37,7 @@ const DEFINITION = {
 const DESCRIPTION_HASH = Uint8Array.from({ length: 32 }, (_value, index) => (index === 31 ? 1 : 0));
 const SCHEMA_HASH = Uint8Array.from({ length: 32 }, (_value, index) => (index === 0 ? 10 : 255));
 
-function aSummary(overrides: Partial<ToolFingerprintSummary> = {}): ToolFingerprintSummary {
+function aSummary(overrides: Partial<IToolFingerprintSummary> = {}): IToolFingerprintSummary {
   return {
     id: FINGERPRINT_UUID,
     toolId: TOOL_UUID,
@@ -84,7 +84,7 @@ describe("toToolFingerprintResponse", () => {
 
   it("does not pass an extra property of the summary through", () => {
     const extra = { workspaceId: "leaked-workspace", scanFindings: ["leaked-finding"] };
-    const summary: ToolFingerprintSummary = Object.assign({}, aSummary(), extra);
+    const summary: IToolFingerprintSummary = Object.assign({}, aSummary(), extra);
 
     const response = toToolFingerprintResponse(summary);
 
@@ -95,7 +95,7 @@ describe("toToolFingerprintResponse", () => {
 
 describe("toToolFingerprintPage", () => {
   it("maps every item and the page meta", () => {
-    const result: ListToolFingerprintsResult = {
+    const result: IListToolFingerprintsResult = {
       items: [aSummary(), aSummary({ id: SECOND_UUID, isApproved: false, isCurrent: true })],
       page: 2,
       limit: 2,

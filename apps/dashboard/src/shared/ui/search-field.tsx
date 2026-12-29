@@ -1,13 +1,13 @@
 import { IconSearch } from "./icons/search.tsx";
 
-export interface SearchFieldProps {
+export interface ISearchFieldProps {
   /** The placeholder, and the name that a screen reader says. */
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
 }
 
-export function SearchField({ label, value, onChange }: SearchFieldProps) {
+export function SearchField({ label, value, onChange }: ISearchFieldProps) {
   return (
     <div className="flex h-[32px] w-full shrink-0 items-center gap-8 rounded-md border border-border-default bg-bg-subtle px-8 py-6 focus-within:border-text-primary">
       <IconSearch size={16} className="shrink-0 text-text-tertiary" />

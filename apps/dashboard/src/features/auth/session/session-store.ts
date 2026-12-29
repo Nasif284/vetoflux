@@ -1,32 +1,32 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type {
-  SessionData,
+  ISessionData,
   SessionState,
   UnauthenticatedReason,
 } from "../interfaces/auth.interfaces.ts";
 
-export interface SessionStoreState {
+export interface ISessionStoreState {
   readonly state: SessionState;
   getAccessToken(): string | null;
   setBooting(): void;
-  setAuthenticated(session: SessionData): void;
+  setAuthenticated(session: ISessionData): void;
   setUnauthenticated(reason: UnauthenticatedReason): void;
   setBootFailed(): void;
 }
 
-export type SessionStore = StoreApi<SessionStoreState>;
+export type SessionStore = StoreApi<ISessionStoreState>;
 
-export interface CreateSessionStoreOptions {
+export interface ICreateSessionStoreOptions {
   readonly onUserChanged?: () => void;
 }
 
 /**
  * In-memory Zustand session store. Access tokens never touch browser storage.
  */
-export function createSessionStore(options: CreateSessionStoreOptions = {}): SessionStore {
+export function createSessionStore(options: ICreateSessionStoreOptions = {}): SessionStore {
   let previousUserId: string | null = null;
 
-  return createStore<SessionStoreState>()((set, get) => ({
+  return createStore<ISessionStoreState>()((set, get) => ({
     state: { status: "unknown" },
     getAccessToken(): string | null {
       const current = get().state;
@@ -35,7 +35,7 @@ export function createSessionStore(options: CreateSessionStoreOptions = {}): Ses
     setBooting(): void {
       set({ state: { status: "booting" } });
     },
-    setAuthenticated(session: SessionData): void {
+    setAuthenticated(session: ISessionData): void {
       if (previousUserId !== null && previousUserId !== session.user.id) {
         options.onUserChanged?.();
       }

@@ -4,15 +4,15 @@ import { Dialog } from "../../../shared/ui/dialog.tsx";
 import { IconAlert } from "../../../shared/ui/icons/alert.tsx";
 import { SecretRevealField } from "../../../shared/ui/secret-reveal-field.tsx";
 import { useWarnBeforeLeaving } from "../hooks/use-warn-before-leaving.ts";
-import type { CreatedAgentKey } from "../interfaces/agents.interfaces.ts";
+import type { ICreatedAgentKey } from "../interfaces/agents.interfaces.ts";
 
-export interface KeyCreatedDialogProps {
+export interface IKeyCreatedDialogProps {
   readonly agentName: string;
-  readonly createdKey: CreatedAgentKey;
+  readonly createdKey: ICreatedAgentKey;
   readonly onDone: () => void;
 }
 
-export function KeyCreatedDialog({ agentName, createdKey, onDone }: KeyCreatedDialogProps) {
+export function KeyCreatedDialog({ agentName, createdKey, onDone }: IKeyCreatedDialogProps) {
   useWarnBeforeLeaving();
   const expiry =
     createdKey.expiresAt === null ? "never expires" : `expires ${formatDate(createdKey.expiresAt)}`;

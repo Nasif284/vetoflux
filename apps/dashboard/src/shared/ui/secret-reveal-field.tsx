@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Banner } from "./banner.tsx";
 import { CopyButton } from "./copy-button.tsx";
 
-export interface SecretRevealFieldProps {
+export interface ISecretRevealFieldProps {
   readonly label: string;
   readonly value: string;
   readonly copyLabel: string;
@@ -14,7 +14,7 @@ export function SecretRevealField({
   value,
   copyLabel,
   copyFailedMessage,
-}: SecretRevealFieldProps) {
+}: ISecretRevealFieldProps) {
   const [copyFailed, setCopyFailed] = useState(false);
 
   return (

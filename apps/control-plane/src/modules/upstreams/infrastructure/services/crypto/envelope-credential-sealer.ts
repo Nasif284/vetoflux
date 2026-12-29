@@ -1,7 +1,7 @@
-import { type KeyEncryptionKey, sealEnvelope } from "@vetoflux/crypto";
+import { type IKeyEncryptionKey, sealEnvelope } from "@vetoflux/crypto";
 import type {
-  CredentialSealer,
-  SealedCredential,
+  ICredentialSealer,
+  ISealedCredential,
 } from "../../../application/ports/services/credential-sealer.port.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
 import type { CredentialBinding } from "../../../domain/value-objects/credential-binding.value-object.ts";
@@ -9,17 +9,17 @@ import type { UpstreamCredential } from "../../../domain/value-objects/upstream-
 
 const encoder = new TextEncoder();
 
-export class EnvelopeCredentialSealer implements CredentialSealer {
-  readonly #kek: KeyEncryptionKey;
+export class EnvelopeCredentialSealer implements ICredentialSealer {
+  readonly #kek: IKeyEncryptionKey;
 
-  constructor(kek: KeyEncryptionKey) {
+  constructor(kek: IKeyEncryptionKey) {
     this.#kek = kek;
   }
 
   async seal(
     credential: UpstreamCredential,
     binding: CredentialBinding,
-  ): Promise<SealedCredential> {
+  ): Promise<ISealedCredential> {
     const plaintext = encoder.encode(credential.toPlaintext().reveal());
     try {
       const envelope = await sealEnvelope(this.#kek, plaintext, binding.associatedData());

@@ -1,4 +1,4 @@
-import { UpstreamKinds, type UpstreamSummary } from "../../upstreams/index.ts";
+import { UpstreamKinds, type IUpstreamSummary } from "../../upstreams/index.ts";
 import {
   type SnippetClient,
   SnippetClients,
@@ -6,25 +6,25 @@ import {
   SnippetLanguages,
 } from "../constants/snippet-clients.ts";
 
-export interface SnippetLine {
+export interface ISnippetLine {
   readonly mark: "+" | "-";
   readonly text: string;
 }
 
-export interface Snippet {
+export interface ISnippet {
   readonly title: string;
   /** What the copy button copies. */
   readonly code: string;
   /** Shown in place of `code` when the snippet changes existing lines. */
-  readonly lines?: readonly SnippetLine[];
+  readonly lines?: readonly ISnippetLine[];
 }
 
-export interface SnippetInput {
+export interface ISnippetInput {
   readonly client: SnippetClient;
   readonly language: SnippetLanguage;
   readonly gatewayUrl: string;
   /** The remote MCP servers that the agent has a grant for. */
-  readonly servers: readonly UpstreamSummary[];
+  readonly servers: readonly IUpstreamSummary[];
 }
 
 // Security: the real key is never put in a snippet; the page has already forgotten it.
@@ -42,7 +42,7 @@ const INITIALIZE_REQUEST = JSON.stringify({
 });
 
 /** Which clients can reach what the agent has a grant for. */
-export function availableClients(granted: readonly UpstreamSummary[]): readonly SnippetClient[] {
+export function availableClients(granted: readonly IUpstreamSummary[]): readonly SnippetClient[] {
   const hasServer = granted.some(({ kind }) => kind === UpstreamKinds.MCP_REMOTE);
   const hasProvider = granted.some(({ kind }) => kind === UpstreamKinds.LLM_PROVIDER);
   return [
@@ -60,7 +60,7 @@ function changedLines(
   fileName: string,
   removed: readonly string[],
   added: readonly string[],
-): Snippet {
+): ISnippet {
   return {
     title: `${fileName} · ${String(added.length)} lines change`,
     code: added.join("\n"),
@@ -71,7 +71,7 @@ function changedLines(
   };
 }
 
-function environment(language: SnippetLanguage, gatewayUrl: string): Snippet {
+function environment(language: SnippetLanguage, gatewayUrl: string): ISnippet {
   return language === SnippetLanguages.CURL
     ? {
         title: "terminal",
@@ -80,7 +80,7 @@ function environment(language: SnippetLanguage, gatewayUrl: string): Snippet {
     : { title: ".env", code: `VETOFLUX_API_KEY=${KEY_PLACEHOLDER}\nVETOFLUX_URL=${gatewayUrl}` };
 }
 
-function configFile(gatewayUrl: string, servers: readonly UpstreamSummary[]): Snippet {
+function configFile(gatewayUrl: string, servers: readonly IUpstreamSummary[]): ISnippet {
   const mcpServers = Object.fromEntries(
     servers.map(({ name }) => [
       name,
@@ -94,7 +94,7 @@ function configFile(gatewayUrl: string, servers: readonly UpstreamSummary[]): Sn
 }
 
 /** `JSON.stringify` also escapes for Python and TypeScript: both read its string syntax. */
-function mcpClient(language: SnippetLanguage, { name, baseUrl }: UpstreamSummary): Snippet {
+function mcpClient(language: SnippetLanguage, { name, baseUrl }: IUpstreamSummary): ISnippet {
   const path = serverPath(name);
   switch (language) {
     case SnippetLanguages.PYTHON:
@@ -135,7 +135,7 @@ function mcpClient(language: SnippetLanguage, { name, baseUrl }: UpstreamSummary
   }
 }
 
-function openAiSdk(language: SnippetLanguage): Snippet {
+function openAiSdk(language: SnippetLanguage): ISnippet {
   switch (language) {
     case SnippetLanguages.PYTHON:
       return changedLines(
@@ -171,7 +171,7 @@ function openAiSdk(language: SnippetLanguage): Snippet {
   }
 }
 
-export function buildSnippets(input: SnippetInput): readonly Snippet[] {
+export function buildSnippets(input: ISnippetInput): readonly ISnippet[] {
   const { client, language, gatewayUrl, servers } = input;
   const [server] = servers;
   if (client === SnippetClients.MCP_CONFIG_FILE) {

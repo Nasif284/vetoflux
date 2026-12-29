@@ -1,14 +1,14 @@
 import nodemailer from "nodemailer";
 import type {
   EmailSendResult,
-  EmailSender,
-  EmailToSend,
+  IEmailSender,
+  IEmailToSend,
 } from "../../../application/ports/services/email-sender.port.ts";
 import { EmailDeliveryErrors } from "../../../domain/errors/email-delivery.errors.ts";
 
 export const SMTP_SEND_TIMEOUT_MS = 10_000;
 
-export interface SmtpSettings {
+export interface ISmtpSettings {
   host: string;
   port: number;
   requireTls: boolean;
@@ -42,12 +42,12 @@ export function classifySendError(error: unknown): "timeout" | "rejected" | "una
   return "unavailable";
 }
 
-export class SmtpEmailSender implements EmailSender {
+export class SmtpEmailSender implements IEmailSender {
   readonly #transporter: SmtpTransporter;
   readonly #from: { name: string; address: string };
   readonly #messageIdDomain: string;
 
-  constructor(settings: SmtpSettings) {
+  constructor(settings: ISmtpSettings) {
     const domain = settings.from.address.split("@")[1];
     if (domain === undefined || domain === "") {
       throw new Error("The sender address has no domain.");
@@ -71,7 +71,7 @@ export class SmtpEmailSender implements EmailSender {
     });
   }
 
-  async send(email: EmailToSend): Promise<EmailSendResult> {
+  async send(email: IEmailToSend): Promise<EmailSendResult> {
     const messageId = `<${email.messageId}@${this.#messageIdDomain}>`;
     try {
       await this.#withDeadline(

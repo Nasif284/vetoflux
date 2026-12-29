@@ -21,14 +21,14 @@ import {
   WorkspaceAccessGuard,
 } from "./shared/interface/http/guards/workspace-access.guard.ts";
 import { createValidationPipe } from "./shared/interface/http/pipes/validation.pipe.ts";
-import type { AppOverrides } from "./app-overrides.ts";
+import type { IAppOverrides } from "./app-overrides.ts";
 
 @Module({})
 export class AppModule {
   static forRoot(
     config: ControlPlaneConfig,
     logger: Logger,
-    overrides: AppOverrides = {},
+    overrides: IAppOverrides = {},
   ): DynamicModule {
     const identity =
       overrides.googleIdentity === undefined

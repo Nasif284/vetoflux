@@ -1,7 +1,7 @@
 import { ErrorRules } from "@vetoflux/errors";
 import { AgentsErrors } from "../errors/agents.errors.ts";
 
-export interface AgentLimitsInput {
+export interface IAgentLimitsInput {
   dailyBudgetMicros: number | null;
   sessionBudgetMicros: number | null;
   maxIdenticalCalls: number;
@@ -10,15 +10,15 @@ export interface AgentLimitsInput {
   maxCallsPerDay: number | null;
 }
 
-type LimitField = keyof AgentLimitsInput;
+type LimitField = keyof IAgentLimitsInput;
 
-interface Range {
+interface IRange {
   min: number;
   max: number;
   nullable: boolean;
 }
 
-const RANGES: Readonly<Record<LimitField, Range>> = {
+const RANGES: Readonly<Record<LimitField, IRange>> = {
   dailyBudgetMicros: { min: 0, max: Number.MAX_SAFE_INTEGER, nullable: true },
   sessionBudgetMicros: { min: 0, max: Number.MAX_SAFE_INTEGER, nullable: true },
   maxIdenticalCalls: { min: 2, max: 20, nullable: false },
@@ -27,7 +27,7 @@ const RANGES: Readonly<Record<LimitField, Range>> = {
   maxCallsPerDay: { min: 1, max: 10_000_000, nullable: true },
 };
 
-const DEFAULTS: Readonly<AgentLimitsInput> = {
+const DEFAULTS: Readonly<IAgentLimitsInput> = {
   dailyBudgetMicros: null,
   sessionBudgetMicros: null,
   maxIdenticalCalls: 3,
@@ -59,10 +59,10 @@ function check(field: LimitField, value: number | null): void {
 }
 
 function build(
-  base: Readonly<AgentLimitsInput>,
-  patch: Partial<AgentLimitsInput>,
-): AgentLimitsInput {
-  const values: AgentLimitsInput = { ...base };
+  base: Readonly<IAgentLimitsInput>,
+  patch: Partial<IAgentLimitsInput>,
+): IAgentLimitsInput {
+  const values: IAgentLimitsInput = { ...base };
   for (const field of FIELDS) {
     const value = patch[field];
     if (value !== undefined) {
@@ -74,13 +74,13 @@ function build(
 }
 
 export class AgentLimits {
-  readonly #values: Readonly<AgentLimitsInput>;
+  readonly #values: Readonly<IAgentLimitsInput>;
 
-  private constructor(values: AgentLimitsInput) {
+  private constructor(values: IAgentLimitsInput) {
     this.#values = Object.freeze(values);
   }
 
-  static create(input: Partial<AgentLimitsInput> = {}): AgentLimits {
+  static create(input: Partial<IAgentLimitsInput> = {}): AgentLimits {
     return new AgentLimits(build(DEFAULTS, input));
   }
 
@@ -108,7 +108,7 @@ export class AgentLimits {
     return this.#values.maxCallsPerDay;
   }
 
-  with(patch: Partial<AgentLimitsInput>): AgentLimits {
+  with(patch: Partial<IAgentLimitsInput>): AgentLimits {
     return new AgentLimits(build(this.#values, patch));
   }
 

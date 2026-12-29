@@ -1,12 +1,12 @@
 import type {
-  NewCredentialVersion,
-  UpstreamCredentialRepository,
+  INewCredentialVersion,
+  IUpstreamCredentialRepository,
 } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-credential.repository.port.ts";
 import { CredentialVersion } from "../../../../src/modules/upstreams/domain/entities/credential-version.entity.ts";
 import type { UpstreamId } from "../../../../src/modules/upstreams/domain/value-objects/upstream-id.value-object.ts";
 import type { InMemoryUpstreamsStore } from "./in-memory-upstreams-store.ts";
 
-export class InMemoryUpstreamCredentialRepository implements UpstreamCredentialRepository {
+export class InMemoryUpstreamCredentialRepository implements IUpstreamCredentialRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
 
@@ -18,7 +18,7 @@ export class InMemoryUpstreamCredentialRepository implements UpstreamCredentialR
     this.#failure = error;
   }
 
-  insert(credential: NewCredentialVersion): Promise<void> {
+  insert(credential: INewCredentialVersion): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
@@ -77,7 +77,7 @@ export class InMemoryUpstreamCredentialRepository implements UpstreamCredentialR
     return Promise.resolve();
   }
 
-  #forUpstream(upstreamId: UpstreamId): NewCredentialVersion[] {
+  #forUpstream(upstreamId: UpstreamId): INewCredentialVersion[] {
     return this.#store.credentials.filter((stored) => stored.upstreamId.equals(upstreamId));
   }
 }

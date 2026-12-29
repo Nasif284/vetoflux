@@ -6,7 +6,7 @@ const MIN_TIMEOUT_MS = 1_000;
 const MAX_TIMEOUT_MS = 600_000;
 const ENV_VAR_NAME = /^[A-Z_][A-Z0-9_]*$/;
 
-export interface CommandMigrationArgs {
+export interface ICommandMigrationArgs {
   command: string;
   args: readonly string[];
   cwd: string;
@@ -16,7 +16,7 @@ export interface CommandMigrationArgs {
 }
 
 export function commandMigration(
-  args: CommandMigrationArgs,
+  args: ICommandMigrationArgs,
 ): (databaseUrl: string) => Promise<void> {
   const urlEnvVar = args.urlEnvVar ?? "DATABASE_URL";
   const timeoutMs = args.timeoutMs ?? DEFAULT_MIGRATION_TIMEOUT_MS;

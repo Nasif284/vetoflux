@@ -1,19 +1,19 @@
 import { IconX } from "../../../shared/ui/icons/x.tsx";
-import { Select, type SelectOption } from "../../../shared/ui/select.tsx";
+import { Select, type ISelectOption } from "../../../shared/ui/select.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { INVITE_ROLE_VALUES, ROLE_LABELS } from "../constants/roles.ts";
-import type { TeamInviteDraftRow } from "../hooks/use-send-team-invites.ts";
+import type { ITeamInviteDraftRow } from "../hooks/use-send-team-invites.ts";
 import type { InviteRole } from "../interfaces/workspaces.interfaces.ts";
 
-export interface InviteTeamRowProps {
-  readonly row: TeamInviteDraftRow;
+export interface IInviteTeamRowProps {
+  readonly row: ITeamInviteDraftRow;
   readonly disabled: boolean;
   readonly onChangeEmail: (id: string, email: string) => void;
   readonly onChangeRole: (id: string, role: InviteRole) => void;
   readonly onRemove: (id: string) => void;
 }
 
-const ROLE_OPTIONS: readonly SelectOption[] = INVITE_ROLE_VALUES.map((role) => ({
+const ROLE_OPTIONS: readonly ISelectOption[] = INVITE_ROLE_VALUES.map((role) => ({
   value: role,
   label: ROLE_LABELS[role],
 }));
@@ -28,7 +28,7 @@ export function InviteTeamRow({
   onChangeEmail,
   onChangeRole,
   onRemove,
-}: InviteTeamRowProps) {
+}: IInviteTeamRowProps) {
   return (
     <div className="flex w-full items-start gap-12">
       <div className="min-w-0 flex-1">

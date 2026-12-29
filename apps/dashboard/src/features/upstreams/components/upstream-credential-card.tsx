@@ -11,7 +11,7 @@ import { CredentialFields } from "./credential-fields.tsx";
 import { FormSection } from "./form-section.tsx";
 import type { AddUpstreamForm } from "./upstream-connection-fields.tsx";
 
-export interface UpstreamCredentialCardProps {
+export interface IUpstreamCredentialCardProps {
   readonly idPrefix: string;
   readonly kind: UpstreamKind;
   readonly form: AddUpstreamForm;
@@ -25,7 +25,7 @@ export function UpstreamCredentialCard({
   kind,
   form,
   layout = FormLayouts.CARDS,
-}: UpstreamCredentialCardProps) {
+}: IUpstreamCredentialCardProps) {
   const {
     control,
     register,

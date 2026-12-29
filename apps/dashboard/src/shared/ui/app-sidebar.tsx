@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 
-export interface AppSidebarProps {
+export interface IAppSidebarProps {
   readonly header?: ReactNode;
   readonly children: ReactNode;
   readonly className?: string;
 }
 
-export interface SidebarSectionProps {
+export interface ISidebarSectionProps {
   readonly label: string;
 }
 
-export interface SidebarItemProps {
+export interface ISidebarItemProps {
   readonly label: string;
   readonly icon?: ReactNode;
   readonly active?: boolean;
@@ -18,7 +18,7 @@ export interface SidebarItemProps {
   readonly onClick?: () => void;
 }
 
-export function SidebarSection({ label }: SidebarSectionProps) {
+export function SidebarSection({ label }: ISidebarSectionProps) {
   return (
     <div className="flex w-full items-center px-8 pt-16 pb-4">
       <span className="font-mono text-label uppercase text-text-tertiary">{label}</span>
@@ -26,7 +26,7 @@ export function SidebarSection({ label }: SidebarSectionProps) {
   );
 }
 
-export function SidebarItem({ label, icon, active = false, count, onClick }: SidebarItemProps) {
+export function SidebarItem({ label, icon, active = false, count, onClick }: ISidebarItemProps) {
   const stateClasses = active
     ? "border border-border-default bg-bg-raised shadow-small text-body-medium text-text-primary"
     : "text-body text-text-secondary hover:bg-bg-muted hover:text-text-primary";
@@ -45,7 +45,7 @@ export function SidebarItem({ label, icon, active = false, count, onClick }: Sid
   );
 }
 
-export function AppSidebar({ header, children, className = "" }: AppSidebarProps) {
+export function AppSidebar({ header, children, className = "" }: IAppSidebarProps) {
   return (
     <aside
       className={`flex w-sidebar shrink-0 flex-col gap-2 border-r border-border-default bg-bg-subtle p-12 ${className}`.trim()}

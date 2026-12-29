@@ -3,7 +3,7 @@ import { PrismaClient } from "../../../generated/prisma/client.ts";
 
 const CONNECT_TIMEOUT_MS = 3_000;
 
-export interface PrismaClientOptions {
+export interface IPrismaClientOptions {
   maxConnections?: number;
   /** How long to wait for one answer; without it a silent connection is waited for forever. */
   queryTimeoutMs?: number;
@@ -15,7 +15,7 @@ export interface PrismaClientOptions {
 
 export function createPrismaClient(
   databaseUrl: string,
-  options: PrismaClientOptions = {},
+  options: IPrismaClientOptions = {},
 ): PrismaClient {
   const adapter = new PrismaPg({
     connectionString: databaseUrl,

@@ -7,46 +7,46 @@ import { PlainPassword } from "../../domain/value-objects/plain-password.value-o
 import { ClientAddress } from "../../../../shared/domain/value-objects/client-address.value-object.ts";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
+  IIdentityRepositories,
+  IIdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
-import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
-import type { PasswordHasher } from "../ports/services/password-hasher.port.ts";
-import type { RateLimiter, RateLimitSetting } from "../ports/services/rate-limiter.port.ts";
+import type { IOpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
+import type { IPasswordHasher } from "../ports/services/password-hasher.port.ts";
+import type { IRateLimiter, IRateLimitSetting } from "../ports/services/rate-limiter.port.ts";
 import type {
-  ResetPassword,
-  ResetPasswordInput,
+  IResetPassword,
+  IResetPasswordInput,
 } from "../ports/use-cases/reset-password.use-case.port.ts";
 
-export interface ResetPasswordSettings {
-  perIp: RateLimitSetting;
+export interface IResetPasswordSettings {
+  perIp: IRateLimitSetting;
 }
 
 const OPAQUE_TOKEN_MAX_LENGTH = 43;
 
-export class ResetPasswordUseCase implements ResetPassword {
-  readonly #lookup: IdentityLookupRepository;
-  readonly #transaction: IdentityTransaction;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #passwords: PasswordHasher;
-  readonly #rateLimiter: RateLimiter;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
-  readonly #settings: ResetPasswordSettings;
+export class ResetPasswordUseCase implements IResetPassword {
+  readonly #lookup: IIdentityLookupRepository;
+  readonly #transaction: IIdentityTransaction;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #passwords: IPasswordHasher;
+  readonly #rateLimiter: IRateLimiter;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
+  readonly #settings: IResetPasswordSettings;
 
   constructor(deps: {
-    lookup: IdentityLookupRepository;
-    transaction: IdentityTransaction;
-    tokens: OpaqueTokenFactory;
-    passwords: PasswordHasher;
-    rateLimiter: RateLimiter;
-    ids: IdGenerator;
-    clock: Clock;
-    settings: ResetPasswordSettings;
+    lookup: IIdentityLookupRepository;
+    transaction: IIdentityTransaction;
+    tokens: IOpaqueTokenFactory;
+    passwords: IPasswordHasher;
+    rateLimiter: IRateLimiter;
+    ids: IIdGenerator;
+    clock: IClock;
+    settings: IResetPasswordSettings;
   }) {
     this.#lookup = deps.lookup;
     this.#transaction = deps.transaction;
@@ -58,7 +58,7 @@ export class ResetPasswordUseCase implements ResetPassword {
     this.#settings = deps.settings;
   }
 
-  async execute(input: ResetPasswordInput): Promise<void> {
+  async execute(input: IResetPasswordInput): Promise<void> {
     const password = PlainPassword.create(input.password);
     const { perIp } = this.#settings;
     const { allowed, retryAfterSeconds } = await this.#rateLimiter.hit({
@@ -102,7 +102,7 @@ export class ResetPasswordUseCase implements ResetPassword {
     hash: TokenHash,
     purpose: ActionTokenPurpose,
     passwordHash: PasswordHash,
-    repositories: IdentityRepositories,
+    repositories: IIdentityRepositories,
   ): Promise<void> {
     // Security: the user row is locked first, like forgot and refresh, so no refresh survives.
     const user = await repositories.users.findByIdForUpdate(userId);

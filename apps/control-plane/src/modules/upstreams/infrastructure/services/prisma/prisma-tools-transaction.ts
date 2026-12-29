@@ -3,8 +3,8 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { withWorkspace } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  ToolsTransaction,
-  ToolsTransactionRepositories,
+  IToolsTransaction,
+  IToolsTransactionRepositories,
 } from "../../../application/ports/services/tools-transaction.port.ts";
 import { PrismaConfigChangeOutboxRepository } from "../../repositories/prisma-config-change-outbox.repository.ts";
 import { PrismaConfigPublicationRepository } from "../../repositories/prisma-config-publication.repository.ts";
@@ -18,22 +18,22 @@ import { PrismaUpstreamRepository } from "../../repositories/prisma-upstream.rep
 // Saving a sync of 1000 tools may pass Prisma's default of 5 seconds on a busy database.
 const TRANSACTION_TIMEOUT_MS = 10_000;
 
-export interface ToolsTransactionSettings {
+export interface IToolsTransactionSettings {
   newId: () => string;
 }
 
-export class PrismaToolsTransaction implements ToolsTransaction {
+export class PrismaToolsTransaction implements IToolsTransaction {
   readonly #prisma: PrismaClient;
-  readonly #settings: ToolsTransactionSettings;
+  readonly #settings: IToolsTransactionSettings;
 
-  constructor(prisma: PrismaClient, settings: ToolsTransactionSettings) {
+  constructor(prisma: PrismaClient, settings: IToolsTransactionSettings) {
     this.#prisma = prisma;
     this.#settings = settings;
   }
 
   asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
-    work: (repositories: ToolsTransactionRepositories) => Promise<T>,
+    work: (repositories: IToolsTransactionRepositories) => Promise<T>,
   ): Promise<T> {
     const context = { workspaceId: scope.workspaceId.value, userId: scope.userId.value };
     const newId = this.#settings.newId;

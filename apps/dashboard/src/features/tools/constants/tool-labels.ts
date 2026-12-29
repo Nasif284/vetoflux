@@ -1,6 +1,6 @@
 import type { LabelSource, ToolLabels } from "../interfaces/tools.interfaces.ts";
 
-export interface ToolLabelInfo {
+export interface IToolLabelInfo {
   readonly field: keyof ToolLabels;
   /** The name that rules use. */
   readonly code: string;
@@ -9,7 +9,7 @@ export interface ToolLabelInfo {
   readonly chip?: string;
 }
 
-export const TOOL_LABELS: readonly ToolLabelInfo[] = [
+export const TOOL_LABELS: readonly IToolLabelInfo[] = [
   {
     field: "readsPrivate",
     code: "reads_private",

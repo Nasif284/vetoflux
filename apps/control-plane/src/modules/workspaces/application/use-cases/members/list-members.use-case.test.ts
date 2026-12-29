@@ -9,7 +9,7 @@ import { MembershipId } from "../../../domain/value-objects/membership-id.value-
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { ListMembersUseCase } from "./list-members.use-case.ts";
-import type { ListMembersInput } from "../../ports/use-cases/members/list-members.use-case.port.ts";
+import type { IListMembersInput } from "../../ports/use-cases/members/list-members.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const DEFAULT_LIMIT = 50;
@@ -69,7 +69,7 @@ function setup() {
     }
   }
 
-  async function failureOf(request: ListMembersInput): Promise<DomainError> {
+  async function failureOf(request: IListMembersInput): Promise<DomainError> {
     try {
       await listMembers.execute(request);
     } catch (error) {

@@ -49,7 +49,7 @@ export async function seedUsersAndWorkspaces(admin: PrismaClient): Promise<void>
            (${WORKSPACE_B}::uuid, 'workspace-b', 'Workspace B', 'active', ${USER_B}::uuid, now())`;
 }
 
-export interface UpstreamOverrides {
+export interface IUpstreamOverrides {
   id?: string;
   workspaceId?: string;
   name?: string;
@@ -58,7 +58,7 @@ export interface UpstreamOverrides {
   authType?: "none" | "bearer";
 }
 
-export function buildUpstream(overrides: UpstreamOverrides = {}): Upstream {
+export function buildUpstream(overrides: IUpstreamOverrides = {}): Upstream {
   const authType = overrides.authType ?? AuthTypes.NONE;
   return Upstream.create({
     id: UpstreamId.create(overrides.id ?? rowId(100)),

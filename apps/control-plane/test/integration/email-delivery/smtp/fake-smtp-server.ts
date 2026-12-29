@@ -1,7 +1,7 @@
 import { createServer, type Server, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
 
-export interface FakeSmtpOptions {
+export interface IFakeSmtpOptions {
   rcptReply?: string;
   advertiseStartTls?: boolean;
   advertiseAuth?: boolean;
@@ -12,16 +12,16 @@ export interface FakeSmtpOptions {
 export class FakeSmtpServer {
   readonly #server: Server;
   readonly #sockets = new Set<Socket>();
-  readonly #options: FakeSmtpOptions;
+  readonly #options: IFakeSmtpOptions;
   readonly commands: string[] = [];
   data = "";
 
-  private constructor(server: Server, options: FakeSmtpOptions) {
+  private constructor(server: Server, options: IFakeSmtpOptions) {
     this.#server = server;
     this.#options = options;
   }
 
-  static async start(options: FakeSmtpOptions = {}): Promise<FakeSmtpServer> {
+  static async start(options: IFakeSmtpOptions = {}): Promise<FakeSmtpServer> {
     const server = new FakeSmtpServer(createServer(), options);
     server.#server.on("connection", (socket) => {
       server.#handle(socket);

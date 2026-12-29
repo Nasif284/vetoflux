@@ -2,7 +2,7 @@ import { IconCheck } from "./icons/check.tsx";
 import { IconClock } from "./icons/clock.tsx";
 import { IconX } from "./icons/x.tsx";
 
-export interface ApprovalCardProps {
+export interface IApprovalCardProps {
   readonly title: string;
   readonly subtitle: string;
   readonly countdown: string;
@@ -14,7 +14,7 @@ export function ApprovalCard({
   subtitle,
   countdown,
   countdownLabel,
-}: ApprovalCardProps) {
+}: IApprovalCardProps) {
   return (
     <div className="w-full max-w-[520px] overflow-hidden rounded-lg border border-border-default bg-bg-raised">
       <div className="flex items-center justify-between gap-12 px-16 py-12">

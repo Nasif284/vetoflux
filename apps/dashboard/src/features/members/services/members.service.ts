@@ -1,24 +1,24 @@
-import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { IHttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
-  ChangeMemberRoleInput,
+  IChangeMemberRoleInput,
   ChangeMemberRoleRequest,
   CreateInviteRequest,
-  CreateMemberInviteInput,
+  ICreateMemberInviteInput,
   InviteResponse,
   InviteResponsePage,
-  InvitesPageData,
-  InviteSummary,
+  IInvitesPageData,
+  IInviteSummary,
   MemberResponse,
   MemberResponsePage,
   MemberRoleResponse,
-  MembersPageData,
-  MemberSummary,
+  IMembersPageData,
+  IMemberSummary,
 } from "../interfaces/members.interfaces.ts";
 
 const MEMBER_ID_PATTERN = /^mem_[0-9a-f-]{36}$/;
 const INVITE_ID_PATTERN = /^inv_[0-9a-f-]{36}$/;
 
-export function toMemberSummary(member: MemberResponse): MemberSummary {
+export function toMemberSummary(member: MemberResponse): IMemberSummary {
   return {
     id: member.id,
     userId: member.userId,
@@ -31,14 +31,14 @@ export function toMemberSummary(member: MemberResponse): MemberSummary {
   };
 }
 
-export function toMembersPageData(page: MemberResponsePage): MembersPageData {
+export function toMembersPageData(page: MemberResponsePage): IMembersPageData {
   return {
     items: page.data.map(toMemberSummary),
     meta: page.meta,
   };
 }
 
-export function toInviteSummary(invite: InviteResponse): InviteSummary {
+export function toInviteSummary(invite: InviteResponse): IInviteSummary {
   return {
     id: invite.id,
     email: invite.email,
@@ -49,20 +49,20 @@ export function toInviteSummary(invite: InviteResponse): InviteSummary {
   };
 }
 
-export function toInvitesPageData(page: InviteResponsePage): InvitesPageData {
+export function toInvitesPageData(page: InviteResponsePage): IInvitesPageData {
   return {
     items: page.data.map(toInviteSummary),
     meta: page.meta,
   };
 }
 
-export function createMembersService(http: HttpClient) {
+export function createMembersService(http: IHttpClient) {
   return {
     async listMembers(
       workspaceId: string,
       page: number,
       signal?: AbortSignal,
-    ): Promise<MembersPageData> {
+    ): Promise<IMembersPageData> {
       const response = await http.request<MemberResponsePage>(
         `/api/v1/workspaces/${workspaceId}/members?page=${String(page)}&limit=50`,
         { signal },
@@ -90,7 +90,7 @@ export function createMembersService(http: HttpClient) {
     },
     async changeMemberRole(
       workspaceId: string,
-      input: ChangeMemberRoleInput,
+      input: IChangeMemberRoleInput,
     ): Promise<MemberRoleResponse> {
       if (!MEMBER_ID_PATTERN.test(input.memberId)) {
         throw new Error("Invalid member id");
@@ -119,7 +119,7 @@ export function createMembersService(http: HttpClient) {
       workspaceId: string,
       page: number,
       signal?: AbortSignal,
-    ): Promise<InvitesPageData> {
+    ): Promise<IInvitesPageData> {
       const response = await http.request<InviteResponsePage>(
         `/api/v1/workspaces/${workspaceId}/invites?status=open&page=${String(page)}&limit=50`,
         { signal },
@@ -128,8 +128,8 @@ export function createMembersService(http: HttpClient) {
     },
     async createInvite(
       workspaceId: string,
-      input: CreateMemberInviteInput,
-    ): Promise<InviteSummary> {
+      input: ICreateMemberInviteInput,
+    ): Promise<IInviteSummary> {
       const body: CreateInviteRequest = {
         email: input.email,
         role: input.role,

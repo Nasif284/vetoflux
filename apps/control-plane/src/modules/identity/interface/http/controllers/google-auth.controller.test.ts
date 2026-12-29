@@ -43,13 +43,13 @@ afterEach(async () => {
   app = undefined;
 });
 
-interface ParsedCookie {
+interface IParsedCookie {
   name: string;
   value: string;
   attributes: Map<string, string>;
 }
 
-function parseSetCookie(header: string): ParsedCookie {
+function parseSetCookie(header: string): IParsedCookie {
   const [pair = "", ...attributeParts] = header.split(";").map((part) => part.trim());
   const separator = pair.indexOf("=");
   const attributes = new Map<string, string>();
@@ -61,7 +61,7 @@ function parseSetCookie(header: string): ParsedCookie {
   return { name: pair.slice(0, separator), value: pair.slice(separator + 1), attributes };
 }
 
-function setCookies(response: LightMyRequestResponse): ParsedCookie[] {
+function setCookies(response: LightMyRequestResponse): IParsedCookie[] {
   const header = response.headers["set-cookie"];
   if (header === undefined) {
     return [];
@@ -69,7 +69,7 @@ function setCookies(response: LightMyRequestResponse): ParsedCookie[] {
   return (Array.isArray(header) ? header : [header]).map(parseSetCookie);
 }
 
-function cookieNamed(response: LightMyRequestResponse, name: string): ParsedCookie | undefined {
+function cookieNamed(response: LightMyRequestResponse, name: string): IParsedCookie | undefined {
   return setCookies(response).find((cookie) => cookie.name === name);
 }
 

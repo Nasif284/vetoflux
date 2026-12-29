@@ -13,7 +13,7 @@ import {
   type TransientFailureCategory,
 } from "../enums/email-failure-category.enum.ts";
 
-interface OutboundEmailState {
+interface IOutboundEmailState {
   id: string;
   template: EmailTemplate;
   toEmail: EmailAddress;
@@ -25,7 +25,7 @@ interface OutboundEmailState {
   sentAt: Date | null;
 }
 
-export type RestoreOutboundEmailInput = OutboundEmailState;
+export type RestoreOutboundEmailInput = IOutboundEmailState;
 
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
@@ -34,9 +34,9 @@ function copyDate(date: Date | null): Date | null {
 }
 
 export class OutboundEmail {
-  readonly #state: OutboundEmailState;
+  readonly #state: IOutboundEmailState;
 
-  private constructor(state: OutboundEmailState) {
+  private constructor(state: IOutboundEmailState) {
     this.#state = state;
   }
 

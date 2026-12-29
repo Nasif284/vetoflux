@@ -10,7 +10,7 @@ import {
 } from "../../../shared/ui/table.tsx";
 import { PageLinks, ToolStatusBadge, ToolStatuses, type useTools } from "../../tools/index.ts";
 
-export interface ReviewToolsTableProps {
+export interface IReviewToolsTableProps {
   /** Undefined while the tools load. */
   readonly toolsPage: ReturnType<typeof useTools>["data"];
   readonly onOpenTool: (toolId: string) => void;
@@ -19,7 +19,7 @@ export interface ReviewToolsTableProps {
 
 const COLUMNS = 3;
 
-export function ReviewToolsTable({ toolsPage, onOpenTool, onPageChange }: ReviewToolsTableProps) {
+export function ReviewToolsTable({ toolsPage, onOpenTool, onPageChange }: IReviewToolsTableProps) {
   const rows = toolsPage?.items.map(({ id, name, status }) => {
     // Security: a held tool is only opened here; it is approved on the page with its definition.
     const action = status === ToolStatuses.HELD ? "Review" : "Open";

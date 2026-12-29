@@ -3,14 +3,14 @@ import { attachInterceptors } from "./interceptors.ts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-export interface HttpClientOptions {
+export interface IHttpClientOptions {
   readonly baseUrl: string;
   readonly getAccessToken: () => string | null;
   readonly onRefreshRequired: () => Promise<string | null>;
   readonly onUnauthenticated: () => void;
 }
 
-export interface HttpRequestOptions {
+export interface IHttpRequestOptions {
   readonly method?: HttpMethod;
   readonly body?: unknown;
   readonly idempotencyKey?: string;
@@ -18,8 +18,8 @@ export interface HttpRequestOptions {
   readonly timeoutMs?: number;
 }
 
-export interface HttpClient {
-  request<TResponse>(path: string, options?: HttpRequestOptions): Promise<TResponse>;
+export interface IHttpClient {
+  request<TResponse>(path: string, options?: IHttpRequestOptions): Promise<TResponse>;
 }
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -28,7 +28,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
+export function createHttpClient(clientOptions: IHttpClientOptions): IHttpClient {
   const instance = axios.create({
     baseURL: clientOptions.baseUrl,
     adapter: "fetch",
@@ -41,7 +41,7 @@ export function createHttpClient(clientOptions: HttpClientOptions): HttpClient {
   });
 
   return {
-    async request<TResponse>(path: string, options: HttpRequestOptions = {}): Promise<TResponse> {
+    async request<TResponse>(path: string, options: IHttpRequestOptions = {}): Promise<TResponse> {
       const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS);
       const signal =
         options.signal !== undefined

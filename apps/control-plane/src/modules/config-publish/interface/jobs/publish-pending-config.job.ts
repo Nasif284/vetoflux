@@ -2,18 +2,18 @@ import type { Logger } from "@vetoflux/logger";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type {
-  ApplyPendingRevocations,
-  ApplyPendingRevocationsResult,
+  IApplyPendingRevocations,
+  IApplyPendingRevocationsResult,
 } from "../../application/ports/use-cases/apply-pending-revocations.use-case.port.ts";
 import type {
-  FailedPublish,
-  PublishedConfig,
-  PublishPendingConfig,
+  IFailedPublish,
+  IPublishedConfig,
+  IPublishPendingConfig,
   PublishPendingConfigResult,
 } from "../../application/ports/use-cases/publish-pending-config.use-case.port.ts";
 import { PublicationErrors } from "../../domain/enums/publication-error.enum.ts";
 
-export interface PublishPendingConfigJobSettings {
+export interface IPublishPendingConfigJobSettings {
   /** Also the first wait after a failure. */
   pollIntervalMs: number;
   /** The longest pause of the whole loop, while Postgres or Redis is unreachable. */
@@ -25,7 +25,7 @@ export interface PublishPendingConfigJobSettings {
 const SLOW_PENDING_MS = 10_000;
 const SLOW_LOG_INTERVAL_MS = 30_000;
 
-interface WorkspaceBackoff {
+interface IWorkspaceBackoff {
   workspaceId: WorkspaceId;
   failures: number;
   retryAt: number;
@@ -34,11 +34,11 @@ interface WorkspaceBackoff {
 type RunOutcome = "handled" | "nothing-due" | "unavailable";
 
 export class PublishPendingConfigJob {
-  readonly #applyPendingRevocations: Pick<ApplyPendingRevocations, "execute">;
-  readonly #publishPendingConfig: Pick<PublishPendingConfig, "execute">;
+  readonly #applyPendingRevocations: Pick<IApplyPendingRevocations, "execute">;
+  readonly #publishPendingConfig: Pick<IPublishPendingConfig, "execute">;
   readonly #logger: Logger;
-  readonly #settings: PublishPendingConfigJobSettings;
-  readonly #backoffs = new Map<string, WorkspaceBackoff>();
+  readonly #settings: IPublishPendingConfigJobSettings;
+  readonly #backoffs = new Map<string, IWorkspaceBackoff>();
   #failuresInARow = 0;
   #slowLoggedAt = Number.NEGATIVE_INFINITY;
   #running = false;
@@ -46,10 +46,10 @@ export class PublishPendingConfigJob {
   #wake: (() => void) | null = null;
 
   constructor(deps: {
-    applyPendingRevocations: Pick<ApplyPendingRevocations, "execute">;
-    publishPendingConfig: Pick<PublishPendingConfig, "execute">;
+    applyPendingRevocations: Pick<IApplyPendingRevocations, "execute">;
+    publishPendingConfig: Pick<IPublishPendingConfig, "execute">;
     logger: Logger;
-    settings: PublishPendingConfigJobSettings;
+    settings: IPublishPendingConfigJobSettings;
   }) {
     this.#applyPendingRevocations = deps.applyPendingRevocations;
     this.#publishPendingConfig = deps.publishPendingConfig;
@@ -121,7 +121,7 @@ export class PublishPendingConfigJob {
     return "handled";
   }
 
-  #onPublished(result: PublishedConfig): void {
+  #onPublished(result: IPublishedConfig): void {
     this.#logger.info({ ...fieldsOf(result), waited_ms: result.waitedMs }, "Config published");
     if (result.unavailableUpstreamIds.length > 0) {
       this.#logger.error(
@@ -131,7 +131,7 @@ export class PublishPendingConfigJob {
     }
   }
 
-  #reportWaiting({ pending, oldestPendingMs, failed }: ApplyPendingRevocationsResult): void {
+  #reportWaiting({ pending, oldestPendingMs, failed }: IApplyPendingRevocationsResult): void {
     if (failed > 0) {
       this.#logger.error({ failed }, "Some workspaces' revoked keys could not be removed yet");
     }
@@ -150,7 +150,7 @@ export class PublishPendingConfigJob {
     );
   }
 
-  #onFailed({ workspaceId, reason, error, waitedMs, storeReachable }: FailedPublish): RunOutcome {
+  #onFailed({ workspaceId, reason, error, waitedMs, storeReachable }: IFailedPublish): RunOutcome {
     this.#logger.error(
       {
         workspace_id: workspaceId.value,

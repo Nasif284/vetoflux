@@ -4,13 +4,13 @@ import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
 import { useMenuNavigation } from "../../../shared/ui/use-menu-navigation.ts";
 import { WorkspaceSwitcher } from "../../../shared/ui/workspace-switcher.tsx";
 import { ROLE_LABELS } from "../constants/roles.ts";
-import type { WorkspaceRole, WorkspaceSummary } from "../interfaces/workspaces.interfaces.ts";
+import type { WorkspaceRole, IWorkspaceSummary } from "../interfaces/workspaces.interfaces.ts";
 
-export interface WorkspaceSwitcherMenuProps {
+export interface IWorkspaceSwitcherMenuProps {
   readonly currentName: string;
   readonly currentSlug: string;
   readonly currentRole?: WorkspaceRole;
-  readonly workspaces: readonly WorkspaceSummary[];
+  readonly workspaces: readonly IWorkspaceSummary[];
   readonly onSelectWorkspace: (slug: string) => void;
   readonly onCreateWorkspace: () => void;
 }
@@ -22,7 +22,7 @@ export function WorkspaceSwitcherMenu({
   workspaces,
   onSelectWorkspace,
   onCreateWorkspace,
-}: WorkspaceSwitcherMenuProps) {
+}: IWorkspaceSwitcherMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);

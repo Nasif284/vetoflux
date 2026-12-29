@@ -1,10 +1,10 @@
-import type { PageInfo } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
+import type { IPageInfo } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { UpstreamKind } from "../../../domain/enums/upstream-kind.enum.ts";
-import type { UpstreamSummary } from "./add-upstream.use-case.port.ts";
+import type { IUpstreamSummary } from "./add-upstream.use-case.port.ts";
 
-export interface ListUpstreamsInput {
+export interface IListUpstreamsInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   kind?: UpstreamKind;
@@ -12,12 +12,12 @@ export interface ListUpstreamsInput {
   limit?: number;
 }
 
-export interface ListUpstreamsResult extends PageInfo {
-  items: UpstreamSummary[];
+export interface IListUpstreamsResult extends IPageInfo {
+  items: IUpstreamSummary[];
 }
 
-export interface ListUpstreams {
-  execute(input: ListUpstreamsInput): Promise<ListUpstreamsResult>;
+export interface IListUpstreams {
+  execute(input: IListUpstreamsInput): Promise<IListUpstreamsResult>;
 }
 
 export const LIST_UPSTREAMS = Symbol("ListUpstreams");

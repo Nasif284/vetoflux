@@ -12,9 +12,9 @@ import { DisplayName } from "../../domain/value-objects/display-name.value-objec
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import { IssueSessionUseCase } from "./issue-session.use-case.ts";
-import type { IssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
+import type { IIssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
 import { RefreshSessionUseCase } from "./refresh-session.use-case.ts";
 import { SignOutUseCase } from "./sign-out.use-case.ts";
 
@@ -23,7 +23,7 @@ const ACCESS_TTL_SECONDS = 900;
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 
 function setup(
-  options: { lookup?: (store: InMemoryIdentityStore) => IdentityLookupRepository } = {},
+  options: { lookup?: (store: InMemoryIdentityStore) => IIdentityLookupRepository } = {},
 ) {
   const store = new InMemoryIdentityStore();
   const transaction = new InMemoryIdentityTransaction(store);
@@ -58,7 +58,7 @@ function setup(
 
   const signOut = new SignOutUseCase({ lookup, transaction, tokens, clock });
 
-  function startSession(): Promise<IssuedSession> {
+  function startSession(): Promise<IIssuedSession> {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,

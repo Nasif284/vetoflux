@@ -6,13 +6,13 @@ import { ErrorBoundary } from "./error-boundary.tsx";
 import { Providers } from "./providers.tsx";
 import { AppRouter } from "./router.tsx";
 
-export interface AppProps {
+export interface IAppProps {
   readonly initialEntries?: string[];
   readonly apiBaseUrl?: unknown;
   readonly queryClient?: QueryClient;
 }
 
-export function App(props: AppProps) {
+export function App(props: IAppProps) {
   const { initialEntries, queryClient } = props;
   const resolvedBaseUrl =
     "apiBaseUrl" in props ? props.apiBaseUrl : import.meta.env.VITE_API_BASE_URL;

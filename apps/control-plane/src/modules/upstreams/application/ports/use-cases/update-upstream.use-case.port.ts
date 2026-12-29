@@ -2,9 +2,9 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { UpstreamStatus } from "../../../domain/enums/upstream-status.enum.ts";
 import type { UpstreamTransport } from "../../../domain/enums/upstream-transport.enum.ts";
-import type { CredentialInput, UpstreamSummary } from "./add-upstream.use-case.port.ts";
+import type { ICredentialInput, IUpstreamSummary } from "./add-upstream.use-case.port.ts";
 
-export interface UpdateUpstreamInput {
+export interface IUpdateUpstreamInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
@@ -13,13 +13,13 @@ export interface UpdateUpstreamInput {
   baseUrl?: string;
   transport?: UpstreamTransport;
   status?: UpstreamStatus;
-  credential?: CredentialInput;
+  credential?: ICredentialInput;
 }
 
-export type UpdateUpstreamResult = UpstreamSummary;
+export type UpdateUpstreamResult = IUpstreamSummary;
 
-export interface UpdateUpstream {
-  execute(input: UpdateUpstreamInput): Promise<UpdateUpstreamResult>;
+export interface IUpdateUpstream {
+  execute(input: IUpdateUpstreamInput): Promise<UpdateUpstreamResult>;
 }
 
 export const UPDATE_UPSTREAM = Symbol("UpdateUpstream");

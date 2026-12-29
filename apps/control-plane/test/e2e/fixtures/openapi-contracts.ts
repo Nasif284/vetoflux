@@ -3,7 +3,7 @@ import type { ErrorCode } from "@vetoflux/errors";
 export const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
 export type HttpMethod = (typeof HTTP_METHODS)[number];
 
-export interface OperationContract {
+export interface IOperationContract {
   method: HttpMethod;
   path: string;
   auth: "none" | "bearer" | "cookie";
@@ -19,7 +19,7 @@ const SIGNED_IN: readonly ErrorCode[] = ["VF_UNAUTHENTICATED", "VF_TOKEN_EXPIRED
 const IN_WORKSPACE: readonly ErrorCode[] = [...SIGNED_IN, "VF_NOT_FOUND", "VF_FORBIDDEN"];
 const PAGE_QUERY = ["page", "limit"] as const;
 
-export const OPERATION_CONTRACTS: readonly OperationContract[] = [
+export const OPERATION_CONTRACTS: readonly IOperationContract[] = [
   {
     method: "post",
     path: "/api/v1/auth/signup/start",

@@ -9,6 +9,6 @@ export { toolsQueryKeys } from "./hooks/query-keys.ts";
 export { useToolCount } from "./hooks/use-tool-count.ts";
 export { useTools } from "./hooks/use-tools.ts";
 export { useUpstreamTools } from "./hooks/use-upstream-tools.ts";
-export type { ToolSummary } from "./interfaces/tools.interfaces.ts";
+export type { IToolSummary } from "./interfaces/tools.interfaces.ts";
 export { ToolDetailPage } from "./pages/tool-detail-page.tsx";
 export { ToolsPage } from "./pages/tools-page.tsx";

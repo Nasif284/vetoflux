@@ -5,9 +5,9 @@ import { IconEye } from "../../../shared/ui/icons/eye.tsx";
 import { IconFileText } from "../../../shared/ui/icons/file-text.tsx";
 import { IconInbox } from "../../../shared/ui/icons/inbox.tsx";
 import { IconListChecks } from "../../../shared/ui/icons/list-checks.tsx";
-import { LANDING_FEATURES, type LandingFeatureItem } from "../constants/landing.content.ts";
+import { LANDING_FEATURES, type ILandingFeatureItem } from "../constants/landing.content.ts";
 
-function getFeatureIcon(id: LandingFeatureItem["id"]): ReactNode {
+function getFeatureIcon(id: ILandingFeatureItem["id"]): ReactNode {
   switch (id) {
     case "rules":
       return <IconListChecks size={18} />;

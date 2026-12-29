@@ -9,7 +9,7 @@ import { ResetPasswordDone } from "../components/reset-password-done.tsx";
 import { ResetPasswordForm } from "../components/reset-password-form.tsx";
 import { resetTokenSchema } from "../validators/reset-password.schema.ts";
 
-export interface ResetPasswordPageProps {
+export interface IResetPasswordPageProps {
   readonly loginPath: string;
   readonly forgotPasswordPath: string;
 }
@@ -21,7 +21,7 @@ function readResetToken(routerHash: string): string | null {
   return token !== null && resetTokenSchema.safeParse(token).success ? token : null;
 }
 
-export function ResetPasswordPage(props: ResetPasswordPageProps) {
+export function ResetPasswordPage(props: IResetPasswordPageProps) {
   const location = useLocation();
   // A new link opened in a tab already on this page changes only the fragment, which does not
   // reload the page: keying by it starts the page over so the new token is read. Removing the
@@ -29,11 +29,11 @@ export function ResetPasswordPage(props: ResetPasswordPageProps) {
   return <ResetPasswordFlow key={location.hash} routerHash={location.hash} {...props} />;
 }
 
-interface ResetPasswordFlowProps extends ResetPasswordPageProps {
+interface IResetPasswordFlowProps extends IResetPasswordPageProps {
   readonly routerHash: string;
 }
 
-function ResetPasswordFlow({ loginPath, forgotPasswordPath, routerHash }: ResetPasswordFlowProps) {
+function ResetPasswordFlow({ loginPath, forgotPasswordPath, routerHash }: IResetPasswordFlowProps) {
   // Security: the token is read from the fragment once (the fragment is then removed) and is
   // only passed to the request: it never renders, enters the query cache or storage, and is gone
   // after a reload. It is cleared as soon as the link is used or found dead.

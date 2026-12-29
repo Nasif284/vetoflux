@@ -3,7 +3,7 @@ import {
   field,
   loadConfig,
   type Config,
-  type ConfigProblem,
+  type IConfigProblem,
   type Env,
 } from "@vetoflux/config";
 import { constantTimeEqual } from "@vetoflux/crypto";
@@ -60,7 +60,7 @@ export function publisherKeyBytes(
   return bytes;
 }
 
-function redisUrlProblems(value: string): ConfigProblem[] {
+function redisUrlProblems(value: string): IConfigProblem[] {
   const url = new URL(value);
   // URL keeps the brackets around an IPv6 host.
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
@@ -79,10 +79,10 @@ function redisUrlProblems(value: string): ConfigProblem[] {
   return [];
 }
 
-function keyProblems(config: ConfigPublisherConfig): ConfigProblem[] {
+function keyProblems(config: ConfigPublisherConfig): IConfigProblem[] {
   const credentialKey = decodeKey(config.LOCAL_KMS_KEY.reveal());
   const gatewayKey = decodeKey(config.GATEWAY_LOCAL_KMS_KEY.reveal());
-  const problems: ConfigProblem[] = [];
+  const problems: IConfigProblem[] = [];
   if (credentialKey === null) {
     problems.push({ variable: "LOCAL_KMS_KEY", rule: KEY_RULE });
   }
@@ -103,7 +103,7 @@ function keyProblems(config: ConfigPublisherConfig): ConfigProblem[] {
   return problems;
 }
 
-function keyIdProblems(config: ConfigPublisherConfig): ConfigProblem[] {
+function keyIdProblems(config: ConfigPublisherConfig): IConfigProblem[] {
   // Security: the id says which key wrapped a value, so two keys must never share one.
   if (config.LOCAL_KMS_KEY_ID === config.GATEWAY_LOCAL_KMS_KEY_ID) {
     return [

@@ -3,25 +3,25 @@ import type { AgentGrant } from "../../../domain/entities/agent-grant.entity.ts"
 import type { AgentId } from "../../../domain/value-objects/agent-id.value-object.ts";
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 
-export interface AgentGrantWithUpstreamName {
+export interface IAgentGrantWithUpstreamName {
   grant: AgentGrant;
   upstreamName: string;
 }
 
 /** The grants of all agents that are not archived. */
-export interface GrantUsage {
+export interface IGrantUsage {
   grants: number;
   toolNames: number;
 }
 
-export interface AgentGrantRepository {
+export interface IAgentGrantRepository {
   findFor(agentId: AgentId, upstreamId: UpstreamId): Promise<AgentGrant | null>;
 
   upsert(grant: AgentGrant): Promise<AgentGrant>;
 
-  usageIn(workspaceId: WorkspaceId): Promise<GrantUsage>;
+  usageIn(workspaceId: WorkspaceId): Promise<IGrantUsage>;
 
   remove(agentId: AgentId, upstreamId: UpstreamId): Promise<AgentGrant | null>;
 
-  listByAgentWithUpstreamNames(agentId: AgentId): Promise<AgentGrantWithUpstreamName[]>;
+  listByAgentWithUpstreamNames(agentId: AgentId): Promise<IAgentGrantWithUpstreamName[]>;
 }

@@ -1,6 +1,6 @@
 const CHANNEL_NAME = "vetoflux-session";
 
-export interface SignOutBroadcast {
+export interface ISignOutBroadcast {
   connect(): () => void;
   broadcastSignOut(): void;
 }
@@ -16,7 +16,7 @@ function isSignedOutMessage(data: unknown): boolean {
  * Coordinates sign-out across browser tabs without transmitting tokens.
  * Supports reconnect on React StrictMode mount/cleanup cycles.
  */
-export function createSignOutBroadcast(onRemoteSignOut: () => void): SignOutBroadcast {
+export function createSignOutBroadcast(onRemoteSignOut: () => void): ISignOutBroadcast {
   let activeChannel: BroadcastChannel | null = null;
 
   return {

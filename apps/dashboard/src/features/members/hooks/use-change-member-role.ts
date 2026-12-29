@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { workspacesQueryKeys } from "../../workspaces/index.ts";
-import type { ChangeMemberRoleInput } from "../interfaces/members.interfaces.ts";
+import type { IChangeMemberRoleInput } from "../interfaces/members.interfaces.ts";
 import { membersQueryKeys } from "./query-keys.ts";
 import { useMembersService } from "./use-members-service.ts";
 
@@ -10,7 +10,7 @@ export function useChangeMemberRole(workspaceId: string) {
   const membersService = useMembersService();
 
   return useMutation({
-    mutationFn: (input: ChangeMemberRoleInput) =>
+    mutationFn: (input: IChangeMemberRoleInput) =>
       membersService.changeMemberRole(workspaceId, input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({

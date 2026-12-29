@@ -7,13 +7,13 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useInviteSignUp } from "../hooks/use-invite-sign-up.ts";
-import { mapInviteSignUpError, type DisplayError } from "../messages/auth.messages.ts";
+import { mapInviteSignUpError, type IDisplayError } from "../messages/auth.messages.ts";
 import {
   inviteSignUpSchema,
   type InviteSignUpFormValues,
 } from "../validators/invite-sign-up.schema.ts";
 
-export interface InviteSignUpFormProps {
+export interface IInviteSignUpFormProps {
   readonly token: string;
   readonly email: string;
   readonly onSignedUp: () => void;
@@ -25,7 +25,7 @@ export function InviteSignUpForm({
   email,
   onSignedUp,
   onProblem,
-}: InviteSignUpFormProps) {
+}: IInviteSignUpFormProps) {
   const {
     register,
     handleSubmit,
@@ -36,7 +36,7 @@ export function InviteSignUpForm({
     defaultValues: { displayName: "", password: "", confirmPassword: "" },
   });
 
-  const [bannerError, setBannerError] = useState<DisplayError | null>(null);
+  const [bannerError, setBannerError] = useState<IDisplayError | null>(null);
   const mutation = useInviteSignUp(token);
   const nameField = register("displayName");
   const passwordField = register("password");

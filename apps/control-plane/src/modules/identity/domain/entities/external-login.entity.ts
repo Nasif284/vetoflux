@@ -4,7 +4,7 @@ import { type ExternalLoginProvider } from "../enums/external-login-provider.enu
 
 const PROVIDER_USER_ID_PATTERN = /^[\x21-\x7E]{1,255}$/;
 
-interface ExternalLoginState {
+interface IExternalLoginState {
   id: string;
   userId: UserId;
   provider: ExternalLoginProvider;
@@ -12,7 +12,7 @@ interface ExternalLoginState {
   createdAt: Date;
 }
 
-export interface CreateExternalLoginInput {
+export interface ICreateExternalLoginInput {
   id: string;
   userId: UserId;
   provider: ExternalLoginProvider;
@@ -21,13 +21,13 @@ export interface CreateExternalLoginInput {
 }
 
 export class ExternalLogin {
-  readonly #state: ExternalLoginState;
+  readonly #state: IExternalLoginState;
 
-  private constructor(state: ExternalLoginState) {
+  private constructor(state: IExternalLoginState) {
     this.#state = state;
   }
 
-  static create(input: CreateExternalLoginInput): ExternalLogin {
+  static create(input: ICreateExternalLoginInput): ExternalLogin {
     if (!PROVIDER_USER_ID_PATTERN.test(input.providerUserId)) {
       throw IdentityErrors.providerUserIdInvalid();
     }

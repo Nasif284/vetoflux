@@ -1,15 +1,15 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { KIND_LABELS } from "../constants/upstream-kinds.ts";
 import { UpstreamStatuses } from "../constants/upstream-statuses.ts";
 import { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
-import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { mapUpstreamWriteError } from "../messages/upstreams.messages.ts";
 import { ConfirmUpstreamDialog } from "./confirm-upstream-dialog.tsx";
 
-export interface DisableUpstreamDialogProps {
+export interface IDisableUpstreamDialogProps {
   readonly workspaceId: string;
-  readonly upstream: UpstreamSummary;
+  readonly upstream: IUpstreamSummary;
   readonly onClose: () => void;
 }
 
@@ -17,9 +17,9 @@ export function DisableUpstreamDialog({
   workspaceId,
   upstream,
   onClose,
-}: DisableUpstreamDialogProps) {
+}: IDisableUpstreamDialogProps) {
   const { run: updateUpstream, isPending } = useUpdateUpstream(workspaceId, upstream.id);
-  const [error, setError] = useState<DisplayError | null>(null);
+  const [error, setError] = useState<IDisplayError | null>(null);
 
   return (
     <ConfirmUpstreamDialog

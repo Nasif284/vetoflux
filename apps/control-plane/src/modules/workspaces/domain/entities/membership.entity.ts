@@ -6,7 +6,7 @@ import type { Invite } from "./invite.entity.ts";
 import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 import { Roles } from "../enums/role.enum.ts";
 
-interface MembershipState {
+interface IMembershipState {
   id: MembershipId;
   workspaceId: WorkspaceId;
   userId: UserId;
@@ -17,34 +17,34 @@ interface MembershipState {
   version: number;
 }
 
-export interface GrantOwnerInput {
+export interface IGrantOwnerInput {
   id: MembershipId;
   workspaceId: WorkspaceId;
   userId: UserId;
   now: Date;
 }
 
-export interface FromInviteInput {
+export interface IFromInviteInput {
   id: MembershipId;
   invite: Invite;
   userId: UserId;
   now: Date;
 }
 
-export type RestoreMembershipInput = MembershipState;
+export type RestoreMembershipInput = IMembershipState;
 
 function copyDate(date: Date): Date {
   return new Date(date.getTime());
 }
 
 export class Membership {
-  readonly #state: MembershipState;
+  readonly #state: IMembershipState;
 
-  private constructor(state: MembershipState) {
+  private constructor(state: IMembershipState) {
     this.#state = state;
   }
 
-  static grantOwner(input: GrantOwnerInput): Membership {
+  static grantOwner(input: IGrantOwnerInput): Membership {
     return new Membership({
       id: input.id,
       workspaceId: input.workspaceId,
@@ -57,7 +57,7 @@ export class Membership {
     });
   }
 
-  static fromInvite(input: FromInviteInput): Membership {
+  static fromInvite(input: IFromInviteInput): Membership {
     const { invite } = input;
     const acceptedBy = invite.acceptedBy;
     if (acceptedBy === null || !acceptedBy.equals(input.userId)) {

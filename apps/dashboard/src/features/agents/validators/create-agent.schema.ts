@@ -16,6 +16,6 @@ export const createAgentSchema = z.object({
   maxCallsPerDay: optionalWholeNumberSchema(CALL_LIMIT_RANGES.maxCallsPerDay),
 });
 
-/** What the inputs hold; once parsed they are a `CreateAgentInput`. */
+/** What the inputs hold; once parsed they are a `ICreateAgentInput`. */
 export type CreateAgentFormValues = z.input<typeof createAgentSchema>;
 export type CreateAgentField = keyof CreateAgentFormValues;

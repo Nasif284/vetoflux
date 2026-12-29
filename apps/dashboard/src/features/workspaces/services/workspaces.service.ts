@@ -1,24 +1,24 @@
-import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { IHttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
   AcceptInviteResponse,
-  CreateInviteInput,
+  ICreateInviteInput,
   CreateInviteRequest,
-  CreateWorkspaceInput,
+  ICreateWorkspaceInput,
   CreateWorkspaceRequest,
   InviteResponse,
   MeResponse,
-  MeSummary,
+  IMeSummary,
   MyInviteResponse,
   MyInviteResponsePage,
-  MyInvitesPageData,
-  MyInviteSummary,
-  WorkspaceDetail,
+  IMyInvitesPageData,
+  IMyInviteSummary,
+  IWorkspaceDetail,
   WorkspaceResponse,
 } from "../interfaces/workspaces.interfaces.ts";
 
 const INVITE_ID_PATTERN = /^inv_[0-9a-f-]{36}$/;
 
-export function toMyInviteSummary(invite: MyInviteResponse): MyInviteSummary {
+export function toMyInviteSummary(invite: MyInviteResponse): IMyInviteSummary {
   return {
     id: invite.id,
     workspaceName: invite.workspaceName,
@@ -28,7 +28,7 @@ export function toMyInviteSummary(invite: MyInviteResponse): MyInviteSummary {
   };
 }
 
-export function toMyInvitesPageData(page: MyInviteResponsePage): MyInvitesPageData {
+export function toMyInvitesPageData(page: MyInviteResponsePage): IMyInvitesPageData {
   return {
     items: page.data
       .filter((invite) => INVITE_ID_PATTERN.test(invite.id))
@@ -37,7 +37,7 @@ export function toMyInvitesPageData(page: MyInviteResponsePage): MyInvitesPageDa
   };
 }
 
-export function toMeSummary(response: MeResponse): MeSummary {
+export function toMeSummary(response: MeResponse): IMeSummary {
   return {
     user: {
       id: response.user.id,
@@ -53,7 +53,7 @@ export function toMeSummary(response: MeResponse): MeSummary {
   };
 }
 
-export function toWorkspaceDetail(response: WorkspaceResponse): WorkspaceDetail {
+export function toWorkspaceDetail(response: WorkspaceResponse): IWorkspaceDetail {
   return {
     id: response.id,
     slug: response.slug,
@@ -64,22 +64,22 @@ export function toWorkspaceDetail(response: WorkspaceResponse): WorkspaceDetail 
   };
 }
 
-export function createWorkspacesService(http: HttpClient) {
+export function createWorkspacesService(http: IHttpClient) {
   return {
-    async fetchMe(signal?: AbortSignal): Promise<MeSummary> {
+    async fetchMe(signal?: AbortSignal): Promise<IMeSummary> {
       const response = await http.request<MeResponse>("/api/v1/me", { signal });
       return toMeSummary(response);
     },
-    async getWorkspace(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceDetail> {
+    async getWorkspace(workspaceId: string, signal?: AbortSignal): Promise<IWorkspaceDetail> {
       const response = await http.request<WorkspaceResponse>(`/api/v1/workspaces/${workspaceId}`, {
         signal,
       });
       return toWorkspaceDetail(response);
     },
     async createWorkspace(
-      input: CreateWorkspaceInput,
+      input: ICreateWorkspaceInput,
       idempotencyKey: string,
-    ): Promise<WorkspaceDetail> {
+    ): Promise<IWorkspaceDetail> {
       const body: CreateWorkspaceRequest = {
         name: input.name.trim(),
         slug: input.slug,
@@ -94,7 +94,7 @@ export function createWorkspacesService(http: HttpClient) {
     },
     async createInvite(
       workspaceId: string,
-      input: CreateInviteInput,
+      input: ICreateInviteInput,
       idempotencyKey: string,
     ): Promise<InviteResponse> {
       const body: CreateInviteRequest = {
@@ -107,7 +107,7 @@ export function createWorkspacesService(http: HttpClient) {
         idempotencyKey,
       });
     },
-    async listMyInvites(page: number, signal?: AbortSignal): Promise<MyInvitesPageData> {
+    async listMyInvites(page: number, signal?: AbortSignal): Promise<IMyInvitesPageData> {
       const response = await http.request<MyInviteResponsePage>(
         `/api/v1/me/invites?page=${String(page)}&limit=50`,
         { signal },

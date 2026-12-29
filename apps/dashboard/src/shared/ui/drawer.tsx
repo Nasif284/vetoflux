@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { IconX } from "./icons/x.tsx";
 import { useFocusTrap } from "./use-focus-trap.ts";
 
-export interface DrawerProps {
+export interface IDrawerProps {
   readonly onClose: () => void;
   readonly title: string;
   readonly description: string;
@@ -19,7 +19,7 @@ export function Drawer({
   isBusy = false,
   children,
   footer,
-}: DrawerProps) {
+}: IDrawerProps) {
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);

@@ -1,4 +1,4 @@
-export interface ConnectionUrlParts {
+export interface IConnectionUrlParts {
   host: string;
   port: number;
   database: string;
@@ -6,7 +6,7 @@ export interface ConnectionUrlParts {
   password: string;
 }
 
-export function buildConnectionUrl(parts: ConnectionUrlParts): string {
+export function buildConnectionUrl(parts: IConnectionUrlParts): string {
   for (const key of ["host", "database", "user", "password"] as const) {
     if (parts[key] === "") {
       throw new Error(`buildConnectionUrl: ${key} is empty`);

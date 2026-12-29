@@ -1,26 +1,26 @@
-import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { IHttpClient } from "../../../shared/api-client/http-client.ts";
 import { MAX_FULL_PAGES, TOOLS_PER_FULL_PAGE } from "../constants/list-limits.ts";
 import { MAX_REVIEW_PAGES, VERSIONS_PER_PAGE } from "../constants/review-limits.ts";
 import type {
-  ToolDetail,
+  IToolDetail,
   ToolDetailResponse,
   ToolFingerprintResponse,
   ToolFingerprintResponsePage,
   ToolResponse,
   ToolResponsePage,
-  ToolReview,
-  ToolsFilter,
-  ToolsPageData,
-  ToolSummary,
-  ToolVersion,
-  ToolVersionsPageData,
-  UpdateToolInput,
+  IToolReview,
+  IToolsFilter,
+  IToolsPageData,
+  IToolSummary,
+  IToolVersion,
+  IToolVersionsPageData,
+  IUpdateToolInput,
   UpdateToolRequest,
 } from "../interfaces/tools.interfaces.ts";
 import { versionNumber } from "../lib/version-number.ts";
 import { FINGERPRINT_ID_PATTERN, TOOL_ID_PATTERN } from "../validators/tool-id.schema.ts";
 
-function toToolSummary(tool: ToolResponse): ToolSummary {
+function toToolSummary(tool: ToolResponse): IToolSummary {
   return {
     id: tool.id,
     name: tool.name,
@@ -37,7 +37,7 @@ function toToolSummary(tool: ToolResponse): ToolSummary {
   };
 }
 
-function toToolVersion(fingerprint: ToolFingerprintResponse, number: number): ToolVersion {
+function toToolVersion(fingerprint: ToolFingerprintResponse, number: number): IToolVersion {
   return {
     id: fingerprint.id,
     number,
@@ -64,20 +64,20 @@ function toolUrl(workspaceId: string, toolId: string): string {
   return `${toolsUrl(workspaceId)}/${toolId}`;
 }
 
-function toFilterQuery({ status, upstreamId }: ToolsFilter): string {
+function toFilterQuery({ status, upstreamId }: IToolsFilter): string {
   return [
     status === null ? "" : `&status=${status}`,
     upstreamId === null ? "" : `&upstreamId=${upstreamId}`,
   ].join("");
 }
 
-export function createToolsService(http: HttpClient) {
+export function createToolsService(http: IHttpClient) {
   async function listVersions(
     workspaceId: string,
     toolId: string,
     page: number,
     signal?: AbortSignal,
-  ): Promise<ToolVersionsPageData> {
+  ): Promise<IToolVersionsPageData> {
     const { data, meta } = await http.request<ToolFingerprintResponsePage>(
       `${toolUrl(workspaceId, toolId)}/fingerprints?page=${String(page)}&limit=${String(VERSIONS_PER_PAGE)}`,
       { signal },
@@ -107,10 +107,10 @@ export function createToolsService(http: HttpClient) {
     listVersions,
     async listTools(
       workspaceId: string,
-      filter: ToolsFilter,
+      filter: IToolsFilter,
       page: number,
       signal?: AbortSignal,
-    ): Promise<ToolsPageData> {
+    ): Promise<IToolsPageData> {
       const response = await http.request<ToolResponsePage>(
         `${toolsUrl(workspaceId)}?page=${String(page)}&limit=50${toFilterQuery(filter)}`,
         { signal },
@@ -122,8 +122,8 @@ export function createToolsService(http: HttpClient) {
       workspaceId: string,
       upstreamId: string,
       signal?: AbortSignal,
-    ): Promise<readonly ToolSummary[]> {
-      const tools = new Map<string, ToolSummary>();
+    ): Promise<readonly IToolSummary[]> {
+      const tools = new Map<string, IToolSummary>();
       let totalPages = 1;
       let totalItems = 0;
       for (let page = 1; page <= totalPages; page += 1) {
@@ -147,7 +147,7 @@ export function createToolsService(http: HttpClient) {
     },
     async countTools(
       workspaceId: string,
-      filter: ToolsFilter,
+      filter: IToolsFilter,
       signal?: AbortSignal,
     ): Promise<number> {
       const response = await http.request<ToolResponsePage>(
@@ -156,7 +156,7 @@ export function createToolsService(http: HttpClient) {
       );
       return response.meta.totalItems;
     },
-    async getTool(workspaceId: string, toolId: string, signal?: AbortSignal): Promise<ToolDetail> {
+    async getTool(workspaceId: string, toolId: string, signal?: AbortSignal): Promise<IToolDetail> {
       const response = await http.request<ToolDetailResponse>(toolUrl(workspaceId, toolId), {
         signal,
       });
@@ -169,10 +169,10 @@ export function createToolsService(http: HttpClient) {
       currentId: string,
       approvedId: string | null,
       signal?: AbortSignal,
-    ): Promise<ToolReview> {
-      let current: ToolVersion | null = null;
-      let approved: ToolVersion | null = null;
-      let lastRejected: ToolVersion | null = null;
+    ): Promise<IToolReview> {
+      let current: IToolVersion | null = null;
+      let approved: IToolVersion | null = null;
+      let lastRejected: IToolVersion | null = null;
       let totalPages = 1;
       for (let page = 1; page <= Math.min(totalPages, MAX_REVIEW_PAGES); page += 1) {
         const { items, meta } = await listVersions(workspaceId, toolId, page, signal);
@@ -194,8 +194,8 @@ export function createToolsService(http: HttpClient) {
     async updateTool(
       workspaceId: string,
       toolId: string,
-      input: UpdateToolInput,
-    ): Promise<ToolSummary> {
+      input: IUpdateToolInput,
+    ): Promise<IToolSummary> {
       const body: UpdateToolRequest = input;
       const response = await http.request<ToolResponse>(toolUrl(workspaceId, toolId), {
         method: "PATCH",

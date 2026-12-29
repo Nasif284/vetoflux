@@ -11,8 +11,8 @@ import {
   type Tool,
   type WorkspaceConfig,
 } from "@vetoflux/proto";
-import { createTestCertificate, FakeMcpServer, type TestCertificate } from "@vetoflux/testkit/mcp";
-import { startRedis, type StartedRedis } from "@vetoflux/testkit/redis";
+import { createTestCertificate, FakeMcpServer, type ITestCertificate } from "@vetoflux/testkit/mcp";
+import { startRedis, type IStartedRedis } from "@vetoflux/testkit/redis";
 import type { Redis } from "ioredis";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { createConfigPublisher } from "../../src/config-publisher/config-publisher.factory.ts";
@@ -30,18 +30,18 @@ import {
   call,
   createAgent,
   createKey,
-  type AgentBody,
-  type CreatedKeyBody,
-  type UpstreamBody,
+  type IAgentBody,
+  type ICreatedKeyBody,
+  type IUpstreamBody,
 } from "./fixtures/agents-upstreams-e2e.fixtures.ts";
-import type { ToolBody } from "./fixtures/tools-e2e.fixtures.ts";
+import type { IToolBody } from "./fixtures/tools-e2e.fixtures.ts";
 import { MCP_HOST, withFakeUpstreamNetwork } from "./fixtures/upstream-transport.override.ts";
 import {
   pageOf,
   PASSWORD,
   WorkspaceWorld,
-  type TestUser,
-  type WorkspaceBody,
+  type ITestUser,
+  type IWorkspaceBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
 const CREDENTIAL_KEY = Buffer.alloc(32, 0x61);
@@ -51,11 +51,11 @@ const DESCRIPTION_MARKER = "description-marker-5c1e";
 const INDEX_PREFIX = "cfg:v1:keyidx:";
 const WAIT = { timeout: 15_000, interval: 25 };
 
-interface Scene {
-  owner: TestUser;
-  workspace: WorkspaceBody;
-  agent: AgentBody;
-  upstream: UpstreamBody;
+interface IScene {
+  owner: ITestUser;
+  workspace: IWorkspaceBody;
+  agent: IAgentBody;
+  upstream: IUpstreamBody;
   credentialValue: string;
 }
 
@@ -73,9 +73,9 @@ describe("config publish e2e", () => {
     })
     .build();
   let admin: PrismaClient;
-  let redis: StartedRedis;
+  let redis: IStartedRedis;
   let store: Redis;
-  let certificate: TestCertificate;
+  let certificate: ITestCertificate;
   let originalCertificates: string[];
   let app: NestFastifyApplication;
   let world: WorkspaceWorld;
@@ -147,7 +147,7 @@ describe("config publish e2e", () => {
     publisher = null;
   }
 
-  async function newScene(): Promise<Scene> {
+  async function newScene(): Promise<IScene> {
     const owner = await world.signUp();
     const workspace = await world.createWorkspace(owner);
     const agent = await createAgent(world, owner, workspace);
@@ -165,7 +165,7 @@ describe("config publish e2e", () => {
   }
 
   /** What a gateway holds now: follows the pointer and checks the hash, as S1 will. */
-  async function gatewayConfig(workspace: WorkspaceBody): Promise<WorkspaceConfig | null> {
+  async function gatewayConfig(workspace: IWorkspaceBody): Promise<WorkspaceConfig | null> {
     const prefix = `cfg:v1:{${uuidOf(workspace.id)}}`;
     const current = await store.hgetall(`${prefix}:current`);
     if (current["config_version"] === undefined) {
@@ -190,36 +190,36 @@ describe("config publish e2e", () => {
     return Object.fromEntries(entries);
   }
 
-  async function publishedKeyHashes(scene: Scene): Promise<string[]> {
+  async function publishedKeyHashes(scene: IScene): Promise<string[]> {
     const agents = (await gatewayConfig(scene.workspace))?.agents ?? [];
     return agents.flatMap((agent) => agent.keys.map((key) => key.keyHash.toString("hex")));
   }
 
-  async function publishedTool(scene: Scene): Promise<Tool | undefined> {
+  async function publishedTool(scene: IScene): Promise<Tool | undefined> {
     const upstreams = (await gatewayConfig(scene.workspace))?.upstreams ?? [];
     return upstreams.flatMap((upstream) => upstream.tools).find((tool) => tool.name === "search");
   }
 
-  async function newPublishedKey(scene: Scene): Promise<{ key: CreatedKeyBody; hash: string }> {
+  async function newPublishedKey(scene: IScene): Promise<{ key: ICreatedKeyBody; hash: string }> {
     const key = await createKey(world, scene.owner, scene.workspace, scene.agent);
     await expect.poll(() => publishedKeyHashes(scene), WAIT).toHaveLength(1);
     const [hash = ""] = await publishedKeyHashes(scene);
     return { key, hash };
   }
 
-  async function syncedTool(scene: Scene): Promise<ToolBody> {
+  async function syncedTool(scene: IScene): Promise<IToolBody> {
     const { owner, workspace, upstream } = scene;
     const ws = `/workspaces/${workspace.id}`;
     const synced = await call(world, owner, "POST", `${ws}/upstreams/${upstream.id}/sync-tools`);
     expect(synced.statusCode).toBe(200);
-    const [tool] = pageOf<ToolBody>(await call(world, owner, "GET", `${ws}/tools`)).data;
+    const [tool] = pageOf<IToolBody>(await call(world, owner, "GET", `${ws}/tools`)).data;
     if (tool === undefined) {
       throw new Error("test setup: the sync found no tool");
     }
     return tool;
   }
 
-  async function approve(scene: Scene, tool: ToolBody): Promise<void> {
+  async function approve(scene: IScene, tool: IToolBody): Promise<void> {
     const response = await call(
       world,
       scene.owner,

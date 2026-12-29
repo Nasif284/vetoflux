@@ -1,9 +1,9 @@
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { KeyIndexEntry } from "../../../domain/services/bundle-content-rules.ts";
+import type { IKeyIndexEntry } from "../../../domain/services/bundle-content-rules.ts";
 import type { BundleHash } from "../../../domain/value-objects/bundle-hash.value-object.ts";
 import type { ConfigVersion } from "../../../domain/value-objects/config-version.value-object.ts";
 
-export interface StoredPointer {
+export interface IStoredPointer {
   version: ConfigVersion;
   hash: BundleHash;
   /** The publication row this came from; null when the pointer does not say. */
@@ -12,15 +12,15 @@ export interface StoredPointer {
   needsRetry: boolean;
 }
 
-export interface PointerTarget extends StoredPointer {
+export interface IPointerTarget extends IStoredPointer {
   publicationId: string;
   publishedAt: Date;
 }
 
 /** What gateways read. A call that throws `storeUnavailable` may still have been applied. */
-export interface ConfigStore {
+export interface IConfigStore {
   isReachable(): Promise<boolean>;
-  current(workspaceId: WorkspaceId): Promise<StoredPointer | null>;
+  current(workspaceId: WorkspaceId): Promise<IStoredPointer | null>;
   /** True when the bundle and an index entry for every one of these keys are stored. */
   holds(
     workspaceId: WorkspaceId,
@@ -33,9 +33,9 @@ export interface ConfigStore {
   setKeyIndex(
     workspaceId: WorkspaceId,
     version: ConfigVersion,
-    entries: readonly KeyIndexEntry[],
+    entries: readonly IKeyIndexEntry[],
   ): Promise<void>;
   /** Moves only up, tells the gateways, and keeps the replaced bundle for a few minutes. */
-  movePointer(workspaceId: WorkspaceId, target: PointerTarget): Promise<"moved" | "not_moved">;
+  movePointer(workspaceId: WorkspaceId, target: IPointerTarget): Promise<"moved" | "not_moved">;
   deleteBundle(workspaceId: WorkspaceId, version: ConfigVersion): Promise<void>;
 }

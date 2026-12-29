@@ -1,13 +1,13 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { useArchiveAgent } from "../hooks/use-archive-agent.ts";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import { mapAgentWriteError } from "../messages/agents.messages.ts";
 import { ConfirmAgentDialog } from "./confirm-agent-dialog.tsx";
 
-export interface ArchiveAgentDialogProps {
+export interface IArchiveAgentDialogProps {
   readonly workspaceId: string;
-  readonly agent: AgentSummary;
+  readonly agent: IAgentSummary;
   readonly onClose: () => void;
   readonly onArchived: () => void;
 }
@@ -17,9 +17,9 @@ export function ArchiveAgentDialog({
   agent,
   onClose,
   onArchived,
-}: ArchiveAgentDialogProps) {
+}: IArchiveAgentDialogProps) {
   const archiveAgent = useArchiveAgent(workspaceId, agent.id);
-  const [error, setError] = useState<DisplayError | null>(null);
+  const [error, setError] = useState<IDisplayError | null>(null);
 
   return (
     <ConfirmAgentDialog

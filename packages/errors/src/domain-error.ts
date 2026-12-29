@@ -1,8 +1,8 @@
 import type { ErrorCode } from "./generated/codes.ts";
-import { copyErrorDetails, type ErrorDetail } from "./error-detail.ts";
+import { copyErrorDetails, type IErrorDetail } from "./error-detail.ts";
 
-export interface DomainErrorOptions {
-  details?: readonly ErrorDetail[];
+export interface IDomainErrorOptions {
+  details?: readonly IErrorDetail[];
   cause?: unknown;
   retryAfterSeconds?: number;
 }
@@ -10,10 +10,10 @@ export interface DomainErrorOptions {
 export class DomainError extends Error {
   override readonly name = "DomainError";
   readonly code: ErrorCode;
-  readonly details: readonly ErrorDetail[] | undefined;
+  readonly details: readonly IErrorDetail[] | undefined;
   readonly retryAfterSeconds: number | undefined;
 
-  constructor(code: ErrorCode, message: string, options: DomainErrorOptions = {}) {
+  constructor(code: ErrorCode, message: string, options: IDomainErrorOptions = {}) {
     super(message, { cause: options.cause });
     this.code = code;
     this.details = copyErrorDetails(options.details);

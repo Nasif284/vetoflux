@@ -2,11 +2,11 @@ import type { IncomingMessage } from "node:http";
 import { request } from "node:https";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { FakeMcpServer, type FakeMcpTransport } from "../../../src/mcp/fake-mcp-server.ts";
-import { createTestCertificate, type TestCertificate } from "../../../src/mcp/test-certificate.ts";
+import { createTestCertificate, type ITestCertificate } from "../../../src/mcp/test-certificate.ts";
 
 const PAGES = [[{ name: "one", inputSchema: {} }], [{ name: "two", inputSchema: {} }]];
 
-let certificate: TestCertificate;
+let certificate: ITestCertificate;
 let server: FakeMcpServer;
 
 beforeAll(() => {

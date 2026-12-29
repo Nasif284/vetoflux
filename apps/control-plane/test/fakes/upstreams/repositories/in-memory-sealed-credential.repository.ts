@@ -1,12 +1,12 @@
 import type {
-  CurrentSealedCredential,
-  SealedCredentialRepository,
+  ICurrentSealedCredential,
+  ISealedCredentialRepository,
 } from "../../../../src/modules/upstreams/application/ports/repositories/sealed-credential.repository.port.ts";
 import type { UpstreamId } from "../../../../src/modules/upstreams/domain/value-objects/upstream-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { InMemoryUpstreamsStore } from "./in-memory-upstreams-store.ts";
 
-export class InMemorySealedCredentialRepository implements SealedCredentialRepository {
+export class InMemorySealedCredentialRepository implements ISealedCredentialRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
   #openWorkspace: WorkspaceId | null = null;
@@ -30,7 +30,7 @@ export class InMemorySealedCredentialRepository implements SealedCredentialRepos
     this.#openWorkspace = workspaceId;
   }
 
-  async currentFor(upstreamId: UpstreamId): Promise<CurrentSealedCredential | null> {
+  async currentFor(upstreamId: UpstreamId): Promise<ICurrentSealedCredential | null> {
     const openWorkspace = this.#openWorkspace;
     const work = this.#duringNextRead;
     this.#duringNextRead = null;

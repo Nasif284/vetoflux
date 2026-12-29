@@ -37,6 +37,6 @@ export const createKeySchema = z.object({
     .transform((text) => (text === "" ? null : new Date(`${text}T00:00:00`).toISOString())),
 });
 
-/** What the inputs hold; once parsed they are a `CreateAgentKeyInput`. */
+/** What the inputs hold; once parsed they are a `ICreateAgentKeyInput`. */
 export type CreateKeyFormValues = z.input<typeof createKeySchema>;
 export type CreateKeyField = keyof CreateKeyFormValues;

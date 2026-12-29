@@ -12,11 +12,11 @@ import { EmailAddress } from "../../../../shared/domain/value-objects/email-addr
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type {
-  IdentityTransaction,
-  SignupRepositories,
+  IIdentityTransaction,
+  ISignupRepositories,
 } from "../ports/services/identity-transaction.port.ts";
 import { StartSignUpUseCase } from "./start-sign-up.use-case.ts";
-import type { StartSignUp } from "../ports/use-cases/start-sign-up.use-case.port.ts";
+import type { IStartSignUp } from "../ports/use-cases/start-sign-up.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const DASHBOARD_ORIGIN = "https://app.vetoflux.test";
@@ -40,8 +40,8 @@ function setup() {
   };
   const startSignUp = new StartSignUpUseCase({ transaction, tokens, ids, clock, settings });
 
-  function loggedStartSignUp(log: string[]): StartSignUp {
-    const loggedTransaction: IdentityTransaction = {
+  function loggedStartSignUp(log: string[]): IStartSignUp {
+    const loggedTransaction: IIdentityTransaction = {
       asUser: () => Promise.reject(new Error("StartSignUp must not open a user transaction")),
       asSignupToken: () =>
         Promise.reject(new Error("StartSignUp must not open a sign-up token transaction")),
@@ -51,7 +51,7 @@ function setup() {
         Promise.reject(new Error("StartSignUp must not open an invited-user transaction")),
       asSignup: (work) => {
         log.push("transaction.asSignup");
-        return transaction.asSignup((repositories: SignupRepositories) =>
+        return transaction.asSignup((repositories: ISignupRepositories) =>
           work({
             signupRequests: recordCalls(repositories.signupRequests, "signupRequests", log),
             emailOutbox: recordCalls(repositories.emailOutbox, "emailOutbox", log),

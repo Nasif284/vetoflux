@@ -2,11 +2,11 @@ import type { ApiError } from "../../../shared/api-client/api-error.ts";
 import {
   buildGenericErrorCopy,
   defaultErrorCopy,
-  type DisplayError,
+  type IDisplayError,
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import {
-  type FieldMapping,
+  type IFieldMapping,
   joinFieldErrors,
   toFieldErrors,
 } from "../../../shared/errors/field-errors.ts";
@@ -18,22 +18,22 @@ import type { CreateAgentField } from "../validators/create-agent.schema.ts";
 import type { CreateKeyField } from "../validators/create-key.schema.ts";
 import { AGENT_FIELD_COPY, wholeNumberCopy } from "./agent-field.messages.ts";
 
-export interface FormError<TField extends string> {
+export interface IFormError<TField extends string> {
   readonly fieldErrors?: Partial<Record<TField, string>>;
-  readonly banner?: DisplayError;
+  readonly banner?: IDisplayError;
 }
 
 export type FieldMappings<TField extends string> = Readonly<
-  Record<string, FieldMapping<TField> | undefined>
+  Record<string, IFieldMapping<TField> | undefined>
 >;
 
-export const ROLE_REFUSED_COPY: DisplayError = {
+export const ROLE_REFUSED_COPY: IDisplayError = {
   tone: "blocked",
   title: "Your role doesn't allow this",
   message: "Your role may have changed. The page now shows what you can do.",
 };
 
-export function mapLoadError(error: unknown, title: string): DisplayError {
+export function mapLoadError(error: unknown, title: string): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "network") {
     return { tone: "blocked", title, message: "Check your connection, then try again." };
@@ -64,7 +64,7 @@ const AGENT_LOST_ANSWER_COPY = lostAnswerCopy(
 );
 
 /** For any write to an existing agent: limits, details, status, archive. */
-export function mapAgentWriteError(error: unknown): DisplayError {
+export function mapAgentWriteError(error: unknown): IDisplayError {
   const classified = classifyError(error);
   if (hasNoApiAnswer(error)) {
     return AGENT_LOST_ANSWER_COPY;
@@ -97,7 +97,7 @@ export function mapAgentWriteError(error: unknown): DisplayError {
 export function toFormError<TField extends string>(
   error: ApiError,
   fields: FieldMappings<TField>,
-): FormError<TField> {
+): IFormError<TField> {
   const { fieldErrors, hasUnknownField } = toFieldErrors(error, fields);
   return {
     fieldErrors,
@@ -141,7 +141,7 @@ const LIMITS_FIELDS: FieldMappings<AgentLimitsField> = {
   },
 };
 
-export function mapCreateAgentError(error: unknown): FormError<CreateAgentField> {
+export function mapCreateAgentError(error: unknown): IFormError<CreateAgentField> {
   const classified = classifyError(error);
   if (hasNoApiAnswer(error)) {
     return {
@@ -166,7 +166,7 @@ export function mapCreateAgentError(error: unknown): FormError<CreateAgentField>
 function mapAgentFormError<TField extends string>(
   error: unknown,
   fields: FieldMappings<TField>,
-): FormError<TField> {
+): IFormError<TField> {
   const classified = classifyError(error);
   if (classified.kind === "api" && classified.error.code === "VF_VALIDATION_FAILED") {
     return toFormError(classified.error, fields);
@@ -174,16 +174,16 @@ function mapAgentFormError<TField extends string>(
   return { banner: mapAgentWriteError(error) };
 }
 
-export function mapSaveLimitsError(error: unknown): FormError<AgentLimitsField> {
+export function mapSaveLimitsError(error: unknown): IFormError<AgentLimitsField> {
   return mapAgentFormError(error, LIMITS_FIELDS);
 }
 
-export function mapSaveDetailsError(error: unknown): FormError<AgentDetailsField> {
+export function mapSaveDetailsError(error: unknown): IFormError<AgentDetailsField> {
   return mapAgentFormError(error, DETAILS_FIELDS);
 }
 
 /** For a refused save whose form is gone, so its fields can't show the reasons. */
-export function limitsNotSavedCopy(fieldErrors: Partial<Record<string, string>>): DisplayError {
+export function limitsNotSavedCopy(fieldErrors: Partial<Record<string, string>>): IDisplayError {
   return {
     tone: "blocked",
     title: "The limits were not saved",
@@ -196,7 +196,7 @@ const CREATE_KEY_FIELDS: FieldMappings<CreateKeyField> = {
   expiresAt: { field: "expiresAt", message: () => AGENT_FIELD_COPY.keyExpiry },
 };
 
-export function mapCreateKeyError(error: unknown): FormError<CreateKeyField> {
+export function mapCreateKeyError(error: unknown): IFormError<CreateKeyField> {
   const classified = classifyError(error);
   if (classified.kind === "api" && classified.error.code === "VF_KEY_LIMIT") {
     return {
@@ -210,7 +210,7 @@ export function mapCreateKeyError(error: unknown): FormError<CreateKeyField> {
   return mapAgentFormError(error, CREATE_KEY_FIELDS);
 }
 
-export const KEY_ALREADY_REVOKED_COPY: DisplayError = {
+export const KEY_ALREADY_REVOKED_COPY: IDisplayError = {
   tone: "info",
   title: "This key is already revoked",
   message: "The list has been updated.",
@@ -221,7 +221,7 @@ export function isAlreadyRevoked(error: unknown): boolean {
   return classified.kind === "api" && classified.error.code === "VF_CONFLICT";
 }
 
-export function mapRevokeKeyError(error: unknown): DisplayError {
+export function mapRevokeKeyError(error: unknown): IDisplayError {
   const classified = classifyError(error);
   if (hasNoApiAnswer(error)) {
     return lostAnswerCopy("The key may be revoked. Check the list before you try again.");

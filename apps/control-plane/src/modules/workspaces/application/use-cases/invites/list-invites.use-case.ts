@@ -1,23 +1,23 @@
 import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  ListInvites,
-  ListInvitesInput,
-  ListInvitesResult,
+  IListInvites,
+  IListInvitesInput,
+  IListInvitesResult,
 } from "../../ports/use-cases/invites/list-invites.use-case.port.ts";
 import { toListedInvite } from "../../mappers/listed-invite.mapper.ts";
 
-export class ListInvitesUseCase implements ListInvites {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #clock: Clock;
+export class ListInvitesUseCase implements IListInvites {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: WorkspacesTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IWorkspacesTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: ListInvitesInput): Promise<ListInvitesResult> {
+  async execute(input: IListInvitesInput): Promise<IListInvitesResult> {
     const pagination = Pagination.create(input.page, input.limit);
 
     const { workspaceId, userId } = input;

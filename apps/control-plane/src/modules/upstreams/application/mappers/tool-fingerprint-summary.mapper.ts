@@ -1,11 +1,11 @@
 import type { ToolFingerprint } from "../../domain/entities/tool-fingerprint.entity.ts";
 import type { Tool } from "../../domain/entities/tool.entity.ts";
-import type { ToolFingerprintSummary } from "../ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
+import type { IToolFingerprintSummary } from "../ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
 
 export function toToolFingerprintSummary(
   fingerprint: ToolFingerprint,
   tool: Tool,
-): ToolFingerprintSummary {
+): IToolFingerprintSummary {
   return {
     id: fingerprint.id.value,
     toolId: fingerprint.toolId.value,

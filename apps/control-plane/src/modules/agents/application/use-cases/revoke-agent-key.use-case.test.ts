@@ -19,7 +19,7 @@ import { AgentId } from "../../domain/value-objects/agent-id.value-object.ts";
 import { AgentKeyHash } from "../../domain/value-objects/agent-key-hash.value-object.ts";
 import { AgentKeyId } from "../../domain/value-objects/agent-key-id.value-object.ts";
 import { AgentKeyPrefix } from "../../domain/value-objects/agent-key-prefix.value-object.ts";
-import type { RevokeAgentKeyInput } from "../ports/use-cases/revoke-agent-key.use-case.port.ts";
+import type { IRevokeAgentKeyInput } from "../ports/use-cases/revoke-agent-key.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { RevokeAgentKeyUseCase } from "./revoke-agent-key.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -79,7 +79,10 @@ function setup() {
     return store.keys.find((stored) => stored.key.id.value === keyId)?.key;
   }
 
-  function input(keyId: string, overrides: Partial<RevokeAgentKeyInput> = {}): RevokeAgentKeyInput {
+  function input(
+    keyId: string,
+    overrides: Partial<IRevokeAgentKeyInput> = {},
+  ): IRevokeAgentKeyInput {
     return { workspaceId: WORKSPACE_ID, userId: REVOKER_ID, ip: IP, keyId, ...overrides };
   }
 

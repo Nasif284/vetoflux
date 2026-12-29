@@ -26,7 +26,7 @@ import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/htt
 import { createValidationPipe } from "../../../../../shared/interface/http/pipes/validation.pipe.ts";
 import {
   CREATE_AGENT_KEY,
-  type CreateAgentKeyInput,
+  type ICreateAgentKeyInput,
 } from "../../../application/ports/use-cases/create-agent-key.use-case.port.ts";
 import { LIST_AGENT_KEYS } from "../../../application/ports/use-cases/list-agent-keys.use-case.port.ts";
 import { REVOKE_AGENT_KEY } from "../../../application/ports/use-cases/revoke-agent-key.use-case.port.ts";
@@ -198,7 +198,7 @@ async function setup() {
     return result.id;
   }
 
-  async function seedKey(agentId: string, overrides: Partial<CreateAgentKeyInput> = {}, ws = WS) {
+  async function seedKey(agentId: string, overrides: Partial<ICreateAgentKeyInput> = {}, ws = WS) {
     return createKey.execute({
       workspaceId: WorkspaceId.create(workspaceUuid(ws)),
       userId: UserId.create(USER_ID),

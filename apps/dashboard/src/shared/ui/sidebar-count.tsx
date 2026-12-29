@@ -1,9 +1,9 @@
-export interface SidebarCountProps {
+export interface ISidebarCountProps {
   /** `undefined` while the number is unknown; unknown and 0 both show nothing. */
   readonly value: number | undefined;
 }
 
-export function SidebarCount({ value }: SidebarCountProps) {
+export function SidebarCount({ value }: ISidebarCountProps) {
   if (value === undefined || value === 0) {
     return null;
   }

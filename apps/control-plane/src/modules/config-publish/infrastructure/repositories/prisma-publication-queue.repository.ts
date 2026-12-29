@@ -5,10 +5,10 @@ import {
   type TransactionClient,
 } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  ClaimedWorkspace,
-  FinishedPublication,
-  PendingWorkspace,
-  PublicationQueueRepository,
+  IClaimedWorkspace,
+  IFinishedPublication,
+  IPendingWorkspace,
+  IPublicationQueueRepository,
 } from "../../application/ports/repositories/publication-queue.repository.port.ts";
 import type { PublicationError } from "../../domain/enums/publication-error.enum.ts";
 import { PublicationStatuses } from "../../domain/enums/publication-status.enum.ts";
@@ -18,14 +18,14 @@ import { ConfigVersion } from "../../domain/value-objects/config-version.value-o
 
 const MAX_CANDIDATES = 20;
 
-export class PrismaPublicationQueueRepository implements PublicationQueueRepository {
+export class PrismaPublicationQueueRepository implements IPublicationQueueRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
     this.#tx = tx;
   }
 
-  async pendingWorkspaces(): Promise<PendingWorkspace[]> {
+  async pendingWorkspaces(): Promise<IPendingWorkspace[]> {
     const rows = await this.#tx.$queryRaw<{ id: string; version: bigint; oldest: Date }[]>`
       SELECT workspace_id::text AS "id", max(config_version) AS "version",
              min(created_at) AS "oldest"
@@ -42,7 +42,7 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
 
   async claimNextWorkspace(options: {
     skip: readonly WorkspaceId[];
-  }): Promise<ClaimedWorkspace | null> {
+  }): Promise<IClaimedWorkspace | null> {
     const skipped = options.skip.map((workspaceId) => workspaceId.value);
     const candidates = await this.#tx.$queryRaw<{ id: string }[]>`
       SELECT workspace_id::text AS "id"
@@ -107,7 +107,7 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
   }
 
   // Jumps from workspace to workspace in the index, because finished rows are never deleted.
-  async latestFinished(): Promise<FinishedPublication[]> {
+  async latestFinished(): Promise<IFinishedPublication[]> {
     const rows = await this.#tx.$queryRaw<
       { id: string; version: bigint; publicationId: string; status: string }[]
     >`
@@ -155,7 +155,7 @@ export class PrismaPublicationQueueRepository implements PublicationQueueReposit
         ${above?.value ?? 0n}::bigint)`;
   }
 
-  async #claim(workspaceId: WorkspaceId): Promise<ClaimedWorkspace> {
+  async #claim(workspaceId: WorkspaceId): Promise<IClaimedWorkspace> {
     await this.#setContext(workspaceId);
     // Security: FOR UPDATE fails if another publisher finished these rows after our snapshot.
     const rows = await this.#tx.$queryRaw<{ id: string; version: bigint; createdAt: Date }[]>`

@@ -7,16 +7,16 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 import type { WorkspaceRole } from "../../workspaces/index.ts";
-import type { MemberSummary, MembersPageData } from "../interfaces/members.interfaces.ts";
+import type { IMemberSummary, IMembersPageData } from "../interfaces/members.interfaces.ts";
 import { MemberRow } from "./member-row.tsx";
 
-export interface MembersTableProps {
-  readonly data: MembersPageData;
+export interface IMembersTableProps {
+  readonly data: IMembersPageData;
   readonly myRole: WorkspaceRole;
   readonly currentUserId: string | null;
   readonly onPageChange: (page: number) => void;
-  readonly onSelectRole: (member: MemberSummary, nextRole: WorkspaceRole) => void;
-  readonly onRemoveMember: (member: MemberSummary) => void;
+  readonly onSelectRole: (member: IMemberSummary, nextRole: WorkspaceRole) => void;
+  readonly onRemoveMember: (member: IMemberSummary) => void;
 }
 
 export function MembersTable({
@@ -26,7 +26,7 @@ export function MembersTable({
   onPageChange,
   onSelectRole,
   onRemoveMember,
-}: MembersTableProps) {
+}: IMembersTableProps) {
   const { items, meta } = data;
   const start = meta.totalItems === 0 ? 0 : (meta.page - 1) * meta.limit + 1;
   const end = Math.min(meta.page * meta.limit, meta.totalItems);

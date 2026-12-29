@@ -1,15 +1,15 @@
 import type {
-  ConnectionRateLimitAnswer,
-  ConnectionRateLimiter,
+  IConnectionRateLimitAnswer,
+  IConnectionRateLimiter,
 } from "../../../../src/modules/upstreams/application/ports/services/connection-rate-limiter.port.ts";
-import type { ConnectionCaller } from "../../../../src/modules/upstreams/application/ports/services/connection-slots.port.ts";
+import type { IConnectionCaller } from "../../../../src/modules/upstreams/application/ports/services/connection-slots.port.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 
 const LIMIT = 10;
 
-export class FakeConnectionRateLimiter implements ConnectionRateLimiter {
+export class FakeConnectionRateLimiter implements IConnectionRateLimiter {
   retryAfterSeconds = 30;
-  readonly callers: ConnectionCaller[] = [];
+  readonly callers: IConnectionCaller[] = [];
   readonly #counts = new Map<string, number>();
   #failure: Error | null = null;
 
@@ -21,7 +21,7 @@ export class FakeConnectionRateLimiter implements ConnectionRateLimiter {
     return this.#counts.get(workspaceId.value) ?? 0;
   }
 
-  hit(caller: ConnectionCaller): Promise<ConnectionRateLimitAnswer> {
+  hit(caller: IConnectionCaller): Promise<IConnectionRateLimitAnswer> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

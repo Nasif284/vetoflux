@@ -1,11 +1,11 @@
 import { createContext, useContext } from "react";
 
-export interface ToastContent {
+export interface IToastContent {
   readonly title: string;
   readonly message: string;
 }
 
-export type ShowToast = (toast: ToastContent) => void;
+export type ShowToast = (toast: IToastContent) => void;
 
 export const ToastContext = createContext<ShowToast | null>(null);
 

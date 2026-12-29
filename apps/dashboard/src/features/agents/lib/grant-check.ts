@@ -1,15 +1,15 @@
 import type {
-  AgentDetail,
-  AgentGrant,
-  SetAgentGrantInput,
+  IAgentDetail,
+  IAgentGrant,
+  ISetAgentGrantInput,
 } from "../interfaces/agents.interfaces.ts";
 
-export function grantFor(agent: AgentDetail, upstreamId: string): AgentGrant | null {
+export function grantFor(agent: IAgentDetail, upstreamId: string): IAgentGrant | null {
   return agent.grants.find((grant) => grant.upstreamId === upstreamId) ?? null;
 }
 
 /** Whether the saved grant already allows exactly what the form asks for. */
-export function isSameAccess(grant: AgentGrant, input: SetAgentGrantInput): boolean {
+export function isSameAccess(grant: IAgentGrant, input: ISetAgentGrantInput): boolean {
   const names = new Set(input.allowedToolNames ?? []);
   return (
     grant.toolScope === input.toolScope &&
@@ -21,9 +21,9 @@ export function isSameAccess(grant: AgentGrant, input: SetAgentGrantInput): bool
 
 /** The server has another grant than the one the form began with; nothing was sent. */
 export class GrantChangedError extends Error {
-  readonly current: AgentGrant | null;
+  readonly current: IAgentGrant | null;
 
-  constructor(current: AgentGrant | null) {
+  constructor(current: IAgentGrant | null) {
     super("GRANT_CHANGED");
     this.current = current;
   }

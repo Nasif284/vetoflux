@@ -2,16 +2,16 @@ import { EmailAddress } from "../../../../shared/domain/value-objects/email-addr
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  MemberProfile,
-  MemberProfileRepository,
-  MemberProfilesPage,
+  IMemberProfile,
+  IMemberProfileRepository,
+  IMemberProfilesPage,
 } from "../../application/ports/repositories/member-profile.repository.port.ts";
 import { MembershipId } from "../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../domain/value-objects/role.value-object.ts";
 import type { Pagination } from "../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
-interface MemberProfileRow {
+interface IMemberProfileRow {
   membershipId: string;
   userId: string;
   role: string;
@@ -23,7 +23,7 @@ interface MemberProfileRow {
   inviterDisplayName: string | null;
 }
 
-function toMemberProfile(row: MemberProfileRow): MemberProfile {
+function toMemberProfile(row: IMemberProfileRow): IMemberProfile {
   try {
     return {
       membershipId: MembershipId.create(row.membershipId),
@@ -43,15 +43,15 @@ function toMemberProfile(row: MemberProfileRow): MemberProfile {
   }
 }
 
-export class PrismaMemberProfileRepository implements MemberProfileRepository {
+export class PrismaMemberProfileRepository implements IMemberProfileRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
     this.#tx = tx;
   }
 
-  async list(workspaceId: WorkspaceId, pagination: Pagination): Promise<MemberProfilesPage> {
-    const rows = await this.#tx.$queryRaw<MemberProfileRow[]>`
+  async list(workspaceId: WorkspaceId, pagination: Pagination): Promise<IMemberProfilesPage> {
+    const rows = await this.#tx.$queryRaw<IMemberProfileRow[]>`
       SELECT membership_id::text AS "membershipId", user_id::text AS "userId", role, version,
              joined_at AS "joinedAt", email::text AS email, display_name AS "displayName",
              invited_by::text AS "invitedBy", inviter_display_name AS "inviterDisplayName"

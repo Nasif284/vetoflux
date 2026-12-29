@@ -2,14 +2,14 @@ import { RequestMethod, type INestApplication } from "@nestjs/common";
 import { DiscoveryService, MetadataScanner, ModulesContainer, Reflector } from "@nestjs/core";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
 import { WORKSPACE_ACTION_KEY } from "../decorators/require-workspace-action.decorator.ts";
-import { WORKSPACE_AUTHORIZER, type WorkspaceAuthorizer } from "./workspace-access.guard.ts";
+import { WORKSPACE_AUTHORIZER, type IWorkspaceAuthorizer } from "./workspace-access.guard.ts";
 
 const PATH_METADATA = "path";
 const METHOD_METADATA = "method";
 
 type Handler = Parameters<Reflector["get"]>[1];
 
-interface Route {
+interface IRoute {
   method: string;
   path: string;
   isPublic: boolean;
@@ -17,7 +17,7 @@ interface Route {
 }
 
 export function checkRoutePolicy(app: INestApplication): void {
-  const authorizer = app.get<WorkspaceAuthorizer>(WORKSPACE_AUTHORIZER);
+  const authorizer = app.get<IWorkspaceAuthorizer>(WORKSPACE_AUTHORIZER);
   const knownActions = new Set(authorizer.knownActions());
   const problems = listRoutes(app).flatMap((route) =>
     findProblems(route, knownActions).map((problem) => `${route.method} ${route.path}: ${problem}`),
@@ -27,7 +27,7 @@ export function checkRoutePolicy(app: INestApplication): void {
   }
 }
 
-function findProblems(route: Route, knownActions: ReadonlySet<string>): string[] {
+function findProblems(route: IRoute, knownActions: ReadonlySet<string>): string[] {
   const problems: string[] = [];
   const isWorkspaceRoute = pathParameterNames(route.path).includes("ws");
   if (isWorkspaceRoute && route.action === undefined) {
@@ -68,7 +68,7 @@ function workspaceParameterProblems(path: string): string[] {
   });
 }
 
-function listRoutes(app: INestApplication): Route[] {
+function listRoutes(app: INestApplication): IRoute[] {
   const reflector = new Reflector();
   const scanner = new MetadataScanner();
   const discovery = new DiscoveryService(app.get(ModulesContainer));

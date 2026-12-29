@@ -35,7 +35,7 @@ function hashOf(n: number): TokenHash {
   return TokenHash.create(new Uint8Array(32).fill(n));
 }
 
-interface TokenOverrides {
+interface ITokenOverrides {
   userId?: string;
   familyId?: string;
   ip?: string | null;
@@ -44,7 +44,7 @@ interface TokenOverrides {
   revokedAt?: Date | null;
 }
 
-function buildToken(n: number, overrides: TokenOverrides = {}): RefreshToken {
+function buildToken(n: number, overrides: ITokenOverrides = {}): RefreshToken {
   return RefreshToken.restore({
     id: tokenId(n),
     userId: UserId.create(overrides.userId ?? USER_A),
@@ -78,21 +78,21 @@ function seedToken(admin: PrismaClient, token: RefreshToken): Promise<number> {
        ${token.ip}::inet, ${token.userAgent}, ${token.createdAt}::timestamptz)`;
 }
 
-interface StoredToken {
+interface IStoredToken {
   id: string;
   familyId: string;
   replacedById: string | null;
   revokedAt: Date | null;
 }
 
-async function readAllStored(admin: PrismaClient): Promise<StoredToken[]> {
-  return admin.$queryRaw<StoredToken[]>`
+async function readAllStored(admin: PrismaClient): Promise<IStoredToken[]> {
+  return admin.$queryRaw<IStoredToken[]>`
     SELECT id::text AS "id", family_id::text AS "familyId",
            replaced_by_id::text AS "replacedById", revoked_at AS "revokedAt"
     FROM refresh_tokens ORDER BY id`;
 }
 
-async function readStored(admin: PrismaClient, id: string): Promise<StoredToken> {
+async function readStored(admin: PrismaClient, id: string): Promise<IStoredToken> {
   const row = (await readAllStored(admin)).find((stored) => stored.id === id);
   if (row === undefined) {
     throw new Error(`test setup: no token ${id}`);

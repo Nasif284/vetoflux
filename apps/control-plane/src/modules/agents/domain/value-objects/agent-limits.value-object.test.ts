@@ -1,6 +1,6 @@
 import { ErrorCodes, ErrorRules, isDomainError, type DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { AgentLimits, type AgentLimitsInput } from "./agent-limits.value-object.ts";
+import { AgentLimits, type IAgentLimitsInput } from "./agent-limits.value-object.ts";
 import { AgentName } from "./agent-name.value-object.ts";
 
 function thrown(fn: () => unknown): DomainError {
@@ -19,7 +19,7 @@ function expectLimitsRefused(fn: () => unknown, field: string): void {
   expect(error.details).toEqual([{ field, rule: ErrorRules.RANGE }]);
 }
 
-const REFUSED: ReadonlyArray<[keyof AgentLimitsInput, number[]]> = [
+const REFUSED: ReadonlyArray<[keyof IAgentLimitsInput, number[]]> = [
   [
     "dailyBudgetMicros",
     [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1],
@@ -34,7 +34,7 @@ const REFUSED: ReadonlyArray<[keyof AgentLimitsInput, number[]]> = [
   ["maxCallsPerDay", [0, 10000001, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]],
 ];
 
-const ACCEPTED: ReadonlyArray<[keyof AgentLimitsInput, number[]]> = [
+const ACCEPTED: ReadonlyArray<[keyof IAgentLimitsInput, number[]]> = [
   ["dailyBudgetMicros", [0, 1, Number.MAX_SAFE_INTEGER]],
   ["sessionBudgetMicros", [0, 1, Number.MAX_SAFE_INTEGER]],
   ["maxIdenticalCalls", [2, 20]],

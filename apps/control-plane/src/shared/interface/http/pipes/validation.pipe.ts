@@ -1,5 +1,5 @@
 import { type Type, ValidationPipe, type ValidationError } from "@nestjs/common";
-import type { ErrorDetail } from "@vetoflux/errors";
+import type { IErrorDetail } from "@vetoflux/errors";
 import { SharedErrors } from "../../../domain/errors/shared.errors.ts";
 
 const MAX_DETAILS = 20;
@@ -19,7 +19,7 @@ export function createValidationPipe(options: { expectedType?: Type } = {}): Val
   });
 }
 
-function toErrorDetails(errors: readonly ValidationError[], parentPath = ""): ErrorDetail[] {
+function toErrorDetails(errors: readonly ValidationError[], parentPath = ""): IErrorDetail[] {
   return errors.flatMap((error) => {
     const field = parentPath === "" ? error.property : `${parentPath}.${error.property}`;
     const own = Object.keys(error.constraints ?? {}).map((rule) => ({ field, rule }));

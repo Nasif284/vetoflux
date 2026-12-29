@@ -1,6 +1,6 @@
 import type {
-  AgentRepositories,
-  AgentsTransaction,
+  IAgentRepositories,
+  IAgentsTransaction,
 } from "../../../../src/modules/agents/application/ports/services/agents-transaction.port.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
@@ -13,7 +13,7 @@ import { InMemoryConfigPublicationRepository } from "../repositories/in-memory-c
 import { InMemoryGrantableToolRepository } from "../repositories/in-memory-grantable-tool.repository.ts";
 import { InMemoryGrantableUpstreamRepository } from "../repositories/in-memory-grantable-upstream.repository.ts";
 
-export class InMemoryAgentsTransaction implements AgentsTransaction {
+export class InMemoryAgentsTransaction implements IAgentsTransaction {
   readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
   readonly #store: InMemoryAgentsStore;
   readonly repositories: {
@@ -43,7 +43,7 @@ export class InMemoryAgentsTransaction implements AgentsTransaction {
 
   async asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
-    work: (repositories: AgentRepositories) => Promise<T>,
+    work: (repositories: IAgentRepositories) => Promise<T>,
   ): Promise<T> {
     this.workspacesSeen.push({ ...scope });
     const before = this.#store.snapshot();

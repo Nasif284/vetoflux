@@ -1,12 +1,12 @@
 import type {
-  ConfigPublishRepositories,
-  ConfigPublishTransaction,
+  IConfigPublishRepositories,
+  IConfigPublishTransaction,
 } from "../../../../src/modules/config-publish/application/ports/services/config-publish-transaction.port.ts";
 import type { InMemoryBundleSourceRepository } from "../repositories/in-memory-bundle-source.repository.ts";
 import type { InMemoryPublicationQueueRepository } from "../repositories/in-memory-publication-queue.repository.ts";
 
 /** Restores the queue when the work or the commit fails, like a rollback. */
-export class InMemoryConfigPublishTransaction implements ConfigPublishTransaction {
+export class InMemoryConfigPublishTransaction implements IConfigPublishTransaction {
   readonly #queue: InMemoryPublicationQueueRepository;
   readonly #source: InMemoryBundleSourceRepository;
   #commitError: Error | null = null;
@@ -28,7 +28,7 @@ export class InMemoryConfigPublishTransaction implements ConfigPublishTransactio
     this.#beginError = error;
   }
 
-  async run<T>(work: (repositories: ConfigPublishRepositories) => Promise<T>): Promise<T> {
+  async run<T>(work: (repositories: IConfigPublishRepositories) => Promise<T>): Promise<T> {
     if (this.#beginError !== null) {
       const error = this.#beginError;
       this.#beginError = null;

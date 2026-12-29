@@ -1,37 +1,37 @@
-import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { IHttpClient } from "../../../shared/api-client/http-client.ts";
 import { parseUpstreamId } from "../../upstreams/index.ts";
 import { NEW_AGENT_LIMITS } from "../constants/agent-limits.ts";
 import type {
-  AgentDetail,
+  IAgentDetail,
   AgentDetailResponse,
-  AgentGrant,
+  IAgentGrant,
   AgentKeyResponse,
   AgentKeyResponsePage,
-  AgentKeysPageData,
-  AgentKeySummary,
+  IAgentKeysPageData,
+  IAgentKeySummary,
   AgentResponse,
   AgentResponsePage,
-  AgentsPageData,
-  AgentSummary,
-  CreateAgentInput,
-  CreateAgentKeyInput,
+  IAgentsPageData,
+  IAgentSummary,
+  ICreateAgentInput,
+  ICreateAgentKeyInput,
   CreateAgentKeyRequest,
   CreateAgentRequest,
-  CreatedAgentKey,
+  ICreatedAgentKey,
   CreatedAgentKeyResponse,
   GrantResponse,
-  RevokeAgentKeyInput,
+  IRevokeAgentKeyInput,
   RevokeAgentKeyRequest,
-  SetAgentGrantInput,
+  ISetAgentGrantInput,
   SetAgentGrantRequest,
-  UpdateAgentInput,
+  IUpdateAgentInput,
   UpdateAgentRequest,
 } from "../interfaces/agents.interfaces.ts";
 import { AGENT_ID_PATTERN } from "../validators/agent-id.schema.ts";
 
 const KEY_ID_PATTERN = /^key_[0-9a-f-]{36}$/;
 
-export function toAgentSummary(agent: AgentResponse): AgentSummary {
+export function toAgentSummary(agent: AgentResponse): IAgentSummary {
   return {
     id: agent.id,
     name: agent.name,
@@ -50,7 +50,7 @@ export function toAgentSummary(agent: AgentResponse): AgentSummary {
   };
 }
 
-export function toAgentKeySummary(key: AgentKeyResponse): AgentKeySummary {
+export function toAgentKeySummary(key: AgentKeyResponse): IAgentKeySummary {
   return {
     id: key.id,
     keyPrefix: key.keyPrefix,
@@ -64,7 +64,7 @@ export function toAgentKeySummary(key: AgentKeyResponse): AgentKeySummary {
   };
 }
 
-function toAgentGrant(grant: GrantResponse): AgentGrant {
+function toAgentGrant(grant: GrantResponse): IAgentGrant {
   return {
     upstreamId: grant.upstreamId,
     upstreamName: grant.upstreamName,
@@ -89,13 +89,13 @@ function grantUrl(workspaceId: string, agentId: string, upstreamId: string): str
   return `${agentUrl(workspaceId, agentId)}/grants/${upstreamId}`;
 }
 
-export function createAgentsService(http: HttpClient) {
+export function createAgentsService(http: IHttpClient) {
   return {
     async listAgents(
       workspaceId: string,
       page: number,
       signal?: AbortSignal,
-    ): Promise<AgentsPageData> {
+    ): Promise<IAgentsPageData> {
       const response = await http.request<AgentResponsePage>(
         `/api/v1/workspaces/${workspaceId}/agents?page=${String(page)}&limit=50`,
         { signal },
@@ -106,13 +106,13 @@ export function createAgentsService(http: HttpClient) {
       workspaceId: string,
       agentId: string,
       signal?: AbortSignal,
-    ): Promise<AgentDetail> {
+    ): Promise<IAgentDetail> {
       const response = await http.request<AgentDetailResponse>(agentUrl(workspaceId, agentId), {
         signal,
       });
       return { ...toAgentSummary(response), grants: response.grants.map(toAgentGrant) };
     },
-    async createAgent(workspaceId: string, input: CreateAgentInput): Promise<AgentSummary> {
+    async createAgent(workspaceId: string, input: ICreateAgentInput): Promise<IAgentSummary> {
       const body: CreateAgentRequest = { ...input, ...NEW_AGENT_LIMITS };
       const response = await http.request<AgentResponse>(
         `/api/v1/workspaces/${workspaceId}/agents`,
@@ -123,8 +123,8 @@ export function createAgentsService(http: HttpClient) {
     async updateAgent(
       workspaceId: string,
       agentId: string,
-      input: UpdateAgentInput,
-    ): Promise<AgentSummary> {
+      input: IUpdateAgentInput,
+    ): Promise<IAgentSummary> {
       const body: UpdateAgentRequest = input;
       const response = await http.request<AgentResponse>(agentUrl(workspaceId, agentId), {
         method: "PATCH",
@@ -139,7 +139,7 @@ export function createAgentsService(http: HttpClient) {
       workspaceId: string,
       agentId: string,
       upstreamId: string,
-      input: SetAgentGrantInput,
+      input: ISetAgentGrantInput,
     ): Promise<void> {
       const body: SetAgentGrantRequest = input;
       await http.request<GrantResponse>(grantUrl(workspaceId, agentId, upstreamId), {
@@ -161,7 +161,7 @@ export function createAgentsService(http: HttpClient) {
       agentId: string,
       page: number,
       signal?: AbortSignal,
-    ): Promise<AgentKeysPageData> {
+    ): Promise<IAgentKeysPageData> {
       const response = await http.request<AgentKeyResponsePage>(
         `${agentUrl(workspaceId, agentId)}/keys?page=${String(page)}&limit=50`,
         { signal },
@@ -171,8 +171,8 @@ export function createAgentsService(http: HttpClient) {
     async createAgentKey(
       workspaceId: string,
       agentId: string,
-      input: CreateAgentKeyInput,
-    ): Promise<CreatedAgentKey> {
+      input: ICreateAgentKeyInput,
+    ): Promise<ICreatedAgentKey> {
       const body: CreateAgentKeyRequest = {
         mode: input.mode,
         ...(input.expiresAt !== null ? { expiresAt: input.expiresAt } : {}),
@@ -183,7 +183,7 @@ export function createAgentsService(http: HttpClient) {
       );
       return { secret: response.secret, mode: response.mode, expiresAt: response.expiresAt };
     },
-    async revokeAgentKey(workspaceId: string, input: RevokeAgentKeyInput): Promise<void> {
+    async revokeAgentKey(workspaceId: string, input: IRevokeAgentKeyInput): Promise<void> {
       if (!KEY_ID_PATTERN.test(input.keyId)) {
         throw new Error("Invalid key id");
       }

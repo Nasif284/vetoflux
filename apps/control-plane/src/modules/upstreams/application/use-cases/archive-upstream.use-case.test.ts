@@ -26,7 +26,7 @@ import { ToolFingerprintId } from "../../domain/value-objects/tool-fingerprint-i
 import { ToolId } from "../../domain/value-objects/tool-id.value-object.ts";
 import { ToolLabels } from "../../domain/value-objects/tool-labels.value-object.ts";
 import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
-import type { ArchiveUpstreamInput } from "../ports/use-cases/archive-upstream.use-case.port.ts";
+import type { IArchiveUpstreamInput } from "../ports/use-cases/archive-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { ArchiveUpstreamUseCase } from "./archive-upstream.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -41,14 +41,14 @@ const OTHER_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
 const UNKNOWN_ID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8faa";
 
-interface SeedToolOptions {
+interface ISeedToolOptions {
   approved?: boolean;
   disabled?: boolean;
   archived?: boolean;
   workspaceId?: WorkspaceId;
 }
 
-interface SeededTool {
+interface ISeededTool {
   id: ToolId;
   hashes: FingerprintHashes;
   version: number;
@@ -99,13 +99,13 @@ function setup() {
     });
   }
 
-  function input(upstreamId: string): ArchiveUpstreamInput {
+  function input(upstreamId: string): IArchiveUpstreamInput {
     return { workspaceId: WORKSPACE_ID, userId: USER_ID, ip: IP, upstreamId };
   }
 
   let toolCount = 0;
 
-  function seedTool(upstreamId: string, name: string, options: SeedToolOptions = {}): SeededTool {
+  function seedTool(upstreamId: string, name: string, options: ISeedToolOptions = {}): ISeededTool {
     toolCount += 1;
     const suffix = String(toolCount).padStart(12, "0");
     const id = ToolId.create(`0193a5e0-7b1c-7d2e-8f3a-${suffix}`);

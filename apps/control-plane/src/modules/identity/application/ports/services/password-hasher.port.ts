@@ -1,15 +1,15 @@
 import type { PasswordHash } from "../../../domain/value-objects/password-hash.value-object.ts";
 import type { PlainPassword } from "../../../domain/value-objects/plain-password.value-object.ts";
 
-export interface PasswordCheck {
+export interface IPasswordCheck {
   valid: boolean;
   needsRehash: boolean;
 }
 
-export interface PasswordHasher {
+export interface IPasswordHasher {
   hash(password: PlainPassword): Promise<PasswordHash>;
 
-  verify(hash: PasswordHash, password: PlainPassword): Promise<PasswordCheck>;
+  verify(hash: PasswordHash, password: PlainPassword): Promise<IPasswordCheck>;
 
   verifyDummy(password: PlainPassword): Promise<void>;
 }

@@ -4,15 +4,15 @@ import {
   bearer,
   dataOf,
   type InjectResponse,
-  type TestUser,
-  type WorkspaceBody,
+  type ITestUser,
+  type IWorkspaceBody,
   type WorkspaceWorld,
 } from "./workspace-e2e.fixtures.ts";
 
 export type WriteMethod = "POST" | "PATCH" | "PUT" | "DELETE";
 export type AnyMethod = "GET" | WriteMethod;
 
-export interface AgentBody {
+export interface IAgentBody {
   id: string;
   name: string;
   description: string;
@@ -28,7 +28,7 @@ export interface AgentBody {
   version: number;
 }
 
-export interface GrantBody {
+export interface IGrantBody {
   upstreamId: string;
   upstreamName: string;
   toolScope: string;
@@ -37,11 +37,11 @@ export interface GrantBody {
   maxOutputTokens: number | null;
 }
 
-export interface AgentDetailBody extends AgentBody {
-  grants: GrantBody[];
+export interface IAgentDetailBody extends IAgentBody {
+  grants: IGrantBody[];
 }
 
-export interface KeyBody {
+export interface IKeyBody {
   id: string;
   agentId: string;
   mode: string;
@@ -53,11 +53,11 @@ export interface KeyBody {
   state: string;
 }
 
-export interface CreatedKeyBody extends KeyBody {
+export interface ICreatedKeyBody extends IKeyBody {
   secret: string;
 }
 
-export interface UpstreamBody {
+export interface IUpstreamBody {
   id: string;
   name: string;
   kind: string;
@@ -72,11 +72,11 @@ export interface UpstreamBody {
   version: number;
 }
 
-export interface UpstreamDetailBody extends UpstreamBody {
+export interface IUpstreamDetailBody extends IUpstreamBody {
   grantedAgents: { agentId: string; agentName: string }[];
 }
 
-export interface UpstreamInput {
+export interface IUpstreamInput {
   name: string;
   kind: string;
   baseUrl: string;
@@ -87,7 +87,7 @@ export interface UpstreamInput {
 
 export function call(
   world: WorkspaceWorld,
-  user: TestUser | null,
+  user: ITestUser | null,
   method: AnyMethod,
   url: string,
   payload?: object,
@@ -111,7 +111,7 @@ export function newUpstreamName(): string {
   return `up-${randomUUID().slice(0, 8)}`;
 }
 
-export function bearerUpstreamInput(overrides: Partial<UpstreamInput> = {}): UpstreamInput {
+export function bearerUpstreamInput(overrides: Partial<IUpstreamInput> = {}): IUpstreamInput {
   return {
     name: newUpstreamName(),
     kind: "mcp_remote",
@@ -125,37 +125,37 @@ export function bearerUpstreamInput(overrides: Partial<UpstreamInput> = {}): Ups
 
 export async function createAgent(
   world: WorkspaceWorld,
-  owner: TestUser,
-  workspace: WorkspaceBody,
+  owner: ITestUser,
+  workspace: IWorkspaceBody,
   overrides: object = {},
-): Promise<AgentBody> {
+): Promise<IAgentBody> {
   const response = await call(world, owner, "POST", `/workspaces/${workspace.id}/agents`, {
     name: newAgentName(),
     environment: "development",
     ...overrides,
   });
   expect(response.statusCode).toBe(201);
-  return dataOf<AgentBody>(response);
+  return dataOf<IAgentBody>(response);
 }
 
 export async function addUpstream(
   world: WorkspaceWorld,
-  owner: TestUser,
-  workspace: WorkspaceBody,
-  input: UpstreamInput = bearerUpstreamInput(),
-): Promise<UpstreamBody> {
+  owner: ITestUser,
+  workspace: IWorkspaceBody,
+  input: IUpstreamInput = bearerUpstreamInput(),
+): Promise<IUpstreamBody> {
   const response = await call(world, owner, "POST", `/workspaces/${workspace.id}/upstreams`, input);
   expect(response.statusCode).toBe(201);
-  return dataOf<UpstreamBody>(response);
+  return dataOf<IUpstreamBody>(response);
 }
 
 export async function createKey(
   world: WorkspaceWorld,
-  owner: TestUser,
-  workspace: WorkspaceBody,
-  agent: AgentBody,
+  owner: ITestUser,
+  workspace: IWorkspaceBody,
+  agent: IAgentBody,
   payload: object = {},
-): Promise<CreatedKeyBody> {
+): Promise<ICreatedKeyBody> {
   const response = await call(
     world,
     owner,
@@ -164,16 +164,16 @@ export async function createKey(
     payload,
   );
   expect(response.statusCode).toBe(201);
-  return dataOf<CreatedKeyBody>(response);
+  return dataOf<ICreatedKeyBody>(response);
 }
 
 export async function setGrant(
   world: WorkspaceWorld,
-  owner: TestUser,
-  workspace: WorkspaceBody,
-  agent: AgentBody,
-  upstream: UpstreamBody,
-): Promise<GrantBody> {
+  owner: ITestUser,
+  workspace: IWorkspaceBody,
+  agent: IAgentBody,
+  upstream: IUpstreamBody,
+): Promise<IGrantBody> {
   const response = await call(
     world,
     owner,
@@ -182,7 +182,7 @@ export async function setGrant(
     { toolScope: "all" },
   );
   expect(response.statusCode).toBe(200);
-  return dataOf<GrantBody>(response);
+  return dataOf<IGrantBody>(response);
 }
 
 export function propertyNames(value: unknown): string[] {
@@ -195,14 +195,14 @@ export function propertyNames(value: unknown): string[] {
   return [];
 }
 
-export interface RouteIds {
+export interface IRouteIds {
   workspaceId: string;
   agentId: string;
   keyId: string;
   upstreamId: string;
 }
 
-export interface RouteCase {
+export interface IRouteCase {
   name: string;
   method: AnyMethod;
   url: string;
@@ -210,7 +210,7 @@ export interface RouteCase {
   usesId: "agent" | "key" | "upstream" | "none";
 }
 
-export function routeTable(ids: RouteIds): RouteCase[] {
+export function routeTable(ids: IRouteIds): IRouteCase[] {
   const ws = `/workspaces/${ids.workspaceId}`;
   const agent = `${ws}/agents/${ids.agentId}`;
   const upstream = `${ws}/upstreams/${ids.upstreamId}`;

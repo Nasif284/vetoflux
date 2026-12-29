@@ -37,19 +37,19 @@ const FUNCTION_NAME = "config_request_publication";
 
 type Queryable = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
 
-interface PublicationSeed {
+interface IPublicationSeed {
   configVersion: number;
   redisStatus: string;
   bundleHash: Buffer | null;
 }
 
-const PENDING_PUBLICATION: PublicationSeed = {
+const PENDING_PUBLICATION: IPublicationSeed = {
   configVersion: 1,
   redisStatus: PublicationStatuses.PENDING,
   bundleHash: null,
 };
 
-interface PublicationRow {
+interface IPublicationRow {
   workspace_id: string;
   config_version: bigint;
   policy_version_id: string | null;
@@ -61,7 +61,7 @@ interface PublicationRow {
   published_at: Date | null;
 }
 
-interface WorkspaceRow {
+interface IWorkspaceRow {
   id: string;
   config_version: bigint;
   version: number;
@@ -89,7 +89,7 @@ function insertPublication(
   db: Queryable,
   id: string,
   workspaceId: string,
-  overrides: Partial<PublicationSeed> = {},
+  overrides: Partial<IPublicationSeed> = {},
 ): Promise<number> {
   const row = { ...PENDING_PUBLICATION, ...overrides };
   return db.$executeRaw`
@@ -129,27 +129,30 @@ describe("config_publications migration: table, RLS and config_request_publicati
     return client;
   }
 
-  function publications(): Promise<PublicationRow[]> {
-    return admin.$queryRaw<PublicationRow[]>`
+  function publications(): Promise<IPublicationRow[]> {
+    return admin.$queryRaw<IPublicationRow[]>`
       SELECT workspace_id, config_version, policy_version_id, reason, bundle_hash, redis_status,
         error, published_by, published_at
       FROM config_publications
       ORDER BY workspace_id, config_version`;
   }
 
-  function workspaces(): Promise<WorkspaceRow[]> {
-    return admin.$queryRaw<WorkspaceRow[]>`
+  function workspaces(): Promise<IWorkspaceRow[]> {
+    return admin.$queryRaw<IWorkspaceRow[]>`
       SELECT id, config_version, version, updated_at::text AS updated_at
       FROM workspaces
       ORDER BY id`;
   }
 
-  async function workspace(id: string): Promise<WorkspaceRow | undefined> {
+  async function workspace(id: string): Promise<IWorkspaceRow | undefined> {
     const rows = await workspaces();
     return rows.find((row) => row.id === id);
   }
 
-  async function state(): Promise<{ workspaces: WorkspaceRow[]; publications: PublicationRow[] }> {
+  async function state(): Promise<{
+    workspaces: IWorkspaceRow[];
+    publications: IPublicationRow[];
+  }> {
     return { workspaces: await workspaces(), publications: await publications() };
   }
 

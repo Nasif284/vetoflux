@@ -2,7 +2,7 @@ import type { Ref } from "react";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
-import type { UpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
+import type { IUpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
 import { type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
 import { oldestRemoteUpstream } from "../lib/setup-progress.ts";
 import { REVIEW_COPY } from "../messages/get-started.messages.ts";
@@ -11,9 +11,9 @@ import { ServerToolsReview } from "./server-tools-review.tsx";
 import { SetupStepCard } from "./setup-step-card.tsx";
 import { StepActions } from "./step-actions.tsx";
 
-export interface ReviewToolsStepProps {
+export interface IReviewToolsStepProps {
   readonly workspaceId: string;
-  readonly upstreams: readonly UpstreamSummary[];
+  readonly upstreams: readonly IUpstreamSummary[];
   /** Owned by the page, as the sync starts when the step before this one ends. */
   readonly sync: ReturnType<typeof useSyncTools>;
   readonly headingRef: Ref<HTMLHeadingElement>;
@@ -30,7 +30,7 @@ export function ReviewToolsStep({
   onOpenTool,
   onOpenUpstream,
   onOpenStep,
-}: ReviewToolsStepProps) {
+}: IReviewToolsStepProps) {
   const server = oldestRemoteUpstream(upstreams);
   const openNextStep = () => {
     onOpenStep(SetupSteps.AGENT_AND_KEY);

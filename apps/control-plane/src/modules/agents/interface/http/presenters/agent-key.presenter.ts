@@ -1,15 +1,15 @@
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
 import type {
-  AgentKeySummary,
-  CreateAgentKeyResult,
+  IAgentKeySummary,
+  ICreateAgentKeyResult,
 } from "../../../application/ports/use-cases/create-agent-key.use-case.port.ts";
-import type { ListAgentKeysResult } from "../../../application/ports/use-cases/list-agent-keys.use-case.port.ts";
+import type { IListAgentKeysResult } from "../../../application/ports/use-cases/list-agent-keys.use-case.port.ts";
 import { toPublicAgentId } from "../ids/agent-id.ts";
 import { toPublicAgentKeyId } from "../ids/agent-key-id.ts";
-import type { AgentKeyResponse } from "../schemas/agent-key.response.ts";
-import type { CreatedAgentKeyResponse } from "../schemas/created-agent-key.response.ts";
+import type { IAgentKeyResponse } from "../schemas/agent-key.response.ts";
+import type { ICreatedAgentKeyResponse } from "../schemas/created-agent-key.response.ts";
 
-export function toAgentKeyResponse(summary: AgentKeySummary): AgentKeyResponse {
+export function toAgentKeyResponse(summary: IAgentKeySummary): IAgentKeyResponse {
   return {
     id: toPublicAgentKeyId(summary.id),
     agentId: toPublicAgentId(summary.agentId),
@@ -24,7 +24,7 @@ export function toAgentKeyResponse(summary: AgentKeySummary): AgentKeyResponse {
   };
 }
 
-export function toAgentKeyPage(result: ListAgentKeysResult): Page<AgentKeyResponse> {
+export function toAgentKeyPage(result: IListAgentKeysResult): IPage<IAgentKeyResponse> {
   return {
     data: result.items.map(toAgentKeyResponse),
     meta: {
@@ -37,6 +37,6 @@ export function toAgentKeyPage(result: ListAgentKeysResult): Page<AgentKeyRespon
 }
 
 // Security: the only reveal() in the module; the full key goes on the wire this once.
-export function toCreatedAgentKeyResponse(result: CreateAgentKeyResult): CreatedAgentKeyResponse {
+export function toCreatedAgentKeyResponse(result: ICreateAgentKeyResult): ICreatedAgentKeyResponse {
   return { ...toAgentKeyResponse(result), secret: result.secret.reveal() };
 }

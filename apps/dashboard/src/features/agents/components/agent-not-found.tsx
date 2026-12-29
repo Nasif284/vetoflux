@@ -4,11 +4,11 @@ import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconAgents } from "../../../shared/ui/icons/agents.tsx";
 import { WorkspacePage } from "../../workspaces/index.ts";
 
-export interface AgentNotFoundProps {
+export interface IAgentNotFoundProps {
   readonly agentsPath: string;
 }
 
-export function AgentNotFound({ agentsPath }: AgentNotFoundProps) {
+export function AgentNotFound({ agentsPath }: IAgentNotFoundProps) {
   const navigate = useNavigate();
 
   return (

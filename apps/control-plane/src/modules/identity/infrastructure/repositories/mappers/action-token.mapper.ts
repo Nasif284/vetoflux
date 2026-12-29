@@ -4,7 +4,7 @@ import { ActionTokenPurpose } from "../../../domain/value-objects/action-token-p
 import { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface ActionTokenInsertRow {
+export interface IActionTokenInsertRow {
   id: string;
   userId: string;
   purpose: string;
@@ -31,7 +31,7 @@ export const ActionTokenMapper = {
     }
   },
 
-  toInsertRow(token: ActionToken): ActionTokenInsertRow {
+  toInsertRow(token: ActionToken): IActionTokenInsertRow {
     return {
       id: token.id,
       userId: token.userId.value,

@@ -4,11 +4,11 @@ import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-t
 import { KeyRevokeReasons } from "../../domain/enums/key-revoke-reason.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
 import { AgentKeyId } from "../../domain/value-objects/agent-key-id.value-object.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
 import type {
-  RevokeAgentKey,
-  RevokeAgentKeyInput,
+  IRevokeAgentKey,
+  IRevokeAgentKeyInput,
   RevokeAgentKeyResult,
 } from "../ports/use-cases/revoke-agent-key.use-case.port.ts";
 import { toAgentKeySummary } from "../mappers/agent-key-summary.mapper.ts";
@@ -22,16 +22,16 @@ function checkedKeyId(raw: string): AgentKeyId {
   }
 }
 
-export class RevokeAgentKeyUseCase implements RevokeAgentKey {
-  readonly #transaction: AgentsTransaction;
-  readonly #clock: Clock;
+export class RevokeAgentKeyUseCase implements IRevokeAgentKey {
+  readonly #transaction: IAgentsTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: AgentsTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IAgentsTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: RevokeAgentKeyInput): Promise<RevokeAgentKeyResult> {
+  async execute(input: IRevokeAgentKeyInput): Promise<RevokeAgentKeyResult> {
     const keyId = checkedKeyId(input.keyId);
     const { workspaceId, userId } = input;
     const reason = input.reason ?? KeyRevokeReasons.OTHER;

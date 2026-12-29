@@ -8,14 +8,19 @@ const TILE_CLASSES: Record<AuthIconTone, string> = {
   held: "bg-status-held-bg text-status-held",
 };
 
-export interface AuthIconHeadingProps {
+export interface IAuthIconHeadingProps {
   readonly icon: ReactNode;
   readonly tone?: AuthIconTone;
   readonly title: string;
   readonly subtitle: string;
 }
 
-export function AuthIconHeading({ icon, tone = "neutral", title, subtitle }: AuthIconHeadingProps) {
+export function AuthIconHeading({
+  icon,
+  tone = "neutral",
+  title,
+  subtitle,
+}: IAuthIconHeadingProps) {
   return (
     <>
       <div

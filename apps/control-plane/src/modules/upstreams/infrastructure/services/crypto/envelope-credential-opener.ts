@@ -1,20 +1,20 @@
-import { type KeyEncryptionKey, openEnvelope } from "@vetoflux/crypto";
-import type { CredentialOpener } from "../../../application/ports/services/credential-opener.port.ts";
-import type { SealedCredential } from "../../../application/ports/services/credential-sealer.port.ts";
+import { type IKeyEncryptionKey, openEnvelope } from "@vetoflux/crypto";
+import type { ICredentialOpener } from "../../../application/ports/services/credential-opener.port.ts";
+import type { ISealedCredential } from "../../../application/ports/services/credential-sealer.port.ts";
 import { AuthTypes, type AuthType } from "../../../domain/enums/auth-type.enum.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
 import type { CredentialBinding } from "../../../domain/value-objects/credential-binding.value-object.ts";
 import { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
 
-export class EnvelopeCredentialOpener implements CredentialOpener {
-  readonly #kek: KeyEncryptionKey;
+export class EnvelopeCredentialOpener implements ICredentialOpener {
+  readonly #kek: IKeyEncryptionKey;
 
-  constructor(kek: KeyEncryptionKey) {
+  constructor(kek: IKeyEncryptionKey) {
     this.#kek = kek;
   }
 
   async open(
-    sealed: SealedCredential,
+    sealed: ISealedCredential,
     binding: CredentialBinding,
     authType: AuthType,
   ): Promise<UpstreamCredential> {
@@ -34,7 +34,7 @@ export class EnvelopeCredentialOpener implements CredentialOpener {
   }
 
   async #openEnvelope(
-    sealed: SealedCredential,
+    sealed: ISealedCredential,
     binding: CredentialBinding,
   ): Promise<Uint8Array | null> {
     try {

@@ -1,8 +1,8 @@
 import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import type {
-  MembershipRepository,
-  MyWorkspace,
-  MyWorkspacesPage,
+  IMembershipRepository,
+  IMyWorkspace,
+  IMyWorkspacesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
 import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Role } from "../../../../src/modules/workspaces/domain/value-objects/role.value-object.ts";
@@ -12,7 +12,7 @@ import type { UserId } from "../../../../src/shared/domain/value-objects/user-id
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 
-export class InMemoryMembershipRepository implements MembershipRepository {
+export class InMemoryMembershipRepository implements IMembershipRepository {
   readonly #store: InMemoryWorkspacesStore;
   readonly #seededRoles = new Map<string, Role>();
   #failure: Error | null = null;
@@ -51,11 +51,11 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return Promise.resolve(null);
   }
 
-  listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage> {
+  listForUser(userId: UserId, pagination: Pagination): Promise<IMyWorkspacesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    const found: MyWorkspace[] = [];
+    const found: IMyWorkspace[] = [];
     for (const membership of this.#store.memberships.values()) {
       const workspace = this.#store.workspaces.get(membership.workspaceId.value);
       if (membership.userId.equals(userId) && workspace?.isActive() === true) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { consumeFragmentToken } from "../../../shared/lib/fragment-token.ts";
 import { AuthLayout } from "../../../shared/ui/auth-layout.tsx";
 import { Banner } from "../../../shared/ui/banner.tsx";
@@ -15,11 +15,11 @@ import { InviteLinkProblem } from "../components/invite-link-problem.tsx";
 import { useAcceptInvite } from "../hooks/use-accept-invite.ts";
 import { usePreviewInvite } from "../hooks/use-preview-invite.ts";
 import { useRefreshMe } from "../hooks/use-refresh-me.ts";
-import type { InvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
+import type { IInvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
 import { mapAcceptInviteError, mapPreviewInviteError } from "../messages/accept-invite.messages.ts";
 import { inviteTokenSchema } from "../validators/invite-token.schema.ts";
 
-export interface AcceptInvitePageProps {
+export interface IAcceptInvitePageProps {
   readonly appPath: string;
   readonly loginPath: string;
   readonly forgotPasswordPath: string;
@@ -33,7 +33,7 @@ export function AcceptInvitePage({
   loginPath,
   forgotPasswordPath,
   buildMembersPath,
-}: AcceptInvitePageProps) {
+}: IAcceptInvitePageProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const refreshMe = useRefreshMe();
@@ -50,9 +50,9 @@ export function AcceptInvitePage({
     return raw;
   });
 
-  const [preview, setPreview] = useState<InvitePreviewSummary | null>(null);
-  const [previewBanner, setPreviewBanner] = useState<DisplayError | null>(null);
-  const [acceptBanner, setAcceptBanner] = useState<DisplayError | null>(null);
+  const [preview, setPreview] = useState<IInvitePreviewSummary | null>(null);
+  const [previewBanner, setPreviewBanner] = useState<IDisplayError | null>(null);
+  const [acceptBanner, setAcceptBanner] = useState<IDisplayError | null>(null);
   const [problem, setProblem] = useState<ProblemState>(token === null ? "invalid" : null);
   const [alreadyHasAccountOverride, setAlreadyHasAccountOverride] = useState(false);
 

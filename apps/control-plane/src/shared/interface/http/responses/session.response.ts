@@ -1,21 +1,21 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
-export interface UserResponse {
+export interface IUserResponse {
   id: string;
   email: string;
   displayName: string;
   emailVerifiedAt: string;
 }
 
-export interface SessionResponse {
-  user: UserResponse;
+export interface ISessionResponse {
+  user: IUserResponse;
   accessToken: string;
   tokenType: "Bearer";
   expiresIn: number;
 }
 
 @ApiSchema({ name: "UserResponse" })
-export class UserResponseDoc implements UserResponse {
+export class UserResponseDoc implements IUserResponse {
   @ApiProperty({ type: String, pattern: "^usr_[0-9a-f]{32}$" })
   id!: string;
 
@@ -30,7 +30,7 @@ export class UserResponseDoc implements UserResponse {
 }
 
 @ApiSchema({ name: "SessionResponse" })
-export class SessionResponseDoc implements SessionResponse {
+export class SessionResponseDoc implements ISessionResponse {
   @ApiProperty({ type: UserResponseDoc })
   user!: UserResponseDoc;
 

@@ -1,11 +1,11 @@
-import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { IHttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
   AcceptInviteResponse,
   InvitePreviewResponse,
-  InvitePreviewSummary,
+  IInvitePreviewSummary,
 } from "../interfaces/accept-invite.interfaces.ts";
 
-export function toInvitePreviewSummary(response: InvitePreviewResponse): InvitePreviewSummary {
+export function toInvitePreviewSummary(response: InvitePreviewResponse): IInvitePreviewSummary {
   return {
     workspaceName: response.workspaceName,
     inviterDisplayName: response.inviterDisplayName,
@@ -16,9 +16,9 @@ export function toInvitePreviewSummary(response: InvitePreviewResponse): InviteP
   };
 }
 
-export function createAcceptInviteService(http: HttpClient) {
+export function createAcceptInviteService(http: IHttpClient) {
   return {
-    async previewInvite(token: string): Promise<InvitePreviewSummary> {
+    async previewInvite(token: string): Promise<IInvitePreviewSummary> {
       const response = await http.request<InvitePreviewResponse>("/api/v1/invites/preview", {
         method: "POST",
         body: { token },

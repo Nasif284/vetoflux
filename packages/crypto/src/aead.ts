@@ -5,12 +5,12 @@ const KEY_BYTES = 32;
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
-export interface Sealed {
+export interface ISealed {
   nonce: Uint8Array;
   ciphertext: Uint8Array;
 }
 
-export function seal(key: Uint8Array, plaintext: Uint8Array, associatedData: Uint8Array): Sealed {
+export function seal(key: Uint8Array, plaintext: Uint8Array, associatedData: Uint8Array): ISealed {
   if (key.length !== KEY_BYTES) {
     throw new Error(`AES-256-GCM key must be ${String(KEY_BYTES)} bytes`);
   }
@@ -24,7 +24,7 @@ export function seal(key: Uint8Array, plaintext: Uint8Array, associatedData: Uin
 
 export function open(
   key: Uint8Array,
-  sealed: Sealed,
+  sealed: ISealed,
   associatedData: Uint8Array,
 ): Uint8Array | null {
   const { nonce, ciphertext } = sealed;

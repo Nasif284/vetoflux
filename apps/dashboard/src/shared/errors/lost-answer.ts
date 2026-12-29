@@ -1,4 +1,4 @@
-import type { DisplayError } from "./error-copy.ts";
+import type { IDisplayError } from "./error-copy.ts";
 import { classifyError } from "./error-kind.ts";
 
 /** True when nobody can tell whether the server did what was asked. */
@@ -21,6 +21,6 @@ export function hasNoApiAnswer(error: unknown): boolean {
 }
 
 /** For a write: a lost answer never claims failure, because the change may be saved. */
-export function lostAnswerCopy(message: string): DisplayError {
+export function lostAnswerCopy(message: string): IDisplayError {
   return { tone: "held", title: "We lost the answer", message };
 }

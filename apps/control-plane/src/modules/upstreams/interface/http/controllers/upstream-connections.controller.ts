@@ -4,15 +4,15 @@ import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoi
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import {
   CurrentWorkspaceContext,
-  type WorkspaceContext,
+  type IWorkspaceContext,
 } from "../../../../../shared/interface/http/decorators/workspace-context.decorator.ts";
 import {
   SYNC_UPSTREAM_TOOLS,
-  type SyncUpstreamTools,
+  type ISyncUpstreamTools,
 } from "../../../application/ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
 import {
   TEST_UPSTREAM_CONNECTION,
-  type TestUpstreamConnection,
+  type ITestUpstreamConnection,
 } from "../../../application/ports/use-cases/tools/test-upstream-connection.use-case.port.ts";
 import { UpstreamConnectionsEndpoints } from "../endpoints/upstream-connections.endpoints.ts";
 import { parseUpstreamId } from "../ids/upstream-id.ts";
@@ -20,19 +20,19 @@ import {
   toConnectionTestResponse,
   toSyncResultResponse,
 } from "../presenters/sync-result.presenter.ts";
-import type { ConnectionTestResponse } from "../schemas/connection-test.response.ts";
-import type { SyncResultResponse } from "../schemas/sync-result.response.ts";
+import type { IConnectionTestResponse } from "../schemas/connection-test.response.ts";
+import type { ISyncResultResponse } from "../schemas/sync-result.response.ts";
 import { TestUpstreamConnectionRequest } from "../schemas/test-upstream-connection.request.ts";
 
 @ApiTags("upstreams")
 @Controller("workspaces/:ws/upstreams")
 export class UpstreamConnectionsController {
-  readonly #testConnection: TestUpstreamConnection;
-  readonly #syncTools: SyncUpstreamTools;
+  readonly #testConnection: ITestUpstreamConnection;
+  readonly #syncTools: ISyncUpstreamTools;
 
   constructor(
-    @Inject(TEST_UPSTREAM_CONNECTION) testConnection: TestUpstreamConnection,
-    @Inject(SYNC_UPSTREAM_TOOLS) syncTools: SyncUpstreamTools,
+    @Inject(TEST_UPSTREAM_CONNECTION) testConnection: ITestUpstreamConnection,
+    @Inject(SYNC_UPSTREAM_TOOLS) syncTools: ISyncUpstreamTools,
   ) {
     this.#testConnection = testConnection;
     this.#syncTools = syncTools;
@@ -42,8 +42,8 @@ export class UpstreamConnectionsController {
   @Endpoint(UpstreamConnectionsEndpoints.test)
   async test(
     @ValidBody(TestUpstreamConnectionRequest) body: TestUpstreamConnectionRequest,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-  ): Promise<ConnectionTestResponse> {
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+  ): Promise<IConnectionTestResponse> {
     const result = await this.#testConnection.execute({
       ...context,
       kind: body.kind,
@@ -60,8 +60,8 @@ export class UpstreamConnectionsController {
   @Endpoint(UpstreamConnectionsEndpoints.syncTools)
   async syncTools(
     @Param("upstreamId") rawUpstreamId: string,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-  ): Promise<SyncResultResponse> {
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+  ): Promise<ISyncResultResponse> {
     const result = await this.#syncTools.execute({
       ...context,
       upstreamId: parseUpstreamId(rawUpstreamId),

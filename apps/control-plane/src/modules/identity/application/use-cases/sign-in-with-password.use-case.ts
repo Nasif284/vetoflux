@@ -5,27 +5,27 @@ import type { LockoutPolicy } from "../../domain/services/lockout-policy.ts";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PlainPassword } from "../../domain/value-objects/plain-password.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
+  IIdentityRepositories,
+  IIdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
-import type { PasswordHasher } from "../ports/services/password-hasher.port.ts";
+import type { IPasswordHasher } from "../ports/services/password-hasher.port.ts";
 import type {
-  IssuedSession,
-  IssueSession,
+  IIssuedSession,
+  IIssueSession,
 } from "../ports/use-cases/issue-session.use-case.port.ts";
 import type {
-  SignInWithPassword,
-  SignInWithPasswordInput,
-  SignInWithPasswordResult,
+  ISignInWithPassword,
+  ISignInWithPasswordInput,
+  ISignInWithPasswordResult,
 } from "../ports/use-cases/sign-in-with-password.use-case.port.ts";
 
 type RefusalCode = typeof ErrorCodes.INVALID_CREDENTIALS | typeof ErrorCodes.ACCOUNT_LOCKED;
 
 type Outcome =
-  | { kind: "signed_in"; user: User; session: IssuedSession }
+  | { kind: "signed_in"; user: User; session: IIssuedSession }
   | { kind: "refused"; code: RefusalCode };
 
 const INVALID_CREDENTIALS = { kind: "refused", code: ErrorCodes.INVALID_CREDENTIALS } as const;
@@ -36,21 +36,21 @@ function refusal(code: RefusalCode): DomainError {
     : IdentityErrors.invalidCredentials();
 }
 
-export class SignInWithPasswordUseCase implements SignInWithPassword {
-  readonly #lookup: IdentityLookupRepository;
-  readonly #transaction: IdentityTransaction;
-  readonly #passwords: PasswordHasher;
-  readonly #clock: Clock;
+export class SignInWithPasswordUseCase implements ISignInWithPassword {
+  readonly #lookup: IIdentityLookupRepository;
+  readonly #transaction: IIdentityTransaction;
+  readonly #passwords: IPasswordHasher;
+  readonly #clock: IClock;
   readonly #lockout: LockoutPolicy;
-  readonly #issueSession: IssueSession;
+  readonly #issueSession: IIssueSession;
 
   constructor(deps: {
-    lookup: IdentityLookupRepository;
-    transaction: IdentityTransaction;
-    passwords: PasswordHasher;
-    clock: Clock;
+    lookup: IIdentityLookupRepository;
+    transaction: IIdentityTransaction;
+    passwords: IPasswordHasher;
+    clock: IClock;
     lockout: LockoutPolicy;
-    issueSession: IssueSession;
+    issueSession: IIssueSession;
   }) {
     this.#lookup = deps.lookup;
     this.#transaction = deps.transaction;
@@ -60,7 +60,7 @@ export class SignInWithPasswordUseCase implements SignInWithPassword {
     this.#issueSession = deps.issueSession;
   }
 
-  async execute(input: SignInWithPasswordInput): Promise<SignInWithPasswordResult> {
+  async execute(input: ISignInWithPasswordInput): Promise<ISignInWithPasswordResult> {
     const email = EmailAddress.create(input.email);
     const password = PlainPassword.create(input.password);
 
@@ -84,8 +84,8 @@ export class SignInWithPasswordUseCase implements SignInWithPassword {
   async #attempt(
     userId: UserId,
     password: PlainPassword,
-    input: SignInWithPasswordInput,
-    repositories: IdentityRepositories,
+    input: ISignInWithPasswordInput,
+    repositories: IIdentityRepositories,
   ): Promise<Outcome> {
     const now = this.#clock.now();
     const user = await repositories.users.findById(userId);

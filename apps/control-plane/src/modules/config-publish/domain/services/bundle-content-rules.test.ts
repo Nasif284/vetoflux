@@ -7,7 +7,7 @@ import {
   SNAPSHOT_AGENT_ID,
   SNAPSHOT_UPSTREAM_ID,
 } from "../../../../../test/builders/config-snapshot.builder.ts";
-import type { SnapshotKey } from "../value-objects/config-snapshot.value-object.ts";
+import type { ISnapshotKey } from "../value-objects/config-snapshot.value-object.ts";
 import { BundleContentRules } from "./bundle-content-rules.ts";
 
 const NOW = new Date("2026-12-24T10:00:00Z");
@@ -19,7 +19,7 @@ const OTHER_UPSTREAM = "0193a5e0-7b1c-7d2e-8f3a-0000000000b2";
 const rules = new BundleContentRules();
 
 describe("BundleContentRules", () => {
-  const inactive: [string, SnapshotKey][] = [
+  const inactive: [string, ISnapshotKey][] = [
     ["a revoked key", aSnapshotKey(1, { revokedAt: EARLIER })],
     [
       "a revoked key that has not expired yet",

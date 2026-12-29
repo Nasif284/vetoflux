@@ -11,7 +11,7 @@ const execFileAsync = promisify(execFile);
 const APP_ROOT = join(import.meta.dirname, "..", "..");
 const TSC_CLI = createRequire(import.meta.url).resolve("typescript/lib/tsc.js");
 
-interface Exit {
+interface IExit {
   code: number | null;
   signal: NodeJS.Signals | null;
 }
@@ -19,7 +19,7 @@ interface Exit {
 class RunningMain {
   readonly #child: ChildProcess;
   #output = "";
-  readonly exited: Promise<Exit>;
+  readonly exited: Promise<IExit>;
 
   constructor(entryFile: string, env: Record<string, string>) {
     this.#child = spawn(process.execPath, [entryFile], { env, stdio: ["ignore", "pipe", "pipe"] });
@@ -62,7 +62,7 @@ class RunningMain {
     this.#child.kill("SIGKILL");
   }
 
-  async waitForExit(timeoutMs: number): Promise<Exit> {
+  async waitForExit(timeoutMs: number): Promise<IExit> {
     const timeout = new Promise<never>((_resolve, reject) => {
       setTimeout(() => {
         reject(

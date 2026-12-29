@@ -12,7 +12,7 @@ import {
 const USER_A = "0190a1b2-0000-7000-8000-00000000000a";
 const WORKSPACE_A = "0190a1b2-0000-7000-8000-0000000000aa";
 
-interface PublicationRow {
+interface IPublicationRow {
   workspaceId: string;
   configVersion: bigint;
   reason: string;
@@ -67,8 +67,8 @@ describe("requestConfigPublication", () => {
     return withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_A }, work);
   }
 
-  function publications(): Promise<PublicationRow[]> {
-    return admin.$queryRaw<PublicationRow[]>`
+  function publications(): Promise<IPublicationRow[]> {
+    return admin.$queryRaw<IPublicationRow[]>`
       SELECT workspace_id::text AS "workspaceId", config_version AS "configVersion", reason,
              redis_status AS "redisStatus", published_by::text AS "publishedBy"
       FROM config_publications ORDER BY config_version`;

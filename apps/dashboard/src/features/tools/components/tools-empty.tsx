@@ -3,7 +3,7 @@ import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconBox } from "../../../shared/ui/icons/box.tsx";
 import { ALL_STATUSES, type StatusFilter, ToolStatuses } from "../constants/tool-statuses.ts";
 
-export interface ToolsEmptyProps {
+export interface IToolsEmptyProps {
   readonly status: StatusFilter;
   readonly onShowAll: () => void;
 }
@@ -27,7 +27,7 @@ const EMPTY_COPY: Record<StatusFilter, { readonly title: string; readonly messag
   },
 };
 
-export function ToolsEmpty({ status, onShowAll }: ToolsEmptyProps) {
+export function ToolsEmpty({ status, onShowAll }: IToolsEmptyProps) {
   const { title, message } = EMPTY_COPY[status];
 
   return (

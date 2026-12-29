@@ -7,7 +7,7 @@ import { Public } from "../decorators/public.decorator.ts";
 import { RequireWorkspaceAction } from "../decorators/require-workspace-action.decorator.ts";
 import { DenyAllWorkspaceAuthorizer } from "./deny-all.authenticators.ts";
 import { checkRoutePolicy } from "./route-policy.check.ts";
-import { WORKSPACE_AUTHORIZER, type WorkspaceAuthorizer } from "./workspace-access.guard.ts";
+import { WORKSPACE_AUTHORIZER, type IWorkspaceAuthorizer } from "./workspace-access.guard.ts";
 
 @Controller("workspaces/:ws/agents")
 class ValidWorkspaceController {
@@ -122,7 +122,7 @@ afterEach(async () => {
 
 async function build(
   controllers: Type[],
-  authorizer: WorkspaceAuthorizer = new FakeWorkspaceAuthorizer(["read", "manage_agents"], []),
+  authorizer: IWorkspaceAuthorizer = new FakeWorkspaceAuthorizer(["read", "manage_agents"], []),
 ): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
     controllers,

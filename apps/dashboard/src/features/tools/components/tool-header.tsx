@@ -2,15 +2,15 @@ import { formatDate } from "../../../shared/lib/format-date.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconBan } from "../../../shared/ui/icons/ban.tsx";
 import { ToolStatuses } from "../constants/tool-statuses.ts";
-import type { ToolSummary } from "../interfaces/tools.interfaces.ts";
-import type { DecisionLabels } from "../lib/review-state.ts";
+import type { IToolSummary } from "../interfaces/tools.interfaces.ts";
+import type { IDecisionLabels } from "../lib/review-state.ts";
 import { ToolStatusBadge } from "./tool-status-badge.tsx";
 
-export interface ToolHeaderProps {
-  readonly tool: ToolSummary;
+export interface IToolHeaderProps {
+  readonly tool: IToolSummary;
   readonly upstreamName: string;
   readonly canManage: boolean;
-  readonly decisions: DecisionLabels;
+  readonly decisions: IDecisionLabels;
   /** Why Approve is disabled; null when it is not. */
   readonly approveBlock: string | null;
   readonly canReject: boolean;
@@ -35,7 +35,7 @@ export function ToolHeader({
   onReject,
   onTurnOff,
   onTurnOn,
-}: ToolHeaderProps) {
+}: IToolHeaderProps) {
   const isDisabled = tool.status === ToolStatuses.DISABLED;
 
   return (

@@ -19,7 +19,7 @@ import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-ent
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { LabelSources } from "../../../domain/enums/label-source.enum.ts";
 import { ToolStatuses } from "../../../domain/enums/tool-status.enum.ts";
-import type { UpdateToolInput } from "../../ports/use-cases/tools/update-tool.use-case.port.ts";
+import type { IUpdateToolInput } from "../../ports/use-cases/tools/update-tool.use-case.port.ts";
 import { UpdateToolUseCase } from "./update-tool.use-case.ts";
 
 const T0 = new Date("2026-12-24T10:00:00Z");
@@ -144,7 +144,7 @@ function setup() {
   const clock = new FixedClock(T0);
   const useCase = new UpdateToolUseCase({ transaction, clock });
 
-  type Changes = Omit<UpdateToolInput, "workspaceId" | "userId" | "ip" | "toolId">;
+  type Changes = Omit<IUpdateToolInput, "workspaceId" | "userId" | "ip" | "toolId">;
   const update = (toolId: string, changes: Changes) =>
     useCase.execute({ ...scope, ip: IP, toolId, ...changes });
 

@@ -8,7 +8,7 @@ import { aTestApp } from "../builders/test-app.builder.ts";
 import {
   HTTP_METHODS,
   OPERATION_CONTRACTS,
-  type OperationContract,
+  type IOperationContract,
 } from "./fixtures/openapi-contracts.ts";
 
 const TREE_LINE = /^(?<indent>.*?)(?:├── |└── )(?<path>\S+) \((?<methods>[^)]+)\)$/;
@@ -42,7 +42,7 @@ function descriptionOf(value: unknown): string {
     : "";
 }
 
-function operationOf(document: OpenAPIObject, contract: OperationContract) {
+function operationOf(document: OpenAPIObject, contract: IOperationContract) {
   const operation = document.paths[contract.path.replaceAll(/:(\w+)/g, "{$1}")]?.[contract.method];
   if (operation === undefined) {
     throw new Error(`not documented: ${contract.method.toUpperCase()} ${contract.path}`);

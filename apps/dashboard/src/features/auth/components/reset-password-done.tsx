@@ -2,11 +2,11 @@ import { Link } from "react-router";
 import { IconCheckCircleLarge } from "../../../shared/ui/icons/check-circle-large.tsx";
 import { AuthIconHeading } from "./auth-icon-heading.tsx";
 
-export interface ResetPasswordDoneProps {
+export interface IResetPasswordDoneProps {
   readonly loginPath: string;
 }
 
-export function ResetPasswordDone({ loginPath }: ResetPasswordDoneProps) {
+export function ResetPasswordDone({ loginPath }: IResetPasswordDoneProps) {
   return (
     <>
       <AuthIconHeading

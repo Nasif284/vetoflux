@@ -1,9 +1,9 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { KeyRevokeReason } from "../../../domain/enums/key-revoke-reason.enum.ts";
-import type { AgentKeySummary } from "./create-agent-key.use-case.port.ts";
+import type { IAgentKeySummary } from "./create-agent-key.use-case.port.ts";
 
-export interface RevokeAgentKeyInput {
+export interface IRevokeAgentKeyInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
@@ -11,10 +11,10 @@ export interface RevokeAgentKeyInput {
   reason?: KeyRevokeReason;
 }
 
-export type RevokeAgentKeyResult = AgentKeySummary;
+export type RevokeAgentKeyResult = IAgentKeySummary;
 
-export interface RevokeAgentKey {
-  execute(input: RevokeAgentKeyInput): Promise<RevokeAgentKeyResult>;
+export interface IRevokeAgentKey {
+  execute(input: IRevokeAgentKeyInput): Promise<RevokeAgentKeyResult>;
 }
 
 export const REVOKE_AGENT_KEY = Symbol("RevokeAgentKey");

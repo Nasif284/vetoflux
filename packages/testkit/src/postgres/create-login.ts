@@ -1,6 +1,6 @@
 import pg from "pg";
 import { newRandomPassword } from "./random-password.ts";
-import { validateStartPostgresOptions, type LoginSpec } from "./start-postgres-options.ts";
+import { validateStartPostgresOptions, type ILoginSpec } from "./start-postgres-options.ts";
 
 const CREATE_ROLE =
   "CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L";
@@ -9,7 +9,7 @@ const CREATE_ROLE_BYPASS_RLS =
 
 export async function createLogin(
   adminUrl: string,
-  args: { database: string; login: LoginSpec },
+  args: { database: string; login: ILoginSpec },
 ): Promise<string> {
   const { database, login } = args;
   validateStartPostgresOptions({ database, logins: [login] });

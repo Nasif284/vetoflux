@@ -1,14 +1,14 @@
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  GrantableUpstream,
-  GrantableUpstreamRepository,
+  IGrantableUpstream,
+  IGrantableUpstreamRepository,
 } from "../../application/ports/repositories/grantable-upstream.repository.port.ts";
 import { GRANTABLE_UPSTREAM_KIND_VALUES } from "../../domain/enums/grantable-upstream-kind.enum.ts";
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 import { oneOf } from "./mappers/stored-value.ts";
 
-export class PrismaGrantableUpstreamRepository implements GrantableUpstreamRepository {
+export class PrismaGrantableUpstreamRepository implements IGrantableUpstreamRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -18,7 +18,7 @@ export class PrismaGrantableUpstreamRepository implements GrantableUpstreamRepos
   async lockForGrant(
     _workspaceId: WorkspaceId,
     upstreamId: UpstreamId,
-  ): Promise<GrantableUpstream | null> {
+  ): Promise<IGrantableUpstream | null> {
     // Security: FOR SHARE inside the function, so ArchiveUpstream's FOR UPDATE waits for us.
     const rows = await this.#tx.$queryRaw<{ kind: string; name: string }[]>`
       SELECT kind, name FROM upstreams_lock_for_grant(${upstreamId.value}::uuid)`;

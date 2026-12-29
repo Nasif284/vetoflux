@@ -10,7 +10,7 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { Test } from "@nestjs/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import type { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
-import type { Principal } from "../guards/authentication.guard.ts";
+import type { IPrincipal } from "../guards/authentication.guard.ts";
 import { CurrentUserId } from "./current-user-id.decorator.ts";
 
 const USER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
@@ -18,7 +18,7 @@ const USER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 @Injectable()
 class SetsPrincipalGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    context.switchToHttp().getRequest<{ principal?: Principal }>().principal = {
+    context.switchToHttp().getRequest<{ principal?: IPrincipal }>().principal = {
       userId: USER_UUID,
     };
     return true;

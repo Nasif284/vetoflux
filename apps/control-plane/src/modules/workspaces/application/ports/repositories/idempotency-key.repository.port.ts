@@ -1,6 +1,6 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface IdempotencyKeyClaimInput {
+export interface IIdempotencyKeyClaimInput {
   userId: UserId;
   scope: string;
   key: string;
@@ -13,8 +13,8 @@ export type IdempotencyKeyClaim =
   | { status: "replay"; result: unknown }
   | { status: "mismatch" };
 
-export interface IdempotencyKeyRepository {
-  claim(input: IdempotencyKeyClaimInput): Promise<IdempotencyKeyClaim>;
+export interface IIdempotencyKeyRepository {
+  claim(input: IIdempotencyKeyClaimInput): Promise<IdempotencyKeyClaim>;
 
   complete(id: string, result: object): Promise<void>;
 }

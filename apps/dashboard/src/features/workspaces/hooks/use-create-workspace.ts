@@ -1,22 +1,22 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
-  CreateWorkspaceInput,
-  WorkspaceDetail,
+  ICreateWorkspaceInput,
+  IWorkspaceDetail,
 } from "../interfaces/workspaces.interfaces.ts";
 import { workspacesQueryKeys } from "./query-keys.ts";
 import { useWorkspacesService } from "./use-workspaces-service.ts";
 
-export interface CreateWorkspaceMutationVariables {
-  readonly input: CreateWorkspaceInput;
+export interface ICreateWorkspaceMutationVariables {
+  readonly input: ICreateWorkspaceInput;
   readonly idempotencyKey: string;
 }
 
-export function useCreateWorkspace(onCreated: (workspace: WorkspaceDetail) => void) {
+export function useCreateWorkspace(onCreated: (workspace: IWorkspaceDetail) => void) {
   const queryClient = useQueryClient();
   const workspacesService = useWorkspacesService();
 
   return useMutation({
-    mutationFn: ({ input, idempotencyKey }: CreateWorkspaceMutationVariables) =>
+    mutationFn: ({ input, idempotencyKey }: ICreateWorkspaceMutationVariables) =>
       workspacesService.createWorkspace(input, idempotencyKey),
     onSuccess: async (workspace) => {
       const isOtherWorkspaceScope = (query: { readonly queryKey: readonly unknown[] }) =>

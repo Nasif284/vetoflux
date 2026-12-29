@@ -8,14 +8,14 @@ import {
   TableHeaderCell,
   TableRow,
 } from "../../../shared/ui/table.tsx";
-import type { AgentKeySummary } from "../../agents/index.ts";
+import type { IAgentKeySummary } from "../../agents/index.ts";
 
-export interface ActiveKeysTableProps {
-  readonly keys: readonly AgentKeySummary[];
+export interface IActiveKeysTableProps {
+  readonly keys: readonly IAgentKeySummary[];
   readonly onManage: () => void;
 }
 
-export function ActiveKeysTable({ keys, onManage }: ActiveKeysTableProps) {
+export function ActiveKeysTable({ keys, onManage }: IActiveKeysTableProps) {
   return (
     <Table>
       <TableHead>

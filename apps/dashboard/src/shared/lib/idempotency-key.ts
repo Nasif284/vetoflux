@@ -1,9 +1,9 @@
-export interface IdempotencyKeyTracker {
+export interface IIdempotencyKeyTracker {
   keyFor(values: unknown): string;
   reset(): void;
 }
 
-export function createIdempotencyKeyTracker(): IdempotencyKeyTracker {
+export function createIdempotencyKeyTracker(): IIdempotencyKeyTracker {
   let lastFingerprint: string | null = null;
   let currentKey: string | null = null;
 

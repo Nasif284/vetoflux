@@ -11,7 +11,7 @@ import {
   DEFAULT_NONCE,
   DEFAULT_SUBJECT,
   FakeOidcIssuer,
-  type NextTokenResponse,
+  type INextTokenResponse,
 } from "./fake-oidc-issuer.ts";
 
 const CLIENT_ID = "test-client-id.apps.example.test";
@@ -36,12 +36,12 @@ describe("OpenIdClientGoogleIdentity", () => {
     });
   }
 
-  function exchange(next: NextTokenResponse = {}): Promise<GoogleCodeExchange> {
+  function exchange(next: INextTokenResponse = {}): Promise<GoogleCodeExchange> {
     issuer.setNextToken(next);
     return google.exchangeCode({ code: CODE, codeVerifier: CODE_VERIFIER, nonce: DEFAULT_NONCE });
   }
 
-  async function expectRejected(next: NextTokenResponse): Promise<void> {
+  async function expectRejected(next: INextTokenResponse): Promise<void> {
     await expect(exchange(next)).resolves.toEqual({ outcome: "rejected" });
   }
 

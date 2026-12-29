@@ -11,12 +11,12 @@ import { useTool } from "../hooks/use-tool.ts";
 import { isNotFound, mapLoadError } from "../messages/tools.messages.ts";
 import { parseToolId } from "../validators/tool-id.schema.ts";
 
-export interface ToolDetailPageProps {
+export interface IToolDetailPageProps {
   readonly buildToolsPath: (slug: string) => string;
   readonly buildReviewToolsPath: (slug: string) => string;
 }
 
-export function ToolDetailPage({ buildToolsPath, buildReviewToolsPath }: ToolDetailPageProps) {
+export function ToolDetailPage({ buildToolsPath, buildReviewToolsPath }: IToolDetailPageProps) {
   const workspace = useCurrentWorkspace();
   const params = useParams<{ toolId: string }>();
   const [searchParams] = useSearchParams();

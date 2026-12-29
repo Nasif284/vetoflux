@@ -13,7 +13,7 @@ import { WorkspacePage } from "./workspace-page.tsx";
 import { type WorkspaceNavItem, WorkspaceShell } from "./workspace-shell.tsx";
 import { WorkspaceUnavailable } from "./workspace-unavailable.tsx";
 
-export interface WorkspaceLayoutProps {
+export interface IWorkspaceLayoutProps {
   readonly appPath: string;
   readonly buildMembersPath: (slug: string) => string;
   readonly buildNewWorkspacePath: (slug?: string) => string;
@@ -38,7 +38,7 @@ export function WorkspaceLayout({
   buildToolsPath,
   toolsCount,
   setupItem,
-}: WorkspaceLayoutProps) {
+}: IWorkspaceLayoutProps) {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { pathname } = useLocation();

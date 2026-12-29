@@ -5,8 +5,8 @@ import {
   FakeMcpServer,
   type FakeMcpAnswerMode,
   type FakeMcpBehaviour,
-  type FakeMcpRequest,
-  type TestCertificate,
+  type IFakeMcpRequest,
+  type ITestCertificate,
 } from "@vetoflux/testkit/mcp";
 import type { LookupAddress } from "node:dns";
 import { getCACertificates, setDefaultCACertificates } from "node:tls";
@@ -24,10 +24,10 @@ import { GuardedHttpsTransport } from "../../../../src/modules/upstreams/infrast
 import type { ResolveHost } from "../../../../src/modules/upstreams/infrastructure/services/http/pinned-lookup.ts";
 import {
   HttpMcpClient,
-  type McpClientLimits,
+  type IMcpClientLimits,
 } from "../../../../src/modules/upstreams/infrastructure/services/mcp/http-mcp-client.ts";
 
-const DEFAULT_LIMITS: McpClientLimits = {
+const DEFAULT_LIMITS: IMcpClientLimits = {
   maxEventBytes: 1024 * 1024,
   maxPages: 20,
   maxTools: 1000,
@@ -43,23 +43,23 @@ const USERNAME = "made-up-user";
 const PASSWORD = "made-up-password-0002";
 const BASIC_VALUE = Buffer.from(`${USERNAME}:${PASSWORD}`).toString("base64");
 
-interface Variant {
+interface IVariant {
   name: string;
   transport: "streamable_http" | "sse";
   answerAs: FakeMcpAnswerMode;
 }
 
-const JSON_ANSWERS: Variant = {
+const JSON_ANSWERS: IVariant = {
   name: "Streamable HTTP with JSON answers",
   transport: UpstreamTransports.STREAMABLE_HTTP,
   answerAs: "json",
 };
-const EVENT_ANSWERS: Variant = {
+const EVENT_ANSWERS: IVariant = {
   name: "Streamable HTTP with event stream answers",
   transport: UpstreamTransports.STREAMABLE_HTTP,
   answerAs: "event_stream",
 };
-const SSE: Variant = { name: "SSE", transport: UpstreamTransports.SSE, answerAs: "json" };
+const SSE: IVariant = { name: "SSE", transport: UpstreamTransports.SSE, answerAs: "json" };
 
 const EVERY_VARIANT = [JSON_ANSWERS, EVENT_ANSWERS, SSE];
 const STREAMABLE = [JSON_ANSWERS, EVENT_ANSWERS];
@@ -86,7 +86,7 @@ const PAGES = [
   [tool("delete")],
 ];
 
-let certificate: TestCertificate;
+let certificate: ITestCertificate;
 let originalCertificates: string[];
 const servers: FakeMcpServer[] = [];
 
@@ -111,18 +111,18 @@ const resolveToFakeServer: ResolveHost = (_hostname, _options, callback) => {
   process.nextTick(callback, null, addresses);
 };
 
-interface Scenario {
-  variant?: Variant;
+interface IScenario {
+  variant?: IVariant;
   behaviour?: FakeMcpBehaviour;
   pages?: readonly (readonly unknown[])[];
   protocolVersion?: string;
-  limits?: Partial<McpClientLimits>;
+  limits?: Partial<IMcpClientLimits>;
   operationMs?: number;
   credential?: UpstreamCredential;
   authHeaderName?: string | undefined;
 }
 
-async function prepare(scenario: Scenario = {}) {
+async function prepare(scenario: IScenario = {}) {
   const variant = scenario.variant ?? JSON_ANSWERS;
   const server = await FakeMcpServer.start({
     ...certificate,
@@ -163,7 +163,7 @@ async function prepare(scenario: Scenario = {}) {
   return { server, list };
 }
 
-async function listTools(scenario: Scenario = {}) {
+async function listTools(scenario: IScenario = {}) {
   const { server, list } = await prepare(scenario);
   return { server, result: await list() };
 }
@@ -176,18 +176,18 @@ const listed = (tools: readonly unknown[]) => ({
 
 const failed = (failure: UpstreamSyncFailure) => ({ outcome: "failed", failure });
 
-interface RpcBody {
+interface IRpcBody {
   id?: unknown;
   method?: string;
   params?: { protocolVersion?: string; cursor?: string; capabilities?: unknown };
 }
 
-const rpcBody = (request: FakeMcpRequest): RpcBody => request.body ?? {};
+const rpcBody = (request: IFakeMcpRequest): IRpcBody => request.body ?? {};
 
-const callsOf = (server: FakeMcpServer, method: string): RpcBody[] =>
+const callsOf = (server: FakeMcpServer, method: string): IRpcBody[] =>
   server.requests.map(rpcBody).filter((body) => body.method === method);
 
-const repliesToServer = (server: FakeMcpServer): RpcBody[] =>
+const repliesToServer = (server: FakeMcpServer): IRpcBody[] =>
   server.requests
     .map(rpcBody)
     .filter((body) => typeof body.id === "string" && body.id.startsWith("srv-"));
@@ -291,7 +291,7 @@ describe("HttpMcpClient SSE endpoint", () => {
 const FAILURES: {
   behaviour: FakeMcpBehaviour;
   failure: UpstreamSyncFailure;
-  variants: Variant[];
+  variants: IVariant[];
   operationMs?: number;
 }[] = [
   { behaviour: "repeated_cursor", failure: "invalid_response", variants: EVERY_VARIANT },
@@ -447,7 +447,7 @@ function watchOutput() {
 }
 
 describe.each(CREDENTIALS)("HttpMcpClient with a $name credential", (kind) => {
-  const scenario = (variant: Variant): Scenario => ({
+  const scenario = (variant: IVariant): IScenario => ({
     variant,
     credential: kind.credential(),
     authHeaderName: kind.authHeaderName,

@@ -20,7 +20,7 @@ import {
 import { ErrorCodes } from "@vetoflux/errors";
 import {
   RESPONSE_ENVELOPE_KEY,
-  type ResponseEnvelope,
+  type IResponseEnvelope,
 } from "../interceptors/response-envelope.interceptor.ts";
 import {
   envelopeDocOf,
@@ -44,7 +44,7 @@ export const Access = Object.freeze({
   workspace: (action: string): EndpointAccess => ({ kind: "workspace", action }),
 } as const);
 
-interface BaseEndpointOptions {
+interface IBaseEndpointOptions {
   access: EndpointAccess;
   status: HttpStatus;
   response?: Type;
@@ -56,7 +56,7 @@ interface BaseEndpointOptions {
   errors?: readonly HttpErrorCode[];
 }
 
-interface EnvelopedEndpointOptions extends BaseEndpointOptions {
+interface IEnvelopedEndpointOptions extends IBaseEndpointOptions {
   message: string;
   list?: boolean;
   raw?: never;
@@ -64,7 +64,7 @@ interface EnvelopedEndpointOptions extends BaseEndpointOptions {
   otherResponses?: never;
 }
 
-interface RawEndpointOptions extends BaseEndpointOptions {
+interface IRawEndpointOptions extends IBaseEndpointOptions {
   raw: true;
   message?: never;
   list?: never;
@@ -72,7 +72,7 @@ interface RawEndpointOptions extends BaseEndpointOptions {
   otherResponses?: readonly { status: HttpStatus; type: Type; description?: string }[];
 }
 
-export type EndpointOptions = EnvelopedEndpointOptions | RawEndpointOptions;
+export type EndpointOptions = IEnvelopedEndpointOptions | IRawEndpointOptions;
 
 const SIGNED_IN_ERRORS: readonly HttpErrorCode[] = [
   ErrorCodes.UNAUTHENTICATED,
@@ -130,7 +130,7 @@ function envelopeDecorators(options: EndpointOptions): MethodDecorator[] {
   if (options.raw === true) {
     return [];
   }
-  const envelope: ResponseEnvelope = {
+  const envelope: IResponseEnvelope = {
     statusCode: options.status,
     message: options.message,
     list: options.list === true,

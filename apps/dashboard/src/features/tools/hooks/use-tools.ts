@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { retryUnlessClientError } from "../../../shared/errors/query-retry.ts";
-import type { ToolsFilter } from "../interfaces/tools.interfaces.ts";
+import type { IToolsFilter } from "../interfaces/tools.interfaces.ts";
 import { toolsQueryKeys } from "./query-keys.ts";
 import { useToolsService } from "./use-tools-service.ts";
 
-export function useTools(workspaceId: string, filter: ToolsFilter, page: number) {
+export function useTools(workspaceId: string, filter: IToolsFilter, page: number) {
   const toolsService = useToolsService();
 
   return useQuery({

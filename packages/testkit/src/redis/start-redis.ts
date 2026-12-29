@@ -11,7 +11,7 @@ import {
 import { buildAclFile } from "./acl-file.ts";
 import { REDIS_IMAGE } from "./redis-image.ts";
 
-export interface StartedRedis {
+export interface IStartedRedis {
   readonly adminUrl: string;
   readonly s4ControlUrl: string;
   stop(): Promise<void>;
@@ -23,7 +23,7 @@ const ACL_FILE = "/etc/redis/users.acl";
 
 const NO_RUNTIME_MESSAGE = "Could not find a working container runtime strategy";
 
-export async function startRedis(): Promise<StartedRedis> {
+export async function startRedis(): Promise<IStartedRedis> {
   if (process.env["TESTCONTAINERS_RYUK_DISABLED"] === "true") {
     throw new Error("startRedis: TESTCONTAINERS_RYUK_DISABLED is set; the reaper must stay on");
   }

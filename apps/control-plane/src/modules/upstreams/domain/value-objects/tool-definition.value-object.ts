@@ -12,7 +12,7 @@ const LONE_SURROGATE = /\p{Surrogate}/u;
 type JsonObject = Record<string, unknown>;
 
 /** The plain JSON value behind the description hash. */
-export interface DescriptionPart {
+export interface IDescriptionPart {
   description: string | null;
   title: string | null;
 }
@@ -152,7 +152,7 @@ export class ToolDefinition {
     );
   }
 
-  descriptionPart(): DescriptionPart {
+  descriptionPart(): IDescriptionPart {
     return { description: this.description, title: this.title };
   }
 

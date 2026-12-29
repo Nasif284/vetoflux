@@ -4,12 +4,12 @@ import { OAUTH_LOGIN_ERROR_CODES, type OAuthLoginErrorCode } from "../messages/a
 
 const oauthErrorSchema = z.enum(OAUTH_LOGIN_ERROR_CODES);
 
-export interface LoginSearch {
+export interface ILoginSearch {
   readonly returnTo: string;
   readonly oauthError: OAuthLoginErrorCode | undefined;
 }
 
-export function parseLoginSearch(searchParams: URLSearchParams): LoginSearch {
+export function parseLoginSearch(searchParams: URLSearchParams): ILoginSearch {
   const returnTo = cleanReturnPath(searchParams.get("return_to"));
   const rawError = searchParams.get("error");
   const parsedError = oauthErrorSchema.safeParse(rawError);

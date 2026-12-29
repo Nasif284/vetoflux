@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { formatDate } from "../../../shared/lib/format-date.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
@@ -21,17 +21,17 @@ import { PauseAgentDialog } from "../components/pause-agent-dialog.tsx";
 import { AGENT_TAB_ITEMS, type AgentTab, AgentTabs } from "../constants/agent-tabs.ts";
 import { useAgent } from "../hooks/use-agent.ts";
 import { useUpdateAgent } from "../hooks/use-update-agent.ts";
-import type { AgentDetail } from "../interfaces/agents.interfaces.ts";
+import type { IAgentDetail } from "../interfaces/agents.interfaces.ts";
 import { isNotFound, mapAgentWriteError, mapLoadError } from "../messages/agents.messages.ts";
 import { parseAgentId } from "../validators/agent-id.schema.ts";
 import { parseAgentTab } from "../validators/agent-tab.schema.ts";
 
-export interface AgentDetailPageProps {
+export interface IAgentDetailPageProps {
   readonly buildAgentsPath: (slug: string) => string;
   readonly buildUpstreamPath: (slug: string, upstreamId: string) => string;
 }
 
-export function AgentDetailPage({ buildAgentsPath, buildUpstreamPath }: AgentDetailPageProps) {
+export function AgentDetailPage({ buildAgentsPath, buildUpstreamPath }: IAgentDetailPageProps) {
   const workspace = useCurrentWorkspace();
   const params = useParams<{ agentId: string }>();
   const agentId = parseAgentId(params.agentId);
@@ -78,9 +78,9 @@ export function AgentDetailPage({ buildAgentsPath, buildUpstreamPath }: AgentDet
   );
 }
 
-interface AgentDetailViewProps {
+interface IAgentDetailViewProps {
   readonly workspaceId: string;
-  readonly agent: AgentDetail;
+  readonly agent: IAgentDetail;
   readonly canManage: boolean;
   readonly agentsPath: string;
   readonly buildUpstreamPath: (upstreamId: string) => string;
@@ -94,14 +94,14 @@ function AgentDetailView({
   canManage,
   agentsPath,
   buildUpstreamPath,
-}: AgentDetailViewProps) {
+}: IAgentDetailViewProps) {
   const tabsId = useId();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const resumeAgent = useUpdateAgent(workspaceId, agent.id);
   const limitsUpdate = useUpdateAgent(workspaceId, agent.id);
   const [openDialog, setOpenDialog] = useState<OpenDialog>("none");
-  const [notice, setNotice] = useState<DisplayError | null>(null);
+  const [notice, setNotice] = useState<IDisplayError | null>(null);
 
   const activeTab = parseAgentTab(searchParams.get("tab"));
   const canEdit = canManage && agent.archivedAt === null;

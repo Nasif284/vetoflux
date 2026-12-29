@@ -1,10 +1,10 @@
-export interface LogoProps {
+export interface ILogoProps {
   readonly variant?: "horizontal" | "symbol";
   readonly size?: "sm" | "md";
   readonly className?: string;
 }
 
-export function Logo({ variant = "horizontal", size = "md", className = "" }: LogoProps) {
+export function Logo({ variant = "horizontal", size = "md", className = "" }: ILogoProps) {
   const symbolSize = size === "sm" ? "w-[24px] h-[24px]" : "w-[32px] h-[32px]";
   const wordmarkSize = size === "sm" ? "w-[78px] h-[24px]" : "w-[112px] h-[34px]";
 

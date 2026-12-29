@@ -9,7 +9,7 @@ const CURRENT = {
 };
 const CURRENT_PREFIX = "$argon2id$v=19$";
 
-export interface PasswordCheck {
+export interface IPasswordCheck {
   valid: boolean;
   needsRehash: boolean;
 }
@@ -18,7 +18,7 @@ export async function hashPassword(plain: string): Promise<string> {
   return hash(normalise(plain), CURRENT);
 }
 
-export async function verifyPassword(encoded: string, plain: string): Promise<PasswordCheck> {
+export async function verifyPassword(encoded: string, plain: string): Promise<IPasswordCheck> {
   let used: ParsedHashOptions;
   let valid: boolean;
   try {

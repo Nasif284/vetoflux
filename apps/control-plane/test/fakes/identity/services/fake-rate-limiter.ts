@@ -1,12 +1,12 @@
 import type {
-  RateLimitAnswer,
-  RateLimitHit,
-  RateLimiter,
+  IRateLimitAnswer,
+  IRateLimitHit,
+  IRateLimiter,
 } from "../../../../src/modules/identity/application/ports/services/rate-limiter.port.ts";
 import { type RateLimitScope } from "../../../../src/modules/identity/domain/enums/rate-limit-scope.enum.ts";
 
-export class FakeRateLimiter implements RateLimiter {
-  readonly hits: RateLimitHit[] = [];
+export class FakeRateLimiter implements IRateLimiter {
+  readonly hits: IRateLimitHit[] = [];
   retryAfterSeconds = 1800;
   readonly #counts = new Map<string, number>();
   #failure: Error | null = null;
@@ -19,7 +19,7 @@ export class FakeRateLimiter implements RateLimiter {
     return this.#counts.get(`${scope}|${subject}`) ?? 0;
   }
 
-  hit(input: RateLimitHit): Promise<RateLimitAnswer> {
+  hit(input: IRateLimitHit): Promise<IRateLimitAnswer> {
     this.hits.push({ ...input });
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

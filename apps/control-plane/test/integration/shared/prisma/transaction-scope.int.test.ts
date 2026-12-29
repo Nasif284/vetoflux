@@ -21,11 +21,11 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-interface SettingRow {
+interface ISettingRow {
   v: string | null;
 }
 
-interface TxidRow {
+interface ITxidRow {
   txid: string;
 }
 
@@ -38,12 +38,12 @@ function firstRow<R>(rows: R[]): R {
 }
 
 async function currentUser(tx: TransactionClient): Promise<string | null> {
-  const rows = await tx.$queryRaw<SettingRow[]>`SELECT current_setting('app.user_id', true) AS v`;
+  const rows = await tx.$queryRaw<ISettingRow[]>`SELECT current_setting('app.user_id', true) AS v`;
   return firstRow(rows).v;
 }
 
 async function currentTxid(tx: TransactionClient): Promise<string> {
-  const rows = await tx.$queryRaw<TxidRow[]>`SELECT txid_current()::text AS txid`;
+  const rows = await tx.$queryRaw<ITxidRow[]>`SELECT txid_current()::text AS txid`;
   return firstRow(rows).txid;
 }
 

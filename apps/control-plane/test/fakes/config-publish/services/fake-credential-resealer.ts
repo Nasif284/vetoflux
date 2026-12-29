@@ -1,18 +1,18 @@
 import type {
-  CredentialResealer,
-  ResealBinding,
+  ICredentialResealer,
+  IResealBinding,
 } from "../../../../src/modules/config-publish/application/ports/services/credential-resealer.port.ts";
-import type { SealedCredential } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
+import type { ISealedCredential } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
 
 /** "Seals" by naming the binding, so a test can see what each result belongs to. */
-export class FakeCredentialResealer implements CredentialResealer {
+export class FakeCredentialResealer implements ICredentialResealer {
   readonly #failures = new Map<string, "unusable" | "throws">();
 
   failFor(upstreamId: string, how: "unusable" | "throws"): void {
     this.#failures.set(upstreamId, how);
   }
 
-  reseal(sealed: SealedCredential, binding: ResealBinding): Promise<SealedCredential | null> {
+  reseal(sealed: ISealedCredential, binding: IResealBinding): Promise<ISealedCredential | null> {
     const failure = this.#failures.get(binding.upstreamId);
     if (failure === "throws") {
       return Promise.reject(new Error("the key service is down"));

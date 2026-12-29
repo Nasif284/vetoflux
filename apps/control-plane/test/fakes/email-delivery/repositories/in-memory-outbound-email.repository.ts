@@ -1,25 +1,25 @@
 import type {
-  ClaimedEmail,
-  InvalidEmailRow,
-  OutboundEmailRepository,
+  IClaimedEmail,
+  IInvalidEmailRow,
+  IOutboundEmailRepository,
   PayloadProblem,
 } from "../../../../src/modules/email-delivery/application/ports/repositories/outbound-email.repository.port.ts";
 import { OutboundEmail } from "../../../../src/modules/email-delivery/domain/entities/outbound-email.entity.ts";
 import type { EmailPayload } from "../../../../src/modules/email-delivery/domain/value-objects/email-payload.value-object.ts";
 
-export interface StoredOutboundEmail {
+export interface IStoredOutboundEmail {
   email: OutboundEmail;
   payload: EmailPayload | PayloadProblem | null;
 }
 
-export interface StoredInvalidRow {
+export interface IStoredInvalidRow {
   nextAttemptAt: Date;
   status: "queued" | "failed";
 }
 
-export class InMemoryOutboundEmailRepository implements OutboundEmailRepository {
-  rows = new Map<string, StoredOutboundEmail>();
-  invalidRows = new Map<string, StoredInvalidRow>();
+export class InMemoryOutboundEmailRepository implements IOutboundEmailRepository {
+  rows = new Map<string, IStoredOutboundEmail>();
+  invalidRows = new Map<string, IStoredInvalidRow>();
   #failure: Error | null = null;
 
   failWith(error: Error): void {
@@ -35,25 +35,25 @@ export class InMemoryOutboundEmailRepository implements OutboundEmailRepository 
   }
 
   snapshot(): {
-    rows: Map<string, StoredOutboundEmail>;
-    invalidRows: Map<string, StoredInvalidRow>;
+    rows: Map<string, IStoredOutboundEmail>;
+    invalidRows: Map<string, IStoredInvalidRow>;
   } {
     return { rows: new Map(this.rows), invalidRows: new Map(this.invalidRows) };
   }
 
   restore(snapshot: {
-    rows: Map<string, StoredOutboundEmail>;
-    invalidRows: Map<string, StoredInvalidRow>;
+    rows: Map<string, IStoredOutboundEmail>;
+    invalidRows: Map<string, IStoredInvalidRow>;
   }): void {
     this.rows = new Map(snapshot.rows);
     this.invalidRows = new Map(snapshot.invalidRows);
   }
 
-  claimNextDue(now: Date): Promise<ClaimedEmail | InvalidEmailRow | null> {
+  claimNextDue(now: Date): Promise<IClaimedEmail | IInvalidEmailRow | null> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    let next: { at: Date; claim: () => ClaimedEmail | InvalidEmailRow } | null = null;
+    let next: { at: Date; claim: () => IClaimedEmail | IInvalidEmailRow } | null = null;
     for (const row of this.rows.values()) {
       const at = row.email.nextAttemptAt;
       if (row.email.status === "queued" && at <= now && (next === null || at < next.at)) {

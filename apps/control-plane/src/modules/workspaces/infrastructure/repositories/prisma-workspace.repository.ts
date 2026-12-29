@@ -1,7 +1,7 @@
 import { isUniqueViolationOf } from "../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { WorkspaceRepository } from "../../application/ports/repositories/workspace.repository.port.ts";
+import type { IWorkspaceRepository } from "../../application/ports/repositories/workspace.repository.port.ts";
 import type { Workspace } from "../../domain/entities/workspace.entity.ts";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceMapper } from "./mappers/workspace.mapper.ts";
@@ -9,7 +9,7 @@ import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
 
 const SLUG_UNIQUE_INDEX = "uq_workspaces__slug";
 
-export class PrismaWorkspaceRepository implements WorkspaceRepository {
+export class PrismaWorkspaceRepository implements IWorkspaceRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {

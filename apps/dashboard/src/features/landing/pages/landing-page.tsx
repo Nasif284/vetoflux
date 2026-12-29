@@ -9,12 +9,12 @@ import { LandingNav } from "../components/landing-nav.tsx";
 import { LandingProductShot } from "../components/landing-product-shot.tsx";
 import { LandingWorksWith } from "../components/landing-works-with.tsx";
 
-export interface LandingPageProps {
+export interface ILandingPageProps {
   readonly loginPath: string;
   readonly signUpPath: string;
 }
 
-export function LandingPage({ loginPath, signUpPath }: LandingPageProps) {
+export function LandingPage({ loginPath, signUpPath }: ILandingPageProps) {
   return (
     <div className="flex min-h-screen w-full flex-col items-center bg-bg-page text-text-primary">
       <LandingNav loginPath={loginPath} signUpPath={signUpPath} />

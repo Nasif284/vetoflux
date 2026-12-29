@@ -1,10 +1,10 @@
 import { ErrorCodes, type DomainError } from "@vetoflux/errors";
-import { startRedis, type StartedRedis } from "@vetoflux/testkit/redis";
+import { startRedis, type IStartedRedis } from "@vetoflux/testkit/redis";
 import type { Redis } from "ioredis";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { inspect } from "node:util";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { PointerTarget } from "../../../../src/modules/config-publish/application/ports/services/config-store.port.ts";
+import type { IPointerTarget } from "../../../../src/modules/config-publish/application/ports/services/config-store.port.ts";
 import { BundleHash } from "../../../../src/modules/config-publish/domain/value-objects/bundle-hash.value-object.ts";
 import { ConfigVersion } from "../../../../src/modules/config-publish/domain/value-objects/config-version.value-object.ts";
 import { createRedisClient } from "../../../../src/modules/config-publish/infrastructure/services/redis/redis-client.ts";
@@ -27,7 +27,7 @@ const indexKey = (byte: number): string =>
   `cfg:v1:keyidx:${Buffer.from(keyHash(byte)).toString("hex")}`;
 const PUBLICATION = "0193a5e0-7b1c-7d2e-8f3a-0000000000d1";
 const BUNDLE_TTL = 300;
-const target = (value: bigint): PointerTarget => ({
+const target = (value: bigint): IPointerTarget => ({
   version: version(value),
   publicationId: PUBLICATION,
   needsRetry: false,
@@ -36,7 +36,7 @@ const target = (value: bigint): PointerTarget => ({
 });
 
 describe("RedisConfigStore as s4_control", () => {
-  let redis: StartedRedis;
+  let redis: IStartedRedis;
   let admin: Redis;
   let client: Redis;
   let store: RedisConfigStore;

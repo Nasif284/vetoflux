@@ -7,23 +7,23 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconGlobe } from "../../../shared/ui/icons/globe.tsx";
 import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
-import { Select, type SelectOption } from "../../../shared/ui/select.tsx";
+import { Select, type ISelectOption } from "../../../shared/ui/select.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useCreateWorkspace } from "../hooks/use-create-workspace.ts";
-import type { WorkspaceDetail } from "../interfaces/workspaces.interfaces.ts";
+import type { IWorkspaceDetail } from "../interfaces/workspaces.interfaces.ts";
 import { mapCreateWorkspaceError } from "../messages/workspaces.messages.ts";
 import {
   createWorkspaceSchema,
   type CreateWorkspaceValues,
 } from "../validators/create-workspace.schema.ts";
 
-export interface CreateWorkspaceFormProps {
-  readonly onCreated: (workspace: WorkspaceDetail) => void;
+export interface ICreateWorkspaceFormProps {
+  readonly onCreated: (workspace: IWorkspaceDetail) => void;
   readonly onCancel?: () => void;
 }
 
 function getTimeZoneOptions(): {
-  readonly options: readonly SelectOption[];
+  readonly options: readonly ISelectOption[];
   readonly defaultZone: string;
 } {
   const supported = Intl.supportedValuesOf("timeZone");
@@ -34,7 +34,7 @@ function getTimeZoneOptions(): {
   return { options, defaultZone };
 }
 
-export function CreateWorkspaceForm({ onCreated, onCancel }: CreateWorkspaceFormProps) {
+export function CreateWorkspaceForm({ onCreated, onCancel }: ICreateWorkspaceFormProps) {
   const { options: timeZoneOptions, defaultZone } = useMemo(() => getTimeZoneOptions(), []);
   const slugEditedRef = useRef(false);
   const idempotencyTrackerRef = useRef(createIdempotencyKeyTracker());

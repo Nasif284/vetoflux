@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import type { RevokeAgentKeyInput } from "../interfaces/agents.interfaces.ts";
+import type { IRevokeAgentKeyInput } from "../interfaces/agents.interfaces.ts";
 import { useAgentsService } from "./use-agents-service.ts";
 import { useRefreshAgents } from "./use-refresh-agents.ts";
 
@@ -8,7 +8,7 @@ export function useRevokeAgentKey(workspaceId: string, agentId: string) {
   const { refreshKeys, refreshAfterFailure } = useRefreshAgents(workspaceId);
 
   return useMutation({
-    mutationFn: (input: RevokeAgentKeyInput) => agentsService.revokeAgentKey(workspaceId, input),
+    mutationFn: (input: IRevokeAgentKeyInput) => agentsService.revokeAgentKey(workspaceId, input),
     onSuccess: () => refreshKeys(agentId),
     onError: (error) => refreshAfterFailure(error, agentId),
   });

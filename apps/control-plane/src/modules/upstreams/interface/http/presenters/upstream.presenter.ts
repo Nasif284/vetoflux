@@ -1,13 +1,13 @@
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
-import type { UpstreamSummary } from "../../../application/ports/use-cases/add-upstream.use-case.port.ts";
-import type { GetUpstreamResult } from "../../../application/ports/use-cases/get-upstream.use-case.port.ts";
-import type { ListUpstreamsResult } from "../../../application/ports/use-cases/list-upstreams.use-case.port.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IUpstreamSummary } from "../../../application/ports/use-cases/add-upstream.use-case.port.ts";
+import type { IGetUpstreamResult } from "../../../application/ports/use-cases/get-upstream.use-case.port.ts";
+import type { IListUpstreamsResult } from "../../../application/ports/use-cases/list-upstreams.use-case.port.ts";
 import { toPublicAgentId } from "../ids/agent-id.ts";
 import { toPublicUpstreamId } from "../ids/upstream-id.ts";
-import type { UpstreamDetailResponse } from "../schemas/upstream-detail.response.ts";
-import type { UpstreamResponse } from "../schemas/upstream.response.ts";
+import type { IUpstreamDetailResponse } from "../schemas/upstream-detail.response.ts";
+import type { IUpstreamResponse } from "../schemas/upstream.response.ts";
 
-export function toUpstreamResponse(summary: UpstreamSummary): UpstreamResponse {
+export function toUpstreamResponse(summary: IUpstreamSummary): IUpstreamResponse {
   return {
     id: toPublicUpstreamId(summary.id),
     name: summary.name,
@@ -27,7 +27,7 @@ export function toUpstreamResponse(summary: UpstreamSummary): UpstreamResponse {
   };
 }
 
-export function toUpstreamPage(result: ListUpstreamsResult): Page<UpstreamResponse> {
+export function toUpstreamPage(result: IListUpstreamsResult): IPage<IUpstreamResponse> {
   return {
     data: result.items.map(toUpstreamResponse),
     meta: {
@@ -39,7 +39,7 @@ export function toUpstreamPage(result: ListUpstreamsResult): Page<UpstreamRespon
   };
 }
 
-export function toUpstreamDetailResponse(result: GetUpstreamResult): UpstreamDetailResponse {
+export function toUpstreamDetailResponse(result: IGetUpstreamResult): IUpstreamDetailResponse {
   return {
     ...toUpstreamResponse(result),
     grantedAgents: result.grantedAgents.map((agent) => ({

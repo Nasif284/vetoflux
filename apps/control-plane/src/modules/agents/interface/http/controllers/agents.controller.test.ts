@@ -23,7 +23,7 @@ import {
 import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import { createValidationPipe } from "../../../../../shared/interface/http/pipes/validation.pipe.ts";
 import { ARCHIVE_AGENT } from "../../../application/ports/use-cases/archive-agent.use-case.port.ts";
-import type { CreateAgentInput } from "../../../application/ports/use-cases/create-agent.use-case.port.ts";
+import type { ICreateAgentInput } from "../../../application/ports/use-cases/create-agent.use-case.port.ts";
 import { CREATE_AGENT } from "../../../application/ports/use-cases/create-agent.use-case.port.ts";
 import { GET_AGENT } from "../../../application/ports/use-cases/get-agent.use-case.port.ts";
 import { LIST_AGENTS } from "../../../application/ports/use-cases/list-agents.use-case.port.ts";
@@ -198,7 +198,7 @@ async function setup() {
     }
   }
 
-  async function seed(overrides: Partial<CreateAgentInput> = {}, ws = WS) {
+  async function seed(overrides: Partial<ICreateAgentInput> = {}, ws = WS) {
     return createAgent.execute({
       workspaceId: WorkspaceId.create(workspaceUuid(ws)),
       userId: UserId.create(USER_ID),

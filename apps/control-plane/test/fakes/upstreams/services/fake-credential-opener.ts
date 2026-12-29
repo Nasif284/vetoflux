@@ -1,5 +1,5 @@
-import type { CredentialOpener } from "../../../../src/modules/upstreams/application/ports/services/credential-opener.port.ts";
-import type { SealedCredential } from "../../../../src/modules/upstreams/application/ports/services/credential-sealer.port.ts";
+import type { ICredentialOpener } from "../../../../src/modules/upstreams/application/ports/services/credential-opener.port.ts";
+import type { ISealedCredential } from "../../../../src/modules/upstreams/application/ports/services/credential-sealer.port.ts";
 import {
   AuthTypes,
   type AuthType,
@@ -10,8 +10,8 @@ import { UpstreamCredential } from "../../../../src/modules/upstreams/domain/val
 
 export const OPENED_CREDENTIAL_VALUE = "opened-credential-value";
 
-export class FakeCredentialOpener implements CredentialOpener {
-  readonly opened: { sealed: SealedCredential; binding: CredentialBinding; authType: AuthType }[] =
+export class FakeCredentialOpener implements ICredentialOpener {
+  readonly opened: { sealed: ISealedCredential; binding: CredentialBinding; authType: AuthType }[] =
     [];
   readonly openedWhileTransactionOpen: boolean[] = [];
   #failing = false;
@@ -26,7 +26,7 @@ export class FakeCredentialOpener implements CredentialOpener {
   }
 
   open(
-    sealed: SealedCredential,
+    sealed: ISealedCredential,
     binding: CredentialBinding,
     authType: AuthType,
   ): Promise<UpstreamCredential> {

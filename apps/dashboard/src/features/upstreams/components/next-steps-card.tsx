@@ -2,18 +2,18 @@ import { Card } from "../../../shared/ui/card.tsx";
 import { IconCheck } from "../../../shared/ui/icons/check.tsx";
 import type { UpstreamKind } from "../interfaces/upstreams.interfaces.ts";
 
-export interface NextStepsCardProps {
+export interface INextStepsCardProps {
   readonly kind: UpstreamKind;
 }
 
-interface NextSteps {
+interface INextSteps {
   readonly title: string;
   readonly steps: readonly string[];
 }
 
 const GRANT_STEP = "Give agents access with a grant on each agent’s page.";
 
-const NEXT_STEPS: Record<UpstreamKind, NextSteps> = {
+const NEXT_STEPS: Record<UpstreamKind, INextSteps> = {
   mcp_remote: {
     title: "What happens next",
     steps: [
@@ -43,7 +43,7 @@ const NEXT_STEPS: Record<UpstreamKind, NextSteps> = {
   },
 };
 
-export function NextStepsCard({ kind }: NextStepsCardProps) {
+export function NextStepsCard({ kind }: INextStepsCardProps) {
   const { title, steps } = NEXT_STEPS[kind];
 
   return (

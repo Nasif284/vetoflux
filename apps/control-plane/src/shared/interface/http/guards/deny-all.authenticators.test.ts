@@ -1,17 +1,17 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import type { RequestAuthenticator } from "./authentication.guard.ts";
+import type { IRequestAuthenticator } from "./authentication.guard.ts";
 import {
   DenyAllRequestAuthenticator,
   DenyAllWorkspaceAuthorizer,
 } from "./deny-all.authenticators.ts";
-import type { WorkspaceAuthorizer } from "./workspace-access.guard.ts";
+import type { IWorkspaceAuthorizer } from "./workspace-access.guard.ts";
 
 describe("DenyAllRequestAuthenticator", () => {
   it.each(["abc.def.ghi", "good-token", ""])(
     "rejects the token %j with VF_UNAUTHENTICATED",
     async (token) => {
-      const authenticator: RequestAuthenticator = new DenyAllRequestAuthenticator();
+      const authenticator: IRequestAuthenticator = new DenyAllRequestAuthenticator();
       const error: unknown = await authenticator.authenticate(token).then(
         () => undefined,
         (e: unknown) => e,
@@ -25,7 +25,7 @@ describe("DenyAllRequestAuthenticator", () => {
 
 describe("DenyAllWorkspaceAuthorizer", () => {
   it("resolves false for any request", async () => {
-    const authorizer: WorkspaceAuthorizer = new DenyAllWorkspaceAuthorizer();
+    const authorizer: IWorkspaceAuthorizer = new DenyAllWorkspaceAuthorizer();
 
     const allowed = await authorizer.authorize({
       userId: "user-1",

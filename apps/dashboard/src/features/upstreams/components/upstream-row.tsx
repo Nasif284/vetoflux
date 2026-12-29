@@ -5,26 +5,26 @@ import { TableCell, TableRow } from "../../../shared/ui/table.tsx";
 import { PROVIDER_LABELS } from "../constants/providers.ts";
 import { TRANSPORT_LABELS } from "../constants/transports.ts";
 import { KIND_LABELS } from "../constants/upstream-kinds.ts";
-import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { visibleAddress } from "../lib/visible-address.ts";
 import { authLabel } from "../messages/credential-label.messages.ts";
 import { UpstreamStatusBadge } from "./upstream-status-badge.tsx";
 
-export interface UpstreamRowProps {
-  readonly upstream: UpstreamSummary;
+export interface IUpstreamRowProps {
+  readonly upstream: IUpstreamSummary;
   readonly path: string;
 }
 
 const NONE = "—";
 
-function kindDetail({ provider, transport }: UpstreamSummary): string | null {
+function kindDetail({ provider, transport }: IUpstreamSummary): string | null {
   if (provider !== null) {
     return PROVIDER_LABELS[provider];
   }
   return transport !== null ? TRANSPORT_LABELS[transport] : null;
 }
 
-export function UpstreamRow({ upstream, path }: UpstreamRowProps) {
+export function UpstreamRow({ upstream, path }: IUpstreamRowProps) {
   const detail = kindDetail(upstream);
 
   return (

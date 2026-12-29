@@ -2,18 +2,18 @@ import type { ReactNode } from "react";
 import { AppTopBar } from "../../../shared/ui/app-top-bar.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
 
-export interface WorkspaceBreadcrumb {
+export interface IWorkspaceBreadcrumb {
   readonly section: string;
   readonly current: string;
 }
 
-export interface WorkspacePageProps {
+export interface IWorkspacePageProps {
   /** Left out when no workspace is open. */
-  readonly breadcrumb?: WorkspaceBreadcrumb;
+  readonly breadcrumb?: IWorkspaceBreadcrumb;
   readonly children: ReactNode;
 }
 
-export function WorkspacePage({ breadcrumb, children }: WorkspacePageProps) {
+export function WorkspacePage({ breadcrumb, children }: IWorkspacePageProps) {
   return (
     <>
       <AppTopBar

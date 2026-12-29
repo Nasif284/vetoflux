@@ -2,11 +2,11 @@ import { Link } from "react-router";
 import { Logo } from "../../../shared/ui/logo.tsx";
 import { LANDING_CTA } from "../constants/landing.content.ts";
 
-export interface LandingCtaProps {
+export interface ILandingCtaProps {
   readonly signUpPath: string;
 }
 
-export function LandingCta({ signUpPath }: LandingCtaProps) {
+export function LandingCta({ signUpPath }: ILandingCtaProps) {
   return (
     <section className="flex w-full flex-col items-center gap-20 border-t border-border-default bg-bg-subtle px-24 py-64 text-center lg:px-64">
       <Logo variant="symbol" size="md" />

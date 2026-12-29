@@ -1,7 +1,7 @@
-import type { AccountDirectory } from "../../../../src/modules/workspaces/application/ports/services/account-directory.port.ts";
+import type { IAccountDirectory } from "../../../../src/modules/workspaces/application/ports/services/account-directory.port.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 
-export class FakeAccountDirectory implements AccountDirectory {
+export class FakeAccountDirectory implements IAccountDirectory {
   readonly asked: EmailAddress[] = [];
   readonly #accounts: EmailAddress[] = [];
   #failure: Error | null = null;

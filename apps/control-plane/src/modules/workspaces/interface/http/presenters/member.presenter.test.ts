@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { MemberProfile } from "../../../application/ports/repositories/member-profile.repository.port.ts";
-import type { ChangeMemberRoleResult } from "../../../application/ports/use-cases/members/change-member-role.use-case.port.ts";
-import type { ListMembersResult } from "../../../application/ports/use-cases/members/list-members.use-case.port.ts";
+import type { IMemberProfile } from "../../../application/ports/repositories/member-profile.repository.port.ts";
+import type { IChangeMemberRoleResult } from "../../../application/ports/use-cases/members/change-member-role.use-case.port.ts";
+import type { IListMembersResult } from "../../../application/ports/use-cases/members/list-members.use-case.port.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import {
@@ -19,7 +19,7 @@ const USER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 const INVITER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f55";
 const PUBLIC_USER_ID = "usr_0193a5e07b1c7d2e8f3a4b5c6d7e8f77";
 
-function aProfile(): MemberProfile {
+function aProfile(): IMemberProfile {
   return {
     membershipId: MembershipId.create(MEMBERSHIP_UUID),
     userId: UserId.create(USER_UUID),
@@ -32,7 +32,7 @@ function aProfile(): MemberProfile {
   };
 }
 
-function aChangeResult(): ChangeMemberRoleResult {
+function aChangeResult(): IChangeMemberRoleResult {
   return {
     membershipId: MEMBERSHIP_UUID,
     userId: USER_UUID,
@@ -107,7 +107,7 @@ describe("toMemberResponse", () => {
 
 describe("toMemberPage", () => {
   it("puts the members in data and where the page sits in meta", () => {
-    const result: ListMembersResult = {
+    const result: IListMembersResult = {
       items: [aProfile()],
       page: 2,
       limit: 10,

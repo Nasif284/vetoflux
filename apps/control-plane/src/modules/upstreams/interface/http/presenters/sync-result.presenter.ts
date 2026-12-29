@@ -1,11 +1,11 @@
-import type { SyncUpstreamToolsResult } from "../../../application/ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
-import type { TestUpstreamConnectionResult } from "../../../application/ports/use-cases/tools/test-upstream-connection.use-case.port.ts";
-import type { ConnectionTestResponse } from "../schemas/connection-test.response.ts";
-import type { SyncResultResponse } from "../schemas/sync-result.response.ts";
+import type { ISyncUpstreamToolsResult } from "../../../application/ports/use-cases/tools/sync-upstream-tools.use-case.port.ts";
+import type { ITestUpstreamConnectionResult } from "../../../application/ports/use-cases/tools/test-upstream-connection.use-case.port.ts";
+import type { IConnectionTestResponse } from "../schemas/connection-test.response.ts";
+import type { ISyncResultResponse } from "../schemas/sync-result.response.ts";
 
 export function toConnectionTestResponse(
-  result: TestUpstreamConnectionResult,
-): ConnectionTestResponse {
+  result: ITestUpstreamConnectionResult,
+): IConnectionTestResponse {
   return {
     reachable: true,
     toolCount: result.toolCount,
@@ -14,7 +14,7 @@ export function toConnectionTestResponse(
   };
 }
 
-export function toSyncResultResponse(result: SyncUpstreamToolsResult): SyncResultResponse {
+export function toSyncResultResponse(result: ISyncUpstreamToolsResult): ISyncResultResponse {
   return {
     added: result.added,
     changed: result.changed,

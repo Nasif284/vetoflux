@@ -1,25 +1,25 @@
 import { type UseFormReturn, useWatch } from "react-hook-form";
 import { textFieldProps } from "../../../shared/lib/field-props.ts";
 import { TextField } from "../../../shared/ui/text-field.tsx";
-import type { ToolSummary } from "../../tools/index.ts";
-import { UpstreamKinds, type UpstreamSummary } from "../../upstreams/index.ts";
+import type { IToolSummary } from "../../tools/index.ts";
+import { UpstreamKinds, type IUpstreamSummary } from "../../upstreams/index.ts";
 import { ToolScopes } from "../constants/grant-limits.ts";
-import type { AgentGrant, SetAgentGrantInput } from "../interfaces/agents.interfaces.ts";
+import type { IAgentGrant, ISetAgentGrantInput } from "../interfaces/agents.interfaces.ts";
 import type { SetGrantFormValues } from "../validators/set-grant.schema.ts";
 import { GrantScopeChoice } from "./grant-scope-choice.tsx";
 import { GrantToolChecklist } from "./grant-tool-checklist.tsx";
 import { GrantToolNamesField } from "./grant-tool-names-field.tsx";
 
-export type GrantForm = UseFormReturn<SetGrantFormValues, unknown, SetAgentGrantInput>;
+export type GrantForm = UseFormReturn<SetGrantFormValues, unknown, ISetAgentGrantInput>;
 
-export interface GrantAccessFieldsProps {
+export interface IGrantAccessFieldsProps {
   readonly idPrefix: string;
   readonly form: GrantForm;
-  readonly upstream: UpstreamSummary;
+  readonly upstream: IUpstreamSummary;
   readonly upstreamPath: string;
-  readonly savedGrant: AgentGrant | undefined;
+  readonly savedGrant: IAgentGrant | undefined;
   /** Every tool of a remote MCP server; undefined while they load. */
-  readonly tools: readonly ToolSummary[] | undefined;
+  readonly tools: readonly IToolSummary[] | undefined;
   readonly haveToolsFailed: boolean;
   readonly onReloadTools: () => void;
 }
@@ -33,7 +33,7 @@ export function GrantAccessFields({
   tools,
   haveToolsFailed,
   onReloadTools,
-}: GrantAccessFieldsProps) {
+}: IGrantAccessFieldsProps) {
   const { control, register, setValue, formState } = form;
   const { errors, isSubmitted } = formState;
   const [toolScope, tickedNames, typedNames] = useWatch({

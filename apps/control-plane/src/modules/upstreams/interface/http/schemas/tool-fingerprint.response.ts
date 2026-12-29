@@ -1,7 +1,7 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { TOOL_FINGERPRINT_STATUS_VALUES } from "../../../domain/enums/tool-fingerprint-status.enum.ts";
 
-export interface ToolFingerprintResponse {
+export interface IToolFingerprintResponse {
   id: string;
   toolId: string;
   descriptionHash: string;
@@ -17,7 +17,7 @@ export interface ToolFingerprintResponse {
 }
 
 @ApiSchema({ name: "ToolFingerprintResponse" })
-export class ToolFingerprintResponseDoc implements ToolFingerprintResponse {
+export class ToolFingerprintResponseDoc implements IToolFingerprintResponse {
   @ApiProperty({ type: String, pattern: "^fp_[0-9a-f-]{36}$" })
   id!: string;
 

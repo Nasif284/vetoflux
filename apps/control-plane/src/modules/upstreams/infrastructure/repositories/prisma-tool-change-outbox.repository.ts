@@ -6,8 +6,8 @@ import {
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import { writeToolChanges } from "../../../../shared/infrastructure/prisma/tool-change-outbox-writer.ts";
 import type {
-  ToolChange,
-  ToolChangeOutboxRepository,
+  IToolChange,
+  IToolChangeOutboxRepository,
 } from "../../application/ports/repositories/tool-change-outbox.repository.port.ts";
 import {
   ToolChangeDetectors,
@@ -33,7 +33,7 @@ function hashBytes(hash: Uint8Array | undefined): Buffer {
   return Buffer.from(hash ?? []);
 }
 
-function toMessage(change: ToolChange): ToolChanged {
+function toMessage(change: IToolChange): ToolChanged {
   return {
     changeType: WIRE_CHANGE_TYPES[change.changeType],
     toolId: change.toolId.value,
@@ -53,20 +53,20 @@ function toMessage(change: ToolChange): ToolChanged {
   };
 }
 
-export interface ToolChangeOutboxSettings {
+export interface IToolChangeOutboxSettings {
   newId: () => string;
 }
 
-export class PrismaToolChangeOutboxRepository implements ToolChangeOutboxRepository {
+export class PrismaToolChangeOutboxRepository implements IToolChangeOutboxRepository {
   readonly #tx: TransactionClient;
   readonly #newId: () => string;
 
-  constructor(tx: TransactionClient, settings: ToolChangeOutboxSettings) {
+  constructor(tx: TransactionClient, settings: IToolChangeOutboxSettings) {
     this.#tx = tx;
     this.#newId = settings.newId;
   }
 
-  async record(changes: readonly ToolChange[]): Promise<void> {
+  async record(changes: readonly IToolChange[]): Promise<void> {
     const records = changes.map((change) => ({
       id: this.#newId(),
       workspaceId: change.workspaceId.value,

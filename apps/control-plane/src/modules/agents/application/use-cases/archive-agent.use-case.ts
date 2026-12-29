@@ -3,26 +3,26 @@ import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { KeyRevokeReasons } from "../../domain/enums/key-revoke-reason.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
 import type {
-  ArchiveAgent,
-  ArchiveAgentInput,
+  IArchiveAgent,
+  IArchiveAgentInput,
   ArchiveAgentResult,
 } from "../ports/use-cases/archive-agent.use-case.port.ts";
 import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 
-export class ArchiveAgentUseCase implements ArchiveAgent {
-  readonly #transaction: AgentsTransaction;
-  readonly #clock: Clock;
+export class ArchiveAgentUseCase implements IArchiveAgent {
+  readonly #transaction: IAgentsTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: AgentsTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IAgentsTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: ArchiveAgentInput): Promise<ArchiveAgentResult> {
+  async execute(input: IArchiveAgentInput): Promise<ArchiveAgentResult> {
     const agentId = checkedAgentId(input.agentId);
     const { workspaceId, userId } = input;
 

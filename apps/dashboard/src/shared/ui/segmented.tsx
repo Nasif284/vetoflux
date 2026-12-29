@@ -1,11 +1,11 @@
-export interface SegmentItem<T extends string> {
+export interface ISegmentItem<T extends string> {
   readonly id: T;
   readonly label: string;
 }
 
-export interface SegmentedProps<T extends string> {
+export interface ISegmentedProps<T extends string> {
   readonly label: string;
-  readonly items: readonly SegmentItem<T>[];
+  readonly items: readonly ISegmentItem<T>[];
   readonly activeId: T;
   readonly onSelect: (id: T) => void;
 }
@@ -15,7 +15,7 @@ export function Segmented<T extends string>({
   items,
   activeId,
   onSelect,
-}: SegmentedProps<T>) {
+}: ISegmentedProps<T>) {
   return (
     <div
       role="group"

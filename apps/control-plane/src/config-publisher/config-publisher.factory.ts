@@ -6,13 +6,13 @@ import { PinoNestLogger } from "../shared/infrastructure/logging/pino-nest-logge
 import { S4_REDACT_PATHS } from "../shared/infrastructure/logging/redact-paths.ts";
 import { ConfigPublisherModule } from "./config-publisher.module.ts";
 
-export interface ConfigPublisherOverrides {
+export interface IConfigPublisherOverrides {
   logDestination?: { write(line: string): void };
 }
 
 export async function createConfigPublisher(
   config: ConfigPublisherConfig,
-  overrides: ConfigPublisherOverrides = {},
+  overrides: IConfigPublisherOverrides = {},
 ): Promise<INestApplicationContext> {
   const logger = createLogger({
     service: "config-publisher",

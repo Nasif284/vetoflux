@@ -4,12 +4,12 @@ import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
 import { AuthHeaderName } from "../../domain/value-objects/auth-header-name.value-object.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { CredentialSealer } from "../ports/services/credential-sealer.port.ts";
-import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { ICredentialSealer } from "../ports/services/credential-sealer.port.ts";
+import type { IUpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
 import type {
-  RotateUpstreamCredential,
-  RotateUpstreamCredentialInput,
+  IRotateUpstreamCredential,
+  IRotateUpstreamCredentialInput,
   RotateUpstreamCredentialResult,
 } from "../ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
@@ -17,18 +17,22 @@ import { credentialFromInput } from "./credential-from-input.ts";
 import { sealCredential } from "./seal-credential.ts";
 import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
-export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential {
-  readonly #transaction: UpstreamsTransaction;
-  readonly #sealer: CredentialSealer;
-  readonly #clock: Clock;
+export class RotateUpstreamCredentialUseCase implements IRotateUpstreamCredential {
+  readonly #transaction: IUpstreamsTransaction;
+  readonly #sealer: ICredentialSealer;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: UpstreamsTransaction; sealer: CredentialSealer; clock: Clock }) {
+  constructor(deps: {
+    transaction: IUpstreamsTransaction;
+    sealer: ICredentialSealer;
+    clock: IClock;
+  }) {
     this.#transaction = deps.transaction;
     this.#sealer = deps.sealer;
     this.#clock = deps.clock;
   }
 
-  async execute(input: RotateUpstreamCredentialInput): Promise<RotateUpstreamCredentialResult> {
+  async execute(input: IRotateUpstreamCredentialInput): Promise<RotateUpstreamCredentialResult> {
     const upstreamId = checkedUpstreamId(input.upstreamId);
     const authHeaderName =
       input.authHeaderName === undefined ? null : AuthHeaderName.create(input.authHeaderName);

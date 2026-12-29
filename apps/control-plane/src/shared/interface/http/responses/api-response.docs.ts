@@ -1,9 +1,9 @@
 import type { Type } from "@nestjs/common";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import type { PageMeta } from "./api-response.ts";
+import type { IPageMeta } from "./api-response.ts";
 
 @ApiSchema({ name: "PageMeta" })
-export class PageMetaDoc implements PageMeta {
+export class PageMetaDoc implements IPageMeta {
   @ApiProperty({ type: Number, minimum: 1 })
   page!: number;
 

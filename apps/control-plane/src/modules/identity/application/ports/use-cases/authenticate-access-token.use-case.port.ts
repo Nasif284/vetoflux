@@ -1,16 +1,16 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface AuthenticateAccessTokenInput {
+export interface IAuthenticateAccessTokenInput {
   token: string;
 }
 
-export interface AuthenticatedUser {
+export interface IAuthenticatedUser {
   userId: UserId;
   sessionFamilyId: string;
 }
 
-export interface AuthenticateAccessToken {
-  execute(input: AuthenticateAccessTokenInput): Promise<AuthenticatedUser>;
+export interface IAuthenticateAccessToken {
+  execute(input: IAuthenticateAccessTokenInput): Promise<IAuthenticatedUser>;
 }
 
 export const AUTHENTICATE_ACCESS_TOKEN = Symbol("AuthenticateAccessToken");

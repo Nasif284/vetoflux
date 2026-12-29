@@ -7,12 +7,12 @@ import { FixedClock } from "../../../../../../test/fakes/shared/services/fixed-c
 import { SequentialIdGenerator } from "../../../../../../test/fakes/shared/services/sequential-id-generator.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type {
-  NewWorkspaceRepositories,
-  WorkspacesTransaction,
+  INewWorkspaceRepositories,
+  IWorkspacesTransaction,
 } from "../../ports/services/workspaces-transaction.port.ts";
 import { CreateWorkspaceUseCase } from "./create-workspace.use-case.ts";
-import type { CreateWorkspace } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
-import type { CreateWorkspaceInput } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { ICreateWorkspace } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { ICreateWorkspaceInput } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const IP = "198.51.100.9";
@@ -36,12 +36,12 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
   const settings = { workspacesPerUser };
   const createWorkspace = new CreateWorkspaceUseCase({ transaction, ids, clock, settings });
 
-  function input(overrides: Partial<CreateWorkspaceInput> = {}): CreateWorkspaceInput {
+  function input(overrides: Partial<ICreateWorkspaceInput> = {}): ICreateWorkspaceInput {
     return { userId: USER_ID, slug: SLUG, name: NAME, ip: IP, ...overrides };
   }
 
-  function loggedCreateWorkspace(log: string[]): CreateWorkspace {
-    const loggedTransaction: WorkspacesTransaction = {
+  function loggedCreateWorkspace(log: string[]): ICreateWorkspace {
+    const loggedTransaction: IWorkspacesTransaction = {
       asUser: (userId, work) => {
         log.push("transaction.asUser");
         return transaction.asUser(userId, work);
@@ -67,7 +67,7 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
         return transaction.asNewWorkspace(
           workspaceId,
           userId,
-          (repositories: NewWorkspaceRepositories) =>
+          (repositories: INewWorkspaceRepositories) =>
             work({
               workspaces: recordCalls(repositories.workspaces, "workspaces", log),
               memberships: recordCalls(repositories.memberships, "memberships", log),
@@ -85,9 +85,9 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
     });
   }
 
-  function failingOnceCreateWorkspace(): CreateWorkspace {
+  function failingOnceCreateWorkspace(): ICreateWorkspace {
     let failed = false;
-    const flakyTransaction: WorkspacesTransaction = {
+    const flakyTransaction: IWorkspacesTransaction = {
       asUser: (userId, work) => transaction.asUser(userId, work),
       asWorkspace: (scope, work) => transaction.asWorkspace(scope, work),
       asInviteToken: (userId, tokenHash, work) =>
@@ -114,7 +114,7 @@ function setup(workspacesPerUser: number = WORKSPACES_PER_USER) {
     return new CreateWorkspaceUseCase({ transaction: flakyTransaction, ids, clock, settings });
   }
 
-  async function failureOf(request: CreateWorkspaceInput): Promise<DomainError> {
+  async function failureOf(request: ICreateWorkspaceInput): Promise<DomainError> {
     try {
       await createWorkspace.execute(request);
     } catch (error) {

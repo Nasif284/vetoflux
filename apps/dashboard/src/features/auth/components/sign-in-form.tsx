@@ -8,10 +8,10 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useSignIn } from "../hooks/use-sign-in.ts";
-import { mapSignInError, type DisplayError } from "../messages/auth.messages.ts";
+import { mapSignInError, type IDisplayError } from "../messages/auth.messages.ts";
 import { signInSchema, type SignInFormValues } from "../validators/sign-in.schema.ts";
 
-export interface SignInFormProps {
+export interface ISignInFormProps {
   readonly onSignedIn: () => void;
   readonly lockedEmail?: string;
   readonly submitLabel?: string;
@@ -26,7 +26,7 @@ export function SignInForm({
   submitLabel = "Sign in",
   isSubmitting = false,
   forgotPasswordPath,
-}: SignInFormProps) {
+}: ISignInFormProps) {
   const {
     register,
     handleSubmit,
@@ -37,7 +37,7 @@ export function SignInForm({
     defaultValues: { email: lockedEmail ?? "", password: "" },
   });
 
-  const [formError, setFormError] = useState<DisplayError | null>(null);
+  const [formError, setFormError] = useState<IDisplayError | null>(null);
 
   const signInMutation = useSignIn();
   const isBusy = signInMutation.isPending || isSubmitting;

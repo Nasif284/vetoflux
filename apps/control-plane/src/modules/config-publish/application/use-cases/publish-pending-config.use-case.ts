@@ -8,69 +8,69 @@ import {
 import { ConfigPublishErrors } from "../../domain/errors/config-publish.errors.ts";
 import type {
   BundleContentRules,
-  KeyIndexEntry,
-  SelectedContent,
+  IKeyIndexEntry,
+  ISelectedContent,
 } from "../../domain/services/bundle-content-rules.ts";
-import type { BundleUpstream } from "../../domain/value-objects/bundle-content.value-object.ts";
+import type { IBundleUpstream } from "../../domain/value-objects/bundle-content.value-object.ts";
 import type {
-  ConfigSnapshot,
-  SealedCredential,
-  SnapshotUpstream,
+  IConfigSnapshot,
+  ISealedCredential,
+  ISnapshotUpstream,
 } from "../../domain/value-objects/config-snapshot.value-object.ts";
 import type { ConfigVersion } from "../../domain/value-objects/config-version.value-object.ts";
-import type { ClaimedWorkspace } from "../ports/repositories/publication-queue.repository.port.ts";
-import type { BundleEncoder } from "../ports/services/bundle-encoder.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
+import type { IClaimedWorkspace } from "../ports/repositories/publication-queue.repository.port.ts";
+import type { IBundleEncoder } from "../ports/services/bundle-encoder.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
 import type {
-  ConfigPublishRepositories,
-  ConfigPublishTransaction,
+  IConfigPublishRepositories,
+  IConfigPublishTransaction,
 } from "../ports/services/config-publish-transaction.port.ts";
 import type {
-  ConfigStore,
-  PointerTarget,
-  StoredPointer,
+  IConfigStore,
+  IPointerTarget,
+  IStoredPointer,
 } from "../ports/services/config-store.port.ts";
 import type {
-  CredentialResealer,
-  ResealBinding,
+  ICredentialResealer,
+  IResealBinding,
 } from "../ports/services/credential-resealer.port.ts";
 import type {
-  PublishPendingConfig,
-  PublishPendingConfigInput,
+  IPublishPendingConfig,
+  IPublishPendingConfigInput,
   PublishPendingConfigResult,
 } from "../ports/use-cases/publish-pending-config.use-case.port.ts";
 
 // Security: larger bundles could fill the Redis that every gateway reads.
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024;
 
-interface ResealedCredential {
-  credential: SealedCredential | null;
+interface IResealedCredential {
+  credential: ISealedCredential | null;
   /** True when sealing failed for a reason that may pass, such as a key service that is down. */
   mayPassLater: boolean;
 }
 
-interface NewBundle {
-  target: PointerTarget;
+interface INewBundle {
+  target: IPointerTarget;
   bytes: Uint8Array;
-  activeKeys: readonly KeyIndexEntry[];
+  activeKeys: readonly IKeyIndexEntry[];
 }
 
-export class PublishPendingConfigUseCase implements PublishPendingConfig {
-  readonly #transaction: ConfigPublishTransaction;
-  readonly #store: ConfigStore;
-  readonly #resealer: CredentialResealer;
-  readonly #encoder: BundleEncoder;
+export class PublishPendingConfigUseCase implements IPublishPendingConfig {
+  readonly #transaction: IConfigPublishTransaction;
+  readonly #store: IConfigStore;
+  readonly #resealer: ICredentialResealer;
+  readonly #encoder: IBundleEncoder;
   readonly #rules: BundleContentRules;
-  readonly #clock: Clock;
+  readonly #clock: IClock;
   readonly #writeBudgetMs: number;
 
   constructor(deps: {
-    transaction: ConfigPublishTransaction;
-    store: ConfigStore;
-    resealer: CredentialResealer;
-    encoder: BundleEncoder;
+    transaction: IConfigPublishTransaction;
+    store: IConfigStore;
+    resealer: ICredentialResealer;
+    encoder: IBundleEncoder;
     rules: BundleContentRules;
-    clock: Clock;
+    clock: IClock;
     /** No store write starts later than this, and no clean-up later than twice this. */
     writeBudgetMs: number;
   }) {
@@ -83,9 +83,9 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
     this.#writeBudgetMs = deps.writeBudgetMs;
   }
 
-  async execute(input: PublishPendingConfigInput): Promise<PublishPendingConfigResult> {
+  async execute(input: IPublishPendingConfigInput): Promise<PublishPendingConfigResult> {
     const deadline = this.#clock.now().getTime() + this.#writeBudgetMs;
-    const claim: { current: ClaimedWorkspace | null } = { current: null };
+    const claim: { current: IClaimedWorkspace | null } = { current: null };
     try {
       return await this.#transaction.run(async (repositories) => {
         claim.current = await repositories.queue.claimNextWorkspace({ skip: input.skip });
@@ -108,13 +108,13 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
     }
   }
 
-  #waitedMs({ oldestPendingAt }: ClaimedWorkspace): number {
+  #waitedMs({ oldestPendingAt }: IClaimedWorkspace): number {
     return Math.max(0, this.#clock.now().getTime() - oldestPendingAt.getTime());
   }
 
   async #publish(
-    claimed: ClaimedWorkspace,
-    { queue, source }: ConfigPublishRepositories,
+    claimed: IClaimedWorkspace,
+    { queue, source }: IConfigPublishRepositories,
     deadline: number,
   ): Promise<PublishPendingConfigResult> {
     const { workspaceId, publicationId } = claimed;
@@ -162,10 +162,10 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
   // An earlier run moved the pointer to this version and stopped before its commit.
   async #finishEarlierRun(
     workspaceId: WorkspaceId,
-    { version, hash }: StoredPointer,
-    selected: SelectedContent,
+    { version, hash }: IStoredPointer,
+    selected: ISelectedContent,
     publishedAt: Date,
-    queue: ConfigPublishRepositories["queue"],
+    queue: IConfigPublishRepositories["queue"],
   ): Promise<void> {
     await this.#store.setKeyIndex(workspaceId, version, selected.activeKeys);
     await queue.markWritten(workspaceId, version, { hash, publishedAt });
@@ -173,11 +173,11 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
   }
 
   async #build(
-    { publicationId }: ClaimedWorkspace,
-    snapshot: ConfigSnapshot,
-    selected: SelectedContent,
+    { publicationId }: IClaimedWorkspace,
+    snapshot: IConfigSnapshot,
+    selected: ISelectedContent,
     publishedAt: Date,
-  ): Promise<{ bundle: NewBundle; unavailableUpstreamIds: string[] }> {
+  ): Promise<{ bundle: INewBundle; unavailableUpstreamIds: string[] }> {
     const { workspace } = snapshot;
     const resealed = await Promise.all(
       snapshot.upstreams.map((upstream) => this.#withCredential(workspace.id, upstream)),
@@ -212,8 +212,8 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
 
   async #withCredential(
     workspaceId: WorkspaceId,
-    { needsCredential, credential: stored, ...upstream }: SnapshotUpstream,
-  ): Promise<{ upstream: BundleUpstream; mayPassLater: boolean }> {
+    { needsCredential, credential: stored, ...upstream }: ISnapshotUpstream,
+  ): Promise<{ upstream: IBundleUpstream; mayPassLater: boolean }> {
     if (!needsCredential) {
       const credentialState = CredentialStates.NONE;
       return {
@@ -239,7 +239,7 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
   }
 
   // Security: one bad credential blocks its own upstream, never the revocations of the workspace.
-  async #reseal(sealed: SealedCredential, binding: ResealBinding): Promise<ResealedCredential> {
+  async #reseal(sealed: ISealedCredential, binding: IResealBinding): Promise<IResealedCredential> {
     try {
       return { credential: await this.#resealer.reseal(sealed, binding), mayPassLater: false };
     } catch {
@@ -249,7 +249,7 @@ export class PublishPendingConfigUseCase implements PublishPendingConfig {
 
   async #write(
     workspaceId: WorkspaceId,
-    { target, bytes, activeKeys }: NewBundle,
+    { target, bytes, activeKeys }: INewBundle,
     deadline: number,
   ): Promise<void> {
     this.#checkTimeLeft(deadline);

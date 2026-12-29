@@ -1,6 +1,6 @@
 import type { AnyMethod } from "./agents-upstreams-e2e.fixtures.ts";
 
-export interface ToolBody {
+export interface IToolBody {
   id: string;
   upstreamId: string;
   name: string;
@@ -14,11 +14,11 @@ export interface ToolBody {
   version: number;
 }
 
-export interface ToolDetailBody extends ToolBody {
+export interface IToolDetailBody extends IToolBody {
   currentDefinition: Record<string, unknown>;
 }
 
-export interface ToolFingerprintBody {
+export interface IToolFingerprintBody {
   id: string;
   toolId: string;
   descriptionHash: string;
@@ -32,7 +32,7 @@ export interface ToolFingerprintBody {
   isApproved: boolean;
 }
 
-export interface SyncBody {
+export interface ISyncBody {
   added: number;
   changed: number;
   removed: number;
@@ -42,14 +42,14 @@ export interface SyncBody {
   toolCount: number;
 }
 
-export interface ToolRouteIds {
+export interface IToolRouteIds {
   workspaceId: string;
   upstreamId: string;
   toolId: string;
   fingerprintId: string;
 }
 
-export interface ToolRoute {
+export interface IToolRoute {
   name: string;
   method: Exclude<AnyMethod, "PUT" | "DELETE">;
   /** The path in openapi.json, below the workspace. */
@@ -58,7 +58,7 @@ export interface ToolRoute {
   payload?: object;
 }
 
-export function toolRoutes(ids: ToolRouteIds, testBody: object): ToolRoute[] {
+export function toolRoutes(ids: IToolRouteIds, testBody: object): IToolRoute[] {
   const ws = `/workspaces/${ids.workspaceId}`;
   const tool = `${ws}/tools/${ids.toolId}`;
   const review = `${tool}/fingerprints/${ids.fingerprintId}`;

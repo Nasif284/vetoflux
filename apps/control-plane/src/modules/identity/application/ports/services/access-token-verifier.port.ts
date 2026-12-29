@@ -1,15 +1,15 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface VerifiedAccessTokenClaims {
+export interface IVerifiedAccessTokenClaims {
   userId: UserId;
   sessionFamilyId: string;
 }
 
 export type AccessTokenVerification =
-  | { outcome: "valid"; claims: VerifiedAccessTokenClaims }
+  | { outcome: "valid"; claims: IVerifiedAccessTokenClaims }
   | { outcome: "expired" }
   | { outcome: "invalid" };
 
-export interface AccessTokenVerifier {
+export interface IAccessTokenVerifier {
   verify(token: string): Promise<AccessTokenVerification>;
 }

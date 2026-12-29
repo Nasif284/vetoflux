@@ -17,7 +17,7 @@ export type ToolLabels = Readonly<ToolResponse["labels"]>;
 /** Untrusted JSON as the server sent it: show its text only through `UntrustedText`. */
 export type ToolDefinition = Readonly<Record<string, unknown>>;
 
-export interface ToolSummary {
+export interface IToolSummary {
   readonly id: string;
   readonly name: string;
   readonly upstreamId: string;
@@ -32,17 +32,17 @@ export interface ToolSummary {
   readonly version: number;
 }
 
-export interface ToolDetail extends ToolSummary {
+export interface IToolDetail extends IToolSummary {
   /** Read together with `currentFingerprintId`, so the two always belong together. */
   readonly currentDefinition: ToolDefinition;
 }
 
-export interface ToolsPageData {
-  readonly items: readonly ToolSummary[];
+export interface IToolsPageData {
+  readonly items: readonly IToolSummary[];
   readonly meta: PageMeta;
 }
 
-export interface ToolsFilter {
+export interface IToolsFilter {
   /** Null means every status. */
   readonly status: ToolStatus | null;
   /** Null means every upstream. */
@@ -50,7 +50,7 @@ export interface ToolsFilter {
 }
 
 /** One definition that the server has served. */
-export interface ToolVersion {
+export interface IToolVersion {
   readonly id: string;
   /** 1 is the oldest. The API has no numbers: this one is worked out from the list. */
   readonly number: number;
@@ -66,21 +66,21 @@ export interface ToolVersion {
   readonly hasScanFindings: boolean;
 }
 
-export interface ToolVersionsPageData {
-  readonly items: readonly ToolVersion[];
+export interface IToolVersionsPageData {
+  readonly items: readonly IToolVersion[];
   readonly meta: PageMeta;
 }
 
-export interface ToolReview {
+export interface IToolReview {
   /** Null when it is not among the newest 200 versions. */
-  readonly current: ToolVersion | null;
-  readonly approved: ToolVersion | null;
+  readonly current: IToolVersion | null;
+  readonly approved: IToolVersion | null;
   /** The newest rejected version before the current one, among the versions that were read. */
-  readonly lastRejected: ToolVersion | null;
+  readonly lastRejected: IToolVersion | null;
 }
 
 /** Only the fields to change; `version` is the tool's version as last read. */
-export interface UpdateToolInput extends Partial<ToolLabels> {
+export interface IUpdateToolInput extends Partial<ToolLabels> {
   readonly version: number;
   readonly status?: "active" | "disabled";
 }

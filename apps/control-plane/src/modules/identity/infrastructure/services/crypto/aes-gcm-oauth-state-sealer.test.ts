@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { seal } from "@vetoflux/crypto";
 import { describe, expect, it } from "vitest";
-import type { OAuthState } from "../../../application/ports/services/oauth-state-sealer.port.ts";
+import type { IOAuthState } from "../../../application/ports/services/oauth-state-sealer.port.ts";
 import { AesGcmOAuthStateSealer } from "./aes-gcm-oauth-state-sealer.ts";
 
 const key = new Uint8Array(randomBytes(32));
 const encoder = new TextEncoder();
 
-const state: OAuthState = {
+const state: IOAuthState = {
   state: "state-value-Zk3pQ9",
   nonce: "nonce-value-Wm7xT2",
   codeVerifier: "verifier-value-Hq5rB8",

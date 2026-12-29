@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FakeToolRecord, SeedToolOptions } from "../fakes/fake-api-server.ts";
+import type { IFakeToolRecord, ISeedToolOptions } from "../fakes/fake-api-server.ts";
 import { serveDefinition } from "../fakes/fake-tools.ts";
 import {
   button,
@@ -17,11 +17,11 @@ import {
   setupTools,
   TOOLS_API,
   TOOLS_URL,
-  type ToolsWorld,
+  type IToolsWorld,
   WS_ID,
 } from "../support/tools-kit.tsx";
 
-type Versions = NonNullable<SeedToolOptions["versions"]>;
+type Versions = NonNullable<ISeedToolOptions["versions"]>;
 
 const V1 = { definition: { description: "Fetches a page." } };
 const V2 = { definition: { description: "Fetches a page and sends it on." } };
@@ -29,7 +29,7 @@ const GONE_USER = `usr_${"0".repeat(32)}`;
 const MARK = "UNMISTAKABLE-TOOL-TEXT";
 
 /** Version 1 is approved, version 2 is served and waits for a review. */
-function seedChanged(world: ToolsWorld, versions: Versions = [V1, V2]): FakeToolRecord {
+function seedChanged(world: IToolsWorld, versions: Versions = [V1, V2]): IFakeToolRecord {
   return seedTool(world, { versions, approved: 1 });
 }
 
@@ -42,7 +42,7 @@ function expectNoDecision(): void {
   expect(screen.queryByRole("button", { name: /^reject/i })).not.toBeInTheDocument();
 }
 
-function reviewsOf(world: ToolsWorld, decision: "approve" | "reject"): string[] {
+function reviewsOf(world: IToolsWorld, decision: "approve" | "reject"): string[] {
   return world.server.requests
     .filter((req) => req.method === "POST" && req.path.endsWith(`/${decision}`))
     .map((req) => req.path);
@@ -1117,7 +1117,7 @@ describe("tool review: nothing is approved unseen", () => {
 });
 
 describe("tool review: honest answers", () => {
-  function loseAnswer(world: ToolsWorld, method: string, ending: string): void {
+  function loseAnswer(world: IToolsWorld, method: string, ending: string): void {
     intercept(
       world.server,
       (sent, url) => sent === method && url.pathname.endsWith(ending),

@@ -12,7 +12,7 @@ import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspac
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { GetWorkspaceUseCase } from "./get-workspace.use-case.ts";
-import type { GetWorkspaceInput } from "../../ports/use-cases/workspaces/get-workspace.use-case.port.ts";
+import type { IGetWorkspaceInput } from "../../ports/use-cases/workspaces/get-workspace.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77");
@@ -24,7 +24,7 @@ function setup() {
   const transaction = new InMemoryWorkspacesTransaction(store);
   const getWorkspace = new GetWorkspaceUseCase({ transaction });
 
-  function input(): GetWorkspaceInput {
+  function input(): IGetWorkspaceInput {
     return { workspaceId: WORKSPACE_ID, userId: USER_ID };
   }
 
@@ -54,7 +54,7 @@ function setup() {
     store.memberships.set(membership.id.value, membership);
   }
 
-  async function failureOf(request: GetWorkspaceInput): Promise<DomainError> {
+  async function failureOf(request: IGetWorkspaceInput): Promise<DomainError> {
     try {
       await getWorkspace.execute(request);
     } catch (error) {

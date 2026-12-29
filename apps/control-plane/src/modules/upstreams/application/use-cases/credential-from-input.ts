@@ -2,11 +2,11 @@ import { ErrorRules } from "@vetoflux/errors";
 import { AuthTypes, type AuthType } from "../../domain/enums/auth-type.enum.ts";
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
 import { UpstreamCredential } from "../../domain/value-objects/upstream-credential.value-object.ts";
-import type { CredentialInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
+import type { ICredentialInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
 
 type CredentialField = "secret" | "username" | "password";
 
-function present(input: CredentialInput, field: CredentialField): string {
+function present(input: ICredentialInput, field: CredentialField): string {
   const value = input[field];
   if (value === undefined) {
     throw UpstreamsErrors.credentialInvalid(`credential.${field}`, ErrorRules.REQUIRED);
@@ -14,7 +14,7 @@ function present(input: CredentialInput, field: CredentialField): string {
   return value;
 }
 
-function absent(input: CredentialInput, field: CredentialField): void {
+function absent(input: ICredentialInput, field: CredentialField): void {
   if (input[field] !== undefined) {
     throw UpstreamsErrors.credentialInvalid(`credential.${field}`, ErrorRules.NOT_ALLOWED);
   }
@@ -22,7 +22,7 @@ function absent(input: CredentialInput, field: CredentialField): void {
 
 export function credentialFromInput(
   authType: AuthType,
-  input: CredentialInput | undefined,
+  input: ICredentialInput | undefined,
 ): UpstreamCredential | null {
   if (authType === AuthTypes.NONE) {
     if (input !== undefined) {

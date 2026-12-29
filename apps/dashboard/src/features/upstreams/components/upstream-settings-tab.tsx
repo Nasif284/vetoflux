@@ -1,11 +1,11 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { hasFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { useIsMounted } from "../../../shared/hooks/use-is-mounted.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { UpstreamStatuses } from "../constants/upstream-statuses.ts";
 import type { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
-import type { UpstreamChanges, UpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamChanges, IUpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
 import {
   isVersionConflict,
   mapSaveSettingsError,
@@ -17,15 +17,15 @@ import { UpstreamReadOnlySettings } from "./upstream-read-only-settings.tsx";
 import { type SettingsFieldErrors, UpstreamSettingsForm } from "./upstream-settings-form.tsx";
 import { UpstreamStatusCard } from "./upstream-status-card.tsx";
 
-export interface UpstreamSettingsTabProps {
+export interface IUpstreamSettingsTabProps {
   /** From the page: a tab switch unmounts this tab, and a failed write must still be shown. */
   readonly settingsUpdate: ReturnType<typeof useUpdateUpstream>;
   readonly statusUpdate: ReturnType<typeof useUpdateUpstream>;
-  readonly upstream: UpstreamDetail;
+  readonly upstream: IUpstreamDetail;
   readonly canManage: boolean;
   readonly buildAgentPath: (agentId: string) => string;
   readonly onDisable: () => void;
-  readonly onNotice: (notice: DisplayError | null) => void;
+  readonly onNotice: (notice: IDisplayError | null) => void;
 }
 
 export function UpstreamSettingsTab({
@@ -36,7 +36,7 @@ export function UpstreamSettingsTab({
   buildAgentPath,
   onDisable,
   onNotice,
-}: UpstreamSettingsTabProps) {
+}: IUpstreamSettingsTabProps) {
   // A new form after every save and conflict, so no typed credential outlives its request.
   const [formNumber, setFormNumber] = useState(0);
   const isMounted = useIsMounted();
@@ -46,7 +46,7 @@ export function UpstreamSettingsTab({
   }
 
   function save(
-    changes: UpstreamChanges,
+    changes: IUpstreamChanges,
     showFieldErrors: (fieldErrors: SettingsFieldErrors | undefined) => void,
   ): void {
     onNotice(null);

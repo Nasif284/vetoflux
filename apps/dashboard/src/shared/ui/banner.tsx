@@ -6,7 +6,7 @@ import { IconInfo } from "./icons/info.tsx";
 
 export type BannerTone = "info" | "blocked" | "held" | "approved" | "neutral";
 
-export interface BannerProps {
+export interface IBannerProps {
   readonly tone?: BannerTone;
   readonly title: string;
   readonly message?: string;
@@ -15,7 +15,7 @@ export interface BannerProps {
   readonly className?: string;
 }
 
-const TONE_BG: Record<NonNullable<BannerProps["tone"]>, string> = {
+const TONE_BG: Record<NonNullable<IBannerProps["tone"]>, string> = {
   info: "bg-status-info-bg",
   blocked: "bg-status-blocked-bg",
   held: "bg-status-held-bg",
@@ -23,7 +23,7 @@ const TONE_BG: Record<NonNullable<BannerProps["tone"]>, string> = {
   neutral: "bg-bg-muted",
 };
 
-const TONE_ICON_COLOR: Record<NonNullable<BannerProps["tone"]>, string> = {
+const TONE_ICON_COLOR: Record<NonNullable<IBannerProps["tone"]>, string> = {
   info: "text-status-info",
   blocked: "text-status-blocked",
   held: "text-status-held",
@@ -31,7 +31,7 @@ const TONE_ICON_COLOR: Record<NonNullable<BannerProps["tone"]>, string> = {
   neutral: "text-text-secondary",
 };
 
-function BannerIcon({ tone }: { readonly tone: NonNullable<BannerProps["tone"]> }) {
+function BannerIcon({ tone }: { readonly tone: NonNullable<IBannerProps["tone"]> }) {
   switch (tone) {
     case "blocked":
       return <IconBan size={18} />;
@@ -52,7 +52,7 @@ export function Banner({
   action,
   role = tone === "blocked" || tone === "held" ? "alert" : "status",
   className = "",
-}: BannerProps) {
+}: IBannerProps) {
   return (
     <div
       role={role}

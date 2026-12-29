@@ -26,7 +26,7 @@ import { UpstreamTransports } from "../../domain/enums/upstream-transport.enum.t
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
 import { CredentialBinding } from "../../domain/value-objects/credential-binding.value-object.ts";
 import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
-import type { UpdateUpstreamInput } from "../ports/use-cases/update-upstream.use-case.port.ts";
+import type { IUpdateUpstreamInput } from "../ports/use-cases/update-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { UpdateUpstreamUseCase } from "./update-upstream.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -84,8 +84,8 @@ function setup() {
 
   function input(
     upstreamId: string,
-    overrides: Partial<UpdateUpstreamInput> = {},
-  ): UpdateUpstreamInput {
+    overrides: Partial<IUpdateUpstreamInput> = {},
+  ): IUpdateUpstreamInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: USER_ID,

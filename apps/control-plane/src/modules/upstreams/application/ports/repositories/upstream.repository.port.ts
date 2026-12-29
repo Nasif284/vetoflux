@@ -6,20 +6,20 @@ import type { UpstreamKind } from "../../../domain/enums/upstream-kind.enum.ts";
 import type { UpstreamSyncFailure } from "../../../domain/enums/upstream-sync-failure.enum.ts";
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 
-export interface UpstreamWithCredential {
+export interface IUpstreamWithCredential {
   upstream: Upstream;
   credential: CredentialVersion | null;
 }
 
-export interface UpstreamsPage {
-  items: UpstreamWithCredential[];
+export interface IUpstreamsPage {
+  items: IUpstreamWithCredential[];
   totalItems: number;
 }
 
 export type UpstreamSyncResult =
   { outcome: "synced"; syncedAt: Date } | { outcome: "failed"; failure: UpstreamSyncFailure };
 
-export interface UpstreamRepository {
+export interface IUpstreamRepository {
   insert(upstream: Upstream): Promise<void>;
 
   findById(workspaceId: WorkspaceId, id: UpstreamId): Promise<Upstream | null>;
@@ -30,7 +30,7 @@ export interface UpstreamRepository {
     workspaceId: WorkspaceId,
     filter: { kind: UpstreamKind | null },
     pagination: Pagination,
-  ): Promise<UpstreamsPage>;
+  ): Promise<IUpstreamsPage>;
 
   update(upstream: Upstream): Promise<void>;
 

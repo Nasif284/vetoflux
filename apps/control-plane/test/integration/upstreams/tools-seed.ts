@@ -34,7 +34,7 @@ export function aDefinition(name: string, description = "Searches things."): Too
   return ToolDefinition.create({ name, description, inputSchema: { type: "object" } });
 }
 
-export interface FingerprintOverrides {
+export interface IFingerprintOverrides {
   id: string;
   toolId: string;
   name?: string;
@@ -43,7 +43,7 @@ export interface FingerprintOverrides {
   now?: Date;
 }
 
-export function buildFingerprint(options: FingerprintOverrides): ToolFingerprint {
+export function buildFingerprint(options: IFingerprintOverrides): ToolFingerprint {
   return ToolFingerprint.record({
     id: ToolFingerprintId.create(options.id),
     toolId: ToolId.create(options.toolId),
@@ -83,7 +83,7 @@ export function insertFingerprintRow(
             ${fingerprint.status}, ${fingerprint.createdAt}::timestamptz)`;
 }
 
-export interface SeedFingerprint {
+export interface ISeedFingerprint {
   id: string;
   workspaceId?: string;
   toolId: string;
@@ -96,7 +96,7 @@ export interface SeedFingerprint {
 
 export function seedAdminFingerprint(
   db: TransactionClient,
-  options: SeedFingerprint,
+  options: ISeedFingerprint,
 ): Promise<number> {
   const status = options.status ?? ToolFingerprintStatuses.PENDING_REVIEW;
   const reviewed = status !== ToolFingerprintStatuses.PENDING_REVIEW;
@@ -113,7 +113,7 @@ export function seedAdminFingerprint(
             ${createdAt}::timestamptz)`;
 }
 
-export interface SeedTool {
+export interface ISeedTool {
   id: string;
   workspaceId?: string;
   upstreamId: string;
@@ -126,7 +126,7 @@ export interface SeedTool {
   archived?: boolean;
 }
 
-function statusOf(options: SeedTool): string {
+function statusOf(options: ISeedTool): string {
   if (options.disabled === true) {
     return ToolStatuses.DISABLED;
   }
@@ -134,7 +134,7 @@ function statusOf(options: SeedTool): string {
 }
 
 /** A tool and its fingerprint in one transaction, so the deferred checks hold at commit. */
-export async function seedAdminTool(admin: PrismaClient, options: SeedTool): Promise<void> {
+export async function seedAdminTool(admin: PrismaClient, options: ISeedTool): Promise<void> {
   const createdAt = SEEDED_AT.toISOString();
   const name = options.name ?? "search";
   const workspaceId = options.workspaceId ?? WORKSPACE_A;

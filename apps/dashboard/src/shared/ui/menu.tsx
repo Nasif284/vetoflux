@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 
-export interface MenuProps {
+export interface IMenuProps {
   readonly children: ReactNode;
   readonly ariaLabel?: string;
   readonly className?: string;
 }
 
-export interface MenuItemProps {
+export interface IMenuItemProps {
   readonly label: string;
   readonly icon?: ReactNode;
   readonly trailing?: ReactNode;
@@ -16,7 +16,7 @@ export interface MenuItemProps {
   readonly className?: string;
 }
 
-export function Menu({ children, ariaLabel, className = "" }: MenuProps) {
+export function Menu({ children, ariaLabel, className = "" }: IMenuProps) {
   return (
     <div
       role="menu"
@@ -36,7 +36,7 @@ export function MenuItem({
   disabled = false,
   onClick,
   className = "",
-}: MenuItemProps) {
+}: IMenuItemProps) {
   const toneClass = variant === "danger" ? "text-status-blocked" : "text-text-primary";
 
   return (

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { TabPanel, Tabs } from "../../../shared/ui/tabs.tsx";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { UpstreamStatuses } from "../constants/upstream-statuses.ts";
@@ -8,7 +8,7 @@ import { TAB_ITEMS, type UpstreamTab, UpstreamTabs } from "../constants/upstream
 import { useSyncTools } from "../hooks/use-sync-tools.ts";
 import { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
 import type { RenderToolsTab } from "../interfaces/tools-tab.interfaces.ts";
-import type { UpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
 import { mapSyncError, mapSyncErrorAboveTools } from "../messages/sync.messages.ts";
 import { LAST_SYNC_FAILED_COPY } from "../messages/upstreams.messages.ts";
 import { parseUpstreamTab } from "../validators/upstream-tab.schema.ts";
@@ -20,9 +20,9 @@ import { UpstreamCredentialTab } from "./upstream-credential-tab.tsx";
 import { UpstreamHeader } from "./upstream-header.tsx";
 import { UpstreamSettingsTab } from "./upstream-settings-tab.tsx";
 
-export interface UpstreamDetailViewProps {
+export interface IUpstreamDetailViewProps {
   readonly workspaceId: string;
-  readonly upstream: UpstreamDetail;
+  readonly upstream: IUpstreamDetail;
   readonly canManage: boolean;
   readonly upstreamsPath: string;
   readonly buildAgentPath: (agentId: string) => string;
@@ -38,14 +38,14 @@ export function UpstreamDetailView({
   upstreamsPath,
   buildAgentPath,
   renderToolsTab,
-}: UpstreamDetailViewProps) {
+}: IUpstreamDetailViewProps) {
   const tabsId = useId();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const settingsUpdate = useUpdateUpstream(workspaceId, upstream.id);
   const statusUpdate = useUpdateUpstream(workspaceId, upstream.id);
   const [openDialog, setOpenDialog] = useState<OpenDialog>("none");
-  const [notice, setNotice] = useState<DisplayError | null>(null);
+  const [notice, setNotice] = useState<IDisplayError | null>(null);
 
   const [syncError, setSyncError] = useState<unknown>(null);
   const syncTools = useSyncTools(workspaceId);
@@ -81,7 +81,7 @@ export function UpstreamDetailView({
     });
   }
 
-  function syncErrorCopy(): DisplayError | null {
+  function syncErrorCopy(): IDisplayError | null {
     if (syncError === null) {
       return null;
     }

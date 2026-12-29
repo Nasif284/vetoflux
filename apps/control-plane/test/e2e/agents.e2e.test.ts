@@ -17,20 +17,20 @@ import {
   propertyNames,
   routeTable,
   setGrant,
-  type AgentBody,
-  type AgentDetailBody,
-  type CreatedKeyBody,
-  type GrantBody,
-  type KeyBody,
-  type UpstreamDetailBody,
+  type IAgentBody,
+  type IAgentDetailBody,
+  type ICreatedKeyBody,
+  type IGrantBody,
+  type IKeyBody,
+  type IUpstreamDetailBody,
 } from "./fixtures/agents-upstreams-e2e.fixtures.ts";
 import {
   dataOf,
   pageOf,
   WorkspaceWorld,
-  type ErrorBody,
-  type TestUser,
-  type WorkspaceBody,
+  type IErrorBody,
+  type ITestUser,
+  type IWorkspaceBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
@@ -75,12 +75,12 @@ describe("agents e2e", () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
-  async function ownerWithWorkspace(): Promise<{ owner: TestUser; workspace: WorkspaceBody }> {
+  async function ownerWithWorkspace(): Promise<{ owner: ITestUser; workspace: IWorkspaceBody }> {
     const owner = await world.signUp();
     return { owner, workspace: await world.createWorkspace(owner) };
   }
 
-  async function fullScene(owner: TestUser, workspace: WorkspaceBody) {
+  async function fullScene(owner: ITestUser, workspace: IWorkspaceBody) {
     const agent = await createAgent(world, owner, workspace);
     const key = await createKey(world, owner, workspace, agent);
     const upstream = await addUpstream(world, owner, workspace);
@@ -89,10 +89,10 @@ describe("agents e2e", () => {
   }
 
   async function agentDetail(
-    user: TestUser,
-    workspace: WorkspaceBody,
-    agent: AgentBody,
-  ): Promise<AgentDetailBody> {
+    user: ITestUser,
+    workspace: IWorkspaceBody,
+    agent: IAgentBody,
+  ): Promise<IAgentDetailBody> {
     const response = await call(
       world,
       user,
@@ -100,14 +100,14 @@ describe("agents e2e", () => {
       `/workspaces/${workspace.id}/agents/${agent.id}`,
     );
     expect(response.statusCode).toBe(200);
-    return dataOf<AgentDetailBody>(response);
+    return dataOf<IAgentDetailBody>(response);
   }
 
   async function keysOf(
-    user: TestUser,
-    workspace: WorkspaceBody,
-    agent: AgentBody,
-  ): Promise<KeyBody[]> {
+    user: ITestUser,
+    workspace: IWorkspaceBody,
+    agent: IAgentBody,
+  ): Promise<IKeyBody[]> {
     const response = await call(
       world,
       user,
@@ -115,7 +115,7 @@ describe("agents e2e", () => {
       `/workspaces/${workspace.id}/agents/${agent.id}/keys`,
     );
     expect(response.statusCode).toBe(200);
-    return pageOf<KeyBody>(response).data;
+    return pageOf<IKeyBody>(response).data;
   }
 
   describe("without an access token", () => {
@@ -156,7 +156,7 @@ describe("agents e2e", () => {
           const expected = route.method === "GET" ? 200 : 403;
           expect(response.statusCode, route.name).toBe(expected);
           if (expected === 403) {
-            expect(response.json<ErrorBody>().error.code, route.name).toBe("VF_FORBIDDEN");
+            expect(response.json<IErrorBody>().error.code, route.name).toBe("VF_FORBIDDEN");
           }
         }
 
@@ -172,7 +172,7 @@ describe("agents e2e", () => {
           expect.objectContaining({ id: key.id, state: "active", revokedAt: null }),
         ]);
         const agents = await call(world, owner, "GET", `/workspaces/${workspace.id}/agents`);
-        expect(pageOf<AgentBody>(agents).meta.totalItems).toBe(1);
+        expect(pageOf<IAgentBody>(agents).meta.totalItems).toBe(1);
         const upstreams = await call(world, owner, "GET", `/workspaces/${workspace.id}/upstreams`);
         expect(pageOf<{ id: string }>(upstreams).meta.totalItems).toBe(1);
         const detail = await call(
@@ -181,7 +181,7 @@ describe("agents e2e", () => {
           "GET",
           `/workspaces/${workspace.id}/upstreams/${upstream.id}`,
         );
-        expect(dataOf<UpstreamDetailBody>(detail)).toMatchObject({
+        expect(dataOf<IUpstreamDetailBody>(detail)).toMatchObject({
           version: 1,
           status: "active",
           credentialVersion: 1,
@@ -221,7 +221,7 @@ describe("agents e2e", () => {
         const response = await call(world, ownerA, route.method, route.url, route.payload);
 
         expect(response.statusCode, `${route.name} ${route.url}`).toBe(404);
-        expect(response.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
+        expect(response.json<IErrorBody>().error.code).toBe("VF_NOT_FOUND");
         for (const hidden of [sceneB.agent.id, sceneB.agent.name, sceneB.upstream.name]) {
           expect(response.body).not.toContain(hidden);
         }
@@ -256,7 +256,7 @@ describe("agents e2e", () => {
         "GET",
         `/workspaces/${workspaceB.id}/upstreams/${sceneB.upstream.id}`,
       );
-      expect(dataOf<UpstreamDetailBody>(upstreamB)).toMatchObject({
+      expect(dataOf<IUpstreamDetailBody>(upstreamB)).toMatchObject({
         version: 1,
         status: "active",
         credentialVersion: 1,
@@ -300,7 +300,7 @@ describe("agents e2e", () => {
         expect(names).not.toContain("key_hash");
       }
       expect(
-        pageOf<KeyBody>(listed)
+        pageOf<IKeyBody>(listed)
           .data.map((key) => key.keyPrefix)
           .sort(),
       ).toEqual([live.keyPrefix, test.keyPrefix].sort());
@@ -337,7 +337,7 @@ describe("agents e2e", () => {
       );
 
       expect(third.statusCode).toBe(409);
-      expect(third.json<ErrorBody>().error.code).toBe("VF_KEY_LIMIT");
+      expect(third.json<IErrorBody>().error.code).toBe("VF_KEY_LIMIT");
       expect(await keysOf(owner, workspace, agent)).toHaveLength(2);
       const revoked = await call(
         world,
@@ -349,7 +349,7 @@ describe("agents e2e", () => {
         },
       );
       expect(revoked.statusCode).toBe(200);
-      expect(dataOf<KeyBody>(revoked)).toMatchObject({
+      expect(dataOf<IKeyBody>(revoked)).toMatchObject({
         state: "revoked",
         revokeReason: "rotated",
       });
@@ -378,7 +378,7 @@ describe("agents e2e", () => {
       );
 
       expect(second.statusCode).toBe(409);
-      expect(second.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
+      expect(second.json<IErrorBody>().error.code).toBe("VF_CONFLICT");
     });
   });
 
@@ -408,10 +408,10 @@ describe("agents e2e", () => {
 
       for (const response of [withWorkspaceId, withKeyHash]) {
         expect(response.statusCode).toBe(400);
-        expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
+        expect(response.json<IErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       }
       const agents = await call(world, owner, "GET", `/workspaces/${workspace.id}/agents`);
-      expect(pageOf<AgentBody>(agents).data.map((listed) => listed.id)).toEqual([agent.id]);
+      expect(pageOf<IAgentBody>(agents).data.map((listed) => listed.id)).toEqual([agent.id]);
       expect(await keysOf(owner, workspace, agent)).toEqual([]);
     });
   });
@@ -423,12 +423,12 @@ describe("agents e2e", () => {
       const url = `/workspaces/${workspace.id}/agents/${agent.id}`;
       const first = await call(world, owner, "PATCH", url, { version: 1, description: "first" });
       expect(first.statusCode).toBe(200);
-      expect(dataOf<AgentBody>(first).version).toBe(2);
+      expect(dataOf<IAgentBody>(first).version).toBe(2);
 
       const stale = await call(world, owner, "PATCH", url, { version: 1, description: "stale" });
 
       expect(stale.statusCode).toBe(409);
-      expect(stale.json<ErrorBody>().error.code).toBe("VF_VERSION_CONFLICT");
+      expect(stale.json<IErrorBody>().error.code).toBe("VF_VERSION_CONFLICT");
       expect(await agentDetail(owner, workspace, agent)).toMatchObject({
         version: 2,
         description: "first",
@@ -454,7 +454,7 @@ describe("agents e2e", () => {
       });
       expect(agent.id.startsWith("agt_")).toBe(true);
       const listed = await call(world, owner, "GET", base);
-      expect(pageOf<AgentBody>(listed).data.map((item) => item.id)).toEqual([agent.id]);
+      expect(pageOf<IAgentBody>(listed).data.map((item) => item.id)).toEqual([agent.id]);
       expect((await agentDetail(owner, workspace, agent)).grants).toEqual([]);
 
       const paused = await call(world, owner, "PATCH", `${base}/${agent.id}`, {
@@ -462,21 +462,21 @@ describe("agents e2e", () => {
         status: "paused",
         maxCallsPerMinute: 50,
       });
-      expect(dataOf<AgentBody>(paused)).toMatchObject({
+      expect(dataOf<IAgentBody>(paused)).toMatchObject({
         status: "paused",
         maxCallsPerMinute: 50,
         version: 2,
       });
       const pausedList = await call(world, owner, "GET", `${base}?status=paused`);
-      expect(pageOf<AgentBody>(pausedList).data).toHaveLength(1);
+      expect(pageOf<IAgentBody>(pausedList).data).toHaveLength(1);
       const activeList = await call(world, owner, "GET", `${base}?status=active`);
-      expect(pageOf<AgentBody>(activeList).data).toHaveLength(0);
+      expect(pageOf<IAgentBody>(activeList).data).toHaveLength(0);
 
       const keyOne = await createKey(world, owner, workspace, agent);
       const keyTwo = await createKey(world, owner, workspace, agent);
       const archived = await call(world, owner, "DELETE", `${base}/${agent.id}`);
       expect(archived.statusCode).toBe(200);
-      expect(dataOf<AgentBody>(archived).archivedAt).not.toBeNull();
+      expect(dataOf<IAgentBody>(archived).archivedAt).not.toBeNull();
       const keys = await keysOf(owner, workspace, agent);
       expect(keys.map((key) => key.id).sort()).toEqual([keyOne.id, keyTwo.id].sort());
       for (const key of keys) {
@@ -484,12 +484,12 @@ describe("agents e2e", () => {
         expect(key.revokedAt).not.toBeNull();
       }
       const defaultList = await call(world, owner, "GET", base);
-      expect(pageOf<AgentBody>(defaultList).data).toEqual([]);
+      expect(pageOf<IAgentBody>(defaultList).data).toEqual([]);
       const archivedList = await call(world, owner, "GET", `${base}?status=archived`);
-      expect(pageOf<AgentBody>(archivedList).data.map((item) => item.id)).toEqual([agent.id]);
+      expect(pageOf<IAgentBody>(archivedList).data.map((item) => item.id)).toEqual([agent.id]);
       const again = await call(world, owner, "DELETE", `${base}/${agent.id}`);
       expect(again.statusCode).toBe(409);
-      expect(again.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
+      expect(again.json<IErrorBody>().error.code).toBe("VF_CONFLICT");
     });
 
     it("a taken name answers 409 VF_CONFLICT and an invalid status filter answers 400", async () => {
@@ -508,15 +508,15 @@ describe("agents e2e", () => {
       );
 
       expect(taken.statusCode).toBe(409);
-      expect(taken.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
+      expect(taken.json<IErrorBody>().error.code).toBe("VF_CONFLICT");
       expect(badFilter.statusCode).toBe(400);
-      expect(badFilter.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
+      expect(badFilter.json<IErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
     });
   });
 
   describe("grants", () => {
     // Stored directly, because this suite has no MCP server to sync from.
-    function seedSearchTool(workspace: WorkspaceBody, upstream: { id: string }): Promise<void> {
+    function seedSearchTool(workspace: IWorkspaceBody, upstream: { id: string }): Promise<void> {
       return seedAdminTool(admin, {
         id: randomUUID(),
         workspaceId: workspace.id.replace("ws_", ""),
@@ -538,7 +538,7 @@ describe("agents e2e", () => {
         allowedToolNames: ["search"],
       });
       expect(listed.statusCode).toBe(200);
-      expect(dataOf<GrantBody>(listed)).toMatchObject({
+      expect(dataOf<IGrantBody>(listed)).toMatchObject({
         upstreamId: upstream.id,
         upstreamName: upstream.name,
         toolScope: "listed",
@@ -549,13 +549,13 @@ describe("agents e2e", () => {
       ]);
 
       const all = await call(world, owner, "PUT", url, { toolScope: "all" });
-      expect(dataOf<GrantBody>(all)).toMatchObject({ toolScope: "all", allowedToolNames: [] });
+      expect(dataOf<IGrantBody>(all)).toMatchObject({ toolScope: "all", allowedToolNames: [] });
       const removed = await call(world, owner, "DELETE", url);
       expect(removed.statusCode).toBe(200);
       expect((await agentDetail(owner, workspace, agent)).grants).toEqual([]);
       const missing = await call(world, owner, "DELETE", url);
       expect(missing.statusCode).toBe(404);
-      expect(missing.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
+      expect(missing.json<IErrorBody>().error.code).toBe("VF_NOT_FOUND");
     });
 
     it("a listed grant naming an unknown tool answers 400 unknown_tool and does not echo it", async () => {
@@ -759,7 +759,7 @@ describe("agents e2e", () => {
   it("an approver reading an agent never sees a key secret created by the owner", async () => {
     const { owner, workspace } = await ownerWithWorkspace();
     const agent = await createAgent(world, owner, workspace);
-    const key: CreatedKeyBody = await createKey(world, owner, workspace, agent);
+    const key: ICreatedKeyBody = await createKey(world, owner, workspace, agent);
     const approver = await world.joinAs(owner, workspace, "approver");
 
     const keys = await call(

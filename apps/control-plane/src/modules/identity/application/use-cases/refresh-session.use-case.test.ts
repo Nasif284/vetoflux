@@ -15,15 +15,15 @@ import { DisplayName } from "../../domain/value-objects/display-name.value-objec
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
+  IIdentityRepositories,
+  IIdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
 import { IssueSessionUseCase } from "./issue-session.use-case.ts";
-import type { IssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
+import type { IIssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
 import { RefreshSessionUseCase } from "./refresh-session.use-case.ts";
-import type { RefreshSessionInput } from "../ports/use-cases/refresh-session.use-case.port.ts";
+import type { IRefreshSessionInput } from "../ports/use-cases/refresh-session.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const ACCESS_TTL_SECONDS = 900;
@@ -34,7 +34,7 @@ function daysAfter(base: Date, days: number): Date {
 }
 
 function setup(
-  options: { lookup?: (store: InMemoryIdentityStore) => IdentityLookupRepository } = {},
+  options: { lookup?: (store: InMemoryIdentityStore) => IIdentityLookupRepository } = {},
 ) {
   const store = new InMemoryIdentityStore();
   const transaction = new InMemoryIdentityTransaction(store);
@@ -67,7 +67,7 @@ function setup(
   }
   seedUser();
 
-  function startSession(): Promise<IssuedSession> {
+  function startSession(): Promise<IIssuedSession> {
     return transaction.asUser(USER_ID, (repositories) =>
       issueSession.execute({
         userId: USER_ID,
@@ -78,7 +78,7 @@ function setup(
     );
   }
 
-  function refresh(refreshToken: string | null, input: Partial<RefreshSessionInput> = {}) {
+  function refresh(refreshToken: string | null, input: Partial<IRefreshSessionInput> = {}) {
     return refreshSession.execute({
       refreshToken,
       ip: input.ip === undefined ? "198.51.100.20" : input.ip,
@@ -448,13 +448,13 @@ describe("RefreshSession", () => {
     const { transaction, tokens, accessTokens, ids, clock, startSession } = setup();
     const first = await startSession();
     const log: string[] = [];
-    const loggedTransaction: IdentityTransaction = {
+    const loggedTransaction: IIdentityTransaction = {
       asSignup: (work) => transaction.asSignup(work),
       asSignupToken: (hash, work) => transaction.asSignupToken(hash, work),
       asNewUser: (userId, hash, work) => transaction.asNewUser(userId, hash, work),
       asNewInvitedUser: (userId, work) => transaction.asNewInvitedUser(userId, work),
       asUser: (userId, work) =>
-        transaction.asUser(userId, (repositories: IdentityRepositories) =>
+        transaction.asUser(userId, (repositories: IIdentityRepositories) =>
           work({
             ...repositories,
             users: recordCalls(repositories.users, "users", log),

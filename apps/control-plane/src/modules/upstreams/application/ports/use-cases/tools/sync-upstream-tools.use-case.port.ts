@@ -1,13 +1,13 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
-export interface SyncUpstreamToolsInput {
+export interface ISyncUpstreamToolsInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   upstreamId: string;
 }
 
-export interface SyncUpstreamToolsResult {
+export interface ISyncUpstreamToolsResult {
   added: number;
   /** Includes tools that returned to their approved definition. */
   changed: number;
@@ -21,8 +21,8 @@ export interface SyncUpstreamToolsResult {
   syncedAt: Date;
 }
 
-export interface SyncUpstreamTools {
-  execute(input: SyncUpstreamToolsInput): Promise<SyncUpstreamToolsResult>;
+export interface ISyncUpstreamTools {
+  execute(input: ISyncUpstreamToolsInput): Promise<ISyncUpstreamToolsResult>;
 }
 
 export const SYNC_UPSTREAM_TOOLS = Symbol("SyncUpstreamTools");

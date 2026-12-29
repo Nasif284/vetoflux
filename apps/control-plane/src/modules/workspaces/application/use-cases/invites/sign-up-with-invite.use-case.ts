@@ -7,19 +7,19 @@ import {
 } from "../../../domain/enums/rate-limit-scope.enum.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ClientAddress } from "../../../../../shared/domain/value-objects/client-address.value-object.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { InvitedAccounts } from "../../ports/services/invited-accounts.port.ts";
-import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
-import type { RateLimiter, RateLimitSetting } from "../../ports/services/rate-limiter.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IInvitedAccounts } from "../../ports/services/invited-accounts.port.ts";
+import type { IOpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
+import type { IRateLimiter, IRateLimitSetting } from "../../ports/services/rate-limiter.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  RedeemInvite,
-  RedeemInviteResult,
+  IRedeemInvite,
+  IRedeemInviteResult,
 } from "../../ports/use-cases/invites/redeem-invite.use-case.port.ts";
 import type {
-  SignUpWithInvite,
-  SignUpWithInviteInput,
-  SignUpWithInviteResult,
+  ISignUpWithInvite,
+  ISignUpWithInviteInput,
+  ISignUpWithInviteResult,
 } from "../../ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
 
 const MAX_TOKEN_LENGTH = 43;
@@ -28,24 +28,24 @@ function hexOf(tokenHash: TokenHash): string {
   return Array.from(tokenHash.toBytes(), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export class SignUpWithInviteUseCase implements SignUpWithInvite {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #accounts: InvitedAccounts;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #rateLimiter: RateLimiter;
-  readonly #clock: Clock;
-  readonly #redeemInvite: RedeemInvite;
-  readonly #signUpPerIp: RateLimitSetting;
-  readonly #signUpPerToken: RateLimitSetting;
+export class SignUpWithInviteUseCase implements ISignUpWithInvite {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #accounts: IInvitedAccounts;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #rateLimiter: IRateLimiter;
+  readonly #clock: IClock;
+  readonly #redeemInvite: IRedeemInvite;
+  readonly #signUpPerIp: IRateLimitSetting;
+  readonly #signUpPerToken: IRateLimitSetting;
 
   constructor(deps: {
-    transaction: WorkspacesTransaction;
-    accounts: InvitedAccounts;
-    tokens: OpaqueTokenFactory;
-    rateLimiter: RateLimiter;
-    clock: Clock;
-    redeemInvite: RedeemInvite;
-    settings: { signUpPerIp: RateLimitSetting; signUpPerToken: RateLimitSetting };
+    transaction: IWorkspacesTransaction;
+    accounts: IInvitedAccounts;
+    tokens: IOpaqueTokenFactory;
+    rateLimiter: IRateLimiter;
+    clock: IClock;
+    redeemInvite: IRedeemInvite;
+    settings: { signUpPerIp: IRateLimitSetting; signUpPerToken: IRateLimitSetting };
   }) {
     this.#transaction = deps.transaction;
     this.#accounts = deps.accounts;
@@ -57,7 +57,7 @@ export class SignUpWithInviteUseCase implements SignUpWithInvite {
     this.#signUpPerToken = deps.settings.signUpPerToken;
   }
 
-  async execute(input: SignUpWithInviteInput): Promise<SignUpWithInviteResult> {
+  async execute(input: ISignUpWithInviteInput): Promise<ISignUpWithInviteResult> {
     await this.#limit(
       RateLimitScopes.INVITE_SIGN_UP_BY_IP,
       ClientAddress.create(input.ip).value,
@@ -93,7 +93,7 @@ export class SignUpWithInviteUseCase implements SignUpWithInvite {
     };
   }
 
-  async #limit(scope: RateLimitScope, subject: string, setting: RateLimitSetting): Promise<void> {
+  async #limit(scope: RateLimitScope, subject: string, setting: IRateLimitSetting): Promise<void> {
     const { allowed } = await this.#rateLimiter.hit({ scope, subject, ...setting });
     if (!allowed) {
       throw WorkspacesErrors.tooManyInviteAttempts();
@@ -120,7 +120,7 @@ export class SignUpWithInviteUseCase implements SignUpWithInvite {
     tokenHash: TokenHash,
     checked: Invite,
     ip: string | null,
-  ): Promise<RedeemInviteResult> {
+  ): Promise<IRedeemInviteResult> {
     return this.#transaction.withinInviteSignUp(userId, tokenHash, async (repositories) => {
       const invite = await repositories.invites.findByHashForUpdate(tokenHash);
       if (invite === null) {

@@ -1,15 +1,15 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { GoogleButton, SignInForm } from "../../auth/index.ts";
-import type { InvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
+import type { IInvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
 import { InviteSummary } from "./invite-summary.tsx";
 
-export interface AcceptInviteHasAccountProps {
-  readonly preview: InvitePreviewSummary;
+export interface IAcceptInviteHasAccountProps {
+  readonly preview: IInvitePreviewSummary;
   readonly appPath: string;
   readonly forgotPasswordPath: string;
   readonly showAlreadyHasAccountBanner: boolean;
-  readonly acceptBanner: DisplayError | null;
+  readonly acceptBanner: IDisplayError | null;
   readonly isAccepting: boolean;
   readonly onSignedIn: () => void;
 }
@@ -22,7 +22,7 @@ export function AcceptInviteHasAccount({
   acceptBanner,
   isAccepting,
   onSignedIn,
-}: AcceptInviteHasAccountProps) {
+}: IAcceptInviteHasAccountProps) {
   return (
     <div className="flex flex-col gap-20">
       <InviteSummary preview={preview} mode="has-account" />

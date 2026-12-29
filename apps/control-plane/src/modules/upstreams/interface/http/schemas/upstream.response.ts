@@ -5,7 +5,7 @@ import { UPSTREAM_KIND_VALUES } from "../../../domain/enums/upstream-kind.enum.t
 import { UPSTREAM_STATUS_VALUES } from "../../../domain/enums/upstream-status.enum.ts";
 import { UPSTREAM_TRANSPORT_VALUES } from "../../../domain/enums/upstream-transport.enum.ts";
 
-export interface UpstreamResponse {
+export interface IUpstreamResponse {
   id: string;
   name: string;
   kind: string;
@@ -25,7 +25,7 @@ export interface UpstreamResponse {
 
 // Security: no field carries the credential, its ciphertext, nonce, wrapped key or KEK id.
 @ApiSchema({ name: "UpstreamResponse" })
-export class UpstreamResponseDoc implements UpstreamResponse {
+export class UpstreamResponseDoc implements IUpstreamResponse {
   @ApiProperty({ type: String, pattern: "^up_[0-9a-f-]{36}$" })
   id!: string;
 

@@ -1,4 +1,4 @@
-import { LocalKeyEncryptionKey, openEnvelope, type KeyEncryptionKey } from "@vetoflux/crypto";
+import { LocalKeyEncryptionKey, openEnvelope, type IKeyEncryptionKey } from "@vetoflux/crypto";
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ const BINDING = CredentialBinding.create({
   version: 1,
 });
 
-class FailingKek implements KeyEncryptionKey {
+class FailingKek implements IKeyEncryptionKey {
   readonly id = "failing-kek";
 
   wrap(): Promise<Uint8Array> {

@@ -7,11 +7,11 @@ import { ToolStatuses, type ToolStatus } from "../enums/tool-status.enum.ts";
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 import type { ToolFingerprintId } from "../value-objects/tool-fingerprint-id.value-object.ts";
 import type { ToolId } from "../value-objects/tool-id.value-object.ts";
-import type { ToolLabels, ToolLabelsInput } from "../value-objects/tool-labels.value-object.ts";
+import type { ToolLabels, IToolLabelsInput } from "../value-objects/tool-labels.value-object.ts";
 import type { UpstreamId } from "../value-objects/upstream-id.value-object.ts";
 import type { ToolFingerprint } from "./tool-fingerprint.entity.ts";
 
-interface ToolState {
+interface IToolState {
   id: ToolId;
   upstreamId: UpstreamId;
   name: ToolName;
@@ -29,7 +29,7 @@ interface ToolState {
   version: number;
 }
 
-export interface DiscoverToolInput {
+export interface IDiscoverToolInput {
   id: ToolId;
   upstreamId: UpstreamId;
   fingerprint: ToolFingerprint;
@@ -37,10 +37,10 @@ export interface DiscoverToolInput {
   now: Date;
 }
 
-export type RestoreToolInput = Omit<ToolState, "isDisabled"> & { status: ToolStatus };
+export type RestoreToolInput = Omit<IToolState, "isDisabled"> & { status: ToolStatus };
 
-export interface ToolSettingsPatch {
-  labels?: Partial<ToolLabelsInput>;
+export interface IToolSettingsPatch {
+  labels?: Partial<IToolLabelsInput>;
   status?: ToolStatus;
 }
 
@@ -50,18 +50,18 @@ function copyDate(date: Date | null): Date | null {
   return date === null ? null : new Date(date.getTime());
 }
 
-function hasAnyLabel(labels: Partial<ToolLabelsInput>): boolean {
+function hasAnyLabel(labels: Partial<IToolLabelsInput>): boolean {
   return Object.values<boolean | undefined>(labels).some((value) => value !== undefined);
 }
 
 export class Tool {
-  readonly #state: ToolState;
+  readonly #state: IToolState;
 
-  private constructor(state: ToolState) {
+  private constructor(state: IToolState) {
     this.#state = state;
   }
 
-  static discover(input: DiscoverToolInput): Tool {
+  static discover(input: IDiscoverToolInput): Tool {
     const { fingerprint } = input;
     if (!fingerprint.toolId.equals(input.id)) {
       throw UpstreamsErrors.fingerprintOfAnotherTool();
@@ -214,7 +214,7 @@ export class Tool {
   }
 
   changeSettings(
-    patch: ToolSettingsPatch,
+    patch: IToolSettingsPatch,
     expectedVersion: number,
     now: Date,
   ): { changedFields: string[] } {

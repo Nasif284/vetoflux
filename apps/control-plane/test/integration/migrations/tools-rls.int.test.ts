@@ -59,21 +59,21 @@ const FUNCTIONS = [
 
 type Queryable = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
 
-interface ToolSeed {
+interface IToolSeed {
   name: string;
   status: string;
   labelSource: string;
   approvedFingerprintId: string | null;
 }
 
-const VALID_TOOL: ToolSeed = {
+const VALID_TOOL: IToolSeed = {
   name: "read_file",
   status: ToolStatuses.HELD,
   labelSource: LabelSources.SUGGESTED,
   approvedFingerprintId: null,
 };
 
-interface FingerprintSeed {
+interface IFingerprintSeed {
   descriptionHash: Buffer;
   schemaHash: Buffer;
   definition: string;
@@ -82,7 +82,7 @@ interface FingerprintSeed {
   reviewedAt: Date | null;
 }
 
-const VALID_FINGERPRINT: FingerprintSeed = {
+const VALID_FINGERPRINT: IFingerprintSeed = {
   descriptionHash: Buffer.alloc(32, 1),
   schemaHash: Buffer.alloc(32, 2),
   definition: JSON.stringify({ name: "read_file", inputSchema: { type: "object" } }),
@@ -93,13 +93,13 @@ const VALID_FINGERPRINT: FingerprintSeed = {
 
 const OTHER_SCHEMA_HASH = Buffer.alloc(32, 3);
 
-interface FingerprintState {
+interface IFingerprintState {
   status: string;
   reviewed_by: string | null;
   reviewed_at: Date | null;
 }
 
-interface SealedRow {
+interface ISealedRow {
   credential_version: number;
   ciphertext: Uint8Array;
   nonce: Uint8Array;
@@ -159,7 +159,7 @@ function insertTool(
   workspaceId: string,
   upstreamId: string,
   currentFingerprintId: string,
-  overrides: Partial<ToolSeed> = {},
+  overrides: Partial<IToolSeed> = {},
 ): Promise<number> {
   const row = { ...VALID_TOOL, ...overrides };
   return db.$executeRaw`
@@ -176,7 +176,7 @@ function insertFingerprint(
   id: string,
   workspaceId: string,
   toolId: string,
-  overrides: Partial<FingerprintSeed> = {},
+  overrides: Partial<IFingerprintSeed> = {},
 ): Promise<number> {
   const row = { ...VALID_FINGERPRINT, ...overrides };
   return db.$executeRaw`
@@ -187,7 +187,7 @@ function insertFingerprint(
       ${row.reviewedAt}::timestamptz)`;
 }
 
-const APPROVED_FINGERPRINT: Partial<FingerprintSeed> = {
+const APPROVED_FINGERPRINT: Partial<IFingerprintSeed> = {
   status: ToolFingerprintStatuses.APPROVED,
   reviewedBy: USER_A,
   reviewedAt: REVIEWED_AT,
@@ -200,8 +200,8 @@ async function insertToolWithFingerprint(
   workspaceId: string,
   upstreamId: string,
   fingerprintId: string,
-  tool: Partial<ToolSeed> = {},
-  fingerprint: Partial<FingerprintSeed> = {},
+  tool: Partial<IToolSeed> = {},
+  fingerprint: Partial<IFingerprintSeed> = {},
 ): Promise<void> {
   await insertTool(db, id, workspaceId, upstreamId, fingerprintId, tool);
   await insertFingerprint(db, fingerprintId, workspaceId, id, fingerprint);
@@ -230,8 +230,8 @@ function review(
     WHERE id = ${id}::uuid`;
 }
 
-function sealedCredential(db: Queryable, upstreamId: string): Promise<SealedRow[]> {
-  return db.$queryRaw<SealedRow[]>`
+function sealedCredential(db: Queryable, upstreamId: string): Promise<ISealedRow[]> {
+  return db.$queryRaw<ISealedRow[]>`
     SELECT credential_version, ciphertext, nonce, wrapped_dek, kek_id
     FROM upstreams_sealed_credential(${upstreamId}::uuid)`;
 }
@@ -304,8 +304,8 @@ describe("tools migration: tools, tool_fingerprints, RLS, grants and functions",
     workspaceId: string,
     upstreamId: string,
     fingerprintId: string,
-    tool: Partial<ToolSeed> = {},
-    fingerprint: Partial<FingerprintSeed> = {},
+    tool: Partial<IToolSeed> = {},
+    fingerprint: Partial<IFingerprintSeed> = {},
   ): Promise<void> {
     return admin.$transaction((tx) =>
       insertToolWithFingerprint(tx, id, workspaceId, upstreamId, fingerprintId, tool, fingerprint),
@@ -317,8 +317,8 @@ describe("tools migration: tools, tool_fingerprints, RLS, grants and functions",
     await seedTool(TOOL_B, WORKSPACE_B, UPSTREAM_B, FINGERPRINT_B);
   }
 
-  async function fingerprintState(id: string): Promise<FingerprintState | undefined> {
-    const rows = await admin.$queryRaw<FingerprintState[]>`
+  async function fingerprintState(id: string): Promise<IFingerprintState | undefined> {
+    const rows = await admin.$queryRaw<IFingerprintState[]>`
       SELECT status, reviewed_by, reviewed_at FROM tool_fingerprints WHERE id = ${id}::uuid`;
     return rows[0];
   }
@@ -673,7 +673,7 @@ describe("tools migration: tools, tool_fingerprints, RLS, grants and functions",
   });
 
   describe("CHECKs refuse bad tool and fingerprint rows", () => {
-    const badTools: readonly [string, Partial<ToolSeed>][] = [
+    const badTools: readonly [string, Partial<IToolSeed>][] = [
       ["an empty name", { name: "" }],
       ["a 129-character name", { name: "a".repeat(129) }],
       ["a name with a space", { name: "read file" }],
@@ -737,7 +737,7 @@ describe("tools migration: tools, tool_fingerprints, RLS, grants and functions",
     });
 
     const { APPROVED, REJECTED, PENDING_REVIEW } = ToolFingerprintStatuses;
-    const badFingerprints: readonly [string, Partial<FingerprintSeed>][] = [
+    const badFingerprints: readonly [string, Partial<IFingerprintSeed>][] = [
       ["a 31-byte description_hash", { descriptionHash: Buffer.alloc(31, 1) }],
       ["a 33-byte description_hash", { descriptionHash: Buffer.alloc(33, 1) }],
       ["a 31-byte schema_hash", { schemaHash: Buffer.alloc(31, 3) }],

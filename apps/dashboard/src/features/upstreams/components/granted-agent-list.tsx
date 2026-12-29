@@ -1,13 +1,13 @@
 import { Link } from "react-router";
-import type { GrantedAgent } from "../interfaces/upstreams.interfaces.ts";
+import type { IGrantedAgent } from "../interfaces/upstreams.interfaces.ts";
 import { DetailRow } from "./detail-row.tsx";
 
-export interface GrantedAgentListProps {
-  readonly agents: readonly GrantedAgent[];
+export interface IGrantedAgentListProps {
+  readonly agents: readonly IGrantedAgent[];
   readonly buildAgentPath: (agentId: string) => string;
 }
 
-export function GrantedAgentList({ agents, buildAgentPath }: GrantedAgentListProps) {
+export function GrantedAgentList({ agents, buildAgentPath }: IGrantedAgentListProps) {
   return agents.map(({ agentId, agentName }) => (
     <DetailRow key={agentId} label={agentName}>
       <Link

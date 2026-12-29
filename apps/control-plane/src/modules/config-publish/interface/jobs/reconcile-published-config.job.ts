@@ -1,26 +1,26 @@
 import type { Logger } from "@vetoflux/logger";
 import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type {
-  ReconcilePublishedConfig,
-  ReconcilePublishedConfigResult,
+  IReconcilePublishedConfig,
+  IReconcilePublishedConfigResult,
 } from "../../application/ports/use-cases/reconcile-published-config.use-case.port.ts";
 
-export interface ReconcilePublishedConfigJobSettings {
+export interface IReconcilePublishedConfigJobSettings {
   intervalMs: number;
 }
 
 export class ReconcilePublishedConfigJob {
-  readonly #reconcilePublishedConfig: Pick<ReconcilePublishedConfig, "execute">;
+  readonly #reconcilePublishedConfig: Pick<IReconcilePublishedConfig, "execute">;
   readonly #logger: Logger;
-  readonly #settings: ReconcilePublishedConfigJobSettings;
+  readonly #settings: IReconcilePublishedConfigJobSettings;
   #running = false;
   #loop: Promise<void> | null = null;
   #wake: (() => void) | null = null;
 
   constructor(deps: {
-    reconcilePublishedConfig: Pick<ReconcilePublishedConfig, "execute">;
+    reconcilePublishedConfig: Pick<IReconcilePublishedConfig, "execute">;
     logger: Logger;
-    settings: ReconcilePublishedConfigJobSettings;
+    settings: IReconcilePublishedConfigJobSettings;
   }) {
     this.#reconcilePublishedConfig = deps.reconcilePublishedConfig;
     this.#logger = deps.logger;
@@ -49,7 +49,7 @@ export class ReconcilePublishedConfigJob {
   }
 
   async #runOnce(): Promise<void> {
-    let result: ReconcilePublishedConfigResult;
+    let result: IReconcilePublishedConfigResult;
     try {
       result = await this.#reconcilePublishedConfig.execute();
     } catch (error) {

@@ -1,11 +1,11 @@
 import type { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
 import type { Upstream } from "../../domain/entities/upstream.entity.ts";
-import type { UpstreamSummary } from "../ports/use-cases/add-upstream.use-case.port.ts";
+import type { IUpstreamSummary } from "../ports/use-cases/add-upstream.use-case.port.ts";
 
 export function toUpstreamSummary(
   upstream: Upstream,
   credential: CredentialVersion | null,
-): UpstreamSummary {
+): IUpstreamSummary {
   return {
     id: upstream.id.value,
     name: upstream.name.value,
