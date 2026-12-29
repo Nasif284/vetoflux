@@ -1,5 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
+import { recordCalls } from "../../../../../../test/fakes/shared/services/call-recorder.ts";
 import { FixedClock } from "../../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { InMemoryWorkspacesStore } from "../../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
 import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
@@ -387,6 +388,34 @@ describe("ChangeMemberRole", () => {
       ]);
     },
   );
+
+  it("ChangeMemberRole deletes the open invites before it records the first event", async () => {
+    const { store, transaction, changeMemberRole, addCaller, addMember, addInviteBy, requestFor } =
+      setup();
+    addCaller("owner");
+    const target = addMember(1, "admin");
+    addInviteBy(1, target.userId);
+    addInviteBy(2, target.userId);
+    const log: string[] = [];
+    const { repositories } = transaction;
+    repositories.invites = recordCalls(repositories.invites, "invites", log);
+    repositories.configChanges = recordCalls(repositories.configChanges, "configChanges", log);
+
+    await changeMemberRole.execute(requestFor(target.membershipId, "viewer"));
+
+    // The outbox write takes a lock, so it must come after every row lock (deadlock otherwise).
+    expect(log).toEqual([
+      "invites.removeOpenCreatedBy",
+      "configChanges.record",
+      "configChanges.record",
+      "configChanges.record",
+    ]);
+    expect(store.configChanges.map((change) => change.eventType)).toEqual([
+      "membership.role_changed",
+      "membership.invite_cancelled",
+      "membership.invite_cancelled",
+    ]);
+  });
 
   it("rolls back the role change when recording the config change fails", async () => {
     const { transaction, changeMemberRole, addCaller, addMember, requestFor, storedRole, store } =

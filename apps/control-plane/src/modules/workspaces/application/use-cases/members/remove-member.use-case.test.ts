@@ -1,5 +1,6 @@
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
+import { recordCalls } from "../../../../../../test/fakes/shared/services/call-recorder.ts";
 import { FixedClock } from "../../../../../../test/fakes/shared/services/fixed-clock.ts";
 import { InMemoryWorkspacesStore } from "../../../../../../test/fakes/workspaces/repositories/in-memory-workspaces-store.ts";
 import { InMemoryWorkspacesTransaction } from "../../../../../../test/fakes/workspaces/services/in-memory-workspaces-transaction.ts";
@@ -317,6 +318,34 @@ describe("RemoveMember", () => {
     expect(cancelled?.actorUserId?.equals(CALLER_ID)).toBe(true);
     expect(cancelled?.actorIp).toBe(IP);
     expect(cancelled?.summary).not.toMatch(/owner|admin|approver|viewer|@/i);
+  });
+
+  it("RemoveMember deletes the open invites before it records the first event", async () => {
+    const { store, transaction, removeMember, addCaller, addMember, addInviteBy, requestFor } =
+      setup();
+    addCaller("owner");
+    const target = addMember(1, "admin");
+    addInviteBy(1, target.userId);
+    addInviteBy(2, target.userId);
+    const log: string[] = [];
+    const { repositories } = transaction;
+    repositories.invites = recordCalls(repositories.invites, "invites", log);
+    repositories.configChanges = recordCalls(repositories.configChanges, "configChanges", log);
+
+    await removeMember.execute(requestFor(target.membershipId));
+
+    // The outbox write takes a lock, so it must come after every row lock (deadlock otherwise).
+    expect(log).toEqual([
+      "invites.removeOpenCreatedBy",
+      "configChanges.record",
+      "configChanges.record",
+      "configChanges.record",
+    ]);
+    expect(store.configChanges.map((change) => change.eventType)).toEqual([
+      "membership.removed",
+      "membership.invite_cancelled",
+      "membership.invite_cancelled",
+    ]);
   });
 
   it("rolls back the removal when recording the config change fails", async () => {

@@ -61,6 +61,9 @@ export class RemoveMemberUseCase implements IRemoveMember {
       });
 
       await repositories.memberships.remove(target);
+      const cancelled = await repositories.invites.removeOpenCreatedBy(workspaceId, target.userId);
+
+      // Events come last: the first one makes other changes in this workspace wait until the commit.
       const now = this.#clock.now();
       await repositories.configChanges.record({
         workspaceId,
@@ -74,7 +77,6 @@ export class RemoveMemberUseCase implements IRemoveMember {
         occurredAt: now,
       });
 
-      const cancelled = await repositories.invites.removeOpenCreatedBy(workspaceId, target.userId);
       for (const inviteId of cancelled) {
         await repositories.configChanges.record({
           workspaceId,
