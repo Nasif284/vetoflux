@@ -1,4 +1,4 @@
-export interface OAuthState {
+export interface IOAuthState {
   state: string;
   nonce: string;
   codeVerifier: string;
@@ -6,8 +6,8 @@ export interface OAuthState {
   expiresAt: Date;
 }
 
-export interface OAuthStateSealer {
-  seal(state: OAuthState): string;
+export interface IOAuthStateSealer {
+  seal(state: IOAuthState): string;
 
-  open(sealed: string): OAuthState | null;
+  open(sealed: string): IOAuthState | null;
 }

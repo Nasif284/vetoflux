@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export interface FormFieldProps {
+export interface IFormFieldProps {
   readonly id: string;
   readonly label: string;
   readonly help?: string;
@@ -19,7 +19,7 @@ export function fieldDescribedBy(id: string, help?: string, error?: string): str
   return undefined;
 }
 
-export function FormField({ id, label, help, error, className = "", children }: FormFieldProps) {
+export function FormField({ id, label, help, error, className = "", children }: IFormFieldProps) {
   return (
     <div className={`flex flex-col gap-6 w-full ${className}`.trim()}>
       <label htmlFor={id} className="text-small-medium text-text-primary">

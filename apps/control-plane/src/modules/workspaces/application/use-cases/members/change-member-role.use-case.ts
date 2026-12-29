@@ -4,12 +4,12 @@ import { RolePermissions } from "../../../domain/services/role-permissions.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { WorkspaceAction } from "../../../domain/value-objects/workspace-action.value-object.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  ChangeMemberRole,
-  ChangeMemberRoleInput,
-  ChangeMemberRoleResult,
+  IChangeMemberRole,
+  IChangeMemberRoleInput,
+  IChangeMemberRoleResult,
 } from "../../ports/use-cases/members/change-member-role.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
@@ -38,18 +38,18 @@ function checkedVersion(version: number): number {
   return version;
 }
 
-export class ChangeMemberRoleUseCase implements ChangeMemberRole {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #clock: Clock;
+export class ChangeMemberRoleUseCase implements IChangeMemberRole {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #clock: IClock;
   readonly #rules = new OwnershipRules();
   readonly #permissions = new RolePermissions();
 
-  constructor(deps: { transaction: WorkspacesTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IWorkspacesTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: ChangeMemberRoleInput): Promise<ChangeMemberRoleResult> {
+  async execute(input: IChangeMemberRoleInput): Promise<IChangeMemberRoleResult> {
     const newRole = Role.create(input.role);
     const version = checkedVersion(input.version);
     const membershipId = checkedMembershipId(input.membershipId);

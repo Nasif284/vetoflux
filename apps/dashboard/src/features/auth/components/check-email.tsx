@@ -1,11 +1,11 @@
 import { Button } from "../../../shared/ui/button.tsx";
 
-export interface CheckEmailProps {
+export interface ICheckEmailProps {
   readonly email: string;
   readonly onReset: () => void;
 }
 
-export function CheckEmail({ email, onReset }: CheckEmailProps) {
+export function CheckEmail({ email, onReset }: ICheckEmailProps) {
   return (
     <div className="flex flex-col gap-16">
       <p className="text-body text-text-secondary">

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import type { OpenAPIObject } from "@nestjs/swagger";
-import { createTestCertificate, FakeMcpServer, type TestCertificate } from "@vetoflux/testkit/mcp";
+import { createTestCertificate, FakeMcpServer, type ITestCertificate } from "@vetoflux/testkit/mcp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -14,15 +14,15 @@ import {
   addUpstream,
   bearerUpstreamInput,
   call,
-  type UpstreamBody,
+  type IUpstreamBody,
 } from "./fixtures/agents-upstreams-e2e.fixtures.ts";
 import { responseSchema, schemaProblems } from "./fixtures/openapi-schema-check.ts";
 import {
   toolRoutes,
-  type SyncBody,
-  type ToolBody,
-  type ToolDetailBody,
-  type ToolFingerprintBody,
+  type ISyncBody,
+  type IToolBody,
+  type IToolDetailBody,
+  type IToolFingerprintBody,
 } from "./fixtures/tools-e2e.fixtures.ts";
 import {
   MCP_HOST,
@@ -34,10 +34,10 @@ import {
   dataOf,
   pageOf,
   WorkspaceWorld,
-  type ErrorBody,
+  type IErrorBody,
   type InjectResponse,
-  type TestUser,
-  type WorkspaceBody,
+  type ITestUser,
+  type IWorkspaceBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
 const DESCRIPTION_MARKER = "description-marker-5c1e";
@@ -59,13 +59,13 @@ function listed(name: string, description = DESCRIPTION_MARKER): ListedTool {
 }
 
 function codeOf(response: InjectResponse): string {
-  return response.json<ErrorBody>().error.code;
+  return response.json<IErrorBody>().error.code;
 }
 
-interface Scene {
-  owner: TestUser;
-  workspace: WorkspaceBody;
-  upstream: UpstreamBody;
+interface IScene {
+  owner: ITestUser;
+  workspace: IWorkspaceBody;
+  upstream: IUpstreamBody;
   /** What the fake MCP server lists; a test changes it between syncs. */
   served: ListedTool[];
   credentialValue: string;
@@ -82,7 +82,7 @@ describe("tools e2e", () => {
   let admin: PrismaClient;
   let world: WorkspaceWorld;
   let logs: CapturedLogDestination;
-  let certificate: TestCertificate;
+  let certificate: ITestCertificate;
   let originalCertificates: string[];
 
   beforeAll(() => {
@@ -116,7 +116,7 @@ describe("tools e2e", () => {
     await Promise.all(servers.splice(0).map((server) => server.close()));
   });
 
-  async function newScene(names: readonly string[] = ["search"]): Promise<Scene> {
+  async function newScene(names: readonly string[] = ["search"]): Promise<IScene> {
     const served = names.map((name) => listed(name));
     const server = await FakeMcpServer.start({
       ...certificate,
@@ -133,7 +133,7 @@ describe("tools e2e", () => {
     return { owner, workspace, upstream, served, credentialValue, baseUrl };
   }
 
-  function testBody(scene: Pick<Scene, "baseUrl" | "credentialValue">): object {
+  function testBody(scene: Pick<IScene, "baseUrl" | "credentialValue">): object {
     const { baseUrl, credentialValue } = scene;
     return {
       kind: "mcp_remote",
@@ -144,23 +144,23 @@ describe("tools e2e", () => {
     };
   }
 
-  function syncUrl({ workspace, upstream }: Scene): string {
+  function syncUrl({ workspace, upstream }: IScene): string {
     return `/workspaces/${workspace.id}/upstreams/${upstream.id}/sync-tools`;
   }
 
-  async function sync(scene: Scene): Promise<SyncBody> {
+  async function sync(scene: IScene): Promise<ISyncBody> {
     const response = await call(world, scene.owner, "POST", syncUrl(scene));
     expect(response.statusCode).toBe(200);
-    return dataOf<SyncBody>(response);
+    return dataOf<ISyncBody>(response);
   }
 
-  async function toolsOf({ owner, workspace }: Scene): Promise<ToolBody[]> {
+  async function toolsOf({ owner, workspace }: IScene): Promise<IToolBody[]> {
     const response = await call(world, owner, "GET", `/workspaces/${workspace.id}/tools`);
     expect(response.statusCode).toBe(200);
-    return pageOf<ToolBody>(response).data;
+    return pageOf<IToolBody>(response).data;
   }
 
-  async function toolNamed(scene: Scene, name: string): Promise<ToolBody> {
+  async function toolNamed(scene: IScene, name: string): Promise<IToolBody> {
     const tool = (await toolsOf(scene)).find((item) => item.name === name);
     if (tool === undefined) {
       throw new Error("test setup: the tool is not listed");
@@ -168,13 +168,13 @@ describe("tools e2e", () => {
     return tool;
   }
 
-  function toolUrl({ workspace }: Scene, tool: ToolBody): string {
+  function toolUrl({ workspace }: IScene, tool: IToolBody): string {
     return `/workspaces/${workspace.id}/tools/${tool.id}`;
   }
 
   function review(
-    scene: Scene,
-    tool: ToolBody,
+    scene: IScene,
+    tool: IToolBody,
     decision: "approve" | "reject",
     fingerprintId = tool.currentFingerprintId,
   ): Promise<InjectResponse> {
@@ -182,14 +182,14 @@ describe("tools e2e", () => {
     return call(world, scene.owner, "POST", url);
   }
 
-  async function versionsOf(scene: Scene, tool: ToolBody): Promise<ToolFingerprintBody[]> {
+  async function versionsOf(scene: IScene, tool: IToolBody): Promise<IToolFingerprintBody[]> {
     const url = `${toolUrl(scene, tool)}/fingerprints`;
     const response = await call(world, scene.owner, "GET", url);
     expect(response.statusCode).toBe(200);
-    return pageOf<ToolFingerprintBody>(response).data;
+    return pageOf<IToolFingerprintBody>(response).data;
   }
 
-  function idsOf(scene: Scene, tool: ToolBody) {
+  function idsOf(scene: IScene, tool: IToolBody) {
     return {
       workspaceId: scene.workspace.id,
       upstreamId: scene.upstream.id,
@@ -287,7 +287,7 @@ describe("tools e2e", () => {
         `/workspaces/${mine.workspace.id}/tools?upstreamId=${theirs.upstream.id}`,
       );
       expect(byTheirUpstream.statusCode).toBe(200);
-      expect(pageOf<ToolBody>(byTheirUpstream).data).toEqual([]);
+      expect(pageOf<IToolBody>(byTheirUpstream).data).toEqual([]);
       expect(await toolsOf(mine)).toEqual([myTool]);
       expect(await toolsOf(theirs)).toEqual([theirTool]);
     });
@@ -323,9 +323,9 @@ describe("tools e2e", () => {
         expect(response.body).not.toContain(PRIVATE_ADDRESS);
         expect(response.body).not.toContain(PRIVATE_HOST);
       }
-      expect(tested.json<ErrorBody>().message).toBe(unknownHost.json<ErrorBody>().message);
+      expect(tested.json<IErrorBody>().message).toBe(unknownHost.json<IErrorBody>().message);
       const list = await call(world, owner, "GET", `${ws}/tools`);
-      expect(pageOf<ToolBody>(list).data).toEqual([]);
+      expect(pageOf<IToolBody>(list).data).toEqual([]);
     });
 
     it("PATCH with status held or unknown fields (currentFingerprintId, labelSource) answers 400", async () => {
@@ -404,7 +404,7 @@ describe("tools e2e", () => {
       });
       const approved = await review(scene, found, "approve");
       expect(approved.statusCode).toBe(200);
-      expect(dataOf<ToolBody>(approved)).toMatchObject({ status: "active", heldReason: null });
+      expect(dataOf<IToolBody>(approved)).toMatchObject({ status: "active", heldReason: null });
 
       scene.served.splice(0, 2, listed("search", CHANGED_MARKER));
       expect(await sync(scene)).toMatchObject({ changed: 1, removed: 1, held: 1, toolCount: 1 });
@@ -416,7 +416,7 @@ describe("tools e2e", () => {
       });
       expect((await toolsOf(scene)).map((tool) => tool.name)).toEqual(["search"]);
       const detail = await call(world, scene.owner, "GET", toolUrl(scene, changed));
-      expect(dataOf<ToolDetailBody>(detail).currentDefinition).toEqual(scene.served[0]);
+      expect(dataOf<IToolDetailBody>(detail).currentDefinition).toEqual(scene.served[0]);
 
       const versions = await versionsOf(scene, changed);
       expect(versions).toHaveLength(2);
@@ -437,7 +437,7 @@ describe("tools e2e", () => {
       expect(current?.descriptionHash).not.toBe(previous?.descriptionHash);
 
       const reviewed = await review(scene, changed, "approve");
-      expect(dataOf<ToolBody>(reviewed)).toMatchObject({
+      expect(dataOf<IToolBody>(reviewed)).toMatchObject({
         status: "active",
         approvedFingerprintId: changed.currentFingerprintId,
       });
@@ -474,7 +474,7 @@ describe("tools e2e", () => {
   });
 
   describe("what leaves the service", () => {
-    async function runEverything(scene: Scene): Promise<void> {
+    async function runEverything(scene: IScene): Promise<void> {
       const ws = `/workspaces/${scene.workspace.id}`;
       const tested = await call(
         world,

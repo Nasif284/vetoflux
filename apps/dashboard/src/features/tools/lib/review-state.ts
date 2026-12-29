@@ -1,23 +1,23 @@
-import type { ToolReview, ToolSummary, ToolVersion } from "../interfaces/tools.interfaces.ts";
+import type { IToolReview, IToolSummary, IToolVersion } from "../interfaces/tools.interfaces.ts";
 
 /** What there is to decide about the version that the server serves. */
 export type ReviewState =
   /** Not loaded, or the current version was not found: nothing may be decided. */
   | { readonly kind: "unknown" }
-  | { readonly kind: "approved"; readonly current: ToolVersion }
-  | { readonly kind: "first"; readonly current: ToolVersion }
-  | { readonly kind: "changed"; readonly current: ToolVersion; readonly approved: ToolVersion }
+  | { readonly kind: "approved"; readonly current: IToolVersion }
+  | { readonly kind: "first"; readonly current: IToolVersion }
+  | { readonly kind: "changed"; readonly current: IToolVersion; readonly approved: IToolVersion }
   /** Another version is approved, but it is too old to be found and compared. */
-  | { readonly kind: "approved-not-shown"; readonly current: ToolVersion }
-  | { readonly kind: "went-back"; readonly current: ToolVersion; readonly approved: ToolVersion }
-  | { readonly kind: "approvals-cleared"; readonly current: ToolVersion }
+  | { readonly kind: "approved-not-shown"; readonly current: IToolVersion }
+  | { readonly kind: "went-back"; readonly current: IToolVersion; readonly approved: IToolVersion }
+  | { readonly kind: "approvals-cleared"; readonly current: IToolVersion }
   | {
       readonly kind: "rejected";
-      readonly current: ToolVersion;
-      readonly approved: ToolVersion | null;
+      readonly current: IToolVersion;
+      readonly approved: IToolVersion | null;
     };
 
-export function reviewState(tool: ToolSummary, review: ToolReview | undefined): ReviewState {
+export function reviewState(tool: IToolSummary, review: IToolReview | undefined): ReviewState {
   const current = review?.current ?? null;
   const approved = review?.approved ?? null;
   if (current === null) {
@@ -40,16 +40,16 @@ export function reviewState(tool: ToolSummary, review: ToolReview | undefined): 
 }
 
 /** Null where a button is not shown at all. */
-export interface DecisionLabels {
+export interface IDecisionLabels {
   readonly approve: string | null;
   readonly reject: string | null;
 }
 
-export function versionLabel(version: ToolVersion): string {
+export function versionLabel(version: IToolVersion): string {
   return `v${String(version.number)}`;
 }
 
-export function decisionLabels(state: ReviewState): DecisionLabels {
+export function decisionLabels(state: ReviewState): IDecisionLabels {
   if (state.kind === "unknown" || state.kind === "approved" || state.kind === "rejected") {
     return { approve: null, reject: null };
   }
@@ -66,7 +66,7 @@ export function decisionLabels(state: ReviewState): DecisionLabels {
 }
 
 /** The approved version to compare with, when there is one. */
-export function comparedVersion(state: ReviewState): ToolVersion | null {
+export function comparedVersion(state: ReviewState): IToolVersion | null {
   return state.kind === "changed" || state.kind === "went-back" || state.kind === "rejected"
     ? state.approved
     : null;

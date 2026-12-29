@@ -4,8 +4,8 @@ import type { TokenHash } from "../../../../shared/domain/value-objects/token-ha
 import { isUniqueViolationOf } from "../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  InviteRepository,
-  InvitesPage,
+  IInviteRepository,
+  IInvitesPage,
 } from "../../application/ports/repositories/invite.repository.port.ts";
 import type { Invite } from "../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../domain/value-objects/invite-id.value-object.ts";
@@ -16,7 +16,7 @@ import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
 
 const OPEN_INVITE_UNIQUE_INDEX = "uq_invites__workspace_id__email__open";
 
-export class PrismaInviteRepository implements InviteRepository {
+export class PrismaInviteRepository implements IInviteRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -86,7 +86,7 @@ export class PrismaInviteRepository implements InviteRepository {
     }
   }
 
-  async listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<InvitesPage> {
+  async listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<IInvitesPage> {
     const where = { workspaceId: workspaceId.value, acceptedAt: null };
     const rows = await this.#tx.invite.findMany({
       where,

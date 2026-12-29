@@ -1,9 +1,9 @@
-export interface SignOutInput {
+export interface ISignOutInput {
   refreshToken: string | null;
 }
 
-export interface SignOut {
-  execute(input: SignOutInput): Promise<void>;
+export interface ISignOut {
+  execute(input: ISignOutInput): Promise<void>;
 }
 
 export const SIGN_OUT = Symbol("SignOut");

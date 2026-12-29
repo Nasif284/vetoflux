@@ -1,13 +1,13 @@
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
-import type { AgentSummary } from "../../../application/ports/use-cases/create-agent.use-case.port.ts";
-import type { GetAgentResult } from "../../../application/ports/use-cases/get-agent.use-case.port.ts";
-import type { ListAgentsResult } from "../../../application/ports/use-cases/list-agents.use-case.port.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IAgentSummary } from "../../../application/ports/use-cases/create-agent.use-case.port.ts";
+import type { IGetAgentResult } from "../../../application/ports/use-cases/get-agent.use-case.port.ts";
+import type { IListAgentsResult } from "../../../application/ports/use-cases/list-agents.use-case.port.ts";
 import { toPublicAgentId } from "../ids/agent-id.ts";
-import type { AgentDetailResponse } from "../schemas/agent-detail.response.ts";
-import type { AgentResponse } from "../schemas/agent.response.ts";
+import type { IAgentDetailResponse } from "../schemas/agent-detail.response.ts";
+import type { IAgentResponse } from "../schemas/agent.response.ts";
 import { toGrantResponse } from "./grant.presenter.ts";
 
-export function toAgentResponse(summary: AgentSummary): AgentResponse {
+export function toAgentResponse(summary: IAgentSummary): IAgentResponse {
   return {
     id: toPublicAgentId(summary.id),
     name: summary.name,
@@ -27,7 +27,7 @@ export function toAgentResponse(summary: AgentSummary): AgentResponse {
   };
 }
 
-export function toAgentPage(result: ListAgentsResult): Page<AgentResponse> {
+export function toAgentPage(result: IListAgentsResult): IPage<IAgentResponse> {
   return {
     data: result.items.map(toAgentResponse),
     meta: {
@@ -39,6 +39,6 @@ export function toAgentPage(result: ListAgentsResult): Page<AgentResponse> {
   };
 }
 
-export function toAgentDetailResponse(result: GetAgentResult): AgentDetailResponse {
+export function toAgentDetailResponse(result: IGetAgentResult): IAgentDetailResponse {
   return { ...toAgentResponse(result), grants: result.grants.map(toGrantResponse) };
 }

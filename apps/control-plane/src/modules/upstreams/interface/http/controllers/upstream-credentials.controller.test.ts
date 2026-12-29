@@ -26,7 +26,7 @@ import {
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
 import { ResponseEnvelopeInterceptor } from "../../../../../shared/interface/http/interceptors/response-envelope.interceptor.ts";
 import { createValidationPipe } from "../../../../../shared/interface/http/pipes/validation.pipe.ts";
-import type { AddUpstreamInput } from "../../../application/ports/use-cases/add-upstream.use-case.port.ts";
+import type { IAddUpstreamInput } from "../../../application/ports/use-cases/add-upstream.use-case.port.ts";
 import { ADD_UPSTREAM } from "../../../application/ports/use-cases/add-upstream.use-case.port.ts";
 import { ARCHIVE_UPSTREAM } from "../../../application/ports/use-cases/archive-upstream.use-case.port.ts";
 import { ROTATE_UPSTREAM_CREDENTIAL } from "../../../application/ports/use-cases/rotate-upstream-credential.use-case.port.ts";
@@ -171,7 +171,7 @@ async function setup() {
     grants.push({ userId: USER_ID, workspaceId: workspaceUuid(ws), action });
   }
 
-  async function seed(overrides: Partial<AddUpstreamInput> = {}, ws = WS) {
+  async function seed(overrides: Partial<IAddUpstreamInput> = {}, ws = WS) {
     return addUpstream.execute({
       workspaceId: WorkspaceId.create(workspaceUuid(ws)),
       userId: UserId.create(USER_ID),

@@ -9,12 +9,12 @@ import { canManageMembers } from "../constants/role-permissions.ts";
 import { useWorkspaceBySlug } from "../hooks/use-workspace-by-slug.ts";
 import { mapWorkspaceLoadError } from "../messages/workspaces.messages.ts";
 
-export interface InviteTeamPageProps {
+export interface IInviteTeamPageProps {
   readonly buildMembersPath: (slug: string) => string;
   readonly appPath: string;
 }
 
-export function InviteTeamPage({ buildMembersPath, appPath }: InviteTeamPageProps) {
+export function InviteTeamPage({ buildMembersPath, appPath }: IInviteTeamPageProps) {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const resolution = useWorkspaceBySlug(slug);

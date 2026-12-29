@@ -1,11 +1,11 @@
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { SESSION_ENDED_BANNER } from "../messages/auth.messages.ts";
 
-export interface SessionEndedBannerProps {
+export interface ISessionEndedBannerProps {
   readonly visible: boolean;
 }
 
-export function SessionEndedBanner({ visible }: SessionEndedBannerProps) {
+export function SessionEndedBanner({ visible }: ISessionEndedBannerProps) {
   if (!visible) {
     return null;
   }

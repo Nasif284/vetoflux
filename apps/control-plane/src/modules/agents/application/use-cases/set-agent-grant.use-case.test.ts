@@ -16,7 +16,7 @@ import {
 } from "../../domain/enums/grantable-upstream-kind.enum.ts";
 import { ToolScopes } from "../../domain/enums/tool-scope.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
-import type { SetAgentGrantInput } from "../ports/use-cases/set-agent-grant.use-case.port.ts";
+import type { ISetAgentGrantInput } from "../ports/use-cases/set-agent-grant.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { SetAgentGrantUseCase } from "./set-agent-grant.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -79,7 +79,10 @@ function setup() {
     }
   }
 
-  function input(agentId: string, overrides: Partial<SetAgentGrantInput> = {}): SetAgentGrantInput {
+  function input(
+    agentId: string,
+    overrides: Partial<ISetAgentGrantInput> = {},
+  ): ISetAgentGrantInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: EDITOR_ID,
@@ -202,7 +205,7 @@ describe("SetAgentGrant: refusals change nothing", () => {
     const id = await seed();
     addUpstream(GrantableUpstreamKinds.LLM_PROVIDER);
     const eventsBefore = store.configChanges.length;
-    const refused: Partial<SetAgentGrantInput>[] = [
+    const refused: Partial<ISetAgentGrantInput>[] = [
       { toolScope: ToolScopes.LISTED, allowedToolNames: ["search"] },
       { toolScope: ToolScopes.ALL, allowedToolNames: ["search"] },
       { toolScope: ToolScopes.ALL, allowedModels: ["gpt-4o"] },
@@ -492,7 +495,7 @@ describe("SetAgentGrant: workspace limits", () => {
 });
 
 describe("SetAgentGrant: listed tool names", () => {
-  const listed = (allowedToolNames: string[]): Partial<SetAgentGrantInput> => ({
+  const listed = (allowedToolNames: string[]): Partial<ISetAgentGrantInput> => ({
     toolScope: ToolScopes.LISTED,
     allowedToolNames,
   });

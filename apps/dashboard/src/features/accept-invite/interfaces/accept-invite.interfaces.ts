@@ -4,7 +4,7 @@ export type InvitePreviewResponse = components["schemas"]["InvitePreviewResponse
 export type AcceptInviteResponse = components["schemas"]["AcceptInviteResponse"];
 export type InviteRole = InvitePreviewResponse["role"];
 
-export interface InvitePreviewSummary {
+export interface IInvitePreviewSummary {
   readonly workspaceName: string;
   readonly inviterDisplayName: string | null;
   readonly email: string;

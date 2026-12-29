@@ -1,7 +1,7 @@
 import type {
   IdempotencyKeyClaim,
-  IdempotencyKeyClaimInput,
-  IdempotencyKeyRepository,
+  IIdempotencyKeyClaimInput,
+  IIdempotencyKeyRepository,
 } from "../../../../src/modules/workspaces/application/ports/repositories/idempotency-key.repository.port.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
@@ -9,7 +9,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-export class InMemoryIdempotencyKeyRepository implements IdempotencyKeyRepository {
+export class InMemoryIdempotencyKeyRepository implements IIdempotencyKeyRepository {
   readonly #store: InMemoryWorkspacesStore;
   #nextId = 1;
   #failure: Error | null = null;
@@ -22,7 +22,7 @@ export class InMemoryIdempotencyKeyRepository implements IdempotencyKeyRepositor
     this.#failure = error;
   }
 
-  seedCompleted(input: Omit<IdempotencyKeyClaimInput, "now">, result: unknown): void {
+  seedCompleted(input: Omit<IIdempotencyKeyClaimInput, "now">, result: unknown): void {
     const id = `idem-${String(this.#nextId++)}`;
     this.#store.idempotencyKeys.set(this.#key(input), {
       id,
@@ -35,7 +35,7 @@ export class InMemoryIdempotencyKeyRepository implements IdempotencyKeyRepositor
     });
   }
 
-  claim(input: IdempotencyKeyClaimInput): Promise<IdempotencyKeyClaim> {
+  claim(input: IIdempotencyKeyClaimInput): Promise<IdempotencyKeyClaim> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

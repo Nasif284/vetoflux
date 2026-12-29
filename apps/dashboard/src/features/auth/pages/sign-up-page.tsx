@@ -5,11 +5,11 @@ import { CheckEmail } from "../components/check-email.tsx";
 import { GoogleButton } from "../components/google-button.tsx";
 import { SignUpForm } from "../components/sign-up-form.tsx";
 
-export interface SignUpPageProps {
+export interface ISignUpPageProps {
   readonly loginPath: string;
 }
 
-export function SignUpPage({ loginPath }: SignUpPageProps) {
+export function SignUpPage({ loginPath }: ISignUpPageProps) {
   const [sentEmail, setSentEmail] = useState<string | null>(null);
 
   if (sentEmail !== null) {

@@ -1,4 +1,4 @@
-import { LocalKeyEncryptionKey, openEnvelope, type Envelope } from "@vetoflux/crypto";
+import { LocalKeyEncryptionKey, openEnvelope, type IEnvelope } from "@vetoflux/crypto";
 import { inspect } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { AddUpstreamUseCase } from "../../../../src/modules/upstreams/application/use-cases/add-upstream.use-case.ts";
@@ -27,7 +27,7 @@ import {
 const KEK = new LocalKeyEncryptionKey("local-test-1", new Uint8Array(32).fill(5));
 const SECRET = "sk-live-super-secret-1234";
 
-interface StoredRow {
+interface IStoredRow {
   [column: string]: unknown;
   ciphertext: Uint8Array;
   nonce: Uint8Array;
@@ -75,8 +75,8 @@ describe("EnvelopeCredentialSealer with the stored row", () => {
     upstreamId = created.id;
   });
 
-  async function storedRow(): Promise<StoredRow> {
-    const rows = await admin.$queryRaw<StoredRow[]>`
+  async function storedRow(): Promise<IStoredRow> {
+    const rows = await admin.$queryRaw<IStoredRow[]>`
       SELECT *, wrapped_dek AS "wrappedDek", kek_id AS "kekId" FROM upstream_credentials`;
     expect(rows).toHaveLength(1);
     const [row] = rows;
@@ -86,7 +86,7 @@ describe("EnvelopeCredentialSealer with the stored row", () => {
     return row;
   }
 
-  function envelopeOf(row: StoredRow): Envelope {
+  function envelopeOf(row: IStoredRow): IEnvelope {
     return {
       ciphertext: new Uint8Array(row.ciphertext),
       nonce: new Uint8Array(row.nonce),

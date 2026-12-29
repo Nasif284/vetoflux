@@ -1,11 +1,11 @@
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  GrantedAgent,
-  UpstreamGrantRepository,
+  IGrantedAgent,
+  IUpstreamGrantRepository,
 } from "../../application/ports/repositories/upstream-grant.repository.port.ts";
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 
-export class PrismaUpstreamGrantRepository implements UpstreamGrantRepository {
+export class PrismaUpstreamGrantRepository implements IUpstreamGrantRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -22,7 +22,7 @@ export class PrismaUpstreamGrantRepository implements UpstreamGrantRepository {
     return count;
   }
 
-  async grantedAgents(upstreamId: UpstreamId): Promise<GrantedAgent[]> {
+  async grantedAgents(upstreamId: UpstreamId): Promise<IGrantedAgent[]> {
     const rows = await this.#tx.$queryRaw<{ agentId: string; agentName: string }[]>`
       SELECT agent_id::text AS "agentId", agent_name AS "agentName"
       FROM upstreams_granted_agents(${upstreamId.value}::uuid)`;

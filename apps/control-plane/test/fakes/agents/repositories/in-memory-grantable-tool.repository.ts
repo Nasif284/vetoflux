@@ -1,8 +1,8 @@
-import type { GrantableToolRepository } from "../../../../src/modules/agents/application/ports/repositories/grantable-tool.repository.port.ts";
+import type { IGrantableToolRepository } from "../../../../src/modules/agents/application/ports/repositories/grantable-tool.repository.port.ts";
 import type { UpstreamId } from "../../../../src/modules/agents/domain/value-objects/upstream-id.value-object.ts";
 import type { InMemoryAgentsStore } from "./in-memory-agents-store.ts";
 
-export class InMemoryGrantableToolRepository implements GrantableToolRepository {
+export class InMemoryGrantableToolRepository implements IGrantableToolRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
   readonly calls: { upstreamId: string; names: string[] }[] = [];

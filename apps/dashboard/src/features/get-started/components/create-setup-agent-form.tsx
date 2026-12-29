@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { selectProps, textFieldProps } from "../../../shared/lib/field-props.ts";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -11,7 +11,7 @@ import { TextField } from "../../../shared/ui/text-field.tsx";
 import {
   type CreateAgentField,
   type CreateAgentFormValues,
-  type CreateAgentInput,
+  type ICreateAgentInput,
   createAgentSchema,
   ENVIRONMENT_OPTIONS,
   Environments,
@@ -21,7 +21,7 @@ import {
 } from "../../agents/index.ts";
 import { StepActions } from "./step-actions.tsx";
 
-export interface CreateSetupAgentFormProps {
+export interface ICreateSetupAgentFormProps {
   readonly workspaceId: string;
 }
 
@@ -33,16 +33,16 @@ const FIELD_ORDER: readonly CreateAgentField[] = [
 ];
 
 /** Once the agent is saved the step shows it in place of this form, also after a reload. */
-export function CreateSetupAgentForm({ workspaceId }: CreateSetupAgentFormProps) {
+export function CreateSetupAgentForm({ workspaceId }: ICreateSetupAgentFormProps) {
   const formId = useId();
   const createAgent = useCreateAgent(workspaceId);
-  const [banner, setBanner] = useState<DisplayError | null>(null);
+  const [banner, setBanner] = useState<IDisplayError | null>(null);
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<CreateAgentFormValues, unknown, CreateAgentInput>({
+  } = useForm<CreateAgentFormValues, unknown, ICreateAgentInput>({
     resolver: zodResolver(createAgentSchema),
     defaultValues: {
       name: "",
@@ -53,7 +53,7 @@ export function CreateSetupAgentForm({ workspaceId }: CreateSetupAgentFormProps)
     },
   });
 
-  function submit(input: CreateAgentInput): void {
+  function submit(input: ICreateAgentInput): void {
     setBanner(null);
     createAgent.mutate(input, {
       onError: (error) => {

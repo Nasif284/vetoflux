@@ -79,14 +79,14 @@ function seedMembership(
             ${SEEDED_AT}::timestamptz, ${SEEDED_AT}::timestamptz)`;
 }
 
-interface StoredMembership {
+interface IStoredMembership {
   role: string;
   version: number;
   updatedAt: Date;
 }
 
-async function readStored(admin: PrismaClient, id: string): Promise<StoredMembership> {
-  const rows = await admin.$queryRaw<StoredMembership[]>`
+async function readStored(admin: PrismaClient, id: string): Promise<IStoredMembership> {
+  const rows = await admin.$queryRaw<IStoredMembership[]>`
     SELECT role, version, updated_at AS "updatedAt" FROM memberships WHERE id = ${id}::uuid`;
   const row = rows[0];
   if (row === undefined) {

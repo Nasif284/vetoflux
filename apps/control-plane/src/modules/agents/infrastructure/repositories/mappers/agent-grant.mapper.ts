@@ -7,7 +7,7 @@ import { AgentId } from "../../../domain/value-objects/agent-id.value-object.ts"
 import { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 import { oneOf } from "./stored-value.ts";
 
-export interface AgentGrantRow {
+export interface IAgentGrantRow {
   id: string;
   workspaceId: string;
   agentId: string;
@@ -22,7 +22,7 @@ export interface AgentGrantRow {
 }
 
 export const AgentGrantMapper = {
-  toDomain(row: AgentGrantRow): AgentGrant {
+  toDomain(row: IAgentGrantRow): AgentGrant {
     try {
       return AgentGrant.restore({
         id: row.id,

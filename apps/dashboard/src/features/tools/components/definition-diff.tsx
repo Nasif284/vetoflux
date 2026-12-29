@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { DiffLine } from "../../../shared/ui/diff-line.tsx";
 import { isLong } from "../lib/approval-block.ts";
-import type { PartChange } from "../lib/definition-changes.ts";
-import type { DefinitionPart } from "../lib/definition-parts.ts";
-import { type DiffRow, diffLines } from "../lib/line-diff.ts";
+import type { IPartChange } from "../lib/definition-changes.ts";
+import type { IDefinitionPart } from "../lib/definition-parts.ts";
+import { type IDiffRow, diffLines } from "../lib/line-diff.ts";
 import { emptyRunLabel } from "../lib/part-text.ts";
 import { FOLDED_HEAD_LINES, lineCount, markEmptyRuns, toLines } from "../lib/text-lines.ts";
 import { type TextFormat, toVisibleLine } from "../lib/visible-text.ts";
@@ -11,18 +11,18 @@ import { PartHeading } from "./part-heading.tsx";
 import { ShowAllLines } from "./show-all-lines.tsx";
 import { UntrustedText } from "./untrusted-text.tsx";
 
-export interface DefinitionDiffProps {
-  readonly change: PartChange;
+export interface IDefinitionDiffProps {
+  readonly change: IPartChange;
   readonly leftHeading: string;
   readonly rightHeading: string;
   readonly isOpen: boolean;
   readonly onOpen: () => void;
 }
 
-interface DiffSideProps {
+interface IDiffSideProps {
   readonly heading: string;
-  readonly part: DefinitionPart | null;
-  readonly rows: readonly DiffRow[];
+  readonly part: IDefinitionPart | null;
+  readonly rows: readonly IDiffRow[];
   readonly isFolded: boolean;
 }
 
@@ -30,7 +30,7 @@ function DiffRows({
   rows,
   format,
 }: {
-  readonly rows: readonly DiffRow[];
+  readonly rows: readonly IDiffRow[];
   readonly format: TextFormat;
 }) {
   return markEmptyRuns(rows).map((row, index) => (
@@ -46,7 +46,7 @@ function DiffRows({
   ));
 }
 
-function sideNote(part: DefinitionPart | null): string | null {
+function sideNote(part: IDefinitionPart | null): string | null {
   if (part === null) {
     return "Not sent";
   }
@@ -56,7 +56,7 @@ function sideNote(part: DefinitionPart | null): string | null {
   return part.text === "" ? "Empty" : null;
 }
 
-function DiffSide({ heading, part, rows, isFolded }: DiffSideProps) {
+function DiffSide({ heading, part, rows, isFolded }: IDiffSideProps) {
   const note = sideNote(part);
 
   return (
@@ -73,7 +73,7 @@ function DiffSide({ heading, part, rows, isFolded }: DiffSideProps) {
   );
 }
 
-function linesOf(part: DefinitionPart | null): string[] {
+function linesOf(part: IDefinitionPart | null): string[] {
   return part === null || part.text === null ? [] : toLines(part.text);
 }
 
@@ -83,7 +83,7 @@ export function DefinitionDiff({
   rightHeading,
   isOpen,
   onOpen,
-}: DefinitionDiffProps) {
+}: IDefinitionDiffProps) {
   const { field, label, before, after } = change;
   const diff = useMemo(() => diffLines(linesOf(before), linesOf(after)), [before, after]);
   const isFolded = isLong([before, after]) && !isOpen;

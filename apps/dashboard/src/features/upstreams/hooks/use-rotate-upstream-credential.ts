@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { isLostAnswer } from "../../../shared/errors/lost-answer.ts";
 import type {
-  UpstreamAuthInput,
-  UpstreamDetail,
-  UpstreamSummary,
+  IUpstreamAuthInput,
+  IUpstreamDetail,
+  IUpstreamSummary,
 } from "../interfaces/upstreams.interfaces.ts";
 import {
   rotationTarget,
@@ -15,10 +15,10 @@ import { useCredentialMutation } from "./use-credential-mutation.ts";
 import { useRefreshUpstreams } from "./use-refresh-upstreams.ts";
 import { useUpstreamsService } from "./use-upstreams-service.ts";
 
-export interface RotateCredentialInput {
-  readonly auth: UpstreamAuthInput;
+export interface IRotateCredentialInput {
+  readonly auth: IUpstreamAuthInput;
   /** The upstream as the person saw it when they pressed the button. */
-  readonly shown: UpstreamSummary;
+  readonly shown: IUpstreamSummary;
 }
 
 export function useRotateUpstreamCredential(workspaceId: string, upstreamId: string) {
@@ -26,7 +26,7 @@ export function useRotateUpstreamCredential(workspaceId: string, upstreamId: str
   const upstreamsService = useUpstreamsService();
   const { refreshUpstream, refreshAfterFailure } = useRefreshUpstreams(workspaceId);
 
-  async function readCurrent(): Promise<UpstreamDetail> {
+  async function readCurrent(): Promise<IUpstreamDetail> {
     try {
       // Security: not through the query, which joins a reload that is paused or began too early.
       const current = await upstreamsService.getUpstream(workspaceId, upstreamId);
@@ -38,7 +38,7 @@ export function useRotateUpstreamCredential(workspaceId: string, upstreamId: str
   }
 
   return useCredentialMutation({
-    mutationFn: async ({ auth, shown }: RotateCredentialInput) => {
+    mutationFn: async ({ auth, shown }: IRotateCredentialInput) => {
       // Security: a page left open may show an old address, and the API does not compare versions.
       if (rotationTarget(await readCurrent()) !== rotationTarget(shown)) {
         throw new RotationTargetChangedError();

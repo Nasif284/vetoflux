@@ -8,7 +8,7 @@ import { aTestApp, type TestAppBuilder } from "../builders/test-app.builder.ts";
 import { FakeGoogleIdentity } from "../fakes/identity/services/fake-google-identity.ts";
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
 import {
-  type ErrorBody,
+  type IErrorBody,
   type InjectResponse,
   newEmail,
   PASSWORD,
@@ -52,7 +52,7 @@ function isCleared(response: InjectResponse, name: string): boolean {
 }
 
 function errorCodeOf(response: InjectResponse): string {
-  return response.json<ErrorBody>().error.code;
+  return response.json<IErrorBody>().error.code;
 }
 
 function withoutRequestId(response: InjectResponse): string {

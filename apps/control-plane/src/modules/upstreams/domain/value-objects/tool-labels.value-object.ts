@@ -1,7 +1,7 @@
 import { ErrorRules } from "@vetoflux/errors";
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 
-export interface ToolLabelsInput {
+export interface IToolLabelsInput {
   readsPrivate: boolean;
   readsUntrusted: boolean;
   sendsExternal: boolean;
@@ -9,7 +9,7 @@ export interface ToolLabelsInput {
   canReceivePii: boolean;
 }
 
-const FIELDS: readonly (keyof ToolLabelsInput)[] = [
+const FIELDS: readonly (keyof IToolLabelsInput)[] = [
   "readsPrivate",
   "readsUntrusted",
   "sendsExternal",
@@ -17,7 +17,7 @@ const FIELDS: readonly (keyof ToolLabelsInput)[] = [
   "canReceivePii",
 ];
 
-function checked(field: keyof ToolLabelsInput, value: unknown): boolean {
+function checked(field: keyof IToolLabelsInput, value: unknown): boolean {
   if (typeof value !== "boolean") {
     throw UpstreamsErrors.toolLabelsInvalid(field, ErrorRules.NOT_ALLOWED);
   }
@@ -26,13 +26,13 @@ function checked(field: keyof ToolLabelsInput, value: unknown): boolean {
 
 /** What a tool can do, as the taint rules and the PII rule read it. */
 export class ToolLabels {
-  readonly #values: Readonly<ToolLabelsInput>;
+  readonly #values: Readonly<IToolLabelsInput>;
 
-  private constructor(values: ToolLabelsInput) {
+  private constructor(values: IToolLabelsInput) {
     this.#values = Object.freeze(values);
   }
 
-  static create(input: ToolLabelsInput): ToolLabels {
+  static create(input: IToolLabelsInput): ToolLabels {
     return new ToolLabels({
       readsPrivate: checked("readsPrivate", input.readsPrivate),
       readsUntrusted: checked("readsUntrusted", input.readsUntrusted),
@@ -73,7 +73,7 @@ export class ToolLabels {
     return this.#values.canReceivePii;
   }
 
-  with(patch: Partial<ToolLabelsInput>): ToolLabels {
+  with(patch: Partial<IToolLabelsInput>): ToolLabels {
     return ToolLabels.create({
       readsPrivate: patch.readsPrivate ?? this.#values.readsPrivate,
       readsUntrusted: patch.readsUntrusted ?? this.#values.readsUntrusted,

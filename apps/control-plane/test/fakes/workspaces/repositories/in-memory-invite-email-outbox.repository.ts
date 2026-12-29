@@ -1,20 +1,20 @@
 import type {
-  InviteEmail,
-  InviteEmailOutboxRepository,
+  IInviteEmail,
+  IInviteEmailOutboxRepository,
 } from "../../../../src/modules/workspaces/application/ports/repositories/invite-email-outbox.repository.port.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
-interface ClockLike {
+interface IClockLike {
   now(): Date;
 }
 
-export class InMemoryInviteEmailOutboxRepository implements InviteEmailOutboxRepository {
+export class InMemoryInviteEmailOutboxRepository implements IInviteEmailOutboxRepository {
   readonly #store: InMemoryWorkspacesStore;
-  readonly #clock: ClockLike;
+  readonly #clock: IClockLike;
   #failure: Error | null = null;
 
-  constructor(store: InMemoryWorkspacesStore, clock: ClockLike) {
+  constructor(store: InMemoryWorkspacesStore, clock: IClockLike) {
     this.#store = store;
     this.#clock = clock;
   }
@@ -23,11 +23,11 @@ export class InMemoryInviteEmailOutboxRepository implements InviteEmailOutboxRep
     this.#failure = error;
   }
 
-  seedQueued(email: InviteEmail, queuedAt: Date): void {
+  seedQueued(email: IInviteEmail, queuedAt: Date): void {
     this.#store.inviteEmails.push({ email: { ...email }, queuedAt: new Date(queuedAt.getTime()) });
   }
 
-  enqueueInviteEmail(email: InviteEmail): Promise<void> {
+  enqueueInviteEmail(email: IInviteEmail): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

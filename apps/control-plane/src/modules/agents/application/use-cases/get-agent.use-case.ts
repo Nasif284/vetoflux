@@ -1,22 +1,22 @@
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
 import type {
-  GetAgent,
-  GetAgentInput,
-  GetAgentResult,
+  IGetAgent,
+  IGetAgentInput,
+  IGetAgentResult,
 } from "../ports/use-cases/get-agent.use-case.port.ts";
 import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 import { toGrantSummary } from "../mappers/grant-summary.mapper.ts";
 
-export class GetAgentUseCase implements GetAgent {
-  readonly #transaction: AgentsTransaction;
+export class GetAgentUseCase implements IGetAgent {
+  readonly #transaction: IAgentsTransaction;
 
-  constructor(deps: { transaction: AgentsTransaction }) {
+  constructor(deps: { transaction: IAgentsTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: GetAgentInput): Promise<GetAgentResult> {
+  async execute(input: IGetAgentInput): Promise<IGetAgentResult> {
     const agentId = checkedAgentId(input.agentId);
     const { workspaceId, userId } = input;
 

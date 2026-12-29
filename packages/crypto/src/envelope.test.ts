@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { open, seal } from "./aead.ts";
 import { openEnvelope, sealEnvelope } from "./envelope.ts";
-import type { Envelope } from "./envelope.ts";
+import type { IEnvelope } from "./envelope.ts";
 import * as crypto from "./index.ts";
 import { LocalKeyEncryptionKey } from "./local-key-encryption-key.ts";
 
@@ -15,7 +15,7 @@ const associatedData = "workspace-1|credential-9";
 
 describe("envelope", () => {
   it("sealEnvelope then openEnvelope returns the plaintext", async () => {
-    const envelope: Envelope = await sealEnvelope(kek, plaintext, associatedData);
+    const envelope: IEnvelope = await sealEnvelope(kek, plaintext, associatedData);
 
     expect(envelope.kekId).toBe(kek.id);
     expect(envelope.nonce.length).toBe(12);
@@ -55,7 +55,7 @@ describe("envelope", () => {
   it("openEnvelope returns null when a ciphertext is paired with another envelope's wrapped DEK", async () => {
     const first = await sealEnvelope(kek, plaintext, associatedData);
     const second = await sealEnvelope(kek, plaintext, associatedData);
-    const mixed: Envelope = { ...first, wrappedDek: second.wrappedDek };
+    const mixed: IEnvelope = { ...first, wrappedDek: second.wrappedDek };
     expect(await openEnvelope(kek, mixed, associatedData)).toBeNull();
   });
 

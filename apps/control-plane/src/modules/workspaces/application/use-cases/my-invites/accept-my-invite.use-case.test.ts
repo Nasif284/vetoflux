@@ -21,7 +21,7 @@ import { WorkspaceName } from "../../../domain/value-objects/workspace-name.valu
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { RedeemInviteUseCase } from "../invites/redeem-invite.use-case.ts";
 import { AcceptMyInviteUseCase } from "./accept-my-invite.use-case.ts";
-import type { AcceptMyInviteInput } from "../../ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
+import type { IAcceptMyInviteInput } from "../../ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -130,11 +130,11 @@ function setup() {
     return addInvite(options);
   }
 
-  function requestFor(overrides: Partial<AcceptMyInviteInput> = {}): AcceptMyInviteInput {
+  function requestFor(overrides: Partial<IAcceptMyInviteInput> = {}): IAcceptMyInviteInput {
     return { userId: CALLER_ID, inviteId: INVITE_UUID, ip: IP, ...overrides };
   }
 
-  async function failureOf(request: AcceptMyInviteInput): Promise<DomainError> {
+  async function failureOf(request: IAcceptMyInviteInput): Promise<DomainError> {
     try {
       await acceptMyInvite.execute(request);
     } catch (error) {

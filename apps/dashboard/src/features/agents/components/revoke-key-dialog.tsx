@@ -1,20 +1,20 @@
 import { useId, useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { formatDate } from "../../../shared/lib/format-date.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Dialog } from "../../../shared/ui/dialog.tsx";
 import { Select } from "../../../shared/ui/select.tsx";
 import { REVOKE_REASON_OPTIONS, RevokeReasons } from "../constants/revoke-reasons.ts";
 import { useRevokeAgentKey } from "../hooks/use-revoke-agent-key.ts";
-import type { AgentKeySummary, RevokeReason } from "../interfaces/agents.interfaces.ts";
+import type { IAgentKeySummary, RevokeReason } from "../interfaces/agents.interfaces.ts";
 import { isAlreadyRevoked, mapRevokeKeyError } from "../messages/agents.messages.ts";
 import { ErrorBanner } from "./error-banner.tsx";
 
-export interface RevokeKeyDialogProps {
+export interface IRevokeKeyDialogProps {
   readonly workspaceId: string;
   readonly agentId: string;
   readonly agentName: string;
-  readonly agentKey: AgentKeySummary;
+  readonly agentKey: IAgentKeySummary;
   readonly onClose: () => void;
   readonly onAlreadyRevoked: () => void;
 }
@@ -26,11 +26,11 @@ export function RevokeKeyDialog({
   agentKey,
   onClose,
   onAlreadyRevoked,
-}: RevokeKeyDialogProps) {
+}: IRevokeKeyDialogProps) {
   const id = useId();
   const revokeKey = useRevokeAgentKey(workspaceId, agentId);
   const [reason, setReason] = useState<RevokeReason>(RevokeReasons.ROTATED);
-  const [error, setError] = useState<DisplayError | null>(null);
+  const [error, setError] = useState<IDisplayError | null>(null);
 
   function revoke(): void {
     setError(null);

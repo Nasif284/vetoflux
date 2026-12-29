@@ -2,7 +2,7 @@ import type { EmailAddress } from "../../../../../shared/domain/value-objects/em
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { type InviteRoleName } from "../../../domain/enums/invite-role.enum.ts";
 
-export interface InviteEmail {
+export interface IInviteEmail {
   workspaceId: WorkspaceId;
   toEmail: EmailAddress;
   inviteUrl: string;
@@ -12,8 +12,8 @@ export interface InviteEmail {
   expiresAt: Date;
 }
 
-export interface InviteEmailOutboxRepository {
-  enqueueInviteEmail(email: InviteEmail): Promise<void>;
+export interface IInviteEmailOutboxRepository {
+  enqueueInviteEmail(email: IInviteEmail): Promise<void>;
 
   countQueuedSince(workspaceId: WorkspaceId, since: Date): Promise<number>;
 }

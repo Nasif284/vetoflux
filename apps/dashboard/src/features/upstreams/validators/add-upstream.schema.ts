@@ -4,9 +4,9 @@ import { PROVIDER_DEFAULTS, Providers } from "../constants/providers.ts";
 import { RemoteTransports, STDIO } from "../constants/transports.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import type {
-  AddUpstreamInput,
-  TestConnectionInput,
-  UpstreamAuthInput,
+  IAddUpstreamInput,
+  ITestConnectionInput,
+  IUpstreamAuthInput,
   UpstreamKind,
 } from "../interfaces/upstreams.interfaces.ts";
 import { UPSTREAM_FIELD_COPY } from "../messages/upstream-field.messages.ts";
@@ -15,7 +15,7 @@ import {
   credentialFieldsSchema,
   credentialProblems,
   EMPTY_CREDENTIAL,
-  type FieldProblem,
+  type IFieldProblem,
   headerNameProblems,
   toAuthInput,
 } from "./upstream-fields.schema.ts";
@@ -32,7 +32,7 @@ const formSchema = credentialFieldsSchema.extend({
   authHeaderName: z.string(),
 });
 
-/** What the inputs hold, for every kind; once parsed they are an `AddUpstreamInput`. */
+/** What the inputs hold, for every kind; once parsed they are an `IAddUpstreamInput`. */
 export type AddUpstreamFormValues = z.infer<typeof formSchema>;
 export type AddUpstreamField = keyof AddUpstreamFormValues;
 
@@ -51,7 +51,7 @@ export function emptyAddUpstreamForm(kind: UpstreamKind, name = ""): AddUpstream
   };
 }
 
-function authInputOf(values: AddUpstreamFormValues): UpstreamAuthInput {
+function authInputOf(values: AddUpstreamFormValues): IUpstreamAuthInput {
   if (values.kind === UpstreamKinds.LLM_PROVIDER) {
     const { authType, authHeaderName = "" } = PROVIDER_DEFAULTS[values.provider];
     return toAuthInput(authType, authHeaderName, values);
@@ -59,7 +59,7 @@ function authInputOf(values: AddUpstreamFormValues): UpstreamAuthInput {
   return toAuthInput(values.authType, values.authHeaderName, values);
 }
 
-function problemsOf(values: AddUpstreamFormValues): FieldProblem<AddUpstreamField>[] {
+function problemsOf(values: AddUpstreamFormValues): IFieldProblem<AddUpstreamField>[] {
   switch (values.kind) {
     case UpstreamKinds.MCP_LOCAL:
       return [];
@@ -77,7 +77,7 @@ function problemsOf(values: AddUpstreamFormValues): FieldProblem<AddUpstreamFiel
   }
 }
 
-export function toTestConnectionInput(values: AddUpstreamFormValues): TestConnectionInput {
+export function toTestConnectionInput(values: AddUpstreamFormValues): ITestConnectionInput {
   return {
     baseUrl: values.baseUrl.trim(),
     transport: values.transport,
@@ -85,7 +85,7 @@ export function toTestConnectionInput(values: AddUpstreamFormValues): TestConnec
   };
 }
 
-function toAddUpstreamInput(values: AddUpstreamFormValues): AddUpstreamInput {
+function toAddUpstreamInput(values: AddUpstreamFormValues): IAddUpstreamInput {
   const { kind, name } = values;
   switch (kind) {
     case UpstreamKinds.MCP_LOCAL:

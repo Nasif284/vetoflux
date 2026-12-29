@@ -31,7 +31,7 @@ function hashOf(n: number): TokenHash {
   return TokenHash.create(new Uint8Array(32).fill(n));
 }
 
-interface RequestOverrides {
+interface IRequestOverrides {
   email?: string;
   expiresAt?: Date;
   usedAt?: Date | null;
@@ -39,7 +39,7 @@ interface RequestOverrides {
   createdAt?: Date;
 }
 
-function buildRequest(n: number, overrides: RequestOverrides = {}): SignupRequest {
+function buildRequest(n: number, overrides: IRequestOverrides = {}): SignupRequest {
   const createdAt = overrides.createdAt ?? new Date("2026-12-08T08:09:10.789Z");
   return SignupRequest.restore({
     id: requestId(n),
@@ -52,7 +52,7 @@ function buildRequest(n: number, overrides: RequestOverrides = {}): SignupReques
   });
 }
 
-function buildFreshRequest(n: number, overrides: RequestOverrides = {}): SignupRequest {
+function buildFreshRequest(n: number, overrides: IRequestOverrides = {}): SignupRequest {
   return buildRequest(n, { createdAt: new Date(), ...overrides });
 }
 
@@ -65,7 +65,7 @@ function seedRequest(admin: PrismaClient, request: SignupRequest): Promise<numbe
   });
 }
 
-interface RawOptions {
+interface IRawOptions {
   expiresAt: Date;
   usedAt: Date | null;
   requestedIp: string | null;
@@ -77,7 +77,7 @@ function seedRawRequest(
   id: string,
   email: string,
   hash: Uint8Array,
-  options: RawOptions,
+  options: IRawOptions,
 ): Promise<number> {
   return admin.$executeRaw`
     INSERT INTO signup_requests (id, email, token_hash, expires_at, used_at, requested_ip, created_at)
@@ -86,7 +86,7 @@ function seedRawRequest(
             ${options.requestedIp}::inet, ${options.createdAt}::timestamptz)`;
 }
 
-interface StoredRequest {
+interface IStoredRequest {
   id: string;
   email: string;
   tokenHashHex: string;
@@ -96,8 +96,8 @@ interface StoredRequest {
   createdAt: Date;
 }
 
-function readStored(admin: PrismaClient): Promise<StoredRequest[]> {
-  return admin.$queryRaw<StoredRequest[]>`
+function readStored(admin: PrismaClient): Promise<IStoredRequest[]> {
+  return admin.$queryRaw<IStoredRequest[]>`
     SELECT id::text AS "id", email::text AS "email", encode(token_hash, 'hex') AS "tokenHashHex",
            expires_at AS "expiresAt", used_at AS "usedAt", host(requested_ip) AS "requestedIp",
            created_at AS "createdAt"

@@ -6,19 +6,19 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { PasswordField } from "../../../shared/ui/password-field.tsx";
 import { useResetPassword } from "../hooks/use-reset-password.ts";
-import { mapResetPasswordError, type DisplayError } from "../messages/auth.messages.ts";
+import { mapResetPasswordError, type IDisplayError } from "../messages/auth.messages.ts";
 import {
   resetPasswordSchema,
   type ResetPasswordFormValues,
 } from "../validators/reset-password.schema.ts";
 
-export interface ResetPasswordFormProps {
+export interface IResetPasswordFormProps {
   readonly getToken: () => string | null;
   readonly onDone: () => void;
   readonly onTokenInvalid: () => void;
 }
 
-export function ResetPasswordForm({ getToken, onDone, onTokenInvalid }: ResetPasswordFormProps) {
+export function ResetPasswordForm({ getToken, onDone, onTokenInvalid }: IResetPasswordFormProps) {
   const {
     register,
     handleSubmit,
@@ -30,7 +30,7 @@ export function ResetPasswordForm({ getToken, onDone, onTokenInvalid }: ResetPas
     defaultValues: { password: "", confirmPassword: "" },
   });
 
-  const [bannerError, setBannerError] = useState<DisplayError | null>(null);
+  const [bannerError, setBannerError] = useState<IDisplayError | null>(null);
   const resetMutation = useResetPassword(getToken);
   const inFlight = useRef(false);
   const passwordField = register("password");

@@ -1,6 +1,6 @@
 const MILLISECONDS_PER_MINUTE = 60_000;
 
-export interface LockoutPolicyOptions {
+export interface ILockoutPolicyOptions {
   maxFailures?: number;
   lockMinutes?: number;
 }
@@ -9,7 +9,7 @@ export class LockoutPolicy {
   readonly maxFailures: number;
   readonly lockMinutes: number;
 
-  constructor(options: LockoutPolicyOptions = {}) {
+  constructor(options: ILockoutPolicyOptions = {}) {
     this.maxFailures = options.maxFailures ?? 5;
     this.lockMinutes = options.lockMinutes ?? 15;
   }

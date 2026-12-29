@@ -1,10 +1,10 @@
 import { useId, useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Dialog } from "../../../shared/ui/dialog.tsx";
 import { AuthTypes } from "../constants/auth-types.ts";
 import { useRotateUpstreamCredential } from "../hooks/use-rotate-upstream-credential.ts";
-import type { UpstreamAuthInput, UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamAuthInput, IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { rotationTarget } from "../lib/rotation-target.ts";
 import { authLabel } from "../messages/credential-label.messages.ts";
 import {
@@ -14,9 +14,9 @@ import {
 import { ErrorBanner } from "./error-banner.tsx";
 import { RotateCredentialForm, type RotateFieldErrors } from "./rotate-credential-form.tsx";
 
-export interface RotateCredentialDialogProps {
+export interface IRotateCredentialDialogProps {
   readonly workspaceId: string;
-  readonly upstream: UpstreamSummary;
+  readonly upstream: IUpstreamSummary;
   readonly onClose: () => void;
 }
 
@@ -24,17 +24,17 @@ export function RotateCredentialDialog({
   workspaceId,
   upstream,
   onClose,
-}: RotateCredentialDialogProps) {
+}: IRotateCredentialDialogProps) {
   const formId = useId();
   const { run: rotate, isPending } = useRotateUpstreamCredential(workspaceId, upstream.id);
-  const [failure, setFailure] = useState<DisplayError | null>(null);
+  const [failure, setFailure] = useState<IDisplayError | null>(null);
   const target = rotationTarget(upstream);
   const [openedTarget] = useState(target);
   const hasCredential = upstream.authType !== AuthTypes.NONE;
   const targetChanged = target !== openedTarget && !isPending;
 
   function submit(
-    auth: UpstreamAuthInput,
+    auth: IUpstreamAuthInput,
     showFieldErrors: (fieldErrors: RotateFieldErrors | undefined) => void,
   ): void {
     setFailure(null);

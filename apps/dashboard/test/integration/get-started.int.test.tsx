@@ -9,7 +9,7 @@ import {
   type FakeUpstreamRecord,
   type SeedUpstreamOptions,
 } from "../fakes/fake-api-server.ts";
-import { renderApp, type RenderedApp } from "../support/render-app.tsx";
+import { renderApp, type IRenderedApp } from "../support/render-app.tsx";
 import {
   button,
   createGate,
@@ -71,14 +71,14 @@ function setup(role: Role = "owner"): FakeApiServer {
   return server;
 }
 
-interface ReadyWorld {
+interface IReadyWorld {
   readonly server: FakeApiServer;
   readonly upstream: FakeUpstreamRecord;
   readonly agent: FakeAgentRecord;
 }
 
 /** Steps 1 to 3 are done; the key was not used yet. */
-function setupReady(upstreamOptions: SeedUpstreamOptions = {}): ReadyWorld {
+function setupReady(upstreamOptions: SeedUpstreamOptions = {}): IReadyWorld {
   const server = setup();
   const upstream = server.seedUpstream(WS_ID, upstreamOptions);
   server.seedTool(WS_ID, { upstreamId: upstream.id, name: "list_orders", approved: 1 });
@@ -88,7 +88,7 @@ function setupReady(upstreamOptions: SeedUpstreamOptions = {}): ReadyWorld {
   return { server, upstream, agent };
 }
 
-async function openSetup(step: Step, search = `?step=${String(step)}`): Promise<RenderedApp> {
+async function openSetup(step: Step, search = `?step=${String(step)}`): Promise<IRenderedApp> {
   const app = renderApp({ initialEntries: [`${SETUP_URL}${search}`] });
   await stepHeading(step);
   return app;

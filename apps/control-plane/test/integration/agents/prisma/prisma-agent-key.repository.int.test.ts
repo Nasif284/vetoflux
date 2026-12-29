@@ -35,7 +35,7 @@ const KEY_B = rowId(590);
 const NOW = new Date("2026-12-12T10:00:00Z");
 const FIRST_PAGE = Pagination.create(1, 50);
 
-interface StoredKey {
+interface IStoredKey {
   keyHash: Uint8Array;
   keyPrefix: string;
   mode: string;
@@ -76,8 +76,8 @@ describe("PrismaAgentKeyRepository", () => {
     );
   }
 
-  async function storedKey(id: string): Promise<StoredKey> {
-    const rows = await admin.$queryRaw<StoredKey[]>`
+  async function storedKey(id: string): Promise<IStoredKey> {
+    const rows = await admin.$queryRaw<IStoredKey[]>`
       SELECT key_hash AS "keyHash", key_prefix AS "keyPrefix", mode,
              revoked_at AS "revokedAt", revoked_by::text AS "revokedBy",
              revoke_reason AS "revokeReason"

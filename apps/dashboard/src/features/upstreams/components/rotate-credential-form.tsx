@@ -7,7 +7,7 @@ import { TextField } from "../../../shared/ui/text-field.tsx";
 import { AUTH_TYPE_OPTIONS, AuthTypes } from "../constants/auth-types.ts";
 import { PROVIDER_DEFAULTS } from "../constants/providers.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
-import type { UpstreamAuthInput, UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamAuthInput, IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { visibleAddress } from "../lib/visible-address.ts";
 import { newCredentialLabels } from "../messages/credential-label.messages.ts";
 import { rotationEffect } from "../messages/rotation-effect.messages.ts";
@@ -21,12 +21,12 @@ import { CredentialFields } from "./credential-fields.tsx";
 
 export type RotateFieldErrors = Partial<Record<RotateCredentialField, string>>;
 
-export interface RotateCredentialFormProps {
+export interface IRotateCredentialFormProps {
   /** The id of the `form` element, for a submit button outside it; also prefixes the inputs. */
   readonly formId: string;
-  readonly upstream: UpstreamSummary;
+  readonly upstream: IUpstreamSummary;
   readonly onSubmit: (
-    auth: UpstreamAuthInput,
+    auth: IUpstreamAuthInput,
     showFieldErrors: (fieldErrors: RotateFieldErrors | undefined) => void,
   ) => void;
 }
@@ -39,7 +39,7 @@ const FIELD_ORDER: readonly RotateCredentialField[] = [
   "password",
 ];
 
-function startValues(upstream: UpstreamSummary): RotateCredentialFormValues {
+function startValues(upstream: IUpstreamSummary): RotateCredentialFormValues {
   const saved = {
     ...EMPTY_CREDENTIAL,
     authType: upstream.authType,
@@ -55,7 +55,7 @@ function startValues(upstream: UpstreamSummary): RotateCredentialFormValues {
   return { ...saved, authType, authHeaderName };
 }
 
-export function RotateCredentialForm({ formId, upstream, onSubmit }: RotateCredentialFormProps) {
+export function RotateCredentialForm({ formId, upstream, onSubmit }: IRotateCredentialFormProps) {
   const {
     control,
     register,
@@ -63,7 +63,7 @@ export function RotateCredentialForm({ formId, upstream, onSubmit }: RotateCrede
     setError,
     setValue,
     formState: { errors },
-  } = useForm<RotateCredentialFormValues, unknown, UpstreamAuthInput>({
+  } = useForm<RotateCredentialFormValues, unknown, IUpstreamAuthInput>({
     resolver: zodResolver(rotateCredentialSchema),
     defaultValues: startValues(upstream),
   });
@@ -76,7 +76,7 @@ export function RotateCredentialForm({ formId, upstream, onSubmit }: RotateCrede
     setValue("password", "");
   }
 
-  function submit(auth: UpstreamAuthInput): void {
+  function submit(auth: IUpstreamAuthInput): void {
     onSubmit(auth, (fieldErrors) => {
       applyFieldErrors(fieldErrors, FIELD_ORDER, (field, message, shouldFocus) => {
         setError(field, { message }, { shouldFocus });

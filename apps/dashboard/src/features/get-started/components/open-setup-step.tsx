@@ -2,15 +2,15 @@ import type { Ref } from "react";
 import { useNavigate } from "react-router";
 import { AgentTabs } from "../../agents/index.ts";
 import { FROM_GET_STARTED } from "../../tools/index.ts";
-import type { UpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
+import type { IUpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
 import { type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
-import type { SetupProgress } from "../hooks/use-setup-progress.ts";
+import type { ISetupProgress } from "../hooks/use-setup-progress.ts";
 import { AgentAndKeyStep } from "./agent-and-key-step.tsx";
 import { ConnectCodeStep } from "./connect-code-step.tsx";
 import { ConnectUpstreamStep } from "./connect-upstream-step.tsx";
 import { ReviewToolsStep } from "./review-tools-step.tsx";
 
-export interface SetupPaths {
+export interface ISetupPaths {
   readonly addUpstream: string;
   readonly agents: string;
   readonly buildUpstream: (upstreamId: string) => string;
@@ -18,16 +18,16 @@ export interface SetupPaths {
   readonly buildAgent: (agentId: string) => string;
 }
 
-export interface OpenSetupStepProps {
+export interface IOpenSetupStepProps {
   readonly step: SetupStep;
   readonly workspaceId: string;
-  readonly progress: SetupProgress;
-  readonly upstreams: readonly UpstreamSummary[];
+  readonly progress: ISetupProgress;
+  readonly upstreams: readonly IUpstreamSummary[];
   readonly sync: ReturnType<typeof useSyncTools>;
   readonly gatewayUrl: string | null;
-  readonly paths: SetupPaths;
+  readonly paths: ISetupPaths;
   readonly headingRef: Ref<HTMLHeadingElement>;
-  readonly onUpstreamSaved: (upstream: UpstreamSummary) => void;
+  readonly onUpstreamSaved: (upstream: IUpstreamSummary) => void;
   readonly onOpenStep: (step: SetupStep) => void;
 }
 
@@ -42,7 +42,7 @@ export function OpenSetupStep({
   headingRef,
   onUpstreamSaved,
   onOpenStep,
-}: OpenSetupStepProps) {
+}: IOpenSetupStepProps) {
   const navigate = useNavigate();
   const { agent, keys, done } = progress;
 

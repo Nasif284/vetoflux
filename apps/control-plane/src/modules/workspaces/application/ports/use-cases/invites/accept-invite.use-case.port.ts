@@ -1,19 +1,19 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { type RoleName } from "../../../../domain/enums/role.enum.ts";
 
-export interface AcceptInviteInput {
+export interface IAcceptInviteInput {
   userId: UserId;
   token: string;
   ip: string | null;
 }
 
-export interface AcceptInviteResult {
+export interface IAcceptInviteResult {
   workspaceId: string;
   role: RoleName;
 }
 
-export interface AcceptInvite {
-  execute(input: AcceptInviteInput): Promise<AcceptInviteResult>;
+export interface IAcceptInvite {
+  execute(input: IAcceptInviteInput): Promise<IAcceptInviteResult>;
 }
 
 export const ACCEPT_INVITE = Symbol("AcceptInvite");

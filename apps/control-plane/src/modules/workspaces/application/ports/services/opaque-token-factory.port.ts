@@ -1,12 +1,12 @@
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
-export interface OpaqueToken {
+export interface IOpaqueToken {
   value: string;
   hash: TokenHash;
 }
 
-export interface OpaqueTokenFactory {
-  create(): OpaqueToken;
+export interface IOpaqueTokenFactory {
+  create(): IOpaqueToken;
 
   hashOf(value: string): TokenHash;
 }

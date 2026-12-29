@@ -6,19 +6,22 @@ import type { ToolFingerprintId } from "../../../domain/value-objects/tool-finge
 import type { ToolId } from "../../../domain/value-objects/tool-id.value-object.ts";
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 
-export interface ToolFingerprintsPage {
+export interface IToolFingerprintsPage {
   items: ToolFingerprint[];
   totalItems: number;
 }
 
-export interface ToolHashes {
+export interface IToolHashes {
   toolId: ToolId;
   hashes: FingerprintHashes;
 }
 
-export interface ToolFingerprintRepository {
+export interface IToolFingerprintRepository {
   /** The stored ones among the given pairs, in no particular order. */
-  findByHashes(workspaceId: WorkspaceId, wanted: readonly ToolHashes[]): Promise<ToolFingerprint[]>;
+  findByHashes(
+    workspaceId: WorkspaceId,
+    wanted: readonly IToolHashes[],
+  ): Promise<ToolFingerprint[]>;
 
   /** Counts the definitions of all the upstream's tools, archived ones too. */
   countForUpstream(workspaceId: WorkspaceId, upstreamId: UpstreamId): Promise<number>;
@@ -42,7 +45,7 @@ export interface ToolFingerprintRepository {
     workspaceId: WorkspaceId,
     toolId: ToolId,
     pagination: Pagination,
-  ): Promise<ToolFingerprintsPage>;
+  ): Promise<IToolFingerprintsPage>;
 
   insert(workspaceId: WorkspaceId, fingerprints: readonly ToolFingerprint[]): Promise<void>;
 

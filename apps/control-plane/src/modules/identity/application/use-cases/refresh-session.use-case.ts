@@ -5,26 +5,26 @@ import type { User } from "../../domain/entities/user.entity.ts";
 import { RefreshTokenRotation } from "../../domain/services/refresh-token-rotation.ts";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
-import type { AccessTokenSigner } from "../ports/services/access-token-signer.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IAccessTokenSigner } from "../ports/services/access-token-signer.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
+  IIdentityRepositories,
+  IIdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
-import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
-import type { IssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
+import type { IOpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
+import type { IIssuedSession } from "../ports/use-cases/issue-session.use-case.port.ts";
 import type {
-  RefreshSession,
-  RefreshSessionInput,
-  RefreshSessionResult,
+  IRefreshSession,
+  IRefreshSessionInput,
+  IRefreshSessionResult,
 } from "../ports/use-cases/refresh-session.use-case.port.ts";
 
 type RefusalCode = typeof ErrorCodes.UNAUTHENTICATED | typeof ErrorCodes.REFRESH_REUSED;
 
 type Outcome =
-  { kind: "rotated"; user: User; session: IssuedSession } | { kind: "refused"; code: RefusalCode };
+  { kind: "rotated"; user: User; session: IIssuedSession } | { kind: "refused"; code: RefusalCode };
 
 const UNAUTHENTICATED = { kind: "refused", code: ErrorCodes.UNAUTHENTICATED } as const;
 
@@ -34,21 +34,21 @@ function refusal(code: RefusalCode): DomainError {
     : IdentityErrors.signInAgain();
 }
 
-export class RefreshSessionUseCase implements RefreshSession {
-  readonly #lookup: IdentityLookupRepository;
-  readonly #transaction: IdentityTransaction;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #accessTokens: AccessTokenSigner;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
+export class RefreshSessionUseCase implements IRefreshSession {
+  readonly #lookup: IIdentityLookupRepository;
+  readonly #transaction: IIdentityTransaction;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #accessTokens: IAccessTokenSigner;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
 
   constructor(deps: {
-    lookup: IdentityLookupRepository;
-    transaction: IdentityTransaction;
-    tokens: OpaqueTokenFactory;
-    accessTokens: AccessTokenSigner;
-    ids: IdGenerator;
-    clock: Clock;
+    lookup: IIdentityLookupRepository;
+    transaction: IIdentityTransaction;
+    tokens: IOpaqueTokenFactory;
+    accessTokens: IAccessTokenSigner;
+    ids: IIdGenerator;
+    clock: IClock;
   }) {
     this.#lookup = deps.lookup;
     this.#transaction = deps.transaction;
@@ -58,7 +58,7 @@ export class RefreshSessionUseCase implements RefreshSession {
     this.#clock = deps.clock;
   }
 
-  async execute(input: RefreshSessionInput): Promise<RefreshSessionResult> {
+  async execute(input: IRefreshSessionInput): Promise<IRefreshSessionResult> {
     if (input.refreshToken === null || input.refreshToken === "") {
       throw refusal(ErrorCodes.UNAUTHENTICATED);
     }
@@ -81,8 +81,8 @@ export class RefreshSessionUseCase implements RefreshSession {
   async #rotate(
     userId: UserId,
     hash: TokenHash,
-    input: RefreshSessionInput,
-    repositories: IdentityRepositories,
+    input: IRefreshSessionInput,
+    repositories: IIdentityRepositories,
   ): Promise<Outcome> {
     // Security: the user row is locked first, like reset, so a refresh never outlives a reset.
     const user = await repositories.users.findByIdForUpdate(userId);

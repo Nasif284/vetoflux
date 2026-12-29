@@ -15,7 +15,7 @@ import { ToolScopes } from "../../domain/enums/tool-scope.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
 import { AgentId } from "../../domain/value-objects/agent-id.value-object.ts";
 import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
-import type { RemoveAgentGrantInput } from "../ports/use-cases/remove-agent-grant.use-case.port.ts";
+import type { IRemoveAgentGrantInput } from "../ports/use-cases/remove-agent-grant.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { RemoveAgentGrantUseCase } from "./remove-agent-grant.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -69,7 +69,7 @@ function setup() {
     return grantId;
   }
 
-  function input(agentId: string, overrides: Partial<RemoveAgentGrantInput> = {}) {
+  function input(agentId: string, overrides: Partial<IRemoveAgentGrantInput> = {}) {
     return {
       workspaceId: WORKSPACE_ID,
       userId: EDITOR_ID,

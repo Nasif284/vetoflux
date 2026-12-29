@@ -20,10 +20,10 @@ import { EmailAddress } from "../../../../shared/domain/value-objects/email-addr
 import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
+  IIdentityRepositories,
+  IIdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
-import type { PasswordHasher } from "../ports/services/password-hasher.port.ts";
+import type { IPasswordHasher } from "../ports/services/password-hasher.port.ts";
 import { ResetPasswordUseCase } from "./reset-password.use-case.ts";
 
 const T0 = new Date("2026-12-22T10:00:00Z");
@@ -50,10 +50,10 @@ function setup() {
   const log: string[] = [];
   const hashedInsideTransaction: boolean[] = [];
 
-  const loggedTransaction: IdentityTransaction = {
+  const loggedTransaction: IIdentityTransaction = {
     asUser: (userId, work) => {
       log.push("transaction.asUser");
-      return transaction.asUser(userId, (repositories: IdentityRepositories) =>
+      return transaction.asUser(userId, (repositories: IIdentityRepositories) =>
         work({
           ...repositories,
           users: recordCalls(repositories.users, "users", log),
@@ -70,7 +70,7 @@ function setup() {
     asNewInvitedUser: () =>
       Promise.reject(new Error("ResetPassword must not open an invited-user transaction")),
   };
-  const watchedPasswords: PasswordHasher = {
+  const watchedPasswords: IPasswordHasher = {
     hash: (password) => {
       log.push("passwords.hash");
       hashedInsideTransaction.push(transaction.isOpen);

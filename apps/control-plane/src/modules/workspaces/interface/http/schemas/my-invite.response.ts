@@ -1,7 +1,7 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
 
-export interface MyInviteResponse {
+export interface IMyInviteResponse {
   id: string;
   workspaceName: string;
   inviterDisplayName: string | null;
@@ -10,7 +10,7 @@ export interface MyInviteResponse {
 }
 
 @ApiSchema({ name: "MyInviteResponse" })
-export class MyInviteResponseDoc implements MyInviteResponse {
+export class MyInviteResponseDoc implements IMyInviteResponse {
   @ApiProperty({ type: String, pattern: "^inv_[0-9a-f-]{36}$" })
   id!: string;
 

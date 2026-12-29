@@ -4,7 +4,7 @@ import type { UpstreamId } from "./upstream-id.value-object.ts";
 
 const PURPOSE = "vetoflux:upstream-credential:v1";
 
-export interface CredentialBindingInput {
+export interface ICredentialBindingInput {
   workspaceId: WorkspaceId;
   upstreamId: UpstreamId;
   version: number;
@@ -16,13 +16,13 @@ export class CredentialBinding {
   readonly upstreamId: UpstreamId;
   readonly version: number;
 
-  private constructor(input: CredentialBindingInput) {
+  private constructor(input: ICredentialBindingInput) {
     this.workspaceId = input.workspaceId;
     this.upstreamId = input.upstreamId;
     this.version = input.version;
   }
 
-  static create(input: CredentialBindingInput): CredentialBinding {
+  static create(input: ICredentialBindingInput): CredentialBinding {
     if (!Number.isInteger(input.version) || input.version < 1) {
       throw UpstreamsErrors.credentialVersionInvalid();
     }

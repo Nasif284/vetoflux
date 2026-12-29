@@ -7,14 +7,14 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 
-export interface UpstreamsTableProps {
+export interface IUpstreamsTableProps {
   /** The rows: upstreams, or placeholders while they load. */
   readonly children: ReactNode;
 }
 
 export const UPSTREAMS_TABLE_COLUMNS = 5;
 
-export function UpstreamsTable({ children }: UpstreamsTableProps) {
+export function UpstreamsTable({ children }: IUpstreamsTableProps) {
   return (
     <Table>
       <TableHead>

@@ -3,7 +3,7 @@ import {
   field,
   loadConfig,
   type Config,
-  type ConfigProblem,
+  type IConfigProblem,
   type Env,
   type Secret,
 } from "@vetoflux/config";
@@ -33,7 +33,7 @@ export type EmailWorkerConfig = Config<typeof emailWorkerConfigSchema> & {
 const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+$/;
 
 export function loadEmailWorkerConfig(env: Env): EmailWorkerConfig {
-  const problems: ConfigProblem[] = [];
+  const problems: IConfigProblem[] = [];
   let config: Config<typeof emailWorkerConfigSchema> | null = null;
   try {
     config = loadConfig(emailWorkerConfigSchema, env);
@@ -68,8 +68,8 @@ export function emailPayloadKeyBytes(config: EmailWorkerConfig): Uint8Array {
   return bytes;
 }
 
-function rawValueProblems(env: Env): ConfigProblem[] {
-  const problems: ConfigProblem[] = [];
+function rawValueProblems(env: Env): IConfigProblem[] {
+  const problems: IConfigProblem[] = [];
   const key = env.EMAIL_PAYLOAD_KEY;
   if (present(key) && decodeKey(key) === null) {
     problems.push({ variable: "EMAIL_PAYLOAD_KEY", rule: KEY_RULE });
@@ -103,7 +103,7 @@ function present(value: string | undefined): value is string {
   return value !== undefined && value !== "";
 }
 
-function problemsOf(error: unknown): readonly ConfigProblem[] {
+function problemsOf(error: unknown): readonly IConfigProblem[] {
   if (error instanceof ConfigError) {
     return error.problems;
   }

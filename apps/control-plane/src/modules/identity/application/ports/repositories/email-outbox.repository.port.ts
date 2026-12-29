@@ -1,27 +1,27 @@
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 
-export interface SignupEmail {
+export interface ISignupEmail {
   toEmail: EmailAddress;
   signupUrl: string;
   linkExpiresAt: Date;
 }
 
-export interface ExistingAccountEmail {
+export interface IExistingAccountEmail {
   toEmail: EmailAddress;
   loginUrl: string;
   linkExpiresAt: Date;
 }
 
-export interface PasswordResetEmail {
+export interface IPasswordResetEmail {
   toEmail: EmailAddress;
   resetUrl: string;
   linkExpiresAt: Date;
 }
 
-export interface EmailOutboxRepository {
-  enqueueSignupEmail(email: SignupEmail): Promise<void>;
+export interface IEmailOutboxRepository {
+  enqueueSignupEmail(email: ISignupEmail): Promise<void>;
 
-  enqueueExistingAccountEmail(email: ExistingAccountEmail): Promise<void>;
+  enqueueExistingAccountEmail(email: IExistingAccountEmail): Promise<void>;
 
-  enqueuePasswordResetEmail(email: PasswordResetEmail): Promise<void>;
+  enqueuePasswordResetEmail(email: IPasswordResetEmail): Promise<void>;
 }

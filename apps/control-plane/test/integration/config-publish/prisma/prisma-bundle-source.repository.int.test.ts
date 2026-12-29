@@ -1,7 +1,7 @@
 import { ErrorCodes } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
-import type { ConfigSnapshot } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
+import type { IConfigSnapshot } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
 import { PrismaConfigPublishTransaction } from "../../../../src/modules/config-publish/infrastructure/services/prisma/prisma-config-publish-transaction.ts";
 import {
   AUTH_TYPE_VALUES,
@@ -36,7 +36,7 @@ describe("PrismaBundleSourceRepository", () => {
   let transaction: PrismaConfigPublishTransaction;
 
   /** Claims the only pending workspace, then reads it, as a publish does. */
-  function snapshot(): Promise<ConfigSnapshot> {
+  function snapshot(): Promise<IConfigSnapshot> {
     return transaction.run(async ({ queue, source }) => {
       const claimed = await queue.claimNextWorkspace({ skip: [] });
       if (claimed === null) {

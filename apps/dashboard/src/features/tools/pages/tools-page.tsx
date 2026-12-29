@@ -17,7 +17,7 @@ import { useTools } from "../hooks/use-tools.ts";
 import { mapLoadError } from "../messages/tools.messages.ts";
 import { parseStatusFilter, toStatus } from "../validators/tools-filter.schema.ts";
 
-export interface ToolsPageProps {
+export interface IToolsPageProps {
   readonly buildToolPath: (slug: string, toolId: string) => string;
 }
 
@@ -37,7 +37,7 @@ function toSearch(status: StatusFilter, upstreamId: string | null, page = 1) {
   };
 }
 
-export function ToolsPage({ buildToolPath }: ToolsPageProps) {
+export function ToolsPage({ buildToolPath }: IToolsPageProps) {
   const { workspaceId, slug } = useCurrentWorkspace();
   const [searchParams, setSearchParams] = useSearchParams();
   const status = parseStatusFilter(searchParams.get("status"), DEFAULT_STATUS);

@@ -1,7 +1,7 @@
-import type { IconProps } from "./alert.tsx";
+import type { IIconProps } from "./alert.tsx";
 
 // Drawn for 22 px (page icon tiles); IconCheckCircle is drawn smaller and looks heavy when scaled up.
-export function IconCheckCircleLarge({ size = 22, className }: IconProps) {
+export function IconCheckCircleLarge({ size = 22, className }: IIconProps) {
   return (
     <svg
       width={size}

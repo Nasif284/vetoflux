@@ -1,7 +1,7 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { type Roles } from "../../../../domain/enums/role.enum.ts";
 
-export interface CreateWorkspaceInput {
+export interface ICreateWorkspaceInput {
   userId: UserId;
   slug: string;
   name: string;
@@ -10,7 +10,7 @@ export interface CreateWorkspaceInput {
   idempotency?: { key: string; requestHash: Uint8Array };
 }
 
-export interface CreateWorkspaceResult {
+export interface ICreateWorkspaceResult {
   id: string;
   slug: string;
   name: string;
@@ -27,8 +27,8 @@ export interface CreateWorkspaceResult {
   myRole: typeof Roles.OWNER;
 }
 
-export interface CreateWorkspace {
-  execute(input: CreateWorkspaceInput): Promise<CreateWorkspaceResult>;
+export interface ICreateWorkspace {
+  execute(input: ICreateWorkspaceInput): Promise<ICreateWorkspaceResult>;
 }
 
 export const CREATE_WORKSPACE = Symbol("CreateWorkspace");

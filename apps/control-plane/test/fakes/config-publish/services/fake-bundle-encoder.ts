@@ -1,13 +1,13 @@
 import type {
-  BundleEncoder,
-  EncodedBundle,
+  IBundleEncoder,
+  IEncodedBundle,
 } from "../../../../src/modules/config-publish/application/ports/services/bundle-encoder.port.ts";
 import { ConfigPublishErrors } from "../../../../src/modules/config-publish/domain/errors/config-publish.errors.ts";
-import type { BundleContent } from "../../../../src/modules/config-publish/domain/value-objects/bundle-content.value-object.ts";
+import type { IBundleContent } from "../../../../src/modules/config-publish/domain/value-objects/bundle-content.value-object.ts";
 import { BundleHash } from "../../../../src/modules/config-publish/domain/value-objects/bundle-hash.value-object.ts";
 
-export class FakeBundleEncoder implements BundleEncoder {
-  readonly encoded: BundleContent[] = [];
+export class FakeBundleEncoder implements IBundleEncoder {
+  readonly encoded: IBundleContent[] = [];
   /** Zero keeps the short made-up bytes. */
   bundleBytes = 0;
   readonly #failing = new Set<string>();
@@ -16,7 +16,7 @@ export class FakeBundleEncoder implements BundleEncoder {
     this.#failing.add(workspaceId);
   }
 
-  encode(content: BundleContent): EncodedBundle {
+  encode(content: IBundleContent): IEncodedBundle {
     if (this.#failing.has(content.workspace.id.value)) {
       throw ConfigPublishErrors.bundleValueUnknown("status");
     }

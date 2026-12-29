@@ -6,7 +6,7 @@ import {
   OUTPUT_TOKENS_RANGE,
   ToolScopes,
 } from "../constants/grant-limits.ts";
-import type { SetAgentGrantInput } from "../interfaces/agents.interfaces.ts";
+import type { ISetAgentGrantInput } from "../interfaces/agents.interfaces.ts";
 import { GRANT_FIELD_COPY } from "../messages/grant-field.messages.ts";
 import { optionalWholeNumberSchema } from "./agent-fields.schema.ts";
 
@@ -66,7 +66,7 @@ export const setGrantSchema = z
     typedNames: z.string(),
     maxOutputTokens: z.string(),
   })
-  .transform((values, context): SetAgentGrantInput => {
+  .transform((values, context): ISetAgentGrantInput => {
     if (values.kind === UpstreamKinds.LLM_PROVIDER) {
       const tokens = outputTokensSchema.safeParse(values.maxOutputTokens);
       if (!tokens.success) {
@@ -95,6 +95,6 @@ export const setGrantSchema = z
     };
   });
 
-/** What the inputs hold; once parsed they are a `SetAgentGrantInput`. */
+/** What the inputs hold; once parsed they are a `ISetAgentGrantInput`. */
 export type SetGrantFormValues = z.input<typeof setGrantSchema>;
 export type SetGrantField = keyof SetGrantFormValues;

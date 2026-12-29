@@ -14,7 +14,7 @@ import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspac
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { GetCurrentUserUseCase } from "./get-current-user.use-case.ts";
-import type { GetCurrentUserInput } from "../../ports/use-cases/workspaces/get-current-user.use-case.port.ts";
+import type { IGetCurrentUserInput } from "../../ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import { type WorkspaceStatus } from "../../../domain/enums/workspace-status.enum.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -73,7 +73,7 @@ function setup() {
     store.memberships.set(membership.id.value, membership);
   }
 
-  async function failureOf(request: GetCurrentUserInput): Promise<DomainError> {
+  async function failureOf(request: IGetCurrentUserInput): Promise<DomainError> {
     try {
       await getCurrentUser.execute(request);
     } catch (error) {

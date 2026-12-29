@@ -24,7 +24,7 @@ function thrown(fn: () => unknown): DomainError {
 const T0 = new Date("2026-12-08T10:00:00Z");
 const ADA = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f91");
 
-interface SetOptions {
+interface ISetOptions {
   upstreamKind: GrantableUpstreamKind;
   toolScope: ToolScope;
   allowedToolNames: readonly string[];
@@ -32,8 +32,8 @@ interface SetOptions {
   maxOutputTokens: number | null;
 }
 
-function setGrant(overrides: Partial<SetOptions> = {}): AgentGrant {
-  const options: SetOptions = {
+function setGrant(overrides: Partial<ISetOptions> = {}): AgentGrant {
+  const options: ISetOptions = {
     upstreamKind: GrantableUpstreamKinds.MCP_REMOTE,
     toolScope: ToolScopes.ALL,
     allowedToolNames: [],
@@ -55,7 +55,7 @@ function setGrant(overrides: Partial<SetOptions> = {}): AgentGrant {
 const LLM = GrantableUpstreamKinds.LLM_PROVIDER;
 const MCP_LOCAL = GrantableUpstreamKinds.MCP_LOCAL;
 
-const REFUSALS: ReadonlyArray<[string, Partial<SetOptions>, string, string]> = [
+const REFUSALS: ReadonlyArray<[string, Partial<ISetOptions>, string, string]> = [
   [
     "listed without names (MCP remote)",
     { toolScope: ToolScopes.LISTED, allowedToolNames: [] },

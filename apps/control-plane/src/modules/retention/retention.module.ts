@@ -13,18 +13,18 @@ import { LOGGER } from "../../shared/infrastructure/logging/logger.module.ts";
 import { checkDatabaseRole } from "../../shared/infrastructure/prisma/database-role.check.ts";
 import { createPrismaClient } from "../../shared/infrastructure/prisma/prisma-client.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
-import type { RetentionRepository } from "./application/ports/repositories/retention.repository.port.ts";
-import type { Clock } from "./application/ports/services/clock.port.ts";
+import type { IRetentionRepository } from "./application/ports/repositories/retention.repository.port.ts";
+import type { IClock } from "./application/ports/services/clock.port.ts";
 import { PurgeExpiredRowsUseCase } from "./application/use-cases/purge-expired-rows.use-case.ts";
 import {
   PURGE_EXPIRED_ROWS,
-  type PurgeExpiredRows,
+  type IPurgeExpiredRows,
 } from "./application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 import { RetentionPolicy } from "./domain/services/retention-policy.ts";
 import { PrismaRetentionRepository } from "./infrastructure/repositories/prisma-retention.repository.ts";
 import { PurgeExpiredRowsJob } from "./interface/jobs/purge-expired-rows.job.ts";
 
-export interface RetentionModuleOptions {
+export interface IRetentionModuleOptions {
   config: EmailWorkerConfig;
 }
 
@@ -54,7 +54,7 @@ export class RetentionModule
     this.#logger = logger;
   }
 
-  static register(options: RetentionModuleOptions): DynamicModule {
+  static register(options: IRetentionModuleOptions): DynamicModule {
     const { config } = options;
     return {
       module: RetentionModule,
@@ -66,22 +66,22 @@ export class RetentionModule
               maxConnections: MAX_CONNECTIONS,
             }),
         },
-        { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
+        { provide: CLOCK, useFactory: (): IClock => new SystemClock() },
         {
           provide: RETENTION_REPOSITORY,
-          useFactory: (prisma: PrismaClient): RetentionRepository =>
+          useFactory: (prisma: PrismaClient): IRetentionRepository =>
             new PrismaRetentionRepository(prisma),
           inject: [RETENTION_PRISMA],
         },
         {
           provide: PURGE_EXPIRED_ROWS,
-          useFactory: (retention: RetentionRepository, clock: Clock): PurgeExpiredRows =>
+          useFactory: (retention: IRetentionRepository, clock: IClock): IPurgeExpiredRows =>
             new PurgeExpiredRowsUseCase({ retention, policy: new RetentionPolicy(), clock }),
           inject: [RETENTION_REPOSITORY, CLOCK],
         },
         {
           provide: PurgeExpiredRowsJob,
-          useFactory: (purgeExpiredRows: PurgeExpiredRows, logger: Logger): PurgeExpiredRowsJob =>
+          useFactory: (purgeExpiredRows: IPurgeExpiredRows, logger: Logger): PurgeExpiredRowsJob =>
             new PurgeExpiredRowsJob({
               purgeExpiredRows,
               logger,

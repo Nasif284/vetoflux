@@ -8,47 +8,50 @@ import {
 import { PRISMA_CLIENT } from "../../shared/infrastructure/prisma/prisma.module.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
-import type { AgentKeyHasher } from "./application/ports/services/agent-key-hasher.port.ts";
-import type { AgentKeySecretGenerator } from "./application/ports/services/agent-key-secret-generator.port.ts";
-import type { AgentsTransaction } from "./application/ports/services/agents-transaction.port.ts";
-import type { Clock } from "./application/ports/services/clock.port.ts";
-import type { IdGenerator } from "./application/ports/services/id-generator.port.ts";
+import type { IAgentKeyHasher } from "./application/ports/services/agent-key-hasher.port.ts";
+import type { IAgentKeySecretGenerator } from "./application/ports/services/agent-key-secret-generator.port.ts";
+import type { IAgentsTransaction } from "./application/ports/services/agents-transaction.port.ts";
+import type { IClock } from "./application/ports/services/clock.port.ts";
+import type { IIdGenerator } from "./application/ports/services/id-generator.port.ts";
 import {
   ARCHIVE_AGENT,
-  type ArchiveAgent,
+  type IArchiveAgent,
 } from "./application/ports/use-cases/archive-agent.use-case.port.ts";
 import {
   CREATE_AGENT_KEY,
-  type CreateAgentKey,
+  type ICreateAgentKey,
 } from "./application/ports/use-cases/create-agent-key.use-case.port.ts";
 import {
   CREATE_AGENT,
-  type CreateAgent,
+  type ICreateAgent,
 } from "./application/ports/use-cases/create-agent.use-case.port.ts";
-import { GET_AGENT, type GetAgent } from "./application/ports/use-cases/get-agent.use-case.port.ts";
+import {
+  GET_AGENT,
+  type IGetAgent,
+} from "./application/ports/use-cases/get-agent.use-case.port.ts";
 import {
   LIST_AGENT_KEYS,
-  type ListAgentKeys,
+  type IListAgentKeys,
 } from "./application/ports/use-cases/list-agent-keys.use-case.port.ts";
 import {
   LIST_AGENTS,
-  type ListAgents,
+  type IListAgents,
 } from "./application/ports/use-cases/list-agents.use-case.port.ts";
 import {
   REMOVE_AGENT_GRANT,
-  type RemoveAgentGrant,
+  type IRemoveAgentGrant,
 } from "./application/ports/use-cases/remove-agent-grant.use-case.port.ts";
 import {
   REVOKE_AGENT_KEY,
-  type RevokeAgentKey,
+  type IRevokeAgentKey,
 } from "./application/ports/use-cases/revoke-agent-key.use-case.port.ts";
 import {
   SET_AGENT_GRANT,
-  type SetAgentGrant,
+  type ISetAgentGrant,
 } from "./application/ports/use-cases/set-agent-grant.use-case.port.ts";
 import {
   UPDATE_AGENT,
-  type UpdateAgent,
+  type IUpdateAgent,
 } from "./application/ports/use-cases/update-agent.use-case.port.ts";
 import { ArchiveAgentUseCase } from "./application/use-cases/archive-agent.use-case.ts";
 import { CreateAgentKeyUseCase } from "./application/use-cases/create-agent-key.use-case.ts";
@@ -76,64 +79,67 @@ const AGENT_KEY_HASHER = Symbol("AgentKeyHasher");
 @Module({
   controllers: [AgentsController, AgentKeysController, AgentGrantsController],
   providers: [
-    { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
-    { provide: ID_GENERATOR, useFactory: (): IdGenerator => new UuidV7IdGenerator() },
+    { provide: CLOCK, useFactory: (): IClock => new SystemClock() },
+    { provide: ID_GENERATOR, useFactory: (): IIdGenerator => new UuidV7IdGenerator() },
     {
       provide: AGENT_KEY_SECRET_GENERATOR,
-      useFactory: (): AgentKeySecretGenerator => new RandomAgentKeySecretGenerator(),
+      useFactory: (): IAgentKeySecretGenerator => new RandomAgentKeySecretGenerator(),
     },
     {
       provide: AGENT_KEY_HASHER,
       // Security: S1 must hash with the same pepper, so it comes only from config, never a default.
-      useFactory: (config: ControlPlaneConfig): AgentKeyHasher =>
+      useFactory: (config: ControlPlaneConfig): IAgentKeyHasher =>
         new HmacAgentKeyHasher(keyBytes(config, "AGENT_KEY_HASH_KEY")),
       inject: [CONFIG],
     },
     {
       provide: AGENTS_TRANSACTION,
-      useFactory: (prisma: PrismaClient, ids: IdGenerator): AgentsTransaction =>
+      useFactory: (prisma: PrismaClient, ids: IIdGenerator): IAgentsTransaction =>
         new PrismaAgentsTransaction(prisma, { newId: () => ids.newId() }),
       inject: [PRISMA_CLIENT, ID_GENERATOR],
     },
     {
       provide: CREATE_AGENT,
-      useFactory: (transaction: AgentsTransaction, ids: IdGenerator, clock: Clock): CreateAgent =>
-        new CreateAgentUseCase({ transaction, ids, clock }),
+      useFactory: (
+        transaction: IAgentsTransaction,
+        ids: IIdGenerator,
+        clock: IClock,
+      ): ICreateAgent => new CreateAgentUseCase({ transaction, ids, clock }),
       inject: [AGENTS_TRANSACTION, ID_GENERATOR, CLOCK],
     },
     {
       provide: LIST_AGENTS,
-      useFactory: (transaction: AgentsTransaction): ListAgents =>
+      useFactory: (transaction: IAgentsTransaction): IListAgents =>
         new ListAgentsUseCase({ transaction }),
       inject: [AGENTS_TRANSACTION],
     },
     {
       provide: GET_AGENT,
-      useFactory: (transaction: AgentsTransaction): GetAgent =>
+      useFactory: (transaction: IAgentsTransaction): IGetAgent =>
         new GetAgentUseCase({ transaction }),
       inject: [AGENTS_TRANSACTION],
     },
     {
       provide: UPDATE_AGENT,
-      useFactory: (transaction: AgentsTransaction, clock: Clock): UpdateAgent =>
+      useFactory: (transaction: IAgentsTransaction, clock: IClock): IUpdateAgent =>
         new UpdateAgentUseCase({ transaction, clock }),
       inject: [AGENTS_TRANSACTION, CLOCK],
     },
     {
       provide: ARCHIVE_AGENT,
-      useFactory: (transaction: AgentsTransaction, clock: Clock): ArchiveAgent =>
+      useFactory: (transaction: IAgentsTransaction, clock: IClock): IArchiveAgent =>
         new ArchiveAgentUseCase({ transaction, clock }),
       inject: [AGENTS_TRANSACTION, CLOCK],
     },
     {
       provide: CREATE_AGENT_KEY,
       useFactory: (
-        transaction: AgentsTransaction,
-        generator: AgentKeySecretGenerator,
-        hasher: AgentKeyHasher,
-        ids: IdGenerator,
-        clock: Clock,
-      ): CreateAgentKey =>
+        transaction: IAgentsTransaction,
+        generator: IAgentKeySecretGenerator,
+        hasher: IAgentKeyHasher,
+        ids: IIdGenerator,
+        clock: IClock,
+      ): ICreateAgentKey =>
         new CreateAgentKeyUseCase({ transaction, generator, hasher, ids, clock }),
       inject: [
         AGENTS_TRANSACTION,
@@ -145,25 +151,28 @@ const AGENT_KEY_HASHER = Symbol("AgentKeyHasher");
     },
     {
       provide: LIST_AGENT_KEYS,
-      useFactory: (transaction: AgentsTransaction, clock: Clock): ListAgentKeys =>
+      useFactory: (transaction: IAgentsTransaction, clock: IClock): IListAgentKeys =>
         new ListAgentKeysUseCase({ transaction, clock }),
       inject: [AGENTS_TRANSACTION, CLOCK],
     },
     {
       provide: REVOKE_AGENT_KEY,
-      useFactory: (transaction: AgentsTransaction, clock: Clock): RevokeAgentKey =>
+      useFactory: (transaction: IAgentsTransaction, clock: IClock): IRevokeAgentKey =>
         new RevokeAgentKeyUseCase({ transaction, clock }),
       inject: [AGENTS_TRANSACTION, CLOCK],
     },
     {
       provide: SET_AGENT_GRANT,
-      useFactory: (transaction: AgentsTransaction, ids: IdGenerator, clock: Clock): SetAgentGrant =>
-        new SetAgentGrantUseCase({ transaction, ids, clock }),
+      useFactory: (
+        transaction: IAgentsTransaction,
+        ids: IIdGenerator,
+        clock: IClock,
+      ): ISetAgentGrant => new SetAgentGrantUseCase({ transaction, ids, clock }),
       inject: [AGENTS_TRANSACTION, ID_GENERATOR, CLOCK],
     },
     {
       provide: REMOVE_AGENT_GRANT,
-      useFactory: (transaction: AgentsTransaction, clock: Clock): RemoveAgentGrant =>
+      useFactory: (transaction: IAgentsTransaction, clock: IClock): IRemoveAgentGrant =>
         new RemoveAgentGrantUseCase({ transaction, clock }),
       inject: [AGENTS_TRANSACTION, CLOCK],
     },

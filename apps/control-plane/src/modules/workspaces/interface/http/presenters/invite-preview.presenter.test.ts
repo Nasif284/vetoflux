@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { PreviewInviteResult } from "../../../application/ports/use-cases/invites/preview-invite.use-case.port.ts";
+import type { IPreviewInviteResult } from "../../../application/ports/use-cases/invites/preview-invite.use-case.port.ts";
 import { toInvitePreviewResponse } from "./invite-preview.presenter.ts";
 
 const EXPIRES = new Date("2026-12-15T10:00:00Z");
 
-function aResult(overrides: Partial<PreviewInviteResult> = {}): PreviewInviteResult {
+function aResult(overrides: Partial<IPreviewInviteResult> = {}): IPreviewInviteResult {
   return {
     workspaceName: "Acme",
     inviterDisplayName: "Ivy Inviter",

@@ -3,25 +3,30 @@ import { createLogger } from "@vetoflux/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CapturedLogDestination } from "../../../../../test/fakes/shared/services/captured-log-destination.ts";
 import type {
-  DeliverQueuedEmailsInput,
-  DeliverQueuedEmailsResult,
+  IDeliverQueuedEmailsInput,
+  IDeliverQueuedEmailsResult,
 } from "../../application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
 import { DeliverQueuedEmailsJob } from "./deliver-queued-emails.job.ts";
 
 const INFO = 30;
 const ERROR = 50;
 
-const NOTHING: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
-const ONE_SENT: DeliverQueuedEmailsResult = { sent: 1, retried: 0, failed: 0, linkOffOrigin: 0 };
-const ONE_RETRIED: DeliverQueuedEmailsResult = { sent: 0, retried: 1, failed: 0, linkOffOrigin: 0 };
+const NOTHING: IDeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
+const ONE_SENT: IDeliverQueuedEmailsResult = { sent: 1, retried: 0, failed: 0, linkOffOrigin: 0 };
+const ONE_RETRIED: IDeliverQueuedEmailsResult = {
+  sent: 0,
+  retried: 1,
+  failed: 0,
+  linkOffOrigin: 0,
+};
 
-type Step = () => Promise<DeliverQueuedEmailsResult>;
+type Step = () => Promise<IDeliverQueuedEmailsResult>;
 
 class StubDeliverQueuedEmails {
-  readonly calls: DeliverQueuedEmailsInput[] = [];
+  readonly calls: IDeliverQueuedEmailsInput[] = [];
   readonly #script: Step[] = [];
 
-  returns(...results: DeliverQueuedEmailsResult[]): void {
+  returns(...results: IDeliverQueuedEmailsResult[]): void {
     for (const result of results) {
       this.#script.push(() => Promise.resolve(result));
     }
@@ -31,16 +36,16 @@ class StubDeliverQueuedEmails {
     this.#script.push(() => Promise.reject(error));
   }
 
-  pends(): (result: DeliverQueuedEmailsResult) => void {
-    let settle: (result: DeliverQueuedEmailsResult) => void = () => undefined;
-    const pending = new Promise<DeliverQueuedEmailsResult>((resolve) => {
+  pends(): (result: IDeliverQueuedEmailsResult) => void {
+    let settle: (result: IDeliverQueuedEmailsResult) => void = () => undefined;
+    const pending = new Promise<IDeliverQueuedEmailsResult>((resolve) => {
       settle = resolve;
     });
     this.#script.push(() => pending);
     return settle;
   }
 
-  execute(input: DeliverQueuedEmailsInput): Promise<DeliverQueuedEmailsResult> {
+  execute(input: IDeliverQueuedEmailsInput): Promise<IDeliverQueuedEmailsResult> {
     this.calls.push(input);
     const step = this.#script.shift();
     return step === undefined ? Promise.resolve(NOTHING) : step();

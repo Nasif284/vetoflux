@@ -5,26 +5,26 @@ import { ToolChangeDetectors } from "../../domain/enums/tool-change-detector.enu
 import { ToolChangeTypes } from "../../domain/enums/tool-change-type.enum.ts";
 import { ToolStatuses } from "../../domain/enums/tool-status.enum.ts";
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IUpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
 import type {
-  ArchiveUpstream,
-  ArchiveUpstreamInput,
+  IArchiveUpstream,
+  IArchiveUpstreamInput,
   ArchiveUpstreamResult,
 } from "../ports/use-cases/archive-upstream.use-case.port.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
 import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
-export class ArchiveUpstreamUseCase implements ArchiveUpstream {
-  readonly #transaction: UpstreamsTransaction;
-  readonly #clock: Clock;
+export class ArchiveUpstreamUseCase implements IArchiveUpstream {
+  readonly #transaction: IUpstreamsTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: UpstreamsTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IUpstreamsTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: ArchiveUpstreamInput): Promise<ArchiveUpstreamResult> {
+  async execute(input: IArchiveUpstreamInput): Promise<ArchiveUpstreamResult> {
     const upstreamId = checkedUpstreamId(input.upstreamId);
     const { workspaceId, userId } = input;
 

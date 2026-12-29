@@ -1,6 +1,6 @@
-import type { IconProps } from "./alert.tsx";
+import type { IIconProps } from "./alert.tsx";
 
-export function IconAgents({ size = 16, className }: IconProps) {
+export function IconAgents({ size = 16, className }: IIconProps) {
   // Figma keeps the stroke at 1.33 px whatever the icon size is.
   const strokeWidth = (16 / size) * 1.33333;
 

@@ -1,7 +1,7 @@
 import type { PrismaClient } from "../../../../generated/prisma/client.ts";
-import type { RetentionRepository } from "../../application/ports/repositories/retention.repository.port.ts";
+import type { IRetentionRepository } from "../../application/ports/repositories/retention.repository.port.ts";
 
-export class PrismaRetentionRepository implements RetentionRepository {
+export class PrismaRetentionRepository implements IRetentionRepository {
   readonly #prisma: PrismaClient;
 
   constructor(prisma: PrismaClient) {

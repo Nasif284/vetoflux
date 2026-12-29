@@ -1,12 +1,12 @@
 import { hashPassword, randomToken, verifyPassword } from "@vetoflux/crypto";
 import type {
-  PasswordCheck,
-  PasswordHasher,
+  IPasswordCheck,
+  IPasswordHasher,
 } from "../../../application/ports/services/password-hasher.port.ts";
 import { PasswordHash } from "../../../domain/value-objects/password-hash.value-object.ts";
 import type { PlainPassword } from "../../../domain/value-objects/plain-password.value-object.ts";
 
-export class Argon2PasswordHasher implements PasswordHasher {
+export class Argon2PasswordHasher implements IPasswordHasher {
   // Security: a real hash made eagerly at startup, so a missing user takes as long as a real one.
   readonly #dummyHash: Promise<string>;
 
@@ -20,7 +20,7 @@ export class Argon2PasswordHasher implements PasswordHasher {
     return PasswordHash.create(await hashPassword(password.reveal()));
   }
 
-  async verify(hash: PasswordHash, password: PlainPassword): Promise<PasswordCheck> {
+  async verify(hash: PasswordHash, password: PlainPassword): Promise<IPasswordCheck> {
     return verifyPassword(hash.value, password.reveal());
   }
 

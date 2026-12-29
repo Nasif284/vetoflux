@@ -2,20 +2,20 @@ import { useState } from "react";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import {
-  type AgentDetail,
-  type AgentKeySummary,
-  type CreatedAgentKey,
+  type IAgentDetail,
+  type IAgentKeySummary,
+  type ICreatedAgentKey,
   CreateKeyDialog,
   KeyCreatedDialog,
 } from "../../agents/index.ts";
 import { isActiveKey } from "../lib/setup-progress.ts";
 import { ActiveKeysTable } from "./active-keys-table.tsx";
 
-export interface AgentKeySectionProps {
+export interface IAgentKeySectionProps {
   readonly workspaceId: string;
-  readonly agent: AgentDetail;
+  readonly agent: IAgentDetail;
   /** Undefined while they load. */
-  readonly keys: readonly AgentKeySummary[] | undefined;
+  readonly keys: readonly IAgentKeySummary[] | undefined;
   readonly onManageKeys: (agentId: string) => void;
 }
 
@@ -36,10 +36,10 @@ function describeKeys(activeCount: number): string {
   return activeCount < MAX_ACTIVE_KEYS ? ONE_KEY_TEXT : ALL_KEYS_TEXT;
 }
 
-export function AgentKeySection({ workspaceId, agent, keys, onManageKeys }: AgentKeySectionProps) {
+export function AgentKeySection({ workspaceId, agent, keys, onManageKeys }: IAgentKeySectionProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   // Security: the full key lives only in this state, until the person says that it is saved.
-  const [createdKey, setCreatedKey] = useState<CreatedAgentKey | null>(null);
+  const [createdKey, setCreatedKey] = useState<ICreatedAgentKey | null>(null);
   const activeKeys = keys?.filter(isActiveKey);
 
   function renderKeys() {

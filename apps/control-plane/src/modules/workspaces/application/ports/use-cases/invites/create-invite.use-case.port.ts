@@ -2,7 +2,7 @@ import type { UserId } from "../../../../../../shared/domain/value-objects/user-
 import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { type InviteRoleName } from "../../../../domain/enums/invite-role.enum.ts";
 
-export interface CreateInviteInput {
+export interface ICreateInviteInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   email: string;
@@ -11,7 +11,7 @@ export interface CreateInviteInput {
   idempotency?: { key: string; requestHash: Uint8Array };
 }
 
-export interface CreateInviteResult {
+export interface ICreateInviteResult {
   id: string;
   email: string;
   role: InviteRoleName;
@@ -20,8 +20,8 @@ export interface CreateInviteResult {
   createdBy: string;
 }
 
-export interface CreateInvite {
-  execute(input: CreateInviteInput): Promise<CreateInviteResult>;
+export interface ICreateInvite {
+  execute(input: ICreateInviteInput): Promise<ICreateInviteResult>;
 }
 
 export const CREATE_INVITE = Symbol("CreateInvite");

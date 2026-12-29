@@ -11,12 +11,12 @@ import {
 } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { PrismaTransactionScope } from "../../../../../shared/infrastructure/prisma/transaction-scope.ts";
 import type {
-  InviteTokenHolderRepositories,
-  InviteTokenRepositories,
-  NewWorkspaceRepositories,
-  UserRepositories,
-  WorkspaceRepositories,
-  WorkspacesTransaction,
+  IInviteTokenHolderRepositories,
+  IInviteTokenRepositories,
+  INewWorkspaceRepositories,
+  IUserRepositories,
+  IWorkspaceRepositories,
+  IWorkspacesTransaction,
 } from "../../../application/ports/services/workspaces-transaction.port.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { PrismaConfigChangeOutboxRepository } from "../prisma-config-change-outbox.repository.ts";
@@ -29,19 +29,19 @@ import { PrismaMembershipRepository } from "../prisma-membership.repository.ts";
 import { PrismaMyInviteRepository } from "../prisma-my-invite.repository.ts";
 import { PrismaWorkspaceRepository } from "../prisma-workspace.repository.ts";
 
-export interface WorkspacesTransactionSettings {
+export interface IWorkspacesTransactionSettings {
   emailPayloadKey: Uint8Array;
   newId: () => string;
 }
 
-export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
+export class PrismaWorkspacesTransaction implements IWorkspacesTransaction {
   readonly #prisma: PrismaClient;
-  readonly #settings: WorkspacesTransactionSettings;
+  readonly #settings: IWorkspacesTransactionSettings;
   readonly #scope: PrismaTransactionScope;
 
   constructor(
     prisma: PrismaClient,
-    settings: WorkspacesTransactionSettings,
+    settings: IWorkspacesTransactionSettings,
     scope: PrismaTransactionScope,
   ) {
     this.#prisma = prisma;
@@ -49,7 +49,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
     this.#scope = scope;
   }
 
-  asUser<T>(userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T> {
+  asUser<T>(userId: UserId, work: (repositories: IUserRepositories) => Promise<T>): Promise<T> {
     return withUser(this.#prisma, userId.value, (tx) =>
       work({
         memberships: new PrismaMembershipRepository(tx),
@@ -60,7 +60,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
 
   asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
-    work: (repositories: WorkspaceRepositories) => Promise<T>,
+    work: (repositories: IWorkspaceRepositories) => Promise<T>,
   ): Promise<T> {
     const context = { workspaceId: scope.workspaceId.value, userId: scope.userId.value };
     return withWorkspace(this.#prisma, context, (tx) =>
@@ -82,7 +82,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
   asNewWorkspace<T>(
     workspaceId: WorkspaceId,
     userId: UserId,
-    work: (repositories: NewWorkspaceRepositories) => Promise<T>,
+    work: (repositories: INewWorkspaceRepositories) => Promise<T>,
   ): Promise<T> {
     const context = { workspaceId: workspaceId.value, userId: userId.value };
     return withWorkspace(this.#prisma, context, (tx) =>
@@ -98,7 +98,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
   asInviteToken<T>(
     userId: UserId,
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenRepositories) => Promise<T>,
   ): Promise<T> {
     return withUser(this.#prisma, userId.value, async (tx) => {
       await setInviteTokenHash(tx, tokenHash.toBytes());
@@ -108,7 +108,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
 
   asInviteTokenHolder<T>(
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenHolderRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenHolderRepositories) => Promise<T>,
   ): Promise<T> {
     return withInviteToken(this.#prisma, tokenHash.toBytes(), (tx) =>
       work({
@@ -123,7 +123,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
   withinInviteSignUp<T>(
     userId: UserId,
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenRepositories) => Promise<T>,
   ): Promise<T> {
     return this.#scope.join(async (tx) => {
       const context = await tx.$queryRaw<{ userId: string | null }[]>`
@@ -146,7 +146,7 @@ export class PrismaWorkspacesTransaction implements WorkspacesTransaction {
     });
   }
 
-  #inviteTokenRepositories(tx: TransactionClient): InviteTokenRepositories {
+  #inviteTokenRepositories(tx: TransactionClient): IInviteTokenRepositories {
     return {
       invites: new PrismaInviteRepository(tx),
       workspaces: new PrismaWorkspaceRepository(tx),

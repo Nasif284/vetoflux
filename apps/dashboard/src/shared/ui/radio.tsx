@@ -1,4 +1,4 @@
-export interface RadioProps {
+export interface IRadioProps {
   readonly id?: string;
   readonly name: string;
   readonly value: string;
@@ -20,7 +20,7 @@ export function Radio({
   disabled = false,
   onChange,
   className = "",
-}: RadioProps) {
+}: IRadioProps) {
   return (
     <label
       htmlFor={id}

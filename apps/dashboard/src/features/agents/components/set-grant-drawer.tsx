@@ -7,13 +7,13 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Drawer } from "../../../shared/ui/drawer.tsx";
 import { useUpstreamTools } from "../../tools/index.ts";
-import { UpstreamKinds, type UpstreamSummary } from "../../upstreams/index.ts";
+import { UpstreamKinds, type IUpstreamSummary } from "../../upstreams/index.ts";
 import { MAX_GRANT_TOOLS, ToolScopes } from "../constants/grant-limits.ts";
 import { useSetAgentGrant } from "../hooks/use-set-agent-grant.ts";
 import type {
-  AgentDetail,
-  AgentGrant,
-  SetAgentGrantInput,
+  IAgentDetail,
+  IAgentGrant,
+  ISetAgentGrantInput,
 } from "../interfaces/agents.interfaces.ts";
 import { GrantChangedError, GrantUnknownError } from "../lib/grant-check.ts";
 import { grantSubtitle, toGrantFormValues } from "../lib/grant-form.ts";
@@ -28,23 +28,23 @@ import { ErrorBanner } from "./error-banner.tsx";
 import { GrantAccessFields } from "./grant-access-fields.tsx";
 import { GrantUpstreamField } from "./grant-upstream-field.tsx";
 
-export interface EditedGrant {
-  readonly grant: AgentGrant;
-  readonly upstream: UpstreamSummary;
+export interface IEditedGrant {
+  readonly grant: IAgentGrant;
+  readonly upstream: IUpstreamSummary;
 }
 
-export interface SetGrantDrawerProps {
+export interface ISetGrantDrawerProps {
   readonly workspaceId: string;
-  readonly agent: AgentDetail;
+  readonly agent: IAgentDetail;
   /** Null for a new grant. */
-  readonly edited: EditedGrant | null;
+  readonly edited: IEditedGrant | null;
   /** For a new grant: the upstream that is chosen when the drawer opens. */
-  readonly startUpstream?: UpstreamSummary;
-  readonly upstreams: readonly UpstreamSummary[];
+  readonly startUpstream?: IUpstreamSummary;
+  readonly upstreams: readonly IUpstreamSummary[];
   readonly canEdit: boolean;
   readonly buildUpstreamPath: (upstreamId: string) => string;
   readonly onClose: () => void;
-  readonly onRemove: (grant: AgentGrant) => void;
+  readonly onRemove: (grant: IAgentGrant) => void;
 }
 
 const FIELD_ORDER: readonly SetGrantField[] = ["tickedNames", "typedNames", "maxOutputTokens"];
@@ -59,14 +59,14 @@ export function SetGrantDrawer({
   buildUpstreamPath,
   onClose,
   onRemove,
-}: SetGrantDrawerProps) {
+}: ISetGrantDrawerProps) {
   const formId = useId();
   const [upstream, setUpstream] = useState(edited?.upstream ?? startUpstream ?? null);
   const [shownGrant, setShownGrant] = useState(edited?.grant ?? null);
   // The answer to an earlier save of this form was lost, so that one may be saved.
   const [mayBeSaved, setMayBeSaved] = useState(false);
   const setGrant = useSetAgentGrant(workspaceId, agent.id);
-  const form = useForm<SetGrantFormValues, unknown, SetAgentGrantInput>({
+  const form = useForm<SetGrantFormValues, unknown, ISetAgentGrantInput>({
     resolver: zodResolver(setGrantSchema),
     defaultValues: toGrantFormValues(upstream, edited?.grant),
   });
@@ -102,7 +102,7 @@ export function SetGrantDrawer({
           .banner
       : null;
 
-  function changeUpstream(next: UpstreamSummary | null): void {
+  function changeUpstream(next: IUpstreamSummary | null): void {
     setGrant.reset();
     setMayBeSaved(false);
     setUpstream(next);
@@ -110,7 +110,7 @@ export function SetGrantDrawer({
     form.reset(toGrantFormValues(next));
   }
 
-  function submit(input: SetAgentGrantInput): void {
+  function submit(input: ISetAgentGrantInput): void {
     if (!canSave) {
       return;
     }

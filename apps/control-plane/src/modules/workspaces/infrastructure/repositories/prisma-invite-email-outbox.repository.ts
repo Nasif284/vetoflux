@@ -1,8 +1,8 @@
 import { sealEmailPayload } from "../../../../shared/infrastructure/email/email-payload-codec.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  InviteEmail,
-  InviteEmailOutboxRepository,
+  IInviteEmail,
+  IInviteEmailOutboxRepository,
 } from "../../application/ports/repositories/invite-email-outbox.repository.port.ts";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { EmailTemplates } from "../../../../shared/domain/enums/email-template.enum.ts";
@@ -10,17 +10,17 @@ import { OutboundEmailStatuses } from "../../../../shared/domain/enums/outbound-
 
 const PAYLOAD_KEY_BYTES = 32;
 
-export interface InviteEmailOutboxSettings {
+export interface IInviteEmailOutboxSettings {
   payloadKey: Uint8Array;
   newId: () => string;
 }
 
-export class PrismaInviteEmailOutboxRepository implements InviteEmailOutboxRepository {
+export class PrismaInviteEmailOutboxRepository implements IInviteEmailOutboxRepository {
   readonly #tx: TransactionClient;
   readonly #payloadKey: Uint8Array;
   readonly #newId: () => string;
 
-  constructor(tx: TransactionClient, settings: InviteEmailOutboxSettings) {
+  constructor(tx: TransactionClient, settings: IInviteEmailOutboxSettings) {
     if (settings.payloadKey.length !== PAYLOAD_KEY_BYTES) {
       throw new Error(`Email payload key must be ${String(PAYLOAD_KEY_BYTES)} bytes.`);
     }
@@ -29,7 +29,7 @@ export class PrismaInviteEmailOutboxRepository implements InviteEmailOutboxRepos
     this.#newId = settings.newId;
   }
 
-  async enqueueInviteEmail(email: InviteEmail): Promise<void> {
+  async enqueueInviteEmail(email: IInviteEmail): Promise<void> {
     const id = this.#newId();
     const payloadEnc = sealEmailPayload(
       this.#payloadKey,

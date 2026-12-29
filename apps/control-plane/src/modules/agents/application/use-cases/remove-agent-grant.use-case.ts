@@ -2,25 +2,25 @@ import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
 import type {
-  RemoveAgentGrant,
-  RemoveAgentGrantInput,
+  IRemoveAgentGrant,
+  IRemoveAgentGrantInput,
 } from "../ports/use-cases/remove-agent-grant.use-case.port.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
 
-export class RemoveAgentGrantUseCase implements RemoveAgentGrant {
-  readonly #transaction: AgentsTransaction;
-  readonly #clock: Clock;
+export class RemoveAgentGrantUseCase implements IRemoveAgentGrant {
+  readonly #transaction: IAgentsTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: AgentsTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IAgentsTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: RemoveAgentGrantInput): Promise<void> {
+  async execute(input: IRemoveAgentGrantInput): Promise<void> {
     const agentId = checkedAgentId(input.agentId);
     const upstreamId = checkedUpstreamId(input.upstreamId, AgentsErrors.grantNotFound);
     const { workspaceId, userId } = input;

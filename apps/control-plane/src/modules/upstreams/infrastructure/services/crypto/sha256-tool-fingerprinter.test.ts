@@ -5,12 +5,12 @@ import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
 import { ToolDefinition } from "../../../domain/value-objects/tool-definition.value-object.ts";
 import { Sha256ToolFingerprinter } from "./sha256-tool-fingerprinter.ts";
 
-interface HexHashes {
+interface IHexHashes {
   description: string;
   schema: string;
 }
 
-function hashesOf(raw: unknown): HexHashes {
+function hashesOf(raw: unknown): IHexHashes {
   const hashes = new Sha256ToolFingerprinter().fingerprint(ToolDefinition.create(raw));
   return {
     description: Buffer.from(hashes.description).toString("hex"),

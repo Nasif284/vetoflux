@@ -1,26 +1,26 @@
 import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import type {
-  MemberInviter,
-  MemberProfile,
-  MemberProfileRepository,
-  MemberProfilesPage,
+  IMemberInviter,
+  IMemberProfile,
+  IMemberProfileRepository,
+  IMemberProfilesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/member-profile.repository.port.ts";
-import type { UserProfile } from "../../../../src/modules/workspaces/application/ports/services/user-directory.port.ts";
+import type { IUserProfile } from "../../../../src/modules/workspaces/application/ports/services/user-directory.port.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
-export class InMemoryMemberProfileRepository implements MemberProfileRepository {
+export class InMemoryMemberProfileRepository implements IMemberProfileRepository {
   readonly #store: InMemoryWorkspacesStore;
-  readonly #profiles = new Map<string, UserProfile>();
+  readonly #profiles = new Map<string, IUserProfile>();
   #failure: Error | null = null;
 
   constructor(store: InMemoryWorkspacesStore = new InMemoryWorkspacesStore()) {
     this.#store = store;
   }
 
-  addProfile(profile: UserProfile): void {
+  addProfile(profile: IUserProfile): void {
     this.#profiles.set(profile.userId.value, profile);
   }
 
@@ -28,11 +28,11 @@ export class InMemoryMemberProfileRepository implements MemberProfileRepository 
     this.#failure = error;
   }
 
-  list(workspaceId: WorkspaceId, pagination: Pagination): Promise<MemberProfilesPage> {
+  list(workspaceId: WorkspaceId, pagination: Pagination): Promise<IMemberProfilesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
-    const found: MemberProfile[] = [];
+    const found: IMemberProfile[] = [];
     for (const membership of this.#store.memberships.values()) {
       if (!membership.workspaceId.equals(workspaceId)) {
         continue;
@@ -60,7 +60,7 @@ export class InMemoryMemberProfileRepository implements MemberProfileRepository 
     });
   }
 
-  #inviterOf(workspaceId: WorkspaceId, inviterId: UserId | null): MemberInviter | null {
+  #inviterOf(workspaceId: WorkspaceId, inviterId: UserId | null): IMemberInviter | null {
     if (inviterId === null) {
       return null;
     }

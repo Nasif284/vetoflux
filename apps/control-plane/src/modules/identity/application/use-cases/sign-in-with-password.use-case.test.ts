@@ -13,10 +13,10 @@ import { LockoutPolicy } from "../../domain/services/lockout-policy.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
 import { IssueSessionUseCase } from "./issue-session.use-case.ts";
 import { SignInWithPasswordUseCase } from "./sign-in-with-password.use-case.ts";
-import type { SignInWithPasswordInput } from "../ports/use-cases/sign-in-with-password.use-case.port.ts";
+import type { ISignInWithPasswordInput } from "../ports/use-cases/sign-in-with-password.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const ACCESS_TTL_SECONDS = 900;
@@ -25,7 +25,7 @@ const USER_ID = UserId.create("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f55");
 const CORRECT_PASSWORD = "correct horse battery";
 const WRONG_PASSWORD = "wrong horse battery!!";
 
-const VALID_INPUT: SignInWithPasswordInput = {
+const VALID_INPUT: ISignInWithPasswordInput = {
   email: "ada@example.com",
   password: CORRECT_PASSWORD,
   ip: "203.0.113.7",
@@ -47,7 +47,7 @@ async function rejection(promise: Promise<unknown>): Promise<DomainError> {
 }
 
 function setup(
-  options: { lookup?: (store: InMemoryIdentityStore) => IdentityLookupRepository } = {},
+  options: { lookup?: (store: InMemoryIdentityStore) => IIdentityLookupRepository } = {},
 ) {
   const store = new InMemoryIdentityStore();
   const transaction = new InMemoryIdentityTransaction(store);
@@ -104,7 +104,7 @@ function setup(
     return user;
   }
 
-  function run(overrides: Partial<SignInWithPasswordInput> = {}) {
+  function run(overrides: Partial<ISignInWithPasswordInput> = {}) {
     return signIn.execute({ ...VALID_INPUT, ...overrides });
   }
 

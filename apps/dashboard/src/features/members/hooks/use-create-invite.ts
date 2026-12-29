@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { workspacesQueryKeys } from "../../workspaces/index.ts";
-import type { CreateMemberInviteInput } from "../interfaces/members.interfaces.ts";
+import type { ICreateMemberInviteInput } from "../interfaces/members.interfaces.ts";
 import { membersQueryKeys } from "./query-keys.ts";
 import { useMembersService } from "./use-members-service.ts";
 
@@ -10,7 +10,7 @@ export function useCreateInvite(workspaceId: string) {
   const membersService = useMembersService();
 
   return useMutation({
-    mutationFn: (input: CreateMemberInviteInput) =>
+    mutationFn: (input: ICreateMemberInviteInput) =>
       membersService.createInvite(workspaceId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({

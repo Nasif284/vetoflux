@@ -38,7 +38,7 @@ const UPSTREAM_B = rowId(190);
 const NO_FILTER = { kind: null };
 const FIRST_PAGE = Pagination.create(1, 50);
 
-interface StoredUpstream {
+interface IStoredUpstream {
   baseUrl: string | null;
   transport: string | null;
   status: string;
@@ -85,8 +85,8 @@ describe("PrismaUpstreamRepository", () => {
     );
   }
 
-  async function stored(id: string): Promise<StoredUpstream> {
-    const rows = await admin.$queryRaw<StoredUpstream[]>`
+  async function stored(id: string): Promise<IStoredUpstream> {
+    const rows = await admin.$queryRaw<IStoredUpstream[]>`
       SELECT base_url AS "baseUrl", transport, status, auth_type AS "authType",
              auth_header_name AS "authHeaderName", updated_by::text AS "updatedBy",
              archived_at AS "archivedAt", version, name, kind, created_by::text AS "createdBy"
@@ -433,7 +433,7 @@ describe("PrismaUpstreamRepository", () => {
     const SYNCED = { outcome: "synced", syncedAt: SYNCED_AT } as const;
     const FAILED = { outcome: "failed", failure: UpstreamSyncFailures.TIMEOUT } as const;
 
-    interface SyncState {
+    interface ISyncState {
       status: string;
       lastSyncedAt: Date | null;
       lastError: string | null;
@@ -457,8 +457,8 @@ describe("PrismaUpstreamRepository", () => {
         WHERE id = ${id}::uuid`;
     }
 
-    async function syncState(id: string): Promise<SyncState | undefined> {
-      const rows = await admin.$queryRaw<SyncState[]>`
+    async function syncState(id: string): Promise<ISyncState | undefined> {
+      const rows = await admin.$queryRaw<ISyncState[]>`
         SELECT status, last_synced_at AS "lastSyncedAt", last_error AS "lastError", version,
                updated_by::text AS "updatedBy"
         FROM upstreams WHERE id = ${id}::uuid`;

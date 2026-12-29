@@ -16,7 +16,7 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-interface ErrorBody {
+interface IErrorBody {
   statusCode: number;
   message: string;
   error: {
@@ -75,7 +75,7 @@ describe("createApp", () => {
 
     const ready = await app.inject({ method: "GET", url: "/readyz" });
     expect(ready.statusCode).toBe(503);
-    expect(ready.json<ErrorBody>().error.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
+    expect(ready.json<IErrorBody>().error.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
 
     const live = await app.inject({ method: "GET", url: "/healthz" });
     expect(live.statusCode).toBe(200);
@@ -100,7 +100,7 @@ describe("createApp", () => {
 
     const prefixed = await app.inject({ method: "GET", url: "/api/v1/healthz" });
     expect(prefixed.statusCode).toBe(404);
-    expect(prefixed.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
+    expect(prefixed.json<IErrorBody>().error.code).toBe("VF_NOT_FOUND");
   });
 
   it("an unknown route under /api/v1 returns 404 VF_NOT_FOUND with x-request-id and the security headers", async () => {
@@ -109,7 +109,7 @@ describe("createApp", () => {
     const response = await app.inject({ method: "GET", url: "/api/v1/does-not-exist" });
 
     expect(response.statusCode).toBe(404);
-    const body = response.json<ErrorBody>();
+    const body = response.json<IErrorBody>();
     expect(body.error.code).toBe("VF_NOT_FOUND");
     expect(response.headers["x-request-id"]).toBe(body.error.requestId);
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
@@ -166,7 +166,7 @@ describe("createApp", () => {
     const response = await app.inject({ method: "GET", url: "/readyz" });
 
     expect(response.statusCode).toBe(503);
-    const body = response.json<ErrorBody>();
+    const body = response.json<IErrorBody>();
     expect(body.error.code).toBe("VF_DEPENDENCY_UNAVAILABLE");
     expect(body.error.details?.map((detail) => detail.field)).toEqual(["postgres"]);
   });

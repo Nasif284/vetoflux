@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { AcceptInviteResult } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
-import type { CreateInviteResult } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
+import type { IAcceptInviteResult } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
+import type { ICreateInviteResult } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
 import type {
-  ListedInvite,
-  ListInvitesResult,
+  IListedInvite,
+  IListInvitesResult,
 } from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
@@ -24,7 +24,7 @@ const WORKSPACE_UUID = "0193a5e0-7b1c-7d2e-8f3a-000000000001";
 const RESPONSE_KEYS = ["createdAt", "createdBy", "email", "expired", "expiresAt", "id", "role"];
 const SECRET_KEYS = ["token", "tokenHash", "link", "url"];
 
-function aListedInvite(overrides: Partial<ListedInvite> = {}): ListedInvite {
+function aListedInvite(overrides: Partial<IListedInvite> = {}): IListedInvite {
   return {
     id: InviteId.create(INVITE_UUID),
     email: EmailAddress.create("new.person@example.com"),
@@ -37,7 +37,7 @@ function aListedInvite(overrides: Partial<ListedInvite> = {}): ListedInvite {
   };
 }
 
-function aCreateResult(): CreateInviteResult {
+function aCreateResult(): ICreateInviteResult {
   return {
     id: INVITE_UUID,
     email: "new.person@example.com",
@@ -93,7 +93,7 @@ describe("toCreatedInviteResponse", () => {
 
 describe("toInvitePage", () => {
   it("puts the invites in data and where the page sits in meta", () => {
-    const result: ListInvitesResult = {
+    const result: IListInvitesResult = {
       items: [aListedInvite()],
       page: 2,
       limit: 10,
@@ -125,7 +125,7 @@ describe("toInvitePage", () => {
 
 describe("toAcceptInviteResponse", () => {
   it("gives exactly workspaceId and role", () => {
-    const result: AcceptInviteResult = { workspaceId: WORKSPACE_UUID, role: "viewer" };
+    const result: IAcceptInviteResult = { workspaceId: WORKSPACE_UUID, role: "viewer" };
 
     const response = toAcceptInviteResponse(result);
 

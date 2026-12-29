@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "./copy-button.tsx";
 
-export interface CodeBlockProps {
+export interface ICodeBlockProps {
   /** Shown in the header: a file name or a language. */
   readonly title: string;
   /** What the copy button copies, and what is shown when there are no children. */
@@ -11,7 +11,7 @@ export interface CodeBlockProps {
   readonly children?: ReactNode;
 }
 
-export function CodeBlock({ title, code, copyLabel, children }: CodeBlockProps) {
+export function CodeBlock({ title, code, copyLabel, children }: ICodeBlockProps) {
   return (
     <div className="w-full overflow-hidden rounded-lg bg-bg-inverse">
       <div className="flex items-center gap-16 border-b border-text-secondary px-16 py-8">

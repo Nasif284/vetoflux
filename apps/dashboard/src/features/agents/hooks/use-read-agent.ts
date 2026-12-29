@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { AgentDetail } from "../interfaces/agents.interfaces.ts";
+import type { IAgentDetail } from "../interfaces/agents.interfaces.ts";
 import { agentsQueryKeys } from "./query-keys.ts";
 import { useAgentsService } from "./use-agents-service.ts";
 
 /** Reads the agent from the server now, and shows the answer everywhere. */
-export function useReadAgent(workspaceId: string, agentId: string): () => Promise<AgentDetail> {
+export function useReadAgent(workspaceId: string, agentId: string): () => Promise<IAgentDetail> {
   const queryClient = useQueryClient();
   const agentsService = useAgentsService();
 

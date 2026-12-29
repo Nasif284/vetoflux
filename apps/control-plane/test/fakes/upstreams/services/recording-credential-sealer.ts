@@ -1,6 +1,6 @@
 import type {
-  CredentialSealer,
-  SealedCredential,
+  ICredentialSealer,
+  ISealedCredential,
 } from "../../../../src/modules/upstreams/application/ports/services/credential-sealer.port.ts";
 import type { CredentialBinding } from "../../../../src/modules/upstreams/domain/value-objects/credential-binding.value-object.ts";
 import type { UpstreamCredential } from "../../../../src/modules/upstreams/domain/value-objects/upstream-credential.value-object.ts";
@@ -8,7 +8,7 @@ import { UpstreamsErrors } from "../../../../src/modules/upstreams/domain/errors
 
 export const RECORDING_KEK_ID = "local-test-1";
 
-export class RecordingCredentialSealer implements CredentialSealer {
+export class RecordingCredentialSealer implements ICredentialSealer {
   readonly bindings: CredentialBinding[] = [];
   readonly sealedWhileTransactionOpen: boolean[] = [];
   #failing = false;
@@ -27,7 +27,7 @@ export class RecordingCredentialSealer implements CredentialSealer {
     this.#duringSeal = action;
   }
 
-  async seal(_credential: UpstreamCredential, binding: CredentialBinding): Promise<SealedCredential> {
+  async seal(_credential: UpstreamCredential, binding: CredentialBinding): Promise<ISealedCredential> {
     this.sealedWhileTransactionOpen.push(this.#isTransactionOpen());
     if (this.#failing) {
       throw UpstreamsErrors.sealFailed();

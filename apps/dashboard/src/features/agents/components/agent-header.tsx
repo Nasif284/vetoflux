@@ -1,12 +1,12 @@
 import { formatDate } from "../../../shared/lib/format-date.ts";
 import { Badge } from "../../../shared/ui/badge.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import { AgentStatusBadge } from "./agent-status-badge.tsx";
 import { PauseResumeButton } from "./pause-resume-button.tsx";
 
-export interface AgentHeaderProps {
-  readonly agent: AgentSummary;
+export interface IAgentHeaderProps {
+  readonly agent: IAgentSummary;
   readonly canEdit: boolean;
   readonly isResuming: boolean;
   readonly onPause: () => void;
@@ -21,7 +21,7 @@ export function AgentHeader({
   onPause,
   onResume,
   onArchive,
-}: AgentHeaderProps) {
+}: IAgentHeaderProps) {
   const created = formatDate(agent.createdAt);
 
   return (

@@ -1,11 +1,11 @@
-import type { WorkspaceRepository } from "../../../../src/modules/workspaces/application/ports/repositories/workspace.repository.port.ts";
+import type { IWorkspaceRepository } from "../../../../src/modules/workspaces/application/ports/repositories/workspace.repository.port.ts";
 import type { Workspace } from "../../../../src/modules/workspaces/domain/entities/workspace.entity.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 
-export class InMemoryWorkspaceRepository implements WorkspaceRepository {
+export class InMemoryWorkspaceRepository implements IWorkspaceRepository {
   readonly #store: InMemoryWorkspacesStore;
   #failure: Error | null = null;
   readonly lockedIds: string[] = [];

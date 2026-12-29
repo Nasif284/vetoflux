@@ -4,20 +4,20 @@ import type { RefreshToken } from "../../../../src/modules/identity/domain/entit
 import type { User } from "../../../../src/modules/identity/domain/entities/user.entity.ts";
 import type { SignupRequest } from "../../../../src/modules/identity/domain/entities/signup-request.entity.ts";
 import type {
-  ExistingAccountEmail,
-  PasswordResetEmail,
-  SignupEmail,
+  IExistingAccountEmail,
+  IPasswordResetEmail,
+  ISignupEmail,
 } from "../../../../src/modules/identity/application/ports/repositories/email-outbox.repository.port.ts";
 
-export interface IdentityStoreSnapshot {
+export interface IIdentityStoreSnapshot {
   users: Map<string, User>;
   refreshTokens: Map<string, RefreshToken>;
   actionTokens: Map<string, ActionToken>;
   externalLogins: Map<string, ExternalLogin>;
   signupRequests: Map<string, SignupRequest>;
-  signupEmails: SignupEmail[];
-  existingAccountEmails: ExistingAccountEmail[];
-  passwordResetEmails: PasswordResetEmail[];
+  signupEmails: ISignupEmail[];
+  existingAccountEmails: IExistingAccountEmail[];
+  passwordResetEmails: IPasswordResetEmail[];
 }
 
 export class InMemoryIdentityStore {
@@ -26,11 +26,11 @@ export class InMemoryIdentityStore {
   actionTokens = new Map<string, ActionToken>();
   externalLogins = new Map<string, ExternalLogin>();
   signupRequests = new Map<string, SignupRequest>();
-  signupEmails: SignupEmail[] = [];
-  existingAccountEmails: ExistingAccountEmail[] = [];
-  passwordResetEmails: PasswordResetEmail[] = [];
+  signupEmails: ISignupEmail[] = [];
+  existingAccountEmails: IExistingAccountEmail[] = [];
+  passwordResetEmails: IPasswordResetEmail[] = [];
 
-  snapshot(): IdentityStoreSnapshot {
+  snapshot(): IIdentityStoreSnapshot {
     return {
       users: new Map(this.users),
       refreshTokens: new Map(this.refreshTokens),
@@ -43,7 +43,7 @@ export class InMemoryIdentityStore {
     };
   }
 
-  restore(snapshot: IdentityStoreSnapshot): void {
+  restore(snapshot: IIdentityStoreSnapshot): void {
     this.users = new Map(snapshot.users);
     this.refreshTokens = new Map(snapshot.refreshTokens);
     this.actionTokens = new Map(snapshot.actionTokens);

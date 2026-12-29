@@ -27,13 +27,13 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-interface UserOverrides {
+interface IUserOverrides {
   id?: string;
   email?: string;
   displayName?: string;
 }
 
-function newPasswordUser(overrides: UserOverrides = {}): User {
+function newPasswordUser(overrides: IUserOverrides = {}): User {
   return User.registerWithPassword({
     id: UserId.create(overrides.id ?? USER_A),
     email: EmailAddress.create(overrides.email ?? EMAIL_A),
@@ -67,15 +67,15 @@ function seedUser(admin: PrismaClient, user: User): Promise<number> {
        ${user.createdAt}::timestamptz, now(), ${user.version})`;
 }
 
-interface StoredUser {
+interface IStoredUser {
   email: string;
   failedLoginCount: number;
   lastLoginAt: Date | null;
   version: number;
 }
 
-async function readStoredUser(admin: PrismaClient, id: string): Promise<StoredUser> {
-  const rows = await admin.$queryRaw<StoredUser[]>`
+async function readStoredUser(admin: PrismaClient, id: string): Promise<IStoredUser> {
+  const rows = await admin.$queryRaw<IStoredUser[]>`
     SELECT email::text AS "email", failed_login_count AS "failedLoginCount",
            last_login_at AS "lastLoginAt", version
     FROM users WHERE id = ${id}::uuid`;

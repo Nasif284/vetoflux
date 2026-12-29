@@ -1,19 +1,19 @@
 import type {
-  WorkspaceAccessRequest,
-  WorkspaceAuthorizer,
+  IWorkspaceAccessRequest,
+  IWorkspaceAuthorizer,
 } from "../../../../src/shared/interface/http/guards/workspace-access.guard.ts";
 
-export class FakeWorkspaceAuthorizer implements WorkspaceAuthorizer {
-  readonly received: WorkspaceAccessRequest[] = [];
+export class FakeWorkspaceAuthorizer implements IWorkspaceAuthorizer {
+  readonly received: IWorkspaceAccessRequest[] = [];
   readonly #actions: readonly string[];
-  readonly #grants: readonly WorkspaceAccessRequest[];
+  readonly #grants: readonly IWorkspaceAccessRequest[];
 
-  constructor(actions: readonly string[], grants: readonly WorkspaceAccessRequest[]) {
+  constructor(actions: readonly string[], grants: readonly IWorkspaceAccessRequest[]) {
     this.#actions = actions;
     this.#grants = grants;
   }
 
-  authorize(request: WorkspaceAccessRequest): Promise<boolean> {
+  authorize(request: IWorkspaceAccessRequest): Promise<boolean> {
     this.received.push(request);
     const granted = this.#grants.some(
       (grant) =>

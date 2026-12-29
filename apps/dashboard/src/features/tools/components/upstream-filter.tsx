@@ -1,10 +1,10 @@
 import { useId } from "react";
 import { Select } from "../../../shared/ui/select.tsx";
-import type { UpstreamSummary } from "../../upstreams/index.ts";
+import type { IUpstreamSummary } from "../../upstreams/index.ts";
 
-export interface UpstreamFilterProps {
+export interface IUpstreamFilterProps {
   /** `undefined` until they are loaded. */
-  readonly upstreams: readonly UpstreamSummary[] | undefined;
+  readonly upstreams: readonly IUpstreamSummary[] | undefined;
   /** Null means every upstream. */
   readonly upstreamId: string | null;
   readonly onChange: (upstreamId: string | null) => void;
@@ -12,7 +12,7 @@ export interface UpstreamFilterProps {
 
 const EVERY_UPSTREAM = "";
 
-export function UpstreamFilter({ upstreams, upstreamId, onChange }: UpstreamFilterProps) {
+export function UpstreamFilter({ upstreams, upstreamId, onChange }: IUpstreamFilterProps) {
   const id = useId();
   const isListed = upstreams?.some((upstream) => upstream.id === upstreamId) === true;
 

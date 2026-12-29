@@ -1,7 +1,7 @@
 import type { Agent } from "../../domain/entities/agent.entity.ts";
-import type { AgentSummary } from "../ports/use-cases/create-agent.use-case.port.ts";
+import type { IAgentSummary } from "../ports/use-cases/create-agent.use-case.port.ts";
 
-export function toAgentSummary(agent: Agent): AgentSummary {
+export function toAgentSummary(agent: Agent): IAgentSummary {
   const { limits } = agent;
   return {
     id: agent.id.value,

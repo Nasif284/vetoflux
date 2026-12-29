@@ -1,22 +1,22 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { SidebarCount } from "./sidebar-count.tsx";
 
-export interface TabItem<T extends string> {
+export interface ITabItem<T extends string> {
   readonly id: T;
   readonly label: string;
   readonly count?: number;
 }
 
-export interface TabsProps<T extends string> {
+export interface ITabsProps<T extends string> {
   /** Shared with the `TabPanel`, so the tab and its panel can point at each other. */
   readonly idPrefix: string;
   readonly label: string;
-  readonly items: readonly TabItem<T>[];
+  readonly items: readonly ITabItem<T>[];
   readonly activeId: T;
   readonly onSelect: (id: T) => void;
 }
 
-export interface TabPanelProps {
+export interface ITabPanelProps {
   readonly idPrefix: string;
   readonly activeId: string;
   readonly className?: string;
@@ -52,7 +52,7 @@ export function Tabs<T extends string>({
   items,
   activeId,
   onSelect,
-}: TabsProps<T>) {
+}: ITabsProps<T>) {
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const nextIndex = targetIndex(event.key, index, items.length);
     const next = nextIndex === undefined ? undefined : items[nextIndex];
@@ -106,7 +106,7 @@ export function Tabs<T extends string>({
   );
 }
 
-export function TabPanel({ idPrefix, activeId, className = "", children }: TabPanelProps) {
+export function TabPanel({ idPrefix, activeId, className = "", children }: ITabPanelProps) {
   return (
     <div
       role="tabpanel"

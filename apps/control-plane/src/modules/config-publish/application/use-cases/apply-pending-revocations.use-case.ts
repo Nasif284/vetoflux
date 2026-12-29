@@ -1,10 +1,10 @@
-import type { PendingWorkspace } from "../ports/repositories/publication-queue.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { ConfigPublishTransaction } from "../ports/services/config-publish-transaction.port.ts";
-import type { ConfigStore } from "../ports/services/config-store.port.ts";
+import type { IPendingWorkspace } from "../ports/repositories/publication-queue.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IConfigPublishTransaction } from "../ports/services/config-publish-transaction.port.ts";
+import type { IConfigStore } from "../ports/services/config-store.port.ts";
 import type {
-  ApplyPendingRevocations,
-  ApplyPendingRevocationsResult,
+  IApplyPendingRevocations,
+  IApplyPendingRevocationsResult,
 } from "../ports/use-cases/apply-pending-revocations.use-case.port.ts";
 
 // Older revocations were applied by earlier runs, and every publish applies all of them again.
@@ -12,25 +12,29 @@ const MAX_KEYS_PER_WORKSPACE = 5_000;
 const RETRY_AFTER_MS = 30_000;
 const MAX_FAILURES_PER_RUN = 3;
 
-interface Progress {
+interface IProgress {
   /** The newest pending version whose revocations are applied. */
   applied: bigint | null;
   retryAt: number;
 }
 
-export class ApplyPendingRevocationsUseCase implements ApplyPendingRevocations {
-  readonly #transaction: ConfigPublishTransaction;
-  readonly #store: ConfigStore;
-  readonly #clock: Clock;
-  #progress = new Map<string, Progress>();
+export class ApplyPendingRevocationsUseCase implements IApplyPendingRevocations {
+  readonly #transaction: IConfigPublishTransaction;
+  readonly #store: IConfigStore;
+  readonly #clock: IClock;
+  #progress = new Map<string, IProgress>();
 
-  constructor(deps: { transaction: ConfigPublishTransaction; store: ConfigStore; clock: Clock }) {
+  constructor(deps: {
+    transaction: IConfigPublishTransaction;
+    store: IConfigStore;
+    clock: IClock;
+  }) {
     this.#transaction = deps.transaction;
     this.#store = deps.store;
     this.#clock = deps.clock;
   }
 
-  async execute(): Promise<ApplyPendingRevocationsResult> {
+  async execute(): Promise<IApplyPendingRevocationsResult> {
     const pending = await this.#transaction.run(({ queue }) => queue.pendingWorkspaces());
     this.#forgetAllExcept(pending);
     let failed = 0;
@@ -52,7 +56,7 @@ export class ApplyPendingRevocationsUseCase implements ApplyPendingRevocations {
     return { pending: pending.length, oldestPendingMs: this.#waitedMs(pending[0]), failed };
   }
 
-  async #apply({ workspaceId, newestPending }: PendingWorkspace): Promise<void> {
+  async #apply({ workspaceId, newestPending }: IPendingWorkspace): Promise<void> {
     const applied = await this.#transaction.run(async ({ queue, source }) => {
       // Security: without the lock, a publisher with an older snapshot could index the key again.
       if (!(await queue.tryLockWorkspace(workspaceId))) {
@@ -68,7 +72,7 @@ export class ApplyPendingRevocationsUseCase implements ApplyPendingRevocations {
     }
   }
 
-  #isDue({ workspaceId, newestPending }: PendingWorkspace): boolean {
+  #isDue({ workspaceId, newestPending }: IPendingWorkspace): boolean {
     const progress = this.#progress.get(workspaceId.value);
     return (
       progress === undefined ||
@@ -76,17 +80,17 @@ export class ApplyPendingRevocationsUseCase implements ApplyPendingRevocations {
     );
   }
 
-  #postpone({ workspaceId }: PendingWorkspace): void {
+  #postpone({ workspaceId }: IPendingWorkspace): void {
     const retryAt = this.#clock.now().getTime() + RETRY_AFTER_MS;
     this.#progress.set(workspaceId.value, { applied: null, retryAt });
   }
 
-  #forgetAllExcept(pending: readonly PendingWorkspace[]): void {
+  #forgetAllExcept(pending: readonly IPendingWorkspace[]): void {
     const ids = new Set(pending.map(({ workspaceId }) => workspaceId.value));
     this.#progress = new Map([...this.#progress].filter(([id]) => ids.has(id)));
   }
 
-  #waitedMs(oldest: PendingWorkspace | undefined): number | null {
+  #waitedMs(oldest: IPendingWorkspace | undefined): number | null {
     return oldest === undefined
       ? null
       : Math.max(0, this.#clock.now().getTime() - oldest.oldestPendingAt.getTime());

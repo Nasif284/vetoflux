@@ -1,7 +1,7 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
-export interface ChangeMemberRoleInput {
+export interface IChangeMemberRoleInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   membershipId: string;
@@ -10,7 +10,7 @@ export interface ChangeMemberRoleInput {
   ip: string | null;
 }
 
-export interface ChangeMemberRoleResult {
+export interface IChangeMemberRoleResult {
   membershipId: string;
   userId: string;
   role: string;
@@ -18,8 +18,8 @@ export interface ChangeMemberRoleResult {
   joinedAt: Date;
 }
 
-export interface ChangeMemberRole {
-  execute(input: ChangeMemberRoleInput): Promise<ChangeMemberRoleResult>;
+export interface IChangeMemberRole {
+  execute(input: IChangeMemberRoleInput): Promise<IChangeMemberRoleResult>;
 }
 
 export const CHANGE_MEMBER_ROLE = Symbol("ChangeMemberRole");

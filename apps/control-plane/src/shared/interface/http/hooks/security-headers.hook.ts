@@ -7,11 +7,11 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze(
   "strict-transport-security": "max-age=31536000; includeSubDomains",
 });
 
-interface HeaderReply {
+interface IHeaderReply {
   headers(values: Record<string, string>): unknown;
 }
 
-export function securityHeadersHook(_request: unknown, reply: HeaderReply): Promise<void> {
+export function securityHeadersHook(_request: unknown, reply: IHeaderReply): Promise<void> {
   reply.headers({ ...SECURITY_HEADERS });
   return Promise.resolve();
 }

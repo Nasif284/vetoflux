@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type {
-  GetToolResult,
-  ToolSummary,
+  IGetToolResult,
+  IToolSummary,
 } from "../../../application/ports/use-cases/tools/get-tool.use-case.port.ts";
-import type { ListToolsResult } from "../../../application/ports/use-cases/tools/list-tools.use-case.port.ts";
+import type { IListToolsResult } from "../../../application/ports/use-cases/tools/list-tools.use-case.port.ts";
 import { toToolDetailResponse, toToolPage, toToolResponse } from "./tool.presenter.ts";
 
 const TOOL_UUID = "0193a5e1-7b1c-7d2e-8f3a-4b5c6d7e8f01";
@@ -59,7 +59,7 @@ const DEFINITION = {
   annotations: { readOnlyHint: true },
 };
 
-function aSummary(overrides: Partial<ToolSummary> = {}): ToolSummary {
+function aSummary(overrides: Partial<IToolSummary> = {}): IToolSummary {
   return {
     id: TOOL_UUID,
     upstreamId: UPSTREAM_UUID,
@@ -80,7 +80,7 @@ function aSummary(overrides: Partial<ToolSummary> = {}): ToolSummary {
   };
 }
 
-function withExtraProperties(summary: ToolSummary): ToolSummary {
+function withExtraProperties(summary: IToolSummary): IToolSummary {
   const extra = { workspaceId: "leaked-workspace", archivedAt: CREATED };
   return Object.assign({}, summary, extra, { labels: Object.assign({}, summary.labels, extra) });
 }
@@ -133,7 +133,7 @@ describe("toToolResponse", () => {
 
 describe("toToolPage", () => {
   it("maps every item and the page meta", () => {
-    const result: ListToolsResult = {
+    const result: IListToolsResult = {
       items: [aSummary(), aSummary({ id: SECOND_UUID, name: "create_issue" })],
       page: 2,
       limit: 2,
@@ -151,7 +151,7 @@ describe("toToolPage", () => {
 
 describe("toToolDetailResponse", () => {
   it("adds the current definition, unchanged, to the public fields", () => {
-    const result: GetToolResult = { ...aSummary(), currentDefinition: DEFINITION };
+    const result: IGetToolResult = { ...aSummary(), currentDefinition: DEFINITION };
 
     const response = toToolDetailResponse(result);
 

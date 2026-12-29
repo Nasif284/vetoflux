@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DOLLARS_PATTERN, dollarsToMicros, microsToDollars } from "../../../shared/lib/money.ts";
-import type { LimitRange } from "../constants/agent-limits.ts";
+import type { ILimitRange } from "../constants/agent-limits.ts";
 import { Environments } from "../constants/environments.ts";
 import { AGENT_FIELD_COPY, wholeNumberCopy } from "../messages/agent-field.messages.ts";
 
@@ -33,11 +33,11 @@ export function budgetSchema(message: string, savedMicros: number | null = null)
     });
 }
 
-function isWholeNumberIn(range: LimitRange, text: string): boolean {
+function isWholeNumberIn(range: ILimitRange, text: string): boolean {
   return WHOLE_NUMBER_PATTERN.test(text) && Number(text) >= range.min && Number(text) <= range.max;
 }
 
-export function wholeNumberSchema(range: LimitRange) {
+export function wholeNumberSchema(range: ILimitRange) {
   return z
     .string()
     .trim()
@@ -46,7 +46,7 @@ export function wholeNumberSchema(range: LimitRange) {
 }
 
 /** Like `wholeNumberSchema`, but empty means no cap. */
-export function optionalWholeNumberSchema(range: LimitRange) {
+export function optionalWholeNumberSchema(range: ILimitRange) {
   return z
     .string()
     .trim()

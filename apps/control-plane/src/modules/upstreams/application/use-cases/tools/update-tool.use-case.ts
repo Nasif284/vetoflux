@@ -1,30 +1,30 @@
 import { ConfigPublicationReasons } from "../../../../../shared/domain/enums/config-publication-reasons.enum.ts";
-import type { ToolSettingsPatch } from "../../../domain/entities/tool.entity.ts";
+import type { IToolSettingsPatch } from "../../../domain/entities/tool.entity.ts";
 import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { ToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
 import type {
-  UpdateTool,
-  UpdateToolInput,
+  IUpdateTool,
+  IUpdateToolInput,
   UpdateToolResult,
 } from "../../ports/use-cases/tools/update-tool.use-case.port.ts";
 import { checkedToolId } from "./checked-tool-ids.ts";
 import { toToolSummary } from "../../mappers/tool-summary.mapper.ts";
 
-export class UpdateToolUseCase implements UpdateTool {
-  readonly #transaction: ToolsTransaction;
-  readonly #clock: Clock;
+export class UpdateToolUseCase implements IUpdateTool {
+  readonly #transaction: IToolsTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: ToolsTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IToolsTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: UpdateToolInput): Promise<UpdateToolResult> {
+  async execute(input: IUpdateToolInput): Promise<UpdateToolResult> {
     const toolId = checkedToolId(input.toolId);
-    const patch: ToolSettingsPatch = {
+    const patch: IToolSettingsPatch = {
       ...(input.labels === undefined ? {} : { labels: input.labels }),
       ...(input.status === undefined ? {} : { status: input.status }),
     };

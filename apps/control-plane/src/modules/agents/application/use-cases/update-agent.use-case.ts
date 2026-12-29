@@ -1,32 +1,32 @@
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
-import type { AgentSettingsPatch } from "../../domain/entities/agent.entity.ts";
+import type { IAgentSettingsPatch } from "../../domain/entities/agent.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
 import { AgentDescription } from "../../domain/value-objects/agent-description.value-object.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
 import type {
-  UpdateAgent,
-  UpdateAgentInput,
+  IUpdateAgent,
+  IUpdateAgentInput,
   UpdateAgentResult,
 } from "../ports/use-cases/update-agent.use-case.port.ts";
 import { agentLimitsPatch } from "./agent-limits-patch.ts";
 import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 
-export class UpdateAgentUseCase implements UpdateAgent {
-  readonly #transaction: AgentsTransaction;
-  readonly #clock: Clock;
+export class UpdateAgentUseCase implements IUpdateAgent {
+  readonly #transaction: IAgentsTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: AgentsTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IAgentsTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: UpdateAgentInput): Promise<UpdateAgentResult> {
+  async execute(input: IUpdateAgentInput): Promise<UpdateAgentResult> {
     const agentId = checkedAgentId(input.agentId);
-    const patch: AgentSettingsPatch = {
+    const patch: IAgentSettingsPatch = {
       ...(input.description === undefined
         ? {}
         : { description: AgentDescription.create(input.description) }),

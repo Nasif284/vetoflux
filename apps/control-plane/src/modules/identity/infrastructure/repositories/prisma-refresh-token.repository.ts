@@ -1,11 +1,11 @@
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
-import type { RefreshTokenRepository } from "../../application/ports/repositories/refresh-token.repository.port.ts";
+import type { IRefreshTokenRepository } from "../../application/ports/repositories/refresh-token.repository.port.ts";
 import type { RefreshToken } from "../../domain/entities/refresh-token.entity.ts";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { RefreshTokenMapper } from "./mappers/refresh-token.mapper.ts";
 
-export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
+export class PrismaRefreshTokenRepository implements IRefreshTokenRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {

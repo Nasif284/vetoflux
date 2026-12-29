@@ -6,22 +6,22 @@ import { FakeRateLimiter } from "../../fakes/workspaces/services/fake-rate-limit
 import { FixedClock } from "../../fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../fakes/shared/services/sequential-id-generator.ts";
 import { CompleteSignUpUseCase } from "../../../src/modules/identity/application/use-cases/complete-sign-up.use-case.ts";
-import type { CompleteSignUp } from "../../../src/modules/identity/application/ports/use-cases/complete-sign-up.use-case.port.ts";
+import type { ICompleteSignUp } from "../../../src/modules/identity/application/ports/use-cases/complete-sign-up.use-case.port.ts";
 import { IssueSessionUseCase } from "../../../src/modules/identity/application/use-cases/issue-session.use-case.ts";
 import { RegisterInvitedUserUseCase } from "../../../src/modules/identity/application/use-cases/register-invited-user.use-case.ts";
 import { PrismaIdentityLookupRepository } from "../../../src/modules/identity/infrastructure/repositories/prisma-identity-lookup.repository.ts";
 import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrastructure/repositories/prisma/prisma-identity-transaction.ts";
 import type {
-  InvitedAccount,
-  InvitedAccountRequest,
-  InvitedAccounts,
+  IInvitedAccount,
+  IInvitedAccountRequest,
+  IInvitedAccounts,
 } from "../../../src/modules/workspaces/application/ports/services/invited-accounts.port.ts";
 import type {
-  RedeemInvite,
-  RedeemInviteInput,
-  RedeemInviteResult,
+  IRedeemInvite,
+  IRedeemInviteInput,
+  IRedeemInviteResult,
 } from "../../../src/modules/workspaces/application/ports/use-cases/invites/redeem-invite.use-case.port.ts";
-import type { SignUpWithInvite } from "../../../src/modules/workspaces/application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
+import type { ISignUpWithInvite } from "../../../src/modules/workspaces/application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
 import { ListMyInvitesUseCase } from "../../../src/modules/workspaces/application/use-cases/my-invites/list-my-invites.use-case.ts";
 import { RedeemInviteUseCase } from "../../../src/modules/workspaces/application/use-cases/invites/redeem-invite.use-case.ts";
 import { SignUpWithInviteUseCase } from "../../../src/modules/workspaces/application/use-cases/invites/sign-up-with-invite.use-case.ts";
@@ -69,31 +69,31 @@ async function rejectionOf(work: Promise<unknown>): Promise<unknown> {
   throw new Error("expected the promise to reject");
 }
 
-class ThrowingAfterRedeem implements RedeemInvite {
-  readonly #real: RedeemInvite;
+class ThrowingAfterRedeem implements IRedeemInvite {
+  readonly #real: IRedeemInvite;
   readonly #failure: Error;
 
-  constructor(real: RedeemInvite, failure: Error) {
+  constructor(real: IRedeemInvite, failure: Error) {
     this.#real = real;
     this.#failure = failure;
   }
 
-  async execute(input: RedeemInviteInput): Promise<RedeemInviteResult> {
+  async execute(input: IRedeemInviteInput): Promise<IRedeemInviteResult> {
     await this.#real.execute(input);
     throw this.#failure;
   }
 }
 
-class BeforeRegister implements InvitedAccounts {
-  readonly #real: InvitedAccounts;
+class BeforeRegister implements IInvitedAccounts {
+  readonly #real: IInvitedAccounts;
   readonly #before: () => Promise<unknown>;
 
-  constructor(real: InvitedAccounts, before: () => Promise<unknown>) {
+  constructor(real: IInvitedAccounts, before: () => Promise<unknown>) {
     this.#real = real;
     this.#before = before;
   }
 
-  async register<T>(request: InvitedAccountRequest<T>): Promise<InvitedAccount<T>> {
+  async register<T>(request: IInvitedAccountRequest<T>): Promise<IInvitedAccount<T>> {
     await this.#before();
     return this.#real.register(request);
   }
@@ -151,7 +151,7 @@ describe("invite sign-up races with Postgres", () => {
     });
   }
 
-  function realAccounts(): InvitedAccounts {
+  function realAccounts(): IInvitedAccounts {
     const registerInvitedUser = new RegisterInvitedUserUseCase({
       transaction: identityTransaction(),
       lookup: new PrismaIdentityLookupRepository(app),
@@ -164,8 +164,8 @@ describe("invite sign-up races with Postgres", () => {
   }
 
   function buildSignUp(
-    options: { accounts?: InvitedAccounts; redeemInvite?: RedeemInvite } = {},
-  ): SignUpWithInvite {
+    options: { accounts?: IInvitedAccounts; redeemInvite?: IRedeemInvite } = {},
+  ): ISignUpWithInvite {
     return new SignUpWithInviteUseCase({
       transaction: workspacesTransaction,
       accounts: options.accounts ?? realAccounts(),
@@ -177,7 +177,7 @@ describe("invite sign-up races with Postgres", () => {
     });
   }
 
-  function buildComplete(): CompleteSignUp {
+  function buildComplete(): ICompleteSignUp {
     return new CompleteSignUpUseCase({
       transaction: identityTransaction(),
       passwords: new FakePasswordHasher(),

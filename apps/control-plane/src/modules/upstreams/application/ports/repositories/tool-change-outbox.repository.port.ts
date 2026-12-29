@@ -7,7 +7,7 @@ import type { ToolId } from "../../../domain/value-objects/tool-id.value-object.
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 
 // Security: hashes only; the definition is upstream text and stays out of the audit ledger.
-export interface ToolChange {
+export interface IToolChange {
   workspaceId: WorkspaceId;
   changeType: ToolChangeType;
   toolId: ToolId;
@@ -24,6 +24,6 @@ export interface ToolChange {
   configVersion: bigint;
 }
 
-export interface ToolChangeOutboxRepository {
-  record(changes: readonly ToolChange[]): Promise<void>;
+export interface IToolChangeOutboxRepository {
+  record(changes: readonly IToolChange[]): Promise<void>;
 }

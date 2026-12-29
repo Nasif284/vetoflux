@@ -1,15 +1,15 @@
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
-import type { CreateWorkspaceResult } from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
-import type { ListMyWorkspacesResult } from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { ICreateWorkspaceResult } from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { IListMyWorkspacesResult } from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import type { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
-import type { WorkspaceResponse } from "../schemas/workspace.response.ts";
+import type { IWorkspaceResponse } from "../schemas/workspace.response.ts";
 
 export function toPublicWorkspaceId(uuid: string): string {
   return `ws_${uuid}`;
 }
 
-export function toWorkspaceResponse(workspace: Workspace, role: Role): WorkspaceResponse {
+export function toWorkspaceResponse(workspace: Workspace, role: Role): IWorkspaceResponse {
   return {
     id: toPublicWorkspaceId(workspace.id.value),
     slug: workspace.slug.value,
@@ -28,7 +28,7 @@ export function toWorkspaceResponse(workspace: Workspace, role: Role): Workspace
   };
 }
 
-export function toCreatedWorkspaceResponse(result: CreateWorkspaceResult): WorkspaceResponse {
+export function toCreatedWorkspaceResponse(result: ICreateWorkspaceResult): IWorkspaceResponse {
   return {
     id: toPublicWorkspaceId(result.id),
     slug: result.slug,
@@ -47,7 +47,7 @@ export function toCreatedWorkspaceResponse(result: CreateWorkspaceResult): Works
   };
 }
 
-export function toWorkspacePage(result: ListMyWorkspacesResult): Page<WorkspaceResponse> {
+export function toWorkspacePage(result: IListMyWorkspacesResult): IPage<IWorkspaceResponse> {
   return {
     data: result.items.map(({ workspace, role }) => toWorkspaceResponse(workspace, role)),
     meta: {

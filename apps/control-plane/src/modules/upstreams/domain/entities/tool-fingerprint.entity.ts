@@ -9,7 +9,7 @@ import type { ToolDefinition } from "../value-objects/tool-definition.value-obje
 import type { ToolFingerprintId } from "../value-objects/tool-fingerprint-id.value-object.ts";
 import type { ToolId } from "../value-objects/tool-id.value-object.ts";
 
-interface ToolFingerprintState {
+interface IToolFingerprintState {
   id: ToolFingerprintId;
   toolId: ToolId;
   hashes: FingerprintHashes;
@@ -20,7 +20,7 @@ interface ToolFingerprintState {
   createdAt: Date;
 }
 
-export interface RecordToolFingerprintInput {
+export interface IRecordToolFingerprintInput {
   id: ToolFingerprintId;
   toolId: ToolId;
   hashes: FingerprintHashes;
@@ -28,7 +28,7 @@ export interface RecordToolFingerprintInput {
   now: Date;
 }
 
-export type RestoreToolFingerprintInput = ToolFingerprintState;
+export type RestoreToolFingerprintInput = IToolFingerprintState;
 
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
@@ -38,13 +38,13 @@ function copyDate(date: Date | null): Date | null {
 
 /** One distinct definition an upstream has served for a tool, and its review. */
 export class ToolFingerprint {
-  readonly #state: ToolFingerprintState;
+  readonly #state: IToolFingerprintState;
 
-  private constructor(state: ToolFingerprintState) {
+  private constructor(state: IToolFingerprintState) {
     this.#state = state;
   }
 
-  static record(input: RecordToolFingerprintInput): ToolFingerprint {
+  static record(input: IRecordToolFingerprintInput): ToolFingerprint {
     return new ToolFingerprint({
       id: input.id,
       toolId: input.toolId,

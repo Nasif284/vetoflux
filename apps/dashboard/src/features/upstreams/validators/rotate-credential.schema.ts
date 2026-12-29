@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AuthTypes } from "../constants/auth-types.ts";
-import type { UpstreamAuthInput } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamAuthInput } from "../interfaces/upstreams.interfaces.ts";
 import {
   credentialFieldsSchema,
   credentialProblems,
@@ -13,7 +13,7 @@ const formSchema = credentialFieldsSchema.extend({
   authHeaderName: z.string(),
 });
 
-/** What the inputs hold; once parsed they are an `UpstreamAuthInput`. */
+/** What the inputs hold; once parsed they are an `IUpstreamAuthInput`. */
 export type RotateCredentialFormValues = z.infer<typeof formSchema>;
 export type RotateCredentialField = keyof RotateCredentialFormValues;
 
@@ -27,6 +27,6 @@ export const rotateCredentialSchema = formSchema
       ctx.addIssue({ code: "custom", path: [field], message });
     }
   })
-  .transform((values): UpstreamAuthInput =>
+  .transform((values): IUpstreamAuthInput =>
     toAuthInput(values.authType, values.authHeaderName, values),
   );

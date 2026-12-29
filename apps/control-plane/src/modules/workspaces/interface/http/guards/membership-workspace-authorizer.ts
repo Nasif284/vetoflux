@@ -1,17 +1,17 @@
 import type {
-  WorkspaceAccessRequest,
-  WorkspaceAuthorizer,
+  IWorkspaceAccessRequest,
+  IWorkspaceAuthorizer,
 } from "../../../../../shared/interface/http/guards/workspace-access.guard.ts";
-import type { AuthorizeWorkspaceAction } from "../../../application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
+import type { IAuthorizeWorkspaceAction } from "../../../application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
 
-export class MembershipWorkspaceAuthorizer implements WorkspaceAuthorizer {
-  readonly #authorize: AuthorizeWorkspaceAction;
+export class MembershipWorkspaceAuthorizer implements IWorkspaceAuthorizer {
+  readonly #authorize: IAuthorizeWorkspaceAction;
 
-  constructor(authorize: AuthorizeWorkspaceAction) {
+  constructor(authorize: IAuthorizeWorkspaceAction) {
     this.#authorize = authorize;
   }
 
-  async authorize(request: WorkspaceAccessRequest): Promise<boolean> {
+  async authorize(request: IWorkspaceAccessRequest): Promise<boolean> {
     await this.#authorize.execute(request);
     return true;
   }

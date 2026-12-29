@@ -1,5 +1,5 @@
 import { isPublicAddress } from "../../../src/modules/upstreams/domain/services/address-classifier.ts";
-import type { GuardedHttpsTransportDeps } from "../../../src/modules/upstreams/infrastructure/services/http/guarded-https-transport.ts";
+import type { IGuardedHttpsTransportDeps } from "../../../src/modules/upstreams/infrastructure/services/http/guarded-https-transport.ts";
 import type { ResolveHost } from "../../../src/modules/upstreams/infrastructure/services/http/pinned-lookup.ts";
 import {
   UPSTREAM_TRANSPORT_SETTINGS,
@@ -26,7 +26,7 @@ const resolveHost: ResolveHost = (hostname, _options, callback) => {
   process.nextTick(callback, null, [{ address, family: 4 }]);
 };
 
-const SETTINGS: GuardedHttpsTransportDeps = {
+const SETTINGS: IGuardedHttpsTransportDeps = {
   resolveHost,
   // Security: the real policy plus the loopback address, where the fake MCP server listens.
   isAllowedAddress: (ip) => ip === LOOPBACK || isPublicAddress(ip),

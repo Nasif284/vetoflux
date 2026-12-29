@@ -1,13 +1,13 @@
 import {
   defaultErrorCopy,
   formatTryAgainSentence,
-  type DisplayError,
+  type IDisplayError,
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 
 export type PreviewInviteErrorResult =
   | { readonly kind: "invalid" | "expired" }
-  | { readonly kind: "retryable"; readonly banner: DisplayError };
+  | { readonly kind: "retryable"; readonly banner: IDisplayError };
 
 export function mapPreviewInviteError(error: unknown): PreviewInviteErrorResult {
   const classified = classifyError(error);
@@ -42,7 +42,7 @@ export function mapPreviewInviteError(error: unknown): PreviewInviteErrorResult 
 
 export type AcceptInviteErrorResult =
   | { readonly kind: "wrong-email" | "expired" | "invalid" }
-  | { readonly kind: "banner"; readonly banner: DisplayError };
+  | { readonly kind: "banner"; readonly banner: IDisplayError };
 
 export function mapAcceptInviteError(error: unknown): AcceptInviteErrorResult {
   const classified = classifyError(error);

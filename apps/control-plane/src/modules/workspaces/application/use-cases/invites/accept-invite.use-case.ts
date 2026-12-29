@@ -1,15 +1,15 @@
 import { DomainError } from "@vetoflux/errors";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
-import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IOpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
+import type { IUserDirectory } from "../../ports/services/user-directory.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  AcceptInvite,
-  AcceptInviteInput,
-  AcceptInviteResult,
+  IAcceptInvite,
+  IAcceptInviteInput,
+  IAcceptInviteResult,
 } from "../../ports/use-cases/invites/accept-invite.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
-import type { RedeemInvite } from "../../ports/use-cases/invites/redeem-invite.use-case.port.ts";
+import type { IRedeemInvite } from "../../ports/use-cases/invites/redeem-invite.use-case.port.ts";
 
 const MAX_TOKEN_LENGTH = 43;
 
@@ -17,19 +17,19 @@ function invalidToken(): DomainError {
   return WorkspacesErrors.inviteLinkInvalid();
 }
 
-export class AcceptInviteUseCase implements AcceptInvite {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #users: UserDirectory;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #redeemInvite: RedeemInvite;
-  readonly #clock: Clock;
+export class AcceptInviteUseCase implements IAcceptInvite {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #users: IUserDirectory;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #redeemInvite: IRedeemInvite;
+  readonly #clock: IClock;
 
   constructor(deps: {
-    transaction: WorkspacesTransaction;
-    users: UserDirectory;
-    tokens: OpaqueTokenFactory;
-    clock: Clock;
-    redeemInvite: RedeemInvite;
+    transaction: IWorkspacesTransaction;
+    users: IUserDirectory;
+    tokens: IOpaqueTokenFactory;
+    clock: IClock;
+    redeemInvite: IRedeemInvite;
   }) {
     this.#transaction = deps.transaction;
     this.#users = deps.users;
@@ -38,7 +38,7 @@ export class AcceptInviteUseCase implements AcceptInvite {
     this.#redeemInvite = deps.redeemInvite;
   }
 
-  async execute(input: AcceptInviteInput): Promise<AcceptInviteResult> {
+  async execute(input: IAcceptInviteInput): Promise<IAcceptInviteResult> {
     if (input.token.length === 0 || input.token.length > MAX_TOKEN_LENGTH) {
       throw invalidToken();
     }

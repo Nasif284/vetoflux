@@ -1,13 +1,13 @@
 export { open, seal } from "./aead.ts";
-export type { Sealed } from "./aead.ts";
+export type { ISealed } from "./aead.ts";
 export { canonicalJson } from "./canonical-json.ts";
 export { constantTimeEqual } from "./compare.ts";
 export { sha256 } from "./digest.ts";
 export { openEnvelope, sealEnvelope } from "./envelope.ts";
-export type { Envelope } from "./envelope.ts";
+export type { IEnvelope } from "./envelope.ts";
 export { hmacSha256 } from "./hmac.ts";
-export type { KeyEncryptionKey } from "./key-encryption-key.ts";
+export type { IKeyEncryptionKey } from "./key-encryption-key.ts";
 export { LocalKeyEncryptionKey } from "./local-key-encryption-key.ts";
 export { hashPassword, verifyPassword } from "./password.ts";
-export type { PasswordCheck } from "./password.ts";
+export type { IPasswordCheck } from "./password.ts";
 export { randomToken } from "./random.ts";

@@ -1,6 +1,6 @@
 import { Badge } from "../../../shared/ui/badge.tsx";
 import { INVITE_ROLE_DESCRIPTIONS, ROLE_LABELS, Roles } from "../../workspaces/index.ts";
-import type { InvitePreviewSummary, InviteRole } from "../interfaces/accept-invite.interfaces.ts";
+import type { IInvitePreviewSummary, InviteRole } from "../interfaces/accept-invite.interfaces.ts";
 
 const EXPIRES_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -20,12 +20,12 @@ function formatExpiry(iso: string): string {
   return EXPIRES_FORMATTER.format(date);
 }
 
-export interface InviteSummaryProps {
-  readonly preview: InvitePreviewSummary;
+export interface IInviteSummaryProps {
+  readonly preview: IInvitePreviewSummary;
   readonly mode: "new-account" | "has-account" | "signed-in";
 }
 
-export function InviteSummary({ preview, mode }: InviteSummaryProps) {
+export function InviteSummary({ preview, mode }: IInviteSummaryProps) {
   const rolePhrase = formatRolePhrase(preview.role);
   const expiry = formatExpiry(preview.expiresAt);
   const inviter = preview.inviterDisplayName;

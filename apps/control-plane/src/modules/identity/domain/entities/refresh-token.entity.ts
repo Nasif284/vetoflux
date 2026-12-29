@@ -8,7 +8,7 @@ export const USER_AGENT_MAX_LENGTH = 500;
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
-interface RefreshTokenState {
+interface IRefreshTokenState {
   id: string;
   userId: UserId;
   tokenHash: TokenHash;
@@ -22,9 +22,9 @@ interface RefreshTokenState {
   createdAt: Date;
 }
 
-export type RestoreRefreshTokenInput = RefreshTokenState;
+export type RestoreRefreshTokenInput = IRefreshTokenState;
 
-export interface IssueRefreshTokenInput {
+export interface IIssueRefreshTokenInput {
   id: string;
   userId: UserId;
   tokenHash: TokenHash;
@@ -53,9 +53,9 @@ function cutUserAgent(userAgent: string | null): string | null {
 }
 
 export class RefreshToken {
-  readonly #state: RefreshTokenState;
+  readonly #state: IRefreshTokenState;
 
-  private constructor(state: RefreshTokenState) {
+  private constructor(state: IRefreshTokenState) {
     this.#state = state;
   }
 
@@ -63,7 +63,7 @@ export class RefreshToken {
     return addDays(now, REFRESH_FAMILY_LIFETIME_DAYS);
   }
 
-  static issue(input: IssueRefreshTokenInput): RefreshToken {
+  static issue(input: IIssueRefreshTokenInput): RefreshToken {
     if (input.familyExpiresAt.getTime() <= input.now.getTime()) {
       throw IdentityErrors.refreshFamilyExpired();
     }

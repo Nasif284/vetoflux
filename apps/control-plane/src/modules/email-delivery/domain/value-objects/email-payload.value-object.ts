@@ -4,7 +4,7 @@ import { EmailTemplates } from "../../../../shared/domain/enums/email-template.e
 
 const REDACTED = "[redacted]";
 
-export interface CreateEmailPayloadInput {
+export interface ICreateEmailPayloadInput {
   template: EmailTemplate;
   link: string;
   linkExpiresAt: Date;
@@ -13,7 +13,7 @@ export interface CreateEmailPayloadInput {
   inviterName?: string;
 }
 
-interface EmailPayloadState {
+interface IEmailPayloadState {
   template: EmailTemplate;
   link: string;
   linkExpiresAt: Date;
@@ -30,13 +30,13 @@ function originOf(raw: string): string | null {
 }
 
 export class EmailPayload {
-  readonly #state: EmailPayloadState;
+  readonly #state: IEmailPayloadState;
 
-  private constructor(state: EmailPayloadState) {
+  private constructor(state: IEmailPayloadState) {
     this.#state = state;
   }
 
-  static create(input: CreateEmailPayloadInput): EmailPayload {
+  static create(input: ICreateEmailPayloadInput): EmailPayload {
     const linkOrigin = originOf(input.link);
     if (
       linkOrigin === null ||

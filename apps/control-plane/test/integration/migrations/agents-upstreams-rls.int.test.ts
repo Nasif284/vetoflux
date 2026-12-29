@@ -35,7 +35,7 @@ const LOCK_NOT_AVAILABLE = /55P03|could not obtain lock/i;
 
 type Queryable = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
 
-interface UpstreamRow {
+interface IUpstreamRow {
   name: string;
   kind: string;
   provider: string | null;
@@ -47,7 +47,7 @@ interface UpstreamRow {
   lastError: string | null;
 }
 
-const MCP_REMOTE: UpstreamRow = {
+const MCP_REMOTE: IUpstreamRow = {
   name: "remote-one",
   kind: "mcp_remote",
   provider: null,
@@ -59,7 +59,7 @@ const MCP_REMOTE: UpstreamRow = {
   lastError: null,
 };
 
-const LLM_PROVIDER: UpstreamRow = {
+const LLM_PROVIDER: IUpstreamRow = {
   ...MCP_REMOTE,
   name: "llm-one",
   kind: "llm_provider",
@@ -68,7 +68,7 @@ const LLM_PROVIDER: UpstreamRow = {
   transport: null,
 };
 
-const MCP_LOCAL: UpstreamRow = {
+const MCP_LOCAL: IUpstreamRow = {
   ...MCP_REMOTE,
   name: "local-one",
   kind: "mcp_local",
@@ -77,7 +77,7 @@ const MCP_LOCAL: UpstreamRow = {
   authType: "none",
 };
 
-interface CredentialRow {
+interface ICredentialRow {
   credentialVersion: number;
   ciphertext: Buffer;
   nonce: Buffer;
@@ -87,7 +87,7 @@ interface CredentialRow {
   credentialHint: string;
 }
 
-const VALID_CREDENTIAL: CredentialRow = {
+const VALID_CREDENTIAL: ICredentialRow = {
   credentialVersion: 1,
   ciphertext: Buffer.alloc(32, 1),
   nonce: Buffer.alloc(12, 2),
@@ -118,7 +118,7 @@ function insertUpstream(
   db: Queryable,
   id: string,
   workspaceId: string,
-  overrides: Partial<UpstreamRow> = {},
+  overrides: Partial<IUpstreamRow> = {},
 ): Promise<number> {
   const row = { ...MCP_REMOTE, ...overrides };
   return db.$executeRaw`
@@ -134,7 +134,7 @@ function insertCredential(
   id: string,
   workspaceId: string,
   upstreamId: string,
-  overrides: Partial<CredentialRow> = {},
+  overrides: Partial<ICredentialRow> = {},
 ): Promise<number> {
   const row = { ...VALID_CREDENTIAL, ...overrides };
   return db.$executeRaw`
@@ -153,7 +153,7 @@ async function seedTenants(admin: PrismaClient): Promise<void> {
   await insertWorkspace(admin, WORKSPACE_B, "workspace-b", USER_B);
 }
 
-interface AgentRow {
+interface IAgentRow {
   name: string;
   description: string | null;
   environment: string;
@@ -166,7 +166,7 @@ interface AgentRow {
   maxCallsPerDay: number | null;
 }
 
-const VALID_AGENT: AgentRow = {
+const VALID_AGENT: IAgentRow = {
   name: "support-bot",
   description: null,
   environment: "production",
@@ -182,7 +182,7 @@ const VALID_AGENT: AgentRow = {
 const KEY_CREATED_AT = new Date("2026-01-01T00:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-interface KeyRow {
+interface IKeyRow {
   mode: string;
   keyPrefix: string;
   keyHash: Buffer;
@@ -193,7 +193,7 @@ interface KeyRow {
   revokeReason: string | null;
 }
 
-const VALID_KEY: KeyRow = {
+const VALID_KEY: IKeyRow = {
   mode: "live",
   keyPrefix: "vf_live_abcd",
   keyHash: Buffer.alloc(32, 1),
@@ -204,14 +204,14 @@ const VALID_KEY: KeyRow = {
   revokeReason: null,
 };
 
-interface GrantRow {
+interface IGrantRow {
   toolScope: string;
   allowedToolNames: string[] | null;
   allowedModels: string[] | null;
   maxOutputTokens: number | null;
 }
 
-const VALID_GRANT: GrantRow = {
+const VALID_GRANT: IGrantRow = {
   toolScope: "all",
   allowedToolNames: [],
   allowedModels: [],
@@ -222,7 +222,7 @@ function insertAgent(
   db: Queryable,
   id: string,
   workspaceId: string,
-  overrides: Partial<AgentRow> = {},
+  overrides: Partial<IAgentRow> = {},
 ): Promise<number> {
   const row = { ...VALID_AGENT, ...overrides };
   return db.$executeRaw`
@@ -241,7 +241,7 @@ function insertKey(
   id: string,
   workspaceId: string,
   agentId: string,
-  overrides: Partial<KeyRow> = {},
+  overrides: Partial<IKeyRow> = {},
 ): Promise<number> {
   const row = { ...VALID_KEY, ...overrides };
   return db.$executeRaw`
@@ -258,7 +258,7 @@ function insertGrant(
   workspaceId: string,
   agentId: string,
   upstreamId: string,
-  overrides: Partial<GrantRow> = {},
+  overrides: Partial<IGrantRow> = {},
 ): Promise<number> {
   const row = { ...VALID_GRANT, ...overrides };
   return db.$executeRaw`
@@ -615,7 +615,7 @@ describe("agents and upstreams migrations: upstreams and upstream_credentials", 
       await insertUpstream(admin, UPSTREAM_A, WORKSPACE_A, row);
     });
 
-    const badRows: readonly [string, Partial<UpstreamRow>][] = [
+    const badRows: readonly [string, Partial<IUpstreamRow>][] = [
       ["a name that is too short", { name: "a" }],
       ["a name that is too long", { name: "a".repeat(51) }],
       ["a name with upper case", { name: "Remote" }],
@@ -656,7 +656,7 @@ describe("agents and upstreams migrations: upstreams and upstream_credentials", 
   });
 
   describe("CHECKs refuse bad credential rows", () => {
-    const badCredentials: readonly [string, Partial<CredentialRow>][] = [
+    const badCredentials: readonly [string, Partial<ICredentialRow>][] = [
       ["credential_version 0", { credentialVersion: 0 }],
       ["a nonce of 11 bytes", { nonce: Buffer.alloc(11, 2) }],
       ["a nonce of 13 bytes", { nonce: Buffer.alloc(13, 2) }],
@@ -721,14 +721,14 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
     await insertGrant(admin, GRANT_B, WORKSPACE_B, AGENT_B, UPSTREAM_B);
   }
 
-  interface KeyState {
+  interface IKeyState {
     revoked_by: string | null;
     revoke_reason: string | null;
     revoked_at: Date | null;
   }
 
-  async function keyState(id: string): Promise<KeyState> {
-    const rows = await admin.$queryRaw<KeyState[]>`
+  async function keyState(id: string): Promise<IKeyState> {
+    const rows = await admin.$queryRaw<IKeyState[]>`
       SELECT revoked_by, revoke_reason, revoked_at FROM agent_keys WHERE id = ${id}::uuid`;
     const row = rows[0];
     if (row === undefined) {
@@ -1138,7 +1138,7 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
       await insertAgent(admin, AGENT_A, WORKSPACE_A, overrides);
     });
 
-    const badAgents: readonly [string, Partial<AgentRow>][] = [
+    const badAgents: readonly [string, Partial<IAgentRow>][] = [
       ["a name with an underscore", { name: "support_bot" }],
       ["a name with upper case", { name: "Support-bot" }],
       ["a name of one character", { name: "a" }],
@@ -1168,7 +1168,7 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
   describe("CHECKs refuse bad key rows", () => {
     const afterCreate = (ms: number): Date => new Date(KEY_CREATED_AT.getTime() + ms);
 
-    const goodKeys: readonly [string, Partial<KeyRow>][] = [
+    const goodKeys: readonly [string, Partial<IKeyRow>][] = [
       ["a live key", {}],
       ["a test key", { mode: "test", keyPrefix: "vf_test_abcd" }],
       ["an expiry of exactly 365 days", { expiresAt: afterCreate(365 * DAY_MS) }],
@@ -1189,7 +1189,7 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
       await insertKey(admin, KEY_A, WORKSPACE_A, AGENT_A, overrides);
     });
 
-    const badKeys: readonly [string, Partial<KeyRow>][] = [
+    const badKeys: readonly [string, Partial<IKeyRow>][] = [
       ["a key_hash of 31 bytes", { keyHash: Buffer.alloc(31, 1) }],
       ["a key_hash of 33 bytes", { keyHash: Buffer.alloc(33, 1) }],
       ["an unknown mode", { mode: "staging", keyPrefix: "vf_staging_" }],
@@ -1226,7 +1226,7 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
     const names = (count: number): string[] =>
       Array.from({ length: count }, (_, i) => `tool-${String(i)}`);
 
-    const goodGrants: readonly [string, Partial<GrantRow>][] = [
+    const goodGrants: readonly [string, Partial<IGrantRow>][] = [
       ["an all grant", {}],
       ["a listed grant", { toolScope: "listed", allowedToolNames: ["search"] }],
       ["a listed grant with 200 names", { toolScope: "listed", allowedToolNames: names(200) }],
@@ -1242,7 +1242,7 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
       await insertGrant(admin, GRANT_A, WORKSPACE_A, AGENT_A, UPSTREAM_A, overrides);
     });
 
-    const badGrants: readonly [string, Partial<GrantRow>][] = [
+    const badGrants: readonly [string, Partial<IGrantRow>][] = [
       ["an unknown tool_scope", { toolScope: "some" }],
       ["a listed grant without names", { toolScope: "listed", allowedToolNames: [] }],
       ["an all grant with names", { toolScope: "all", allowedToolNames: ["search"] }],
@@ -1316,16 +1316,16 @@ describe("agents and upstreams migrations: agents, agent_keys, agent_grants and 
     const LLM_UPSTREAM = rowId(103);
     const ARCHIVED_UPSTREAM = rowId(104);
 
-    interface KindAndName {
+    interface IKindAndName {
       kind: string;
       name: string;
     }
 
-    function lockForGrant(upstreamId: string): Promise<KindAndName[]> {
+    function lockForGrant(upstreamId: string): Promise<IKindAndName[]> {
       return withWorkspace(
         app,
         contextA,
-        (tx) => tx.$queryRaw<KindAndName[]>`
+        (tx) => tx.$queryRaw<IKindAndName[]>`
           SELECT kind, name FROM upstreams_lock_for_grant(${upstreamId}::uuid)`,
       );
     }

@@ -1,7 +1,7 @@
 import type {
-  ToolFingerprintRepository,
-  ToolFingerprintsPage,
-  ToolHashes,
+  IToolFingerprintRepository,
+  IToolFingerprintsPage,
+  IToolHashes,
 } from "../../../../src/modules/upstreams/application/ports/repositories/tool-fingerprint.repository.port.ts";
 import type { ToolFingerprint } from "../../../../src/modules/upstreams/domain/entities/tool-fingerprint.entity.ts";
 import { ToolFingerprintStatuses } from "../../../../src/modules/upstreams/domain/enums/tool-fingerprint-status.enum.ts";
@@ -13,7 +13,7 @@ import type { Pagination } from "../../../../src/shared/domain/value-objects/pag
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { copyFingerprint, type InMemoryUpstreamsStore } from "./in-memory-upstreams-store.ts";
 
-export class InMemoryToolFingerprintRepository implements ToolFingerprintRepository {
+export class InMemoryToolFingerprintRepository implements IToolFingerprintRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
   readonly lockedIds: string[] = [];
@@ -30,7 +30,7 @@ export class InMemoryToolFingerprintRepository implements ToolFingerprintReposit
 
   findByHashes(
     workspaceId: WorkspaceId,
-    wanted: readonly ToolHashes[],
+    wanted: readonly IToolHashes[],
   ): Promise<ToolFingerprint[]> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
@@ -82,7 +82,7 @@ export class InMemoryToolFingerprintRepository implements ToolFingerprintReposit
     workspaceId: WorkspaceId,
     toolId: ToolId,
     pagination: Pagination,
-  ): Promise<ToolFingerprintsPage> {
+  ): Promise<IToolFingerprintsPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

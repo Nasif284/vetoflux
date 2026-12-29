@@ -1,4 +1,4 @@
-import type { InviterRepository } from "../../../../src/modules/workspaces/application/ports/repositories/inviter.repository.port.ts";
+import type { IInviterRepository } from "../../../../src/modules/workspaces/application/ports/repositories/inviter.repository.port.ts";
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
@@ -7,7 +7,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-export class InMemoryInviterRepository implements InviterRepository {
+export class InMemoryInviterRepository implements IInviterRepository {
   readonly #store: InMemoryWorkspacesStore;
   readonly #names = new Map<string, string>();
   #held: TokenHash | null = null;

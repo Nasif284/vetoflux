@@ -3,7 +3,7 @@ import fastifyCors from "@fastify/cors";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createLogger } from "@vetoflux/logger";
-import type { AppOverrides } from "./app-overrides.ts";
+import type { IAppOverrides } from "./app-overrides.ts";
 import { AppModule } from "./app.module.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 import {
@@ -26,7 +26,7 @@ import { createRequestContextHook } from "./shared/interface/http/hooks/request-
 import { createRequestLoggingHook } from "./shared/interface/http/hooks/request-logging.hook.ts";
 import { securityHeadersHook } from "./shared/interface/http/hooks/security-headers.hook.ts";
 
-export type { AppOverrides } from "./app-overrides.ts";
+export type { IAppOverrides } from "./app-overrides.ts";
 
 type FrameworkErrors = NonNullable<
   Extract<
@@ -37,7 +37,7 @@ type FrameworkErrors = NonNullable<
 
 export async function createApp(
   config: ControlPlaneConfig,
-  overrides: AppOverrides = {},
+  overrides: IAppOverrides = {},
 ): Promise<NestFastifyApplication> {
   const logger = createLogger({
     service: "control-plane",

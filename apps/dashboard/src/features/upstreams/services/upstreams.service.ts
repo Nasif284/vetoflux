@@ -1,32 +1,32 @@
-import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { IHttpClient } from "../../../shared/api-client/http-client.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import type {
-  AddUpstreamInput,
+  IAddUpstreamInput,
   AddUpstreamRequest,
   ConnectionTestResponse,
-  ConnectionTestResult,
+  IConnectionTestResult,
   RotateUpstreamCredentialRequest,
-  SyncResult,
+  ISyncResult,
   SyncResultResponse,
-  TestConnectionInput,
+  ITestConnectionInput,
   TestUpstreamConnectionRequest,
-  UpdateUpstreamInput,
+  IUpdateUpstreamInput,
   UpdateUpstreamRequest,
-  UpstreamAuthInput,
-  UpstreamDetail,
+  IUpstreamAuthInput,
+  IUpstreamDetail,
   UpstreamDetailResponse,
   UpstreamKind,
   UpstreamResponse,
   UpstreamResponsePage,
-  UpstreamsPageData,
-  UpstreamSummary,
+  IUpstreamsPageData,
+  IUpstreamSummary,
 } from "../interfaces/upstreams.interfaces.ts";
 import { UPSTREAM_ID_PATTERN } from "../validators/upstream-id.schema.ts";
 
 // Test and sync wait for the upstream's own server, so the usual limit would cut them off.
 const CONNECTION_TIMEOUT_MS = 45_000;
 
-export function toUpstreamSummary(upstream: UpstreamResponse): UpstreamSummary {
+export function toUpstreamSummary(upstream: UpstreamResponse): IUpstreamSummary {
   return {
     id: upstream.id,
     name: upstream.name,
@@ -52,14 +52,14 @@ function upstreamUrl(workspaceId: string, upstreamId: string): string {
   return `/api/v1/workspaces/${workspaceId}/upstreams/${upstreamId}`;
 }
 
-export function createUpstreamsService(http: HttpClient) {
+export function createUpstreamsService(http: IHttpClient) {
   return {
     async listUpstreams(
       workspaceId: string,
       kind: UpstreamKind | null,
       page: number,
       signal?: AbortSignal,
-    ): Promise<UpstreamsPageData> {
+    ): Promise<IUpstreamsPageData> {
       const kindFilter = kind === null ? "" : `&kind=${kind}`;
       const response = await http.request<UpstreamResponsePage>(
         `/api/v1/workspaces/${workspaceId}/upstreams?page=${String(page)}&limit=50${kindFilter}`,
@@ -70,8 +70,8 @@ export function createUpstreamsService(http: HttpClient) {
     async listAllUpstreams(
       workspaceId: string,
       signal?: AbortSignal,
-    ): Promise<readonly UpstreamSummary[]> {
-      const upstreams: UpstreamSummary[] = [];
+    ): Promise<readonly IUpstreamSummary[]> {
+      const upstreams: IUpstreamSummary[] = [];
       let totalPages = 1;
       for (let page = 1; page <= totalPages; page += 1) {
         const response = await http.request<UpstreamResponsePage>(
@@ -87,7 +87,7 @@ export function createUpstreamsService(http: HttpClient) {
       workspaceId: string,
       upstreamId: string,
       signal?: AbortSignal,
-    ): Promise<UpstreamDetail> {
+    ): Promise<IUpstreamDetail> {
       const response = await http.request<UpstreamDetailResponse>(
         upstreamUrl(workspaceId, upstreamId),
         { signal },
@@ -100,7 +100,7 @@ export function createUpstreamsService(http: HttpClient) {
         })),
       };
     },
-    async addUpstream(workspaceId: string, input: AddUpstreamInput): Promise<UpstreamSummary> {
+    async addUpstream(workspaceId: string, input: IAddUpstreamInput): Promise<IUpstreamSummary> {
       const body: AddUpstreamRequest = input;
       const response = await http.request<UpstreamResponse>(
         `/api/v1/workspaces/${workspaceId}/upstreams`,
@@ -110,8 +110,8 @@ export function createUpstreamsService(http: HttpClient) {
     },
     async testConnection(
       workspaceId: string,
-      input: TestConnectionInput,
-    ): Promise<ConnectionTestResult> {
+      input: ITestConnectionInput,
+    ): Promise<IConnectionTestResult> {
       const body: TestUpstreamConnectionRequest = { kind: UpstreamKinds.MCP_REMOTE, ...input };
       const response = await http.request<ConnectionTestResponse>(
         `/api/v1/workspaces/${workspaceId}/upstreams/test`,
@@ -119,7 +119,7 @@ export function createUpstreamsService(http: HttpClient) {
       );
       return { toolCount: response.toolCount, durationMs: response.durationMs };
     },
-    async syncTools(workspaceId: string, upstreamId: string): Promise<SyncResult> {
+    async syncTools(workspaceId: string, upstreamId: string): Promise<ISyncResult> {
       const response = await http.request<SyncResultResponse>(
         `${upstreamUrl(workspaceId, upstreamId)}/sync-tools`,
         { method: "POST", timeoutMs: CONNECTION_TIMEOUT_MS },
@@ -136,8 +136,8 @@ export function createUpstreamsService(http: HttpClient) {
     async updateUpstream(
       workspaceId: string,
       upstreamId: string,
-      input: UpdateUpstreamInput,
-    ): Promise<UpstreamSummary> {
+      input: IUpdateUpstreamInput,
+    ): Promise<IUpstreamSummary> {
       const body: UpdateUpstreamRequest = input;
       const response = await http.request<UpstreamResponse>(upstreamUrl(workspaceId, upstreamId), {
         method: "PATCH",
@@ -148,8 +148,8 @@ export function createUpstreamsService(http: HttpClient) {
     async rotateCredential(
       workspaceId: string,
       upstreamId: string,
-      input: UpstreamAuthInput,
-    ): Promise<UpstreamSummary> {
+      input: IUpstreamAuthInput,
+    ): Promise<IUpstreamSummary> {
       const body: RotateUpstreamCredentialRequest = input;
       const response = await http.request<UpstreamResponse>(
         `${upstreamUrl(workspaceId, upstreamId)}/credentials`,

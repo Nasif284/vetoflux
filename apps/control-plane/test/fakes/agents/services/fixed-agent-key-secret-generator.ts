@@ -1,9 +1,9 @@
-import type { AgentKeySecretGenerator } from "../../../../src/modules/agents/application/ports/services/agent-key-secret-generator.port.ts";
+import type { IAgentKeySecretGenerator } from "../../../../src/modules/agents/application/ports/services/agent-key-secret-generator.port.ts";
 import { SecretText } from "../../../../src/shared/domain/value-objects/secret-text.value-object.ts";
 
 const RANDOM_LENGTH = 43;
 
-export class FixedAgentKeySecretGenerator implements AgentKeySecretGenerator {
+export class FixedAgentKeySecretGenerator implements IAgentKeySecretGenerator {
   readonly issued: string[] = [];
   #output: string | null = null;
 

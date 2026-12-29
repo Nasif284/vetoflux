@@ -1,17 +1,17 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { type UpstreamResponse, UpstreamResponseDoc } from "./upstream.response.ts";
+import { type IUpstreamResponse, UpstreamResponseDoc } from "./upstream.response.ts";
 
-export interface GrantedAgentResponse {
+export interface IGrantedAgentResponse {
   agentId: string;
   agentName: string;
 }
 
-export interface UpstreamDetailResponse extends UpstreamResponse {
-  grantedAgents: GrantedAgentResponse[];
+export interface IUpstreamDetailResponse extends IUpstreamResponse {
+  grantedAgents: IGrantedAgentResponse[];
 }
 
 @ApiSchema({ name: "GrantedAgentResponse" })
-export class GrantedAgentResponseDoc implements GrantedAgentResponse {
+export class GrantedAgentResponseDoc implements IGrantedAgentResponse {
   @ApiProperty({ type: String, pattern: "^agt_[0-9a-f-]{36}$" })
   agentId!: string;
 
@@ -22,7 +22,7 @@ export class GrantedAgentResponseDoc implements GrantedAgentResponse {
 @ApiSchema({ name: "UpstreamDetailResponse" })
 export class UpstreamDetailResponseDoc
   extends UpstreamResponseDoc
-  implements UpstreamDetailResponse
+  implements IUpstreamDetailResponse
 {
   @ApiProperty({
     type: [GrantedAgentResponseDoc],

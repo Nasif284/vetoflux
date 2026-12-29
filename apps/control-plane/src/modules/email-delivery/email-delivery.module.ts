@@ -16,13 +16,13 @@ import { LOGGER } from "../../shared/infrastructure/logging/logger.module.ts";
 import { checkDatabaseRole } from "../../shared/infrastructure/prisma/database-role.check.ts";
 import { createPrismaClient } from "../../shared/infrastructure/prisma/prisma-client.ts";
 import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts";
-import type { Clock } from "./application/ports/services/clock.port.ts";
-import type { EmailDeliveryTransaction } from "./application/ports/services/email-delivery-transaction.port.ts";
-import type { EmailSender } from "./application/ports/services/email-sender.port.ts";
+import type { IClock } from "./application/ports/services/clock.port.ts";
+import type { IEmailDeliveryTransaction } from "./application/ports/services/email-delivery-transaction.port.ts";
+import type { IEmailSender } from "./application/ports/services/email-sender.port.ts";
 import { DeliverQueuedEmailsUseCase } from "./application/use-cases/deliver-queued-emails.use-case.ts";
 import {
   DELIVER_QUEUED_EMAILS,
-  type DeliverQueuedEmails,
+  type IDeliverQueuedEmails,
 } from "./application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
 import { EmailComposer } from "./domain/services/email-composer.ts";
 import { RetryPolicy } from "./domain/services/retry-policy.ts";
@@ -31,9 +31,9 @@ import { PrismaEmailDeliveryTransaction } from "./infrastructure/repositories/pr
 import { SmtpEmailSender } from "./infrastructure/services/smtp/smtp-email-sender.ts";
 import { DeliverQueuedEmailsJob } from "./interface/jobs/deliver-queued-emails.job.ts";
 
-export interface EmailDeliveryModuleOptions {
+export interface IEmailDeliveryModuleOptions {
   config: EmailWorkerConfig;
-  sender?: EmailSender;
+  sender?: IEmailSender;
 }
 
 const MAX_BACKOFF_MS = 60_000;
@@ -61,7 +61,7 @@ export class EmailDeliveryModule
     this.#logger = logger;
   }
 
-  static register(options: EmailDeliveryModuleOptions): DynamicModule {
+  static register(options: IEmailDeliveryModuleOptions): DynamicModule {
     const { config } = options;
     return {
       module: EmailDeliveryModule,
@@ -71,10 +71,10 @@ export class EmailDeliveryModule
           useFactory: (): PrismaClient =>
             createPrismaClient(config.EMAIL_WORKER_DATABASE_URL.reveal()),
         },
-        { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
+        { provide: CLOCK, useFactory: (): IClock => new SystemClock() },
         {
           provide: EMAIL_SENDER,
-          useFactory: (): EmailSender =>
+          useFactory: (): IEmailSender =>
             options.sender ??
             new SmtpEmailSender({
               host: config.SMTP_HOST,
@@ -89,7 +89,7 @@ export class EmailDeliveryModule
         },
         {
           provide: EMAIL_DELIVERY_TRANSACTION,
-          useFactory: (prisma: PrismaClient): EmailDeliveryTransaction =>
+          useFactory: (prisma: PrismaClient): IEmailDeliveryTransaction =>
             new PrismaEmailDeliveryTransaction(prisma, {
               payloadKey: emailPayloadKeyBytes(config),
               dashboardOrigin: config.DASHBOARD_ORIGIN,
@@ -99,10 +99,10 @@ export class EmailDeliveryModule
         {
           provide: DELIVER_QUEUED_EMAILS,
           useFactory: (
-            transaction: EmailDeliveryTransaction,
-            sender: EmailSender,
-            clock: Clock,
-          ): DeliverQueuedEmails =>
+            transaction: IEmailDeliveryTransaction,
+            sender: IEmailSender,
+            clock: IClock,
+          ): IDeliverQueuedEmails =>
             new DeliverQueuedEmailsUseCase({
               transaction,
               sender,
@@ -114,7 +114,7 @@ export class EmailDeliveryModule
         },
         {
           provide: DeliverQueuedEmailsJob,
-          useFactory: (deliverQueuedEmails: DeliverQueuedEmails, logger: Logger) =>
+          useFactory: (deliverQueuedEmails: IDeliverQueuedEmails, logger: Logger) =>
             new DeliverQueuedEmailsJob({
               deliverQueuedEmails,
               logger,

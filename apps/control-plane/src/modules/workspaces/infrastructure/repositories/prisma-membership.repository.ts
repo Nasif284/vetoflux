@@ -1,8 +1,8 @@
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type {
-  MembershipRepository,
-  MyWorkspacesPage,
+  IMembershipRepository,
+  IMyWorkspacesPage,
 } from "../../application/ports/repositories/membership.repository.port.ts";
 import type { Membership } from "../../domain/entities/membership.entity.ts";
 import type { MembershipId } from "../../domain/value-objects/membership-id.value-object.ts";
@@ -15,7 +15,7 @@ import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
 import { WorkspaceStatuses } from "../../domain/enums/workspace-status.enum.ts";
 import { Roles } from "../../domain/enums/role.enum.ts";
 
-export class PrismaMembershipRepository implements MembershipRepository {
+export class PrismaMembershipRepository implements IMembershipRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -47,7 +47,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
     }
   }
 
-  async listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage> {
+  async listForUser(userId: UserId, pagination: Pagination): Promise<IMyWorkspacesPage> {
     const where = { userId: userId.value, workspace: { status: WorkspaceStatuses.ACTIVE } };
     const rows = await this.#tx.membership.findMany({
       where,

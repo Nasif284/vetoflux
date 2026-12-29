@@ -1,11 +1,11 @@
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconLock } from "../../../shared/ui/icons/lock.tsx";
 
-export interface WorkspaceUnavailableProps {
+export interface IWorkspaceUnavailableProps {
   readonly onGoHome: () => void;
 }
 
-export function WorkspaceUnavailable({ onGoHome }: WorkspaceUnavailableProps) {
+export function WorkspaceUnavailable({ onGoHome }: IWorkspaceUnavailableProps) {
   return (
     <div className="flex w-full justify-center">
       <div className="flex w-full max-w-[560px] flex-col items-center gap-12 rounded-lg border border-dashed border-border-strong px-40 py-48 text-center">

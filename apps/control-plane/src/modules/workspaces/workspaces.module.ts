@@ -16,108 +16,108 @@ import { SystemClock } from "../../shared/infrastructure/system/system-clock.ts"
 import { UuidV7IdGenerator } from "../../shared/infrastructure/system/uuidv7-id-generator.ts";
 import {
   CHECK_ACCOUNT_EXISTS,
-  type CheckAccountExists,
+  type ICheckAccountExists,
   GET_USER_PROFILE,
-  type GetUserProfile,
+  type IGetUserProfile,
   REGISTER_INVITED_USER,
-  type RegisterInvitedUser,
+  type IRegisterInvitedUser,
 } from "../identity/index.ts";
-import type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
-import type { AccountDirectory } from "./application/ports/services/account-directory.port.ts";
-import type { Clock } from "./application/ports/services/clock.port.ts";
-import type { IdGenerator } from "./application/ports/services/id-generator.port.ts";
-import type { InvitedAccounts } from "./application/ports/services/invited-accounts.port.ts";
-import type { OpaqueTokenFactory } from "./application/ports/services/opaque-token-factory.port.ts";
+import type { IMembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
+import type { IAccountDirectory } from "./application/ports/services/account-directory.port.ts";
+import type { IClock } from "./application/ports/services/clock.port.ts";
+import type { IIdGenerator } from "./application/ports/services/id-generator.port.ts";
+import type { IInvitedAccounts } from "./application/ports/services/invited-accounts.port.ts";
+import type { IOpaqueTokenFactory } from "./application/ports/services/opaque-token-factory.port.ts";
 import type {
-  RateLimiter,
-  RateLimitSetting,
+  IRateLimiter,
+  IRateLimitSetting,
 } from "./application/ports/services/rate-limiter.port.ts";
-import type { UserDirectory } from "./application/ports/services/user-directory.port.ts";
-import type { WorkspacesTransaction } from "./application/ports/services/workspaces-transaction.port.ts";
+import type { IUserDirectory } from "./application/ports/services/user-directory.port.ts";
+import type { IWorkspacesTransaction } from "./application/ports/services/workspaces-transaction.port.ts";
 import { AuthorizeWorkspaceActionUseCase } from "./application/use-cases/authorize-workspace-action.use-case.ts";
 import {
   AUTHORIZE_WORKSPACE_ACTION,
-  type AuthorizeWorkspaceAction,
+  type IAuthorizeWorkspaceAction,
 } from "./application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
 import { AcceptInviteUseCase } from "./application/use-cases/invites/accept-invite.use-case.ts";
 import {
   ACCEPT_INVITE,
-  type AcceptInvite,
+  type IAcceptInvite,
 } from "./application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 import { CancelInviteUseCase } from "./application/use-cases/invites/cancel-invite.use-case.ts";
 import {
   CANCEL_INVITE,
-  type CancelInvite,
+  type ICancelInvite,
 } from "./application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
 import { CreateInviteUseCase } from "./application/use-cases/invites/create-invite.use-case.ts";
 import {
   CREATE_INVITE,
-  type CreateInvite,
+  type ICreateInvite,
 } from "./application/ports/use-cases/invites/create-invite.use-case.port.ts";
 import { ListInvitesUseCase } from "./application/use-cases/invites/list-invites.use-case.ts";
 import {
   LIST_INVITES,
-  type ListInvites,
+  type IListInvites,
 } from "./application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { PreviewInviteUseCase } from "./application/use-cases/invites/preview-invite.use-case.ts";
 import {
   PREVIEW_INVITE,
-  type PreviewInvite,
+  type IPreviewInvite,
 } from "./application/ports/use-cases/invites/preview-invite.use-case.port.ts";
 import { RedeemInviteUseCase } from "./application/use-cases/invites/redeem-invite.use-case.ts";
 import {
   REDEEM_INVITE,
-  type RedeemInvite,
+  type IRedeemInvite,
 } from "./application/ports/use-cases/invites/redeem-invite.use-case.port.ts";
 import { SignUpWithInviteUseCase } from "./application/use-cases/invites/sign-up-with-invite.use-case.ts";
 import {
   SIGN_UP_WITH_INVITE,
-  type SignUpWithInvite,
+  type ISignUpWithInvite,
 } from "./application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
 import { ChangeMemberRoleUseCase } from "./application/use-cases/members/change-member-role.use-case.ts";
 import {
   CHANGE_MEMBER_ROLE,
-  type ChangeMemberRole,
+  type IChangeMemberRole,
 } from "./application/ports/use-cases/members/change-member-role.use-case.port.ts";
 import { ListMembersUseCase } from "./application/use-cases/members/list-members.use-case.ts";
 import {
   LIST_MEMBERS,
-  type ListMembers,
+  type IListMembers,
 } from "./application/ports/use-cases/members/list-members.use-case.port.ts";
 import { RemoveMemberUseCase } from "./application/use-cases/members/remove-member.use-case.ts";
 import {
   REMOVE_MEMBER,
-  type RemoveMember,
+  type IRemoveMember,
 } from "./application/ports/use-cases/members/remove-member.use-case.port.ts";
 import { AcceptMyInviteUseCase } from "./application/use-cases/my-invites/accept-my-invite.use-case.ts";
 import {
   ACCEPT_MY_INVITE,
-  type AcceptMyInvite,
+  type IAcceptMyInvite,
 } from "./application/ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
 import { ListMyInvitesUseCase } from "./application/use-cases/my-invites/list-my-invites.use-case.ts";
 import {
   LIST_MY_INVITES,
-  type ListMyInvites,
+  type IListMyInvites,
 } from "./application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
 import { CreateWorkspaceUseCase } from "./application/use-cases/workspaces/create-workspace.use-case.ts";
 import {
   CREATE_WORKSPACE,
-  type CreateWorkspace,
+  type ICreateWorkspace,
 } from "./application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 import { GetCurrentUserUseCase } from "./application/use-cases/workspaces/get-current-user.use-case.ts";
 import {
   GET_CURRENT_USER,
-  type GetCurrentUser,
+  type IGetCurrentUser,
 } from "./application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import { GetWorkspaceUseCase } from "./application/use-cases/workspaces/get-workspace.use-case.ts";
 import {
   GET_WORKSPACE,
-  type GetWorkspace,
+  type IGetWorkspace,
 } from "./application/ports/use-cases/workspaces/get-workspace.use-case.port.ts";
 import { ListMyWorkspacesUseCase } from "./application/use-cases/workspaces/list-my-workspaces.use-case.ts";
 import {
   LIST_MY_WORKSPACES,
-  type ListMyWorkspaces,
+  type IListMyWorkspaces,
 } from "./application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import { RolePermissions } from "./domain/services/role-permissions.ts";
 import { IdentityAccountDirectory } from "./infrastructure/services/identity/identity-account-directory.ts";
@@ -130,7 +130,7 @@ import { InvitePreviewController } from "./interface/http/controllers/invite-pre
 import {
   INVITE_SIGN_UP_HTTP_OPTIONS,
   InviteSignUpController,
-  type InviteSignUpHttpOptions,
+  type IInviteSignUpHttpOptions,
 } from "./interface/http/controllers/invite-sign-up.controller.ts";
 import { InvitesController } from "./interface/http/controllers/invites.controller.ts";
 import { MeController } from "./interface/http/controllers/me.controller.ts";
@@ -139,17 +139,17 @@ import { MyInvitesController } from "./interface/http/controllers/my-invites.con
 import { WorkspacesController } from "./interface/http/controllers/workspaces.controller.ts";
 import { MembershipWorkspaceAuthorizer } from "./interface/http/guards/membership-workspace-authorizer.ts";
 
-export interface WorkspacesModuleOptions {
+export interface IWorkspacesModuleOptions {
   identity: Type | DynamicModule;
-  memberships?: MembershipRepository;
+  memberships?: IMembershipRepository;
 }
 
 const INVITE_PATH = "/invite";
 const INVITE_LIMIT_PER_HOUR = 20;
 const WORKSPACES_PER_USER = 10;
-const INVITE_PREVIEW_PER_IP: RateLimitSetting = { limit: 30, windowSeconds: 10 * 60 };
-const INVITE_SIGN_UP_PER_IP: RateLimitSetting = { limit: 20, windowSeconds: 60 * 60 };
-const INVITE_SIGN_UP_PER_TOKEN: RateLimitSetting = { limit: 10, windowSeconds: 60 * 60 };
+const INVITE_PREVIEW_PER_IP: IRateLimitSetting = { limit: 30, windowSeconds: 10 * 60 };
+const INVITE_SIGN_UP_PER_IP: IRateLimitSetting = { limit: 20, windowSeconds: 60 * 60 };
+const INVITE_SIGN_UP_PER_TOKEN: IRateLimitSetting = { limit: 10, windowSeconds: 60 * 60 };
 
 const CLOCK = Symbol("Clock");
 const ID_GENERATOR = Symbol("IdGenerator");
@@ -173,38 +173,38 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     InviteSignUpController,
   ],
   providers: [
-    { provide: CLOCK, useFactory: (): Clock => new SystemClock() },
-    { provide: ID_GENERATOR, useFactory: (): IdGenerator => new UuidV7IdGenerator() },
+    { provide: CLOCK, useFactory: (): IClock => new SystemClock() },
+    { provide: ID_GENERATOR, useFactory: (): IIdGenerator => new UuidV7IdGenerator() },
     {
       provide: OPAQUE_TOKENS,
-      useFactory: (): OpaqueTokenFactory => new RandomOpaqueTokenFactory(),
+      useFactory: (): IOpaqueTokenFactory => new RandomOpaqueTokenFactory(),
     },
     {
       provide: USER_DIRECTORY,
-      useFactory: (getUserProfile: GetUserProfile): UserDirectory =>
+      useFactory: (getUserProfile: IGetUserProfile): IUserDirectory =>
         new IdentityUserDirectory({ getUserProfile }),
       inject: [GET_USER_PROFILE],
     },
     {
       provide: ACCOUNT_DIRECTORY,
-      useFactory: (checkAccountExists: CheckAccountExists): AccountDirectory =>
+      useFactory: (checkAccountExists: ICheckAccountExists): IAccountDirectory =>
         new IdentityAccountDirectory({ checkAccountExists }),
       inject: [CHECK_ACCOUNT_EXISTS],
     },
     {
       provide: INVITED_ACCOUNTS,
-      useFactory: (registerInvitedUser: RegisterInvitedUser): InvitedAccounts =>
+      useFactory: (registerInvitedUser: IRegisterInvitedUser): IInvitedAccounts =>
         new IdentityInvitedAccounts({ registerInvitedUser }),
       inject: [REGISTER_INVITED_USER],
     },
     {
       provide: INVITE_SIGN_UP_HTTP_OPTIONS,
-      useFactory: (clock: Clock): InviteSignUpHttpOptions => ({ clock }),
+      useFactory: (clock: IClock): IInviteSignUpHttpOptions => ({ clock }),
       inject: [CLOCK],
     },
     {
       provide: RATE_LIMITER,
-      useFactory: (prisma: PrismaClient, clock: Clock): RateLimiter =>
+      useFactory: (prisma: PrismaClient, clock: IClock): IRateLimiter =>
         new PrismaRateLimiter(prisma, clock),
       inject: [PRISMA_CLIENT, CLOCK],
     },
@@ -213,9 +213,9 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
       useFactory: (
         prisma: PrismaClient,
         config: ControlPlaneConfig,
-        ids: IdGenerator,
+        ids: IIdGenerator,
         scope: PrismaTransactionScope,
-      ): WorkspacesTransaction =>
+      ): IWorkspacesTransaction =>
         new PrismaWorkspacesTransaction(
           prisma,
           {
@@ -228,28 +228,28 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     },
     {
       provide: AUTHORIZER_TRANSACTION,
-      useFactory: (transaction: WorkspacesTransaction): WorkspacesTransaction => transaction,
+      useFactory: (transaction: IWorkspacesTransaction): IWorkspacesTransaction => transaction,
       inject: [WORKSPACES_TRANSACTION],
     },
     {
       provide: AUTHORIZE_WORKSPACE_ACTION,
-      useFactory: (transaction: WorkspacesTransaction): AuthorizeWorkspaceAction =>
+      useFactory: (transaction: IWorkspacesTransaction): IAuthorizeWorkspaceAction =>
         new AuthorizeWorkspaceActionUseCase({ transaction, permissions: new RolePermissions() }),
       inject: [AUTHORIZER_TRANSACTION],
     },
     {
       provide: MembershipWorkspaceAuthorizer,
-      useFactory: (authorize: AuthorizeWorkspaceAction): MembershipWorkspaceAuthorizer =>
+      useFactory: (authorize: IAuthorizeWorkspaceAction): MembershipWorkspaceAuthorizer =>
         new MembershipWorkspaceAuthorizer(authorize),
       inject: [AUTHORIZE_WORKSPACE_ACTION],
     },
     {
       provide: CREATE_WORKSPACE,
       useFactory: (
-        transaction: WorkspacesTransaction,
-        ids: IdGenerator,
-        clock: Clock,
-      ): CreateWorkspace =>
+        transaction: IWorkspacesTransaction,
+        ids: IIdGenerator,
+        clock: IClock,
+      ): ICreateWorkspace =>
         new CreateWorkspaceUseCase({
           transaction,
           ids,
@@ -260,50 +260,50 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     },
     {
       provide: LIST_MY_WORKSPACES,
-      useFactory: (transaction: WorkspacesTransaction): ListMyWorkspaces =>
+      useFactory: (transaction: IWorkspacesTransaction): IListMyWorkspaces =>
         new ListMyWorkspacesUseCase({ transaction }),
       inject: [WORKSPACES_TRANSACTION],
     },
     {
       provide: GET_WORKSPACE,
-      useFactory: (transaction: WorkspacesTransaction): GetWorkspace =>
+      useFactory: (transaction: IWorkspacesTransaction): IGetWorkspace =>
         new GetWorkspaceUseCase({ transaction }),
       inject: [WORKSPACES_TRANSACTION],
     },
     {
       provide: GET_CURRENT_USER,
-      useFactory: (users: UserDirectory, transaction: WorkspacesTransaction): GetCurrentUser =>
+      useFactory: (users: IUserDirectory, transaction: IWorkspacesTransaction): IGetCurrentUser =>
         new GetCurrentUserUseCase({ users, transaction }),
       inject: [USER_DIRECTORY, WORKSPACES_TRANSACTION],
     },
     {
       provide: LIST_MEMBERS,
-      useFactory: (transaction: WorkspacesTransaction): ListMembers =>
+      useFactory: (transaction: IWorkspacesTransaction): IListMembers =>
         new ListMembersUseCase({ transaction }),
       inject: [WORKSPACES_TRANSACTION],
     },
     {
       provide: CHANGE_MEMBER_ROLE,
-      useFactory: (transaction: WorkspacesTransaction, clock: Clock): ChangeMemberRole =>
+      useFactory: (transaction: IWorkspacesTransaction, clock: IClock): IChangeMemberRole =>
         new ChangeMemberRoleUseCase({ transaction, clock }),
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
       provide: REMOVE_MEMBER,
-      useFactory: (transaction: WorkspacesTransaction, clock: Clock): RemoveMember =>
+      useFactory: (transaction: IWorkspacesTransaction, clock: IClock): IRemoveMember =>
         new RemoveMemberUseCase({ transaction, clock }),
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
       provide: CREATE_INVITE,
       useFactory: (
-        transaction: WorkspacesTransaction,
-        users: UserDirectory,
-        tokens: OpaqueTokenFactory,
-        ids: IdGenerator,
-        clock: Clock,
+        transaction: IWorkspacesTransaction,
+        users: IUserDirectory,
+        tokens: IOpaqueTokenFactory,
+        ids: IIdGenerator,
+        clock: IClock,
         config: ControlPlaneConfig,
-      ): CreateInvite =>
+      ): ICreateInvite =>
         new CreateInviteUseCase({
           transaction,
           users,
@@ -320,58 +320,58 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     },
     {
       provide: LIST_INVITES,
-      useFactory: (transaction: WorkspacesTransaction, clock: Clock): ListInvites =>
+      useFactory: (transaction: IWorkspacesTransaction, clock: IClock): IListInvites =>
         new ListInvitesUseCase({ transaction, clock }),
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
       provide: CANCEL_INVITE,
-      useFactory: (transaction: WorkspacesTransaction, clock: Clock): CancelInvite =>
+      useFactory: (transaction: IWorkspacesTransaction, clock: IClock): ICancelInvite =>
         new CancelInviteUseCase({ transaction, clock }),
       inject: [WORKSPACES_TRANSACTION, CLOCK],
     },
     {
       provide: REDEEM_INVITE,
-      useFactory: (ids: IdGenerator): RedeemInvite => new RedeemInviteUseCase({ ids }),
+      useFactory: (ids: IIdGenerator): IRedeemInvite => new RedeemInviteUseCase({ ids }),
       inject: [ID_GENERATOR],
     },
     {
       provide: ACCEPT_INVITE,
       useFactory: (
-        transaction: WorkspacesTransaction,
-        users: UserDirectory,
-        tokens: OpaqueTokenFactory,
-        clock: Clock,
-        redeemInvite: RedeemInvite,
-      ): AcceptInvite =>
+        transaction: IWorkspacesTransaction,
+        users: IUserDirectory,
+        tokens: IOpaqueTokenFactory,
+        clock: IClock,
+        redeemInvite: IRedeemInvite,
+      ): IAcceptInvite =>
         new AcceptInviteUseCase({ transaction, users, tokens, clock, redeemInvite }),
       inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, OPAQUE_TOKENS, CLOCK, REDEEM_INVITE],
     },
     {
       provide: LIST_MY_INVITES,
-      useFactory: (transaction: WorkspacesTransaction): ListMyInvites =>
+      useFactory: (transaction: IWorkspacesTransaction): IListMyInvites =>
         new ListMyInvitesUseCase({ transaction }),
       inject: [WORKSPACES_TRANSACTION],
     },
     {
       provide: ACCEPT_MY_INVITE,
       useFactory: (
-        transaction: WorkspacesTransaction,
-        users: UserDirectory,
-        clock: Clock,
-        redeemInvite: RedeemInvite,
-      ): AcceptMyInvite => new AcceptMyInviteUseCase({ transaction, users, clock, redeemInvite }),
+        transaction: IWorkspacesTransaction,
+        users: IUserDirectory,
+        clock: IClock,
+        redeemInvite: IRedeemInvite,
+      ): IAcceptMyInvite => new AcceptMyInviteUseCase({ transaction, users, clock, redeemInvite }),
       inject: [WORKSPACES_TRANSACTION, USER_DIRECTORY, CLOCK, REDEEM_INVITE],
     },
     {
       provide: PREVIEW_INVITE,
       useFactory: (
-        transaction: WorkspacesTransaction,
-        accounts: AccountDirectory,
-        tokens: OpaqueTokenFactory,
-        rateLimiter: RateLimiter,
-        clock: Clock,
-      ): PreviewInvite =>
+        transaction: IWorkspacesTransaction,
+        accounts: IAccountDirectory,
+        tokens: IOpaqueTokenFactory,
+        rateLimiter: IRateLimiter,
+        clock: IClock,
+      ): IPreviewInvite =>
         new PreviewInviteUseCase({
           transaction,
           accounts,
@@ -385,13 +385,13 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
     {
       provide: SIGN_UP_WITH_INVITE,
       useFactory: (
-        transaction: WorkspacesTransaction,
-        accounts: InvitedAccounts,
-        tokens: OpaqueTokenFactory,
-        rateLimiter: RateLimiter,
-        clock: Clock,
-        redeemInvite: RedeemInvite,
-      ): SignUpWithInvite =>
+        transaction: IWorkspacesTransaction,
+        accounts: IInvitedAccounts,
+        tokens: IOpaqueTokenFactory,
+        rateLimiter: IRateLimiter,
+        clock: IClock,
+        redeemInvite: IRedeemInvite,
+      ): ISignUpWithInvite =>
         new SignUpWithInviteUseCase({
           transaction,
           accounts,
@@ -417,7 +417,7 @@ const AUTHORIZER_TRANSACTION = Symbol("AuthorizerTransaction");
   exports: [AUTHORIZE_WORKSPACE_ACTION, MembershipWorkspaceAuthorizer],
 })
 export class WorkspacesModule {
-  static register(options: WorkspacesModuleOptions): DynamicModule {
+  static register(options: IWorkspacesModuleOptions): DynamicModule {
     const providers: Provider[] = [];
     if (options.memberships !== undefined) {
       providers.push({

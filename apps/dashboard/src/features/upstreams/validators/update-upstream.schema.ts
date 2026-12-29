@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { RemoteTransports } from "../constants/transports.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
-import type { UpstreamChanges, UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamChanges, IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import {
   baseUrlProblems,
   credentialFieldsSchema,
@@ -15,11 +15,11 @@ const formSchema = credentialFieldsSchema.extend({
   baseUrl: z.string(),
 });
 
-/** What the inputs hold; once parsed they are the `UpstreamChanges`, maybe none. */
+/** What the inputs hold; once parsed they are the `IUpstreamChanges`, maybe none. */
 export type UpdateUpstreamFormValues = z.infer<typeof formSchema>;
 export type UpdateUpstreamField = keyof UpdateUpstreamFormValues;
 
-export function toUpdateUpstreamFormValues(upstream: UpstreamSummary): UpdateUpstreamFormValues {
+export function toUpdateUpstreamFormValues(upstream: IUpstreamSummary): UpdateUpstreamFormValues {
   return {
     ...EMPTY_CREDENTIAL,
     transport:
@@ -30,11 +30,11 @@ export function toUpdateUpstreamFormValues(upstream: UpstreamSummary): UpdateUps
   };
 }
 
-export function isUrlChanged(upstream: UpstreamSummary, baseUrl: string): boolean {
+export function isUrlChanged(upstream: IUpstreamSummary, baseUrl: string): boolean {
   return baseUrl.trim() !== (upstream.baseUrl ?? "");
 }
 
-export function updateUpstreamSchema(upstream: UpstreamSummary) {
+export function updateUpstreamSchema(upstream: IUpstreamSummary) {
   return formSchema
     .superRefine((values, ctx) => {
       if (!isUrlChanged(upstream, values.baseUrl)) {
@@ -49,7 +49,7 @@ export function updateUpstreamSchema(upstream: UpstreamSummary) {
         ctx.addIssue({ code: "custom", path: [field], message });
       }
     })
-    .transform((values): UpstreamChanges => {
+    .transform((values): IUpstreamChanges => {
       const transportChanged =
         upstream.kind === UpstreamKinds.MCP_REMOTE && values.transport !== upstream.transport;
       const { credential } = toAuthInput(upstream.authType, "", values);

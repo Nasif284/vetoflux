@@ -12,21 +12,21 @@ import { createLogger } from "@vetoflux/logger";
 import { afterEach, describe, expect, it } from "vitest";
 import { S4_REDACT_PATHS } from "../../../infrastructure/logging/redact-paths.ts";
 import { GlobalErrorFilter } from "../filters/error.filter.ts";
-import type { Principal } from "../guards/authentication.guard.ts";
-import { CurrentWorkspaceContext, type WorkspaceContext } from "./workspace-context.decorator.ts";
+import type { IPrincipal } from "../guards/authentication.guard.ts";
+import { CurrentWorkspaceContext, type IWorkspaceContext } from "./workspace-context.decorator.ts";
 
 const WORKSPACE_UUID = "0b9d6f0e-5c1a-4e0b-8a52-3f1f7d2c9a41";
 const USER_UUID = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f77";
 
-interface GuardedRequest {
+interface IGuardedRequest {
   workspaceId?: string;
-  principal?: Principal;
+  principal?: IPrincipal;
 }
 
 @Injectable()
 class SetsWorkspaceGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<GuardedRequest>();
+    const request = context.switchToHttp().getRequest<IGuardedRequest>();
     request.workspaceId = WORKSPACE_UUID;
     request.principal = { userId: USER_UUID };
     return true;
@@ -36,7 +36,7 @@ class SetsWorkspaceGuard implements CanActivate {
 @Injectable()
 class SetsEmptyWorkspaceGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<GuardedRequest>();
+    const request = context.switchToHttp().getRequest<IGuardedRequest>();
     request.workspaceId = "";
     request.principal = { userId: USER_UUID };
     return true;
@@ -46,17 +46,17 @@ class SetsEmptyWorkspaceGuard implements CanActivate {
 @Injectable()
 class SetsOnlyWorkspaceGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    context.switchToHttp().getRequest<GuardedRequest>().workspaceId = WORKSPACE_UUID;
+    context.switchToHttp().getRequest<IGuardedRequest>().workspaceId = WORKSPACE_UUID;
     return true;
   }
 }
 
-interface ContextBody {
+interface IContextBody {
   workspaceId: string;
   userId: string;
 }
 
-function toBody(context: WorkspaceContext): ContextBody {
+function toBody(context: IWorkspaceContext): IContextBody {
   return { workspaceId: context.workspaceId.value, userId: context.userId.value };
 }
 
@@ -66,26 +66,26 @@ class FixtureController {
 
   @Get("in-workspace")
   @UseGuards(SetsWorkspaceGuard)
-  inWorkspace(@CurrentWorkspaceContext() context: WorkspaceContext): ContextBody {
+  inWorkspace(@CurrentWorkspaceContext() context: IWorkspaceContext): IContextBody {
     return toBody(context);
   }
 
   @Get("no-guard")
-  noGuard(@CurrentWorkspaceContext() context: WorkspaceContext): ContextBody {
+  noGuard(@CurrentWorkspaceContext() context: IWorkspaceContext): IContextBody {
     this.handlerCalls += 1;
     return toBody(context);
   }
 
   @Get("empty")
   @UseGuards(SetsEmptyWorkspaceGuard)
-  empty(@CurrentWorkspaceContext() context: WorkspaceContext): ContextBody {
+  empty(@CurrentWorkspaceContext() context: IWorkspaceContext): IContextBody {
     this.handlerCalls += 1;
     return toBody(context);
   }
 
   @Get("no-principal")
   @UseGuards(SetsOnlyWorkspaceGuard)
-  noPrincipal(@CurrentWorkspaceContext() context: WorkspaceContext): ContextBody {
+  noPrincipal(@CurrentWorkspaceContext() context: IWorkspaceContext): IContextBody {
     this.handlerCalls += 1;
     return toBody(context);
   }

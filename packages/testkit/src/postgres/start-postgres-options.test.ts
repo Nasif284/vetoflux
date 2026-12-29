@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_STARTUP_TIMEOUT_MS,
   validateStartPostgresOptions,
-  type LoginSpec,
-  type StartPostgresOptions,
+  type ILoginSpec,
+  type IStartPostgresOptions,
 } from "./start-postgres-options.ts";
 
 const INJECTION = 's4_app"; DROP ROLE x; --';
 const LONG_NAME = `a${"b".repeat(63)}`;
 
-const validOptions: StartPostgresOptions = {
+const validOptions: IStartPostgresOptions = {
   database: "vf_control",
   logins: [
     { name: "s4_migrator", kind: "migrator" },
@@ -19,11 +19,11 @@ const validOptions: StartPostgresOptions = {
   migrate: { as: "s4_migrator", run: () => Promise.resolve() },
 };
 
-function withLogins(logins: readonly LoginSpec[]): StartPostgresOptions {
+function withLogins(logins: readonly ILoginSpec[]): IStartPostgresOptions {
   return { ...validOptions, logins };
 }
 
-function errorMessageOf(options: StartPostgresOptions): string {
+function errorMessageOf(options: IStartPostgresOptions): string {
   let thrown: unknown;
   try {
     validateStartPostgresOptions(options);

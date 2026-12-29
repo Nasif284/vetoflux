@@ -22,13 +22,13 @@ function fakeResolver(addresses: LookupAddress[], error: NodeJS.ErrnoException |
   return { resolveHost, calls };
 }
 
-interface LookupResult {
+interface ILookupResult {
   error: NodeJS.ErrnoException | null;
   address: string | LookupAddress[] | undefined;
   family: number | undefined;
 }
 
-function lookUp(resolveHost: ResolveHost, options: LookupOptions): Promise<LookupResult> {
+function lookUp(resolveHost: ResolveHost, options: LookupOptions): Promise<ILookupResult> {
   const lookup = createPinnedLookup(resolveHost, allowNotPrivate);
   return new Promise((resolve) => {
     lookup("mcp.test", options, (error, address, family) => {
@@ -37,7 +37,7 @@ function lookUp(resolveHost: ResolveHost, options: LookupOptions): Promise<Looku
   });
 }
 
-function expectRefused(result: LookupResult, failure: UpstreamSyncFailure): void {
+function expectRefused(result: ILookupResult, failure: UpstreamSyncFailure): void {
   expect(result.error).toBeInstanceOf(UpstreamRequestError);
   expect(result.error).toMatchObject({ failure });
   expect(result.error?.cause).toBeUndefined();

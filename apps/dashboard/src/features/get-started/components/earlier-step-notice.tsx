@@ -2,13 +2,13 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import type { SetupStep } from "../constants/setup-steps.ts";
 
-export interface EarlierStepNoticeProps {
+export interface IEarlierStepNoticeProps {
   readonly title: string;
   readonly step: SetupStep;
   readonly onOpenStep: (step: SetupStep) => void;
 }
 
-export function EarlierStepNotice({ title, step, onOpenStep }: EarlierStepNoticeProps) {
+export function EarlierStepNotice({ title, step, onOpenStep }: IEarlierStepNoticeProps) {
   return (
     <Banner
       tone="neutral"

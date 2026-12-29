@@ -1,17 +1,17 @@
 import type {
-  Principal,
-  RequestAuthenticator,
+  IPrincipal,
+  IRequestAuthenticator,
 } from "../../../../../shared/interface/http/guards/authentication.guard.ts";
-import type { AuthenticateAccessToken } from "../../../application/ports/use-cases/authenticate-access-token.use-case.port.ts";
+import type { IAuthenticateAccessToken } from "../../../application/ports/use-cases/authenticate-access-token.use-case.port.ts";
 
-export class IdentityRequestAuthenticator implements RequestAuthenticator {
-  readonly #authenticate: AuthenticateAccessToken;
+export class IdentityRequestAuthenticator implements IRequestAuthenticator {
+  readonly #authenticate: IAuthenticateAccessToken;
 
-  constructor(authenticate: AuthenticateAccessToken) {
+  constructor(authenticate: IAuthenticateAccessToken) {
     this.#authenticate = authenticate;
   }
 
-  async authenticate(token: string): Promise<Principal> {
+  async authenticate(token: string): Promise<IPrincipal> {
     const user = await this.#authenticate.execute({ token });
     return { userId: user.userId.value };
   }

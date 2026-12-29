@@ -13,7 +13,7 @@ import { RegisterInvitedUserUseCase } from "../../../../identity/application/use
 import { User } from "../../../../identity/domain/entities/user.entity.ts";
 import { DisplayName } from "../../../../identity/domain/value-objects/display-name.value-object.ts";
 import { PasswordHash } from "../../../../identity/domain/value-objects/password-hash.value-object.ts";
-import type { InvitedAccountRequest } from "../../../application/ports/services/invited-accounts.port.ts";
+import type { IInvitedAccountRequest } from "../../../application/ports/services/invited-accounts.port.ts";
 import { IdentityInvitedAccounts } from "./identity-invited-accounts.ts";
 
 const T0 = new Date("2026-12-18T10:00:00Z");
@@ -44,8 +44,8 @@ function setup() {
 
   const joinCalls: { userId: UserId; transactionOpen: boolean }[] = [];
   function request(
-    overrides: Partial<InvitedAccountRequest<string>> = {},
-  ): InvitedAccountRequest<string> {
+    overrides: Partial<IInvitedAccountRequest<string>> = {},
+  ): IInvitedAccountRequest<string> {
     return {
       email: EmailAddress.create(INVITE_EMAIL),
       displayName: "Ada Lovelace",

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { formatTime } from "../../../shared/lib/format-date.ts";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -7,24 +7,24 @@ import { Card } from "../../../shared/ui/card.tsx";
 import { IconRefresh } from "../../../shared/ui/icons/refresh.tsx";
 import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 import { useTestConnection } from "../hooks/use-test-connection.ts";
-import type { ConnectionTestResult } from "../interfaces/upstreams.interfaces.ts";
+import type { IConnectionTestResult } from "../interfaces/upstreams.interfaces.ts";
 import { isTestAnswer, mapTestConnectionError } from "../messages/upstreams.messages.ts";
 import { type AddUpstreamField, toTestConnectionInput } from "../validators/add-upstream.schema.ts";
 import { ConnectionTestSuccess } from "./connection-test-success.tsx";
 import { ErrorBanner } from "./error-banner.tsx";
 import type { AddUpstreamForm } from "./upstream-connection-fields.tsx";
 
-export interface TestConnectionSectionProps {
+export interface ITestConnectionSectionProps {
   readonly workspaceId: string;
   readonly form: AddUpstreamForm;
   readonly layout?: FormLayout;
 }
 
-interface TestOutcome {
+interface ITestOutcome {
   /** Null when the server was never asked. */
   readonly testedAt: Date | null;
-  readonly result?: ConnectionTestResult;
-  readonly error?: DisplayError;
+  readonly result?: IConnectionTestResult;
+  readonly error?: IDisplayError;
 }
 
 const CONNECTION_FIELDS: readonly AddUpstreamField[] = [
@@ -41,10 +41,10 @@ export function TestConnectionSection({
   workspaceId,
   form,
   layout = FormLayouts.CARDS,
-}: TestConnectionSectionProps) {
+}: ITestConnectionSectionProps) {
   const isFlat = layout === FormLayouts.FLAT;
   const { run, isPending } = useTestConnection(workspaceId);
-  const [outcome, setOutcome] = useState<TestOutcome | null>(null);
+  const [outcome, setOutcome] = useState<ITestOutcome | null>(null);
   // Goes up with every edit, so an answer about older values is recognised and dropped.
   const valuesVersion = useRef(0);
   const { getValues, setError, subscribe, trigger } = form;

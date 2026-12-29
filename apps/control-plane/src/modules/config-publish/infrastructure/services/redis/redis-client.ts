@@ -3,7 +3,7 @@ import { Redis } from "ioredis";
 const DEFAULT_PORT = 6379;
 const MAX_RETRY_DELAY_MS = 2_000;
 
-export interface RedisClientOptions {
+export interface IRedisClientOptions {
   /** Only the scheme, host and port are read; `rediss:` means TLS. */
   url: string;
   username: string;
@@ -12,7 +12,7 @@ export interface RedisClientOptions {
 }
 
 /** Not connected yet: the caller adds an `error` listener, then calls `connect()`. */
-export function createRedisClient(options: RedisClientOptions): Redis {
+export function createRedisClient(options: IRedisClientOptions): Redis {
   const url = new URL(options.url);
   return new Redis({
     // URL keeps the brackets around an IPv6 host.

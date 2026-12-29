@@ -2,7 +2,7 @@ import type { UseFormRegisterReturn } from "react-hook-form";
 import { Textarea } from "../../../shared/ui/textarea.tsx";
 import { toToolNames } from "../validators/set-grant.schema.ts";
 
-export interface GrantToolNamesFieldProps {
+export interface IGrantToolNamesFieldProps {
   readonly id: string;
   readonly text: string;
   readonly error: string | undefined;
@@ -11,7 +11,7 @@ export interface GrantToolNamesFieldProps {
 
 const SPELLING_NOTE = "Vetoflux can't list these tools, so check the spelling.";
 
-export function GrantToolNamesField({ id, text, error, field }: GrantToolNamesFieldProps) {
+export function GrantToolNamesField({ id, text, error, field }: IGrantToolNamesFieldProps) {
   const noteId = `${id}-note`;
   const count = toToolNames(text).length;
   const countText = count === 0 ? "" : `${String(count)} ${count === 1 ? "name" : "names"}. `;

@@ -1,5 +1,5 @@
 import type { ExternalLogin } from "../../../domain/entities/external-login.entity.ts";
 
-export interface ExternalLoginRepository {
+export interface IExternalLoginRepository {
   add(login: ExternalLogin): Promise<void>;
 }

@@ -19,7 +19,7 @@ export type Provider = NonNullable<UpstreamResponse["provider"]>;
 export type Transport = NonNullable<UpstreamResponse["transport"]>;
 export type RemoteTransport = Exclude<Transport, "stdio">;
 
-export interface UpstreamSummary {
+export interface IUpstreamSummary {
   readonly id: string;
   readonly name: string;
   readonly kind: UpstreamKind;
@@ -40,17 +40,17 @@ export interface UpstreamSummary {
   readonly version: number;
 }
 
-export interface GrantedAgent {
+export interface IGrantedAgent {
   readonly agentId: string;
   readonly agentName: string;
 }
 
-export interface UpstreamDetail extends UpstreamSummary {
-  readonly grantedAgents: readonly GrantedAgent[];
+export interface IUpstreamDetail extends IUpstreamSummary {
+  readonly grantedAgents: readonly IGrantedAgent[];
 }
 
-export interface UpstreamsPageData {
-  readonly items: readonly UpstreamSummary[];
+export interface IUpstreamsPageData {
+  readonly items: readonly IUpstreamSummary[];
   readonly meta: PageMeta;
 }
 
@@ -59,13 +59,13 @@ export type CredentialInput =
   { readonly secret: string } | { readonly username: string; readonly password: string };
 
 /** How a credential is sent, with its value; `credential` is left out for no credential. */
-export interface UpstreamAuthInput {
+export interface IUpstreamAuthInput {
   readonly authType: AuthType;
   readonly authHeaderName?: string;
   readonly credential?: CredentialInput;
 }
 
-export interface AddUpstreamInput extends UpstreamAuthInput {
+export interface IAddUpstreamInput extends IUpstreamAuthInput {
   readonly name: string;
   readonly kind: UpstreamKind;
   readonly provider?: Provider;
@@ -73,18 +73,18 @@ export interface AddUpstreamInput extends UpstreamAuthInput {
   readonly transport?: Transport;
 }
 
-export interface TestConnectionInput extends UpstreamAuthInput {
+export interface ITestConnectionInput extends IUpstreamAuthInput {
   readonly baseUrl: string;
   readonly transport: RemoteTransport;
 }
 
-export interface ConnectionTestResult {
+export interface IConnectionTestResult {
   readonly toolCount: number;
   readonly durationMs: number;
 }
 
 /** Only the fields to change. */
-export interface UpstreamChanges {
+export interface IUpstreamChanges {
   readonly baseUrl?: string;
   readonly transport?: RemoteTransport;
   readonly status?: "active" | "disabled";
@@ -92,11 +92,11 @@ export interface UpstreamChanges {
 }
 
 /** `version` is the upstream's version as last read. */
-export interface UpdateUpstreamInput extends UpstreamChanges {
+export interface IUpdateUpstreamInput extends IUpstreamChanges {
   readonly version: number;
 }
 
-export interface SyncResult {
+export interface ISyncResult {
   readonly added: number;
   readonly changed: number;
   readonly removed: number;

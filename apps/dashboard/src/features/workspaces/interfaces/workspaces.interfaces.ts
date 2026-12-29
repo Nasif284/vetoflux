@@ -13,25 +13,25 @@ export type PageMeta = components["schemas"]["PageMeta"];
 export type WorkspaceRole = MeWorkspaceResponse["role"];
 export type InviteRole = CreateInviteRequest["role"];
 
-export interface CreateWorkspaceInput {
+export interface ICreateWorkspaceInput {
   readonly name: string;
   readonly slug: string;
   readonly timeZone: string;
 }
 
-export interface CreateInviteInput {
+export interface ICreateInviteInput {
   readonly email: string;
   readonly role: InviteRole;
 }
 
-export interface WorkspaceSummary {
+export interface IWorkspaceSummary {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
   readonly role: WorkspaceRole;
 }
 
-export interface WorkspaceDetail {
+export interface IWorkspaceDetail {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
@@ -40,25 +40,25 @@ export interface WorkspaceDetail {
   readonly myRole: WorkspaceRole;
 }
 
-export interface CurrentWorkspace {
+export interface ICurrentWorkspace {
   readonly workspaceId: string;
   readonly slug: string;
   readonly name: string;
   readonly myRole: WorkspaceRole;
 }
 
-export interface MeUserSummary {
+export interface IMeUserSummary {
   readonly id: string;
   readonly email: string;
   readonly displayName: string;
 }
 
-export interface MeSummary {
-  readonly user: MeUserSummary;
-  readonly workspaces: readonly WorkspaceSummary[];
+export interface IMeSummary {
+  readonly user: IMeUserSummary;
+  readonly workspaces: readonly IWorkspaceSummary[];
 }
 
-export interface MyInviteSummary {
+export interface IMyInviteSummary {
   readonly id: string;
   readonly workspaceName: string;
   readonly inviterDisplayName: string | null;
@@ -66,7 +66,7 @@ export interface MyInviteSummary {
   readonly expiresAt: string;
 }
 
-export interface MyInvitesPageData {
-  readonly items: readonly MyInviteSummary[];
+export interface IMyInvitesPageData {
+  readonly items: readonly IMyInviteSummary[];
   readonly meta: PageMeta;
 }

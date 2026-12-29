@@ -17,7 +17,7 @@ import { UpstreamTransports } from "../../domain/enums/upstream-transport.enum.t
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
 import { CredentialBinding } from "../../domain/value-objects/credential-binding.value-object.ts";
 import { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
-import type { RotateUpstreamCredentialInput } from "../ports/use-cases/rotate-upstream-credential.use-case.port.ts";
+import type { IRotateUpstreamCredentialInput } from "../ports/use-cases/rotate-upstream-credential.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 import { RotateUpstreamCredentialUseCase } from "./rotate-upstream-credential.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -76,8 +76,8 @@ function setup() {
 
   function input(
     upstreamId: string,
-    overrides: Partial<RotateUpstreamCredentialInput> = {},
-  ): RotateUpstreamCredentialInput {
+    overrides: Partial<IRotateUpstreamCredentialInput> = {},
+  ): IRotateUpstreamCredentialInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: USER_ID,

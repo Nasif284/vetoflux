@@ -1,31 +1,31 @@
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   IdempotencyKeyClaim,
-  IdempotencyKeyClaimInput,
-  IdempotencyKeyRepository,
+  IIdempotencyKeyClaimInput,
+  IIdempotencyKeyRepository,
 } from "../../application/ports/repositories/idempotency-key.repository.port.ts";
 
 const KEY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
-export interface PrismaIdempotencyKeySettings {
+export interface IPrismaIdempotencyKeySettings {
   newId: () => string;
 }
 
-interface StoredKeyRow {
+interface IStoredKeyRow {
   requestHash: Uint8Array;
   result: unknown;
 }
 
-export class PrismaIdempotencyKeyRepository implements IdempotencyKeyRepository {
+export class PrismaIdempotencyKeyRepository implements IIdempotencyKeyRepository {
   readonly #tx: TransactionClient;
-  readonly #settings: PrismaIdempotencyKeySettings;
+  readonly #settings: IPrismaIdempotencyKeySettings;
 
-  constructor(tx: TransactionClient, settings: PrismaIdempotencyKeySettings) {
+  constructor(tx: TransactionClient, settings: IPrismaIdempotencyKeySettings) {
     this.#tx = tx;
     this.#settings = settings;
   }
 
-  async claim(input: IdempotencyKeyClaimInput): Promise<IdempotencyKeyClaim> {
+  async claim(input: IIdempotencyKeyClaimInput): Promise<IdempotencyKeyClaim> {
     const id = this.#settings.newId();
     const expiresAt = new Date(input.now.getTime() + KEY_LIFETIME_MS);
     const inserted = await this.#tx.$queryRaw<{ id: string }[]>`
@@ -38,7 +38,7 @@ export class PrismaIdempotencyKeyRepository implements IdempotencyKeyRepository 
       return { status: "new", id };
     }
 
-    const rows = await this.#tx.$queryRaw<StoredKeyRow[]>`
+    const rows = await this.#tx.$queryRaw<IStoredKeyRow[]>`
       SELECT request_hash AS "requestHash", result
       FROM idempotency_keys
       WHERE user_id = ${input.userId.value}::uuid AND scope = ${input.scope} AND key = ${input.key}

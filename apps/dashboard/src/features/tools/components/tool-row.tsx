@@ -3,12 +3,12 @@ import { Link } from "react-router";
 import { TableCell, TableRow } from "../../../shared/ui/table.tsx";
 import { LABEL_SOURCE_LABELS } from "../constants/tool-labels.ts";
 import { ToolStatuses } from "../constants/tool-statuses.ts";
-import type { ToolSummary } from "../interfaces/tools.interfaces.ts";
+import type { IToolSummary } from "../interfaces/tools.interfaces.ts";
 import { ToolLabelChips } from "./tool-label-chips.tsx";
 import { ToolStatusBadge } from "./tool-status-badge.tsx";
 
-export interface ToolRowProps {
-  readonly tool: ToolSummary;
+export interface IToolRowProps {
+  readonly tool: IToolSummary;
   readonly path: string;
   /** Left out on the page of one upstream. */
   readonly upstreamName?: string;
@@ -16,7 +16,7 @@ export interface ToolRowProps {
   readonly lastSeen?: string;
 }
 
-function statusDetail({ status, heldReason }: ToolSummary): string | null {
+function statusDetail({ status, heldReason }: IToolSummary): string | null {
   switch (status) {
     case ToolStatuses.HELD:
       return heldReason === "changed" ? "Changed since it was approved" : "Waiting for review";
@@ -35,7 +35,7 @@ function TextCell({ children }: { readonly children: ReactNode }) {
   );
 }
 
-export function ToolRow({ tool, path, upstreamName, lastSeen }: ToolRowProps) {
+export function ToolRow({ tool, path, upstreamName, lastSeen }: IToolRowProps) {
   const detail = statusDetail(tool);
 
   return (

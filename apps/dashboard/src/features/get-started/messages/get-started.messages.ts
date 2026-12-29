@@ -1,10 +1,10 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { formatDate, formatTime, isToday } from "../../../shared/lib/format-date.ts";
 import { mapLoadError } from "../../agents/index.ts";
 import { mapSyncError } from "../../upstreams/index.ts";
 
-export const SETUP_LOAD_ERROR_COPY: DisplayError = {
+export const SETUP_LOAD_ERROR_COPY: IDisplayError = {
   tone: "blocked",
   title: "Could not load your setup",
   message: "Check your connection and try again.",
@@ -16,12 +16,12 @@ export const REVIEW_COPY = {
   nothing: "Vetoflux reviews the tools of remote MCP servers.",
 } as const;
 
-export function mapToolsLoadError(error: unknown): DisplayError {
+export function mapToolsLoadError(error: unknown): IDisplayError {
   return mapLoadError(error, "Could not load tools");
 }
 
 /** `error` is null when the page doesn't know why: the sync ran before it was opened. */
-export function notSyncedCopy(name: string, error: unknown, isLost: boolean): DisplayError {
+export function notSyncedCopy(name: string, error: unknown, isLost: boolean): IDisplayError {
   if (error === null) {
     return {
       tone: "held",

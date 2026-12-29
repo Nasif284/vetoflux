@@ -1,17 +1,17 @@
 import { Select } from "../../../shared/ui/select.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
-import { KIND_LABELS, UpstreamStatuses, type UpstreamSummary } from "../../upstreams/index.ts";
+import { KIND_LABELS, UpstreamStatuses, type IUpstreamSummary } from "../../upstreams/index.ts";
 
-export interface GrantUpstreamFieldProps {
+export interface IGrantUpstreamFieldProps {
   readonly id: string;
-  readonly upstream: UpstreamSummary | null;
+  readonly upstream: IUpstreamSummary | null;
   /** The upstreams to pick from; null when the grant exists and its upstream is fixed. */
-  readonly choices: readonly UpstreamSummary[] | null;
+  readonly choices: readonly IUpstreamSummary[] | null;
   readonly disabled: boolean;
-  readonly onChange: (upstream: UpstreamSummary | null) => void;
+  readonly onChange: (upstream: IUpstreamSummary | null) => void;
 }
 
-function upstreamLabel({ name, kind, status }: UpstreamSummary): string {
+function upstreamLabel({ name, kind, status }: IUpstreamSummary): string {
   const label = `${name} · ${KIND_LABELS[kind]}`;
   return status === UpstreamStatuses.DISABLED ? `${label} · Disabled` : label;
 }
@@ -22,7 +22,7 @@ export function GrantUpstreamField({
   choices,
   disabled,
   onChange,
-}: GrantUpstreamFieldProps) {
+}: IGrantUpstreamFieldProps) {
   if (choices === null) {
     const label = upstream === null ? "" : upstreamLabel(upstream);
     return <TextField id={id} label="Upstream" value={label} disabled />;

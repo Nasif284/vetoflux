@@ -3,12 +3,12 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { STATUS_LABELS, UpstreamStatuses } from "../constants/upstream-statuses.ts";
-import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { authLabel } from "../messages/credential-label.messages.ts";
 import { DetailRow } from "./detail-row.tsx";
 
-export interface UpstreamStatusCardProps {
-  readonly upstream: UpstreamSummary;
+export interface IUpstreamStatusCardProps {
+  readonly upstream: IUpstreamSummary;
   readonly canManage: boolean;
   readonly isEnabling: boolean;
   readonly onDisable: () => void;
@@ -30,7 +30,7 @@ export function UpstreamStatusCard({
   isEnabling,
   onDisable,
   onEnable,
-}: UpstreamStatusCardProps) {
+}: IUpstreamStatusCardProps) {
   const isDisabled = upstream.status === UpstreamStatuses.DISABLED;
 
   return (

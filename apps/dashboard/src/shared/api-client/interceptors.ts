@@ -7,7 +7,7 @@ declare module "axios" {
   }
 }
 
-export interface InterceptorOptions {
+export interface IInterceptorOptions {
   readonly getAccessToken: () => string | null;
   readonly onRefreshRequired: () => Promise<string | null>;
   readonly onUnauthenticated: () => void;
@@ -19,7 +19,7 @@ function isAuthPath(url: string | undefined): boolean {
   return typeof url === "string" && url.startsWith(AUTH_PATH_PREFIX);
 }
 
-export function attachInterceptors(instance: AxiosInstance, options: InterceptorOptions): void {
+export function attachInterceptors(instance: AxiosInstance, options: IInterceptorOptions): void {
   instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     const authEndpoint = isAuthPath(config.url);
     // Security: send cookies only to /api/v1/auth/* so the refresh cookie is scoped strictly.

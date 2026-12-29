@@ -4,39 +4,39 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import { CurrentUserId } from "../../../../../shared/interface/http/decorators/current-user-id.decorator.ts";
 import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { ValidQuery } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
 import {
   ACCEPT_MY_INVITE,
-  type AcceptMyInvite,
+  type IAcceptMyInvite,
 } from "../../../application/ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
 import {
   LIST_MY_INVITES,
-  type ListMyInvites,
+  type IListMyInvites,
 } from "../../../application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
 import { MyInvitesEndpoints } from "../endpoints/my-invites.endpoints.ts";
 import { parseInviteId } from "../ids/invite-id.ts";
 import { toAcceptInviteResponse } from "../presenters/invite.presenter.ts";
 import { toMyInvitePage } from "../presenters/my-invite.presenter.ts";
-import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";
-import type { MyInviteResponse } from "../schemas/my-invite.response.ts";
+import type { IAcceptInviteResponse } from "../schemas/accept-invite.response.ts";
+import type { IMyInviteResponse } from "../schemas/my-invite.response.ts";
 import {
   PageRequest,
   paginationOf,
 } from "../../../../../shared/interface/http/schemas/page.request.ts";
 
-interface ClientRequest {
+interface IClientRequest {
   ip: string;
 }
 
 @ApiTags("invites")
 @Controller("me/invites")
 export class MyInvitesController {
-  readonly #listMyInvites: ListMyInvites;
-  readonly #acceptMyInvite: AcceptMyInvite;
+  readonly #listMyInvites: IListMyInvites;
+  readonly #acceptMyInvite: IAcceptMyInvite;
 
   constructor(
-    @Inject(LIST_MY_INVITES) listMyInvites: ListMyInvites,
-    @Inject(ACCEPT_MY_INVITE) acceptMyInvite: AcceptMyInvite,
+    @Inject(LIST_MY_INVITES) listMyInvites: IListMyInvites,
+    @Inject(ACCEPT_MY_INVITE) acceptMyInvite: IAcceptMyInvite,
   ) {
     this.#listMyInvites = listMyInvites;
     this.#acceptMyInvite = acceptMyInvite;
@@ -47,7 +47,7 @@ export class MyInvitesController {
   async list(
     @ValidQuery(PageRequest) query: PageRequest,
     @CurrentUserId() userId: UserId,
-  ): Promise<Page<MyInviteResponse>> {
+  ): Promise<IPage<IMyInviteResponse>> {
     const result = await this.#listMyInvites.execute({ userId, ...paginationOf(query) });
     return toMyInvitePage(result);
   }
@@ -57,8 +57,8 @@ export class MyInvitesController {
   async accept(
     @Param("inviteId") rawInviteId: string,
     @CurrentUserId() userId: UserId,
-    @Req() request: ClientRequest,
-  ): Promise<AcceptInviteResponse> {
+    @Req() request: IClientRequest,
+  ): Promise<IAcceptInviteResponse> {
     const result = await this.#acceptMyInvite.execute({
       userId,
       inviteId: parseInviteId(rawInviteId),

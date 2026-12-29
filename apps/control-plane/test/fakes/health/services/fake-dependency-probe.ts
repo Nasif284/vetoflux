@@ -1,8 +1,8 @@
-import type { DependencyProbe } from "../../../../src/modules/health/application/ports/services/dependency-probe.port.ts";
+import type { IDependencyProbe } from "../../../../src/modules/health/application/ports/services/dependency-probe.port.ts";
 
 export type FakeProbeMode = "ok" | "failing" | "hanging" | "throwing";
 
-export class FakeDependencyProbe implements DependencyProbe {
+export class FakeDependencyProbe implements IDependencyProbe {
   readonly name: string;
   calls = 0;
   readonly #mode: FakeProbeMode;

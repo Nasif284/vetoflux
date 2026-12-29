@@ -1,11 +1,11 @@
 import { formatDate, formatTime, isToday } from "../../../shared/lib/format-date.ts";
 import { MAX_REVIEW_VERSIONS } from "../constants/review-limits.ts";
 import { ToolStatuses } from "../constants/tool-statuses.ts";
-import type { ToolSummary, ToolVersion } from "../interfaces/tools.interfaces.ts";
+import type { IToolSummary, IToolVersion } from "../interfaces/tools.interfaces.ts";
 import { toVisibleString } from "../lib/visible-text.ts";
 import { comparedVersion, type ReviewState, versionLabel } from "../lib/review-state.ts";
 
-export interface ReasonCopy {
+export interface IReasonCopy {
   readonly title: string;
   readonly message: string;
 }
@@ -33,7 +33,7 @@ function reviewTime(iso: string | null): string {
 function rejectedCopy(
   { current, approved }: Extract<ReviewState, { kind: "rejected" }>,
   memberNames: ReadonlyMap<string, string> | undefined,
-): ReasonCopy {
+): IReasonCopy {
   const by =
     current.reviewedBy === null ? "" : ` by ${reviewerName(current.reviewedBy, memberNames)}`;
   const isFinal = "A review is final, so this version can’t be approved.";
@@ -46,7 +46,7 @@ function rejectedCopy(
   };
 }
 
-function disabledCopy(state: ReviewState): ReasonCopy | null {
+function disabledCopy(state: ReviewState): IReasonCopy | null {
   const title = "Turned off for every agent";
   switch (state.kind) {
     case "changed":
@@ -80,7 +80,7 @@ function disabledCopy(state: ReviewState): ReasonCopy | null {
 }
 
 /** Names a version that was refused after the approved one; empty when there is none. */
-function earlierRejection(state: ReviewState, lastRejected: ToolVersion | null): string {
+function earlierRejection(state: ReviewState, lastRejected: IToolVersion | null): string {
   const approvedNumber = comparedVersion(state)?.number ?? 0;
   return lastRejected !== null && lastRejected.number > approvedNumber
     ? ` ${versionLabel(lastRejected)} was rejected.`
@@ -89,11 +89,11 @@ function earlierRejection(state: ReviewState, lastRejected: ToolVersion | null):
 
 /** The box under the title: why no agent can call the tool. Null when there is nothing to say. */
 export function reasonCopy(
-  tool: ToolSummary,
+  tool: IToolSummary,
   state: ReviewState,
-  lastRejected: ToolVersion | null,
+  lastRejected: IToolVersion | null,
   memberNames: ReadonlyMap<string, string> | undefined,
-): ReasonCopy | null {
+): IReasonCopy | null {
   if (tool.status === ToolStatuses.DISABLED) {
     const copy = disabledCopy(state);
     if (copy !== null) {
@@ -141,7 +141,7 @@ export function reasonCopy(
 }
 
 /** The line at the end of the page: what the buttons do, and what agents get meanwhile. */
-export function footerNote(tool: ToolSummary, state: ReviewState): string | null {
+export function footerNote(tool: IToolSummary, state: ReviewState): string | null {
   if (state.kind === "unknown") {
     return null;
   }
@@ -177,7 +177,7 @@ export function comparisonCopy(state: ReviewState, isReplaced: boolean): string 
 }
 
 /** The heading of the right column of a comparison. */
-export function currentVersionHeading(version: ToolVersion, isReplaced: boolean): string {
+export function currentVersionHeading(version: IToolVersion, isReplaced: boolean): string {
   return [
     versionLabel(version),
     [

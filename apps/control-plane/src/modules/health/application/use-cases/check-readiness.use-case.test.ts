@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeDependencyProbe } from "../../../../../test/fakes/health/services/fake-dependency-probe.ts";
-import type { ReadinessResult } from "../ports/use-cases/check-readiness.use-case.port.ts";
+import type { IReadinessResult } from "../ports/use-cases/check-readiness.use-case.port.ts";
 import { CheckReadinessUseCase } from "./check-readiness.use-case.ts";
 
 const TIMEOUT_MS = 1000;
 
-function track(promise: Promise<ReadinessResult>): {
+function track(promise: Promise<IReadinessResult>): {
   settled: boolean;
-  result: Promise<ReadinessResult>;
+  result: Promise<IReadinessResult>;
 } {
   const state = { settled: false, result: promise };
   void promise.then(() => {

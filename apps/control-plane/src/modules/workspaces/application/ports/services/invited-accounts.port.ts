@@ -1,7 +1,7 @@
 import type { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface InvitedAccountRequest<T> {
+export interface IInvitedAccountRequest<T> {
   email: EmailAddress;
   displayName: string;
   password: string;
@@ -10,24 +10,24 @@ export interface InvitedAccountRequest<T> {
   joinWorkspace: (userId: UserId) => Promise<T>;
 }
 
-export interface InvitedAccountUser {
+export interface IInvitedAccountUser {
   userId: string;
   email: string;
   displayName: string;
   emailVerifiedAt: Date;
 }
 
-export interface InvitedAccountSession {
+export interface IInvitedAccountSession {
   refreshToken: { value: string; expiresAt: Date };
   accessToken: { token: string; expiresAt: Date };
 }
 
-export interface InvitedAccount<T> {
-  user: InvitedAccountUser;
-  session: InvitedAccountSession;
+export interface IInvitedAccount<T> {
+  user: IInvitedAccountUser;
+  session: IInvitedAccountSession;
   joined: T;
 }
 
-export interface InvitedAccounts {
-  register<T>(request: InvitedAccountRequest<T>): Promise<InvitedAccount<T>>;
+export interface IInvitedAccounts {
+  register<T>(request: IInvitedAccountRequest<T>): Promise<IInvitedAccount<T>>;
 }

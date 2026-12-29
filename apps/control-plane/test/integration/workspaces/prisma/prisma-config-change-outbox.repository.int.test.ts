@@ -1,6 +1,6 @@
 import { decodeConfigChanged } from "@vetoflux/events";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { ConfigChange } from "../../../../src/modules/workspaces/application/ports/repositories/config-change-outbox.repository.port.ts";
+import type { IConfigChange } from "../../../../src/modules/workspaces/application/ports/repositories/config-change-outbox.repository.port.ts";
 import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { PrismaConfigChangeOutboxRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-config-change-outbox.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
@@ -25,7 +25,7 @@ const INVITEE_EMAIL = "carol@example.com";
 const TOKEN_HASH = new Uint8Array(32).fill(0xa1);
 const TOKEN_HASH_HEX = Buffer.from(TOKEN_HASH).toString("hex");
 
-interface StoredEvent {
+interface IStoredEvent {
   id: string;
   workspaceId: string;
   topic: string;
@@ -42,7 +42,7 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-function aChange(overrides: Partial<ConfigChange> = {}): ConfigChange {
+function aChange(overrides: Partial<IConfigChange> = {}): IConfigChange {
   return {
     workspaceId: WorkspaceId.create(WORKSPACE_A),
     eventType: "membership.role_changed",
@@ -98,20 +98,20 @@ describe("PrismaConfigChangeOutboxRepository", () => {
     return new PrismaConfigChangeOutboxRepository(tx, { newId: () => ids.newId() });
   }
 
-  function inWorkspace(workspaceId: string, change: ConfigChange): Promise<void> {
+  function inWorkspace(workspaceId: string, change: IConfigChange): Promise<void> {
     return withWorkspace(app, { workspaceId, userId: USER_A }, (tx) =>
       newRepository(tx).record(change),
     );
   }
 
-  async function storedEvents(): Promise<StoredEvent[]> {
-    return admin.$queryRaw<StoredEvent[]>`
+  async function storedEvents(): Promise<IStoredEvent[]> {
+    return admin.$queryRaw<IStoredEvent[]>`
       SELECT id::text AS id, workspace_id::text AS "workspaceId", topic,
              event_type AS "eventType", schema_version AS "schemaVersion", payload
       FROM outbox_events ORDER BY created_at, id`;
   }
 
-  async function onlyEvent(): Promise<StoredEvent> {
+  async function onlyEvent(): Promise<IStoredEvent> {
     const events = await storedEvents();
     expect(events).toHaveLength(1);
     const [event] = events;

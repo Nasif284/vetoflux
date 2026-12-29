@@ -17,7 +17,7 @@ import { LabelSources } from "../../../domain/enums/label-source.enum.ts";
 import { ToolHeldReasons } from "../../../domain/enums/tool-held-reason.enum.ts";
 import { ToolListFilters } from "../../../domain/enums/tool-list-filter.enum.ts";
 import { ToolStatuses } from "../../../domain/enums/tool-status.enum.ts";
-import type { ListToolsInput } from "../../ports/use-cases/tools/list-tools.use-case.port.ts";
+import type { IListToolsInput } from "../../ports/use-cases/tools/list-tools.use-case.port.ts";
 import { ListToolsUseCase } from "./list-tools.use-case.ts";
 
 const T0 = new Date("2026-12-24T10:00:00Z");
@@ -140,7 +140,7 @@ function setup() {
     });
 
   const useCase = new ListToolsUseCase({ transaction });
-  const list = (input: Partial<ListToolsInput> = {}) => useCase.execute({ ...scope, ...input });
+  const list = (input: Partial<IListToolsInput> = {}) => useCase.execute({ ...scope, ...input });
 
   return {
     store,

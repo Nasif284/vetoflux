@@ -22,7 +22,7 @@ export type GrantToolScope = GrantResponse["toolScope"];
 export type RevokeReason = RevokeAgentKeyRequest["reason"];
 
 /** Budgets are in micros (1 dollar = 1,000,000); null means no cap. */
-export interface AgentLimits {
+export interface IAgentLimits {
   readonly dailyBudgetMicros: number | null;
   readonly sessionBudgetMicros: number | null;
   readonly maxCallsPerDay: number | null;
@@ -31,7 +31,7 @@ export interface AgentLimits {
   readonly loopWindowSeconds: number;
 }
 
-export interface AgentSummary extends AgentLimits {
+export interface IAgentSummary extends IAgentLimits {
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -43,7 +43,7 @@ export interface AgentSummary extends AgentLimits {
 }
 
 /** What the agent may reach on one upstream. */
-export interface AgentGrant {
+export interface IAgentGrant {
   readonly upstreamId: string;
   readonly upstreamName: string;
   readonly toolScope: GrantToolScope;
@@ -54,23 +54,23 @@ export interface AgentGrant {
   readonly updatedAt: string;
 }
 
-export interface AgentDetail extends AgentSummary {
-  readonly grants: readonly AgentGrant[];
+export interface IAgentDetail extends IAgentSummary {
+  readonly grants: readonly IAgentGrant[];
 }
 
 /** Replaces the whole grant. */
-export interface SetAgentGrantInput {
+export interface ISetAgentGrantInput {
   readonly toolScope: GrantToolScope;
   readonly allowedToolNames?: string[];
   readonly maxOutputTokens?: number | null;
 }
 
-export interface AgentsPageData {
-  readonly items: readonly AgentSummary[];
+export interface IAgentsPageData {
+  readonly items: readonly IAgentSummary[];
   readonly meta: PageMeta;
 }
 
-export interface CreateAgentInput {
+export interface ICreateAgentInput {
   readonly name: string;
   readonly description: string;
   readonly environment: AgentEnvironment;
@@ -79,14 +79,14 @@ export interface CreateAgentInput {
 }
 
 /** Only the fields to change; `version` is the agent's version as last read. */
-export interface UpdateAgentInput extends Partial<AgentLimits> {
+export interface IUpdateAgentInput extends Partial<IAgentLimits> {
   readonly version: number;
   readonly description?: string;
   readonly environment?: AgentEnvironment;
   readonly status?: AgentStatus;
 }
 
-export interface AgentKeySummary {
+export interface IAgentKeySummary {
   readonly id: string;
   readonly keyPrefix: string;
   readonly mode: AgentKeyMode;
@@ -98,25 +98,25 @@ export interface AgentKeySummary {
   readonly revokeReason: RevokeReason | null;
 }
 
-export interface AgentKeysPageData {
-  readonly items: readonly AgentKeySummary[];
+export interface IAgentKeysPageData {
+  readonly items: readonly IAgentKeySummary[];
   readonly meta: PageMeta;
 }
 
-export interface CreateAgentKeyInput {
+export interface ICreateAgentKeyInput {
   readonly mode: AgentKeyMode;
   /** ISO date and time; null means the key never expires. */
   readonly expiresAt: string | null;
 }
 
 /** Holds the full key: keep it in component state only, never in a cache. */
-export interface CreatedAgentKey {
+export interface ICreatedAgentKey {
   readonly secret: string;
   readonly mode: AgentKeyMode;
   readonly expiresAt: string | null;
 }
 
-export interface RevokeAgentKeyInput {
+export interface IRevokeAgentKeyInput {
   readonly keyId: string;
   readonly reason: RevokeReason;
 }

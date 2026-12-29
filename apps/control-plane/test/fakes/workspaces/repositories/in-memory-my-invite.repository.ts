@@ -1,20 +1,20 @@
 import type { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type {
-  MyInvite,
-  MyInviteRepository,
-  MyInvitesPage,
+  IMyInvite,
+  IMyInviteRepository,
+  IMyInvitesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/my-invite.repository.port.ts";
-import type { UserProfile } from "../../../../src/modules/workspaces/application/ports/services/user-directory.port.ts";
+import type { IUserProfile } from "../../../../src/modules/workspaces/application/ports/services/user-directory.port.ts";
 import type { InviteId } from "../../../../src/modules/workspaces/domain/value-objects/invite-id.value-object.ts";
 import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 
-export class InMemoryMyInviteRepository implements MyInviteRepository {
+export class InMemoryMyInviteRepository implements IMyInviteRepository {
   readonly #store: InMemoryWorkspacesStore;
   readonly #clock: { now(): Date };
-  readonly #profiles = new Map<string, UserProfile>();
+  readonly #profiles = new Map<string, IUserProfile>();
   #callerId: UserId | null = null;
   #failure: Error | null = null;
 
@@ -26,7 +26,7 @@ export class InMemoryMyInviteRepository implements MyInviteRepository {
     this.#clock = clock;
   }
 
-  addProfile(profile: UserProfile): void {
+  addProfile(profile: IUserProfile): void {
     this.#profiles.set(profile.userId.value, profile);
   }
 
@@ -38,13 +38,13 @@ export class InMemoryMyInviteRepository implements MyInviteRepository {
     this.#failure = error;
   }
 
-  list(pagination: Pagination): Promise<MyInvitesPage> {
+  list(pagination: Pagination): Promise<IMyInvitesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
     const caller = this.#caller();
     const now = this.#clock.now();
-    const found: MyInvite[] = [];
+    const found: IMyInvite[] = [];
     for (const invite of this.#store.invites.values()) {
       const workspace = this.#store.workspaces.get(invite.workspaceId.value);
       const listed =
@@ -89,7 +89,7 @@ export class InMemoryMyInviteRepository implements MyInviteRepository {
     return Promise.resolve(invite.tokenHash);
   }
 
-  #caller(): UserProfile {
+  #caller(): IUserProfile {
     if (this.#callerId === null) {
       throw new Error("My invites read without a caller");
     }

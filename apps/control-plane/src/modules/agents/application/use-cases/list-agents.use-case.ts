@@ -1,20 +1,20 @@
 import { Pagination } from "../../../../shared/domain/value-objects/pagination.value-object.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
 import type {
-  ListAgents,
-  ListAgentsInput,
-  ListAgentsResult,
+  IListAgents,
+  IListAgentsInput,
+  IListAgentsResult,
 } from "../ports/use-cases/list-agents.use-case.port.ts";
 import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 
-export class ListAgentsUseCase implements ListAgents {
-  readonly #transaction: AgentsTransaction;
+export class ListAgentsUseCase implements IListAgents {
+  readonly #transaction: IAgentsTransaction;
 
-  constructor(deps: { transaction: AgentsTransaction }) {
+  constructor(deps: { transaction: IAgentsTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: ListAgentsInput): Promise<ListAgentsResult> {
+  async execute(input: IListAgentsInput): Promise<IListAgentsResult> {
     const pagination = Pagination.create(input.page, input.limit);
 
     const { workspaceId, userId } = input;

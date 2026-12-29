@@ -2,24 +2,24 @@ import { DomainError } from "@vetoflux/errors";
 import type { RolePermissions } from "../../domain/services/role-permissions.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { WorkspaceAction } from "../../domain/value-objects/workspace-action.value-object.ts";
-import type { WorkspacesTransaction } from "../ports/services/workspaces-transaction.port.ts";
+import type { IWorkspacesTransaction } from "../ports/services/workspaces-transaction.port.ts";
 import type {
-  AuthorizeWorkspaceAction,
-  AuthorizeWorkspaceActionInput,
+  IAuthorizeWorkspaceAction,
+  IAuthorizeWorkspaceActionInput,
 } from "../ports/use-cases/authorize-workspace-action.use-case.port.ts";
 import { WorkspacesErrors } from "../../domain/errors/workspaces.errors.ts";
 import { WORKSPACE_ACTION_VALUES } from "../../../../shared/domain/enums/workspace-action.enum.ts";
 
-export class AuthorizeWorkspaceActionUseCase implements AuthorizeWorkspaceAction {
-  readonly #transaction: WorkspacesTransaction;
+export class AuthorizeWorkspaceActionUseCase implements IAuthorizeWorkspaceAction {
+  readonly #transaction: IWorkspacesTransaction;
   readonly #permissions: RolePermissions;
 
-  constructor(deps: { transaction: WorkspacesTransaction; permissions: RolePermissions }) {
+  constructor(deps: { transaction: IWorkspacesTransaction; permissions: RolePermissions }) {
     this.#transaction = deps.transaction;
     this.#permissions = deps.permissions;
   }
 
-  async execute(input: AuthorizeWorkspaceActionInput): Promise<void> {
+  async execute(input: IAuthorizeWorkspaceActionInput): Promise<void> {
     let action: WorkspaceAction;
     try {
       action = WorkspaceAction.create(input.action);

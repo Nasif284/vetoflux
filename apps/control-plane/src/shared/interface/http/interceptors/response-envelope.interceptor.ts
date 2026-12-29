@@ -7,11 +7,11 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { map, type Observable } from "rxjs";
-import type { ApiResponse, PaginatedApiResponse } from "../responses/api-response.ts";
+import type { IApiResponse, IPaginatedApiResponse } from "../responses/api-response.ts";
 
 export const RESPONSE_ENVELOPE_KEY = "vetoflux:responseEnvelope";
 
-export interface ResponseEnvelope {
+export interface IResponseEnvelope {
   statusCode: number;
   message: string;
   list: boolean;
@@ -26,7 +26,7 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
   }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const envelope = this.#reflector.get<ResponseEnvelope | undefined>(
+    const envelope = this.#reflector.get<IResponseEnvelope | undefined>(
       RESPONSE_ENVELOPE_KEY,
       context.getHandler(),
     );
@@ -38,9 +38,9 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
 }
 
 function wrap(
-  envelope: ResponseEnvelope,
+  envelope: IResponseEnvelope,
   result: unknown,
-): ApiResponse<unknown> | PaginatedApiResponse<unknown> {
+): IApiResponse<unknown> | IPaginatedApiResponse<unknown> {
   const { statusCode, message } = envelope;
   if (envelope.list) {
     if (!isPage(result)) {
@@ -51,7 +51,7 @@ function wrap(
   return result === undefined ? { statusCode, message } : { statusCode, message, data: result };
 }
 
-function isPage(value: unknown): value is Pick<PaginatedApiResponse<unknown>, "data" | "meta"> {
+function isPage(value: unknown): value is Pick<IPaginatedApiResponse<unknown>, "data" | "meta"> {
   return (
     typeof value === "object" &&
     value !== null &&

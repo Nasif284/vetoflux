@@ -12,8 +12,8 @@ import { GlobalErrorFilter } from "../filters/error.filter.ts";
 import {
   AuthenticationGuard,
   REQUEST_AUTHENTICATOR,
-  type Principal,
-  type RequestAuthenticator,
+  type IPrincipal,
+  type IRequestAuthenticator,
 } from "./authentication.guard.ts";
 import { DenyAllRequestAuthenticator } from "./deny-all.authenticators.ts";
 
@@ -75,29 +75,29 @@ class PrincipalController {
   }
 }
 
-class ThrowingAuthenticator implements RequestAuthenticator {
+class ThrowingAuthenticator implements IRequestAuthenticator {
   readonly #error: Error;
   constructor(error: Error) {
     this.#error = error;
   }
-  authenticate(): Promise<Principal> {
+  authenticate(): Promise<IPrincipal> {
     return Promise.reject(this.#error);
   }
 }
 
-class SyncThrowingAuthenticator implements RequestAuthenticator {
-  authenticate(): Promise<Principal> {
+class SyncThrowingAuthenticator implements IRequestAuthenticator {
+  authenticate(): Promise<IPrincipal> {
     throw new Error("sync boom");
   }
 }
 
-class ResolvingAuthenticator implements RequestAuthenticator {
+class ResolvingAuthenticator implements IRequestAuthenticator {
   readonly #result: unknown;
   constructor(result: unknown) {
     this.#result = result;
   }
-  authenticate(): Promise<Principal> {
-    return Promise.resolve(this.#result as Principal);
+  authenticate(): Promise<IPrincipal> {
+    return Promise.resolve(this.#result as IPrincipal);
   }
 }
 
@@ -109,7 +109,7 @@ afterEach(async () => {
 });
 
 async function setup(
-  authenticator: RequestAuthenticator,
+  authenticator: IRequestAuthenticator,
 ): Promise<{ nest: NestFastifyApplication; raw: string[] }> {
   const raw: string[] = [];
   const logger = createLogger({

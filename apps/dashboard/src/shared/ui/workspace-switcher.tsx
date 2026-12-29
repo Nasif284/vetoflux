@@ -1,6 +1,6 @@
 import { IconChevronsUpDown } from "./icons/chevrons-up-down.tsx";
 
-export interface WorkspaceSwitcherProps {
+export interface IWorkspaceSwitcherProps {
   readonly name: string;
   readonly subtitle: string;
   readonly expanded?: boolean;
@@ -14,7 +14,7 @@ export function WorkspaceSwitcher({
   expanded,
   onClick,
   className = "",
-}: WorkspaceSwitcherProps) {
+}: IWorkspaceSwitcherProps) {
   const initial = name.trim().charAt(0).toUpperCase() || "W";
 
   return (

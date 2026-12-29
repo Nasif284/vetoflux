@@ -3,13 +3,13 @@ import { Radio } from "../../../shared/ui/radio.tsx";
 import { ToolScopes } from "../constants/grant-limits.ts";
 import type { GrantToolScope } from "../interfaces/agents.interfaces.ts";
 
-export interface GrantScopeChoiceProps {
+export interface IGrantScopeChoiceProps {
   readonly scope: GrantToolScope;
   readonly listedLabel: string;
   readonly onChange: (scope: GrantToolScope) => void;
 }
 
-export function GrantScopeChoice({ scope, listedLabel, onChange }: GrantScopeChoiceProps) {
+export function GrantScopeChoice({ scope, listedLabel, onChange }: IGrantScopeChoiceProps) {
   const id = useId();
   const options = [
     { value: ToolScopes.ALL, label: "All tools, including tools added later" },

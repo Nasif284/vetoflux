@@ -6,11 +6,11 @@ import { canManageAgents, useCurrentWorkspace } from "../../workspaces/index.ts"
 import { SETUP_STEP_VALUES } from "../constants/setup-steps.ts";
 import { useSetupProgress } from "../hooks/use-setup-progress.ts";
 
-export interface GetStartedNavItemProps {
+export interface IGetStartedNavItemProps {
   readonly buildGetStartedPath: (slug: string) => string;
 }
 
-export function GetStartedNavItem({ buildGetStartedPath }: GetStartedNavItemProps) {
+export function GetStartedNavItem({ buildGetStartedPath }: IGetStartedNavItemProps) {
   const { workspaceId, slug, myRole } = useCurrentWorkspace();
 
   return canManageAgents(myRole) ? (
@@ -18,12 +18,12 @@ export function GetStartedNavItem({ buildGetStartedPath }: GetStartedNavItemProp
   ) : null;
 }
 
-interface SetupItemProps {
+interface ISetupItemProps {
   readonly workspaceId: string;
   readonly path: string;
 }
 
-function SetupItem({ workspaceId, path }: SetupItemProps) {
+function SetupItem({ workspaceId, path }: ISetupItemProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { status, done } = useSetupProgress(workspaceId);

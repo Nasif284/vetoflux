@@ -1,11 +1,11 @@
 import { Badge } from "../../../shared/ui/badge.tsx";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentSummary } from "../interfaces/agents.interfaces.ts";
 
-export interface AgentStatusBadgeProps {
-  readonly agent: AgentSummary;
+export interface IAgentStatusBadgeProps {
+  readonly agent: IAgentSummary;
 }
 
-export function AgentStatusBadge({ agent }: AgentStatusBadgeProps) {
+export function AgentStatusBadge({ agent }: IAgentStatusBadgeProps) {
   if (agent.archivedAt !== null) {
     return <Badge tone="neutral" label="Archived" showDot={false} />;
   }

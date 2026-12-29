@@ -1,9 +1,9 @@
 import { ToolChangeTypes } from "../../../domain/enums/tool-change-type.enum.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { ToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
 import type {
-  RejectToolFingerprint,
-  RejectToolFingerprintInput,
+  IRejectToolFingerprint,
+  IRejectToolFingerprintInput,
   RejectToolFingerprintResult,
 } from "../../ports/use-cases/tools/reject-tool-fingerprint.use-case.port.ts";
 import { checkedToolFingerprintId, checkedToolId } from "./checked-tool-ids.ts";
@@ -13,16 +13,16 @@ import { toToolSummary } from "../../mappers/tool-summary.mapper.ts";
 // A rejection changes nothing in the bundle, so it publishes no new config version.
 const NO_CONFIG_VERSION = 0n;
 
-export class RejectToolFingerprintUseCase implements RejectToolFingerprint {
-  readonly #transaction: ToolsTransaction;
-  readonly #clock: Clock;
+export class RejectToolFingerprintUseCase implements IRejectToolFingerprint {
+  readonly #transaction: IToolsTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: ToolsTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IToolsTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: RejectToolFingerprintInput): Promise<RejectToolFingerprintResult> {
+  async execute(input: IRejectToolFingerprintInput): Promise<RejectToolFingerprintResult> {
     const toolId = checkedToolId(input.toolId);
     const fingerprintId = checkedToolFingerprintId(input.fingerprintId);
     const { workspaceId, userId } = input;

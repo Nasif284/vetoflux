@@ -12,7 +12,7 @@ export type InjectResponse = Awaited<ReturnType<NestFastifyApplication["inject"]
 
 export const PASSWORD = "correct-horse-battery-staple";
 
-export interface ErrorBody {
+export interface IErrorBody {
   statusCode: number;
   message: string;
   error: {
@@ -29,18 +29,18 @@ export function dataOf<T>(response: InjectResponse): T {
   return response.json<{ data: T }>().data;
 }
 
-export function pageOf<T>(response: InjectResponse): Page<T> {
-  return response.json<Page<T>>();
+export function pageOf<T>(response: InjectResponse): IPage<T> {
+  return response.json<IPage<T>>();
 }
 
-export interface WorkspaceBody {
+export interface IWorkspaceBody {
   id: string;
   slug: string;
   name: string;
   myRole: string;
 }
 
-export interface MemberBody {
+export interface IMemberBody {
   id: string;
   userId: string;
   email: string;
@@ -48,18 +48,18 @@ export interface MemberBody {
   version: number;
 }
 
-export interface InviteBody {
+export interface IInviteBody {
   id: string;
   email: string;
   role: string;
 }
 
-export interface Page<T> {
+export interface IPage<T> {
   data: T[];
   meta: { page: number; limit: number; totalItems: number; totalPages: number };
 }
 
-export interface TestUser {
+export interface ITestUser {
   email: string;
   publicId: string;
   accessToken: string;
@@ -73,7 +73,7 @@ export function newSlug(): string {
   return `ws-${randomUUID().replaceAll("-", "").slice(0, 16)}`;
 }
 
-export function bearer(user: TestUser): Record<string, string> {
+export function bearer(user: ITestUser): Record<string, string> {
   return { authorization: `Bearer ${user.accessToken}` };
 }
 
@@ -125,7 +125,7 @@ export class WorkspaceWorld {
     return token;
   }
 
-  async signUp(email: string = newEmail()): Promise<TestUser> {
+  async signUp(email: string = newEmail()): Promise<ITestUser> {
     const started = await this.#app.inject({
       method: "POST",
       url: "/api/v1/auth/signup/start",
@@ -147,7 +147,7 @@ export class WorkspaceWorld {
   }
 
   request(
-    user: TestUser | null,
+    user: ITestUser | null,
     method: "GET" | "POST" | "PATCH" | "DELETE",
     url: string,
     options: { payload?: object; headers?: Record<string, string> } = {},
@@ -160,32 +160,32 @@ export class WorkspaceWorld {
     });
   }
 
-  async createWorkspace(owner: TestUser, slug: string = newSlug()): Promise<WorkspaceBody> {
+  async createWorkspace(owner: ITestUser, slug: string = newSlug()): Promise<IWorkspaceBody> {
     const response = await this.request(owner, "POST", "/workspaces", {
       payload: { slug, name: `Workspace ${slug}` },
     });
     expect(response.statusCode).toBe(201);
-    return dataOf<WorkspaceBody>(response);
+    return dataOf<IWorkspaceBody>(response);
   }
 
   async invite(
-    inviter: TestUser,
-    workspace: WorkspaceBody,
+    inviter: ITestUser,
+    workspace: IWorkspaceBody,
     email: string,
     role: string,
-  ): Promise<InviteBody> {
+  ): Promise<IInviteBody> {
     const response = await this.request(inviter, "POST", `/workspaces/${workspace.id}/invites`, {
       payload: { email, role },
     });
     expect(response.statusCode).toBe(201);
-    return dataOf<InviteBody>(response);
+    return dataOf<IInviteBody>(response);
   }
 
-  acceptInvite(user: TestUser, token: string): Promise<InjectResponse> {
+  acceptInvite(user: ITestUser, token: string): Promise<InjectResponse> {
     return this.request(user, "POST", "/invites/accept", { payload: { token } });
   }
 
-  async joinAs(owner: TestUser, workspace: WorkspaceBody, role: string): Promise<TestUser> {
+  async joinAs(owner: ITestUser, workspace: IWorkspaceBody, role: string): Promise<ITestUser> {
     const user = await this.signUp();
     await this.invite(owner, workspace, user.email, role);
     const accepted = await this.acceptInvite(user, await this.inviteTokenFor(user.email));
@@ -193,10 +193,14 @@ export class WorkspaceWorld {
     return user;
   }
 
-  async memberOf(reader: TestUser, workspace: WorkspaceBody, user: TestUser): Promise<MemberBody> {
+  async memberOf(
+    reader: ITestUser,
+    workspace: IWorkspaceBody,
+    user: ITestUser,
+  ): Promise<IMemberBody> {
     const response = await this.request(reader, "GET", `/workspaces/${workspace.id}/members`);
     expect(response.statusCode).toBe(200);
-    const member = pageOf<MemberBody>(response).data.find((m) => m.userId === user.publicId);
+    const member = pageOf<IMemberBody>(response).data.find((m) => m.userId === user.publicId);
     if (member === undefined) {
       throw new Error("test setup: the user is not listed as a member");
     }

@@ -1,7 +1,7 @@
 import type { Invite } from "../../domain/entities/invite.entity.ts";
-import type { CreateInviteResult } from "../ports/use-cases/invites/create-invite.use-case.port.ts";
+import type { ICreateInviteResult } from "../ports/use-cases/invites/create-invite.use-case.port.ts";
 
-export function toCreateInviteResult(invite: Invite): CreateInviteResult {
+export function toCreateInviteResult(invite: Invite): ICreateInviteResult {
   return {
     id: invite.id.value,
     email: invite.email.value,

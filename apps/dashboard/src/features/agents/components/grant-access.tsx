@@ -1,16 +1,16 @@
 import { type UpstreamKind, UpstreamKinds } from "../../upstreams/index.ts";
 import { ToolScopes } from "../constants/grant-limits.ts";
-import type { AgentGrant } from "../interfaces/agents.interfaces.ts";
+import type { IAgentGrant } from "../interfaces/agents.interfaces.ts";
 
-export interface GrantAccessProps {
-  readonly grant: AgentGrant;
+export interface IGrantAccessProps {
+  readonly grant: IAgentGrant;
   /** Undefined while the upstreams are not loaded. */
   readonly kind: UpstreamKind | undefined;
 }
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-US");
 
-function accessText({ maxOutputTokens }: AgentGrant, kind: UpstreamKind | undefined) {
+function accessText({ maxOutputTokens }: IAgentGrant, kind: UpstreamKind | undefined) {
   if (kind === UpstreamKinds.LLM_PROVIDER || maxOutputTokens !== null) {
     return {
       title: "Every model of this provider",
@@ -25,7 +25,7 @@ function accessText({ maxOutputTokens }: AgentGrant, kind: UpstreamKind | undefi
     : { title: "All tools", detail: "Including tools added later" };
 }
 
-export function GrantAccess({ grant, kind }: GrantAccessProps) {
+export function GrantAccess({ grant, kind }: IGrantAccessProps) {
   if (grant.toolScope === ToolScopes.LISTED) {
     const count = grant.allowedToolNames.length;
     return (

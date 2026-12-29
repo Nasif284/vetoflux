@@ -3,19 +3,19 @@ import type { EmailPayload } from "../../../domain/value-objects/email-payload.v
 
 export type PayloadProblem = "unreadable" | "link_off_origin";
 
-export interface ClaimedEmail {
+export interface IClaimedEmail {
   kind: "email";
   email: OutboundEmail;
   payload: EmailPayload | PayloadProblem;
 }
 
-export interface InvalidEmailRow {
+export interface IInvalidEmailRow {
   kind: "invalid_row";
   id: string;
 }
 
-export interface OutboundEmailRepository {
-  claimNextDue(now: Date): Promise<ClaimedEmail | InvalidEmailRow | null>;
+export interface IOutboundEmailRepository {
+  claimNextDue(now: Date): Promise<IClaimedEmail | IInvalidEmailRow | null>;
   markRowInvalid(id: string): Promise<void>;
   save(email: OutboundEmail): Promise<void>;
 }

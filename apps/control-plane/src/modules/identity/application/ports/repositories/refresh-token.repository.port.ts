@@ -2,7 +2,7 @@ import type { RefreshToken } from "../../../domain/entities/refresh-token.entity
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
-export interface RefreshTokenRepository {
+export interface IRefreshTokenRepository {
   findByHashForUpdate(hash: TokenHash): Promise<RefreshToken | null>;
 
   add(token: RefreshToken): Promise<void>;

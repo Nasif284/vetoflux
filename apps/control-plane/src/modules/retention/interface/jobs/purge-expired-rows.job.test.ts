@@ -3,15 +3,15 @@ import { createLogger } from "@vetoflux/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CapturedLogDestination } from "../../../../../test/fakes/shared/services/captured-log-destination.ts";
 import type {
-  PurgeExpiredRowsInput,
-  PurgeExpiredRowsResult,
+  IPurgeExpiredRowsInput,
+  IPurgeExpiredRowsResult,
 } from "../../application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 import { PurgeExpiredRowsJob } from "./purge-expired-rows.job.ts";
 
 const INFO = 30;
 const ERROR = 50;
 
-const NOTHING: PurgeExpiredRowsResult = {
+const NOTHING: IPurgeExpiredRowsResult = {
   signupRequests: 0,
   invites: 0,
   emails: 0,
@@ -19,13 +19,13 @@ const NOTHING: PurgeExpiredRowsResult = {
   rateLimitCounters: 0,
 };
 
-type Step = () => Promise<PurgeExpiredRowsResult>;
+type Step = () => Promise<IPurgeExpiredRowsResult>;
 
 class StubPurgeExpiredRows {
-  readonly calls: PurgeExpiredRowsInput[] = [];
+  readonly calls: IPurgeExpiredRowsInput[] = [];
   readonly #script: Step[] = [];
 
-  returns(...results: PurgeExpiredRowsResult[]): void {
+  returns(...results: IPurgeExpiredRowsResult[]): void {
     for (const result of results) {
       this.#script.push(() => Promise.resolve(result));
     }
@@ -35,16 +35,16 @@ class StubPurgeExpiredRows {
     this.#script.push(() => Promise.reject(error));
   }
 
-  pends(): (result: PurgeExpiredRowsResult) => void {
-    let settle: (result: PurgeExpiredRowsResult) => void = () => undefined;
-    const pending = new Promise<PurgeExpiredRowsResult>((resolve) => {
+  pends(): (result: IPurgeExpiredRowsResult) => void {
+    let settle: (result: IPurgeExpiredRowsResult) => void = () => undefined;
+    const pending = new Promise<IPurgeExpiredRowsResult>((resolve) => {
       settle = resolve;
     });
     this.#script.push(() => pending);
     return settle;
   }
 
-  execute(input: PurgeExpiredRowsInput): Promise<PurgeExpiredRowsResult> {
+  execute(input: IPurgeExpiredRowsInput): Promise<IPurgeExpiredRowsResult> {
     this.calls.push(input);
     const step = this.#script.shift();
     return step === undefined ? Promise.resolve(NOTHING) : step();

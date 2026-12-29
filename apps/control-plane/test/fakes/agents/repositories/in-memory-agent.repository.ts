@@ -1,6 +1,6 @@
 import type {
-  AgentRepository,
-  AgentsPage,
+  IAgentRepository,
+  IAgentsPage,
 } from "../../../../src/modules/agents/application/ports/repositories/agent.repository.port.ts";
 import type { Agent } from "../../../../src/modules/agents/domain/entities/agent.entity.ts";
 import {
@@ -23,7 +23,7 @@ function matches(agent: Agent, status: AgentListFilter | null): boolean {
   return status === null || agent.status === status;
 }
 
-export class InMemoryAgentRepository implements AgentRepository {
+export class InMemoryAgentRepository implements IAgentRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
   readonly lockedIds: string[] = [];
@@ -76,7 +76,7 @@ export class InMemoryAgentRepository implements AgentRepository {
     workspaceId: WorkspaceId,
     filter: { status: AgentListFilter | null },
     pagination: Pagination,
-  ): Promise<AgentsPage> {
+  ): Promise<IAgentsPage> {
     this.calls += 1;
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

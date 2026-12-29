@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 
-export interface EmptyStateProps {
+export interface IEmptyStateProps {
   readonly icon: ReactNode;
   readonly title: string;
   readonly message: string;
   readonly action?: ReactNode;
 }
 
-export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
+export function EmptyState({ icon, title, message, action }: IEmptyStateProps) {
   return (
     <div className="flex w-full flex-col items-center">
       <div className="flex w-full max-w-[560px] flex-col items-center gap-12 rounded-lg border border-dashed border-border-strong px-40 py-48">

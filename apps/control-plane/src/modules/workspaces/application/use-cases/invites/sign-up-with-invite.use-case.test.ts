@@ -22,7 +22,7 @@ import { WorkspaceName } from "../../../domain/value-objects/workspace-name.valu
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { RedeemInviteUseCase } from "./redeem-invite.use-case.ts";
 import { SignUpWithInviteUseCase } from "./sign-up-with-invite.use-case.ts";
-import type { SignUpWithInviteInput } from "../../ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
+import type { ISignUpWithInviteInput } from "../../ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -160,8 +160,8 @@ function setup() {
 
   function requestFor(
     token: string,
-    overrides: Partial<SignUpWithInviteInput> = {},
-  ): SignUpWithInviteInput {
+    overrides: Partial<ISignUpWithInviteInput> = {},
+  ): ISignUpWithInviteInput {
     return {
       token,
       password: PASSWORD,
@@ -172,7 +172,7 @@ function setup() {
     };
   }
 
-  async function failureOf(request: SignUpWithInviteInput): Promise<DomainError> {
+  async function failureOf(request: ISignUpWithInviteInput): Promise<DomainError> {
     try {
       await signUp.execute(request);
     } catch (error) {

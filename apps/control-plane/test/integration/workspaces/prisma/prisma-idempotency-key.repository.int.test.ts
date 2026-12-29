@@ -37,15 +37,15 @@ function seedUser(admin: PrismaClient, id: string, email: string): Promise<numbe
     VALUES (${id}::uuid, ${email}::citext, 'Test User', 'stamp', now(), now())`;
 }
 
-interface StoredKey {
+interface IStoredKey {
   id: string;
   userId: string;
   result: string | null;
   expiresAt: Date;
 }
 
-function readAllStored(admin: PrismaClient): Promise<StoredKey[]> {
-  return admin.$queryRaw<StoredKey[]>`
+function readAllStored(admin: PrismaClient): Promise<IStoredKey[]> {
+  return admin.$queryRaw<IStoredKey[]>`
     SELECT id::text AS "id", user_id::text AS "userId", result::text AS "result",
            expires_at AS "expiresAt"
     FROM idempotency_keys ORDER BY id`;
@@ -96,7 +96,7 @@ describe("PrismaIdempotencyKeyRepository", () => {
     await seedUser(admin, USER_B, "bob@example.com");
   });
 
-  interface ClaimOptions {
+  interface IClaimOptions {
     userId?: string;
     scope?: string;
     key?: string;
@@ -110,7 +110,7 @@ describe("PrismaIdempotencyKeyRepository", () => {
 
   function claimIn(
     tx: TransactionClient,
-    options: ClaimOptions = {},
+    options: IClaimOptions = {},
   ): Promise<IdempotencyKeyClaim> {
     return repositoryOn(tx).claim({
       userId: UserId.create(options.userId ?? USER_A),
@@ -121,7 +121,7 @@ describe("PrismaIdempotencyKeyRepository", () => {
     });
   }
 
-  function claim(options: ClaimOptions = {}): Promise<IdempotencyKeyClaim> {
+  function claim(options: IClaimOptions = {}): Promise<IdempotencyKeyClaim> {
     return withUser(app, options.userId ?? USER_A, (tx) => claimIn(tx, options));
   }
 

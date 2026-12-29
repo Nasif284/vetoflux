@@ -17,11 +17,11 @@ import {
   pageOf,
   PASSWORD,
   WorkspaceWorld,
-  type ErrorBody,
+  type IErrorBody,
   type InjectResponse,
-  type MemberBody,
-  type TestUser,
-  type WorkspaceBody,
+  type IMemberBody,
+  type ITestUser,
+  type IWorkspaceBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
 const DASHBOARD_ORIGIN = "http://localhost:5173";
@@ -32,12 +32,12 @@ const PREVIEW_LIMIT = 30;
 const SIGN_UP_IP_LIMIT = 20;
 const SIGN_UP_TOKEN_LIMIT = 10;
 
-interface SessionBody {
+interface ISessionBody {
   user: { id: string; email: string };
   accessToken: string;
 }
 
-interface PreviewBody {
+interface IPreviewBody {
   workspaceName: string;
   inviterDisplayName: string | null;
   email: string;
@@ -46,7 +46,7 @@ interface PreviewBody {
   accountExists: boolean;
 }
 
-interface MyInviteBody {
+interface IMyInviteBody {
   id: string;
   workspaceName: string;
   inviterDisplayName: string | null;
@@ -54,7 +54,7 @@ interface MyInviteBody {
   expiresAt: string;
 }
 
-interface MemberWithInviter extends MemberBody {
+interface IMemberWithInviter extends IMemberBody {
   invitedBy: { userId: string; displayName: string | null } | null;
 }
 
@@ -71,7 +71,7 @@ function newToken(): string {
 }
 
 function withoutRequestId(response: InjectResponse): string {
-  const requestId = response.json<ErrorBody>().error.requestId;
+  const requestId = response.json<IErrorBody>().error.requestId;
   return response.body.replaceAll(requestId, "<request-id>");
 }
 
@@ -203,8 +203,8 @@ describe("invite onboarding e2e", () => {
     return completed;
   }
 
-  function userOf(response: InjectResponse): TestUser {
-    const session = dataOf<SessionBody>(response);
+  function userOf(response: InjectResponse): ITestUser {
+    const session = dataOf<ISessionBody>(response);
     return {
       email: session.user.email,
       publicId: session.user.id,
@@ -268,7 +268,7 @@ describe("invite onboarding e2e", () => {
 
     for (const response of responses) {
       expect(response.statusCode).toBe(400);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_TOKEN_INVALID");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_TOKEN_INVALID");
       expect(response.headers["set-cookie"]).toBeUndefined();
     }
     const [first, ...others] = responses.map(withoutRequestId);
@@ -289,7 +289,7 @@ describe("invite onboarding e2e", () => {
 
     for (const response of [previewed, signedUp]) {
       expect(response.statusCode).toBe(410);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_INVITE_EXPIRED");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_INVITE_EXPIRED");
       expect(response.body).not.toContain(workspace.name);
       expect(response.body).not.toContain(workspace.slug);
       expect(response.body).not.toContain(email);
@@ -306,12 +306,12 @@ describe("invite onboarding e2e", () => {
 
     for (const response of [withRole, withEmail]) {
       expect(response.statusCode).toBe(400);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       expect(response.headers["set-cookie"]).toBeUndefined();
     }
     const previewed = await preview(token);
     expect(previewed.statusCode).toBe(200);
-    expect(dataOf<PreviewBody>(previewed).accountExists).toBe(false);
+    expect(dataOf<IPreviewBody>(previewed).accountExists).toBe(false);
     const accounts = await admin.$queryRaw<{ count: number }[]>`
       SELECT count(*)::int AS "count" FROM users WHERE email = ${email}::citext`;
     expect(accounts[0]?.count).toBe(0);
@@ -327,7 +327,7 @@ describe("invite onboarding e2e", () => {
     const response = await inviteSignUp(signUpBody(token));
 
     expect(response.statusCode).toBe(409);
-    expect(response.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
+    expect(response.json<IErrorBody>().error.code).toBe("VF_CONFLICT");
     expect(response.headers["set-cookie"]).toBeUndefined();
     const accepted = await world.acceptInvite(invitee, token);
     expect(accepted.statusCode).toBe(200);
@@ -387,7 +387,7 @@ describe("invite onboarding e2e", () => {
     const previewOtherIp = await preview(newToken(), "10.0.0.2");
 
     expect(previewLimited.statusCode).toBe(429);
-    expect(previewLimited.json<ErrorBody>().error.code).toBe("VF_RATE_LIMITED");
+    expect(previewLimited.json<IErrorBody>().error.code).toBe("VF_RATE_LIMITED");
     expect(previewOtherIp.statusCode).toBe(400);
 
     for (let count = 1; count <= SIGN_UP_IP_LIMIT; count += 1) {
@@ -396,7 +396,7 @@ describe("invite onboarding e2e", () => {
     }
     const ipLimited = await inviteSignUp(signUpBody(newToken()), "10.0.1.1");
     expect(ipLimited.statusCode).toBe(429);
-    expect(ipLimited.json<ErrorBody>().error.code).toBe("VF_RATE_LIMITED");
+    expect(ipLimited.json<IErrorBody>().error.code).toBe("VF_RATE_LIMITED");
 
     const guessedToken = newToken();
     for (let count = 1; count <= SIGN_UP_TOKEN_LIMIT; count += 1) {
@@ -405,7 +405,7 @@ describe("invite onboarding e2e", () => {
     }
     const tokenLimited = await inviteSignUp(signUpBody(guessedToken), "10.0.3.1");
     expect(tokenLimited.statusCode).toBe(429);
-    expect(tokenLimited.json<ErrorBody>().error.code).toBe("VF_RATE_LIMITED");
+    expect(tokenLimited.json<IErrorBody>().error.code).toBe("VF_RATE_LIMITED");
   });
 
   it("GET /me/invites and POST /me/invites/:id/accept return 401 without an access token", async () => {
@@ -416,7 +416,7 @@ describe("invite onboarding e2e", () => {
 
     for (const response of [list, accept]) {
       expect(response.statusCode).toBe(401);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_UNAUTHENTICATED");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_UNAUTHENTICATED");
     }
   });
 
@@ -433,7 +433,7 @@ describe("invite onboarding e2e", () => {
 
     for (const response of [foreign, unknown, malformed]) {
       expect(response.statusCode).toBe(404);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_NOT_FOUND");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_NOT_FOUND");
     }
     expect(withoutRequestId(foreign)).toBe(withoutRequestId(unknown));
     const strangerMe = await world.request(stranger, "GET", "/me");
@@ -456,8 +456,8 @@ describe("invite onboarding e2e", () => {
     const bobList = await world.request(bob, "GET", "/me/invites");
 
     expect(aliceList.statusCode).toBe(200);
-    expect(pageOf<MyInviteBody>(aliceList).data.map((item) => item.id)).toEqual([forAlice.id]);
-    expect(pageOf<MyInviteBody>(bobList).data.map((item) => item.id)).toEqual([forBob.id]);
+    expect(pageOf<IMyInviteBody>(aliceList).data.map((item) => item.id)).toEqual([forAlice.id]);
+    expect(pageOf<IMyInviteBody>(bobList).data.map((item) => item.id)).toEqual([forBob.id]);
     expect(aliceList.body).not.toContain(forBob.id);
     expect(aliceList.body).not.toContain(bob.email);
     expect(bobList.body).not.toContain(forAlice.id);
@@ -473,15 +473,15 @@ describe("invite onboarding e2e", () => {
     const accepted = await world.acceptInvite(viewer, await world.inviteTokenFor(viewer.email));
     expect(accepted.statusCode).toBe(200);
 
-    async function members(): Promise<MemberWithInviter[]> {
+    async function members(): Promise<IMemberWithInviter[]> {
       const response = await world.request(owner, "GET", `/workspaces/${workspace.id}/members`);
       expect(response.statusCode).toBe(200);
-      return pageOf<MemberWithInviter>(response).data;
+      return pageOf<IMemberWithInviter>(response).data;
     }
     function invitedByOf(
-      list: MemberWithInviter[],
-      user: TestUser,
-    ): MemberWithInviter["invitedBy"] {
+      list: IMemberWithInviter[],
+      user: ITestUser,
+    ): IMemberWithInviter["invitedBy"] {
       const member = list.find((candidate) => candidate.userId === user.publicId);
       if (member === undefined) {
         throw new Error("test setup: the user is not listed as a member");
@@ -521,7 +521,7 @@ describe("invite onboarding e2e", () => {
     const signedUp = await inviteSignUp(signUpBody(token));
 
     expect(previewed.statusCode).toBe(200);
-    expect(dataOf<PreviewBody>(previewed)).toEqual(
+    expect(dataOf<IPreviewBody>(previewed)).toEqual(
       expect.objectContaining({
         workspaceName: workspace.name,
         inviterDisplayName: "Test User",
@@ -531,7 +531,7 @@ describe("invite onboarding e2e", () => {
       }),
     );
     expect(signedUp.statusCode).toBe(201);
-    expect(dataOf<SessionBody>(signedUp).user.email).toBe(email);
+    expect(dataOf<ISessionBody>(signedUp).user.email).toBe(email);
     expect(setCookieLine(signedUp)).toContain("HttpOnly");
     const invited = userOf(signedUp);
     const me = await world.request(invited, "GET", "/me");
@@ -540,7 +540,7 @@ describe("invite onboarding e2e", () => {
     ]);
     const members = await world.request(owner, "GET", `/workspaces/${workspace.id}/members`);
     expect(
-      pageOf<MemberBody>(members).data.filter((member) => member.userId === invited.publicId),
+      pageOf<IMemberBody>(members).data.filter((member) => member.userId === invited.publicId),
     ).toHaveLength(1);
     expect((await membershipAddedEvents()) - eventsBefore).toBe(1);
     const reused = await inviteSignUp(signUpBody(token));
@@ -557,7 +557,7 @@ describe("invite onboarding e2e", () => {
     const accepted = await world.request(invitee, "POST", `/me/invites/${invite.id}/accept`);
 
     expect(list.statusCode).toBe(200);
-    expect(pageOf<MyInviteBody>(list).data).toEqual([
+    expect(pageOf<IMyInviteBody>(list).data).toEqual([
       expect.objectContaining({
         id: invite.id,
         workspaceName: workspace.name,
@@ -571,11 +571,11 @@ describe("invite onboarding e2e", () => {
       role: "viewer",
     });
     const me = await world.request(invitee, "GET", "/me");
-    expect(dataOf<{ workspaces: WorkspaceBody[] }>(me).workspaces).toEqual([
+    expect(dataOf<{ workspaces: IWorkspaceBody[] }>(me).workspaces).toEqual([
       expect.objectContaining({ id: workspace.id, role: "viewer" }),
     ]);
     const after = await world.request(invitee, "GET", "/me/invites");
-    expect(pageOf<MyInviteBody>(after).data).toEqual([]);
+    expect(pageOf<IMyInviteBody>(after).data).toEqual([]);
   });
 
   it("log scan: after both happy paths, no log line contains a token, a token hash, a password, an email address or a cookie value", async () => {
@@ -600,7 +600,7 @@ describe("invite onboarding e2e", () => {
       Buffer.from(hash).toString("base64url"),
       newcomerEmail,
       cookieValueOf(setCookieLine(signedUp)),
-      dataOf<SessionBody>(signedUp).accessToken,
+      dataOf<ISessionBody>(signedUp).accessToken,
     );
 
     const existing = await world.signUp();

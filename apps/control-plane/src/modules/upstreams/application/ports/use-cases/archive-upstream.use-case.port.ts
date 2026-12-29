@@ -1,18 +1,18 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { UpstreamSummary } from "./add-upstream.use-case.port.ts";
+import type { IUpstreamSummary } from "./add-upstream.use-case.port.ts";
 
-export interface ArchiveUpstreamInput {
+export interface IArchiveUpstreamInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
   upstreamId: string;
 }
 
-export type ArchiveUpstreamResult = UpstreamSummary;
+export type ArchiveUpstreamResult = IUpstreamSummary;
 
-export interface ArchiveUpstream {
-  execute(input: ArchiveUpstreamInput): Promise<ArchiveUpstreamResult>;
+export interface IArchiveUpstream {
+  execute(input: IArchiveUpstreamInput): Promise<ArchiveUpstreamResult>;
 }
 
 export const ARCHIVE_UPSTREAM = Symbol("ArchiveUpstream");

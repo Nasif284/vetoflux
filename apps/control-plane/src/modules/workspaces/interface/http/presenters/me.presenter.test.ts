@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EmailAddress } from "../../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { GetCurrentUserResult } from "../../../application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
+import type { IGetCurrentUserResult } from "../../../application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
@@ -25,7 +25,7 @@ function aWorkspace(uuid: string, slug: string, name: string): Workspace {
   });
 }
 
-function aResult(workspaces: GetCurrentUserResult["workspaces"]): GetCurrentUserResult {
+function aResult(workspaces: IGetCurrentUserResult["workspaces"]): IGetCurrentUserResult {
   return {
     user: {
       userId: UserId.create(USER_UUID),
@@ -37,7 +37,7 @@ function aResult(workspaces: GetCurrentUserResult["workspaces"]): GetCurrentUser
   };
 }
 
-function twoWorkspaces(): GetCurrentUserResult["workspaces"] {
+function twoWorkspaces(): IGetCurrentUserResult["workspaces"] {
   return [
     { workspace: aWorkspace(FIRST_UUID, "acme-one", "Acme One"), role: Role.create("owner") },
     { workspace: aWorkspace(SECOND_UUID, "acme-two", "Acme Two"), role: Role.create("viewer") },

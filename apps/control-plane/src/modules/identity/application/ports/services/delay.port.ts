@@ -1,3 +1,3 @@
-export interface Delay {
+export interface IDelay {
   until(deadline: Date): Promise<void>;
 }

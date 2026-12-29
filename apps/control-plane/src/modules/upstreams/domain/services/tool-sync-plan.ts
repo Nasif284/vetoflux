@@ -2,7 +2,7 @@ import type { FingerprintHashes } from "../value-objects/fingerprint-hashes.valu
 import type { ToolDefinition } from "../value-objects/tool-definition.value-object.ts";
 import type { ToolId } from "../value-objects/tool-id.value-object.ts";
 
-export interface StoredToolState {
+export interface IStoredToolState {
   toolId: ToolId;
   name: string;
   current: FingerprintHashes;
@@ -10,21 +10,24 @@ export interface StoredToolState {
   isArchived: boolean;
 }
 
-export interface ListedToolState {
+export interface IListedToolState {
   definition: ToolDefinition;
   hashes: FingerprintHashes;
 }
 
 export type ToolSyncStep =
-  | { kind: "added"; listed: ListedToolState }
+  | { kind: "added"; listed: IListedToolState }
   | {
       kind: "changed" | "reverted" | "restored" | "unchanged";
-      stored: StoredToolState;
-      listed: ListedToolState;
+      stored: IStoredToolState;
+      listed: IListedToolState;
     }
-  | { kind: "removed"; stored: StoredToolState };
+  | { kind: "removed"; stored: IStoredToolState };
 
-function stepForListed(stored: StoredToolState | undefined, listed: ListedToolState): ToolSyncStep {
+function stepForListed(
+  stored: IStoredToolState | undefined,
+  listed: IListedToolState,
+): ToolSyncStep {
   if (stored === undefined) {
     return { kind: "added", listed };
   }
@@ -43,8 +46,8 @@ function stepForListed(stored: StoredToolState | undefined, listed: ListedToolSt
 /** Compares the stored tools of one upstream with the list it serves now. */
 export const ToolSyncPlan = {
   create(
-    stored: readonly StoredToolState[],
-    listed: readonly ListedToolState[],
+    stored: readonly IStoredToolState[],
+    listed: readonly IListedToolState[],
   ): readonly ToolSyncStep[] {
     const storedByName = new Map(stored.map((tool) => [tool.name, tool]));
     const listedNames = new Set(listed.map((tool) => tool.definition.name.value));

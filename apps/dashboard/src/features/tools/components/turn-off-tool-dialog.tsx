@@ -1,14 +1,14 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { ToolStatuses } from "../constants/tool-statuses.ts";
 import { useUpdateTool } from "../hooks/use-update-tool.ts";
-import type { ToolSummary } from "../interfaces/tools.interfaces.ts";
+import type { IToolSummary } from "../interfaces/tools.interfaces.ts";
 import { mapToolWriteError } from "../messages/tools.messages.ts";
 import { ConfirmToolDialog } from "./confirm-tool-dialog.tsx";
 
-export interface TurnOffToolDialogProps {
+export interface ITurnOffToolDialogProps {
   readonly workspaceId: string;
-  readonly tool: ToolSummary;
+  readonly tool: IToolSummary;
   readonly upstreamName: string;
   readonly onClose: () => void;
 }
@@ -18,9 +18,9 @@ export function TurnOffToolDialog({
   tool,
   upstreamName,
   onClose,
-}: TurnOffToolDialogProps) {
+}: ITurnOffToolDialogProps) {
   const updateTool = useUpdateTool(workspaceId, tool.id);
-  const [error, setError] = useState<DisplayError | null>(null);
+  const [error, setError] = useState<IDisplayError | null>(null);
 
   return (
     <ConfirmToolDialog

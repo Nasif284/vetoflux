@@ -1,12 +1,12 @@
 import { IconRefresh } from "./icons/refresh.tsx";
 
-export interface SpinnerProps {
+export interface ISpinnerProps {
   readonly size?: "sm" | "md";
   readonly label?: string;
   readonly className?: string;
 }
 
-export function Spinner({ size = "md", label, className = "" }: SpinnerProps) {
+export function Spinner({ size = "md", label, className = "" }: ISpinnerProps) {
   const iconSize = size === "sm" ? 14 : 18;
 
   if (label !== undefined) {

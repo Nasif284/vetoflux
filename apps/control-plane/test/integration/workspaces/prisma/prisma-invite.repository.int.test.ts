@@ -66,7 +66,7 @@ function seedWorkspace(
     VALUES (${id}::uuid, ${slug}, 'Seeded Workspace', 'active', ${createdBy}::uuid, now())`;
 }
 
-interface SeedInviteOptions {
+interface ISeedInviteOptions {
   createdAt?: Date;
   expiresAt?: Date;
   acceptedAt?: Date | null;
@@ -79,7 +79,7 @@ function seedInvite(
   workspaceId: string,
   email: string,
   hashFill: number,
-  options: SeedInviteOptions = {},
+  options: ISeedInviteOptions = {},
 ): Promise<number> {
   const createdAt = options.createdAt ?? new Date();
   const expiresAt = options.expiresAt ?? new Date(createdAt.getTime() + 3 * DAY_MS);
@@ -111,7 +111,7 @@ function newInvite(
   });
 }
 
-interface StoredInvite {
+interface IStoredInvite {
   email: string;
   role: string;
   tokenHashHex: string;
@@ -122,8 +122,8 @@ interface StoredInvite {
   acceptedBy: string | null;
 }
 
-async function readStored(admin: PrismaClient, id: string): Promise<StoredInvite | null> {
-  const rows = await admin.$queryRaw<StoredInvite[]>`
+async function readStored(admin: PrismaClient, id: string): Promise<IStoredInvite | null> {
+  const rows = await admin.$queryRaw<IStoredInvite[]>`
     SELECT email::text AS email, role, encode(token_hash, 'hex') AS "tokenHashHex",
            expires_at AS "expiresAt", created_at AS "createdAt", created_by::text AS "createdBy",
            accepted_at AS "acceptedAt", accepted_by::text AS "acceptedBy"
@@ -159,12 +159,12 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-interface Gate {
+interface IGate {
   opened: Promise<void>;
   open: () => void;
 }
 
-function newGate(): Gate {
+function newGate(): IGate {
   let open: () => void = () => undefined;
   const opened = new Promise<void>((resolve) => {
     open = resolve;

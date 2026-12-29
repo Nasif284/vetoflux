@@ -1,16 +1,16 @@
 import { toAsciiTwins } from "./look-alikes.ts";
 import { withoutHiddenCharacters } from "./visible-text.ts";
 
-export interface DiffRow {
+export interface IDiffRow {
   readonly kind: "same" | "removed" | "added";
   readonly text: string;
   /** A changed line on the other side looks the same, so this one shows its characters as codes. */
   readonly showNonAscii: boolean;
 }
 
-export interface LineDiff {
-  readonly left: readonly DiffRow[];
-  readonly right: readonly DiffRow[];
+export interface ILineDiff {
+  readonly left: readonly IDiffRow[];
+  readonly right: readonly IDiffRow[];
 }
 
 const MAX_LINE_PAIRS = 1_000_000;
@@ -76,11 +76,11 @@ function changedLooks(lines: readonly string[], isCommon: readonly boolean[]): S
   return new Set(lines.filter((_, index) => isCommon[index] !== true).map(appearance));
 }
 
-function sameRow(text: string): DiffRow {
+function sameRow(text: string): IDiffRow {
   return { kind: "same", text, showNonAscii: false };
 }
 
-export function diffLines(before: readonly string[], after: readonly string[]): LineDiff {
+export function diffLines(before: readonly string[], after: readonly string[]): ILineDiff {
   const start = countCommonStart(before, after);
   const restBefore = before.slice(start);
   const restAfter = after.slice(start);
@@ -96,10 +96,10 @@ export function diffLines(before: readonly string[], after: readonly string[]): 
     isCommon: readonly boolean[],
     kind: "removed" | "added",
     otherLooks: ReadonlySet<string>,
-  ): DiffRow[] {
+  ): IDiffRow[] {
     return [
       ...before.slice(0, start).map(sameRow),
-      ...middle.map((text, index): DiffRow =>
+      ...middle.map((text, index): IDiffRow =>
         isCommon[index] === true
           ? sameRow(text)
           : { kind, text, showNonAscii: otherLooks.has(appearance(text)) },

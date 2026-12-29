@@ -1,11 +1,11 @@
 import { PasswordHash } from "../../../../src/modules/identity/domain/value-objects/password-hash.value-object.ts";
 import type { PlainPassword } from "../../../../src/modules/identity/domain/value-objects/plain-password.value-object.ts";
 import type {
-  PasswordCheck,
-  PasswordHasher,
+  IPasswordCheck,
+  IPasswordHasher,
 } from "../../../../src/modules/identity/application/ports/services/password-hasher.port.ts";
 
-export class FakePasswordHasher implements PasswordHasher {
+export class FakePasswordHasher implements IPasswordHasher {
   readonly hashed: string[] = [];
   readonly verified: string[] = [];
   dummyVerifies = 0;
@@ -29,7 +29,7 @@ export class FakePasswordHasher implements PasswordHasher {
     return Promise.resolve(hash);
   }
 
-  verify(hash: PasswordHash, password: PlainPassword): Promise<PasswordCheck> {
+  verify(hash: PasswordHash, password: PlainPassword): Promise<IPasswordCheck> {
     this.verified.push(hash.value);
     const valid = this.#passwordsByHash.get(hash.value) === password.reveal();
     return Promise.resolve({ valid, needsRehash: valid && this.#needsRehash });

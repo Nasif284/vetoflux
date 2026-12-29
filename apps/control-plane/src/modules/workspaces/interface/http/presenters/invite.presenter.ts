@@ -1,17 +1,17 @@
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
-import type { AcceptInviteResult } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
-import type { CreateInviteResult } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IAcceptInviteResult } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
+import type { ICreateInviteResult } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
 import type {
-  ListedInvite,
-  ListInvitesResult,
+  IListedInvite,
+  IListInvitesResult,
 } from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import { toPublicInviteId } from "../ids/invite-id.ts";
-import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";
-import type { InviteResponse } from "../schemas/invite.response.ts";
+import type { IAcceptInviteResponse } from "../schemas/accept-invite.response.ts";
+import type { IInviteResponse } from "../schemas/invite.response.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 import { toPublicWorkspaceId } from "./workspace.presenter.ts";
 
-export function toInviteResponse(invite: ListedInvite): InviteResponse {
+export function toInviteResponse(invite: IListedInvite): IInviteResponse {
   return {
     id: toPublicInviteId(invite.id.value),
     email: invite.email.value,
@@ -23,7 +23,7 @@ export function toInviteResponse(invite: ListedInvite): InviteResponse {
   };
 }
 
-export function toCreatedInviteResponse(result: CreateInviteResult): InviteResponse {
+export function toCreatedInviteResponse(result: ICreateInviteResult): IInviteResponse {
   return {
     id: toPublicInviteId(result.id),
     email: result.email,
@@ -35,7 +35,7 @@ export function toCreatedInviteResponse(result: CreateInviteResult): InviteRespo
   };
 }
 
-export function toInvitePage(result: ListInvitesResult): Page<InviteResponse> {
+export function toInvitePage(result: IListInvitesResult): IPage<IInviteResponse> {
   return {
     data: result.items.map(toInviteResponse),
     meta: {
@@ -47,7 +47,7 @@ export function toInvitePage(result: ListInvitesResult): Page<InviteResponse> {
   };
 }
 
-export function toAcceptInviteResponse(result: AcceptInviteResult): AcceptInviteResponse {
+export function toAcceptInviteResponse(result: IAcceptInviteResult): IAcceptInviteResponse {
   return {
     workspaceId: toPublicWorkspaceId(result.workspaceId),
     role: result.role,

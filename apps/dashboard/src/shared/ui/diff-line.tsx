@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export type DiffLineKind = "same" | "removed" | "added";
 
-export interface DiffLineProps {
+export interface IDiffLineProps {
   readonly kind: DiffLineKind;
   readonly children: ReactNode;
 }
@@ -21,7 +21,7 @@ const MARK_CLASSES: Record<DiffLineKind, string> = {
 
 const MARKS: Record<DiffLineKind, string> = { same: " ", removed: "−", added: "+" };
 
-export function DiffLine({ kind, children }: DiffLineProps) {
+export function DiffLine({ kind, children }: IDiffLineProps) {
   return (
     <div
       data-diff={kind}

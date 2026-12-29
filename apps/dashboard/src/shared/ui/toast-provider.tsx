@@ -1,16 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Toast } from "./toast.tsx";
-import { ToastContext, type ToastContent } from "./use-toast.ts";
+import { ToastContext, type IToastContent } from "./use-toast.ts";
 
-export interface ToastProviderProps {
+export interface IToastProviderProps {
   readonly children: ReactNode;
 }
 
 const VISIBLE_MS = 8_000;
 
 /** Shows one toast at a time: a new one takes the place of the last. */
-export function ToastProvider({ children }: ToastProviderProps) {
-  const [toast, setToast] = useState<ToastContent | null>(null);
+export function ToastProvider({ children }: IToastProviderProps) {
+  const [toast, setToast] = useState<IToastContent | null>(null);
 
   useEffect(() => {
     if (toast === null) {

@@ -1,26 +1,26 @@
 import type { Logger } from "@vetoflux/logger";
 import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
-import type { DeliverQueuedEmails } from "../../application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
+import type { IDeliverQueuedEmails } from "../../application/ports/use-cases/deliver-queued-emails.use-case.port.ts";
 import { EmailFailureCategories } from "../../domain/enums/email-failure-category.enum.ts";
 
-export interface DeliverQueuedEmailsJobSettings {
+export interface IDeliverQueuedEmailsJobSettings {
   batchSize: number;
   pollIntervalMs: number;
   maxBackoffMs: number;
 }
 
 export class DeliverQueuedEmailsJob {
-  readonly #deliverQueuedEmails: Pick<DeliverQueuedEmails, "execute">;
+  readonly #deliverQueuedEmails: Pick<IDeliverQueuedEmails, "execute">;
   readonly #logger: Logger;
-  readonly #settings: DeliverQueuedEmailsJobSettings;
+  readonly #settings: IDeliverQueuedEmailsJobSettings;
   #running = false;
   #loop: Promise<void> | null = null;
   #wake: (() => void) | null = null;
 
   constructor(deps: {
-    deliverQueuedEmails: Pick<DeliverQueuedEmails, "execute">;
+    deliverQueuedEmails: Pick<IDeliverQueuedEmails, "execute">;
     logger: Logger;
-    settings: DeliverQueuedEmailsJobSettings;
+    settings: IDeliverQueuedEmailsJobSettings;
   }) {
     this.#deliverQueuedEmails = deps.deliverQueuedEmails;
     this.#logger = deps.logger;

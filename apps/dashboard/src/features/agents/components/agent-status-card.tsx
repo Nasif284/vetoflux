@@ -1,9 +1,9 @@
 import { Card } from "../../../shared/ui/card.tsx";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import { PauseResumeButton } from "./pause-resume-button.tsx";
 
-export interface AgentStatusCardProps {
-  readonly agent: AgentSummary;
+export interface IAgentStatusCardProps {
+  readonly agent: IAgentSummary;
   readonly canEdit: boolean;
   readonly isResuming: boolean;
   readonly onPause: () => void;
@@ -27,7 +27,7 @@ export function AgentStatusCard({
   isResuming,
   onPause,
   onResume,
-}: AgentStatusCardProps) {
+}: IAgentStatusCardProps) {
   const copy = STATUS_COPY[agent.status];
 
   return (

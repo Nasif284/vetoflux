@@ -1,15 +1,15 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Dialog } from "../../../shared/ui/dialog.tsx";
 import { ErrorBanner } from "./error-banner.tsx";
 
-export interface ConfirmToolDialogProps {
+export interface IConfirmToolDialogProps {
   readonly title: string;
   readonly description: string;
   readonly message: string;
   readonly confirmLabel: string;
   readonly isPending: boolean;
-  readonly error: DisplayError | null;
+  readonly error: IDisplayError | null;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }
@@ -23,7 +23,7 @@ export function ConfirmToolDialog({
   error,
   onCancel,
   onConfirm,
-}: ConfirmToolDialogProps) {
+}: IConfirmToolDialogProps) {
   return (
     <Dialog
       open

@@ -10,7 +10,7 @@ import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-i
 import { AuthTypes } from "../../domain/enums/auth-type.enum.ts";
 import { UpstreamKinds } from "../../domain/enums/upstream-kind.enum.ts";
 import { UpstreamTransports } from "../../domain/enums/upstream-transport.enum.ts";
-import type { AddUpstreamInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
+import type { IAddUpstreamInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
 import { AddUpstreamUseCase } from "./add-upstream.use-case.ts";
 
 import { ListUpstreamsUseCase } from "./list-upstreams.use-case.ts";
@@ -31,7 +31,7 @@ function setup() {
   const addUpstream = new AddUpstreamUseCase({ transaction, sealer, ids, clock });
   const listUpstreams = new ListUpstreamsUseCase({ transaction });
 
-  async function seed(name: string, overrides: Partial<AddUpstreamInput> = {}): Promise<string> {
+  async function seed(name: string, overrides: Partial<IAddUpstreamInput> = {}): Promise<string> {
     clock.advanceSeconds(1);
     const result = await addUpstream.execute({
       workspaceId: WORKSPACE_ID,

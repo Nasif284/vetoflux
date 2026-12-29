@@ -3,15 +3,15 @@ import { Invite } from "../../../domain/entities/invite.entity.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
-import type { OpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
-import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../../ports/services/id-generator.port.ts";
+import type { IOpaqueTokenFactory } from "../../ports/services/opaque-token-factory.port.ts";
+import type { IUserDirectory } from "../../ports/services/user-directory.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  CreateInvite,
-  CreateInviteInput,
-  CreateInviteResult,
+  ICreateInvite,
+  ICreateInviteInput,
+  ICreateInviteResult,
 } from "../../ports/use-cases/invites/create-invite.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
@@ -19,7 +19,7 @@ import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-ent
 import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
 import { toCreateInviteResult } from "../../mappers/create-invite-result.mapper.ts";
 
-export interface CreateInviteSettings {
+export interface ICreateInviteSettings {
   dashboardOrigin: string;
   invitePath: string;
   inviteLimitPerHour: number;
@@ -33,7 +33,7 @@ function idempotencyScope(workspaceId: WorkspaceId): string {
   return `POST /workspaces/${workspaceId.value}/invites`;
 }
 
-function isCreateInviteResult(value: unknown): value is CreateInviteResult {
+function isCreateInviteResult(value: unknown): value is ICreateInviteResult {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -44,21 +44,21 @@ function isCreateInviteResult(value: unknown): value is CreateInviteResult {
   );
 }
 
-export class CreateInviteUseCase implements CreateInvite {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #users: UserDirectory;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
-  readonly #settings: CreateInviteSettings;
+export class CreateInviteUseCase implements ICreateInvite {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #users: IUserDirectory;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
+  readonly #settings: ICreateInviteSettings;
 
   constructor(deps: {
-    transaction: WorkspacesTransaction;
-    users: UserDirectory;
-    tokens: OpaqueTokenFactory;
-    ids: IdGenerator;
-    clock: Clock;
-    settings: CreateInviteSettings;
+    transaction: IWorkspacesTransaction;
+    users: IUserDirectory;
+    tokens: IOpaqueTokenFactory;
+    ids: IIdGenerator;
+    clock: IClock;
+    settings: ICreateInviteSettings;
   }) {
     this.#transaction = deps.transaction;
     this.#users = deps.users;
@@ -68,7 +68,7 @@ export class CreateInviteUseCase implements CreateInvite {
     this.#settings = deps.settings;
   }
 
-  async execute(input: CreateInviteInput): Promise<CreateInviteResult> {
+  async execute(input: ICreateInviteInput): Promise<ICreateInviteResult> {
     const email = EmailAddress.create(input.email);
     const role = InviteRole.create(input.role);
     const { workspaceId, userId } = input;

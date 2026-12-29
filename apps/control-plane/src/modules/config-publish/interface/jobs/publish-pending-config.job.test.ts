@@ -3,9 +3,9 @@ import { createLogger } from "@vetoflux/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CapturedLogDestination } from "../../../../../test/fakes/shared/services/captured-log-destination.ts";
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { ApplyPendingRevocationsResult } from "../../application/ports/use-cases/apply-pending-revocations.use-case.port.ts";
+import type { IApplyPendingRevocationsResult } from "../../application/ports/use-cases/apply-pending-revocations.use-case.port.ts";
 import type {
-  PublishPendingConfigInput,
+  IPublishPendingConfigInput,
   PublishPendingConfigResult,
 } from "../../application/ports/use-cases/publish-pending-config.use-case.port.ts";
 import {
@@ -54,7 +54,7 @@ class ScriptedPublish {
   answer: (skip: string[]) => PublishPendingConfigResult | Promise<PublishPendingConfigResult> =
     () => NOTHING;
 
-  async execute(input: PublishPendingConfigInput): Promise<PublishPendingConfigResult> {
+  async execute(input: IPublishPendingConfigInput): Promise<PublishPendingConfigResult> {
     const skip = input.skip.map((workspaceId) => workspaceId.value);
     this.skips.push(skip);
     return this.answer(skip);
@@ -67,10 +67,10 @@ class ScriptedPublish {
 
 class ScriptedRevocations {
   runs = 0;
-  answer: () => Promise<ApplyPendingRevocationsResult> = () =>
+  answer: () => Promise<IApplyPendingRevocationsResult> = () =>
     Promise.resolve({ pending: 0, oldestPendingMs: null, failed: 0 });
 
-  execute(): Promise<ApplyPendingRevocationsResult> {
+  execute(): Promise<IApplyPendingRevocationsResult> {
     this.runs += 1;
     return this.answer();
   }

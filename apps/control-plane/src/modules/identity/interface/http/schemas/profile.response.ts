@@ -1,6 +1,6 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
-export interface ProfileResponse {
+export interface IProfileResponse {
   id: string;
   email: string;
   displayName: string;
@@ -8,7 +8,7 @@ export interface ProfileResponse {
 }
 
 @ApiSchema({ name: "ProfileResponse" })
-export class ProfileResponseDoc implements ProfileResponse {
+export class ProfileResponseDoc implements IProfileResponse {
   @ApiProperty({ type: String, pattern: "^usr_[0-9a-f]{32}$" })
   id!: string;
 

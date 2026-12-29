@@ -56,19 +56,19 @@ function hoursFromNow(hours: number): Date {
   return new Date(Date.now() + hours * HOUR_MS);
 }
 
-interface IdRow {
+interface IIdRow {
   id: string;
 }
 
-interface CountRow {
+interface ICountRow {
   n: bigint;
 }
 
-interface SmallCountRow {
+interface ISmallCountRow {
   n: number;
 }
 
-interface TextRow {
+interface ITextRow {
   v: string | null;
 }
 
@@ -91,7 +91,7 @@ function insertUser(
     VALUES (${id}::uuid, ${email}::citext, ${displayName}, 'stamp', now(), now(), 1)`;
 }
 
-interface WorkspaceOptions {
+interface IWorkspaceOptions {
   name?: string;
   status?: string;
 }
@@ -101,7 +101,7 @@ function insertWorkspace(
   id: string,
   slug: string,
   createdBy: string,
-  options: WorkspaceOptions = {},
+  options: IWorkspaceOptions = {},
 ): Promise<number> {
   const name = options.name ?? "Test Workspace";
   const status = options.status ?? "active";
@@ -122,7 +122,7 @@ function insertMembership(
     VALUES (${id}::uuid, ${workspaceId}::uuid, ${userId}::uuid, ${role}, now())`;
 }
 
-interface InviteOptions {
+interface IInviteOptions {
   createdAt?: Date | null;
   expiresAt?: Date;
 }
@@ -134,7 +134,7 @@ function insertInvite(
   email: string,
   role: string,
   hashHex: string,
-  options: InviteOptions = {},
+  options: IInviteOptions = {},
 ): Promise<number> {
   const createdAt = options.createdAt ?? null;
   const expiresAt = options.expiresAt ?? daysFromNow(3);
@@ -159,7 +159,7 @@ function insertInviteAsApp(
             ${expiresAt}::timestamptz, ${USER_A}::uuid)`;
 }
 
-interface KeyOptions {
+interface IKeyOptions {
   key?: string;
   scope?: string;
   requestHashHex?: string;
@@ -170,7 +170,7 @@ function insertKey(
   db: Queryable,
   id: string,
   userId: string,
-  options: KeyOptions = {},
+  options: IKeyOptions = {},
 ): Promise<number> {
   const key = options.key ?? `key-${id}`;
   const scope = options.scope ?? "POST /workspaces";
@@ -206,14 +206,14 @@ function insertEvent(
     VALUES (${id}::uuid, ${workspaceId}::uuid, 'vf.config', ${eventType}, 1, decode('00', 'hex'))`;
 }
 
-interface InviteContext {
+interface IInviteContext {
   userId: string;
   tokenHashHex: string;
 }
 
 function withInviteToken<T>(
   db: PrismaClient,
-  context: InviteContext,
+  context: IInviteContext,
   work: (tx: TransactionClient) => Promise<T>,
 ): Promise<T> {
   return db.$transaction(async (tx) => {
@@ -227,7 +227,7 @@ function markInviteAccepted(tx: Queryable, userId: string): Promise<number> {
   return tx.$executeRaw`UPDATE invites SET accepted_at = now(), accepted_by = ${userId}::uuid`;
 }
 
-function ids(rows: IdRow[]): string[] {
+function ids(rows: IIdRow[]): string[] {
   return rows.map((row) => row.id);
 }
 
@@ -272,7 +272,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     await insertKey(admin, KEY_B, USER_B);
   });
 
-  async function adminCount(query: Promise<CountRow[]>): Promise<bigint> {
+  async function adminCount(query: Promise<ICountRow[]>): Promise<bigint> {
     return (await onlyRow(query)).n;
   }
 
@@ -283,14 +283,14 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const visible = await withWorkspace(
         app,
         context,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
       );
       const readB = await withWorkspace(
         app,
         context,
         (tx) =>
           tx.$queryRaw<
-            IdRow[]
+            IIdRow[]
           >`SELECT id::text AS id FROM workspaces WHERE id = ${WORKSPACE_B}::uuid`,
       );
 
@@ -312,7 +312,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       ).rejects.toThrow(/permission denied/i);
       const name = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT name AS v FROM workspaces WHERE id = ${WORKSPACE_B}::uuid`,
       );
       expect(name.v).toBe("Test Workspace");
@@ -324,7 +324,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const visible = await withWorkspace(
         app,
         context,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM memberships ORDER BY id`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM memberships ORDER BY id`,
       );
       const updated = await withWorkspace(
         app,
@@ -343,7 +343,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       expect(deleted).toBe(0);
       const role = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT role AS v FROM memberships WHERE id = ${MEMBERSHIP_B}::uuid`,
       );
       expect(role.v).toBe("owner");
@@ -355,7 +355,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const visible = await withWorkspace(
         app,
         context,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM invites ORDER BY id`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM invites ORDER BY id`,
       );
       const updated = await withWorkspace(
         app,
@@ -374,7 +374,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       expect(deleted).toBe(0);
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT accepted_at::text AS v FROM invites WHERE id = ${INVITE_B}::uuid`,
       );
       expect(row.v).toBeNull();
@@ -412,17 +412,17 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const workspaces = await withUser(
         app,
         USER_A,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
       );
       const memberships = await withUser(
         app,
         USER_A,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM memberships ORDER BY id`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM memberships ORDER BY id`,
       );
       const invites = await withUser(
         app,
         USER_A,
-        (tx) => tx.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM invites`,
+        (tx) => tx.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM invites`,
       );
 
       expect(ids(workspaces)).toEqual([WORKSPACE_A]);
@@ -478,7 +478,9 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       );
 
       const row = await onlyRow(
-        admin.$queryRaw<TextRow[]>`SELECT role AS v FROM memberships WHERE id = ${rowId(54)}::uuid`,
+        admin.$queryRaw<
+          ITextRow[]
+        >`SELECT role AS v FROM memberships WHERE id = ${rowId(54)}::uuid`,
       );
       expect(row.v).toBe("owner");
     });
@@ -493,7 +495,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
       const count = await adminCount(
         admin.$queryRaw<
-          CountRow[]
+          ICountRow[]
         >`SELECT count(*) AS n FROM memberships WHERE workspace_id = ${newWorkspace}::uuid`,
       );
       expect(count).toBe(1n);
@@ -618,11 +620,13 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       });
 
       const membership = await onlyRow(
-        admin.$queryRaw<TextRow[]>`SELECT role AS v FROM memberships WHERE id = ${rowId(77)}::uuid`,
+        admin.$queryRaw<
+          ITextRow[]
+        >`SELECT role AS v FROM memberships WHERE id = ${rowId(77)}::uuid`,
       );
       const invite = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT accepted_by::text AS v FROM invites WHERE id = ${INVITE_A}::uuid`,
       );
       expect(marked).toBe(1);
@@ -679,7 +683,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT created_at::text AS v FROM invites WHERE id = ${rowId(81)}::uuid`,
       );
       expect(row.v).not.toBeNull();
@@ -704,7 +708,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const rows = await withInviteToken(
         app,
         invitee,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM invites`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM invites`,
       );
 
       expect(ids(rows)).toEqual([INVITE_A]);
@@ -714,7 +718,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const rows = await withInviteToken(
         app,
         { userId: USER_C, tokenHashHex: TOKEN_HASH_UNKNOWN },
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM invites`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM invites`,
       );
 
       expect(rows).toEqual([]);
@@ -818,7 +822,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     it("the same email can have open invites in two different workspaces", async () => {
       const count = await adminCount(
         admin.$queryRaw<
-          CountRow[]
+          ICountRow[]
         >`SELECT count(*) AS n FROM invites WHERE email = ${EMAIL_C}::citext AND accepted_at IS NULL`,
       );
 
@@ -826,7 +830,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     });
   });
 
-  interface ProfileRow {
+  interface IProfileRow {
     membership_id: string;
     user_id: string;
     role: string;
@@ -836,8 +840,8 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     display_name: string;
   }
 
-  function profilesOf(db: Queryable, workspaceId: string): Promise<ProfileRow[]> {
-    return db.$queryRaw<ProfileRow[]>`
+  function profilesOf(db: Queryable, workspaceId: string): Promise<IProfileRow[]> {
+    return db.$queryRaw<IProfileRow[]>`
       SELECT * FROM workspaces_member_profiles(${workspaceId}::uuid) ORDER BY email`;
   }
 
@@ -890,14 +894,14 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
     it("PUBLIC cannot execute it, and s4_app can", async () => {
       const publicGrants = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
+        admin.$queryRaw<ICountRow[]>`
           SELECT count(*) AS n
           FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS acl
           WHERE p.proname = 'workspaces_member_profiles'
             AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'`,
       );
       const appCanExecute = await onlyRow(
-        admin.$queryRaw<TextRow[]>`
+        admin.$queryRaw<ITextRow[]>`
           SELECT has_function_privilege('s4_app', p.oid, 'EXECUTE')::text AS v
           FROM pg_proc p
           WHERE p.proname = 'workspaces_member_profiles'`,
@@ -924,7 +928,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
     function countInviteEmails(db: Queryable, workspaceId: string): Promise<number> {
       return onlyRow(
         db.$queryRaw<
-          SmallCountRow[]
+          ISmallCountRow[]
         >`SELECT workspaces_invite_emails_since(${workspaceId}::uuid, ${since}::timestamptz) AS n`,
       ).then((row) => row.n);
     }
@@ -973,14 +977,14 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
     it("PUBLIC cannot execute it, and s4_app can", async () => {
       const publicGrants = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
+        admin.$queryRaw<ICountRow[]>`
           SELECT count(*) AS n
           FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS acl
           WHERE p.proname = 'workspaces_invite_emails_since'
             AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'`,
       );
       const appCanExecute = await onlyRow(
-        admin.$queryRaw<TextRow[]>`
+        admin.$queryRaw<ITextRow[]>`
           SELECT has_function_privilege('s4_app', p.oid, 'EXECUTE')::text AS v
           FROM pg_proc p
           WHERE p.proname = 'workspaces_invite_emails_since'`,
@@ -994,14 +998,14 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
   describe("workspaces_count_created_by", () => {
     it("PUBLIC cannot execute it, and s4_app can", async () => {
       const publicGrants = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
+        admin.$queryRaw<ICountRow[]>`
           SELECT count(*) AS n
           FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS acl
           WHERE p.proname = 'workspaces_count_created_by'
             AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'`,
       );
       const appCanExecute = await onlyRow(
-        admin.$queryRaw<TextRow[]>`
+        admin.$queryRaw<ITextRow[]>`
           SELECT has_function_privilege('s4_app', p.oid, 'EXECUTE')::text AS v
           FROM pg_proc p
           WHERE p.proname = 'workspaces_count_created_by'`,
@@ -1054,7 +1058,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT template AS v FROM email_outbox WHERE id = ${rowId(110)}::uuid`,
       );
       expect(row.v).toBe("invite");
@@ -1085,7 +1089,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
         withWorkspace(
           app,
           context,
-          (tx) => tx.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM email_outbox`,
+          (tx) => tx.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM email_outbox`,
         ),
       ).rejects.toThrow(/permission denied/i);
       await expect(
@@ -1114,7 +1118,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const rows = await withUser(
         app,
         USER_A,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM idempotency_keys`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM idempotency_keys`,
       );
 
       expect(ids(rows)).toEqual([KEY_A]);
@@ -1130,7 +1134,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT result::text AS v FROM idempotency_keys WHERE id = ${KEY_B}::uuid`,
       );
       expect(changed).toBe(0);
@@ -1147,7 +1151,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT result::text AS v FROM idempotency_keys WHERE id = ${KEY_A}::uuid`,
       );
       expect(changed).toBe(1);
@@ -1240,7 +1244,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
       const count = await adminCount(
         admin.$queryRaw<
-          CountRow[]
+          ICountRow[]
         >`SELECT count(*) AS n FROM idempotency_keys WHERE user_id = ${USER_B}::uuid`,
       );
       expect(count).toBe(0n);
@@ -1257,7 +1261,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       );
 
       const count = await adminCount(
-        admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM outbox_events`,
+        admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`,
       );
       expect(count).toBe(1n);
     });
@@ -1279,7 +1283,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
         withWorkspace(
           app,
           context,
-          (tx) => tx.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM outbox_events`,
+          (tx) => tx.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`,
         ),
       ).rejects.toThrow(/permission denied/i);
       await expect(
@@ -1306,7 +1310,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT event_type AS v FROM outbox_events WHERE id = ${rowId(134)}::uuid`,
       );
       expect(row.v).toBe("membership.added");
@@ -1338,7 +1342,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const rows = await withInviteToken(
         app,
         holder,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
       );
 
       expect(ids(rows)).toEqual([WORKSPACE_A]);
@@ -1348,7 +1352,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const rows = await withInviteToken(
         app,
         { userId: USER_C, tokenHashHex: TOKEN_HASH_B },
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM workspaces ORDER BY id`,
       );
 
       expect(ids(rows)).toEqual([WORKSPACE_B]);
@@ -1358,7 +1362,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const rows = await withInviteToken(
         app,
         { userId: USER_C, tokenHashHex: TOKEN_HASH_UNKNOWN },
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM workspaces`,
       );
 
       expect(rows).toEqual([]);
@@ -1368,7 +1372,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       const rows = await withUser(
         app,
         USER_C,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM workspaces`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM workspaces`,
       );
 
       expect(rows).toEqual([]);
@@ -1387,7 +1391,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
       ).rejects.toThrow(/permission denied/i);
       const name = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT name AS v FROM workspaces WHERE id = ${WORKSPACE_A}::uuid`,
       );
       expect(name.v).toBe("Test Workspace");
@@ -1517,7 +1521,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
         context,
         (tx) =>
           tx.$queryRaw<
-            IdRow[]
+            IIdRow[]
           >`SELECT id::text AS id FROM workspaces WHERE id = ${WORKSPACE_A}::uuid FOR UPDATE`,
       );
 
@@ -1530,7 +1534,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
         context,
         (tx) =>
           tx.$queryRaw<
-            IdRow[]
+            IIdRow[]
           >`SELECT id::text AS id FROM workspaces WHERE id = ${WORKSPACE_B}::uuid FOR UPDATE`,
       );
 

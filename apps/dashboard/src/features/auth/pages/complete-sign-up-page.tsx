@@ -5,12 +5,12 @@ import { AuthLayout } from "../../../shared/ui/auth-layout.tsx";
 import { CompleteSignUpForm } from "../components/complete-sign-up-form.tsx";
 import { LinkProblem } from "../components/link-problem.tsx";
 
-export interface CompleteSignUpPageProps {
+export interface ICompleteSignUpPageProps {
   readonly signUpPath: string;
   readonly loginPath: string;
 }
 
-export function CompleteSignUpPage({ signUpPath, loginPath }: CompleteSignUpPageProps) {
+export function CompleteSignUpPage({ signUpPath, loginPath }: ICompleteSignUpPageProps) {
   const location = useLocation();
   const [token] = useState<string | null>(() => consumeFragmentToken(location.hash));
   const [problem, setProblem] = useState<"expired" | "conflict" | null>(

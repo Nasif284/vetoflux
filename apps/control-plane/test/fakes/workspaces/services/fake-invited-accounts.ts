@@ -1,14 +1,14 @@
 import type {
-  InvitedAccount,
-  InvitedAccountRequest,
-  InvitedAccounts,
+  IInvitedAccount,
+  IInvitedAccountRequest,
+  IInvitedAccounts,
 } from "../../../../src/modules/workspaces/application/ports/services/invited-accounts.port.ts";
 import type { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { InMemoryWorkspacesStore } from "../repositories/in-memory-workspaces-store.ts";
 import type { InMemoryWorkspacesTransaction } from "./in-memory-workspaces-transaction.ts";
 
-export interface FakeAccount {
+export interface IFakeAccount {
   userId: UserId;
   email: EmailAddress;
   displayName: string;
@@ -18,8 +18,8 @@ export interface FakeAccount {
 const VERIFIED_AT = new Date("2026-12-09T08:30:00Z");
 const SESSION_EXPIRES_AT = new Date("2026-12-31T00:00:00Z");
 
-export class FakeInvitedAccounts implements InvitedAccounts {
-  readonly accounts: FakeAccount[] = [];
+export class FakeInvitedAccounts implements IInvitedAccounts {
+  readonly accounts: IFakeAccount[] = [];
   readonly #store: InMemoryWorkspacesStore;
   readonly #transaction: InMemoryWorkspacesTransaction;
   readonly #newUserIds: string[];
@@ -45,7 +45,7 @@ export class FakeInvitedAccounts implements InvitedAccounts {
     this.#failAfterJoin = error;
   }
 
-  async register<T>(request: InvitedAccountRequest<T>): Promise<InvitedAccount<T>> {
+  async register<T>(request: IInvitedAccountRequest<T>): Promise<IInvitedAccount<T>> {
     this.calls += 1;
     if (this.#failBeforeJoin !== null) {
       throw this.#failBeforeJoin;

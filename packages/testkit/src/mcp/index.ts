@@ -3,8 +3,8 @@ export {
   FakeMcpServer,
   type FakeMcpAnswerMode,
   type FakeMcpBehaviour,
-  type FakeMcpRequest,
-  type FakeMcpServerOptions,
+  type IFakeMcpRequest,
+  type IFakeMcpServerOptions,
   type FakeMcpTransport,
 } from "./fake-mcp-server.ts";
-export { createTestCertificate, type TestCertificate } from "./test-certificate.ts";
+export { createTestCertificate, type ITestCertificate } from "./test-certificate.ts";

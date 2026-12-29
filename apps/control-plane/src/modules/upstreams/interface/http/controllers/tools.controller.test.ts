@@ -341,7 +341,7 @@ async function setupManager(): Promise<Context> {
   return context;
 }
 
-interface Route {
+interface IRoute {
   name: string;
   action: "read" | "manage_agents";
   call: (
@@ -356,7 +356,7 @@ function inWorkspace(path: string, workspace: string | undefined): string {
   return workspace === undefined ? path : path.replace(/ws_[^/]+/, workspace);
 }
 
-const ROUTES: Route[] = [
+const ROUTES: IRoute[] = [
   {
     name: "list",
     action: "read",

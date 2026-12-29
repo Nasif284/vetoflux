@@ -8,7 +8,7 @@ import {
   type WorkspaceConfig,
 } from "@vetoflux/proto";
 import { ErrorCodes } from "@vetoflux/errors";
-import { startRedis, type StartedRedis } from "@vetoflux/testkit/redis";
+import { startRedis, type IStartedRedis } from "@vetoflux/testkit/redis";
 import type { Redis } from "ioredis";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { createConfigPublisher } from "../../../src/config-publisher/config-publisher.factory.ts";
@@ -52,7 +52,7 @@ const gatewayBinding = (upstreamId: string): string =>
 describe("the config publisher process", () => {
   const { adminUrl, urls } = inject("postgres");
   let admin: PrismaClient;
-  let redis: StartedRedis;
+  let redis: IStartedRedis;
   let store: Redis;
   let logs: CapturedLogDestination;
   let running: INestApplicationContext[] = [];

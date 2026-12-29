@@ -1,7 +1,7 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { UPSTREAM_TRANSPORT_VALUES } from "../../../domain/enums/upstream-transport.enum.ts";
 
-export interface ConnectionTestResponse {
+export interface IConnectionTestResponse {
   reachable: true;
   toolCount: number;
   durationMs: number;
@@ -9,7 +9,7 @@ export interface ConnectionTestResponse {
 }
 
 @ApiSchema({ name: "ConnectionTestResponse" })
-export class ConnectionTestResponseDoc implements ConnectionTestResponse {
+export class ConnectionTestResponseDoc implements IConnectionTestResponse {
   @ApiProperty({ type: Boolean, enum: [true], description: "A failed test answers 422 instead." })
   reachable!: true;
 

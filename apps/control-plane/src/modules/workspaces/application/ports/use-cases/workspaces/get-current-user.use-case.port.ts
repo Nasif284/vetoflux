@@ -1,18 +1,18 @@
-import type { MyWorkspace } from "../../repositories/membership.repository.port.ts";
+import type { IMyWorkspace } from "../../repositories/membership.repository.port.ts";
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { CurrentUserProfile } from "../../services/user-directory.port.ts";
+import type { ICurrentUserProfile } from "../../services/user-directory.port.ts";
 
-export interface GetCurrentUserInput {
+export interface IGetCurrentUserInput {
   userId: UserId;
 }
 
-export interface GetCurrentUserResult {
-  user: CurrentUserProfile;
-  workspaces: MyWorkspace[];
+export interface IGetCurrentUserResult {
+  user: ICurrentUserProfile;
+  workspaces: IMyWorkspace[];
 }
 
-export interface GetCurrentUser {
-  execute(input: GetCurrentUserInput): Promise<GetCurrentUserResult>;
+export interface IGetCurrentUser {
+  execute(input: IGetCurrentUserInput): Promise<IGetCurrentUserResult>;
 }
 
 export const GET_CURRENT_USER = Symbol("GetCurrentUser");

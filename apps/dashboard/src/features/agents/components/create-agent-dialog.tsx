@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { selectProps, textFieldProps } from "../../../shared/lib/field-props.ts";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -10,7 +10,7 @@ import { Select } from "../../../shared/ui/select.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { ENVIRONMENT_OPTIONS, Environments } from "../constants/environments.ts";
 import { useCreateAgent } from "../hooks/use-create-agent.ts";
-import type { CreateAgentInput } from "../interfaces/agents.interfaces.ts";
+import type { ICreateAgentInput } from "../interfaces/agents.interfaces.ts";
 import { mapCreateAgentError } from "../messages/agents.messages.ts";
 import {
   type CreateAgentField,
@@ -19,7 +19,7 @@ import {
 } from "../validators/create-agent.schema.ts";
 import { ErrorBanner } from "./error-banner.tsx";
 
-export interface CreateAgentDialogProps {
+export interface ICreateAgentDialogProps {
   readonly workspaceId: string;
   readonly onClose: () => void;
 }
@@ -32,16 +32,16 @@ const FIELD_ORDER: readonly CreateAgentField[] = [
   "maxCallsPerDay",
 ];
 
-export function CreateAgentDialog({ workspaceId, onClose }: CreateAgentDialogProps) {
+export function CreateAgentDialog({ workspaceId, onClose }: ICreateAgentDialogProps) {
   const formId = useId();
   const createAgent = useCreateAgent(workspaceId);
-  const [banner, setBanner] = useState<DisplayError | null>(null);
+  const [banner, setBanner] = useState<IDisplayError | null>(null);
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<CreateAgentFormValues, unknown, CreateAgentInput>({
+  } = useForm<CreateAgentFormValues, unknown, ICreateAgentInput>({
     resolver: zodResolver(createAgentSchema),
     defaultValues: {
       name: "",
@@ -52,7 +52,7 @@ export function CreateAgentDialog({ workspaceId, onClose }: CreateAgentDialogPro
     },
   });
 
-  function submit(input: CreateAgentInput): void {
+  function submit(input: ICreateAgentInput): void {
     setBanner(null);
     createAgent.mutate(input, {
       onSuccess: onClose,

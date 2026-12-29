@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "../../../shared/ui/use-toast.ts";
-import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { syncedToast } from "../messages/sync.messages.ts";
 import { useRefreshUpstreams } from "./use-refresh-upstreams.ts";
 import { useUpstreamsService } from "./use-upstreams-service.ts";
@@ -11,7 +11,7 @@ export function useSyncTools(workspaceId: string) {
   const showToast = useToast();
 
   return useMutation({
-    mutationFn: ({ id }: Pick<UpstreamSummary, "id" | "name">) =>
+    mutationFn: ({ id }: Pick<IUpstreamSummary, "id" | "name">) =>
       upstreamsService.syncTools(workspaceId, id),
     onSuccess: (result, { name }) => {
       showToast(syncedToast(name, result));

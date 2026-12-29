@@ -1,29 +1,29 @@
 import type { CredentialState } from "../enums/credential-state.enum.ts";
 import type {
-  SealedCredential,
-  SnapshotAgent,
-  SnapshotKey,
-  SnapshotUpstream,
-  SnapshotWorkspace,
+  ISealedCredential,
+  ISnapshotAgent,
+  ISnapshotKey,
+  ISnapshotUpstream,
+  ISnapshotWorkspace,
 } from "./config-snapshot.value-object.ts";
 
-export type BundleKey = Pick<SnapshotKey, "keyHash" | "mode" | "expiresAt">;
+export type BundleKey = Pick<ISnapshotKey, "keyHash" | "mode" | "expiresAt">;
 
-export interface BundleAgent extends SnapshotAgent {
+export interface IBundleAgent extends ISnapshotAgent {
   keys: readonly BundleKey[];
 }
 
-export interface BundleUpstream extends Omit<SnapshotUpstream, "credential" | "needsCredential"> {
+export interface IBundleUpstream extends Omit<ISnapshotUpstream, "credential" | "needsCredential"> {
   credentialState: CredentialState;
   /** Sealed for the gateway; set only when the state is sealed. */
-  credential: SealedCredential | null;
+  credential: ISealedCredential | null;
   /** 0 when no credential is stored. */
   credentialVersion: number;
 }
 
-export interface BundleContent {
-  workspace: SnapshotWorkspace;
+export interface IBundleContent {
+  workspace: ISnapshotWorkspace;
   publishedAt: Date;
-  agents: readonly BundleAgent[];
-  upstreams: readonly BundleUpstream[];
+  agents: readonly IBundleAgent[];
+  upstreams: readonly IBundleUpstream[];
 }

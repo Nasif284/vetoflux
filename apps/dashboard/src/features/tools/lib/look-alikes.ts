@@ -61,12 +61,12 @@ const PUNCTUATION = /\p{P}/u;
 // Two patterns, both linear: a single one for either kind of key was slow on many quotes.
 const JSON_KEYS = [/^ *"(?:[^"\\\n]|\\.)*"(?=\s*:)/gmu, /"[^"\n]*"(?=\s*:)/gu];
 
-export interface FoundCharacter {
+export interface IFoundCharacter {
   readonly index: number;
   readonly character: string;
 }
 
-function charactersOf(part: string, start: number): FoundCharacter[] {
+function charactersOf(part: string, start: number): IFoundCharacter[] {
   return [...part.matchAll(NON_ASCII)].map(({ 0: character, index }) => ({
     index: start + index,
     character,
@@ -107,7 +107,7 @@ function standsAlone(text: string, start: number, word: string): boolean {
   );
 }
 
-function findInWords(text: string): FoundCharacter[] {
+function findInWords(text: string): IFoundCharacter[] {
   return [...text.matchAll(ESCAPE_OR_WORD)].flatMap(({ 0: word, index: start }) => {
     if (word.startsWith("\\") || UNIT.test(word)) {
       return [];
@@ -132,7 +132,7 @@ function findInWords(text: string): FoundCharacter[] {
 }
 
 /** Letters of any other script in the middle of a Latin word, as in "gסogle". */
-function findForeignRuns(word: string, start: number): FoundCharacter[] {
+function findForeignRuns(word: string, start: number): IFoundCharacter[] {
   return [...word.matchAll(FOREIGN_RUN)]
     .filter(({ 0: run, index }) => isBetween(word, index, run, LATIN) && !isProse(run))
     .flatMap(({ 0: run, index }) => charactersOf(run, start + index));
@@ -156,7 +156,7 @@ function isAsciiForm(character: string): boolean {
 }
 
 /** Characters that are ordinary in their own text, but not between ASCII ones. */
-function findBetweenAscii(text: string): FoundCharacter[] {
+function findBetweenAscii(text: string): IFoundCharacter[] {
   return [...text.matchAll(NON_ASCII_RUN)]
     .filter(({ 0: run, index }) => {
       const characters = Array.from(run);
@@ -171,7 +171,7 @@ function findBetweenAscii(text: string): FoundCharacter[] {
 }
 
 /** Digits of another script next to a Latin word: the Bengali 4, for example, looks like an 8. */
-function findDigits(text: string): FoundCharacter[] {
+function findDigits(text: string): IFoundCharacter[] {
   return [...text.matchAll(DIGIT_RUN)]
     .filter(({ 0: run, index }) => {
       const before = text
@@ -185,7 +185,7 @@ function findDigits(text: string): FoundCharacter[] {
 }
 
 /** Security: nobody reads a host or an e-mail address closely, so hardly anything passes there. */
-function findInAddresses(text: string): FoundCharacter[] {
+function findInAddresses(text: string): IFoundCharacter[] {
   return [...text.matchAll(TOKEN)]
     .filter(([token]) => ADDRESS.test(token) && !FILE_NAME.test(token))
     .flatMap(({ 0: token, index: start }) =>
@@ -201,14 +201,14 @@ function findInAddresses(text: string): FoundCharacter[] {
 }
 
 /** Security: the name of a field is not read closely either. */
-function findInKeys(text: string): FoundCharacter[] {
+function findInKeys(text: string): IFoundCharacter[] {
   return JSON_KEYS.flatMap((pattern) =>
     [...text.matchAll(pattern)].flatMap(({ 0: key, index }) => charactersOf(key, index)),
   );
 }
 
 /** Security: characters that a person would take for others, as in the name of a fake host. */
-export function findLookAlikes(text: string): FoundCharacter[] {
+export function findLookAlikes(text: string): IFoundCharacter[] {
   const found = new Map(
     [
       ...charactersOf(text, 0).filter(({ character }) => isAsciiForm(character)),

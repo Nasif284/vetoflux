@@ -2,9 +2,9 @@ import type { Pagination } from "../../../../shared/domain/value-objects/paginat
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  ToolFingerprintRepository,
-  ToolFingerprintsPage,
-  ToolHashes,
+  IToolFingerprintRepository,
+  IToolFingerprintsPage,
+  IToolHashes,
 } from "../../application/ports/repositories/tool-fingerprint.repository.port.ts";
 import type { ToolFingerprint } from "../../domain/entities/tool-fingerprint.entity.ts";
 import { ToolFingerprintStatuses } from "../../domain/enums/tool-fingerprint-status.enum.ts";
@@ -22,7 +22,7 @@ function hexOf({ description, schema }: FingerprintHashes) {
   };
 }
 
-export class PrismaToolFingerprintRepository implements ToolFingerprintRepository {
+export class PrismaToolFingerprintRepository implements IToolFingerprintRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -31,7 +31,7 @@ export class PrismaToolFingerprintRepository implements ToolFingerprintRepositor
 
   async findByHashes(
     workspaceId: WorkspaceId,
-    wanted: readonly ToolHashes[],
+    wanted: readonly IToolHashes[],
   ): Promise<ToolFingerprint[]> {
     if (wanted.length === 0) {
       return [];
@@ -86,7 +86,7 @@ export class PrismaToolFingerprintRepository implements ToolFingerprintRepositor
     workspaceId: WorkspaceId,
     toolId: ToolId,
     pagination: Pagination,
-  ): Promise<ToolFingerprintsPage> {
+  ): Promise<IToolFingerprintsPage> {
     const where = { workspaceId: workspaceId.value, toolId: toolId.value };
     const rows = await this.#tx.toolFingerprint.findMany({
       where,

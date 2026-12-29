@@ -1,10 +1,10 @@
-export interface RequestPasswordResetInput {
+export interface IRequestPasswordResetInput {
   email: string;
   ip: string | null;
 }
 
-export interface RequestPasswordReset {
-  execute(input: RequestPasswordResetInput): Promise<void>;
+export interface IRequestPasswordReset {
+  execute(input: IRequestPasswordResetInput): Promise<void>;
 }
 
 export const REQUEST_PASSWORD_RESET = Symbol("RequestPasswordReset");

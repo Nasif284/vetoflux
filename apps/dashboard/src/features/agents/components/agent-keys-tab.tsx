@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconKey } from "../../../shared/ui/icons/key.tsx";
@@ -7,9 +7,9 @@ import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
 import { useAgentKeys } from "../hooks/use-agent-keys.ts";
 import type {
-  AgentKeySummary,
-  AgentSummary,
-  CreatedAgentKey,
+  IAgentKeySummary,
+  IAgentSummary,
+  ICreatedAgentKey,
 } from "../interfaces/agents.interfaces.ts";
 import { KEY_ALREADY_REVOKED_COPY, mapLoadError } from "../messages/agents.messages.ts";
 import { AgentKeyRow } from "./agent-key-row.tsx";
@@ -21,13 +21,13 @@ import { Note } from "./note.tsx";
 import { PageLinks } from "./page-links.tsx";
 import { RevokeKeyDialog } from "./revoke-key-dialog.tsx";
 
-export interface AgentKeysTabProps {
+export interface IAgentKeysTabProps {
   readonly workspaceId: string;
-  readonly agent: AgentSummary;
+  readonly agent: IAgentSummary;
   readonly canEdit: boolean;
   readonly page: number;
   readonly onPageChange: (page: number) => void;
-  readonly onNotice: (notice: DisplayError | null) => void;
+  readonly onNotice: (notice: IDisplayError | null) => void;
 }
 
 export function AgentKeysTab({
@@ -37,12 +37,12 @@ export function AgentKeysTab({
   page,
   onPageChange,
   onNotice,
-}: AgentKeysTabProps) {
+}: IAgentKeysTabProps) {
   const keysQuery = useAgentKeys(workspaceId, agent.id, page);
   const [createOpen, setCreateOpen] = useState(false);
   // Security: the full key lives only in this state, until the person says that it is saved.
-  const [createdKey, setCreatedKey] = useState<CreatedAgentKey | null>(null);
-  const [revoking, setRevoking] = useState<AgentKeySummary | null>(null);
+  const [createdKey, setCreatedKey] = useState<ICreatedAgentKey | null>(null);
+  const [revoking, setRevoking] = useState<IAgentKeySummary | null>(null);
 
   function renderKeys() {
     if (keysQuery.isPending) {

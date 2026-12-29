@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MyInvite } from "../../../application/ports/repositories/my-invite.repository.port.ts";
-import type { ListMyInvitesResult } from "../../../application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
+import type { IMyInvite } from "../../../application/ports/repositories/my-invite.repository.port.ts";
+import type { IListMyInvitesResult } from "../../../application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { toMyInvitePage, toMyInviteResponse } from "./my-invite.presenter.ts";
@@ -9,7 +9,7 @@ const EXPIRES = new Date("2026-12-15T10:00:00Z");
 const INVITE_UUID = "0193a5e3-7b1c-7d2e-8f3a-4b5c6d7e8f01";
 const RESPONSE_KEYS = ["expiresAt", "id", "inviterDisplayName", "role", "workspaceName"];
 
-function aMyInvite(overrides: Partial<MyInvite> = {}): MyInvite {
+function aMyInvite(overrides: Partial<IMyInvite> = {}): IMyInvite {
   return {
     inviteId: InviteId.create(INVITE_UUID),
     workspaceName: "Acme",
@@ -44,7 +44,7 @@ describe("toMyInviteResponse", () => {
 
 describe("toMyInvitePage", () => {
   it("puts the invites in data and where the page sits in meta", () => {
-    const result: ListMyInvitesResult = {
+    const result: IListMyInvitesResult = {
       items: [aMyInvite()],
       page: 2,
       limit: 10,

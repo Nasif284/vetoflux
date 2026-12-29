@@ -1,29 +1,29 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../../shared/api-client/api-error.ts";
-import { createHttpClient, type HttpClient } from "../../../shared/api-client/http-client.ts";
+import { createHttpClient, type IHttpClient } from "../../../shared/api-client/http-client.ts";
 import type { UnauthenticatedReason } from "../interfaces/auth.interfaces.ts";
 import { bootSession } from "./boot-session.ts";
-import { createRefreshCoordinator, type RefreshCoordinator } from "./refresh-coordinator.ts";
+import { createRefreshCoordinator, type IRefreshCoordinator } from "./refresh-coordinator.ts";
 import { createSessionStore, type SessionStore } from "./session-store.ts";
-import { createSignOutBroadcast, type SignOutBroadcast } from "./sign-out-broadcast.ts";
+import { createSignOutBroadcast, type ISignOutBroadcast } from "./sign-out-broadcast.ts";
 
-export interface SessionRuntime {
+export interface ISessionRuntime {
   readonly apiBaseUrl: string;
   readonly store: SessionStore;
-  readonly httpClient: HttpClient;
-  readonly coordinator: RefreshCoordinator;
+  readonly httpClient: IHttpClient;
+  readonly coordinator: IRefreshCoordinator;
   boot(): Promise<void>;
   endSession(reason: UnauthenticatedReason): void;
   signOut(): Promise<void>;
   connect(): () => void;
 }
 
-export interface CreateSessionRuntimeOptions {
+export interface ICreateSessionRuntimeOptions {
   readonly apiBaseUrl: string;
   readonly queryClient: QueryClient;
 }
 
-export function createSessionRuntime(options: CreateSessionRuntimeOptions): SessionRuntime {
+export function createSessionRuntime(options: ICreateSessionRuntimeOptions): ISessionRuntime {
   let sessionCounter = 0;
 
   const store = createSessionStore({
@@ -38,7 +38,7 @@ export function createSessionRuntime(options: CreateSessionRuntimeOptions): Sess
     store.getState().setUnauthenticated(reason);
   }
 
-  const broadcast: SignOutBroadcast = createSignOutBroadcast(() => {
+  const broadcast: ISignOutBroadcast = createSignOutBroadcast(() => {
     endSession("signed-out");
   });
 

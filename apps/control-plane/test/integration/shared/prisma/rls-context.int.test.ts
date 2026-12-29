@@ -19,11 +19,11 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
   return url;
 }
 
-interface SettingRow {
+interface ISettingRow {
   v: string | null;
 }
 
-function firstValue(rows: SettingRow[]): string | null {
+function firstValue(rows: ISettingRow[]): string | null {
   const row = rows[0];
   if (row === undefined) {
     throw new Error("expected one row");
@@ -63,11 +63,11 @@ describe("RLS context", () => {
 
     const inside = await withUser(prisma, USER_A, async (tx) =>
       firstValue(
-        await tx.$queryRaw<SettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
+        await tx.$queryRaw<ISettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
       ),
     );
     const after = firstValue(
-      await prisma.$queryRaw<SettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
+      await prisma.$queryRaw<ISettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
     );
 
     expect(inside).toBe(USER_A);
@@ -80,12 +80,12 @@ describe("RLS context", () => {
     await withUser(prisma, USER_A, () => Promise.resolve());
     const between = firstValue(
       await prisma.$transaction(
-        (tx) => tx.$queryRaw<SettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
+        (tx) => tx.$queryRaw<ISettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
       ),
     );
     const next = await withUser(prisma, USER_B, async (tx) =>
       firstValue(
-        await tx.$queryRaw<SettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
+        await tx.$queryRaw<ISettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
       ),
     );
 
@@ -101,10 +101,10 @@ describe("RLS context", () => {
       { workspaceId: WORKSPACE, userId: USER_A },
       async (tx) => {
         const workspace = firstValue(
-          await tx.$queryRaw<SettingRow[]>`SELECT current_setting('app.workspace_id', true) AS v`,
+          await tx.$queryRaw<ISettingRow[]>`SELECT current_setting('app.workspace_id', true) AS v`,
         );
         const user = firstValue(
-          await tx.$queryRaw<SettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
+          await tx.$queryRaw<ISettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
         );
         return { workspace, user };
       },
@@ -134,7 +134,7 @@ describe("RLS context", () => {
 
     const stored = await withUser(prisma, hostile, async (tx) =>
       firstValue(
-        await tx.$queryRaw<SettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
+        await tx.$queryRaw<ISettingRow[]>`SELECT current_setting('app.user_id', true) AS v`,
       ),
     );
 
@@ -203,14 +203,14 @@ describe("setInviteTokenHash", () => {
       await setInviteTokenHash(tx, INVITE_HASH);
       return firstValue(
         await tx.$queryRaw<
-          SettingRow[]
+          ISettingRow[]
         >`SELECT current_setting('app.invite_token_hash', true) AS v`,
       );
     });
     const next = await app.$transaction(async (tx) => ({
       setting: firstValue(
         await tx.$queryRaw<
-          SettingRow[]
+          ISettingRow[]
         >`SELECT current_setting('app.invite_token_hash', true) AS v`,
       ),
       invites: await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM invites`,

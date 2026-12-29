@@ -1,7 +1,7 @@
-import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 
 /** Where a new credential goes and how it is sent: equal texts mean the same target. */
-export function rotationTarget({ baseUrl, authType, authHeaderName }: UpstreamSummary): string {
+export function rotationTarget({ baseUrl, authType, authHeaderName }: IUpstreamSummary): string {
   return JSON.stringify([baseUrl, authType, authHeaderName]);
 }
 

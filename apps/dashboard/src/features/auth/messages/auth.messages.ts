@@ -3,12 +3,12 @@ import {
   defaultErrorCopy,
   formatTryAgainSentence,
   NETWORK_ERROR_COPY,
-  type DisplayError,
+  type IDisplayError,
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
-import { toFieldErrors, type FieldMapping } from "../../../shared/errors/field-errors.ts";
+import { toFieldErrors, type IFieldMapping } from "../../../shared/errors/field-errors.ts";
 
-export type { DisplayError };
+export type { IDisplayError };
 
 export const OAUTH_LOGIN_ERROR_CODES = [
   "VF_OAUTH_STATE_INVALID",
@@ -39,15 +39,15 @@ export const FIELD_ERROR_MESSAGES = {
   passwordLength: "Use 12 to 128 characters.",
 } as const;
 
-export const SESSION_ENDED_BANNER: DisplayError = {
+export const SESSION_ENDED_BANNER: IDisplayError = {
   tone: "info",
   title: "Your session ended",
   message: "Please sign in again.",
 };
 
-export const BOOT_FAILED_BANNER: DisplayError = NETWORK_ERROR_COPY;
+export const BOOT_FAILED_BANNER: IDisplayError = NETWORK_ERROR_COPY;
 
-export function getOAuthErrorCopy(code: OAuthLoginErrorCode): DisplayError {
+export function getOAuthErrorCopy(code: OAuthLoginErrorCode): IDisplayError {
   return {
     tone: "blocked",
     title: "Google sign-in didn't work",
@@ -55,17 +55,17 @@ export function getOAuthErrorCopy(code: OAuthLoginErrorCode): DisplayError {
   };
 }
 
-const SIGN_IN_FIELDS: Readonly<Record<string, FieldMapping<"email" | "password">>> = {
+const SIGN_IN_FIELDS: Readonly<Record<string, IFieldMapping<"email" | "password">>> = {
   email: { field: "email", message: () => FIELD_ERROR_MESSAGES.emailInvalid },
   password: { field: "password", message: () => FIELD_ERROR_MESSAGES.passwordRequired },
 };
 
-export interface SignInErrorResult {
+export interface ISignInErrorResult {
   readonly fieldErrors?: Partial<Record<"email" | "password", string>>;
-  readonly bannerError?: DisplayError;
+  readonly bannerError?: IDisplayError;
 }
 
-export function mapSignInError(error: unknown): SignInErrorResult {
+export function mapSignInError(error: unknown): ISignInErrorResult {
   const classified = classifyError(error);
   if (classified.kind !== "api") {
     return { bannerError: defaultErrorCopy(error) };
@@ -104,16 +104,16 @@ export function mapSignInError(error: unknown): SignInErrorResult {
   }
 }
 
-const SIGN_UP_FIELDS: Readonly<Record<string, FieldMapping<"email">>> = {
+const SIGN_UP_FIELDS: Readonly<Record<string, IFieldMapping<"email">>> = {
   email: { field: "email", message: () => FIELD_ERROR_MESSAGES.emailInvalid },
 };
 
-export interface SignUpErrorResult {
+export interface ISignUpErrorResult {
   readonly fieldErrors?: Partial<Record<"email", string>>;
-  readonly bannerError?: DisplayError;
+  readonly bannerError?: IDisplayError;
 }
 
-export function mapSignUpError(error: unknown): SignUpErrorResult {
+export function mapSignUpError(error: unknown): ISignUpErrorResult {
   const classified = classifyError(error);
   if (classified.kind !== "api") {
     return { bannerError: defaultErrorCopy(error) };
@@ -145,7 +145,7 @@ export function mapSignUpError(error: unknown): SignUpErrorResult {
 
 function buildCompleteSignUpFields(
   passwordLength: number,
-): Readonly<Record<string, FieldMapping<"displayName" | "password">>> {
+): Readonly<Record<string, IFieldMapping<"displayName" | "password">>> {
   return {
     displayName: {
       field: "displayName",
@@ -170,7 +170,7 @@ export type CompleteSignUpErrorResult =
   | {
       readonly kind: "error";
       readonly fieldErrors?: Partial<Record<"displayName" | "password", string>>;
-      readonly bannerError?: DisplayError;
+      readonly bannerError?: IDisplayError;
     };
 
 export function mapCompleteSignUpError(
@@ -220,7 +220,7 @@ export type InviteSignUpErrorResult =
   | {
       readonly kind: "error";
       readonly fieldErrors?: Readonly<Record<string, string>>;
-      readonly bannerError?: DisplayError;
+      readonly bannerError?: IDisplayError;
     };
 
 export function mapInviteSignUpError(
@@ -250,16 +250,16 @@ export function mapInviteSignUpError(
   return fallback;
 }
 
-const FORGOT_PASSWORD_FIELDS: Readonly<Record<string, FieldMapping<"email">>> = {
+const FORGOT_PASSWORD_FIELDS: Readonly<Record<string, IFieldMapping<"email">>> = {
   email: { field: "email", message: () => FIELD_ERROR_MESSAGES.emailInvalid },
 };
 
-export interface ForgotPasswordErrorResult {
+export interface IForgotPasswordErrorResult {
   readonly fieldErrors?: Partial<Record<"email", string>>;
-  readonly bannerError?: DisplayError;
+  readonly bannerError?: IDisplayError;
 }
 
-function tooManyResetRequests(retryAfterSeconds: number | null): DisplayError {
+function tooManyResetRequests(retryAfterSeconds: number | null): IDisplayError {
   return {
     tone: "held",
     title: "Too many requests",
@@ -267,7 +267,7 @@ function tooManyResetRequests(retryAfterSeconds: number | null): DisplayError {
   };
 }
 
-export function mapForgotPasswordError(error: unknown): ForgotPasswordErrorResult {
+export function mapForgotPasswordError(error: unknown): IForgotPasswordErrorResult {
   const classified = classifyError(error);
   if (classified.kind !== "api") {
     return { bannerError: defaultErrorCopy(error) };
@@ -289,14 +289,14 @@ export function mapForgotPasswordError(error: unknown): ForgotPasswordErrorResul
   }
 }
 
-export interface SendAgainError {
-  readonly bannerError: DisplayError;
+export interface ISendAgainError {
+  readonly bannerError: IDisplayError;
   readonly canSendAgain: boolean;
 }
 
 // "Send again" posts the email already accepted once, so there is no field to show an error
 // under: every failure becomes a banner. Only a rate limit hides the action (frame 180:2068).
-export function mapSendAgainError(error: unknown): SendAgainError {
+export function mapSendAgainError(error: unknown): ISendAgainError {
   const classified = classifyError(error);
   if (classified.kind === "api" && classified.error.code === "VF_RATE_LIMITED") {
     return {
@@ -310,7 +310,7 @@ export function mapSendAgainError(error: unknown): SendAgainError {
   return { bannerError: defaultErrorCopy(error), canSendAgain: true };
 }
 
-const RESET_PASSWORD_FIELDS: Readonly<Record<string, FieldMapping<"password">>> = {
+const RESET_PASSWORD_FIELDS: Readonly<Record<string, IFieldMapping<"password">>> = {
   password: { field: "password", message: () => FIELD_ERROR_MESSAGES.passwordLength },
 };
 
@@ -319,7 +319,7 @@ export type ResetPasswordErrorResult =
   | {
       readonly kind: "error";
       readonly fieldErrors?: Partial<Record<"password", string>>;
-      readonly bannerError?: DisplayError;
+      readonly bannerError?: IDisplayError;
     };
 
 export function mapResetPasswordError(error: unknown): ResetPasswordErrorResult {

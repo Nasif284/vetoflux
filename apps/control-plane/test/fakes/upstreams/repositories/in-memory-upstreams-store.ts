@@ -8,12 +8,12 @@ import {
   type RestoreUpstreamInput,
 } from "../../../../src/modules/upstreams/domain/entities/upstream.entity.ts";
 import type { UpstreamSyncFailure } from "../../../../src/modules/upstreams/domain/enums/upstream-sync-failure.enum.ts";
-import type { ConfigChange } from "../../../../src/modules/upstreams/application/ports/repositories/config-change-outbox.repository.port.ts";
-import type { ToolChange } from "../../../../src/modules/upstreams/application/ports/repositories/tool-change-outbox.repository.port.ts";
-import type { NewCredentialVersion } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-credential.repository.port.ts";
+import type { IConfigChange } from "../../../../src/modules/upstreams/application/ports/repositories/config-change-outbox.repository.port.ts";
+import type { IToolChange } from "../../../../src/modules/upstreams/application/ports/repositories/tool-change-outbox.repository.port.ts";
+import type { INewCredentialVersion } from "../../../../src/modules/upstreams/application/ports/repositories/upstream-credential.repository.port.ts";
 import type { ConfigPublicationReason } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 
-export interface StoredGrant {
+export interface IStoredGrant {
   workspaceId: string;
   upstreamId: string;
   agentId: string;
@@ -21,31 +21,31 @@ export interface StoredGrant {
   agentArchived: boolean;
 }
 
-export interface StoredPublication {
+export interface IStoredPublication {
   reason: ConfigPublicationReason;
   configVersion: bigint;
 }
 
-export interface StoredTool {
+export interface IStoredTool {
   workspaceId: string;
   tool: Tool;
 }
 
-export interface StoredFingerprint {
+export interface IStoredFingerprint {
   workspaceId: string;
   fingerprint: ToolFingerprint;
 }
 
-export interface UpstreamsStoreSnapshot {
+export interface IUpstreamsStoreSnapshot {
   upstreams: Map<string, Upstream>;
-  credentials: NewCredentialVersion[];
-  grants: StoredGrant[];
+  credentials: INewCredentialVersion[];
+  grants: IStoredGrant[];
   configVersion: bigint;
-  publications: StoredPublication[];
-  configChanges: ConfigChange[];
-  tools: Map<string, StoredTool>;
-  fingerprints: Map<string, StoredFingerprint>;
-  toolChanges: ToolChange[];
+  publications: IStoredPublication[];
+  configChanges: IConfigChange[];
+  tools: Map<string, IStoredTool>;
+  fingerprints: Map<string, IStoredFingerprint>;
+  toolChanges: IToolChange[];
   lastErrors: Map<string, UpstreamSyncFailure>;
 }
 
@@ -111,17 +111,17 @@ export function copyFingerprint(fingerprint: ToolFingerprint): ToolFingerprint {
 
 export class InMemoryUpstreamsStore {
   upstreams = new Map<string, Upstream>();
-  credentials: NewCredentialVersion[] = [];
-  grants: StoredGrant[] = [];
+  credentials: INewCredentialVersion[] = [];
+  grants: IStoredGrant[] = [];
   configVersion = 0n;
-  publications: StoredPublication[] = [];
-  configChanges: ConfigChange[] = [];
-  tools = new Map<string, StoredTool>();
-  fingerprints = new Map<string, StoredFingerprint>();
-  toolChanges: ToolChange[] = [];
+  publications: IStoredPublication[] = [];
+  configChanges: IConfigChange[] = [];
+  tools = new Map<string, IStoredTool>();
+  fingerprints = new Map<string, IStoredFingerprint>();
+  toolChanges: IToolChange[] = [];
   lastErrors = new Map<string, UpstreamSyncFailure>();
 
-  snapshot(): UpstreamsStoreSnapshot {
+  snapshot(): IUpstreamsStoreSnapshot {
     return {
       upstreams: new Map(this.upstreams),
       credentials: [...this.credentials],
@@ -136,7 +136,7 @@ export class InMemoryUpstreamsStore {
     };
   }
 
-  restore(snapshot: UpstreamsStoreSnapshot): void {
+  restore(snapshot: IUpstreamsStoreSnapshot): void {
     this.upstreams = new Map(snapshot.upstreams);
     this.credentials = [...snapshot.credentials];
     this.grants = [...snapshot.grants];

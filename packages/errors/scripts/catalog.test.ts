@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { CatalogError, parseCatalog, renderCodes } from "./catalog.ts";
-import type { CatalogEntry } from "./catalog.ts";
+import type { ICatalogEntry } from "./catalog.ts";
 
 const packageDir = resolve(import.meta.dirname, "..");
 
@@ -291,7 +291,7 @@ describe("package manifest", () => {
 });
 
 describe("renderCodes", () => {
-  const entries: CatalogEntry[] = [
+  const entries: ICatalogEntry[] = [
     {
       code: "VF_FIRST",
       description: "First code",

@@ -1,7 +1,7 @@
 import type { ChangeEventHandler, FocusEventHandler, ReactNode, Ref } from "react";
 import { fieldDescribedBy, FormField } from "./form-field.tsx";
 
-export interface TextFieldProps {
+export interface ITextFieldProps {
   readonly id: string;
   readonly name?: string;
   readonly label: string;
@@ -44,7 +44,7 @@ export function TextField({
   inputRef,
   onChange,
   onBlur,
-}: TextFieldProps) {
+}: ITextFieldProps) {
   const hasError = error !== undefined;
   const describedBy = fieldDescribedBy(id, help, error);
 

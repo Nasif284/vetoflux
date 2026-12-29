@@ -16,17 +16,17 @@ import {
   type UpstreamKind,
   UpstreamKinds,
   UpstreamStatusBadge,
-  type UpstreamSummary,
+  type IUpstreamSummary,
 } from "../../upstreams/index.ts";
 import { SetupSteps } from "../constants/setup-steps.ts";
 import { SetupStepCard } from "./setup-step-card.tsx";
 import { StepActions } from "./step-actions.tsx";
 
-export interface ConnectUpstreamStepProps {
+export interface IConnectUpstreamStepProps {
   readonly workspaceId: string;
-  readonly upstreams: readonly UpstreamSummary[];
+  readonly upstreams: readonly IUpstreamSummary[];
   readonly headingRef: Ref<HTMLHeadingElement>;
-  readonly onSaved: (upstream: UpstreamSummary) => void;
+  readonly onSaved: (upstream: IUpstreamSummary) => void;
   readonly onAddAnother: () => void;
   readonly onContinue: () => void;
 }
@@ -41,7 +41,7 @@ export function ConnectUpstreamStep({
   onSaved,
   onAddAnother,
   onContinue,
-}: ConnectUpstreamStepProps) {
+}: IConnectUpstreamStepProps) {
   const [kind, setKind] = useState<UpstreamKind>(UpstreamKinds.MCP_REMOTE);
 
   return (

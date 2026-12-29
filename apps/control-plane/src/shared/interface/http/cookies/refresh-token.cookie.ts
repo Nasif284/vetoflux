@@ -12,7 +12,7 @@ const ATTRIBUTES = {
   sameSite: "strict",
 } as const;
 
-export interface CookieAttributes {
+export interface ICookieAttributes {
   path: string;
   httpOnly: boolean;
   secure: boolean;
@@ -20,26 +20,26 @@ export interface CookieAttributes {
   maxAge?: number;
 }
 
-export interface CookieReply {
-  setCookie(name: string, value: string, options: CookieAttributes): unknown;
-  clearCookie(name: string, options: CookieAttributes): unknown;
+export interface ICookieReply {
+  setCookie(name: string, value: string, options: ICookieAttributes): unknown;
+  clearCookie(name: string, options: ICookieAttributes): unknown;
 }
 
-export interface CookieRequest {
+export interface ICookieRequest {
   cookies: Record<string, string | undefined>;
 }
 
-export function setRefreshCookie(reply: CookieReply, refreshToken: string): void {
+export function setRefreshCookie(reply: ICookieReply, refreshToken: string): void {
   reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, {
     ...ATTRIBUTES,
     maxAge: REFRESH_COOKIE_MAX_AGE_SECONDS,
   });
 }
 
-export function readRefreshCookie(request: CookieRequest): string | null {
+export function readRefreshCookie(request: ICookieRequest): string | null {
   return request.cookies[REFRESH_COOKIE_NAME] ?? null;
 }
 
-export function clearRefreshCookie(reply: CookieReply): void {
+export function clearRefreshCookie(reply: ICookieReply): void {
   reply.clearCookie(REFRESH_COOKIE_NAME, ATTRIBUTES);
 }

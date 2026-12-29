@@ -5,7 +5,7 @@ import {
 } from "@vetoflux/events";
 import type { TransactionClient } from "./rls-context.ts";
 
-export interface ConfigChangeRecord {
+export interface IConfigChangeRecord {
   id: string;
   workspaceId: string;
   eventType: string;
@@ -22,7 +22,7 @@ export interface ConfigChangeRecord {
 
 export async function writeConfigChange(
   tx: TransactionClient,
-  record: ConfigChangeRecord,
+  record: IConfigChangeRecord,
 ): Promise<void> {
   const payload = encodeConfigChanged({
     changeType: record.eventType,

@@ -1,10 +1,10 @@
 import { IdentityErrors } from "../../../../src/modules/identity/domain/errors/identity.errors.ts";
 import type {
-  Principal,
-  RequestAuthenticator,
+  IPrincipal,
+  IRequestAuthenticator,
 } from "../../../../src/shared/interface/http/guards/authentication.guard.ts";
 
-export class FakeRequestAuthenticator implements RequestAuthenticator {
+export class FakeRequestAuthenticator implements IRequestAuthenticator {
   readonly received: string[] = [];
   readonly #userIdByToken: ReadonlyMap<string, string>;
 
@@ -12,7 +12,7 @@ export class FakeRequestAuthenticator implements RequestAuthenticator {
     this.#userIdByToken = userIdByToken;
   }
 
-  authenticate(token: string): Promise<Principal> {
+  authenticate(token: string): Promise<IPrincipal> {
     this.received.push(token);
     const userId = this.#userIdByToken.get(token);
     if (userId === undefined) {

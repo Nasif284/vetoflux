@@ -1,8 +1,8 @@
-export interface PurgeExpiredRowsInput {
+export interface IPurgeExpiredRowsInput {
   batchSize: number;
 }
 
-export interface PurgeExpiredRowsResult {
+export interface IPurgeExpiredRowsResult {
   signupRequests: number;
   invites: number;
   emails: number;
@@ -10,8 +10,8 @@ export interface PurgeExpiredRowsResult {
   rateLimitCounters: number;
 }
 
-export interface PurgeExpiredRows {
-  execute(input: PurgeExpiredRowsInput): Promise<PurgeExpiredRowsResult>;
+export interface IPurgeExpiredRows {
+  execute(input: IPurgeExpiredRowsInput): Promise<IPurgeExpiredRowsResult>;
 }
 
 export const PURGE_EXPIRED_ROWS = Symbol("PurgeExpiredRows");

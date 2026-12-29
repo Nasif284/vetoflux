@@ -1,19 +1,19 @@
-import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
+import { defaultErrorCopy, type IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { hasNoApiAnswer, lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 
-const ROLE_REFUSED_COPY: DisplayError = {
+const ROLE_REFUSED_COPY: IDisplayError = {
   tone: "blocked",
   title: "Your role doesn’t allow this",
   message: "Your role may have changed. The page now shows what you can do.",
 };
 
-export const STILL_HELD_COPY: DisplayError = {
+export const STILL_HELD_COPY: IDisplayError = {
   tone: "held",
   title: "The tool is on, but held until its definition is approved",
 };
 
-export function mapLoadError(error: unknown, title: string): DisplayError {
+export function mapLoadError(error: unknown, title: string): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "network") {
     return { tone: "blocked", title, message: "Check your connection, then try again." };
@@ -39,7 +39,7 @@ export function isVersionConflict(error: unknown): boolean {
   return classified.kind === "api" && classified.error.code === "VF_VERSION_CONFLICT";
 }
 
-export const NOT_SERVED_COPY: DisplayError = {
+export const NOT_SERVED_COPY: IDisplayError = {
   tone: "held",
   title: "The server no longer serves this version",
   message: "Review the current one.",
@@ -61,7 +61,7 @@ export function isReviewOutdated(error: unknown): boolean {
 }
 
 /** For approve, reject, labels, and turning a tool off or on. */
-export function mapToolWriteError(error: unknown): DisplayError {
+export function mapToolWriteError(error: unknown): IDisplayError {
   const classified = classifyError(error);
   if (hasNoApiAnswer(error)) {
     return lostAnswerCopy(

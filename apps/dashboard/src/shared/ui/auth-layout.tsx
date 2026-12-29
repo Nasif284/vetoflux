@@ -3,7 +3,7 @@ import { ApprovalCard } from "./approval-card.tsx";
 import { IconCheck } from "./icons/check.tsx";
 import { Logo } from "./logo.tsx";
 
-export interface AuthLayoutProps {
+export interface IAuthLayoutProps {
   readonly title?: string;
   readonly subtitle?: string;
   readonly footer?: ReactNode;
@@ -55,7 +55,7 @@ function AuthStorySide() {
   );
 }
 
-export function AuthLayout({ title, subtitle, footer, children }: AuthLayoutProps) {
+export function AuthLayout({ title, subtitle, footer, children }: IAuthLayoutProps) {
   return (
     <div className="flex min-h-screen w-full bg-bg-page">
       <div className="flex flex-1 flex-col justify-between bg-bg-page px-48 py-40">

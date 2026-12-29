@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { retryUnlessClientError } from "../../../shared/errors/query-retry.ts";
-import type { ToolSummary } from "../interfaces/tools.interfaces.ts";
+import type { IToolSummary } from "../interfaces/tools.interfaces.ts";
 import { toolsQueryKeys } from "./query-keys.ts";
 import { useToolsService } from "./use-tools-service.ts";
 
 /** Finds the version on screen and the approved one among the versions of the tool. */
-export function useToolReview(workspaceId: string, tool: ToolSummary) {
+export function useToolReview(workspaceId: string, tool: IToolSummary) {
   const toolsService = useToolsService();
   const { id, currentFingerprintId, approvedFingerprintId } = tool;
 

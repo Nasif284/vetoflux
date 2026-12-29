@@ -8,12 +8,12 @@ import { useSession } from "../hooks/use-session.ts";
 import { getOAuthErrorCopy } from "../messages/auth.messages.ts";
 import { parseLoginSearch } from "../validators/login-search.schema.ts";
 
-export interface SignInPageProps {
+export interface ISignInPageProps {
   readonly signUpPath: string;
   readonly forgotPasswordPath: string;
 }
 
-export function SignInPage({ signUpPath, forgotPasswordPath }: SignInPageProps) {
+export function SignInPage({ signUpPath, forgotPasswordPath }: ISignInPageProps) {
   const { state } = useSession();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

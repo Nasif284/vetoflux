@@ -12,7 +12,7 @@ import {
   type Role,
   seedTool,
   setupTools,
-  type ToolsWorld,
+  type IToolsWorld,
   WORKSPACE_API,
   WS_ID,
 } from "../support/tools-kit.tsx";
@@ -32,16 +32,16 @@ const OPENAI = {
 } as const;
 const FILTER = "Filter tools";
 
-interface GrantsWorld extends ToolsWorld {
+interface IGrantsWorld extends IToolsWorld {
   readonly agent: FakeAgentRecord;
 }
 
-function setupGrants(role: Role = "owner"): GrantsWorld {
+function setupGrants(role: Role = "owner"): IGrantsWorld {
   const world = setupTools(role);
   return { ...world, agent: world.server.seedAgent(WS_ID, { name: "support-bot" }) };
 }
 
-function seedTools(world: GrantsWorld, names: readonly string[]): void {
+function seedTools(world: IGrantsWorld, names: readonly string[]): void {
   for (const name of names) {
     seedTool(world, { name, approved: 1 });
   }
@@ -51,13 +51,13 @@ function numberedTools(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `tool_${String(index + 1).padStart(3, "0")}`);
 }
 
-async function openGrants({ agent }: GrantsWorld): Promise<UserEvent> {
+async function openGrants({ agent }: IGrantsWorld): Promise<UserEvent> {
   const { user } = renderApp({ initialEntries: [`/w/acme-pay/agents/${agent.id}?tab=grants`] });
   await screen.findByRole("heading", { name: "What this agent can reach" });
   return user;
 }
 
-async function openAdd(world: GrantsWorld, upstream: FakeUpstreamRecord) {
+async function openAdd(world: IGrantsWorld, upstream: FakeUpstreamRecord) {
   const user = await openGrants(world);
   await waitFor(() => {
     expect(button("Add grant")).toBeEnabled();
@@ -69,7 +69,7 @@ async function openAdd(world: GrantsWorld, upstream: FakeUpstreamRecord) {
   return { user, drawer };
 }
 
-async function openEdit(world: GrantsWorld, name = "acme-commerce") {
+async function openEdit(world: IGrantsWorld, name = "acme-commerce") {
   const user = await openGrants(world);
   const edit = await screen.findByRole("button", { name: `Edit the grant for ${name}` });
   await waitFor(() => {
@@ -88,7 +88,7 @@ function tick(drawer: HTMLElement, name: string): HTMLElement {
   return within(drawer).getByRole("checkbox", { name });
 }
 
-function grantBodies({ server }: GrantsWorld, method = "PUT"): unknown[] {
+function grantBodies({ server }: IGrantsWorld, method = "PUT"): unknown[] {
   return server.requests
     .filter((req) => req.method === method && req.path.includes("/grants/"))
     .map((req) => req.body);
@@ -337,7 +337,7 @@ describe("grants: drawer", () => {
 });
 
 describe("grants: local MCP server", () => {
-  async function openNotes(world: GrantsWorld) {
+  async function openNotes(world: IGrantsWorld) {
     const opened = await openAdd(world, world.server.seedUpstream(WS_ID, NOTES));
     const names = within(opened.drawer).getByLabelText("Tool names, one per line");
     return { ...opened, names };
@@ -706,7 +706,7 @@ describe("grants: tool checklist", () => {
 });
 
 describe("grants: refused and lost saves", () => {
-  async function saveOneTool(world: GrantsWorld) {
+  async function saveOneTool(world: IGrantsWorld) {
     const opened = await openAdd(world, world.upstream);
     await opened.user.click(
       await within(opened.drawer).findByRole("checkbox", { name: "list_orders" }),
@@ -715,7 +715,7 @@ describe("grants: refused and lost saves", () => {
     return opened;
   }
 
-  function setupOneTool(): GrantsWorld {
+  function setupOneTool(): IGrantsWorld {
     const world = setupGrants();
     seedTools(world, ["list_orders"]);
     return world;
@@ -824,12 +824,12 @@ describe("grants: refused and lost saves", () => {
 describe("grants: changed by someone else", () => {
   const LISTED = "listed" as const;
 
-  function isAgentRead(world: GrantsWorld) {
+  function isAgentRead(world: IGrantsWorld) {
     return (method: string, url: URL) =>
       method === "GET" && url.pathname.endsWith(`/agents/${world.agent.id}`);
   }
 
-  function setupTwoTools(): GrantsWorld {
+  function setupTwoTools(): IGrantsWorld {
     const world = setupGrants();
     seedTools(world, ["list_orders", "create_refund"]);
     world.server.seedGrant(world.agent, world.upstream, {
@@ -839,14 +839,14 @@ describe("grants: changed by someone else", () => {
     return world;
   }
 
-  function takeRefundAway(world: GrantsWorld): void {
+  function takeRefundAway(world: IGrantsWorld): void {
     world.server.seedGrant(world.agent, world.upstream, {
       toolScope: LISTED,
       allowedToolNames: ["list_orders"],
     });
   }
 
-  async function openOldPage(world: GrantsWorld) {
+  async function openOldPage(world: IGrantsWorld) {
     const user = await openGrants(world);
     const edit = await screen.findByRole("button", { name: "Edit the grant for acme-commerce" });
     await waitFor(() => {
@@ -1020,7 +1020,7 @@ describe("grants: changed by someone else", () => {
 });
 
 describe("grants: a retry after a lost answer", () => {
-  async function loseFirstSave(world: GrantsWorld) {
+  async function loseFirstSave(world: IGrantsWorld) {
     const provider = world.server.seedUpstream(WS_ID, OPENAI);
     let saves = 0;
     intercept(world.server, isGrantWrite, async (forward) => {

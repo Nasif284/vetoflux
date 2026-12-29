@@ -1,8 +1,8 @@
 import { isUniqueViolationOf } from "../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  NewCredentialVersion,
-  UpstreamCredentialRepository,
+  INewCredentialVersion,
+  IUpstreamCredentialRepository,
 } from "../../application/ports/repositories/upstream-credential.repository.port.ts";
 import type { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
 import { UpstreamsErrors } from "../../domain/errors/upstreams.errors.ts";
@@ -15,20 +15,20 @@ import {
 const VERSION_UNIQUE_INDEX = "uq_upstream_credentials__upstream_id__credential_version";
 const CURRENT_UNIQUE_INDEX = "uq_upstream_credentials__upstream_id__current";
 
-export interface UpstreamCredentialSettings {
+export interface IUpstreamCredentialSettings {
   newId: () => string;
 }
 
-export class PrismaUpstreamCredentialRepository implements UpstreamCredentialRepository {
+export class PrismaUpstreamCredentialRepository implements IUpstreamCredentialRepository {
   readonly #tx: TransactionClient;
   readonly #newId: () => string;
 
-  constructor(tx: TransactionClient, settings: UpstreamCredentialSettings) {
+  constructor(tx: TransactionClient, settings: IUpstreamCredentialSettings) {
     this.#tx = tx;
     this.#newId = settings.newId;
   }
 
-  async insert(credential: NewCredentialVersion): Promise<void> {
+  async insert(credential: INewCredentialVersion): Promise<void> {
     const { sealed, metadata } = credential;
     try {
       // Security: raw INSERT with no RETURNING; s4_app may write the secret columns, never read them.

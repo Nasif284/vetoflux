@@ -6,12 +6,12 @@ import type { InviteId } from "../../../domain/value-objects/invite-id.value-obj
 import type { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
-export interface InvitesPage {
+export interface IInvitesPage {
   items: Invite[];
   totalItems: number;
 }
 
-export interface InviteRepository {
+export interface IInviteRepository {
   add(invite: Invite): Promise<void>;
 
   findOpenByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<Invite | null>;
@@ -24,7 +24,7 @@ export interface InviteRepository {
 
   save(invite: Invite): Promise<void>;
 
-  listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<InvitesPage>;
+  listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<IInvitesPage>;
 
   remove(invite: Invite): Promise<void>;
 

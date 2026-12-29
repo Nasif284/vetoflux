@@ -13,8 +13,8 @@ import {
   type Upstream,
 } from "@vetoflux/proto";
 import type {
-  BundleEncoder,
-  EncodedBundle,
+  IBundleEncoder,
+  IEncodedBundle,
 } from "../../../application/ports/services/bundle-encoder.port.ts";
 import {
   CredentialStates,
@@ -22,16 +22,16 @@ import {
 } from "../../../domain/enums/credential-state.enum.ts";
 import { ConfigPublishErrors } from "../../../domain/errors/config-publish.errors.ts";
 import type {
-  BundleAgent,
-  BundleContent,
+  IBundleAgent,
+  IBundleContent,
   BundleKey,
-  BundleUpstream,
+  IBundleUpstream,
 } from "../../../domain/value-objects/bundle-content.value-object.ts";
 import { BundleHash } from "../../../domain/value-objects/bundle-hash.value-object.ts";
 import type {
-  SealedCredential,
-  SnapshotGrant,
-  SnapshotTool,
+  ISealedCredential,
+  ISnapshotGrant,
+  ISnapshotTool,
 } from "../../../domain/value-objects/config-snapshot.value-object.ts";
 import { bundleValues } from "./bundle-values.ts";
 
@@ -43,8 +43,8 @@ const CREDENTIAL_STATES: Record<BundleCredentialState, CredentialState> = {
   [CredentialStates.UNAVAILABLE]: CredentialState.CREDENTIAL_STATE_UNAVAILABLE,
 };
 
-export class ProtobufBundleEncoder implements BundleEncoder {
-  encode(content: BundleContent): EncodedBundle {
+export class ProtobufBundleEncoder implements IBundleEncoder {
+  encode(content: IBundleContent): IEncodedBundle {
     const bytes = encodeWorkspaceConfig({
       header: toHeader(content),
       agents: content.agents.map(toAgent),
@@ -63,7 +63,7 @@ function known<Value>(table: ReadonlyMap<string, Value>, stored: string, field: 
   return value;
 }
 
-function toHeader({ workspace, publishedAt }: BundleContent): Header {
+function toHeader({ workspace, publishedAt }: IBundleContent): Header {
   return {
     workspaceId: workspace.id.value,
     configVersion: workspace.configVersion.value,
@@ -79,7 +79,7 @@ function toHeader({ workspace, publishedAt }: BundleContent): Header {
   };
 }
 
-function toAgent(agent: BundleAgent): Agent {
+function toAgent(agent: IBundleAgent): Agent {
   return {
     id: agent.id,
     name: agent.name,
@@ -104,7 +104,7 @@ function toActiveKey(key: BundleKey): ActiveKey {
   };
 }
 
-function toGrant(grant: SnapshotGrant): Grant {
+function toGrant(grant: ISnapshotGrant): Grant {
   return {
     upstreamId: grant.upstreamId,
     toolScope: known(bundleValues.toolScope, grant.toolScope, "tool scope"),
@@ -114,7 +114,7 @@ function toGrant(grant: SnapshotGrant): Grant {
   };
 }
 
-function toUpstream(upstream: BundleUpstream): Upstream {
+function toUpstream(upstream: IBundleUpstream): Upstream {
   const { provider, transport, credential } = upstream;
   return {
     id: upstream.id,
@@ -139,7 +139,7 @@ function toUpstream(upstream: BundleUpstream): Upstream {
   };
 }
 
-function toSealedCredential(credential: SealedCredential): SealedCredentialMessage {
+function toSealedCredential(credential: ISealedCredential): SealedCredentialMessage {
   return {
     ciphertext: Buffer.from(credential.ciphertext),
     nonce: Buffer.from(credential.nonce),
@@ -148,7 +148,7 @@ function toSealedCredential(credential: SealedCredential): SealedCredentialMessa
   };
 }
 
-function toTool({ approved, ...tool }: SnapshotTool): Tool {
+function toTool({ approved, ...tool }: ISnapshotTool): Tool {
   return {
     id: tool.id,
     name: tool.name,

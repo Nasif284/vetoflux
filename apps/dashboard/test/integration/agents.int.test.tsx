@@ -9,7 +9,7 @@ import {
   type FakeAgentRecord,
   type SeedAgentOptions,
 } from "../fakes/fake-api-server.ts";
-import { createTestQueryClient, renderApp, type RenderedApp } from "../support/render-app.tsx";
+import { createTestQueryClient, renderApp, type IRenderedApp } from "../support/render-app.tsx";
 
 const WS_ID = "ws_00000000-0000-4000-8000-000000000001";
 const AGENTS_API = `/api/v1/workspaces/${WS_ID}/agents`;
@@ -18,7 +18,7 @@ const MISSING_AGENT_ID = "agt_00000000-0000-4000-8000-00000000dead";
 
 type Role = "owner" | "admin" | "approver" | "viewer";
 
-interface Page {
+interface IPage {
   readonly user: UserEvent;
 }
 
@@ -90,11 +90,11 @@ function bodiesOf(server: FakeApiServer, method: string): unknown[] {
     .map((req) => req.body);
 }
 
-function openList(): RenderedApp {
+function openList(): IRenderedApp {
   return renderApp({ initialEntries: [AGENTS_URL] });
 }
 
-async function openAgent(agent: FakeAgentRecord, search = ""): Promise<RenderedApp> {
+async function openAgent(agent: FakeAgentRecord, search = ""): Promise<IRenderedApp> {
   const app = renderApp({ initialEntries: [`${AGENTS_URL}/${agent.id}${search}`] });
   await screen.findByRole("heading", { level: 1, name: agent.name });
   return app;
@@ -119,27 +119,27 @@ function field(label: string, scope?: HTMLElement): HTMLElement {
   return queries.getByLabelText(label);
 }
 
-async function replaceText(page: Page, input: HTMLElement, text: string): Promise<void> {
+async function replaceText(page: IPage, input: HTMLElement, text: string): Promise<void> {
   await page.user.clear(input);
   if (text !== "") {
     await page.user.type(input, text);
   }
 }
 
-async function openCreateAgent(page: Page): Promise<HTMLElement> {
+async function openCreateAgent(page: IPage): Promise<HTMLElement> {
   // The empty state replaces the loading state's button, so a click before that can be lost.
   await screen.findByText(/no agents yet|daily budgets count only/i);
   await page.user.click(await screen.findByRole("button", { name: /^create agent$/i }));
   return screen.findByRole("dialog", { name: /^create agent$/i });
 }
 
-async function openCreateKey(page: Page): Promise<HTMLElement> {
+async function openCreateKey(page: IPage): Promise<HTMLElement> {
   await page.user.click(await screen.findByRole("button", { name: /^create key$/i }));
   return screen.findByRole("dialog", { name: /^create a key for support-bot$/i });
 }
 
 async function createKey(
-  page: Page,
+  page: IPage,
   server: FakeApiServer,
 ): Promise<{ readonly dialog: HTMLElement; readonly secret: string }> {
   const form = await openCreateKey(page);

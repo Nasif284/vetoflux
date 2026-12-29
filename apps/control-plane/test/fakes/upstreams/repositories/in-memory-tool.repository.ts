@@ -1,8 +1,8 @@
 import type {
-  ToolRepository,
-  ToolsFilter,
-  ToolsPage,
-  ToolWithHashes,
+  IToolRepository,
+  IToolsFilter,
+  IToolsPage,
+  IToolWithHashes,
 } from "../../../../src/modules/upstreams/application/ports/repositories/tool.repository.port.ts";
 import type { Tool } from "../../../../src/modules/upstreams/domain/entities/tool.entity.ts";
 import type { FingerprintHashes } from "../../../../src/modules/upstreams/domain/value-objects/fingerprint-hashes.value-object.ts";
@@ -13,7 +13,7 @@ import type { Pagination } from "../../../../src/shared/domain/value-objects/pag
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { copyTool, type InMemoryUpstreamsStore } from "./in-memory-upstreams-store.ts";
 
-export class InMemoryToolRepository implements ToolRepository {
+export class InMemoryToolRepository implements IToolRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
   /** Counted on top of the stored tools, so a test need not store thousands. */
@@ -33,7 +33,7 @@ export class InMemoryToolRepository implements ToolRepository {
     workspaceId: WorkspaceId,
     upstreamId: UpstreamId,
     archivedNames: readonly string[],
-  ): Promise<ToolWithHashes[]> {
+  ): Promise<IToolWithHashes[]> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
@@ -134,7 +134,11 @@ export class InMemoryToolRepository implements ToolRepository {
     return Promise.resolve(this.#find(workspaceId, id));
   }
 
-  list(workspaceId: WorkspaceId, filter: ToolsFilter, pagination: Pagination): Promise<ToolsPage> {
+  list(
+    workspaceId: WorkspaceId,
+    filter: IToolsFilter,
+    pagination: Pagination,
+  ): Promise<IToolsPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

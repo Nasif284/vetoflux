@@ -6,7 +6,7 @@ import {
   decodeToolChanged,
 } from "@vetoflux/events";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { ToolChange } from "../../../../src/modules/upstreams/application/ports/repositories/tool-change-outbox.repository.port.ts";
+import type { IToolChange } from "../../../../src/modules/upstreams/application/ports/repositories/tool-change-outbox.repository.port.ts";
 import { ToolChangeDetectors } from "../../../../src/modules/upstreams/domain/enums/tool-change-detector.enum.ts";
 import { ToolChangeTypes } from "../../../../src/modules/upstreams/domain/enums/tool-change-type.enum.ts";
 import { ToolId } from "../../../../src/modules/upstreams/domain/value-objects/tool-id.value-object.ts";
@@ -34,7 +34,7 @@ const UPSTREAM_1 = rowId(101);
 const TOOL_1 = toolId(1);
 const DEFINITION_MARKER = "definition-marker-7f3k";
 
-interface StoredEvent {
+interface IStoredEvent {
   id: string;
   workspaceId: string;
   topic: string;
@@ -43,7 +43,7 @@ interface StoredEvent {
   payload: Uint8Array;
 }
 
-function aChange(overrides: Partial<ToolChange> = {}): ToolChange {
+function aChange(overrides: Partial<IToolChange> = {}): IToolChange {
   return {
     workspaceId: WorkspaceId.create(WORKSPACE_A),
     changeType: ToolChangeTypes.DEFINITION_CHANGED,
@@ -90,18 +90,18 @@ describe("PrismaToolChangeOutboxRepository", () => {
     });
   });
 
-  function recordAll(changes: ToolChange[], ids = new SequentialIdGenerator()): Promise<void> {
+  function recordAll(changes: IToolChange[], ids = new SequentialIdGenerator()): Promise<void> {
     return withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_A }, (tx) =>
       new PrismaToolChangeOutboxRepository(tx, { newId: () => ids.newId() }).record(changes),
     );
   }
 
-  function record(change: ToolChange, ids?: SequentialIdGenerator): Promise<void> {
+  function record(change: IToolChange, ids?: SequentialIdGenerator): Promise<void> {
     return recordAll([change], ids);
   }
 
-  async function onlyEvent(): Promise<StoredEvent> {
-    const events = await admin.$queryRaw<StoredEvent[]>`
+  async function onlyEvent(): Promise<IStoredEvent> {
+    const events = await admin.$queryRaw<IStoredEvent[]>`
       SELECT id::text AS id, workspace_id::text AS "workspaceId", topic,
              event_type AS "eventType", schema_version AS "schemaVersion", payload
       FROM outbox_events`;

@@ -2,12 +2,12 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import type { PublicationError } from "../../../domain/enums/publication-error.enum.ts";
 import type { ConfigVersion } from "../../../domain/value-objects/config-version.value-object.ts";
 
-export interface PublishPendingConfigInput {
+export interface IPublishPendingConfigInput {
   /** Workspaces that failed a moment ago, so one broken workspace never holds up the others. */
   skip: readonly WorkspaceId[];
 }
 
-export interface PublishedConfig {
+export interface IPublishedConfig {
   outcome: "published";
   workspaceId: WorkspaceId;
   version: ConfigVersion;
@@ -17,7 +17,7 @@ export interface PublishedConfig {
   waitedMs: number;
 }
 
-export interface FailedPublish {
+export interface IFailedPublish {
   outcome: "failed";
   workspaceId: WorkspaceId;
   reason: PublicationError;
@@ -29,15 +29,15 @@ export interface FailedPublish {
 
 export type PublishPendingConfigResult =
   | { outcome: "nothing_due" }
-  | PublishedConfig
+  | IPublishedConfig
   | { outcome: "already_published"; workspaceId: WorkspaceId; version: ConfigVersion }
   /** The store holds other config at this version or above it; a higher one was requested. */
   | { outcome: "store_ahead"; workspaceId: WorkspaceId; version: ConfigVersion }
-  | FailedPublish;
+  | IFailedPublish;
 
-export interface PublishPendingConfig {
+export interface IPublishPendingConfig {
   /** Publishes at most one workspace. Throws only when no workspace could be claimed. */
-  execute(input: PublishPendingConfigInput): Promise<PublishPendingConfigResult>;
+  execute(input: IPublishPendingConfigInput): Promise<PublishPendingConfigResult>;
 }
 
 export const PUBLISH_PENDING_CONFIG = Symbol("PublishPendingConfig");

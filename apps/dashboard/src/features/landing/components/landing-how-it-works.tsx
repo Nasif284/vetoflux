@@ -1,8 +1,8 @@
 import { IconCheckCircle } from "../../../shared/ui/icons/check-circle.tsx";
 import { IconCopy } from "../../../shared/ui/icons/copy.tsx";
-import { LANDING_HOW_IT_WORKS, type HowItWorksDecision } from "../constants/landing.content.ts";
+import { LANDING_HOW_IT_WORKS, type IHowItWorksDecision } from "../constants/landing.content.ts";
 
-function DecisionPill({ label, tone }: { readonly label: string; readonly tone: HowItWorksDecision["tone"] }) {
+function DecisionPill({ label, tone }: { readonly label: string; readonly tone: IHowItWorksDecision["tone"] }) {
   const toneClasses =
     tone === "Approved"
       ? "bg-status-approved-bg text-status-approved"

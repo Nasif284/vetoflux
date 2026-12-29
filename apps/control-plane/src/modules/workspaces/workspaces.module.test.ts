@@ -11,7 +11,7 @@ import { UserId } from "../../shared/domain/value-objects/user-id.value-object.t
 import { IdentityModule } from "../identity/index.ts";
 import {
   AUTHORIZE_WORKSPACE_ACTION,
-  type AuthorizeWorkspaceAction,
+  type IAuthorizeWorkspaceAction,
 } from "./application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
 import { AuthorizeWorkspaceActionUseCase } from "./application/use-cases/authorize-workspace-action.use-case.ts";
 import { ACCEPT_INVITE } from "./application/ports/use-cases/invites/accept-invite.use-case.port.ts";
@@ -84,7 +84,7 @@ function consumerOf(workspaces: DynamicModule): DynamicModule {
   providers: [
     {
       provide: EXPORTED_AUTHORIZE,
-      useFactory: (useCase: AuthorizeWorkspaceAction) => useCase,
+      useFactory: (useCase: IAuthorizeWorkspaceAction) => useCase,
       inject: [AUTHORIZE_WORKSPACE_ACTION],
     },
     {
@@ -199,7 +199,7 @@ describe("WorkspacesModule", () => {
 
   it("the real module's authorizer denies an unknown action without a database", async () => {
     const moduleRef = await compile(ConsumerModule);
-    const authorize = moduleRef.get<AuthorizeWorkspaceAction>(EXPORTED_AUTHORIZE, {
+    const authorize = moduleRef.get<IAuthorizeWorkspaceAction>(EXPORTED_AUTHORIZE, {
       strict: false,
     });
 

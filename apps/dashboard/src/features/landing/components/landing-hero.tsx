@@ -5,11 +5,11 @@ import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
 import { IconCopy } from "../../../shared/ui/icons/copy.tsx";
 import { LANDING_HERO } from "../constants/landing.content.ts";
 
-export interface LandingHeroProps {
+export interface ILandingHeroProps {
   readonly signUpPath: string;
 }
 
-export function LandingHero({ signUpPath }: LandingHeroProps) {
+export function LandingHero({ signUpPath }: ILandingHeroProps) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopyCommand(): Promise<void> {

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { TOOL_SCOPE_VALUES } from "../../../domain/enums/tool-scope.enum.ts";
 
-export interface GrantResponse {
+export interface IGrantResponse {
   upstreamId: string;
   upstreamName: string;
   toolScope: string;
@@ -13,7 +13,7 @@ export interface GrantResponse {
 }
 
 @ApiSchema({ name: "GrantResponse" })
-export class GrantResponseDoc implements GrantResponse {
+export class GrantResponseDoc implements IGrantResponse {
   @ApiProperty({ type: String, pattern: "^up_[0-9a-f-]{36}$" })
   upstreamId!: string;
 

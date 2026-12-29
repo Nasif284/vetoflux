@@ -3,50 +3,50 @@ import { ApiTags } from "@nestjs/swagger";
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
-import type { Clock } from "../../../application/ports/services/clock.port.ts";
+import type { IClock } from "../../../application/ports/services/clock.port.ts";
 import {
   COMPLETE_SIGN_UP,
-  type CompleteSignUp,
+  type ICompleteSignUp,
 } from "../../../application/ports/use-cases/complete-sign-up.use-case.port.ts";
 import {
   REFRESH_SESSION,
-  type RefreshSession,
+  type IRefreshSession,
 } from "../../../application/ports/use-cases/refresh-session.use-case.port.ts";
 import {
   SIGN_IN_WITH_PASSWORD,
-  type SignInWithPassword,
+  type ISignInWithPassword,
 } from "../../../application/ports/use-cases/sign-in-with-password.use-case.port.ts";
 import {
   SIGN_OUT,
-  type SignOut,
+  type ISignOut,
 } from "../../../application/ports/use-cases/sign-out.use-case.port.ts";
 import {
   START_SIGN_UP,
-  type StartSignUp,
+  type IStartSignUp,
 } from "../../../application/ports/use-cases/start-sign-up.use-case.port.ts";
 import {
   clearRefreshCookie,
-  type CookieReply,
-  type CookieRequest,
+  type ICookieReply,
+  type ICookieRequest,
   readRefreshCookie,
   setRefreshCookie,
 } from "../../../../../shared/interface/http/cookies/refresh-token.cookie.ts";
 import { AuthEndpoints } from "../endpoints/auth.endpoints.ts";
 import { toSessionResponse } from "../presenters/session.presenter.ts";
 import { CompleteSignUpRequest } from "../schemas/complete-sign-up.request.ts";
-import type { SessionResponse } from "../../../../../shared/interface/http/responses/session.response.ts";
+import type { ISessionResponse } from "../../../../../shared/interface/http/responses/session.response.ts";
 import { SignInRequest } from "../schemas/sign-in.request.ts";
 import { StartSignUpRequest } from "../schemas/start-sign-up.request.ts";
 import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 
 export const AUTH_HTTP_OPTIONS = Symbol("AuthHttpOptions");
 
-export interface AuthHttpOptions {
+export interface IAuthHttpOptions {
   dashboardOrigin: string;
-  clock: Clock;
+  clock: IClock;
 }
 
-interface AuthRequest extends CookieRequest {
+interface IAuthRequest extends ICookieRequest {
   ip: string;
   headers: Record<string, string | string[] | undefined>;
 }
@@ -59,20 +59,20 @@ const DEAD_COOKIE_CODES: ReadonlySet<string> = new Set([
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
-  readonly #startSignUp: StartSignUp;
-  readonly #completeSignUp: CompleteSignUp;
-  readonly #signIn: SignInWithPassword;
-  readonly #refreshSession: RefreshSession;
-  readonly #signOut: SignOut;
-  readonly #options: AuthHttpOptions;
+  readonly #startSignUp: IStartSignUp;
+  readonly #completeSignUp: ICompleteSignUp;
+  readonly #signIn: ISignInWithPassword;
+  readonly #refreshSession: IRefreshSession;
+  readonly #signOut: ISignOut;
+  readonly #options: IAuthHttpOptions;
 
   constructor(
-    @Inject(START_SIGN_UP) startSignUp: StartSignUp,
-    @Inject(COMPLETE_SIGN_UP) completeSignUp: CompleteSignUp,
-    @Inject(SIGN_IN_WITH_PASSWORD) signIn: SignInWithPassword,
-    @Inject(REFRESH_SESSION) refreshSession: RefreshSession,
-    @Inject(SIGN_OUT) signOut: SignOut,
-    @Inject(AUTH_HTTP_OPTIONS) options: AuthHttpOptions,
+    @Inject(START_SIGN_UP) startSignUp: IStartSignUp,
+    @Inject(COMPLETE_SIGN_UP) completeSignUp: ICompleteSignUp,
+    @Inject(SIGN_IN_WITH_PASSWORD) signIn: ISignInWithPassword,
+    @Inject(REFRESH_SESSION) refreshSession: IRefreshSession,
+    @Inject(SIGN_OUT) signOut: ISignOut,
+    @Inject(AUTH_HTTP_OPTIONS) options: IAuthHttpOptions,
   ) {
     this.#startSignUp = startSignUp;
     this.#completeSignUp = completeSignUp;
@@ -86,7 +86,7 @@ export class AuthController {
   @Endpoint(AuthEndpoints.startSignUp)
   async startSignUp(
     @ValidBody(StartSignUpRequest) body: StartSignUpRequest,
-    @Req() request: AuthRequest,
+    @Req() request: IAuthRequest,
   ): Promise<void> {
     await this.#startSignUp.execute({ email: body.email, ip: clientOf(request).ip });
   }
@@ -95,9 +95,9 @@ export class AuthController {
   @Endpoint(AuthEndpoints.completeSignUp)
   async completeSignUp(
     @ValidBody(CompleteSignUpRequest) body: CompleteSignUpRequest,
-    @Req() request: AuthRequest,
-    @Res({ passthrough: true }) reply: CookieReply,
-  ): Promise<SessionResponse> {
+    @Req() request: IAuthRequest,
+    @Res({ passthrough: true }) reply: ICookieReply,
+  ): Promise<ISessionResponse> {
     const { user, session } = await this.#completeSignUp.execute({
       token: body.token,
       password: body.password,
@@ -112,9 +112,9 @@ export class AuthController {
   @Endpoint(AuthEndpoints.login)
   async login(
     @ValidBody(SignInRequest) body: SignInRequest,
-    @Req() request: AuthRequest,
-    @Res({ passthrough: true }) reply: CookieReply,
-  ): Promise<SessionResponse> {
+    @Req() request: IAuthRequest,
+    @Res({ passthrough: true }) reply: ICookieReply,
+  ): Promise<ISessionResponse> {
     const { user, session } = await this.#signIn.execute({
       email: body.email,
       password: body.password,
@@ -127,9 +127,9 @@ export class AuthController {
   @Post("refresh")
   @Endpoint(AuthEndpoints.refresh)
   async refresh(
-    @Req() request: AuthRequest,
-    @Res({ passthrough: true }) reply: CookieReply,
-  ): Promise<SessionResponse> {
+    @Req() request: IAuthRequest,
+    @Res({ passthrough: true }) reply: ICookieReply,
+  ): Promise<ISessionResponse> {
     this.#requireDashboardOrigin(request);
     try {
       const { user, session } = await this.#refreshSession.execute({
@@ -149,8 +149,8 @@ export class AuthController {
   @Post("logout")
   @Endpoint(AuthEndpoints.logout)
   async logout(
-    @Req() request: AuthRequest,
-    @Res({ passthrough: true }) reply: CookieReply,
+    @Req() request: IAuthRequest,
+    @Res({ passthrough: true }) reply: ICookieReply,
   ): Promise<void> {
     this.#requireDashboardOrigin(request);
     try {
@@ -165,14 +165,14 @@ export class AuthController {
   }
 
   // Security: CSRF check for cookie-only routes; a missing Origin is refused (spec §12 Q6).
-  #requireDashboardOrigin(request: AuthRequest): void {
+  #requireDashboardOrigin(request: IAuthRequest): void {
     if (request.headers["origin"] !== this.#options.dashboardOrigin) {
       throw IdentityErrors.requestNotFromDashboard();
     }
   }
 }
 
-function clientOf(request: AuthRequest): { ip: string | null; userAgent: string | null } {
+function clientOf(request: IAuthRequest): { ip: string | null; userAgent: string | null } {
   const userAgent = request.headers["user-agent"];
   return {
     ip: request.ip === "" ? null : request.ip,

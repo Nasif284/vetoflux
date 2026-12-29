@@ -1,17 +1,17 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { useRejectDefinition } from "../hooks/use-reject-definition.ts";
-import type { ToolSummary, ToolVersion } from "../interfaces/tools.interfaces.ts";
+import type { IToolSummary, IToolVersion } from "../interfaces/tools.interfaces.ts";
 import { versionLabel } from "../lib/review-state.ts";
 import { isReviewOutdated, mapToolWriteError } from "../messages/tools.messages.ts";
 import { ConfirmToolDialog } from "./confirm-tool-dialog.tsx";
 
-export interface RejectDefinitionDialogProps {
+export interface IRejectDefinitionDialogProps {
   readonly workspaceId: string;
-  readonly tool: ToolSummary;
+  readonly tool: IToolSummary;
   readonly upstreamName: string;
   /** The definition on screen: exactly this one is rejected. */
-  readonly version: ToolVersion;
+  readonly version: IToolVersion;
   readonly onClose: () => void;
   /** Called when the page has something newer to show than this dialog. */
   readonly onOutdated: (error: unknown) => void;
@@ -24,9 +24,9 @@ export function RejectDefinitionDialog({
   version,
   onClose,
   onOutdated,
-}: RejectDefinitionDialogProps) {
+}: IRejectDefinitionDialogProps) {
   const rejectDefinition = useRejectDefinition(workspaceId, tool.id);
-  const [error, setError] = useState<DisplayError | null>(null);
+  const [error, setError] = useState<IDisplayError | null>(null);
   const label = versionLabel(version);
 
   return (

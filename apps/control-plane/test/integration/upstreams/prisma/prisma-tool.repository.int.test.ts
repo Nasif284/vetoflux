@@ -37,7 +37,7 @@ import {
   seedAdminFingerprint,
   seedAdminTool,
   toolId,
-  type SeedTool,
+  type ISeedTool,
 } from "../tools-seed.ts";
 
 const UPSTREAM_1 = rowId(101);
@@ -83,7 +83,7 @@ describe("PrismaToolRepository", () => {
     );
   }
 
-  function seedTool(n: number, options: Partial<SeedTool> = {}): Promise<void> {
+  function seedTool(n: number, options: Partial<ISeedTool> = {}): Promise<void> {
     return seedAdminTool(admin, {
       id: toolId(n),
       upstreamId: UPSTREAM_1,

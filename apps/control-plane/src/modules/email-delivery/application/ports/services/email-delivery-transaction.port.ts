@@ -1,9 +1,9 @@
-import type { OutboundEmailRepository } from "../repositories/outbound-email.repository.port.ts";
+import type { IOutboundEmailRepository } from "../repositories/outbound-email.repository.port.ts";
 
-export interface EmailDeliveryRepositories {
-  outboundEmails: OutboundEmailRepository;
+export interface IEmailDeliveryRepositories {
+  outboundEmails: IOutboundEmailRepository;
 }
 
-export interface EmailDeliveryTransaction {
-  run<T>(work: (repositories: EmailDeliveryRepositories) => Promise<T>): Promise<T>;
+export interface IEmailDeliveryTransaction {
+  run<T>(work: (repositories: IEmailDeliveryRepositories) => Promise<T>): Promise<T>;
 }

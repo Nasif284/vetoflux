@@ -4,8 +4,8 @@ import type { WorkspaceId } from "../../../../shared/domain/value-objects/worksp
 import { isUniqueViolationOf } from "../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  AgentRepository,
-  AgentsPage,
+  IAgentRepository,
+  IAgentsPage,
 } from "../../application/ports/repositories/agent.repository.port.ts";
 import type { Agent } from "../../domain/entities/agent.entity.ts";
 import {
@@ -32,7 +32,7 @@ function listWhere(
   };
 }
 
-export class PrismaAgentRepository implements AgentRepository {
+export class PrismaAgentRepository implements IAgentRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -87,7 +87,7 @@ export class PrismaAgentRepository implements AgentRepository {
     workspaceId: WorkspaceId,
     filter: { status: AgentListFilter | null },
     pagination: Pagination,
-  ): Promise<AgentsPage> {
+  ): Promise<IAgentsPage> {
     const where = listWhere(workspaceId, filter.status);
     const rows = await this.#tx.agent.findMany({
       where,

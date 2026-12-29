@@ -3,28 +3,28 @@ import {
   setWorkspace,
   type TransactionClient,
 } from "../../../../shared/infrastructure/prisma/rls-context.ts";
-import type { BundleSourceRepository } from "../../application/ports/repositories/bundle-source.repository.port.ts";
+import type { IBundleSourceRepository } from "../../application/ports/repositories/bundle-source.repository.port.ts";
 import { ConfigPublishErrors } from "../../domain/errors/config-publish.errors.ts";
-import type { ConfigSnapshot } from "../../domain/value-objects/config-snapshot.value-object.ts";
+import type { IConfigSnapshot } from "../../domain/value-objects/config-snapshot.value-object.ts";
 import {
   AGENT_COLUMNS,
   BundleSourceMapper,
   UPSTREAM_COLUMNS,
   WORKSPACE_COLUMNS,
-  type CredentialRow,
-  type GrantRow,
+  type ICredentialRow,
+  type IGrantRow,
   type KeyRow,
-  type ToolRow,
+  type IToolRow,
 } from "./mappers/bundle-source.mapper.ts";
 
-export class PrismaBundleSourceRepository implements BundleSourceRepository {
+export class PrismaBundleSourceRepository implements IBundleSourceRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
     this.#tx = tx;
   }
 
-  async snapshot(workspaceId: WorkspaceId): Promise<ConfigSnapshot> {
+  async snapshot(workspaceId: WorkspaceId): Promise<IConfigSnapshot> {
     const live = { workspaceId: workspaceId.value, archivedAt: null };
     const workspace = await this.#tx.workspace.findUnique({
       where: { id: workspaceId.value },
@@ -101,8 +101,8 @@ export class PrismaBundleSourceRepository implements BundleSourceRepository {
       ORDER BY k.id`;
   }
 
-  #tools(workspaceId: WorkspaceId): Promise<ToolRow[]> {
-    return this.#tx.$queryRaw<ToolRow[]>`
+  #tools(workspaceId: WorkspaceId): Promise<IToolRow[]> {
+    return this.#tx.$queryRaw<IToolRow[]>`
       SELECT t.upstream_id::text AS "upstreamId", t.id::text AS "id", t.name, t.status,
              t.reads_private AS "readsPrivate", t.reads_untrusted AS "readsUntrusted",
              t.sends_external AS "sendsExternal", t.writes_data AS "writesData",
@@ -116,8 +116,8 @@ export class PrismaBundleSourceRepository implements BundleSourceRepository {
   }
 
   // Raw, because Prisma's own reads always select the row id, which this login may not read.
-  #grants(workspaceId: WorkspaceId): Promise<GrantRow[]> {
-    return this.#tx.$queryRaw<GrantRow[]>`
+  #grants(workspaceId: WorkspaceId): Promise<IGrantRow[]> {
+    return this.#tx.$queryRaw<IGrantRow[]>`
       SELECT agent_id::text AS "agentId", upstream_id::text AS "upstreamId",
              tool_scope AS "toolScope", allowed_tool_names AS "allowedToolNames",
              allowed_models AS "allowedModels", max_output_tokens AS "maxOutputTokens"
@@ -126,8 +126,8 @@ export class PrismaBundleSourceRepository implements BundleSourceRepository {
       ORDER BY agent_id, upstream_id`;
   }
 
-  #credentials(workspaceId: WorkspaceId): Promise<CredentialRow[]> {
-    return this.#tx.$queryRaw<CredentialRow[]>`
+  #credentials(workspaceId: WorkspaceId): Promise<ICredentialRow[]> {
+    return this.#tx.$queryRaw<ICredentialRow[]>`
       SELECT upstream_id::text AS "upstreamId", credential_version AS "credentialVersion",
              ciphertext, nonce, wrapped_dek AS "wrappedDek", kek_id AS "kekId"
       FROM upstream_credentials

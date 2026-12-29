@@ -54,12 +54,12 @@ export function seedSignupRequest(admin: PrismaClient, id: string, createdAt: Da
             ${expiresAt}::timestamptz, ${createdAt}::timestamptz)`;
 }
 
-export interface InviteTimes {
+export interface IInviteTimes {
   expiresAt: Date;
   acceptedAt: Date | null;
 }
 
-export function seedInvite(admin: PrismaClient, id: string, times: InviteTimes) {
+export function seedInvite(admin: PrismaClient, id: string, times: IInviteTimes) {
   const createdAt = new Date(times.expiresAt.getTime() - 6 * DAY_MS);
   const acceptedBy = times.acceptedAt === null ? null : USER_ID;
   return admin.$executeRaw`
@@ -71,13 +71,13 @@ export function seedInvite(admin: PrismaClient, id: string, times: InviteTimes) 
             ${createdAt}::timestamptz)`;
 }
 
-export interface EmailTimes {
+export interface IEmailTimes {
   status: "queued" | "sent" | "failed";
   sentAt?: Date | null;
   nextAttemptAt: Date;
 }
 
-export function seedEmail(admin: PrismaClient, id: string, times: EmailTimes) {
+export function seedEmail(admin: PrismaClient, id: string, times: IEmailTimes) {
   const sentAt = times.sentAt ?? null;
   const queued = times.status === "queued";
   return admin.$executeRaw`

@@ -4,33 +4,33 @@ import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoi
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import {
   clearRefreshCookie,
-  type CookieReply,
+  type ICookieReply,
 } from "../../../../../shared/interface/http/cookies/refresh-token.cookie.ts";
 import {
   REQUEST_PASSWORD_RESET,
-  type RequestPasswordReset,
+  type IRequestPasswordReset,
 } from "../../../application/ports/use-cases/request-password-reset.use-case.port.ts";
 import {
   RESET_PASSWORD,
-  type ResetPassword,
+  type IResetPassword,
 } from "../../../application/ports/use-cases/reset-password.use-case.port.ts";
 import { PasswordEndpoints } from "../endpoints/password.endpoints.ts";
 import { ForgotPasswordRequest } from "../schemas/forgot-password.request.ts";
 import { ResetPasswordRequest } from "../schemas/reset-password.request.ts";
 
-interface PasswordRequest {
+interface IPasswordRequest {
   ip: string;
 }
 
 @ApiTags("auth")
 @Controller("auth/password")
 export class PasswordController {
-  readonly #requestReset: RequestPasswordReset;
-  readonly #resetPassword: ResetPassword;
+  readonly #requestReset: IRequestPasswordReset;
+  readonly #resetPassword: IResetPassword;
 
   constructor(
-    @Inject(REQUEST_PASSWORD_RESET) requestReset: RequestPasswordReset,
-    @Inject(RESET_PASSWORD) resetPassword: ResetPassword,
+    @Inject(REQUEST_PASSWORD_RESET) requestReset: IRequestPasswordReset,
+    @Inject(RESET_PASSWORD) resetPassword: IResetPassword,
   ) {
     this.#requestReset = requestReset;
     this.#resetPassword = resetPassword;
@@ -40,7 +40,7 @@ export class PasswordController {
   @Endpoint(PasswordEndpoints.forgot)
   async forgot(
     @ValidBody(ForgotPasswordRequest) body: ForgotPasswordRequest,
-    @Req() request: PasswordRequest,
+    @Req() request: IPasswordRequest,
   ): Promise<null> {
     await this.#requestReset.execute({ email: body.email, ip: ipOf(request) });
     return null;
@@ -50,8 +50,8 @@ export class PasswordController {
   @Endpoint(PasswordEndpoints.reset)
   async reset(
     @ValidBody(ResetPasswordRequest) body: ResetPasswordRequest,
-    @Req() request: PasswordRequest,
-    @Res({ passthrough: true }) reply: CookieReply,
+    @Req() request: IPasswordRequest,
+    @Res({ passthrough: true }) reply: ICookieReply,
   ): Promise<null> {
     await this.#resetPassword.execute({
       token: body.token,
@@ -64,6 +64,6 @@ export class PasswordController {
   }
 }
 
-function ipOf(request: PasswordRequest): string | null {
+function ipOf(request: IPasswordRequest): string | null {
   return request.ip === "" ? null : request.ip;
 }

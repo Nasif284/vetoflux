@@ -18,7 +18,7 @@ import { AgentId } from "../../domain/value-objects/agent-id.value-object.ts";
 import { AgentKeyHash } from "../../domain/value-objects/agent-key-hash.value-object.ts";
 import { AgentKeyId } from "../../domain/value-objects/agent-key-id.value-object.ts";
 import { AgentKeyPrefix } from "../../domain/value-objects/agent-key-prefix.value-object.ts";
-import type { ArchiveAgentInput } from "../ports/use-cases/archive-agent.use-case.port.ts";
+import type { IArchiveAgentInput } from "../ports/use-cases/archive-agent.use-case.port.ts";
 import { ArchiveAgentUseCase } from "./archive-agent.use-case.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -82,7 +82,7 @@ function setup() {
     return store.keys.find((stored) => stored.key.id.value === keyId)?.key;
   }
 
-  function input(agentId: string): ArchiveAgentInput {
+  function input(agentId: string): IArchiveAgentInput {
     return { workspaceId: WORKSPACE_ID, userId: ARCHIVER_ID, ip: IP, agentId };
   }
 

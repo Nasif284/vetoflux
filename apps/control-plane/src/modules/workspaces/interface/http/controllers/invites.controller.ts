@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, Headers, Inject, Param, Post, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
 import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import {
   ValidBody,
@@ -8,44 +8,44 @@ import {
 } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import {
   CANCEL_INVITE,
-  type CancelInvite,
+  type ICancelInvite,
 } from "../../../application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
 import {
   CREATE_INVITE,
-  type CreateInvite,
+  type ICreateInvite,
 } from "../../../application/ports/use-cases/invites/create-invite.use-case.port.ts";
 import {
   LIST_INVITES,
-  type ListInvites,
+  type IListInvites,
 } from "../../../application/ports/use-cases/invites/list-invites.use-case.port.ts";
 import {
   CurrentWorkspaceContext,
-  type WorkspaceContext,
+  type IWorkspaceContext,
 } from "../../../../../shared/interface/http/decorators/workspace-context.decorator.ts";
 import { InvitesEndpoints } from "../endpoints/invites.endpoints.ts";
 import { readIdempotencyKey, requestHashOf } from "../idempotency/idempotency-key.ts";
 import { parseInviteId } from "../ids/invite-id.ts";
 import { toCreatedInviteResponse, toInvitePage } from "../presenters/invite.presenter.ts";
 import { CreateInviteRequest } from "../schemas/create-invite.request.ts";
-import type { InviteResponse } from "../schemas/invite.response.ts";
+import type { IInviteResponse } from "../schemas/invite.response.ts";
 import { ListInvitesRequest } from "../schemas/list-invites.request.ts";
 import { paginationOf } from "../../../../../shared/interface/http/schemas/page.request.ts";
 
-interface ClientRequest {
+interface IClientRequest {
   ip: string;
 }
 
 @ApiTags("invites")
 @Controller("workspaces/:ws/invites")
 export class InvitesController {
-  readonly #listInvites: ListInvites;
-  readonly #createInvite: CreateInvite;
-  readonly #cancelInvite: CancelInvite;
+  readonly #listInvites: IListInvites;
+  readonly #createInvite: ICreateInvite;
+  readonly #cancelInvite: ICancelInvite;
 
   constructor(
-    @Inject(LIST_INVITES) listInvites: ListInvites,
-    @Inject(CREATE_INVITE) createInvite: CreateInvite,
-    @Inject(CANCEL_INVITE) cancelInvite: CancelInvite,
+    @Inject(LIST_INVITES) listInvites: IListInvites,
+    @Inject(CREATE_INVITE) createInvite: ICreateInvite,
+    @Inject(CANCEL_INVITE) cancelInvite: ICancelInvite,
   ) {
     this.#listInvites = listInvites;
     this.#createInvite = createInvite;
@@ -56,8 +56,8 @@ export class InvitesController {
   @Endpoint(InvitesEndpoints.list)
   async list(
     @ValidQuery(ListInvitesRequest) query: ListInvitesRequest,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-  ): Promise<Page<InviteResponse>> {
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+  ): Promise<IPage<IInviteResponse>> {
     const result = await this.#listInvites.execute({
       ...context,
       ...paginationOf(query),
@@ -70,9 +70,9 @@ export class InvitesController {
   async create(
     @ValidBody(CreateInviteRequest) body: CreateInviteRequest,
     @Headers("idempotency-key") rawIdempotencyKey: unknown,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-    @Req() request: ClientRequest,
-  ): Promise<InviteResponse> {
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+    @Req() request: IClientRequest,
+  ): Promise<IInviteResponse> {
     const key = readIdempotencyKey(rawIdempotencyKey);
     const result = await this.#createInvite.execute({
       ...context,
@@ -88,8 +88,8 @@ export class InvitesController {
   @Endpoint(InvitesEndpoints.cancel)
   async cancel(
     @Param("inviteId") rawInviteId: string,
-    @CurrentWorkspaceContext() context: WorkspaceContext,
-    @Req() request: ClientRequest,
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+    @Req() request: IClientRequest,
   ): Promise<void> {
     await this.#cancelInvite.execute({
       ...context,

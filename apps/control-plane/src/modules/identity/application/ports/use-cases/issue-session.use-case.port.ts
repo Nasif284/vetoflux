@@ -1,21 +1,21 @@
-import type { IdentityRepositories } from "../services/identity-transaction.port.ts";
+import type { IIdentityRepositories } from "../services/identity-transaction.port.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface IssueSessionInput {
+export interface IIssueSessionInput {
   userId: UserId;
   ip: string | null;
   userAgent: string | null;
-  repositories: IdentityRepositories;
+  repositories: IIdentityRepositories;
 }
 
-export interface IssuedSession {
+export interface IIssuedSession {
   familyId: string;
   refreshToken: { value: string; expiresAt: Date };
   accessToken: { token: string; expiresAt: Date };
 }
 
-export interface IssueSession {
-  execute(input: IssueSessionInput): Promise<IssuedSession>;
+export interface IIssueSession {
+  execute(input: IIssueSessionInput): Promise<IIssuedSession>;
 }
 
 export const ISSUE_SESSION = Symbol("IssueSession");

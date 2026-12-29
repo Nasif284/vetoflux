@@ -1,1 +1,1 @@
-export { LandingPage, type LandingPageProps } from "./pages/landing-page.tsx";
+export { LandingPage, type ILandingPageProps } from "./pages/landing-page.tsx";

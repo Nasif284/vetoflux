@@ -1,6 +1,6 @@
 import type {
-  UpstreamRepositories,
-  UpstreamsTransaction,
+  IUpstreamRepositories,
+  IUpstreamsTransaction,
 } from "../../../../src/modules/upstreams/application/ports/services/upstreams-transaction.port.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
@@ -13,7 +13,7 @@ import { InMemoryUpstreamGrantRepository } from "../repositories/in-memory-upstr
 import { InMemoryUpstreamRepository } from "../repositories/in-memory-upstream.repository.ts";
 import type { InMemoryUpstreamsStore } from "../repositories/in-memory-upstreams-store.ts";
 
-export class InMemoryUpstreamsTransaction implements UpstreamsTransaction {
+export class InMemoryUpstreamsTransaction implements IUpstreamsTransaction {
   readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
   readonly #store: InMemoryUpstreamsStore;
   readonly repositories: {
@@ -43,7 +43,7 @@ export class InMemoryUpstreamsTransaction implements UpstreamsTransaction {
 
   async asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
-    work: (repositories: UpstreamRepositories) => Promise<T>,
+    work: (repositories: IUpstreamRepositories) => Promise<T>,
   ): Promise<T> {
     this.workspacesSeen.push({ ...scope });
     const before = this.#store.snapshot();

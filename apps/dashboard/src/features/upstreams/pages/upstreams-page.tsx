@@ -16,12 +16,12 @@ import { useUpstreams } from "../hooks/use-upstreams.ts";
 import { mapLoadError } from "../messages/upstreams.messages.ts";
 import { parseUpstreamKind } from "../validators/upstream-kind.schema.ts";
 
-export interface UpstreamsPageProps {
+export interface IUpstreamsPageProps {
   readonly buildUpstreamPath: (slug: string, upstreamId: string) => string;
   readonly buildAddUpstreamPath: (slug: string) => string;
 }
 
-export function UpstreamsPage({ buildUpstreamPath, buildAddUpstreamPath }: UpstreamsPageProps) {
+export function UpstreamsPage({ buildUpstreamPath, buildAddUpstreamPath }: IUpstreamsPageProps) {
   const workspace = useCurrentWorkspace();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();

@@ -2,18 +2,18 @@ import { Link } from "react-router";
 import { formatMicros } from "../../../shared/lib/money.ts";
 import { Badge } from "../../../shared/ui/badge.tsx";
 import { TableCell, TableRow } from "../../../shared/ui/table.tsx";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import { AgentStatusBadge } from "./agent-status-badge.tsx";
 
-export interface AgentRowProps {
-  readonly agent: AgentSummary;
+export interface IAgentRowProps {
+  readonly agent: IAgentSummary;
   readonly path: string;
 }
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-US");
 const NO_CAP = "No cap";
 
-export function AgentRow({ agent, path }: AgentRowProps) {
+export function AgentRow({ agent, path }: IAgentRowProps) {
   return (
     <TableRow>
       <TableCell type="custom" className="py-12">

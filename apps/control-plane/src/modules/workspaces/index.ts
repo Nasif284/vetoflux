@@ -1,68 +1,68 @@
 export { WorkspacesModule } from "./workspaces.module.ts";
-export type { WorkspacesModuleOptions } from "./workspaces.module.ts";
+export type { IWorkspacesModuleOptions } from "./workspaces.module.ts";
 export {
   AUTHORIZE_WORKSPACE_ACTION,
-  type AuthorizeWorkspaceAction,
+  type IAuthorizeWorkspaceAction,
 } from "./application/ports/use-cases/authorize-workspace-action.use-case.port.ts";
 export {
   ACCEPT_INVITE,
-  type AcceptInvite,
+  type IAcceptInvite,
 } from "./application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 export {
   CANCEL_INVITE,
-  type CancelInvite,
+  type ICancelInvite,
 } from "./application/ports/use-cases/invites/cancel-invite.use-case.port.ts";
 export {
   CREATE_INVITE,
-  type CreateInvite,
+  type ICreateInvite,
 } from "./application/ports/use-cases/invites/create-invite.use-case.port.ts";
 export {
   LIST_INVITES,
-  type ListInvites,
+  type IListInvites,
 } from "./application/ports/use-cases/invites/list-invites.use-case.port.ts";
 export {
   ACCEPT_MY_INVITE,
-  type AcceptMyInvite,
+  type IAcceptMyInvite,
 } from "./application/ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
 export {
   LIST_MY_INVITES,
-  type ListMyInvites,
+  type IListMyInvites,
 } from "./application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
 export {
   PREVIEW_INVITE,
-  type PreviewInvite,
+  type IPreviewInvite,
 } from "./application/ports/use-cases/invites/preview-invite.use-case.port.ts";
 export {
   SIGN_UP_WITH_INVITE,
-  type SignUpWithInvite,
+  type ISignUpWithInvite,
 } from "./application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
 export {
   CHANGE_MEMBER_ROLE,
-  type ChangeMemberRole,
+  type IChangeMemberRole,
 } from "./application/ports/use-cases/members/change-member-role.use-case.port.ts";
 export {
   LIST_MEMBERS,
-  type ListMembers,
+  type IListMembers,
 } from "./application/ports/use-cases/members/list-members.use-case.port.ts";
 export {
   REMOVE_MEMBER,
-  type RemoveMember,
+  type IRemoveMember,
 } from "./application/ports/use-cases/members/remove-member.use-case.port.ts";
 export {
   CREATE_WORKSPACE,
-  type CreateWorkspace,
+  type ICreateWorkspace,
 } from "./application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 export {
   GET_CURRENT_USER,
-  type GetCurrentUser,
+  type IGetCurrentUser,
 } from "./application/ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 export {
   GET_WORKSPACE,
-  type GetWorkspace,
+  type IGetWorkspace,
 } from "./application/ports/use-cases/workspaces/get-workspace.use-case.port.ts";
 export {
   LIST_MY_WORKSPACES,
-  type ListMyWorkspaces,
+  type IListMyWorkspaces,
 } from "./application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
-export type { MembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
+export type { IMembershipRepository } from "./application/ports/repositories/membership.repository.port.ts";
 export { MembershipWorkspaceAuthorizer } from "./interface/http/guards/membership-workspace-authorizer.ts";

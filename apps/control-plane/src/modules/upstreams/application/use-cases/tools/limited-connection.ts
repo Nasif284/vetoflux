@@ -1,21 +1,21 @@
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
-import type { ConnectionRateLimiter } from "../../ports/services/connection-rate-limiter.port.ts";
+import type { IConnectionRateLimiter } from "../../ports/services/connection-rate-limiter.port.ts";
 import type {
-  ConnectionCaller,
-  ConnectionSlots,
+  IConnectionCaller,
+  IConnectionSlots,
 } from "../../ports/services/connection-slots.port.ts";
 
 const BUSY_RETRY_SECONDS = 5;
 
-export interface ConnectionLimits {
-  slots: ConnectionSlots;
-  rateLimiter: ConnectionRateLimiter;
+export interface IConnectionLimits {
+  slots: IConnectionSlots;
+  rateLimiter: IConnectionRateLimiter;
 }
 
 /** Runs one connection test or sync, or refuses it when the caller is over a limit. */
 export async function runLimited<T>(
-  { slots, rateLimiter }: ConnectionLimits,
-  caller: ConnectionCaller,
+  { slots, rateLimiter }: IConnectionLimits,
+  caller: IConnectionCaller,
   work: () => Promise<T>,
 ): Promise<T> {
   // Security: refused at once, because waiting calls would pile up behind a slow upstream.

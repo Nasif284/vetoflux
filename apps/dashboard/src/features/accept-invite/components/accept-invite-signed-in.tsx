@@ -1,13 +1,13 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
-import type { InvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
+import type { IInvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
 import { InviteSummary } from "./invite-summary.tsx";
 
-export interface AcceptInviteSignedInProps {
-  readonly preview: InvitePreviewSummary;
-  readonly acceptBanner: DisplayError | null;
-  readonly signOutError: DisplayError | null;
+export interface IAcceptInviteSignedInProps {
+  readonly preview: IInvitePreviewSummary;
+  readonly acceptBanner: IDisplayError | null;
+  readonly signOutError: IDisplayError | null;
   readonly isAccepting: boolean;
   readonly isSigningOut: boolean;
   readonly onAccept: () => void;
@@ -22,7 +22,7 @@ export function AcceptInviteSignedIn({
   isSigningOut,
   onAccept,
   onSignOut,
-}: AcceptInviteSignedInProps) {
+}: IAcceptInviteSignedInProps) {
   return (
     <div className="flex flex-col gap-20">
       <InviteSummary preview={preview} mode="signed-in" />

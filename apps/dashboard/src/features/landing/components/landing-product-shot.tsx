@@ -15,7 +15,7 @@ import { IconTools } from "../../../shared/ui/icons/tools.tsx";
 import { IconTrendUp } from "../../../shared/ui/icons/trend-up.tsx";
 import { IconUpstreams } from "../../../shared/ui/icons/upstreams.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
-import { LANDING_PRODUCT_SHOT, type ProductShotTableRow } from "../constants/landing.content.ts";
+import { LANDING_PRODUCT_SHOT, type IProductShotTableRow } from "../constants/landing.content.ts";
 
 function getSidebarIcon(id: string): ReactNode {
   switch (id) {
@@ -47,7 +47,7 @@ function DecisionBadge({
   tone,
 }: {
   readonly label: string;
-  readonly tone: ProductShotTableRow["decisionTone"];
+  readonly tone: IProductShotTableRow["decisionTone"];
 }) {
   const toneClasses =
     tone === "Approved"

@@ -1,11 +1,11 @@
-import type { BundleSourceRepository } from "../../../../src/modules/config-publish/application/ports/repositories/bundle-source.repository.port.ts";
+import type { IBundleSourceRepository } from "../../../../src/modules/config-publish/application/ports/repositories/bundle-source.repository.port.ts";
 import { ConfigPublishErrors } from "../../../../src/modules/config-publish/domain/errors/config-publish.errors.ts";
 import { BundleContentRules } from "../../../../src/modules/config-publish/domain/services/bundle-content-rules.ts";
-import type { ConfigSnapshot } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
+import type { IConfigSnapshot } from "../../../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 
-export class InMemoryBundleSourceRepository implements BundleSourceRepository {
-  readonly #snapshots = new Map<string, ConfigSnapshot>();
+export class InMemoryBundleSourceRepository implements IBundleSourceRepository {
+  readonly #snapshots = new Map<string, IConfigSnapshot>();
 
   readonly #failing = new Set<string>();
 
@@ -14,11 +14,11 @@ export class InMemoryBundleSourceRepository implements BundleSourceRepository {
     this.#failing.add(workspaceId.value);
   }
 
-  put(snapshot: ConfigSnapshot): void {
+  put(snapshot: IConfigSnapshot): void {
     this.#snapshots.set(snapshot.workspace.id.value, snapshot);
   }
 
-  snapshot(workspaceId: WorkspaceId): Promise<ConfigSnapshot> {
+  snapshot(workspaceId: WorkspaceId): Promise<IConfigSnapshot> {
     const snapshot = this.#snapshots.get(workspaceId.value);
     return snapshot === undefined
       ? Promise.reject(ConfigPublishErrors.snapshotMissing())

@@ -3,7 +3,7 @@ import type { TokenHash } from "../../../../../shared/domain/value-objects/token
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { type ExternalLoginProvider } from "../../../domain/enums/external-login-provider.enum.ts";
 
-export interface IdentityLookupRepository {
+export interface IIdentityLookupRepository {
   findUserIdByEmail(email: EmailAddress): Promise<UserId | null>;
 
   findUserIdByRefreshTokenHash(hash: TokenHash): Promise<UserId | null>;

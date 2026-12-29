@@ -1,4 +1,4 @@
-export interface RetentionRepository {
+export interface IRetentionRepository {
   deleteSignupRequestsCreatedBefore(cutoff: Date, limit: number): Promise<number>;
 
   deleteInvitesFinishedBefore(cutoff: Date, limit: number): Promise<number>;

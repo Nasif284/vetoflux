@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { SessionProvider } from "../features/auth/index.ts";
 import { ToastProvider } from "../shared/ui/toast-provider.tsx";
 
-export interface ProvidersProps {
+export interface IProvidersProps {
   readonly apiBaseUrl: string;
   readonly queryClient?: QueryClient;
   readonly children: ReactNode;
@@ -25,7 +25,7 @@ function createDefaultQueryClient(): QueryClient {
   });
 }
 
-export function Providers({ apiBaseUrl, queryClient: injectedClient, children }: ProvidersProps) {
+export function Providers({ apiBaseUrl, queryClient: injectedClient, children }: IProvidersProps) {
   const [defaultClient] = useState(createDefaultQueryClient);
   const client = injectedClient ?? defaultClient;
 

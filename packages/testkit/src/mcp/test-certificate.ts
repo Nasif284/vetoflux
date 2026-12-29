@@ -3,13 +3,13 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export interface TestCertificate {
+export interface ITestCertificate {
   key: string;
   cert: string;
 }
 
 /** A self-signed certificate made with the openssl CLI for one run, so no key is committed. */
-export function createTestCertificate(dnsNames: readonly string[]): TestCertificate {
+export function createTestCertificate(dnsNames: readonly string[]): ITestCertificate {
   const folder = mkdtempSync(join(tmpdir(), "vetoflux-tls-"));
   const keyPath = join(folder, "key");
   const certPath = join(folder, "cert");

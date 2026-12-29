@@ -1,18 +1,18 @@
-import type { RegisterInvitedUser } from "../../../../identity/index.ts";
+import type { IRegisterInvitedUser } from "../../../../identity/index.ts";
 import type {
-  InvitedAccount,
-  InvitedAccountRequest,
-  InvitedAccounts,
+  IInvitedAccount,
+  IInvitedAccountRequest,
+  IInvitedAccounts,
 } from "../../../application/ports/services/invited-accounts.port.ts";
 
-export class IdentityInvitedAccounts implements InvitedAccounts {
-  readonly #registerInvitedUser: RegisterInvitedUser;
+export class IdentityInvitedAccounts implements IInvitedAccounts {
+  readonly #registerInvitedUser: IRegisterInvitedUser;
 
-  constructor(deps: { registerInvitedUser: RegisterInvitedUser }) {
+  constructor(deps: { registerInvitedUser: IRegisterInvitedUser }) {
     this.#registerInvitedUser = deps.registerInvitedUser;
   }
 
-  async register<T>(request: InvitedAccountRequest<T>): Promise<InvitedAccount<T>> {
+  async register<T>(request: IInvitedAccountRequest<T>): Promise<IInvitedAccount<T>> {
     const { user, session, joined } = await this.#registerInvitedUser.execute({
       email: request.email.value,
       displayName: request.displayName,

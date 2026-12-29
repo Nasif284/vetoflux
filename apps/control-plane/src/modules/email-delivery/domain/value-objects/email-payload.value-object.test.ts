@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 import { DomainError } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
-import { type CreateEmailPayloadInput, EmailPayload } from "./email-payload.value-object.ts";
+import { type ICreateEmailPayloadInput, EmailPayload } from "./email-payload.value-object.ts";
 import { EmailTemplate } from "./email-template.value-object.ts";
 
 function thrown(fn: () => unknown): unknown {
@@ -78,13 +78,13 @@ describe("EmailPayload link origin", () => {
 
 describe("EmailPayload names", () => {
   it("rejects an invite without a workspace name", () => {
-    const withoutName: CreateEmailPayloadInput = input();
+    const withoutName: ICreateEmailPayloadInput = input();
     delete withoutName.workspaceName;
     expectRejected(() => EmailPayload.create(withoutName));
   });
 
   it("rejects an invite without an inviter name", () => {
-    const withoutName: CreateEmailPayloadInput = input();
+    const withoutName: ICreateEmailPayloadInput = input();
     delete withoutName.inviterName;
     expectRejected(() => EmailPayload.create(withoutName));
   });

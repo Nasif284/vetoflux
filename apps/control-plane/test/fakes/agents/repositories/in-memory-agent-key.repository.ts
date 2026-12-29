@@ -1,6 +1,6 @@
 import type {
-  AgentKeyRepository,
-  AgentKeysPage,
+  IAgentKeyRepository,
+  IAgentKeysPage,
 } from "../../../../src/modules/agents/application/ports/repositories/agent-key.repository.port.ts";
 import type { AgentKey } from "../../../../src/modules/agents/domain/entities/agent-key.entity.ts";
 import { AgentsErrors } from "../../../../src/modules/agents/domain/errors/agents.errors.ts";
@@ -15,7 +15,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-export class InMemoryAgentKeyRepository implements AgentKeyRepository {
+export class InMemoryAgentKeyRepository implements IAgentKeyRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
   calls = 0;
@@ -63,7 +63,7 @@ export class InMemoryAgentKeyRepository implements AgentKeyRepository {
     return Promise.resolve(copyAgentKey(stored.key));
   }
 
-  listByAgent(agentId: AgentId, pagination: Pagination): Promise<AgentKeysPage> {
+  listByAgent(agentId: AgentId, pagination: Pagination): Promise<IAgentKeysPage> {
     this.calls += 1;
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);

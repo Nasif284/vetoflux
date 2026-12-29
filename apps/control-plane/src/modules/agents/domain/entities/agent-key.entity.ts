@@ -10,7 +10,7 @@ import type { AgentKeyPrefix } from "../value-objects/agent-key-prefix.value-obj
 
 const MAX_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 
-interface AgentKeyRecord {
+interface IAgentKeyRecord {
   id: AgentKeyId;
   workspaceId: WorkspaceId;
   agentId: AgentId;
@@ -25,7 +25,7 @@ interface AgentKeyRecord {
   createdAt: Date;
 }
 
-export interface IssueAgentKeyInput {
+export interface IIssueAgentKeyInput {
   id: AgentKeyId;
   workspaceId: WorkspaceId;
   agentId: AgentId;
@@ -36,7 +36,7 @@ export interface IssueAgentKeyInput {
   createdBy: UserId;
 }
 
-export type RestoreAgentKeyInput = AgentKeyRecord;
+export type RestoreAgentKeyInput = IAgentKeyRecord;
 
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
@@ -46,9 +46,9 @@ function copyDate(date: Date | null): Date | null {
 
 // Security: holds no hash; the repository gets the hash on insert and no read returns it.
 export class AgentKey {
-  readonly #state: AgentKeyRecord;
+  readonly #state: IAgentKeyRecord;
 
-  private constructor(state: AgentKeyRecord) {
+  private constructor(state: IAgentKeyRecord) {
     this.#state = state;
   }
 
@@ -63,7 +63,7 @@ export class AgentKey {
     }
   }
 
-  static issue(input: IssueAgentKeyInput): AgentKey {
+  static issue(input: IIssueAgentKeyInput): AgentKey {
     AgentKey.assertValidExpiry(input.expiresAt, input.now);
     if (input.prefix.mode !== input.mode) {
       throw AgentsErrors.keyMaterialInvalid();

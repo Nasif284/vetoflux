@@ -1,15 +1,15 @@
 import type {
-  CurrentUserProfile,
-  UserDirectory,
-  UserProfile,
+  ICurrentUserProfile,
+  IUserDirectory,
+  IUserProfile,
 } from "../../../../src/modules/workspaces/application/ports/services/user-directory.port.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 
-export class InMemoryUserDirectory implements UserDirectory {
-  readonly #profiles = new Map<string, CurrentUserProfile>();
+export class InMemoryUserDirectory implements IUserDirectory {
+  readonly #profiles = new Map<string, ICurrentUserProfile>();
   #failure: Error | null = null;
 
-  add(profile: UserProfile, version = 1): void {
+  add(profile: IUserProfile, version = 1): void {
     this.#profiles.set(profile.userId.value, { ...profile, version });
   }
 
@@ -17,7 +17,7 @@ export class InMemoryUserDirectory implements UserDirectory {
     this.#failure = error;
   }
 
-  profileOf(userId: UserId): Promise<CurrentUserProfile | null> {
+  profileOf(userId: UserId): Promise<ICurrentUserProfile | null> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

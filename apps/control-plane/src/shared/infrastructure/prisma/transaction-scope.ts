@@ -3,14 +3,14 @@ import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { SharedErrors } from "../../domain/errors/shared.errors.ts";
 import { withUser, type TransactionClient } from "./rls-context.ts";
 
-interface OpenScope {
+interface IOpenScope {
   tx: TransactionClient;
   confirmed: boolean;
 }
 
 export class PrismaTransactionScope {
   readonly #prisma: PrismaClient;
-  readonly #open = new AsyncLocalStorage<OpenScope>();
+  readonly #open = new AsyncLocalStorage<IOpenScope>();
 
   constructor(prisma: PrismaClient) {
     this.#prisma = prisma;
@@ -42,7 +42,7 @@ export class PrismaTransactionScope {
     return this.#open.getStore()?.confirmed === true;
   }
 
-  #current(): OpenScope {
+  #current(): IOpenScope {
     const open = this.#open.getStore();
     if (open === undefined) {
       throw SharedErrors.noOpenTransactionScope();

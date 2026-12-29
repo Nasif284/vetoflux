@@ -7,7 +7,7 @@ import {
 
 export const EMAIL_NAME_MAX_LENGTH = PLAIN_TEXT_NAME_MAX_LENGTH;
 
-export interface ComposedEmail {
+export interface IComposedEmail {
   subject: string;
   text: string;
 }
@@ -17,7 +17,7 @@ function lines(...parts: string[]): string {
 }
 
 export class EmailComposer {
-  compose(payload: EmailPayload): ComposedEmail {
+  compose(payload: EmailPayload): IComposedEmail {
     const link = payload.revealLink();
     switch (payload.template.value) {
       case EmailTemplates.INVITE:

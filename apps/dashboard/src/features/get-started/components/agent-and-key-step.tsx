@@ -4,8 +4,8 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
-import type { AgentDetail, AgentKeySummary } from "../../agents/index.ts";
-import type { UpstreamSummary } from "../../upstreams/index.ts";
+import type { IAgentDetail, IAgentKeySummary } from "../../agents/index.ts";
+import type { IUpstreamSummary } from "../../upstreams/index.ts";
 import { type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
 import { useReplacedAgent } from "../hooks/use-replaced-agent.ts";
 import { AgentAccessSection } from "./agent-access-section.tsx";
@@ -14,12 +14,12 @@ import { CreateSetupAgentForm } from "./create-setup-agent-form.tsx";
 import { SetupStepCard } from "./setup-step-card.tsx";
 import { StepActions } from "./step-actions.tsx";
 
-export interface AgentAndKeyStepProps {
+export interface IAgentAndKeyStepProps {
   readonly workspaceId: string;
   /** Null when there is no agent, undefined while it loads. */
-  readonly agent: AgentDetail | null | undefined;
-  readonly keys: readonly AgentKeySummary[] | undefined;
-  readonly upstreams: readonly UpstreamSummary[];
+  readonly agent: IAgentDetail | null | undefined;
+  readonly keys: readonly IAgentKeySummary[] | undefined;
+  readonly upstreams: readonly IUpstreamSummary[];
   readonly isReady: boolean;
   readonly hasOtherAgents: boolean;
   readonly agentsPath: string;
@@ -32,7 +32,7 @@ export interface AgentAndKeyStepProps {
 const CREATE_DESCRIPTION =
   "An agent is one AI application in your code. It gets its own key, its own limits and its own line in every report.";
 
-function describe(agent: AgentDetail | null | undefined, isReady: boolean): string {
+function describe(agent: IAgentDetail | null | undefined, isReady: boolean): string {
   if (agent === null || agent === undefined) {
     return CREATE_DESCRIPTION;
   }
@@ -53,7 +53,7 @@ export function AgentAndKeyStep({
   buildUpstreamPath,
   onManageKeys,
   onOpenStep,
-}: AgentAndKeyStepProps) {
+}: IAgentAndKeyStepProps) {
   const replacedName = useReplacedAgent(agent);
 
   function renderContent() {

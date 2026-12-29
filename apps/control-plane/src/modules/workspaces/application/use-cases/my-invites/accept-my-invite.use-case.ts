@@ -4,17 +4,17 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IUserDirectory } from "../../ports/services/user-directory.port.ts";
 import type {
-  InviteTokenRepositories,
-  WorkspacesTransaction,
+  IInviteTokenRepositories,
+  IWorkspacesTransaction,
 } from "../../ports/services/workspaces-transaction.port.ts";
-import type { RedeemInvite } from "../../ports/use-cases/invites/redeem-invite.use-case.port.ts";
+import type { IRedeemInvite } from "../../ports/use-cases/invites/redeem-invite.use-case.port.ts";
 import type {
-  AcceptMyInvite,
-  AcceptMyInviteInput,
-  AcceptMyInviteResult,
+  IAcceptMyInvite,
+  IAcceptMyInviteInput,
+  IAcceptMyInviteResult,
 } from "../../ports/use-cases/my-invites/accept-my-invite.use-case.port.ts";
 
 function notFound(): DomainError {
@@ -32,8 +32,8 @@ function checkedInviteId(raw: string): InviteId {
 async function alreadyAccepted(
   invite: Invite,
   userId: UserId,
-  repositories: InviteTokenRepositories,
-): Promise<AcceptMyInviteResult> {
+  repositories: IInviteTokenRepositories,
+): Promise<IAcceptMyInviteResult> {
   if (invite.acceptedBy?.equals(userId) !== true) {
     throw notFound();
   }
@@ -44,17 +44,17 @@ async function alreadyAccepted(
   return { workspaceId: invite.workspaceId.value, role: membership.role.value };
 }
 
-export class AcceptMyInviteUseCase implements AcceptMyInvite {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #users: UserDirectory;
-  readonly #clock: Clock;
-  readonly #redeemInvite: RedeemInvite;
+export class AcceptMyInviteUseCase implements IAcceptMyInvite {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #users: IUserDirectory;
+  readonly #clock: IClock;
+  readonly #redeemInvite: IRedeemInvite;
 
   constructor(deps: {
-    transaction: WorkspacesTransaction;
-    users: UserDirectory;
-    clock: Clock;
-    redeemInvite: RedeemInvite;
+    transaction: IWorkspacesTransaction;
+    users: IUserDirectory;
+    clock: IClock;
+    redeemInvite: IRedeemInvite;
   }) {
     this.#transaction = deps.transaction;
     this.#users = deps.users;
@@ -62,7 +62,7 @@ export class AcceptMyInviteUseCase implements AcceptMyInvite {
     this.#redeemInvite = deps.redeemInvite;
   }
 
-  async execute(input: AcceptMyInviteInput): Promise<AcceptMyInviteResult> {
+  async execute(input: IAcceptMyInviteInput): Promise<IAcceptMyInviteResult> {
     const inviteId = checkedInviteId(input.inviteId);
     const { userId } = input;
 

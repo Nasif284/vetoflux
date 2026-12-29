@@ -2,7 +2,7 @@ import { open, seal } from "@vetoflux/crypto";
 
 const NONCE_BYTES = 12;
 
-export interface EmailPayloadBinding {
+export interface IEmailPayloadBinding {
   rowId: string;
   template: string;
 }
@@ -10,7 +10,7 @@ export interface EmailPayloadBinding {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-function associatedDataOf(binding: EmailPayloadBinding): Uint8Array {
+function associatedDataOf(binding: IEmailPayloadBinding): Uint8Array {
   return encoder.encode(`${binding.rowId}|${binding.template}`);
 }
 
@@ -23,7 +23,7 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 
 export function sealEmailPayload(
   key: Uint8Array,
-  binding: EmailPayloadBinding,
+  binding: IEmailPayloadBinding,
   payload: Readonly<Record<string, string>>,
 ): Uint8Array<ArrayBuffer> {
   const plaintext = encoder.encode(JSON.stringify(payload));
@@ -36,7 +36,7 @@ export function sealEmailPayload(
 
 export function openEmailPayload(
   key: Uint8Array,
-  binding: EmailPayloadBinding,
+  binding: IEmailPayloadBinding,
   payloadEnc: Uint8Array,
 ): Record<string, string> | null {
   const plaintext = open(

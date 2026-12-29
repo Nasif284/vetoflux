@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { useMemberNames } from "../../members/index.ts";
@@ -10,7 +10,7 @@ import { usePinnedTool } from "../hooks/use-pinned-tool.ts";
 import { useToolDecision } from "../hooks/use-tool-decision.ts";
 import { useToolReview } from "../hooks/use-tool-review.ts";
 import { useUpdateTool } from "../hooks/use-update-tool.ts";
-import type { ToolDetail } from "../interfaces/tools.interfaces.ts";
+import type { IToolDetail } from "../interfaces/tools.interfaces.ts";
 import { decisionLabels, versionLabel } from "../lib/review-state.ts";
 import { footerNote, reasonCopy } from "../messages/review.messages.ts";
 import {
@@ -30,10 +30,10 @@ import { ToolLabelsCard } from "./tool-labels-card.tsx";
 import { ToolLoading } from "./tool-loading.tsx";
 import { TurnOffToolDialog } from "./turn-off-tool-dialog.tsx";
 
-export interface ToolDetailViewProps {
+export interface IToolDetailViewProps {
   readonly workspaceId: string;
   /** The newest answer; the text on screen may stay an older one. */
-  readonly tool: ToolDetail;
+  readonly tool: IToolDetail;
   readonly upstreamName: string;
   readonly canManage: boolean;
 }
@@ -45,7 +45,7 @@ export function ToolDetailView({
   tool,
   upstreamName,
   canManage,
-}: ToolDetailViewProps) {
+}: IToolDetailViewProps) {
   const { shown, isReplaced, showLatest, readLatestId } = usePinnedTool(workspaceId, tool);
   const reviewQuery = useToolReview(workspaceId, shown);
   // Security: after a failed reload the old status is not trusted, so nothing can be decided.
@@ -58,7 +58,7 @@ export function ToolDetailView({
   const membersQuery = useMemberNames(workspaceId);
   const approveDefinition = useApproveDefinition(workspaceId, tool.id);
   const turnOn = useUpdateTool(workspaceId, tool.id);
-  const [notice, setNotice] = useState<DisplayError | null>(null);
+  const [notice, setNotice] = useState<IDisplayError | null>(null);
   const [isTurningOff, setIsTurningOff] = useState(false);
   // An id and not a flag: a dialog never stays open for a definition that came later.
   const [rejectingId, setRejectingId] = useState<string | null>(null);

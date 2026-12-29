@@ -1,12 +1,12 @@
 import type { TokenHash } from "../../../../src/shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
-  InvitedUserRepositories,
-  NewUserRepositories,
-  SignupRepositories,
-  SignupTokenRepositories,
+  IIdentityRepositories,
+  IIdentityTransaction,
+  IInvitedUserRepositories,
+  INewUserRepositories,
+  ISignupRepositories,
+  ISignupTokenRepositories,
 } from "../../../../src/modules/identity/application/ports/services/identity-transaction.port.ts";
 import { InMemoryActionTokenRepository } from "../repositories/in-memory-action-token.repository.ts";
 import { InMemoryEmailOutboxRepository } from "../repositories/in-memory-email-outbox.repository.ts";
@@ -17,7 +17,7 @@ import { InMemorySignupRequestRepository } from "../repositories/in-memory-signu
 import { InMemoryUserRepository } from "../repositories/in-memory-user.repository.ts";
 import type { InMemoryIdentityStore } from "../repositories/in-memory-identity-store.ts";
 
-export class InMemoryIdentityTransaction implements IdentityTransaction {
+export class InMemoryIdentityTransaction implements IIdentityTransaction {
   readonly usersSeen: UserId[] = [];
   readonly signupTokenHashesSeen: TokenHash[] = [];
   readonly newInvitedUsersSeen: UserId[] = [];
@@ -56,7 +56,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
 
   async asUser<T>(
     userId: UserId,
-    work: (repositories: IdentityRepositories) => Promise<T>,
+    work: (repositories: IIdentityRepositories) => Promise<T>,
   ): Promise<T> {
     this.usersSeen.push(userId);
     const before = this.#store.snapshot();
@@ -71,7 +71,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
     }
   }
 
-  async asSignup<T>(work: (repositories: SignupRepositories) => Promise<T>): Promise<T> {
+  async asSignup<T>(work: (repositories: ISignupRepositories) => Promise<T>): Promise<T> {
     const before = this.#store.snapshot();
     this.isOpen = true;
     try {
@@ -86,7 +86,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
 
   async asSignupToken<T>(
     tokenHash: TokenHash,
-    work: (repositories: SignupTokenRepositories) => Promise<T>,
+    work: (repositories: ISignupTokenRepositories) => Promise<T>,
   ): Promise<T> {
     this.signupTokenHashesSeen.push(tokenHash);
     const before = this.#store.snapshot();
@@ -107,7 +107,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
   async asNewUser<T>(
     userId: UserId,
     tokenHash: TokenHash,
-    work: (repositories: NewUserRepositories) => Promise<T>,
+    work: (repositories: INewUserRepositories) => Promise<T>,
   ): Promise<T> {
     this.usersSeen.push(userId);
     this.signupTokenHashesSeen.push(tokenHash);
@@ -129,7 +129,7 @@ export class InMemoryIdentityTransaction implements IdentityTransaction {
 
   async asNewInvitedUser<T>(
     userId: UserId,
-    work: (repositories: InvitedUserRepositories) => Promise<T>,
+    work: (repositories: IInvitedUserRepositories) => Promise<T>,
   ): Promise<T> {
     this.usersSeen.push(userId);
     this.newInvitedUsersSeen.push(userId);
