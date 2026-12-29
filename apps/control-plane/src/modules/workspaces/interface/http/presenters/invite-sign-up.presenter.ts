@@ -1,8 +1,11 @@
-import type { SessionResponse } from "../../../../../shared/interface/http/responses/session.response.ts";
-import type { SignUpWithInviteResult } from "../../../application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
+import type { ISessionResponse } from "../../../../../shared/interface/http/responses/session.response.ts";
+import type { ISignUpWithInviteResult } from "../../../application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
 import { toPublicUserId } from "./member.presenter.ts";
 
-export function toInviteSignUpResponse(result: SignUpWithInviteResult, now: Date): SessionResponse {
+export function toInviteSignUpResponse(
+  result: ISignUpWithInviteResult,
+  now: Date,
+): ISessionResponse {
   const { user, session } = result;
   const remainingMs = session.accessToken.expiresAt.getTime() - now.getTime();
   return {

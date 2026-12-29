@@ -7,7 +7,7 @@ import { PrismaModule } from "../../shared/infrastructure/prisma/prisma.module.t
 import { CheckReadinessUseCase } from "./application/use-cases/check-readiness.use-case.ts";
 import {
   CHECK_READINESS,
-  type CheckReadiness,
+  type ICheckReadiness,
 } from "./application/ports/use-cases/check-readiness.use-case.port.ts";
 import { HealthModule } from "./health.module.ts";
 import { HealthController } from "./interface/http/controllers/health.controller.ts";
@@ -19,7 +19,7 @@ const CONSUMER = Symbol("Consumer");
   providers: [
     {
       provide: CONSUMER,
-      useFactory: (checkReadiness: CheckReadiness) => checkReadiness,
+      useFactory: (checkReadiness: ICheckReadiness) => checkReadiness,
       inject: [CHECK_READINESS],
     },
   ],

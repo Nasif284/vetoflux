@@ -18,7 +18,7 @@ import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspac
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { ChangeMemberRoleUseCase } from "./change-member-role.use-case.ts";
-import type { ChangeMemberRoleInput } from "../../ports/use-cases/members/change-member-role.use-case.port.ts";
+import type { IChangeMemberRoleInput } from "../../ports/use-cases/members/change-member-role.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -109,8 +109,8 @@ function setup() {
   function requestFor(
     membershipId: MembershipId | string,
     role: string,
-    overrides: Partial<ChangeMemberRoleInput> = {},
-  ): ChangeMemberRoleInput {
+    overrides: Partial<IChangeMemberRoleInput> = {},
+  ): IChangeMemberRoleInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: CALLER_ID,
@@ -122,7 +122,7 @@ function setup() {
     };
   }
 
-  async function failureOf(request: ChangeMemberRoleInput): Promise<DomainError> {
+  async function failureOf(request: IChangeMemberRoleInput): Promise<DomainError> {
     try {
       await changeMemberRole.execute(request);
     } catch (error) {

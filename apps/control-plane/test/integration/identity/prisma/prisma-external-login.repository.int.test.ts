@@ -50,15 +50,15 @@ function seedLogin(admin: PrismaClient, login: ExternalLogin): Promise<number> {
             ${login.providerUserId})`;
 }
 
-interface StoredLogin {
+interface IStoredLogin {
   id: string;
   userId: string;
   provider: string;
   providerUserId: string;
 }
 
-function readLogins(admin: PrismaClient): Promise<StoredLogin[]> {
-  return admin.$queryRaw<StoredLogin[]>`
+function readLogins(admin: PrismaClient): Promise<IStoredLogin[]> {
+  return admin.$queryRaw<IStoredLogin[]>`
     SELECT id::text AS "id", user_id::text AS "userId", provider,
            provider_user_id AS "providerUserId"
     FROM user_external_logins ORDER BY id`;

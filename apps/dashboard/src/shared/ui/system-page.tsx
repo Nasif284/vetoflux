@@ -3,7 +3,7 @@ import { CopyField } from "./copy-field.tsx";
 import { IconAlert } from "./icons/alert.tsx";
 import { Logo } from "./logo.tsx";
 
-export interface SystemPageProps {
+export interface ISystemPageProps {
   readonly code: string;
   readonly title: string;
   readonly description: string;
@@ -11,7 +11,7 @@ export interface SystemPageProps {
   readonly actions?: ReactNode;
 }
 
-export function SystemPage({ code, title, description, requestId, actions }: SystemPageProps) {
+export function SystemPage({ code, title, description, requestId, actions }: ISystemPageProps) {
   return (
     <div className="flex min-h-screen flex-col justify-between bg-bg-page px-48 py-40">
       <header className="flex w-full items-center">

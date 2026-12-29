@@ -1,18 +1,18 @@
 import type {
-  ConfigStore,
-  PointerTarget,
-  StoredPointer,
+  IConfigStore,
+  IPointerTarget,
+  IStoredPointer,
 } from "../../../../src/modules/config-publish/application/ports/services/config-store.port.ts";
-import type { KeyIndexEntry } from "../../../../src/modules/config-publish/domain/services/bundle-content-rules.ts";
+import type { IKeyIndexEntry } from "../../../../src/modules/config-publish/domain/services/bundle-content-rules.ts";
 import { ConfigPublishErrors } from "../../../../src/modules/config-publish/domain/errors/config-publish.errors.ts";
 import type { ConfigVersion } from "../../../../src/modules/config-publish/domain/value-objects/config-version.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 
-export type StoreOperation = keyof ConfigStore;
+export type StoreOperation = keyof IConfigStore;
 
 type FailureMode = "refused" | "applied_without_answer";
 
-export interface IndexedKey {
+export interface IIndexedKey {
   workspaceId: string;
   agentId: string;
   version: bigint;
@@ -23,11 +23,11 @@ function hex(bytes: Uint8Array): string {
 }
 
 /** Keeps what a gateway would read, and the order of the calls that changed it. */
-export class RecordingConfigStore implements ConfigStore {
+export class RecordingConfigStore implements IConfigStore {
   readonly writes: StoreOperation[] = [];
   readonly bundles = new Map<string, Uint8Array>();
-  readonly keyIndex = new Map<string, IndexedKey>();
-  readonly pointers = new Map<string, PointerTarget>();
+  readonly keyIndex = new Map<string, IIndexedKey>();
+  readonly pointers = new Map<string, IPointerTarget>();
   readonly unreadablePointers = new Set<string>();
   /** Answers `isReachable`, also while single calls fail. */
   reachable = true;
@@ -52,7 +52,7 @@ export class RecordingConfigStore implements ConfigStore {
     return Promise.resolve(this.reachable);
   }
 
-  current(workspaceId: WorkspaceId): Promise<StoredPointer | null> {
+  current(workspaceId: WorkspaceId): Promise<IStoredPointer | null> {
     return this.#call("current", () => this.#pointer(workspaceId) ?? null);
   }
 
@@ -86,7 +86,7 @@ export class RecordingConfigStore implements ConfigStore {
   setKeyIndex(
     workspaceId: WorkspaceId,
     version: ConfigVersion,
-    entries: readonly KeyIndexEntry[],
+    entries: readonly IKeyIndexEntry[],
   ): Promise<void> {
     return this.#write("setKeyIndex", () => {
       for (const { keyHash, agentId } of entries) {
@@ -99,7 +99,7 @@ export class RecordingConfigStore implements ConfigStore {
     });
   }
 
-  movePointer(workspaceId: WorkspaceId, target: PointerTarget): Promise<"moved" | "not_moved"> {
+  movePointer(workspaceId: WorkspaceId, target: IPointerTarget): Promise<"moved" | "not_moved"> {
     return this.#write("movePointer", (): "moved" | "not_moved" => {
       const previous = this.#pointer(workspaceId)?.version ?? null;
       if (previous !== null && !target.version.isHigherThan(previous)) {
@@ -137,7 +137,7 @@ export class RecordingConfigStore implements ConfigStore {
     }
   }
 
-  #pointer(workspaceId: WorkspaceId): PointerTarget | undefined {
+  #pointer(workspaceId: WorkspaceId): IPointerTarget | undefined {
     if (this.unreadablePointers.has(workspaceId.value)) {
       throw ConfigPublishErrors.storeStateInvalid();
     }

@@ -1,16 +1,16 @@
 import { useRef, useState } from "react";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { useForgotPassword } from "../hooks/use-forgot-password.ts";
-import { mapSendAgainError, type SendAgainError } from "../messages/auth.messages.ts";
+import { mapSendAgainError, type ISendAgainError } from "../messages/auth.messages.ts";
 
 type SendAgainState =
-  { readonly kind: "idle" | "sent" } | { readonly kind: "error"; readonly error: SendAgainError };
+  { readonly kind: "idle" | "sent" } | { readonly kind: "error"; readonly error: ISendAgainError };
 
-export interface ForgotPasswordSentProps {
+export interface IForgotPasswordSentProps {
   readonly email: string;
 }
 
-export function ForgotPasswordSent({ email }: ForgotPasswordSentProps) {
+export function ForgotPasswordSent({ email }: IForgotPasswordSentProps) {
   const [state, setState] = useState<SendAgainState>({ kind: "idle" });
   const sendAgainMutation = useForgotPassword();
   // Set synchronously on click, so a second click before React re-renders sends nothing.

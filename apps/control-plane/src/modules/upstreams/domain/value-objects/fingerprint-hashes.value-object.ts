@@ -2,7 +2,7 @@ import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 
 const SHA256_LENGTH = 32;
 
-export interface FingerprintHashesInput {
+export interface IFingerprintHashesInput {
   description: Uint8Array;
   schema: Uint8Array;
 }
@@ -28,7 +28,7 @@ export class FingerprintHashes {
     this.#schema = schema;
   }
 
-  static create(input: FingerprintHashesInput): FingerprintHashes {
+  static create(input: IFingerprintHashesInput): FingerprintHashes {
     return new FingerprintHashes(
       checkedCopy(input.description, "descriptionHash"),
       checkedCopy(input.schema, "schemaHash"),

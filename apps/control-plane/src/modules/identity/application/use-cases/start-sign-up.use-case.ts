@@ -1,16 +1,16 @@
 import { SignupRequest } from "../../domain/entities/signup-request.entity.ts";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
-import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
-import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IIdentityTransaction } from "../ports/services/identity-transaction.port.ts";
+import type { IOpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
 import type {
-  StartSignUp,
-  StartSignUpInput,
+  IStartSignUp,
+  IStartSignUpInput,
 } from "../ports/use-cases/start-sign-up.use-case.port.ts";
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
-export interface StartSignUpSettings {
+export interface IStartSignUpSettings {
   dashboardOrigin: string;
   signupCompletePath: string;
   loginPath: string;
@@ -19,19 +19,19 @@ export interface StartSignUpSettings {
 const MAX_STARTS_PER_WINDOW = 3;
 const WINDOW_MILLISECONDS = 60 * 60 * 1000;
 
-export class StartSignUpUseCase implements StartSignUp {
-  readonly #transaction: IdentityTransaction;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
-  readonly #settings: StartSignUpSettings;
+export class StartSignUpUseCase implements IStartSignUp {
+  readonly #transaction: IIdentityTransaction;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
+  readonly #settings: IStartSignUpSettings;
 
   constructor(deps: {
-    transaction: IdentityTransaction;
-    tokens: OpaqueTokenFactory;
-    ids: IdGenerator;
-    clock: Clock;
-    settings: StartSignUpSettings;
+    transaction: IIdentityTransaction;
+    tokens: IOpaqueTokenFactory;
+    ids: IIdGenerator;
+    clock: IClock;
+    settings: IStartSignUpSettings;
   }) {
     this.#transaction = deps.transaction;
     this.#tokens = deps.tokens;
@@ -40,7 +40,7 @@ export class StartSignUpUseCase implements StartSignUp {
     this.#settings = deps.settings;
   }
 
-  async execute(input: StartSignUpInput): Promise<void> {
+  async execute(input: IStartSignUpInput): Promise<void> {
     const email = EmailAddress.create(input.email);
 
     await this.#transaction.asSignup(async (repositories) => {

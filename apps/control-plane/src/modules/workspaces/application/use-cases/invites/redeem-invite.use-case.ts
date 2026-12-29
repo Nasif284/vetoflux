@@ -2,21 +2,21 @@ import { Membership } from "../../../domain/entities/membership.entity.ts";
 import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
-import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
+import type { IIdGenerator } from "../../ports/services/id-generator.port.ts";
 import type {
-  RedeemInvite,
-  RedeemInviteInput,
-  RedeemInviteResult,
+  IRedeemInvite,
+  IRedeemInviteInput,
+  IRedeemInviteResult,
 } from "../../ports/use-cases/invites/redeem-invite.use-case.port.ts";
 
-export class RedeemInviteUseCase implements RedeemInvite {
-  readonly #ids: IdGenerator;
+export class RedeemInviteUseCase implements IRedeemInvite {
+  readonly #ids: IIdGenerator;
 
-  constructor(deps: { ids: IdGenerator }) {
+  constructor(deps: { ids: IIdGenerator }) {
     this.#ids = deps.ids;
   }
 
-  async execute(input: RedeemInviteInput): Promise<RedeemInviteResult> {
+  async execute(input: IRedeemInviteInput): Promise<IRedeemInviteResult> {
     const { invite, userId, now, repositories } = input;
     invite.accept({ userId, userEmail: input.userEmail, now });
     const workspaceId = invite.workspaceId;

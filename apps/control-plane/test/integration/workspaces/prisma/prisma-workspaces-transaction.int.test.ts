@@ -8,7 +8,7 @@ import { PrismaIdentityTransaction } from "../../../../src/modules/identity/infr
 import { AcceptInviteUseCase } from "../../../../src/modules/workspaces/application/use-cases/invites/accept-invite.use-case.ts";
 import { RedeemInviteUseCase } from "../../../../src/modules/workspaces/application/use-cases/invites/redeem-invite.use-case.ts";
 import { CreateWorkspaceUseCase } from "../../../../src/modules/workspaces/application/use-cases/workspaces/create-workspace.use-case.ts";
-import type { CreateWorkspace } from "../../../../src/modules/workspaces/application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { ICreateWorkspace } from "../../../../src/modules/workspaces/application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 import { ListMyWorkspacesUseCase } from "../../../../src/modules/workspaces/application/use-cases/workspaces/list-my-workspaces.use-case.ts";
 import { Membership } from "../../../../src/modules/workspaces/domain/entities/membership.entity.ts";
 import { Workspace } from "../../../../src/modules/workspaces/domain/entities/workspace.entity.ts";
@@ -48,11 +48,11 @@ const IP = "203.0.113.7";
 const PAYLOAD_KEY = new Uint8Array(32).fill(9);
 const SETTINGS = ["app.user_id", "app.workspace_id", "app.invite_token_hash"] as const;
 
-interface CountRow {
+interface ICountRow {
   n: bigint;
 }
 
-interface EventRow {
+interface IEventRow {
   eventType: string;
   topic: string;
   workspaceId: string;
@@ -137,23 +137,23 @@ describe("PrismaWorkspacesTransaction", () => {
 
   async function count(table: "memberships" | "workspaces" | "outbox_events" | "idempotency_keys") {
     const queries = {
-      memberships: () => admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM memberships`,
-      workspaces: () => admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM workspaces`,
-      outbox_events: () => admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM outbox_events`,
+      memberships: () => admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM memberships`,
+      workspaces: () => admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM workspaces`,
+      outbox_events: () => admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`,
       idempotency_keys: () =>
-        admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM idempotency_keys`,
+        admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM idempotency_keys`,
     };
     const rows = await queries[table]();
     return rows[0]?.n;
   }
 
-  function events(): Promise<EventRow[]> {
-    return admin.$queryRaw<EventRow[]>`
+  function events(): Promise<IEventRow[]> {
+    return admin.$queryRaw<IEventRow[]>`
       SELECT event_type AS "eventType", topic, workspace_id::text AS "workspaceId", payload
       FROM outbox_events`;
   }
 
-  function createWorkspace(): CreateWorkspace {
+  function createWorkspace(): ICreateWorkspace {
     return new CreateWorkspaceUseCase({
       transaction,
       ids,
@@ -568,9 +568,9 @@ describe("PrismaWorkspacesTransaction", () => {
     }
 
     async function storedState() {
-      const users = await admin.$queryRaw<CountRow[]>`
+      const users = await admin.$queryRaw<ICountRow[]>`
         SELECT count(*) AS n FROM users WHERE id = ${USER_NEW}::uuid`;
-      const members = await admin.$queryRaw<CountRow[]>`
+      const members = await admin.$queryRaw<ICountRow[]>`
         SELECT count(*) AS n FROM memberships WHERE user_id = ${USER_NEW}::uuid`;
       const invite = await admin.$queryRaw<{ acceptedBy: string | null }[]>`
         SELECT accepted_by::text AS "acceptedBy" FROM invites WHERE id = ${INVITE_ID}::uuid`;

@@ -5,14 +5,14 @@ const TRIES = 2;
 // Shorter than the transport's connect limit, so a dead DNS server ends the lookup first.
 const LIMIT_MS = 3_000;
 
-export interface DnsResolverSettings {
+export interface IDnsResolverSettings {
   limitMs: number;
   /** DNS servers as `ip:port`; the system's own when left out. */
   servers?: readonly string[];
 }
 
 /** Looks up A and AAAA records only, so names in /etc/hosts are not found. */
-export function createDnsResolver({ limitMs, servers }: DnsResolverSettings): ResolveHost {
+export function createDnsResolver({ limitMs, servers }: IDnsResolverSettings): ResolveHost {
   return (hostname, _options, callback) => {
     // Security: dns.lookup holds a thread until it ends, so slow names could block all of them.
     const resolver = new Resolver({ timeout: Math.ceil(limitMs / TRIES), tries: TRIES });

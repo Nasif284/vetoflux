@@ -45,7 +45,7 @@ const REVIEWED_AT = new Date("2026-12-24T10:00:00Z");
 
 const workspaceA = WorkspaceId.create(WORKSPACE_A);
 
-interface StoredReview {
+interface IStoredReview {
   status: string;
   reviewedBy: string | null;
   reviewedAt: Date | null;
@@ -120,8 +120,8 @@ describe("PrismaToolFingerprintRepository", () => {
     return fingerprint;
   }
 
-  async function storedReview(id: string): Promise<StoredReview | undefined> {
-    const rows = await admin.$queryRaw<StoredReview[]>`
+  async function storedReview(id: string): Promise<IStoredReview | undefined> {
+    const rows = await admin.$queryRaw<IStoredReview[]>`
       SELECT status, reviewed_by::text AS "reviewedBy", reviewed_at AS "reviewedAt"
       FROM tool_fingerprints WHERE id = ${id}::uuid`;
     return rows[0];

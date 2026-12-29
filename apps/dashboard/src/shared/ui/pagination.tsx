@@ -1,6 +1,6 @@
 import { Button } from "./button.tsx";
 
-export interface PaginationProps {
+export interface IPaginationProps {
   readonly summary: string;
   readonly hasPrevious: boolean;
   readonly hasNext: boolean;
@@ -16,7 +16,7 @@ export function Pagination({
   onPrevious,
   onNext,
   className = "",
-}: PaginationProps) {
+}: IPaginationProps) {
   return (
     <div className={`flex w-full items-center gap-12 ${className}`.trim()}>
       <p className="min-w-0 flex-1 text-small text-text-secondary">{summary}</p>

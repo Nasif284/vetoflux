@@ -7,13 +7,13 @@ import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 import { PROVIDER_DEFAULTS, PROVIDER_OPTIONS } from "../constants/providers.ts";
 import { LOCAL_TRANSPORT_OPTIONS, REMOTE_TRANSPORT_OPTIONS } from "../constants/transports.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
-import type { AddUpstreamInput, UpstreamKind } from "../interfaces/upstreams.interfaces.ts";
+import type { IAddUpstreamInput, UpstreamKind } from "../interfaces/upstreams.interfaces.ts";
 import type { AddUpstreamFormValues } from "../validators/add-upstream.schema.ts";
 import { FormSection } from "./form-section.tsx";
 
-export type AddUpstreamForm = UseFormReturn<AddUpstreamFormValues, unknown, AddUpstreamInput>;
+export type AddUpstreamForm = UseFormReturn<AddUpstreamFormValues, unknown, IAddUpstreamInput>;
 
-export interface UpstreamConnectionFieldsProps {
+export interface IUpstreamConnectionFieldsProps {
   readonly idPrefix: string;
   readonly kind: UpstreamKind;
   readonly form: AddUpstreamForm;
@@ -30,7 +30,7 @@ export function UpstreamConnectionFields({
   kind,
   form,
   layout = FormLayouts.CARDS,
-}: UpstreamConnectionFieldsProps) {
+}: IUpstreamConnectionFieldsProps) {
   const {
     register,
     resetField,

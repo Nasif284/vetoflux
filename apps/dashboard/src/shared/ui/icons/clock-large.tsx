@@ -1,7 +1,7 @@
-import type { IconProps } from "./alert.tsx";
+import type { IIconProps } from "./alert.tsx";
 
 // Drawn for 22 px (page icon tiles); IconClock is drawn smaller and looks heavy when scaled up.
-export function IconClockLarge({ size = 22, className }: IconProps) {
+export function IconClockLarge({ size = 22, className }: IIconProps) {
   return (
     <svg
       width={size}

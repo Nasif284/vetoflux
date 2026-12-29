@@ -23,12 +23,12 @@ import {
 const STEP_LIMIT_MS = 3_000;
 const POLL_MS = 20;
 
-interface Deferred<T> {
+interface IDeferred<T> {
   promise: Promise<T>;
   resolve: (value: T) => void;
 }
 
-function deferred<T>(): Deferred<T> {
+function deferred<T>(): IDeferred<T> {
   let settle: ((value: T) => void) | undefined;
   const promise = new Promise<T>((resolve) => {
     settle = resolve;
@@ -36,12 +36,12 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve: (value) => settle?.(value) };
 }
 
-interface Gate {
+interface IGate {
   opened: Promise<boolean>;
   open: () => void;
 }
 
-function gate(): Gate {
+function gate(): IGate {
   const { promise, resolve } = deferred<boolean>();
   return {
     opened: promise,

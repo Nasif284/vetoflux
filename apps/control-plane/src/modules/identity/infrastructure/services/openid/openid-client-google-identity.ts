@@ -2,8 +2,8 @@ import { IdentityErrors } from "../../../domain/errors/identity.errors.ts";
 import * as client from "openid-client";
 import type {
   GoogleCodeExchange,
-  GoogleIdentity,
-  GoogleProfile,
+  IGoogleIdentity,
+  IGoogleProfile,
 } from "../../../application/ports/services/google-identity.port.ts";
 
 export const GOOGLE_TIMEOUT_SECONDS = 5;
@@ -19,18 +19,18 @@ const UNAVAILABLE_CODES = new Set([
 ]);
 const FIRST_SERVER_ERROR_STATUS = 500;
 
-export interface GoogleIdentitySettings {
+export interface IGoogleIdentitySettings {
   issuer: URL;
   clientId: string;
   clientSecret: string;
   redirectUri: string;
 }
 
-export class OpenIdClientGoogleIdentity implements GoogleIdentity {
-  readonly #settings: GoogleIdentitySettings;
+export class OpenIdClientGoogleIdentity implements IGoogleIdentity {
+  readonly #settings: IGoogleIdentitySettings;
   #configuration: Promise<client.Configuration> | undefined;
 
-  constructor(settings: GoogleIdentitySettings) {
+  constructor(settings: IGoogleIdentitySettings) {
     if (!isAllowedIssuer(settings.issuer)) {
       throw new Error("The Google issuer must use https.");
     }
@@ -157,7 +157,7 @@ function isUnavailable(error: unknown): boolean {
   return error instanceof client.ClientError && UNAVAILABLE_CODES.has(error.code ?? "");
 }
 
-function toProfile(claims: client.IDToken): GoogleProfile | null {
+function toProfile(claims: client.IDToken): IGoogleProfile | null {
   const { sub, email, email_verified: emailVerified, name } = claims;
   if (typeof email !== "string") {
     return null;

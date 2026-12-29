@@ -1,4 +1,4 @@
-export interface ApplyPendingRevocationsResult {
+export interface IApplyPendingRevocationsResult {
   /** Workspaces waiting to be published, also those whose revocations were applied before. */
   pending: number;
   /** How long the oldest pending publication has waited; null when there is none. */
@@ -7,9 +7,9 @@ export interface ApplyPendingRevocationsResult {
   failed: number;
 }
 
-export interface ApplyPendingRevocations {
+export interface IApplyPendingRevocations {
   /** Removes the revoked keys of every pending workspace. Throws when the store is unreachable. */
-  execute(): Promise<ApplyPendingRevocationsResult>;
+  execute(): Promise<IApplyPendingRevocationsResult>;
 }
 
 export const APPLY_PENDING_REVOCATIONS = Symbol("ApplyPendingRevocations");

@@ -1,6 +1,6 @@
 import { decodeConfigChanged } from "@vetoflux/events";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { ConfigChange } from "../../../../src/modules/upstreams/application/ports/repositories/config-change-outbox.repository.port.ts";
+import type { IConfigChange } from "../../../../src/modules/upstreams/application/ports/repositories/config-change-outbox.repository.port.ts";
 import { ConfigChangeEntityTypes } from "../../../../src/modules/upstreams/domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../../../src/modules/upstreams/domain/enums/config-change-event-type.enum.ts";
 import { PrismaConfigChangeOutboxRepository } from "../../../../src/modules/upstreams/infrastructure/repositories/prisma-config-change-outbox.repository.ts";
@@ -22,7 +22,7 @@ import {
 
 const ENTITY_ID = rowId(101);
 
-interface StoredEvent {
+interface IStoredEvent {
   id: string;
   workspaceId: string;
   topic: string;
@@ -31,7 +31,7 @@ interface StoredEvent {
   payload: Uint8Array;
 }
 
-function aChange(overrides: Partial<ConfigChange> = {}): ConfigChange {
+function aChange(overrides: Partial<IConfigChange> = {}): IConfigChange {
   return {
     workspaceId: WorkspaceId.create(WORKSPACE_A),
     eventType: ConfigChangeEventTypes.UPSTREAM_CREATED,
@@ -68,14 +68,14 @@ describe("PrismaConfigChangeOutboxRepository (upstreams)", () => {
     await seedUsersAndWorkspaces(admin);
   });
 
-  function record(change: ConfigChange, ids = new SequentialIdGenerator()): Promise<void> {
+  function record(change: IConfigChange, ids = new SequentialIdGenerator()): Promise<void> {
     return withWorkspace(app, { workspaceId: WORKSPACE_A, userId: USER_A }, (tx) =>
       new PrismaConfigChangeOutboxRepository(tx, { newId: () => ids.newId() }).record(change),
     );
   }
 
-  async function onlyEvent(): Promise<StoredEvent> {
-    const events = await admin.$queryRaw<StoredEvent[]>`
+  async function onlyEvent(): Promise<IStoredEvent> {
+    const events = await admin.$queryRaw<IStoredEvent[]>`
       SELECT id::text AS id, workspace_id::text AS "workspaceId", topic,
              event_type AS "eventType", schema_version AS "schemaVersion", payload
       FROM outbox_events`;

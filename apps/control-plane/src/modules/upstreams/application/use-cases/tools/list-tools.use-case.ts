@@ -1,21 +1,21 @@
 import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
-import type { ToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
+import type { IToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
 import type {
-  ListTools,
-  ListToolsInput,
-  ListToolsResult,
+  IListTools,
+  IListToolsInput,
+  IListToolsResult,
 } from "../../ports/use-cases/tools/list-tools.use-case.port.ts";
 import { toToolSummary } from "../../mappers/tool-summary.mapper.ts";
 
-export class ListToolsUseCase implements ListTools {
-  readonly #transaction: ToolsTransaction;
+export class ListToolsUseCase implements IListTools {
+  readonly #transaction: IToolsTransaction;
 
-  constructor(deps: { transaction: ToolsTransaction }) {
+  constructor(deps: { transaction: IToolsTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: ListToolsInput): Promise<ListToolsResult> {
+  async execute(input: IListToolsInput): Promise<IListToolsResult> {
     const pagination = Pagination.create(input.page, input.limit);
     const filter = {
       upstreamId: input.upstreamId === undefined ? null : UpstreamId.create(input.upstreamId),

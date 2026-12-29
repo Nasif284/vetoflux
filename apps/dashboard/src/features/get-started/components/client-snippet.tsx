@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { CodeBlock } from "../../../shared/ui/code-block.tsx";
 import { TabPanel, Tabs } from "../../../shared/ui/tabs.tsx";
-import { UpstreamKinds, type UpstreamSummary } from "../../upstreams/index.ts";
+import { UpstreamKinds, type IUpstreamSummary } from "../../upstreams/index.ts";
 import {
   LANGUAGE_TAB_ITEMS,
   type SnippetClient,
@@ -13,9 +13,9 @@ import {
 import { availableClients, buildSnippets } from "../lib/client-snippets.ts";
 import { ClientChoice } from "./client-choice.tsx";
 
-export interface ClientSnippetProps {
+export interface IClientSnippetProps {
   /** The upstreams that the agent has a grant for. */
-  readonly granted: readonly UpstreamSummary[];
+  readonly granted: readonly IUpstreamSummary[];
   /** Null when the build holds an address that can't be used. */
   readonly gatewayUrl: string | null;
 }
@@ -25,7 +25,7 @@ const CONFIG_FILE_NOTE =
 const SESSION_NOTE = "Send the same x-vetoflux-session value on every call in one conversation.";
 const PROVIDER_NOTE = "Using a model provider through Vetoflux? Pick OpenAI SDK above.";
 
-export function ClientSnippet({ granted, gatewayUrl }: ClientSnippetProps) {
+export function ClientSnippet({ granted, gatewayUrl }: IClientSnippetProps) {
   const idPrefix = useId();
   const [language, setLanguage] = useState<SnippetLanguage>(SnippetLanguages.PYTHON);
   const [chosenClient, setChosenClient] = useState<SnippetClient>(SnippetClients.MCP_CLIENT);

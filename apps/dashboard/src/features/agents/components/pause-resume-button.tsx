@@ -2,7 +2,7 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { IconPause } from "../../../shared/ui/icons/pause.tsx";
 import type { AgentStatus } from "../interfaces/agents.interfaces.ts";
 
-export interface PauseResumeButtonProps {
+export interface IPauseResumeButtonProps {
   readonly status: AgentStatus;
   readonly size?: "md" | "sm";
   readonly isResuming: boolean;
@@ -16,7 +16,7 @@ export function PauseResumeButton({
   isResuming,
   onPause,
   onResume,
-}: PauseResumeButtonProps) {
+}: IPauseResumeButtonProps) {
   if (status === "paused") {
     return (
       <Button variant="secondary" size={size} loading={isResuming} onClick={onResume}>

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
@@ -15,13 +15,13 @@ import {
 import { Roles } from "../constants/roles.ts";
 import {
   useSendTeamInvites,
-  type TeamInviteDraftRow,
+  type ITeamInviteDraftRow,
 } from "../hooks/use-send-team-invites.ts";
 import type { InviteRole } from "../interfaces/workspaces.interfaces.ts";
 import { validateInviteRowEmails } from "../validators/invite-team.schema.ts";
 import { InviteTeamRow } from "./invite-team-row.tsx";
 
-export interface InviteTeamFormProps {
+export interface IInviteTeamFormProps {
   readonly workspaceId: string;
   readonly onDone: () => void;
 }
@@ -39,14 +39,14 @@ const ROLE_CAPABILITIES: readonly {
   { capability: "Audit exports and integrity checks", admin: "Yes", approver: "No", viewer: "Yes" },
 ];
 
-export function InviteTeamForm({ workspaceId, onDone }: InviteTeamFormProps) {
+export function InviteTeamForm({ workspaceId, onDone }: IInviteTeamFormProps) {
   const nextRowIdRef = useRef(1);
   const submittingRef = useRef(false);
-  const [rows, setRows] = useState<readonly TeamInviteDraftRow[]>([
+  const [rows, setRows] = useState<readonly ITeamInviteDraftRow[]>([
     { id: "row-1", email: "", role: Roles.VIEWER },
   ]);
   const [sentTotal, setSentTotal] = useState(0);
-  const [banner, setBanner] = useState<DisplayError | null>(null);
+  const [banner, setBanner] = useState<IDisplayError | null>(null);
   const { isSending, sendRows } = useSendTeamInvites(workspaceId);
 
   const nonEmptyCount = rows.filter((row) => row.email.trim().length > 0).length;

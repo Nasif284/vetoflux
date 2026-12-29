@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Pagination } from "../../../shared/ui/pagination.tsx";
@@ -12,14 +12,14 @@ import { workspacesQueryKeys } from "../hooks/query-keys.ts";
 import { useAcceptMyInvite } from "../hooks/use-accept-my-invite.ts";
 import { useMe } from "../hooks/use-me.ts";
 import { useMyInvites } from "../hooks/use-my-invites.ts";
-import type { MeSummary, MyInviteSummary } from "../interfaces/workspaces.interfaces.ts";
+import type { IMeSummary, IMyInviteSummary } from "../interfaces/workspaces.interfaces.ts";
 import {
   mapAcceptMyInviteError,
   mapMyInvitesLoadError,
   mapWorkspacesLoadError,
 } from "../messages/workspaces.messages.ts";
 
-export interface JoinWorkspacePageProps {
+export interface IJoinWorkspacePageProps {
   readonly appPath: string;
   readonly newWorkspacePath: string;
   readonly buildMembersPath: (slug: string) => string;
@@ -29,7 +29,7 @@ export function JoinWorkspacePage({
   appPath,
   newWorkspacePath,
   buildMembersPath,
-}: JoinWorkspacePageProps) {
+}: IJoinWorkspacePageProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,7 +39,7 @@ export function JoinWorkspacePage({
   const myInvitesQuery = useMyInvites(page, meQuery.data !== undefined && !hasWorkspaces);
   const acceptMutation = useAcceptMyInvite();
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
-  const [acceptBanner, setAcceptBanner] = useState<DisplayError | null>(null);
+  const [acceptBanner, setAcceptBanner] = useState<IDisplayError | null>(null);
   const isAcceptActiveOrDone =
     acceptingId !== null || acceptMutation.isPending || acceptMutation.isSuccess;
 
@@ -69,12 +69,12 @@ export function JoinWorkspacePage({
     setSearchParams(nextParams);
   }
 
-  async function handleAccept(invite: MyInviteSummary): Promise<void> {
+  async function handleAccept(invite: IMyInviteSummary): Promise<void> {
     setAcceptBanner(null);
     setAcceptingId(invite.id);
     try {
       const accepted = await acceptMutation.mutateAsync(invite.id);
-      const freshMe = queryClient.getQueryData<MeSummary>(workspacesQueryKeys.me);
+      const freshMe = queryClient.getQueryData<IMeSummary>(workspacesQueryKeys.me);
       const matched = freshMe?.workspaces.find((ws) => ws.id === accepted.workspaceId);
       if (matched !== undefined) {
         void navigate(buildMembersPath(matched.slug), { replace: true });

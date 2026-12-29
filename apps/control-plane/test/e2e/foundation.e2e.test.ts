@@ -38,7 +38,7 @@ const DASHBOARD_ORIGIN = "http://localhost:5173";
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const VALID_ACCOUNT = { name: "Ada", password: "correct-horse-battery" };
 
-interface ErrorBody {
+interface IErrorBody {
   statusCode: number;
   message: string;
   error: {
@@ -74,9 +74,9 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
 function expectApiError(
   response: InjectResponse,
   expected: { status: number; code: string; withDetails?: boolean },
-): ErrorBody {
+): IErrorBody {
   expect(response.statusCode).toBe(expected.status);
-  const body = response.json<ErrorBody>();
+  const body = response.json<IErrorBody>();
   const keys = ["code", "ruleId", "requestId", "retryable"];
   if (expected.withDetails === true) {
     keys.push("details");
@@ -357,7 +357,7 @@ describe("foundation e2e", () => {
         const response = await app.inject(request);
 
         expect(response.statusCode).toBeGreaterThanOrEqual(400);
-        const body = response.json<ErrorBody>();
+        const body = response.json<IErrorBody>();
         expect(response.headers["x-request-id"]).toMatch(UUID_V7);
         expect(body.error.requestId).toBe(response.headers["x-request-id"]);
       }
@@ -456,7 +456,7 @@ describe("foundation e2e", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_FORBIDDEN");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_FORBIDDEN");
     });
 
     it("the app refuses to start when a workspace route has no action", async () => {

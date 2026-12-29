@@ -1,5 +1,5 @@
-export { NotFoundPage, type NotFoundPageProps } from "./pages/not-found-page.tsx";
+export { NotFoundPage, type INotFoundPageProps } from "./pages/not-found-page.tsx";
 export {
   SomethingWentWrongPage,
-  type SomethingWentWrongPageProps,
+  type ISomethingWentWrongPageProps,
 } from "./pages/something-went-wrong-page.tsx";

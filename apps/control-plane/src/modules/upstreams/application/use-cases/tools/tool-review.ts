@@ -9,9 +9,9 @@ import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
 import type { FingerprintHashes } from "../../../domain/value-objects/fingerprint-hashes.value-object.ts";
 import type { ToolFingerprintId } from "../../../domain/value-objects/tool-fingerprint-id.value-object.ts";
 import type { ToolId } from "../../../domain/value-objects/tool-id.value-object.ts";
-import type { ToolsTransactionRepositories } from "../../ports/services/tools-transaction.port.ts";
+import type { IToolsTransactionRepositories } from "../../ports/services/tools-transaction.port.ts";
 
-export interface ToolReview {
+export interface IToolReview {
   tool: Tool;
   fingerprint: ToolFingerprint;
   upstreamName: string;
@@ -21,9 +21,9 @@ export interface ToolReview {
 
 /** Loads and locks a tool and one of its fingerprints, for a person's decision on it. */
 export async function loadToolReview(
-  repositories: ToolsTransactionRepositories,
+  repositories: IToolsTransactionRepositories,
   ids: { workspaceId: WorkspaceId; toolId: ToolId; fingerprintId: ToolFingerprintId },
-): Promise<ToolReview> {
+): Promise<IToolReview> {
   const { workspaceId, toolId, fingerprintId } = ids;
   const tool = await repositories.tools.findForUpdate(workspaceId, toolId);
   if (tool === null || tool.isArchived()) {
@@ -55,8 +55,8 @@ export async function loadToolReview(
 }
 
 export async function recordToolReview(
-  repositories: ToolsTransactionRepositories,
-  review: ToolReview,
+  repositories: IToolsTransactionRepositories,
+  review: IToolReview,
   decision: {
     workspaceId: WorkspaceId;
     userId: UserId;

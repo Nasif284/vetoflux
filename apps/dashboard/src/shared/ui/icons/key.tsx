@@ -1,6 +1,6 @@
-import type { IconProps } from "./alert.tsx";
+import type { IIconProps } from "./alert.tsx";
 
-export function IconKey({ size = 22, className }: IconProps) {
+export function IconKey({ size = 22, className }: IIconProps) {
   return (
     <svg
       width={size}

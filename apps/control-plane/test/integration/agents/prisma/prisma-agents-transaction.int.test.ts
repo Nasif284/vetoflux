@@ -38,7 +38,7 @@ const UPSTREAM_B = rowId(190);
 const KEY_1 = rowId(501);
 const SETTINGS = ["app.user_id", "app.workspace_id"] as const;
 
-interface CountRow {
+interface ICountRow {
   n: bigint;
 }
 
@@ -72,10 +72,10 @@ describe("PrismaAgentsTransaction", () => {
   ): Promise<bigint | undefined> {
     const rows =
       table === "agents"
-        ? await admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM agents`
+        ? await admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM agents`
         : table === "agent_keys"
-          ? await admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM agent_keys`
-          : await admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM outbox_events`;
+          ? await admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM agent_keys`
+          : await admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`;
     return rows[0]?.n;
   }
 

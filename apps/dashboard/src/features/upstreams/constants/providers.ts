@@ -18,14 +18,14 @@ export const PROVIDER_OPTIONS = Object.values(Providers).map((value) => ({
   label: PROVIDER_LABELS[value],
 }));
 
-export interface ProviderDefaults {
+export interface IProviderDefaults {
   readonly baseUrl: string;
   readonly authType: AuthType;
   readonly authHeaderName?: string;
 }
 
 /** Where each provider listens and how it wants its key sent. */
-export const PROVIDER_DEFAULTS: Record<Provider, ProviderDefaults> = {
+export const PROVIDER_DEFAULTS: Record<Provider, IProviderDefaults> = {
   openai: { baseUrl: "https://api.openai.com/v1", authType: AuthTypes.BEARER },
   anthropic: {
     baseUrl: "https://api.anthropic.com",

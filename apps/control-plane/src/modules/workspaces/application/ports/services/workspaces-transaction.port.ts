@@ -1,79 +1,79 @@
-import type { InviterRepository } from "../repositories/inviter.repository.port.ts";
+import type { IInviterRepository } from "../repositories/inviter.repository.port.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { ConfigChangeOutboxRepository } from "../repositories/config-change-outbox.repository.port.ts";
-import type { IdempotencyKeyRepository } from "../repositories/idempotency-key.repository.port.ts";
-import type { InviteEmailOutboxRepository } from "../repositories/invite-email-outbox.repository.port.ts";
-import type { InviteRepository } from "../repositories/invite.repository.port.ts";
-import type { MemberProfileRepository } from "../repositories/member-profile.repository.port.ts";
-import type { MyInviteRepository } from "../repositories/my-invite.repository.port.ts";
-import type { MembershipRepository } from "../repositories/membership.repository.port.ts";
-import type { WorkspaceRepository } from "../repositories/workspace.repository.port.ts";
+import type { IConfigChangeOutboxRepository } from "../repositories/config-change-outbox.repository.port.ts";
+import type { IIdempotencyKeyRepository } from "../repositories/idempotency-key.repository.port.ts";
+import type { IInviteEmailOutboxRepository } from "../repositories/invite-email-outbox.repository.port.ts";
+import type { IInviteRepository } from "../repositories/invite.repository.port.ts";
+import type { IMemberProfileRepository } from "../repositories/member-profile.repository.port.ts";
+import type { IMyInviteRepository } from "../repositories/my-invite.repository.port.ts";
+import type { IMembershipRepository } from "../repositories/membership.repository.port.ts";
+import type { IWorkspaceRepository } from "../repositories/workspace.repository.port.ts";
 
-export interface NewWorkspaceRepositories {
-  workspaces: WorkspaceRepository;
-  memberships: MembershipRepository;
-  configChanges: ConfigChangeOutboxRepository;
-  idempotencyKeys: IdempotencyKeyRepository;
+export interface INewWorkspaceRepositories {
+  workspaces: IWorkspaceRepository;
+  memberships: IMembershipRepository;
+  configChanges: IConfigChangeOutboxRepository;
+  idempotencyKeys: IIdempotencyKeyRepository;
 }
 
-export interface UserRepositories {
-  memberships: MembershipRepository;
-  myInvites: MyInviteRepository;
+export interface IUserRepositories {
+  memberships: IMembershipRepository;
+  myInvites: IMyInviteRepository;
 }
 
-export interface InviteTokenRepositories {
-  invites: InviteRepository;
-  workspaces: WorkspaceRepository;
-  memberships: MembershipRepository;
-  configChanges: ConfigChangeOutboxRepository;
+export interface IInviteTokenRepositories {
+  invites: IInviteRepository;
+  workspaces: IWorkspaceRepository;
+  memberships: IMembershipRepository;
+  configChanges: IConfigChangeOutboxRepository;
 }
 
-export interface InviteTokenHolderRepositories {
-  invites: InviteRepository;
-  workspaces: WorkspaceRepository;
-  inviters: InviterRepository;
+export interface IInviteTokenHolderRepositories {
+  invites: IInviteRepository;
+  workspaces: IWorkspaceRepository;
+  inviters: IInviterRepository;
 }
 
-export interface WorkspaceRepositories {
-  workspaces: WorkspaceRepository;
-  memberships: MembershipRepository;
-  memberProfiles: MemberProfileRepository;
-  invites: InviteRepository;
-  inviteEmails: InviteEmailOutboxRepository;
-  configChanges: ConfigChangeOutboxRepository;
-  idempotencyKeys: IdempotencyKeyRepository;
+export interface IWorkspaceRepositories {
+  workspaces: IWorkspaceRepository;
+  memberships: IMembershipRepository;
+  memberProfiles: IMemberProfileRepository;
+  invites: IInviteRepository;
+  inviteEmails: IInviteEmailOutboxRepository;
+  configChanges: IConfigChangeOutboxRepository;
+  idempotencyKeys: IIdempotencyKeyRepository;
 }
 
-export interface WorkspacesTransaction {
-  asUser<T>(userId: UserId, work: (repositories: UserRepositories) => Promise<T>): Promise<T>;
+export interface IWorkspacesTransaction {
+  asUser<T>(userId: UserId, work: (repositories: IUserRepositories) => Promise<T>): Promise<T>;
 
   asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
-    work: (repositories: WorkspaceRepositories) => Promise<T>,
+    work: (repositories: IWorkspaceRepositories) => Promise<T>,
   ): Promise<T>;
 
   asNewWorkspace<T>(
     workspaceId: WorkspaceId,
     userId: UserId,
-    work: (repositories: NewWorkspaceRepositories) => Promise<T>,
+    work: (repositories: INewWorkspaceRepositories) => Promise<T>,
   ): Promise<T>;
 
   asInviteToken<T>(
     userId: UserId,
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenRepositories) => Promise<T>,
   ): Promise<T>;
 
   asInviteTokenHolder<T>(
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenHolderRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenHolderRepositories) => Promise<T>,
   ): Promise<T>;
 
   withinInviteSignUp<T>(
     userId: UserId,
     tokenHash: TokenHash,
-    work: (repositories: InviteTokenRepositories) => Promise<T>,
+    work: (repositories: IInviteTokenRepositories) => Promise<T>,
   ): Promise<T>;
 }

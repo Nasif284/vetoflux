@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { OpenParts } from "../hooks/use-open-parts.ts";
-import type { ToolDetail } from "../interfaces/tools.interfaces.ts";
-import type { DefinitionChanges } from "../lib/definition-changes.ts";
-import { type DefinitionPart, metaPart } from "../lib/definition-parts.ts";
+import type { IOpenParts } from "../hooks/use-open-parts.ts";
+import type { IToolDetail } from "../interfaces/tools.interfaces.ts";
+import type { IDefinitionChanges } from "../lib/definition-changes.ts";
+import { type IDefinitionPart, metaPart } from "../lib/definition-parts.ts";
 import { comparedVersion, type ReviewState, versionLabel } from "../lib/review-state.ts";
 import { comparisonCopy } from "../messages/review.messages.ts";
 import { ChangesCard } from "./changes-card.tsx";
@@ -10,14 +10,14 @@ import { DefinitionCard } from "./definition-card.tsx";
 import { OutsideApprovalCard } from "./outside-approval-card.tsx";
 import { ScanCard } from "./scan-card.tsx";
 
-export interface ToolDefinitionColumnProps {
-  readonly tool: ToolDetail;
+export interface IToolDefinitionColumnProps {
+  readonly tool: IToolDetail;
   readonly state: ReviewState;
   readonly isReplaced: boolean;
-  readonly parts: readonly DefinitionPart[];
+  readonly parts: readonly IDefinitionPart[];
   /** Null when there is no approved version to compare with. */
-  readonly changes: DefinitionChanges | null;
-  readonly openParts: OpenParts;
+  readonly changes: IDefinitionChanges | null;
+  readonly openParts: IOpenParts;
 }
 
 export function ToolDefinitionColumn({
@@ -27,7 +27,7 @@ export function ToolDefinitionColumn({
   parts,
   changes,
   openParts,
-}: ToolDefinitionColumnProps) {
+}: IToolDefinitionColumnProps) {
   const [showsFull, setShowsFull] = useState(false);
   const approved = comparedVersion(state);
   const meta = metaPart(tool.currentDefinition);

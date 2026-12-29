@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ToolDetail } from "../interfaces/tools.interfaces.ts";
+import type { IToolDetail } from "../interfaces/tools.interfaces.ts";
 import { toolsQueryKeys } from "./query-keys.ts";
 
-export interface PinnedTool {
+export interface IPinnedTool {
   /** What the reviewer reads: it never changes to another definition by itself. */
-  readonly shown: ToolDetail;
+  readonly shown: IToolDetail;
   /** The server serves another definition by now. */
   readonly isReplaced: boolean;
   /** Only for a click of the reviewer: new text never comes with Approve on by itself. */
@@ -15,7 +15,7 @@ export interface PinnedTool {
 }
 
 /** Security: keeps the definition on screen, and its id, while the page loads newer data. */
-export function usePinnedTool(workspaceId: string, latest: ToolDetail): PinnedTool {
+export function usePinnedTool(workspaceId: string, latest: IToolDetail): IPinnedTool {
   const queryClient = useQueryClient();
   const [pinned, setPinned] = useState(latest);
   const isReplaced = pinned.currentFingerprintId !== latest.currentFingerprintId;
@@ -24,7 +24,7 @@ export function usePinnedTool(workspaceId: string, latest: ToolDetail): PinnedTo
   }
 
   function readLatestId(): string {
-    const loaded = queryClient.getQueryData<ToolDetail>(
+    const loaded = queryClient.getQueryData<IToolDetail>(
       toolsQueryKeys.tool(workspaceId, latest.id),
     );
     return (loaded ?? latest).currentFingerprintId;

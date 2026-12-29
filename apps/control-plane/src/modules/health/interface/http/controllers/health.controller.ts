@@ -12,15 +12,15 @@ import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoi
 import { Public } from "../../../../../shared/interface/http/decorators/public.decorator.ts";
 import {
   CHECK_READINESS,
-  type CheckReadiness,
+  type ICheckReadiness,
 } from "../../../application/ports/use-cases/check-readiness.use-case.port.ts";
 import { HealthEndpoints } from "../endpoints/health.endpoints.ts";
-import type { LivenessResponse, ReadinessResponse } from "../schemas/readiness.response.ts";
+import type { ILivenessResponse, IReadinessResponse } from "../schemas/readiness.response.ts";
 import { LivenessStatuses } from "../../../domain/enums/liveness-status.enum.ts";
 import { ReadinessStatuses } from "../../../domain/enums/readiness-status.enum.ts";
 import { CheckStatuses } from "../../../domain/enums/check-status.enum.ts";
 
-interface StatusReply {
+interface IStatusReply {
   status(code: number): unknown;
 }
 
@@ -28,10 +28,10 @@ interface StatusReply {
 @Public()
 @Controller()
 export class HealthController implements BeforeApplicationShutdown {
-  readonly #checkReadiness: CheckReadiness;
+  readonly #checkReadiness: ICheckReadiness;
   #draining = false;
 
-  constructor(@Inject(CHECK_READINESS) checkReadiness: CheckReadiness) {
+  constructor(@Inject(CHECK_READINESS) checkReadiness: ICheckReadiness) {
     this.#checkReadiness = checkReadiness;
   }
 
@@ -41,7 +41,7 @@ export class HealthController implements BeforeApplicationShutdown {
 
   @Get("healthz")
   @Endpoint(HealthEndpoints.liveness)
-  liveness(@Res({ passthrough: true }) reply: StatusReply): LivenessResponse {
+  liveness(@Res({ passthrough: true }) reply: IStatusReply): ILivenessResponse {
     if (this.#draining) {
       reply.status(HttpStatus.SERVICE_UNAVAILABLE);
       return { status: LivenessStatuses.DRAINING };
@@ -51,7 +51,7 @@ export class HealthController implements BeforeApplicationShutdown {
 
   @Get("readyz")
   @Endpoint(HealthEndpoints.readiness)
-  async readiness(): Promise<ReadinessResponse> {
+  async readiness(): Promise<IReadinessResponse> {
     if (this.#draining) {
       throw HealthErrors.draining();
     }

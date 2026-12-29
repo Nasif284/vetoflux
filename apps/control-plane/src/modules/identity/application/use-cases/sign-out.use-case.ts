@@ -1,26 +1,26 @@
 import { DomainError } from "@vetoflux/errors";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
-import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
-import type { SignOut, SignOutInput } from "../ports/use-cases/sign-out.use-case.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IIdentityTransaction } from "../ports/services/identity-transaction.port.ts";
+import type { IOpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
+import type { ISignOut, ISignOutInput } from "../ports/use-cases/sign-out.use-case.port.ts";
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
 function unauthenticated(): DomainError {
   return IdentityErrors.signInAgain();
 }
 
-export class SignOutUseCase implements SignOut {
-  readonly #lookup: IdentityLookupRepository;
-  readonly #transaction: IdentityTransaction;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #clock: Clock;
+export class SignOutUseCase implements ISignOut {
+  readonly #lookup: IIdentityLookupRepository;
+  readonly #transaction: IIdentityTransaction;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #clock: IClock;
 
   constructor(deps: {
-    lookup: IdentityLookupRepository;
-    transaction: IdentityTransaction;
-    tokens: OpaqueTokenFactory;
-    clock: Clock;
+    lookup: IIdentityLookupRepository;
+    transaction: IIdentityTransaction;
+    tokens: IOpaqueTokenFactory;
+    clock: IClock;
   }) {
     this.#lookup = deps.lookup;
     this.#transaction = deps.transaction;
@@ -28,7 +28,7 @@ export class SignOutUseCase implements SignOut {
     this.#clock = deps.clock;
   }
 
-  async execute(input: SignOutInput): Promise<void> {
+  async execute(input: ISignOutInput): Promise<void> {
     if (input.refreshToken === null || input.refreshToken === "") {
       throw unauthenticated();
     }

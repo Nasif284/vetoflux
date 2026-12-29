@@ -1,8 +1,8 @@
-import type { ConfigPublicationRepository } from "../../../../src/modules/agents/application/ports/repositories/config-publication.repository.port.ts";
+import type { IConfigPublicationRepository } from "../../../../src/modules/agents/application/ports/repositories/config-publication.repository.port.ts";
 import type { ConfigPublicationReason } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 import type { InMemoryAgentsStore } from "./in-memory-agents-store.ts";
 
-export class InMemoryConfigPublicationRepository implements ConfigPublicationRepository {
+export class InMemoryConfigPublicationRepository implements IConfigPublicationRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
 

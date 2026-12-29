@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /** What the Tools tab needs to know; `tools` draws it, because `upstreams` can't import `tools`. */
-export interface ToolsTabContext {
+export interface IToolsTabContext {
   readonly upstreamId: string;
   readonly lastSyncedAt: string | null;
   readonly isSyncing: boolean;
@@ -9,4 +9,4 @@ export interface ToolsTabContext {
   readonly onSync?: () => void;
 }
 
-export type RenderToolsTab = (context: ToolsTabContext) => ReactNode;
+export type RenderToolsTab = (context: IToolsTabContext) => ReactNode;

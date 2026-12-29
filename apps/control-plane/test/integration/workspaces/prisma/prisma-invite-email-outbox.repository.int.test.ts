@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { InviteEmail } from "../../../../src/modules/workspaces/application/ports/repositories/invite-email-outbox.repository.port.ts";
+import type { IInviteEmail } from "../../../../src/modules/workspaces/application/ports/repositories/invite-email-outbox.repository.port.ts";
 import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { PrismaInviteEmailOutboxRepository } from "../../../../src/modules/workspaces/infrastructure/repositories/prisma-invite-email-outbox.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
@@ -61,7 +61,7 @@ function seedOutbox(
             decode('00', 'hex'), ${createdAt}::timestamptz)`;
 }
 
-interface StoredEmail {
+interface IStoredEmail {
   id: string;
   workspaceId: string | null;
   toEmail: string;
@@ -70,14 +70,14 @@ interface StoredEmail {
   payloadEnc: Uint8Array;
 }
 
-async function readOutbox(admin: PrismaClient): Promise<StoredEmail[]> {
-  return admin.$queryRaw<StoredEmail[]>`
+async function readOutbox(admin: PrismaClient): Promise<IStoredEmail[]> {
+  return admin.$queryRaw<IStoredEmail[]>`
     SELECT id::text AS "id", workspace_id::text AS "workspaceId", to_email::text AS "toEmail",
            template, status, payload_enc AS "payloadEnc"
     FROM email_outbox ORDER BY id`;
 }
 
-function requireOnly(rows: StoredEmail[]): StoredEmail {
+function requireOnly(rows: IStoredEmail[]): IStoredEmail {
   const row = rows[0];
   if (rows.length !== 1 || row === undefined) {
     throw new Error(`expected exactly one outbox row, found ${String(rows.length)}`);
@@ -85,7 +85,7 @@ function requireOnly(rows: StoredEmail[]): StoredEmail {
   return row;
 }
 
-function inviteEmail(workspaceId: string): InviteEmail {
+function inviteEmail(workspaceId: string): IInviteEmail {
   return {
     workspaceId: WorkspaceId.create(workspaceId),
     toEmail: EmailAddress.create("bob@example.com"),
@@ -128,7 +128,7 @@ describe("PrismaInviteEmailOutboxRepository", () => {
 
   function enqueue(
     contextWorkspaceId: string,
-    email: InviteEmail,
+    email: IInviteEmail,
     newId: () => string = () => ROW_ID,
   ): Promise<void> {
     return withWorkspace(app, { workspaceId: contextWorkspaceId, userId: USER_A }, (tx) =>

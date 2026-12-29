@@ -1,6 +1,6 @@
 import { IconCheck } from "./icons/check.tsx";
 
-export interface CheckboxProps {
+export interface ICheckboxProps {
   readonly label: string;
   /** Shown at the end of the line in the mono font, such as the name the API uses. */
   readonly code?: string;
@@ -21,7 +21,7 @@ export function Checkbox({
   checked,
   disabled = false,
   onChange,
-}: CheckboxProps) {
+}: ICheckboxProps) {
   return (
     <label
       className={`flex w-full min-w-0 items-start gap-8 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action-primary ${

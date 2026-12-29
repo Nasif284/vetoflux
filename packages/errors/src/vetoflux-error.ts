@@ -1,21 +1,21 @@
 import { ERROR_CODES, type ErrorCode } from "./generated/codes.ts";
-import { copyErrorDetails, type ErrorDetail } from "./error-detail.ts";
+import { copyErrorDetails, type IErrorDetail } from "./error-detail.ts";
 
-export interface VetofluxErrorOptions {
+export interface IVetofluxErrorOptions {
   requestId: string;
   ruleId?: string | null;
   retryable?: boolean;
   cause?: unknown;
-  details?: readonly ErrorDetail[];
+  details?: readonly IErrorDetail[];
 }
 
-export interface VetofluxErrorJSON {
+export interface IVetofluxErrorJSON {
   code: ErrorCode;
   message: string;
   rule_id: string | null;
   request_id: string;
   retryable: boolean;
-  details?: ErrorDetail[];
+  details?: IErrorDetail[];
 }
 
 export class VetofluxError extends Error {
@@ -24,9 +24,9 @@ export class VetofluxError extends Error {
   readonly ruleId: string | null;
   readonly requestId: string;
   readonly retryable: boolean;
-  readonly details: readonly ErrorDetail[] | undefined;
+  readonly details: readonly IErrorDetail[] | undefined;
 
-  constructor(code: ErrorCode, message: string, options: VetofluxErrorOptions) {
+  constructor(code: ErrorCode, message: string, options: IVetofluxErrorOptions) {
     super(message, { cause: options.cause });
     this.code = code;
     this.ruleId = options.ruleId ?? null;
@@ -36,8 +36,8 @@ export class VetofluxError extends Error {
   }
 
   /** Security: fields listed one by one, so the cause and stack never leave the process. */
-  toJSON(): VetofluxErrorJSON {
-    const json: VetofluxErrorJSON = {
+  toJSON(): IVetofluxErrorJSON {
+    const json: IVetofluxErrorJSON = {
       code: this.code,
       message: this.message,
       rule_id: this.ruleId,

@@ -5,17 +5,17 @@ import type { Pagination } from "../../../../../shared/domain/value-objects/pagi
 import type { Role } from "../../../domain/value-objects/role.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
-export interface MemberProfilesPage {
-  items: MemberProfile[];
+export interface IMemberProfilesPage {
+  items: IMemberProfile[];
   totalItems: number;
 }
 
-export interface MemberInviter {
+export interface IMemberInviter {
   userId: UserId;
   displayName: string | null;
 }
 
-export interface MemberProfile {
+export interface IMemberProfile {
   membershipId: MembershipId;
   userId: UserId;
   email: EmailAddress;
@@ -23,11 +23,11 @@ export interface MemberProfile {
   role: Role;
   version: number;
   joinedAt: Date;
-  invitedBy: MemberInviter | null;
+  invitedBy: IMemberInviter | null;
 }
 
-export interface MemberProfileRepository {
-  list(workspaceId: WorkspaceId, pagination: Pagination): Promise<MemberProfilesPage>;
+export interface IMemberProfileRepository {
+  list(workspaceId: WorkspaceId, pagination: Pagination): Promise<IMemberProfilesPage>;
 
   isMemberByEmail(workspaceId: WorkspaceId, email: EmailAddress): Promise<boolean>;
 }

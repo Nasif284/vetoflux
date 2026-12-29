@@ -1,10 +1,10 @@
 import { Card } from "../../../shared/ui/card.tsx";
 
-export interface ScanCardProps {
+export interface IScanCardProps {
   readonly hasFindings: boolean;
 }
 
-export function ScanCard({ hasFindings }: ScanCardProps) {
+export function ScanCard({ hasFindings }: IScanCardProps) {
   return (
     <Card
       title="Scan findings"

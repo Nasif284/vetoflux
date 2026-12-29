@@ -386,7 +386,7 @@ async function setupManager(): Promise<Context> {
   return context;
 }
 
-interface Route {
+interface IRoute {
   name: string;
   action: "read" | "manage_agents";
   call: (
@@ -402,14 +402,14 @@ function inWorkspace(path: string, workspace: string | undefined): string {
   return workspace === undefined ? path : path.replace(/ws_[^/]+/, workspace);
 }
 
-const REVIEW_ROUTES: Route[] = DECISIONS.map((decision) => ({
+const REVIEW_ROUTES: IRoute[] = DECISIONS.map((decision) => ({
   name: decision,
   action: "manage_agents",
   call: (context, publicToolId, publicId, headers, workspace) =>
     context.post(inWorkspace(reviewPath(publicToolId, publicId, decision), workspace), headers),
 }));
 
-const ROUTES: Route[] = [
+const ROUTES: IRoute[] = [
   {
     name: "list",
     action: "read",

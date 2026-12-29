@@ -6,29 +6,29 @@ import { AgentDescription } from "../../domain/value-objects/agent-description.v
 import { AgentId } from "../../domain/value-objects/agent-id.value-object.ts";
 import { AgentLimits } from "../../domain/value-objects/agent-limits.value-object.ts";
 import { AgentName } from "../../domain/value-objects/agent-name.value-object.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
 import type {
-  CreateAgent,
-  CreateAgentInput,
+  ICreateAgent,
+  ICreateAgentInput,
   CreateAgentResult,
 } from "../ports/use-cases/create-agent.use-case.port.ts";
 import { agentLimitsPatch } from "./agent-limits-patch.ts";
 import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 
-export class CreateAgentUseCase implements CreateAgent {
-  readonly #transaction: AgentsTransaction;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
+export class CreateAgentUseCase implements ICreateAgent {
+  readonly #transaction: IAgentsTransaction;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: AgentsTransaction; ids: IdGenerator; clock: Clock }) {
+  constructor(deps: { transaction: IAgentsTransaction; ids: IIdGenerator; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#ids = deps.ids;
     this.#clock = deps.clock;
   }
 
-  async execute(input: CreateAgentInput): Promise<CreateAgentResult> {
+  async execute(input: ICreateAgentInput): Promise<CreateAgentResult> {
     const { workspaceId, userId } = input;
     const name = AgentName.create(input.name);
     const description = AgentDescription.create(input.description ?? "");

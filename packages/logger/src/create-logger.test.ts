@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createLogger } from "./create-logger.ts";
-import type { CreateLoggerOptions } from "./create-logger.ts";
+import type { ICreateLoggerOptions } from "./create-logger.ts";
 import { REDACT_PATHS } from "./redact-paths.ts";
 
 const CENSOR = "[redacted]";
@@ -18,7 +18,7 @@ function makeSink(): { lines: string[]; destination: { write(line: string): void
   };
 }
 
-type Extra = Pick<CreateLoggerOptions, "extraRedactPaths">;
+type Extra = Pick<ICreateLoggerOptions, "extraRedactPaths">;
 
 function makeLogger(extra: Extra = {}) {
   const sink = makeSink();

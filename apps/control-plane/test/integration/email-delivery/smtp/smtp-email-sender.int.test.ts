@@ -5,9 +5,9 @@ import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-
 import {
   SmtpEmailSender,
   SMTP_SEND_TIMEOUT_MS,
-  type SmtpSettings,
+  type ISmtpSettings,
 } from "../../../../src/modules/email-delivery/infrastructure/services/smtp/smtp-email-sender.ts";
-import { FakeSmtpServer, type FakeSmtpOptions } from "./fake-smtp-server.ts";
+import { FakeSmtpServer, type IFakeSmtpOptions } from "./fake-smtp-server.ts";
 
 const RECIPIENT = "bob.secret@recipient-example.com";
 const ROW_ID = "0b6f2c1e-1111-4222-8333-444455556666";
@@ -15,13 +15,13 @@ const ROW_ID = "0b6f2c1e-1111-4222-8333-444455556666";
 const servers: FakeSmtpServer[] = [];
 const senders: SmtpEmailSender[] = [];
 
-async function startServer(options: FakeSmtpOptions = {}): Promise<FakeSmtpServer> {
+async function startServer(options: IFakeSmtpOptions = {}): Promise<FakeSmtpServer> {
   const server = await FakeSmtpServer.start(options);
   servers.push(server);
   return server;
 }
 
-function makeSender(port: number, overrides: Partial<SmtpSettings> = {}): SmtpEmailSender {
+function makeSender(port: number, overrides: Partial<ISmtpSettings> = {}): SmtpEmailSender {
   const sender = new SmtpEmailSender({
     host: "127.0.0.1",
     port,

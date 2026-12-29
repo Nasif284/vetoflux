@@ -64,6 +64,25 @@ export default tseslint.config(
     },
   },
   {
+    // Interfaces start with "I" (conventions.md §4). The names below extend a library's own type.
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["**/*.gen.ts"],
+    rules: {
+      "@typescript-eslint/naming-convention": [
+        "error",
+        {
+          selector: "interface",
+          format: ["PascalCase"],
+          prefix: ["I"],
+          filter: {
+            regex: "^(ProvidedContext|InternalAxiosRequestConfig|ImportMeta|ImportMetaEnv)$",
+            match: false,
+          },
+        },
+      ],
+    },
+  },
+  {
     // Errors are built only in *.errors.ts factories, so each code, message and rule has one home.
     files: ["apps/*/src/**/*.ts", "apps/*/test/fakes/**/*.ts"],
     ignores: ["**/*.test.ts", "**/*.errors.ts"],

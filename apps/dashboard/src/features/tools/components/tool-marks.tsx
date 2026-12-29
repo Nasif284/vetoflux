@@ -2,17 +2,17 @@ import { Badge } from "../../../shared/ui/badge.tsx";
 import { Chip } from "../../../shared/ui/chip.tsx";
 import { TOOL_LABELS } from "../constants/tool-labels.ts";
 import { STATUS_LABELS, ToolStatuses } from "../constants/tool-statuses.ts";
-import type { ToolSummary } from "../interfaces/tools.interfaces.ts";
+import type { IToolSummary } from "../interfaces/tools.interfaces.ts";
 
-export interface ToolMarksProps {
+export interface IToolMarksProps {
   readonly id: string;
-  readonly tool: ToolSummary;
+  readonly tool: IToolSummary;
 }
 
 const MAX_MARKS = 2;
 
 /** The status and labels of a tool on one narrow line; many labels become a number. */
-export function ToolMarks({ id, tool }: ToolMarksProps) {
+export function ToolMarks({ id, tool }: IToolMarksProps) {
   const isActive = tool.status === ToolStatuses.ACTIVE;
   const chips = TOOL_LABELS.flatMap(({ field, chip }) =>
     chip !== undefined && tool.labels[field] ? [chip] : [],

@@ -1,5 +1,5 @@
 import { open, seal } from "./aead.ts";
-import type { KeyEncryptionKey } from "./key-encryption-key.ts";
+import type { IKeyEncryptionKey } from "./key-encryption-key.ts";
 
 const NONCE_BYTES = 12;
 const KEY_BYTES = 32;
@@ -8,7 +8,7 @@ const DEK_LABEL = "vetoflux/dek/v1|";
 
 const encoder = new TextEncoder();
 
-export class LocalKeyEncryptionKey implements KeyEncryptionKey {
+export class LocalKeyEncryptionKey implements IKeyEncryptionKey {
   readonly id: string;
   readonly #key: Uint8Array;
 

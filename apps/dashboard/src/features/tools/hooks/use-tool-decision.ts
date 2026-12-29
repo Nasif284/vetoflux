@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { ToolDetail, ToolReview } from "../interfaces/tools.interfaces.ts";
+import type { IToolDetail, IToolReview } from "../interfaces/tools.interfaces.ts";
 import { approvalBlock, requiredParts } from "../lib/approval-block.ts";
 import { compareVersions } from "../lib/definition-changes.ts";
 import { definitionParts, isSameDefinition } from "../lib/definition-parts.ts";
@@ -8,8 +8,8 @@ import { useOpenParts } from "./use-open-parts.ts";
 
 /** What to show of the definition on screen, and whether it may be approved. */
 export function useToolDecision(
-  tool: ToolDetail,
-  review: ToolReview | undefined,
+  tool: IToolDetail,
+  review: IToolReview | undefined,
   isReplaced: boolean,
 ) {
   const { currentDefinition } = tool;

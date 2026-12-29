@@ -1,23 +1,23 @@
 import { ErrorRules } from "@vetoflux/errors";
 import type {
   ListToolsResult,
-  McpTarget,
-  UpstreamMcpClient,
+  IMcpTarget,
+  IUpstreamMcpClient,
 } from "../../../application/ports/services/upstream-mcp-client.port.ts";
 import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
 import { UpstreamTransports } from "../../../domain/enums/upstream-transport.enum.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
 import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
-import type { GuardedHttpsTransport, GuardedOperation } from "../http/guarded-https-transport.ts";
+import type { GuardedHttpsTransport, IGuardedOperation } from "../http/guarded-https-transport.ts";
 import { UpstreamRequestError } from "../http/upstream-request-error.ts";
 import { invalidResponse } from "./json-rpc-messages.ts";
-import type { McpSession } from "./mcp-session.ts";
+import type { IMcpSession } from "./mcp-session.ts";
 import { SseSession } from "./sse-session.ts";
 import { StreamableHttpSession } from "./streamable-http-session.ts";
 
 const CLIENT_INFO = { name: "vetoflux-sync", version: "1" };
 
-export interface McpClientLimits {
+export interface IMcpClientLimits {
   /** Data of one server-sent event. */
   maxEventBytes: number;
   maxPages: number;
@@ -29,23 +29,23 @@ export interface McpClientLimits {
   endSessionMs: number;
 }
 
-export interface HttpMcpClientDeps {
+export interface IHttpMcpClientDeps {
   transport: GuardedHttpsTransport;
-  limits: McpClientLimits;
+  limits: IMcpClientLimits;
 }
 
 /** Only `initialize` and `tools/list`; it never calls a tool. */
-export class HttpMcpClient implements UpstreamMcpClient {
+export class HttpMcpClient implements IUpstreamMcpClient {
   readonly #transport: GuardedHttpsTransport;
-  readonly #limits: McpClientLimits;
+  readonly #limits: IMcpClientLimits;
 
-  constructor(deps: HttpMcpClientDeps) {
+  constructor(deps: IHttpMcpClientDeps) {
     this.#transport = deps.transport;
     this.#limits = deps.limits;
   }
 
   async listTools(
-    target: McpTarget,
+    target: IMcpTarget,
     credential: UpstreamCredential | null,
   ): Promise<ListToolsResult> {
     const startedAt = performance.now();
@@ -69,7 +69,7 @@ export class HttpMcpClient implements UpstreamMcpClient {
     }
   }
 
-  async #openSession(operation: GuardedOperation, target: McpTarget): Promise<McpSession> {
+  async #openSession(operation: IGuardedOperation, target: IMcpTarget): Promise<IMcpSession> {
     const url = new URL(target.baseUrl.value);
     switch (target.transport) {
       case UpstreamTransports.STREAMABLE_HTTP:
@@ -81,7 +81,7 @@ export class HttpMcpClient implements UpstreamMcpClient {
     }
   }
 
-  async #readPages(session: McpSession): Promise<unknown[]> {
+  async #readPages(session: IMcpSession): Promise<unknown[]> {
     const { maxPages, maxTools, maxCursorLength } = this.#limits;
     const tools: unknown[] = [];
     const seenCursors = new Set<string>();
@@ -114,7 +114,7 @@ export class HttpMcpClient implements UpstreamMcpClient {
   }
 
   // The tools are already known, so a server that cannot end the session changes nothing.
-  async #end(session: McpSession): Promise<void> {
+  async #end(session: IMcpSession): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const timeLimit = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, this.#limits.endSessionMs);
@@ -124,7 +124,7 @@ export class HttpMcpClient implements UpstreamMcpClient {
   }
 }
 
-async function initialize(session: McpSession): Promise<void> {
+async function initialize(session: IMcpSession): Promise<void> {
   const { protocolVersion } = await session.request("initialize", {
     protocolVersion: session.protocolVersions[0],
     capabilities: {},

@@ -3,7 +3,7 @@ import type { ActionTokenPurpose } from "../../../domain/value-objects/action-to
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
 
-export interface ActionTokenRepository {
+export interface IActionTokenRepository {
   findByHash(hash: TokenHash): Promise<ActionToken | null>;
 
   /** Locks the row; finds only unused tokens (a used one is hidden from FOR UPDATE). */

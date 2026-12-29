@@ -1,11 +1,11 @@
-export interface AuthorizeWorkspaceActionInput {
+export interface IAuthorizeWorkspaceActionInput {
   userId: string;
   workspaceId: string;
   action: string;
 }
 
-export interface AuthorizeWorkspaceAction {
-  execute(input: AuthorizeWorkspaceActionInput): Promise<void>;
+export interface IAuthorizeWorkspaceAction {
+  execute(input: IAuthorizeWorkspaceActionInput): Promise<void>;
   knownActions(): readonly string[];
 }
 

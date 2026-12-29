@@ -1,13 +1,13 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconAgents } from "../../../shared/ui/icons/agents.tsx";
 import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
-import { useAllUpstreams, type UpstreamSummary } from "../../upstreams/index.ts";
+import { useAllUpstreams, type IUpstreamSummary } from "../../upstreams/index.ts";
 import { useLoadCurrentGrants } from "../hooks/use-load-current-grants.ts";
-import type { AgentDetail, AgentGrant } from "../interfaces/agents.interfaces.ts";
+import type { IAgentDetail, IAgentGrant } from "../interfaces/agents.interfaces.ts";
 import { grantFor } from "../lib/grant-check.ts";
 import { mapLoadError } from "../messages/agents.messages.ts";
 import { GRANT_ALREADY_REMOVED_COPY } from "../messages/grants.messages.ts";
@@ -16,21 +16,21 @@ import { AgentGrantsTable } from "./agent-grants-table.tsx";
 import { ErrorBanner } from "./error-banner.tsx";
 import { Note } from "./note.tsx";
 import { RemoveGrantDialog } from "./remove-grant-dialog.tsx";
-import { type EditedGrant, SetGrantDrawer } from "./set-grant-drawer.tsx";
+import { type IEditedGrant, SetGrantDrawer } from "./set-grant-drawer.tsx";
 
-export interface AgentGrantsTabProps {
+export interface IAgentGrantsTabProps {
   readonly workspaceId: string;
-  readonly agent: AgentDetail;
+  readonly agent: IAgentDetail;
   readonly canEdit: boolean;
   readonly buildUpstreamPath: (upstreamId: string) => string;
-  readonly onNotice: (notice: DisplayError | null) => void;
+  readonly onNotice: (notice: IDisplayError | null) => void;
 }
 
 type OpenPanel =
   | { readonly kind: "none" }
   /** `edited` is null for a new grant. */
-  | { readonly kind: "set"; readonly edited: EditedGrant | null }
-  | { readonly kind: "remove"; readonly grant: AgentGrant };
+  | { readonly kind: "set"; readonly edited: IEditedGrant | null }
+  | { readonly kind: "remove"; readonly grant: IAgentGrant };
 
 const CLOSED: OpenPanel = { kind: "none" };
 
@@ -40,13 +40,13 @@ export function AgentGrantsTab({
   canEdit,
   buildUpstreamPath,
   onNotice,
-}: AgentGrantsTabProps) {
+}: IAgentGrantsTabProps) {
   const upstreamsQuery = useAllUpstreams(workspaceId);
   const loadGrants = useLoadCurrentGrants(workspaceId, agent.id);
   const [panel, setPanel] = useState<OpenPanel>(CLOSED);
   const upstreams = upstreamsQuery.data;
 
-  function openRemove(grant: AgentGrant): void {
+  function openRemove(grant: IAgentGrant): void {
     onNotice(null);
     // Drops a form that is still loading, so it can't open over this dialog.
     loadGrants.reset();
@@ -54,7 +54,7 @@ export function AgentGrantsTab({
   }
 
   /** `upstream` is null for a new grant. */
-  function openForm(upstream: UpstreamSummary | null): void {
+  function openForm(upstream: IUpstreamSummary | null): void {
     onNotice(null);
     loadGrants.mutate(undefined, {
       onSuccess: (current) => {

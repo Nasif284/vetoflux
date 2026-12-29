@@ -1,10 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
-import type { CreateAgentKeyInput, CreatedAgentKey } from "../interfaces/agents.interfaces.ts";
+import type { ICreateAgentKeyInput, ICreatedAgentKey } from "../interfaces/agents.interfaces.ts";
 import { useAgentsService } from "./use-agents-service.ts";
 import { useRefreshAgents } from "./use-refresh-agents.ts";
 
-export interface CreateAgentKeyHandlers {
-  readonly onCreated: (key: CreatedAgentKey) => void;
+export interface ICreateAgentKeyHandlers {
+  readonly onCreated: (key: ICreatedAgentKey) => void;
   readonly onFailed: (error: unknown) => void;
 }
 
@@ -13,7 +13,7 @@ export function useCreateAgentKey(workspaceId: string, agentId: string) {
   const { refreshKeys, refreshAfterFailure } = useRefreshAgents(workspaceId);
 
   const { mutate, reset, isPending } = useMutation({
-    mutationFn: (input: CreateAgentKeyInput) =>
+    mutationFn: (input: ICreateAgentKeyInput) =>
       agentsService.createAgentKey(workspaceId, agentId, input),
     // Security: with the reset below, the full key leaves the mutation cache at once.
     gcTime: 0,
@@ -25,8 +25,8 @@ export function useCreateAgentKey(workspaceId: string, agentId: string) {
   });
 
   function createKey(
-    input: CreateAgentKeyInput,
-    { onCreated, onFailed }: CreateAgentKeyHandlers,
+    input: ICreateAgentKeyInput,
+    { onCreated, onFailed }: ICreateAgentKeyHandlers,
   ): void {
     mutate(input, {
       onSuccess: onCreated,

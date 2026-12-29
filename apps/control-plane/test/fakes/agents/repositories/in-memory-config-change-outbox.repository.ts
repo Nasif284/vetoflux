@@ -1,10 +1,10 @@
 import type {
-  ConfigChange,
-  ConfigChangeOutboxRepository,
+  IConfigChange,
+  IConfigChangeOutboxRepository,
 } from "../../../../src/modules/agents/application/ports/repositories/config-change-outbox.repository.port.ts";
 import type { InMemoryAgentsStore } from "./in-memory-agents-store.ts";
 
-export class InMemoryConfigChangeOutboxRepository implements ConfigChangeOutboxRepository {
+export class InMemoryConfigChangeOutboxRepository implements IConfigChangeOutboxRepository {
   readonly #store: InMemoryAgentsStore;
   #failure: Error | null = null;
 
@@ -16,7 +16,7 @@ export class InMemoryConfigChangeOutboxRepository implements ConfigChangeOutboxR
     this.#failure = error;
   }
 
-  record(change: ConfigChange): Promise<void> {
+  record(change: IConfigChange): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

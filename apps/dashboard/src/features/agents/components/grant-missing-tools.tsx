@@ -1,14 +1,14 @@
 import { useId } from "react";
 import { Checkbox } from "../../../shared/ui/checkbox.tsx";
 
-export interface GrantMissingToolsProps {
+export interface IGrantMissingToolsProps {
   readonly names: readonly string[];
   readonly tickedNames: readonly string[];
   readonly onToggle: (name: string, isTicked: boolean) => void;
 }
 
 /** Granted tools that the server no longer has: shown until the person decides about them. */
-export function GrantMissingTools({ names, tickedNames, onToggle }: GrantMissingToolsProps) {
+export function GrantMissingTools({ names, tickedNames, onToggle }: IGrantMissingToolsProps) {
   const titleId = useId();
   const tickedCount = names.filter((name) => tickedNames.includes(name)).length;
 

@@ -1,7 +1,7 @@
 import type { JsonObject } from "./json-rpc-messages.ts";
 
 /** One conversation with an MCP server; every method throws `UpstreamRequestError`. */
-export interface McpSession {
+export interface IMcpSession {
   /** The protocol versions this transport can speak; the first one is asked for. */
   readonly protocolVersions: readonly [string, ...string[]];
   request(method: string, params: JsonObject): Promise<JsonObject>;

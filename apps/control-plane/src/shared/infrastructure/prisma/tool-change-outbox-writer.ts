@@ -6,7 +6,7 @@ import {
 } from "@vetoflux/events";
 import type { TransactionClient } from "./rls-context.ts";
 
-export interface ToolChangeRecord {
+export interface IToolChangeRecord {
   id: string;
   workspaceId: string;
   eventType: string;
@@ -16,7 +16,7 @@ export interface ToolChangeRecord {
 /** One statement for all of them, because a sync can change 1000 tools at once. */
 export async function writeToolChanges(
   tx: TransactionClient,
-  records: readonly ToolChangeRecord[],
+  records: readonly IToolChangeRecord[],
 ): Promise<void> {
   if (records.length === 0) {
     return;

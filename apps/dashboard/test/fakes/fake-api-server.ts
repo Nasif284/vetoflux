@@ -18,12 +18,12 @@ import {
   applySync,
   approveFingerprint,
   currentFingerprint,
-  type FakeSyncFailure,
-  type FakeToolRecord,
+  type IFakeSyncFailure,
+  type IFakeToolRecord,
   LABEL_FIELDS,
   newToolRecord,
   rejectFingerprint,
-  type SeedToolOptions,
+  type ISeedToolOptions,
   TOOL_STATUSES,
   type ToolDefinition,
   toFingerprintResponse,
@@ -90,9 +90,9 @@ type AgentKeyMode = AgentKeyResponse["mode"];
 type KeyRevokeReason = NonNullable<AgentKeyResponse["revokeReason"]>;
 
 export type { FakeUpstreamRecord, SeedUpstreamOptions } from "./fake-upstreams.ts";
-export type { FakeToolRecord, SeedToolOptions, ToolDefinition } from "./fake-tools.ts";
+export type { IFakeToolRecord, ISeedToolOptions, ToolDefinition } from "./fake-tools.ts";
 
-export interface FakeUserRecord {
+export interface IFakeUserRecord {
   readonly id: string;
   readonly email: string;
   readonly display_name: string;
@@ -101,7 +101,7 @@ export interface FakeUserRecord {
   readonly workspaces: readonly MeWorkspace[];
 }
 
-export interface SeedUserOptions {
+export interface ISeedUserOptions {
   readonly id?: string;
   readonly email: string;
   readonly display_name?: string;
@@ -109,7 +109,7 @@ export interface SeedUserOptions {
   readonly workspaces?: readonly MeWorkspace[];
 }
 
-export interface FakeWorkspaceRecord {
+export interface IFakeWorkspaceRecord {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
@@ -125,7 +125,7 @@ export interface FakeWorkspaceRecord {
   readonly version: number;
 }
 
-export interface FakeMemberRecord {
+export interface IFakeMemberRecord {
   readonly id: string;
   readonly workspaceId: string;
   readonly userId: string;
@@ -137,7 +137,7 @@ export interface FakeMemberRecord {
   readonly invitedBy: MemberInviterResponse | null;
 }
 
-export interface FakeInviteRecord {
+export interface IFakeInviteRecord {
   readonly id: string;
   readonly workspaceId: string;
   readonly email: string;
@@ -151,23 +151,23 @@ export interface FakeInviteRecord {
   cancelled: boolean;
 }
 
-export interface SeedWorkspaceOptions {
+export interface ISeedWorkspaceOptions {
   readonly id?: string;
   readonly slug: string;
   readonly name: string;
   readonly timeZone?: string;
   readonly status?: WorkspaceStatus;
-  readonly owner?: FakeUserRecord;
+  readonly owner?: IFakeUserRecord;
 }
 
-export interface SeedMemberOptions {
+export interface ISeedMemberOptions {
   readonly id?: string;
   readonly joinedAt?: string;
   readonly version?: number;
   readonly invitedBy?: MemberInviterResponse | null;
 }
 
-export interface SeedInviteOptions {
+export interface ISeedInviteOptions {
   readonly id?: string;
   readonly email: string;
   readonly role?: InviteRole;
@@ -188,7 +188,7 @@ export type SeedAgentOptions = Partial<AgentDetailResponse>;
 
 export type SeedAgentKeyOptions = Partial<Omit<AgentKeyResponse, "state" | "agentId">>;
 
-export interface RecordedRequest {
+export interface IRecordedRequest {
   readonly method: string;
   readonly path: string;
   /** The query string with its `?`, or empty. */
@@ -201,25 +201,25 @@ export interface RecordedRequest {
   readonly windowHash: string | null;
 }
 
-export interface FakeInboxMessage {
+export interface IFakeInboxMessage {
   readonly email: string;
   readonly token: string;
   readonly link: string;
 }
 
-export interface FakeApiServerOptions {
+export interface IFakeApiServerOptions {
   readonly baseUrl?: string;
   readonly delayMs?: number;
 }
 
-interface ActiveSession {
+interface IActiveSession {
   readonly userId: string;
   readonly accessToken: string;
   readonly refreshToken: string;
   expiredAccess: boolean;
 }
 
-interface NextFailure {
+interface INextFailure {
   readonly status: number;
   readonly code: ErrorCode;
   readonly requestId: string;
@@ -452,44 +452,44 @@ function parsePageParam(
 export class FakeApiServer {
   readonly #baseUrl: string;
   readonly #delayMs: number;
-  readonly #usersByEmail = new Map<string, FakeUserRecord>();
-  readonly #usersById = new Map<string, FakeUserRecord>();
+  readonly #usersByEmail = new Map<string, IFakeUserRecord>();
+  readonly #usersById = new Map<string, IFakeUserRecord>();
   readonly #signUpTokens = new Map<string, { email: string; used: boolean }>();
   readonly #resetTokens = new Map<string, { email: string; used: boolean }>();
-  readonly #workspacesById = new Map<string, FakeWorkspaceRecord>();
-  readonly #membersByWorkspace = new Map<string, FakeMemberRecord[]>();
-  readonly #invitesByWorkspace = new Map<string, FakeInviteRecord[]>();
+  readonly #workspacesById = new Map<string, IFakeWorkspaceRecord>();
+  readonly #membersByWorkspace = new Map<string, IFakeMemberRecord[]>();
+  readonly #invitesByWorkspace = new Map<string, IFakeInviteRecord[]>();
   readonly #agents: FakeAgentRecord[] = [];
   readonly #agentKeys: FakeAgentKeyRecord[] = [];
   readonly #issuedAgentKeys: string[] = [];
   readonly #upstreams: FakeUpstreamRecord[] = [];
-  readonly #tools: FakeToolRecord[] = [];
+  readonly #tools: IFakeToolRecord[] = [];
   readonly #servedTools = new Map<string, readonly ToolDefinition[]>();
-  readonly #syncFailures = new Map<string, FakeSyncFailure>();
+  readonly #syncFailures = new Map<string, IFakeSyncFailure>();
   readonly #idempotencyResponses = new Map<string, { status: number; body: unknown }>();
-  readonly #inbox: FakeInboxMessage[] = [];
+  readonly #inbox: IFakeInboxMessage[] = [];
   readonly #usedRefreshTokens = new Set<string>();
   readonly #validAccessTokens = new Set<string>();
   readonly #lockedEmails = new Map<string, number>();
-  readonly #requests: RecordedRequest[] = [];
+  readonly #requests: IRecordedRequest[] = [];
 
-  #activeSession: ActiveSession | null = null;
+  #activeSession: IActiveSession | null = null;
   #cookieRefreshToken: string | null = null;
   #unreachable = false;
   #rateLimitSeconds: number | null = null;
-  #nextFailure: NextFailure | null = null;
+  #nextFailure: INextFailure | null = null;
   #sequence = 0;
 
-  constructor(options: FakeApiServerOptions = {}) {
+  constructor(options: IFakeApiServerOptions = {}) {
     this.#baseUrl = options.baseUrl ?? "http://localhost:3000";
     this.#delayMs = options.delayMs ?? 10;
   }
 
-  get requests(): readonly RecordedRequest[] {
+  get requests(): readonly IRecordedRequest[] {
     return this.#requests;
   }
 
-  get inbox(): readonly FakeInboxMessage[] {
+  get inbox(): readonly IFakeInboxMessage[] {
     return this.#inbox;
   }
 
@@ -530,9 +530,9 @@ export class FakeApiServer {
     };
   }
 
-  seedUser(options: SeedUserOptions): FakeUserRecord {
+  seedUser(options: ISeedUserOptions): IFakeUserRecord {
     const normalizedEmail = options.email.toLowerCase();
-    const record: FakeUserRecord = {
+    const record: IFakeUserRecord = {
       id: options.id ?? `usr_${this.#nextSeq()}`,
       email: options.email,
       display_name: options.display_name ?? "Ada Lovelace",
@@ -551,8 +551,8 @@ export class FakeApiServer {
     return record;
   }
 
-  seedWorkspace(options: SeedWorkspaceOptions): FakeWorkspaceRecord {
-    const record: FakeWorkspaceRecord = {
+  seedWorkspace(options: ISeedWorkspaceOptions): IFakeWorkspaceRecord {
+    const record: IFakeWorkspaceRecord = {
       id: options.id ?? `ws_${crypto.randomUUID()}`,
       slug: options.slug,
       name: options.name,
@@ -582,17 +582,17 @@ export class FakeApiServer {
 
   seedMember(
     workspaceId: string,
-    user: FakeUserRecord,
+    user: IFakeUserRecord,
     role: WorkspaceRole,
-    options: SeedMemberOptions = {},
-  ): FakeMemberRecord {
+    options: ISeedMemberOptions = {},
+  ): IFakeMemberRecord {
     const members = this.#membersByWorkspace.get(workspaceId) ?? [];
     const existing = members.find((m) => m.userId === user.id);
     if (existing !== undefined) {
       existing.role = role;
       return existing;
     }
-    const member: FakeMemberRecord = {
+    const member: IFakeMemberRecord = {
       id: options.id ?? `mem_${crypto.randomUUID()}`,
       workspaceId,
       userId: user.id,
@@ -617,11 +617,11 @@ export class FakeApiServer {
     );
   }
 
-  seedInvite(workspaceId: string, options: SeedInviteOptions): FakeInviteRecord {
+  seedInvite(workspaceId: string, options: ISeedInviteOptions): IFakeInviteRecord {
     const invites = this.#invitesByWorkspace.get(workspaceId) ?? [];
     const now = Date.now();
     const token = options.token ?? `invtok_${this.#nextSeq()}`;
-    const invite: FakeInviteRecord = {
+    const invite: IFakeInviteRecord = {
       id: options.id ?? `inv_${crypto.randomUUID()}`,
       workspaceId,
       email: options.email.trim().toLowerCase(),
@@ -736,7 +736,7 @@ export class FakeApiServer {
   }
 
   /** Returns the stored record: changing it is a change made by somebody else. */
-  seedTool(workspaceId: string, options: SeedToolOptions): FakeToolRecord {
+  seedTool(workspaceId: string, options: ISeedToolOptions): IFakeToolRecord {
     const createdAt = new Date(Date.UTC(2026, 10, 1, 10, 0, this.#tools.length)).toISOString();
     const tool = newToolRecord(workspaceId, createdAt, options);
     this.#tools.push(tool);
@@ -749,7 +749,7 @@ export class FakeApiServer {
   }
 
   /** Every sync of this upstream fails like this, until it is called again with null. */
-  failSync(upstreamId: string, failure: FakeSyncFailure | null): void {
+  failSync(upstreamId: string, failure: IFakeSyncFailure | null): void {
     if (failure === null) {
       this.#syncFailures.delete(upstreamId);
     } else {
@@ -757,11 +757,11 @@ export class FakeApiServer {
     }
   }
 
-  getWorkspace(workspaceId: string): FakeWorkspaceRecord | undefined {
+  getWorkspace(workspaceId: string): IFakeWorkspaceRecord | undefined {
     return this.#workspacesById.get(workspaceId);
   }
 
-  seedSession(user: FakeUserRecord): { accessToken: string; refreshToken: string } {
+  seedSession(user: IFakeUserRecord): { accessToken: string; refreshToken: string } {
     const accessToken = `at_${this.#nextSeq()}`;
     const refreshToken = `rt_${this.#nextSeq()}`;
     this.#activeSession = {
@@ -1376,7 +1376,7 @@ export class FakeApiServer {
     return this.#json(200, body);
   }
 
-  #authenticate(authorization: string | null): FakeUserRecord | Response {
+  #authenticate(authorization: string | null): IFakeUserRecord | Response {
     if (authorization === null || !authorization.startsWith("Bearer ")) {
       return this.#errorJson(401, "VF_UNAUTHENTICATED", `req_${this.#nextSeq()}`);
     }
@@ -1402,9 +1402,9 @@ export class FakeApiServer {
     workspaceId: string,
   ):
     | {
-        readonly user: FakeUserRecord;
-        readonly workspace: FakeWorkspaceRecord;
-        readonly member: FakeMemberRecord;
+        readonly user: IFakeUserRecord;
+        readonly workspace: IFakeWorkspaceRecord;
+        readonly member: IFakeMemberRecord;
       }
     | Response {
     const auth = this.#authenticate(authorization);
@@ -2227,11 +2227,11 @@ export class FakeApiServer {
     return this.#upstreamJson(200, "Upstream archived.", upstream);
   }
 
-  #toolsOf(upstreamId: string): FakeToolRecord[] {
+  #toolsOf(upstreamId: string): IFakeToolRecord[] {
     return this.#tools.filter((tool) => tool.upstreamId === upstreamId);
   }
 
-  #findTool(workspaceId: string, toolId: string): FakeToolRecord | undefined {
+  #findTool(workspaceId: string, toolId: string): IFakeToolRecord | undefined {
     return this.#tools.find(
       (tool) => tool.workspaceId === workspaceId && tool.id === toolId && !tool.archived,
     );
@@ -2906,7 +2906,7 @@ export class FakeApiServer {
     }
 
     const payload: AcceptInviteRequest = { token: parsed["token"] };
-    let matched: FakeInviteRecord | undefined;
+    let matched: IFakeInviteRecord | undefined;
     for (const invites of this.#invitesByWorkspace.values()) {
       const found = invites.find((inv) => inv.token === payload.token);
       if (found !== undefined) {
@@ -2956,7 +2956,7 @@ export class FakeApiServer {
     return this.#json(200, envelope);
   }
 
-  #issueSession(user: FakeUserRecord): SessionResponse {
+  #issueSession(user: IFakeUserRecord): SessionResponse {
     const { accessToken } = this.seedSession(user);
     return {
       accessToken,
@@ -3017,7 +3017,7 @@ export class FakeApiServer {
     };
   }
 
-  #findInviteByToken(token: string): FakeInviteRecord | undefined {
+  #findInviteByToken(token: string): IFakeInviteRecord | undefined {
     for (const invites of this.#invitesByWorkspace.values()) {
       const found = invites.find((inv) => inv.token === token);
       if (found !== undefined) {
@@ -3162,7 +3162,7 @@ export class FakeApiServer {
     }
 
     const nowMs = Date.now();
-    const openInvites: FakeInviteRecord[] = [];
+    const openInvites: IFakeInviteRecord[] = [];
     for (const invites of this.#invitesByWorkspace.values()) {
       for (const inv of invites) {
         const ws = this.#workspacesById.get(inv.workspaceId);
@@ -3214,7 +3214,7 @@ export class FakeApiServer {
       return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
     }
 
-    let matched: FakeInviteRecord | undefined;
+    let matched: IFakeInviteRecord | undefined;
     for (const invites of this.#invitesByWorkspace.values()) {
       const found = invites.find((inv) => inv.id === inviteId);
       if (found !== undefined) {

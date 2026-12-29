@@ -1,13 +1,13 @@
 import { StepList } from "../../../shared/ui/step-list.tsx";
 import { SETUP_STEP_VALUES, type SetupStep, STEP_LABELS } from "../constants/setup-steps.ts";
 
-export interface StepListCardProps {
+export interface IStepListCardProps {
   readonly step: SetupStep;
   readonly done: readonly SetupStep[];
   readonly onOpenStep: (step: SetupStep) => void;
 }
 
-export function StepListCard({ step, done, onOpenStep }: StepListCardProps) {
+export function StepListCard({ step, done, onOpenStep }: IStepListCardProps) {
   return (
     <div className="flex w-[300px] shrink-0 flex-col gap-20 rounded-lg border border-border-default bg-bg-subtle p-16">
       <StepList

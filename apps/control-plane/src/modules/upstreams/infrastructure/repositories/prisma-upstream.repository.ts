@@ -4,8 +4,8 @@ import type { WorkspaceId } from "../../../../shared/domain/value-objects/worksp
 import { isUniqueViolationOf } from "../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  UpstreamRepository,
-  UpstreamsPage,
+  IUpstreamRepository,
+  IUpstreamsPage,
   UpstreamSyncResult,
 } from "../../application/ports/repositories/upstream.repository.port.ts";
 import type { Upstream } from "../../domain/entities/upstream.entity.ts";
@@ -21,7 +21,7 @@ import { UpstreamMapper } from "./mappers/upstream.mapper.ts";
 
 const LIVE_NAME_UNIQUE_INDEX = "uq_upstreams__workspace_id__name__live";
 
-export class PrismaUpstreamRepository implements UpstreamRepository {
+export class PrismaUpstreamRepository implements IUpstreamRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -73,7 +73,7 @@ export class PrismaUpstreamRepository implements UpstreamRepository {
     workspaceId: WorkspaceId,
     filter: { kind: UpstreamKind | null },
     pagination: Pagination,
-  ): Promise<UpstreamsPage> {
+  ): Promise<IUpstreamsPage> {
     const where: Prisma.UpstreamWhereInput = {
       workspaceId: workspaceId.value,
       archivedAt: null,

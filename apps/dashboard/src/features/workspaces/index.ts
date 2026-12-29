@@ -26,13 +26,13 @@ export { useWorkspacesService } from "./hooks/use-workspaces-service.ts";
 export { useWorkspaceBySlug, type WorkspaceResolution } from "./hooks/use-workspace-by-slug.ts";
 export { mapSignOutError } from "./messages/workspaces.messages.ts";
 export type {
-  CurrentWorkspace,
+  ICurrentWorkspace,
   InviteRole,
-  MeSummary,
-  MeUserSummary,
-  WorkspaceDetail,
+  IMeSummary,
+  IMeUserSummary,
+  IWorkspaceDetail,
   WorkspaceRole,
-  WorkspaceSummary,
+  IWorkspaceSummary,
 } from "./interfaces/workspaces.interfaces.ts";
 export {
   WORKSPACE_ID_PATTERN,

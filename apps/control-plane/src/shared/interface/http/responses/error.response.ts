@@ -1,8 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
-import { ERROR_CODES, type ErrorCode, type ErrorDetail } from "@vetoflux/errors";
-import type { ApiErrorBody, ApiErrorResponse } from "./api-response.ts";
+import { ERROR_CODES, type ErrorCode, type IErrorDetail } from "@vetoflux/errors";
+import type { IApiErrorBody, IApiErrorResponse } from "./api-response.ts";
 
-export class ErrorDetailResponse implements ErrorDetail {
+export class ErrorDetailResponse implements IErrorDetail {
   @ApiProperty({ type: String, description: "Path of the input that failed, for example `email`." })
   field!: string;
 
@@ -14,7 +14,7 @@ export class ErrorDetailResponse implements ErrorDetail {
 }
 
 @ApiSchema({ name: "ErrorBody" })
-export class ErrorBodyDoc implements ApiErrorBody {
+export class ErrorBodyDoc implements IApiErrorBody {
   @ApiProperty({ type: String, enum: Object.keys(ERROR_CODES), enumName: "ErrorCode" })
   code!: ErrorCode;
 
@@ -31,7 +31,7 @@ export class ErrorBodyDoc implements ApiErrorBody {
   details?: ErrorDetailResponse[];
 }
 
-export class ErrorResponse implements ApiErrorResponse {
+export class ErrorResponse implements IApiErrorResponse {
   @ApiProperty({ type: Number, description: "The HTTP status, repeated in the body." })
   statusCode!: number;
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { IconCheck } from "./icons/check.tsx";
 import { IconCopy } from "./icons/copy.tsx";
 
-export interface CopyButtonProps {
+export interface ICopyButtonProps {
   readonly value: string;
   readonly label?: string;
   readonly size?: "sm" | "md";
@@ -18,7 +18,7 @@ export function CopyButton({
   variant = "ghost",
   className = "",
   onCopyResult,
-}: CopyButtonProps) {
+}: ICopyButtonProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {

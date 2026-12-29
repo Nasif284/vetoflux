@@ -1,4 +1,4 @@
-import type { ConfigChange } from "../../../../src/modules/agents/application/ports/repositories/config-change-outbox.repository.port.ts";
+import type { IConfigChange } from "../../../../src/modules/agents/application/ports/repositories/config-change-outbox.repository.port.ts";
 import type { AgentGrant } from "../../../../src/modules/agents/domain/entities/agent-grant.entity.ts";
 import { AgentKey } from "../../../../src/modules/agents/domain/entities/agent-key.entity.ts";
 import { Agent } from "../../../../src/modules/agents/domain/entities/agent.entity.ts";
@@ -6,17 +6,17 @@ import type { GrantableUpstreamKind } from "../../../../src/modules/agents/domai
 import type { AgentKeyHash } from "../../../../src/modules/agents/domain/value-objects/agent-key-hash.value-object.ts";
 import type { ConfigPublicationReason } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 
-export interface StoredAgentKey {
+export interface IStoredAgentKey {
   key: AgentKey;
   hash: AgentKeyHash;
 }
 
-export interface StoredAgentGrant {
+export interface IStoredAgentGrant {
   grant: AgentGrant;
   upstreamName: string;
 }
 
-export interface StoredGrantableUpstream {
+export interface IStoredGrantableUpstream {
   workspaceId: string;
   id: string;
   kind: GrantableUpstreamKind;
@@ -24,24 +24,24 @@ export interface StoredGrantableUpstream {
   archived: boolean;
 }
 
-export interface StoredGrantableTool {
+export interface IStoredGrantableTool {
   upstreamId: string;
   name: string;
   archived: boolean;
 }
 
-export interface StoredPublication {
+export interface IStoredPublication {
   reason: ConfigPublicationReason;
   configVersion: bigint;
 }
 
-export interface AgentsStoreSnapshot {
+export interface IAgentsStoreSnapshot {
   agents: Map<string, Agent>;
-  keys: StoredAgentKey[];
-  grants: StoredAgentGrant[];
+  keys: IStoredAgentKey[];
+  grants: IStoredAgentGrant[];
   configVersion: bigint;
-  publications: StoredPublication[];
-  configChanges: ConfigChange[];
+  publications: IStoredPublication[];
+  configChanges: IConfigChange[];
 }
 
 export function copyAgent(agent: Agent): Agent {
@@ -81,15 +81,15 @@ export function copyAgentKey(key: AgentKey): AgentKey {
 
 export class InMemoryAgentsStore {
   agents = new Map<string, Agent>();
-  keys: StoredAgentKey[] = [];
-  grants: StoredAgentGrant[] = [];
+  keys: IStoredAgentKey[] = [];
+  grants: IStoredAgentGrant[] = [];
   configVersion = 0n;
-  publications: StoredPublication[] = [];
-  configChanges: ConfigChange[] = [];
-  upstreams: StoredGrantableUpstream[] = [];
-  tools: StoredGrantableTool[] = [];
+  publications: IStoredPublication[] = [];
+  configChanges: IConfigChange[] = [];
+  upstreams: IStoredGrantableUpstream[] = [];
+  tools: IStoredGrantableTool[] = [];
 
-  snapshot(): AgentsStoreSnapshot {
+  snapshot(): IAgentsStoreSnapshot {
     return {
       agents: new Map(this.agents),
       keys: [...this.keys],
@@ -100,7 +100,7 @@ export class InMemoryAgentsStore {
     };
   }
 
-  restore(snapshot: AgentsStoreSnapshot): void {
+  restore(snapshot: IAgentsStoreSnapshot): void {
     this.agents = new Map(snapshot.agents);
     this.keys = [...snapshot.keys];
     this.grants = [...snapshot.grants];

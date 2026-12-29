@@ -2,14 +2,14 @@ import { WorkspacesErrors } from "../errors/workspaces.errors.ts";
 import type { Role } from "../value-objects/role.value-object.ts";
 import { Roles } from "../enums/role.enum.ts";
 
-export interface RoleChangeCheck {
+export interface IRoleChangeCheck {
   actorRole: Role;
   targetCurrentRole: Role;
   newRole: Role;
   ownerCount: number;
 }
 
-export interface RemovalCheck {
+export interface IRemovalCheck {
   actorRole: Role;
   targetRole: Role;
   ownerCount: number;
@@ -26,7 +26,7 @@ function isLastOwner(ownerCount: number): boolean {
 }
 
 export class OwnershipRules {
-  checkRoleChange(check: RoleChangeCheck): void {
+  checkRoleChange(check: IRoleChangeCheck): void {
     if (!canManageMembers(check.actorRole)) {
       throw WorkspacesErrors.roleChangeNotAllowed();
     }
@@ -42,7 +42,7 @@ export class OwnershipRules {
     }
   }
 
-  checkRemoval(check: RemovalCheck): void {
+  checkRemoval(check: IRemovalCheck): void {
     if (!check.actorIsTarget) {
       if (!canManageMembers(check.actorRole)) {
         throw WorkspacesErrors.roleChangeNotAllowed();

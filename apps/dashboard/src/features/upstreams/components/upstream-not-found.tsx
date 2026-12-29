@@ -1,17 +1,17 @@
 import { useNavigate } from "react-router";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconUpstreams } from "../../../shared/ui/icons/upstreams.tsx";
 import { WorkspacePage } from "../../workspaces/index.ts";
 import { ErrorBanner } from "./error-banner.tsx";
 
-export interface UpstreamNotFoundProps {
+export interface IUpstreamNotFoundProps {
   readonly upstreamsPath: string;
-  readonly notice?: DisplayError | null;
+  readonly notice?: IDisplayError | null;
 }
 
-export function UpstreamNotFound({ upstreamsPath, notice }: UpstreamNotFoundProps) {
+export function UpstreamNotFound({ upstreamsPath, notice }: IUpstreamNotFoundProps) {
   const navigate = useNavigate();
 
   return (

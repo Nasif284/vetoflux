@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { isLostAnswer } from "../../../shared/errors/lost-answer.ts";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import { canManageUpstreams, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
@@ -10,15 +10,15 @@ import { UpstreamAddedPanel } from "../components/upstream-added-panel.tsx";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { UpstreamTabs } from "../constants/upstream-tabs.ts";
 import { useSyncTools } from "../hooks/use-sync-tools.ts";
-import type { UpstreamKind, UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { UpstreamKind, IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { mapSyncError } from "../messages/sync.messages.ts";
 
-export interface AddUpstreamPageProps {
+export interface IAddUpstreamPageProps {
   readonly buildUpstreamsPath: (slug: string) => string;
   readonly buildUpstreamPath: (slug: string, upstreamId: string) => string;
 }
 
-function subtitle(kind: UpstreamKind, syncError: DisplayError | null, maySync: boolean): string {
+function subtitle(kind: UpstreamKind, syncError: IDisplayError | null, maySync: boolean): string {
   if (maySync) {
     return "The upstream is saved. Open its page to see its tools.";
   }
@@ -30,23 +30,23 @@ function subtitle(kind: UpstreamKind, syncError: DisplayError | null, maySync: b
     : "Connect a server or provider that your agents reach through Vetoflux.";
 }
 
-export function AddUpstreamPage({ buildUpstreamsPath, buildUpstreamPath }: AddUpstreamPageProps) {
+export function AddUpstreamPage({ buildUpstreamsPath, buildUpstreamPath }: IAddUpstreamPageProps) {
   const workspace = useCurrentWorkspace();
   const navigate = useNavigate();
   const [kind, setKind] = useState<UpstreamKind>(UpstreamKinds.MCP_REMOTE);
   // Once this is set the form is gone, so nobody can add the same upstream twice.
-  const [added, setAdded] = useState<UpstreamSummary | null>(null);
-  const [syncError, setSyncError] = useState<DisplayError | null>(null);
+  const [added, setAdded] = useState<IUpstreamSummary | null>(null);
+  const [syncError, setSyncError] = useState<IDisplayError | null>(null);
   const [maySync, setMaySync] = useState(false);
   const syncTools = useSyncTools(workspace.workspaceId);
   const upstreamsPath = buildUpstreamsPath(workspace.slug);
 
-  function openUpstream({ id }: UpstreamSummary, search = ""): void {
+  function openUpstream({ id }: IUpstreamSummary, search = ""): void {
     // Replaced, so Back does not open the empty form again.
     void navigate(`${buildUpstreamPath(workspace.slug, id)}${search}`, { replace: true });
   }
 
-  function handleAdded(upstream: UpstreamSummary): void {
+  function handleAdded(upstream: IUpstreamSummary): void {
     if (upstream.kind !== UpstreamKinds.MCP_REMOTE) {
       openUpstream(upstream);
       return;

@@ -9,7 +9,7 @@ import { DATABASES_INIT_FILE } from "./repo-paths.ts";
 import {
   DEFAULT_STARTUP_TIMEOUT_MS,
   validateStartPostgresOptions,
-  type StartPostgresOptions,
+  type IStartPostgresOptions,
 } from "./start-postgres-options.ts";
 
 export const DOCKER_UNAVAILABLE_MESSAGE =
@@ -20,7 +20,7 @@ export const CONTAINER_LABEL = "vetoflux.testkit";
 export const SESSION_LABEL = "vetoflux.testkit.session";
 export const SESSION_ID = randomUUID();
 
-export interface StartedPostgres {
+export interface IStartedPostgres {
   readonly database: string;
   readonly adminUrl: string;
   readonly urls: Readonly<Record<string, string>>;
@@ -32,7 +32,7 @@ const SUPERUSER = "postgres";
 
 const NO_RUNTIME_MESSAGE = "Could not find a working container runtime strategy";
 
-export async function startPostgres(options: StartPostgresOptions): Promise<StartedPostgres> {
+export async function startPostgres(options: IStartPostgresOptions): Promise<IStartedPostgres> {
   validateStartPostgresOptions(options);
 
   if (process.env["TESTCONTAINERS_RYUK_DISABLED"] === "true") {
@@ -143,7 +143,7 @@ function createHandle(
   adminUrl: string,
   urls: Readonly<Record<string, string>>,
   container: StartedPostgreSqlContainer,
-): StartedPostgres {
+): IStartedPostgres {
   let stopping: Promise<void> | undefined;
   return {
     database,

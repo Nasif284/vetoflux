@@ -1,21 +1,21 @@
 import { EmailDeliveryErrors } from "../../../../src/modules/email-delivery/domain/errors/email-delivery.errors.ts";
 import type {
   EmailSendResult,
-  EmailSender,
-  EmailToSend,
+  IEmailSender,
+  IEmailToSend,
 } from "../../../../src/modules/email-delivery/application/ports/services/email-sender.port.ts";
 
 export type FakeSendBehaviour = "accept" | "reject" | "timeout" | "unavailable" | "crash";
 
-export class RecordingEmailSender implements EmailSender {
-  readonly sent: EmailToSend[] = [];
+export class RecordingEmailSender implements IEmailSender {
+  readonly sent: IEmailToSend[] = [];
   readonly #queued: FakeSendBehaviour[] = [];
 
   failNext(...behaviours: FakeSendBehaviour[]): void {
     this.#queued.push(...behaviours);
   }
 
-  send(email: EmailToSend): Promise<EmailSendResult> {
+  send(email: IEmailToSend): Promise<EmailSendResult> {
     this.sent.push({ ...email });
     const behaviour = this.#queued.shift() ?? "accept";
     switch (behaviour) {

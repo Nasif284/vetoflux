@@ -1,22 +1,22 @@
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
+import type { IIdentityTransaction } from "../ports/services/identity-transaction.port.ts";
 import type {
-  UpdateUserProfile,
-  UpdateUserProfileInput,
-  UpdateUserProfileResult,
+  IUpdateUserProfile,
+  IUpdateUserProfileInput,
+  IUpdateUserProfileResult,
 } from "../ports/use-cases/update-user-profile.use-case.port.ts";
 import { toUserProfile } from "../mappers/user-profile.mapper.ts";
 
-export class UpdateUserProfileUseCase implements UpdateUserProfile {
-  readonly #transaction: IdentityTransaction;
+export class UpdateUserProfileUseCase implements IUpdateUserProfile {
+  readonly #transaction: IIdentityTransaction;
 
-  constructor(deps: { transaction: IdentityTransaction }) {
+  constructor(deps: { transaction: IIdentityTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: UpdateUserProfileInput): Promise<UpdateUserProfileResult> {
+  async execute(input: IUpdateUserProfileInput): Promise<IUpdateUserProfileResult> {
     const displayName = DisplayName.create(input.displayName);
     const userId = UserId.create(input.userId);
 

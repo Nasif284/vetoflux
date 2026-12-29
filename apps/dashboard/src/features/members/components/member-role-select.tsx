@@ -1,18 +1,18 @@
-import { Select, type SelectOption } from "../../../shared/ui/select.tsx";
+import { Select, type ISelectOption } from "../../../shared/ui/select.tsx";
 import {
   ROLE_LABELS,
   ROLE_VALUES,
   rolesICanAssign,
   type WorkspaceRole,
 } from "../../workspaces/index.ts";
-import type { MemberSummary } from "../interfaces/members.interfaces.ts";
+import type { IMemberSummary } from "../interfaces/members.interfaces.ts";
 
-export interface MemberRoleSelectProps {
-  readonly member: MemberSummary;
+export interface IMemberRoleSelectProps {
+  readonly member: IMemberSummary;
   readonly myRole: WorkspaceRole;
   readonly isYou: boolean;
   readonly disabled?: boolean;
-  readonly onSelectRole: (member: MemberSummary, nextRole: WorkspaceRole) => void;
+  readonly onSelectRole: (member: IMemberSummary, nextRole: WorkspaceRole) => void;
 }
 
 function isWorkspaceRoleValue(value: string): value is WorkspaceRole {
@@ -25,14 +25,14 @@ export function MemberRoleSelect({
   isYou,
   disabled = false,
   onSelectRole,
-}: MemberRoleSelectProps) {
+}: IMemberRoleSelectProps) {
   const assignable = rolesICanAssign(myRole, member.role);
 
   if (isYou || assignable.length === 0) {
     return <span className="text-small text-text-secondary">{ROLE_LABELS[member.role]}</span>;
   }
 
-  const options: readonly SelectOption[] = assignable.map((role) => ({
+  const options: readonly ISelectOption[] = assignable.map((role) => ({
     value: role,
     label: ROLE_LABELS[role],
   }));

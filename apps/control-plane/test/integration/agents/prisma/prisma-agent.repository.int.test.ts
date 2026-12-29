@@ -31,7 +31,7 @@ const AGENT_B = rowId(290);
 const FIRST_PAGE = Pagination.create(1, 50);
 const ANY_STATUS = { status: null };
 
-interface StoredAgent {
+interface IStoredAgent {
   name: string;
   description: string | null;
   environment: string;
@@ -68,8 +68,8 @@ describe("PrismaAgentRepository", () => {
     );
   }
 
-  async function storedAgent(id: string): Promise<StoredAgent> {
-    const rows = await admin.$queryRaw<StoredAgent[]>`
+  async function storedAgent(id: string): Promise<IStoredAgent> {
+    const rows = await admin.$queryRaw<IStoredAgent[]>`
       SELECT name, description, environment, status, max_calls_per_minute AS "maxCallsPerMinute",
              updated_by::text AS "updatedBy", archived_at AS "archivedAt", version
       FROM agents WHERE id = ${id}::uuid`;

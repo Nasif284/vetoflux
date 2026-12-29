@@ -1,6 +1,6 @@
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { ToolsTransactionRepositories } from "../../../../src/modules/upstreams/application/ports/services/tools-transaction.port.ts";
+import type { IToolsTransactionRepositories } from "../../../../src/modules/upstreams/application/ports/services/tools-transaction.port.ts";
 import { CredentialVersion } from "../../../../src/modules/upstreams/domain/entities/credential-version.entity.ts";
 import { ConfigChangeEntityTypes } from "../../../../src/modules/upstreams/domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../../../src/modules/upstreams/domain/enums/config-change-event-type.enum.ts";
@@ -38,7 +38,7 @@ const NOW = new Date("2026-12-24T09:00:00Z");
 const workspaceA = WorkspaceId.create(WORKSPACE_A);
 const scopeA = { workspaceId: workspaceA, userId: UserId.create(USER_A) };
 
-interface Written {
+interface IWritten {
   upstreams: bigint;
   credentials: bigint;
   tools: bigint;
@@ -47,7 +47,7 @@ interface Written {
   events: bigint;
 }
 
-const NOTHING: Written = {
+const NOTHING: IWritten = {
   upstreams: 0n,
   credentials: 0n,
   tools: 0n,
@@ -79,8 +79,8 @@ describe("PrismaToolsTransaction", () => {
     transaction = new PrismaToolsTransaction(app, { newId: () => ids.newId() });
   });
 
-  async function written(): Promise<Written | undefined> {
-    const rows = await admin.$queryRaw<Written[]>`
+  async function written(): Promise<IWritten | undefined> {
+    const rows = await admin.$queryRaw<IWritten[]>`
       SELECT (SELECT count(*) FROM upstreams) AS upstreams,
              (SELECT count(*) FROM upstream_credentials) AS credentials,
              (SELECT count(*) FROM tools) AS tools,
@@ -91,7 +91,7 @@ describe("PrismaToolsTransaction", () => {
   }
 
   // Uses all eight repositories; the last read sees the credential only inside this transaction.
-  async function writeEverything(repositories: ToolsTransactionRepositories): Promise<void> {
+  async function writeEverything(repositories: IToolsTransactionRepositories): Promise<void> {
     const upstreamId = UpstreamId.create(UPSTREAM_1);
     await repositories.upstreams.insert(buildUpstream({ id: UPSTREAM_1, authType: "bearer" }));
     await repositories.credentials.insert({

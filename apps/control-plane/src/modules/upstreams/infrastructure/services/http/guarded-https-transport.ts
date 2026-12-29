@@ -1,7 +1,7 @@
 import type { ClientRequest, IncomingHttpHeaders, IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
-import type { McpTarget } from "../../../application/ports/services/upstream-mcp-client.port.ts";
+import type { IMcpTarget } from "../../../application/ports/services/upstream-mcp-client.port.ts";
 import { AuthTypes } from "../../../domain/enums/auth-type.enum.ts";
 import {
   UpstreamSyncFailures,
@@ -21,7 +21,7 @@ const FIXED_HEADERS = {
   "accept-encoding": "identity",
 };
 
-export interface TransportLimits {
+export interface ITransportLimits {
   /** DNS, TCP and TLS together, for each request. */
   connectMs: number;
   /** From `open` to the last byte of the last response. */
@@ -30,29 +30,29 @@ export interface TransportLimits {
   maxResponseBytes: number;
 }
 
-export interface GuardedHttpsTransportDeps {
+export interface IGuardedHttpsTransportDeps {
   resolveHost: ResolveHost;
   isAllowedAddress: AddressPolicy;
-  limits: TransportLimits;
+  limits: ITransportLimits;
 }
 
-export interface GuardedRequest {
+export interface IGuardedRequest {
   method: "GET" | "POST" | "DELETE";
   url: URL;
   headers?: Readonly<Record<string, string>>;
   body?: string;
 }
 
-export interface GuardedResponse {
+export interface IGuardedResponse {
   status: number;
   headers: IncomingHttpHeaders;
   body: AsyncIterable<Uint8Array>;
 }
 
 /** The requests of one test or sync; they share one deadline and one byte budget. */
-export interface GuardedOperation {
+export interface IGuardedOperation {
   /** Throws `UpstreamRequestError`, as does reading the body. */
-  request(request: GuardedRequest): Promise<GuardedResponse>;
+  request(request: IGuardedRequest): Promise<IGuardedResponse>;
   /** Stops every open request and drops the credential. */
   close(): void;
 }
@@ -60,18 +60,18 @@ export interface GuardedOperation {
 export class GuardedHttpsTransport {
   readonly #lookup: LookupFunction;
   readonly #isAllowedAddress: AddressPolicy;
-  readonly #limits: TransportLimits;
+  readonly #limits: ITransportLimits;
 
-  constructor(deps: GuardedHttpsTransportDeps) {
+  constructor(deps: IGuardedHttpsTransportDeps) {
     this.#lookup = createPinnedLookup(deps.resolveHost, deps.isAllowedAddress);
     this.#isAllowedAddress = deps.isAllowedAddress;
     this.#limits = deps.limits;
   }
 
   open(
-    target: Pick<McpTarget, "baseUrl" | "authHeaderName">,
+    target: Pick<IMcpTarget, "baseUrl" | "authHeaderName">,
     credential: UpstreamCredential | null,
-  ): GuardedOperation {
+  ): IGuardedOperation {
     return new HttpsOperation({
       origin: target.baseUrl.origin(),
       credentialHeaders: credentialHeaders(credential, target.authHeaderName),
@@ -82,26 +82,26 @@ export class GuardedHttpsTransport {
   }
 }
 
-interface HttpsOperationDeps {
+interface IHttpsOperationDeps {
   origin: string;
   credentialHeaders: Readonly<Record<string, string>>;
   lookup: LookupFunction;
   isAllowedAddress: AddressPolicy;
-  limits: TransportLimits;
+  limits: ITransportLimits;
 }
 
-class HttpsOperation implements GuardedOperation {
+class HttpsOperation implements IGuardedOperation {
   readonly #origin: string;
   readonly #lookup: LookupFunction;
   readonly #isAllowedAddress: AddressPolicy;
-  readonly #limits: TransportLimits;
+  readonly #limits: ITransportLimits;
   readonly #openRequests = new Set<ClientRequest>();
   readonly #deadline: NodeJS.Timeout;
   #credentialHeaders: Readonly<Record<string, string>>;
   #receivedBytes = 0;
   #stopReason: UpstreamRequestError | null = null;
 
-  constructor(deps: HttpsOperationDeps) {
+  constructor(deps: IHttpsOperationDeps) {
     this.#origin = deps.origin;
     this.#credentialHeaders = deps.credentialHeaders;
     this.#lookup = deps.lookup;
@@ -112,7 +112,7 @@ class HttpsOperation implements GuardedOperation {
     }, deps.limits.operationMs);
   }
 
-  async request(request: GuardedRequest): Promise<GuardedResponse> {
+  async request(request: IGuardedRequest): Promise<IGuardedResponse> {
     this.#checkMayConnect(request.url);
     const response = await this.#send(request);
     try {
@@ -156,7 +156,7 @@ class HttpsOperation implements GuardedOperation {
     }
   }
 
-  #send({ method, url, headers, body }: GuardedRequest): Promise<IncomingMessage> {
+  #send({ method, url, headers, body }: IGuardedRequest): Promise<IncomingMessage> {
     return new Promise((resolve, reject) => {
       let phaseFailure: UpstreamSyncFailure = UpstreamSyncFailures.UNREACHABLE;
       const outgoing = httpsRequest({

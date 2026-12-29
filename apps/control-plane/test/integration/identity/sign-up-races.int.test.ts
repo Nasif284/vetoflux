@@ -6,10 +6,10 @@ import { FakePasswordHasher } from "../../fakes/identity/services/fake-password-
 import { FixedClock } from "../../fakes/shared/services/fixed-clock.ts";
 import { SequentialIdGenerator } from "../../fakes/shared/services/sequential-id-generator.ts";
 import { CompleteSignUpUseCase } from "../../../src/modules/identity/application/use-cases/complete-sign-up.use-case.ts";
-import type { CompleteSignUp } from "../../../src/modules/identity/application/ports/use-cases/complete-sign-up.use-case.port.ts";
+import type { ICompleteSignUp } from "../../../src/modules/identity/application/ports/use-cases/complete-sign-up.use-case.port.ts";
 import { IssueSessionUseCase } from "../../../src/modules/identity/application/use-cases/issue-session.use-case.ts";
 import { StartSignUpUseCase } from "../../../src/modules/identity/application/use-cases/start-sign-up.use-case.ts";
-import type { StartSignUp } from "../../../src/modules/identity/application/ports/use-cases/start-sign-up.use-case.port.ts";
+import type { IStartSignUp } from "../../../src/modules/identity/application/ports/use-cases/start-sign-up.use-case.port.ts";
 import { RandomOpaqueTokenFactory } from "../../../src/shared/infrastructure/crypto/random-opaque-token-factory.ts";
 import { PrismaIdentityTransaction } from "../../../src/modules/identity/infrastructure/repositories/prisma/prisma-identity-transaction.ts";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
@@ -90,7 +90,7 @@ describe("sign-up races with Postgres", () => {
       TRUNCATE email_outbox, signup_requests, refresh_tokens, user_action_tokens, user_external_logins, users CASCADE`;
   });
 
-  function buildStart(client: PrismaClient = app): StartSignUp {
+  function buildStart(client: PrismaClient = app): IStartSignUp {
     const ids = new SequentialIdGenerator();
     return new StartSignUpUseCase({
       transaction: new PrismaIdentityTransaction(
@@ -112,7 +112,7 @@ describe("sign-up races with Postgres", () => {
     });
   }
 
-  function buildComplete(tokens: RandomOpaqueTokenFactory): CompleteSignUp {
+  function buildComplete(tokens: RandomOpaqueTokenFactory): ICompleteSignUp {
     const ids = new SequentialIdGenerator();
     const clock = new FixedClock(NOW);
     return new CompleteSignUpUseCase({

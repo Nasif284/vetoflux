@@ -1,11 +1,11 @@
-import type { ConnectionCaller } from "./connection-slots.port.ts";
+import type { IConnectionCaller } from "./connection-slots.port.ts";
 
-export interface ConnectionRateLimitAnswer {
+export interface IConnectionRateLimitAnswer {
   allowed: boolean;
   retryAfterSeconds: number;
 }
 
-export interface ConnectionRateLimiter {
+export interface IConnectionRateLimiter {
   /** Counts one connection test or sync against the user's limit and the workspace's. */
-  hit(caller: ConnectionCaller): Promise<ConnectionRateLimitAnswer>;
+  hit(caller: IConnectionCaller): Promise<IConnectionRateLimitAnswer>;
 }

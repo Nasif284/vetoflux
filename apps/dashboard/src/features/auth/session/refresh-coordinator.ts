@@ -1,26 +1,26 @@
 import { ApiError } from "../../../shared/api-client/api-error.ts";
-import type { HttpClient } from "../../../shared/api-client/http-client.ts";
+import type { IHttpClient } from "../../../shared/api-client/http-client.ts";
 import type {
-  SessionData,
+  ISessionData,
   SessionResponse,
   UnauthenticatedReason,
 } from "../interfaces/auth.interfaces.ts";
 import { toSessionData } from "../services/auth.service.ts";
 import type { SessionStore } from "./session-store.ts";
-import type { SignOutBroadcast } from "./sign-out-broadcast.ts";
+import type { ISignOutBroadcast } from "./sign-out-broadcast.ts";
 
 const REFRESH_LOCK_NAME = "vetoflux-refresh";
 
-export interface RefreshCoordinatorOptions {
-  readonly httpClient: HttpClient;
+export interface IRefreshCoordinatorOptions {
+  readonly httpClient: IHttpClient;
   readonly store: SessionStore;
-  readonly broadcast: SignOutBroadcast;
+  readonly broadcast: ISignOutBroadcast;
   readonly getSessionCounter: () => number;
   readonly endSession: (reason: UnauthenticatedReason) => void;
 }
 
-export interface RefreshCoordinator {
-  refresh(): Promise<SessionData | null>;
+export interface IRefreshCoordinator {
+  refresh(): Promise<ISessionData | null>;
 }
 
 async function runWithWebLock<T>(task: () => Promise<T>): Promise<T> {
@@ -37,11 +37,11 @@ async function runWithWebLock<T>(task: () => Promise<T>): Promise<T> {
  * Deduplicates refresh calls within a tab and serializes them across tabs via Web Locks.
  */
 export function createRefreshCoordinator(
-  options: RefreshCoordinatorOptions,
-): RefreshCoordinator {
-  let inFlight: Promise<SessionData | null> | null = null;
+  options: IRefreshCoordinatorOptions,
+): IRefreshCoordinator {
+  let inFlight: Promise<ISessionData | null> | null = null;
 
-  async function executeRefresh(): Promise<SessionData | null> {
+  async function executeRefresh(): Promise<ISessionData | null> {
     const sessionCounter = options.getSessionCounter();
     try {
       const response = await options.httpClient.request<SessionResponse>(
@@ -72,7 +72,7 @@ export function createRefreshCoordinator(
   }
 
   return {
-    refresh(): Promise<SessionData | null> {
+    refresh(): Promise<ISessionData | null> {
       if (inFlight !== null) {
         return inFlight;
       }

@@ -1,11 +1,11 @@
-export interface ResetPasswordInput {
+export interface IResetPasswordInput {
   token: string;
   password: string;
   ip: string | null;
 }
 
-export interface ResetPassword {
-  execute(input: ResetPasswordInput): Promise<void>;
+export interface IResetPassword {
+  execute(input: IResetPasswordInput): Promise<void>;
 }
 
 export const RESET_PASSWORD = Symbol("ResetPassword");

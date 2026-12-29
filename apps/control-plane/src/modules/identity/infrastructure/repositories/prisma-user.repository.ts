@@ -1,5 +1,5 @@
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
-import type { UserRepository } from "../../application/ports/repositories/user.repository.port.ts";
+import type { IUserRepository } from "../../application/ports/repositories/user.repository.port.ts";
 import type { User } from "../../domain/entities/user.entity.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { UserMapper } from "./mappers/user.mapper.ts";
@@ -8,7 +8,7 @@ import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
 const EMAIL_UNIQUE_INDEX = "uq_users__email";
 
-export class PrismaUserRepository implements UserRepository {
+export class PrismaUserRepository implements IUserRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {

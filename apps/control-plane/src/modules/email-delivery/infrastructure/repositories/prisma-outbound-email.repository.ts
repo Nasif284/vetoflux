@@ -2,15 +2,15 @@ import { DomainError, ErrorRules } from "@vetoflux/errors";
 import { openEmailPayload } from "../../../../shared/infrastructure/email/email-payload-codec.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  ClaimedEmail,
-  InvalidEmailRow,
-  OutboundEmailRepository,
+  IClaimedEmail,
+  IInvalidEmailRow,
+  IOutboundEmailRepository,
   PayloadProblem,
 } from "../../application/ports/repositories/outbound-email.repository.port.ts";
 import type { OutboundEmail } from "../../domain/entities/outbound-email.entity.ts";
 import { EmailPayload } from "../../domain/value-objects/email-payload.value-object.ts";
 import type { EmailTemplate } from "../../domain/value-objects/email-template.value-object.ts";
-import { OutboundEmailMapper, type OutboundEmailRow } from "./mappers/outbound-email.mapper.ts";
+import { OutboundEmailMapper, type IOutboundEmailRow } from "./mappers/outbound-email.mapper.ts";
 import {
   EmailTemplates,
   type EmailTemplateName,
@@ -27,16 +27,16 @@ const LINK_KEYS: Readonly<Record<EmailTemplateName, string>> = {
   password_reset: "reset_url",
 };
 
-export interface OutboundEmailSettings {
+export interface IOutboundEmailSettings {
   payloadKey: Uint8Array;
   dashboardOrigin: string;
 }
 
-export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
+export class PrismaOutboundEmailRepository implements IOutboundEmailRepository {
   readonly #tx: TransactionClient;
-  readonly #settings: OutboundEmailSettings;
+  readonly #settings: IOutboundEmailSettings;
 
-  constructor(tx: TransactionClient, settings: OutboundEmailSettings) {
+  constructor(tx: TransactionClient, settings: IOutboundEmailSettings) {
     if (settings.payloadKey.length !== PAYLOAD_KEY_BYTES) {
       throw new Error(`Email payload key must be ${String(PAYLOAD_KEY_BYTES)} bytes.`);
     }
@@ -44,8 +44,8 @@ export class PrismaOutboundEmailRepository implements OutboundEmailRepository {
     this.#settings = settings;
   }
 
-  async claimNextDue(now: Date): Promise<ClaimedEmail | InvalidEmailRow | null> {
-    const rows = await this.#tx.$queryRaw<OutboundEmailRow[]>`
+  async claimNextDue(now: Date): Promise<IClaimedEmail | IInvalidEmailRow | null> {
+    const rows = await this.#tx.$queryRaw<IOutboundEmailRow[]>`
       SELECT id::text AS "id", template, to_email::text AS "toEmail", status, attempts,
              next_attempt_at AS "nextAttemptAt", last_error AS "lastError",
              provider_message_id AS "providerMessageId", sent_at AS "sentAt",

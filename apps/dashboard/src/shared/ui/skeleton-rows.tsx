@@ -1,6 +1,6 @@
 import { TableRow } from "./table.tsx";
 
-export interface SkeletonRowsProps {
+export interface ISkeletonRowsProps {
   readonly rows?: number;
   /** How many table columns each placeholder row spans. */
   readonly columns: number;
@@ -8,7 +8,7 @@ export interface SkeletonRowsProps {
 
 const BAR_WIDTHS = ["w-[96px]", "w-[160px]", "w-[200px]", "w-[120px]", "w-[240px]", "w-[72px]"];
 
-export function SkeletonRows({ rows = 5, columns }: SkeletonRowsProps) {
+export function SkeletonRows({ rows = 5, columns }: ISkeletonRowsProps) {
   return Array.from({ length: rows }, (_, row) => (
     <TableRow key={row}>
       <td colSpan={columns} className="p-0">

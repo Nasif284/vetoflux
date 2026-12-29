@@ -1,20 +1,20 @@
 import { DomainError } from "@vetoflux/errors";
-import type { AccessTokenVerifier } from "../ports/services/access-token-verifier.port.ts";
+import type { IAccessTokenVerifier } from "../ports/services/access-token-verifier.port.ts";
 import type {
-  AuthenticateAccessToken,
-  AuthenticateAccessTokenInput,
-  AuthenticatedUser,
+  IAuthenticateAccessToken,
+  IAuthenticateAccessTokenInput,
+  IAuthenticatedUser,
 } from "../ports/use-cases/authenticate-access-token.use-case.port.ts";
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 
-export class AuthenticateAccessTokenUseCase implements AuthenticateAccessToken {
-  readonly #verifier: AccessTokenVerifier;
+export class AuthenticateAccessTokenUseCase implements IAuthenticateAccessToken {
+  readonly #verifier: IAccessTokenVerifier;
 
-  constructor(deps: { verifier: AccessTokenVerifier }) {
+  constructor(deps: { verifier: IAccessTokenVerifier }) {
     this.#verifier = deps.verifier;
   }
 
-  async execute(input: AuthenticateAccessTokenInput): Promise<AuthenticatedUser> {
+  async execute(input: IAuthenticateAccessTokenInput): Promise<IAuthenticatedUser> {
     if (input.token === "") {
       throw unauthenticated();
     }

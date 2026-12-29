@@ -13,7 +13,7 @@ import type { UpstreamId } from "../value-objects/upstream-id.value-object.ts";
 
 const MAX_OUTPUT_TOKENS = 200_000;
 
-interface AgentGrantState {
+interface IAgentGrantState {
   id: string;
   workspaceId: WorkspaceId;
   agentId: AgentId;
@@ -27,7 +27,7 @@ interface AgentGrantState {
   updatedAt: Date;
 }
 
-export interface SetAgentGrantInput {
+export interface ISetAgentGrantInput {
   id: string;
   workspaceId: WorkspaceId;
   agentId: AgentId;
@@ -41,9 +41,9 @@ export interface SetAgentGrantInput {
   now: Date;
 }
 
-export type RestoreAgentGrantInput = AgentGrantState;
+export type RestoreAgentGrantInput = IAgentGrantState;
 
-function checkToolScope(input: SetAgentGrantInput): ToolNames {
+function checkToolScope(input: ISetAgentGrantInput): ToolNames {
   if (
     input.upstreamKind === GrantableUpstreamKinds.LLM_PROVIDER &&
     input.toolScope === ToolScopes.LISTED
@@ -60,7 +60,7 @@ function checkToolScope(input: SetAgentGrantInput): ToolNames {
   return ToolNames.create(input.allowedToolNames, "allowedToolNames");
 }
 
-function checkModelLimits(input: SetAgentGrantInput): void {
+function checkModelLimits(input: ISetAgentGrantInput): void {
   if (input.allowedModels.length > 0) {
     throw AgentsErrors.grantInvalid("allowedModels", ErrorRules.NOT_ALLOWED);
   }
@@ -77,13 +77,13 @@ function checkModelLimits(input: SetAgentGrantInput): void {
 }
 
 export class AgentGrant {
-  readonly #state: AgentGrantState;
+  readonly #state: IAgentGrantState;
 
-  private constructor(state: AgentGrantState) {
+  private constructor(state: IAgentGrantState) {
     this.#state = state;
   }
 
-  static set(input: SetAgentGrantInput): AgentGrant {
+  static set(input: ISetAgentGrantInput): AgentGrant {
     const allowedToolNames = checkToolScope(input);
     checkModelLimits(input);
     return new AgentGrant({

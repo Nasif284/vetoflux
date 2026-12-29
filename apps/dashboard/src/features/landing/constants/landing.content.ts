@@ -1,9 +1,9 @@
-export interface LandingNavContent {
+export interface ILandingNavContent {
   readonly signInLabel: string;
   readonly getStartedLabel: string;
 }
 
-export interface LandingHeroContent {
+export interface ILandingHeroContent {
   readonly badge: string;
   readonly announcement: string;
   readonly titleLine1: string;
@@ -15,26 +15,26 @@ export interface LandingHeroContent {
   readonly footnote: string;
 }
 
-export interface ProductShotSidebarItem {
+export interface IProductShotSidebarItem {
   readonly id: string;
   readonly label: string;
   readonly active?: boolean;
   readonly count?: string;
 }
 
-export interface ProductShotSidebarGroup {
+export interface IProductShotSidebarGroup {
   readonly label: string;
-  readonly items: readonly ProductShotSidebarItem[];
+  readonly items: readonly IProductShotSidebarItem[];
 }
 
-export interface ProductShotKpi {
+export interface IProductShotKpi {
   readonly label: string;
   readonly value: string;
   readonly delta?: string;
   readonly deltaTone?: "approved" | "neutral";
 }
 
-export interface ProductShotTableRow {
+export interface IProductShotTableRow {
   readonly time: string;
   readonly agent: string;
   readonly tool: string;
@@ -44,7 +44,7 @@ export interface ProductShotTableRow {
   readonly latency: string;
 }
 
-export interface LandingProductShotContent {
+export interface ILandingProductShotContent {
   readonly url: string;
   readonly workspaceName: string;
   readonly workspaceInitial: string;
@@ -52,34 +52,34 @@ export interface LandingProductShotContent {
   readonly userName: string;
   readonly userInitials: string;
   readonly userMeta: string;
-  readonly sidebarGroups: readonly ProductShotSidebarGroup[];
+  readonly sidebarGroups: readonly IProductShotSidebarGroup[];
   readonly pageTitle: string;
   readonly pageSubtitle: string;
   readonly liveLabel: string;
   readonly timeRanges: readonly string[];
   readonly activeTimeRange: string;
-  readonly kpis: readonly ProductShotKpi[];
+  readonly kpis: readonly IProductShotKpi[];
   readonly tableHeaders: readonly string[];
-  readonly tableRows: readonly ProductShotTableRow[];
+  readonly tableRows: readonly IProductShotTableRow[];
 }
 
-export interface LandingWorksWithContent {
+export interface ILandingWorksWithContent {
   readonly label: string;
   readonly items: readonly string[];
 }
 
-export interface HowItWorksDecision {
+export interface IHowItWorksDecision {
   readonly label: string;
   readonly badge: string;
   readonly tone: "Approved" | "Held" | "Blocked" | "Info";
 }
 
-export interface HowItWorksAuditLine {
+export interface IHowItWorksAuditLine {
   readonly seq: string;
   readonly text: string;
 }
 
-export interface LandingHowItWorksContent {
+export interface ILandingHowItWorksContent {
   readonly eyebrow: string;
   readonly title: string;
   readonly lead: string;
@@ -94,18 +94,18 @@ export interface LandingHowItWorksContent {
     readonly number: string;
     readonly title: string;
     readonly description: string;
-    readonly decisions: readonly HowItWorksDecision[];
+    readonly decisions: readonly IHowItWorksDecision[];
   };
   readonly step3: {
     readonly number: string;
     readonly title: string;
     readonly description: string;
-    readonly auditLines: readonly HowItWorksAuditLine[];
+    readonly auditLines: readonly IHowItWorksAuditLine[];
     readonly verifiedText: string;
   };
 }
 
-export interface LandingFeatureItem {
+export interface ILandingFeatureItem {
   readonly id:
     | "rules"
     | "approvals"
@@ -117,27 +117,27 @@ export interface LandingFeatureItem {
   readonly description: string;
 }
 
-export interface LandingFeaturesContent {
+export interface ILandingFeaturesContent {
   readonly eyebrow: string;
   readonly title: string;
-  readonly items: readonly LandingFeatureItem[];
+  readonly items: readonly ILandingFeatureItem[];
 }
 
-export interface LandingApprovalSample {
+export interface ILandingApprovalSample {
   readonly title: string;
   readonly subtitle: string;
   readonly countdown: string;
   readonly countdownSuffix: string;
 }
 
-export interface LandingApprovalsBandContent {
+export interface ILandingApprovalsBandContent {
   readonly eyebrow: string;
   readonly title: string;
   readonly lead: string;
-  readonly cards: readonly LandingApprovalSample[];
+  readonly cards: readonly ILandingApprovalSample[];
 }
 
-export interface LandingDevelopersContent {
+export interface ILandingDevelopersContent {
   readonly eyebrow: string;
   readonly title: string;
   readonly lead: string;
@@ -146,23 +146,23 @@ export interface LandingDevelopersContent {
   readonly code: string;
 }
 
-export interface LandingCtaContent {
+export interface ILandingCtaContent {
   readonly title: string;
   readonly lead: string;
   readonly buttonLabel: string;
 }
 
-export interface LandingFooterContent {
+export interface ILandingFooterContent {
   readonly tagline: string;
   readonly copyright: string;
 }
 
-export const LANDING_NAV: LandingNavContent = {
+export const LANDING_NAV: ILandingNavContent = {
   signInLabel: "Sign in",
   getStartedLabel: "Get started",
 };
 
-export const LANDING_HERO: LandingHeroContent = {
+export const LANDING_HERO: ILandingHeroContent = {
   badge: "New",
   announcement: "Approvals in Slack, decided in seconds",
   titleLine1: "Every agent call,",
@@ -174,7 +174,7 @@ export const LANDING_HERO: LandingHeroContent = {
   footnote: "Free for 100k checked calls a month · No card needed · MCP and OpenAI-compatible",
 };
 
-export const LANDING_PRODUCT_SHOT: LandingProductShotContent = {
+export const LANDING_PRODUCT_SHOT: ILandingProductShotContent = {
   url: "app.vetoflux.dev/w/acmepay/activity",
   workspaceName: "Acme Pay",
   workspaceInitial: "A",
@@ -278,7 +278,7 @@ export const LANDING_PRODUCT_SHOT: LandingProductShotContent = {
   ],
 };
 
-export const LANDING_WORKS_WITH: LandingWorksWithContent = {
+export const LANDING_WORKS_WITH: ILandingWorksWithContent = {
   label: "Works with",
   items: [
     "MCP servers (Streamable HTTP, SSE)",
@@ -290,7 +290,7 @@ export const LANDING_WORKS_WITH: LandingWorksWithContent = {
   ],
 };
 
-export const LANDING_HOW_IT_WORKS: LandingHowItWorksContent = {
+export const LANDING_HOW_IT_WORKS: ILandingHowItWorksContent = {
   eyebrow: "HOW IT WORKS",
   title: "One gateway between agents and tools",
   lead: "Point your agents at Vetoflux instead of the server. Nothing else in your stack changes.",
@@ -328,7 +328,7 @@ export const LANDING_HOW_IT_WORKS: LandingHowItWorksContent = {
   },
 };
 
-export const LANDING_FEATURES: LandingFeaturesContent = {
+export const LANDING_FEATURES: ILandingFeaturesContent = {
   eyebrow: "WHAT YOU GET",
   title: "Guardrails your security and finance teams will sign off on",
   items: [
@@ -371,7 +371,7 @@ export const LANDING_FEATURES: LandingFeaturesContent = {
   ],
 };
 
-export const LANDING_APPROVALS_BAND: LandingApprovalsBandContent = {
+export const LANDING_APPROVALS_BAND: ILandingApprovalsBandContent = {
   eyebrow: "HUMAN IN THE LOOP",
   title: "A person decides, not a prompt",
   lead: "When a rule says “ask first”, Vetoflux holds the call and posts a card to the right channel. Approve or reject with a note — the agent continues or explains the refusal to the user.",
@@ -391,7 +391,7 @@ export const LANDING_APPROVALS_BAND: LandingApprovalsBandContent = {
   ],
 };
 
-export const LANDING_DEVELOPERS: LandingDevelopersContent = {
+export const LANDING_DEVELOPERS: ILandingDevelopersContent = {
   eyebrow: "FOR DEVELOPERS",
   title: "A few lines to protect an agent",
   lead: "Point your MCP client or OpenAI-compatible SDK at Vetoflux and add an agent key. Blocked calls come back as plain errors your agent can explain to the user.",
@@ -411,13 +411,13 @@ client = OpenAI(
 # model calls now get budgets and PII placeholders`,
 };
 
-export const LANDING_CTA: LandingCtaContent = {
+export const LANDING_CTA: ILandingCtaContent = {
   title: "Put a veto between your agents and production",
   lead: "Free up to 100k checked calls a month. Most teams protect their first agent in under 10 minutes.",
   buttonLabel: "Start free",
 };
 
-export const LANDING_FOOTER: LandingFooterContent = {
+export const LANDING_FOOTER: ILandingFooterContent = {
   tagline: "Approvals, guardrails and an audit trail for AI agents in production.",
   copyright: "© 2026 Vetoflux",
 };

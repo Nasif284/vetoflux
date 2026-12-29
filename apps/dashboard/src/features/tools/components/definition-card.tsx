@@ -1,16 +1,16 @@
 import { Card } from "../../../shared/ui/card.tsx";
-import type { OpenParts } from "../hooks/use-open-parts.ts";
-import type { DefinitionPart } from "../lib/definition-parts.ts";
+import type { IOpenParts } from "../hooks/use-open-parts.ts";
+import type { IDefinitionPart } from "../lib/definition-parts.ts";
 import { DefinitionPartView } from "./definition-part-view.tsx";
 import { HiddenCharactersBanner } from "./hidden-characters-banner.tsx";
 
-export interface DefinitionCardProps {
+export interface IDefinitionCardProps {
   readonly title: string;
-  readonly parts: readonly DefinitionPart[];
-  readonly openParts: OpenParts;
+  readonly parts: readonly IDefinitionPart[];
+  readonly openParts: IOpenParts;
 }
 
-export function DefinitionCard({ title, parts, openParts }: DefinitionCardProps) {
+export function DefinitionCard({ title, parts, openParts }: IDefinitionCardProps) {
   return (
     <Card title={title} description="What the server sent, with keys sorted">
       <HiddenCharactersBanner parts={parts} />

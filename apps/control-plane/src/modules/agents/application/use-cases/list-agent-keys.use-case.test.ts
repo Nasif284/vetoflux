@@ -29,7 +29,7 @@ const KEY_2 = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8fb2";
 const KEY_3 = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8fb3";
 const KEY_4 = "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8fb4";
 
-interface SeedKeyOptions {
+interface ISeedKeyOptions {
   createdAt?: Date;
   expiresAt?: Date | null;
   revoked?: boolean;
@@ -58,7 +58,7 @@ function setup() {
     agentId: string,
     keyId: string,
     hashByte: number,
-    options: SeedKeyOptions = {},
+    options: ISeedKeyOptions = {},
   ): void {
     const createdAt = options.createdAt ?? new Date(T0.getTime() - 3600 * 1000);
     const key = AgentKey.issue({

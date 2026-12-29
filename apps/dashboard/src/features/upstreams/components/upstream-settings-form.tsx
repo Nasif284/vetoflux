@@ -11,7 +11,7 @@ import { TextField } from "../../../shared/ui/text-field.tsx";
 import { AuthTypes } from "../constants/auth-types.ts";
 import { REMOTE_TRANSPORT_OPTIONS } from "../constants/transports.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
-import type { UpstreamChanges, UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamChanges, IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { credentialLabels } from "../messages/credential-label.messages.ts";
 import {
   isUrlChanged,
@@ -25,12 +25,12 @@ import { providerText } from "./upstream-read-only-settings.tsx";
 
 export type SettingsFieldErrors = Partial<Record<UpdateUpstreamField, string>>;
 
-export interface UpstreamSettingsFormProps {
-  readonly upstream: UpstreamSummary;
+export interface IUpstreamSettingsFormProps {
+  readonly upstream: IUpstreamSummary;
   readonly isSaving: boolean;
   /** Gets only the settings that differ from the saved ones; may be empty. */
   readonly onSave: (
-    changes: UpstreamChanges,
+    changes: IUpstreamChanges,
     showFieldErrors: (fieldErrors: SettingsFieldErrors | undefined) => void,
   ) => void;
 }
@@ -46,7 +46,7 @@ const URL_HELP = "Must start with https://";
 const NEW_URL_CREDENTIAL_HELP =
   "Needed again, because the URL changed. Vetoflux never sends a saved credential to a new address.";
 
-function savedUrlHelp({ kind, authType }: UpstreamSummary): string {
+function savedUrlHelp({ kind, authType }: IUpstreamSummary): string {
   const needsCredential = authType !== AuthTypes.NONE;
   if (kind !== UpstreamKinds.MCP_REMOTE) {
     return needsCredential ? "Changing it needs the API key again." : URL_HELP;
@@ -56,7 +56,7 @@ function savedUrlHelp({ kind, authType }: UpstreamSummary): string {
     : "After a change, every tool is held for a new review.";
 }
 
-export function UpstreamSettingsForm({ upstream, isSaving, onSave }: UpstreamSettingsFormProps) {
+export function UpstreamSettingsForm({ upstream, isSaving, onSave }: IUpstreamSettingsFormProps) {
   const formId = useId();
   const resolver = useMemo(() => zodResolver(updateUpstreamSchema(upstream)), [upstream]);
   const {
@@ -67,7 +67,7 @@ export function UpstreamSettingsForm({ upstream, isSaving, onSave }: UpstreamSet
     setError,
     setValue,
     formState: { errors },
-  } = useForm<UpdateUpstreamFormValues, unknown, UpstreamChanges>({
+  } = useForm<UpdateUpstreamFormValues, unknown, IUpstreamChanges>({
     resolver,
     defaultValues: toUpdateUpstreamFormValues(upstream),
   });
@@ -82,7 +82,7 @@ export function UpstreamSettingsForm({ upstream, isSaving, onSave }: UpstreamSet
     setValue("password", "");
   }, [typedUrl, setValue]);
 
-  function submit(changes: UpstreamChanges): void {
+  function submit(changes: IUpstreamChanges): void {
     onSave(changes, (fieldErrors) => {
       applyFieldErrors(fieldErrors, FIELD_ORDER, (field, message, shouldFocus) => {
         setError(field, { message }, { shouldFocus });

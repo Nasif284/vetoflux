@@ -3,7 +3,7 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import { type ConfigChangeEventType } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { type ConfigChangeEntityType } from "../../../domain/enums/config-change-entity-type.enum.ts";
 
-export interface ConfigChange {
+export interface IConfigChange {
   workspaceId: WorkspaceId;
   eventType: ConfigChangeEventType;
   entityType: ConfigChangeEntityType;
@@ -17,6 +17,6 @@ export interface ConfigChange {
   configVersion: bigint;
 }
 
-export interface ConfigChangeOutboxRepository {
-  record(change: ConfigChange): Promise<void>;
+export interface IConfigChangeOutboxRepository {
+  record(change: IConfigChange): Promise<void>;
 }

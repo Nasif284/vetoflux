@@ -2,12 +2,12 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { IconAlert } from "../../../shared/ui/icons/alert.tsx";
 import { IconClock } from "../../../shared/ui/icons/clock.tsx";
 
-export interface InviteLinkProblemProps {
+export interface IInviteLinkProblemProps {
   readonly kind: "expired" | "invalid";
   readonly onGoHome: () => void;
 }
 
-export function InviteLinkProblem({ kind, onGoHome }: InviteLinkProblemProps) {
+export function InviteLinkProblem({ kind, onGoHome }: IInviteLinkProblemProps) {
   const isExpired = kind === "expired";
 
   return (

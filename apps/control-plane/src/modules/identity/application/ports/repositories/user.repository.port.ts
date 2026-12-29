@@ -1,7 +1,7 @@
 import type { User } from "../../../domain/entities/user.entity.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface UserRepository {
+export interface IUserRepository {
   findById(id: UserId): Promise<User | null>;
 
   findByIdForUpdate(id: UserId): Promise<User | null>;

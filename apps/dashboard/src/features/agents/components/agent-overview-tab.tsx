@@ -1,9 +1,9 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { hasFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { useIsMounted } from "../../../shared/hooks/use-is-mounted.ts";
 import type { useUpdateAgent } from "../hooks/use-update-agent.ts";
-import type { AgentLimits, AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentLimits, IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import {
   isVersionConflict,
   limitsNotSavedCopy,
@@ -13,19 +13,19 @@ import { AgentDetailsCard } from "./agent-details-card.tsx";
 import { AgentLimitsForm, type LimitsFieldErrors } from "./agent-limits-form.tsx";
 import { AgentStatusCard } from "./agent-status-card.tsx";
 
-export interface AgentOverviewTabProps {
+export interface IAgentOverviewTabProps {
   /** From the page: a tab switch unmounts this tab, and a failed save must still be shown. */
   readonly limitsUpdate: ReturnType<typeof useUpdateAgent>;
-  readonly agent: AgentSummary;
+  readonly agent: IAgentSummary;
   readonly canEdit: boolean;
   readonly isResuming: boolean;
   readonly onPause: () => void;
   readonly onResume: () => void;
   readonly onEditDetails: () => void;
-  readonly onNotice: (notice: DisplayError | null) => void;
+  readonly onNotice: (notice: IDisplayError | null) => void;
 }
 
-function savedLimitsKey(agent: AgentSummary): string {
+function savedLimitsKey(agent: IAgentSummary): string {
   return [
     agent.dailyBudgetMicros,
     agent.sessionBudgetMicros,
@@ -45,12 +45,12 @@ export function AgentOverviewTab({
   onResume,
   onEditDetails,
   onNotice,
-}: AgentOverviewTabProps) {
+}: IAgentOverviewTabProps) {
   const [conflictCount, setConflictCount] = useState(0);
   const isMounted = useIsMounted();
 
   function saveLimits(
-    changes: Partial<AgentLimits>,
+    changes: Partial<IAgentLimits>,
     showFieldErrors: (fieldErrors: LimitsFieldErrors | undefined) => void,
   ): void {
     onNotice(null);

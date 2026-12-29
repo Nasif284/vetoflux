@@ -9,7 +9,7 @@ import { UserId } from "../../../src/shared/domain/value-objects/user-id.value-o
 import { WorkspaceId } from "../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { USER_A, WORKSPACE_A } from "../upstreams/upstreams-seed.ts";
 
-export interface AgentOverrides {
+export interface IAgentOverrides {
   id?: string;
   workspaceId?: string;
   name?: string;
@@ -18,7 +18,7 @@ export interface AgentOverrides {
   now?: Date;
 }
 
-export function buildAgent(overrides: AgentOverrides = {}): Agent {
+export function buildAgent(overrides: IAgentOverrides = {}): Agent {
   return Agent.create({
     id: AgentId.create(overrides.id ?? "0190a1b2-0000-7000-8000-000000000201"),
     workspaceId: WorkspaceId.create(overrides.workspaceId ?? WORKSPACE_A),
@@ -47,7 +47,7 @@ export function seedAdminAgent(
             ${options.archived === true ? createdAt : null}::timestamptz)`;
 }
 
-export interface SeedKeyOptions {
+export interface ISeedKeyOptions {
   id: string;
   workspaceId: string;
   agentId: string;
@@ -58,7 +58,7 @@ export interface SeedKeyOptions {
   revokedAt?: string | null;
 }
 
-export function seedAdminKey(admin: PrismaClient, options: SeedKeyOptions): Promise<number> {
+export function seedAdminKey(admin: PrismaClient, options: ISeedKeyOptions): Promise<number> {
   const createdAt = options.createdAt ?? "2026-12-21T09:00:00Z";
   const revokedAt = options.revokedAt ?? null;
   return admin.$executeRaw`

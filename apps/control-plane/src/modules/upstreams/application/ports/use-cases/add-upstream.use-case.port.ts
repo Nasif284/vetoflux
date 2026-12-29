@@ -6,13 +6,13 @@ import type { UpstreamKind } from "../../../domain/enums/upstream-kind.enum.ts";
 import type { UpstreamStatus } from "../../../domain/enums/upstream-status.enum.ts";
 import type { UpstreamTransport } from "../../../domain/enums/upstream-transport.enum.ts";
 
-export interface CredentialInput {
+export interface ICredentialInput {
   secret?: string;
   username?: string;
   password?: string;
 }
 
-export interface AddUpstreamInput {
+export interface IAddUpstreamInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
@@ -23,10 +23,10 @@ export interface AddUpstreamInput {
   transport?: UpstreamTransport;
   authType: AuthType;
   authHeaderName?: string;
-  credential?: CredentialInput;
+  credential?: ICredentialInput;
 }
 
-export interface UpstreamSummary {
+export interface IUpstreamSummary {
   id: string;
   name: string;
   kind: UpstreamKind;
@@ -44,10 +44,10 @@ export interface UpstreamSummary {
   version: number;
 }
 
-export type AddUpstreamResult = UpstreamSummary;
+export type AddUpstreamResult = IUpstreamSummary;
 
-export interface AddUpstream {
-  execute(input: AddUpstreamInput): Promise<AddUpstreamResult>;
+export interface IAddUpstream {
+  execute(input: IAddUpstreamInput): Promise<AddUpstreamResult>;
 }
 
 export const ADD_UPSTREAM = Symbol("AddUpstream");

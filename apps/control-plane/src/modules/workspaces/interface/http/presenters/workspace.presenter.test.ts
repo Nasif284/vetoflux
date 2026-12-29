@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { CreateWorkspaceResult } from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
-import type { ListMyWorkspacesResult } from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
+import type { ICreateWorkspaceResult } from "../../../application/ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { IListMyWorkspacesResult } from "../../../application/ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 import { Workspace } from "../../../domain/entities/workspace.entity.ts";
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.ts";
@@ -64,7 +64,7 @@ function aWorkspace(overrides: { dailyBudgetMicros?: bigint | null } = {}): Work
   });
 }
 
-function aCreateResult(): CreateWorkspaceResult {
+function aCreateResult(): ICreateWorkspaceResult {
   return {
     id: WORKSPACE_UUID,
     slug: "acme-prod",
@@ -141,7 +141,7 @@ describe("toCreatedWorkspaceResponse", () => {
 
 describe("toWorkspacePage", () => {
   it("puts the workspaces in data and where the page sits in meta", () => {
-    const result: ListMyWorkspacesResult = {
+    const result: IListMyWorkspacesResult = {
       items: [{ workspace: aWorkspace(), role: Role.create("owner") }],
       page: 2,
       limit: 10,

@@ -1,16 +1,16 @@
-export interface DeliverQueuedEmailsInput {
+export interface IDeliverQueuedEmailsInput {
   max: number;
 }
 
-export interface DeliverQueuedEmailsResult {
+export interface IDeliverQueuedEmailsResult {
   sent: number;
   retried: number;
   failed: number;
   linkOffOrigin: number;
 }
 
-export interface DeliverQueuedEmails {
-  execute(input: DeliverQueuedEmailsInput): Promise<DeliverQueuedEmailsResult>;
+export interface IDeliverQueuedEmails {
+  execute(input: IDeliverQueuedEmailsInput): Promise<IDeliverQueuedEmailsResult>;
 }
 
 export const DELIVER_QUEUED_EMAILS = Symbol("DeliverQueuedEmails");

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { open, seal } from "./aead.ts";
-import type { KeyEncryptionKey } from "./key-encryption-key.ts";
+import type { IKeyEncryptionKey } from "./key-encryption-key.ts";
 
 const DEK_BYTES = 32;
 // Security: a purpose label, so data can never be unwrapped as a DEK, nor a DEK opened as data.
@@ -8,7 +8,7 @@ const DATA_LABEL = "vetoflux/data/v1|";
 
 const encoder = new TextEncoder();
 
-export interface Envelope {
+export interface IEnvelope {
   ciphertext: Uint8Array;
   nonce: Uint8Array;
   wrappedDek: Uint8Array;
@@ -16,10 +16,10 @@ export interface Envelope {
 }
 
 export async function sealEnvelope(
-  kek: KeyEncryptionKey,
+  kek: IKeyEncryptionKey,
   plaintext: Uint8Array,
   associatedData: string,
-): Promise<Envelope> {
+): Promise<IEnvelope> {
   // Security: zero the bytes randomBytes returned, not a copy of them (best effort, spec §6).
   const dek = randomBytes(DEK_BYTES);
   try {
@@ -32,8 +32,8 @@ export async function sealEnvelope(
 }
 
 export async function openEnvelope(
-  kek: KeyEncryptionKey,
-  envelope: Envelope,
+  kek: IKeyEncryptionKey,
+  envelope: IEnvelope,
   associatedData: string,
 ): Promise<Uint8Array | null> {
   if (envelope.kekId !== kek.id) {

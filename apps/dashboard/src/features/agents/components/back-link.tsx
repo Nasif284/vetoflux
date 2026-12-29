@@ -1,12 +1,12 @@
 import { Link } from "react-router";
 import { IconChevronLeft } from "../../../shared/ui/icons/chevron-left.tsx";
 
-export interface BackLinkProps {
+export interface IBackLinkProps {
   readonly to: string;
   readonly label: string;
 }
 
-export function BackLink({ to, label }: BackLinkProps) {
+export function BackLink({ to, label }: IBackLinkProps) {
   return (
     <Link
       to={to}

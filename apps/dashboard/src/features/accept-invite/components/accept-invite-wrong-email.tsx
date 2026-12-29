@@ -1,14 +1,14 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconAlert } from "../../../shared/ui/icons/alert.tsx";
-import type { InvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
+import type { IInvitePreviewSummary } from "../interfaces/accept-invite.interfaces.ts";
 
-export interface AcceptInviteWrongEmailProps {
-  readonly preview: InvitePreviewSummary;
+export interface IAcceptInviteWrongEmailProps {
+  readonly preview: IInvitePreviewSummary;
   readonly sessionEmail: string;
   readonly isSigningOut: boolean;
-  readonly signOutError: DisplayError | null;
+  readonly signOutError: IDisplayError | null;
   readonly onSignOut: () => void;
 }
 
@@ -18,7 +18,7 @@ export function AcceptInviteWrongEmail({
   isSigningOut,
   signOutError,
   onSignOut,
-}: AcceptInviteWrongEmailProps) {
+}: IAcceptInviteWrongEmailProps) {
   return (
     <div className="flex flex-col gap-20">
       <div className="flex h-[48px] w-[48px] items-center justify-center rounded-lg bg-status-held-bg text-status-held">

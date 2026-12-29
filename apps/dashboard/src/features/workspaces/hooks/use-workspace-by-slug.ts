@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
-import type { CurrentWorkspace } from "../interfaces/workspaces.interfaces.ts";
+import type { ICurrentWorkspace } from "../interfaces/workspaces.interfaces.ts";
 import { workspaceIdSchema, workspaceSlugSchema } from "../validators/workspace-slug.schema.ts";
 import { workspacesQueryKeys } from "./query-keys.ts";
 import { useMe } from "./use-me.ts";
@@ -11,7 +11,7 @@ export type WorkspaceResolution =
   | { readonly status: "loading" }
   | { readonly status: "unavailable" }
   | { readonly status: "error"; readonly error: unknown; readonly retry: () => void }
-  | { readonly status: "ready"; readonly workspace: CurrentWorkspace };
+  | { readonly status: "ready"; readonly workspace: ICurrentWorkspace };
 
 function isUnavailableApiError(error: unknown): boolean {
   const classified = classifyError(error);

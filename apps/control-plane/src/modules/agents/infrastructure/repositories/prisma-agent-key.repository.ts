@@ -3,8 +3,8 @@ import type { Pagination } from "../../../../shared/domain/value-objects/paginat
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  AgentKeyRepository,
-  AgentKeysPage,
+  IAgentKeyRepository,
+  IAgentKeysPage,
 } from "../../application/ports/repositories/agent-key.repository.port.ts";
 import type { AgentKey } from "../../domain/entities/agent-key.entity.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
@@ -21,7 +21,7 @@ function activeAt(agentId: AgentId, now: Date): Prisma.AgentKeyWhereInput {
   };
 }
 
-export class PrismaAgentKeyRepository implements AgentKeyRepository {
+export class PrismaAgentKeyRepository implements IAgentKeyRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -51,7 +51,7 @@ export class PrismaAgentKeyRepository implements AgentKeyRepository {
     return row === null ? null : AgentKeyMapper.toDomain(row);
   }
 
-  async listByAgent(agentId: AgentId, pagination: Pagination): Promise<AgentKeysPage> {
+  async listByAgent(agentId: AgentId, pagination: Pagination): Promise<IAgentKeysPage> {
     const where = { agentId: agentId.value };
     const rows = await this.#tx.agentKey.findMany({
       where,

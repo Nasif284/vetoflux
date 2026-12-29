@@ -38,7 +38,7 @@ function daysFromNow(days: number): Date {
   return new Date(Date.now() + days * DAY_MS);
 }
 
-interface UserOptions {
+interface IUserOptions {
   displayName?: string;
   failedLoginCount?: number;
 }
@@ -47,7 +47,7 @@ function insertUser(
   db: Queryable,
   id: string,
   email: string,
-  options: UserOptions = {},
+  options: IUserOptions = {},
 ): Promise<number> {
   const displayName = options.displayName ?? "Test User";
   const failedLoginCount = options.failedLoginCount ?? 0;
@@ -68,7 +68,7 @@ function insertExternalLogin(
     VALUES (${id}::uuid, ${userId}::uuid, ${provider}, ${providerUserId})`;
 }
 
-interface RefreshTokenOptions {
+interface IRefreshTokenOptions {
   expiresAt?: Date;
   familyExpiresAt?: Date | null;
   revokedAt?: Date | null;
@@ -81,7 +81,7 @@ function insertRefreshToken(
   id: string,
   userId: string,
   hashHex: string,
-  options: RefreshTokenOptions = {},
+  options: IRefreshTokenOptions = {},
 ): Promise<number> {
   const expiresAt = options.expiresAt ?? daysFromNow(14);
   const familyExpiresAt =
@@ -97,7 +97,7 @@ function insertRefreshToken(
        ${expiresAt}::timestamptz, ${familyExpiresAt}::timestamptz, ${revokedAt}::timestamptz, ${userAgent})`;
 }
 
-interface ActionTokenOptions {
+interface IActionTokenOptions {
   purpose?: string;
   expiresAt?: Date;
   usedAt?: Date;
@@ -111,7 +111,7 @@ function insertActionToken(
   id: string,
   userId: string,
   hashHex: string,
-  options: ActionTokenOptions = {},
+  options: IActionTokenOptions = {},
 ): Promise<number> {
   const purpose = options.purpose ?? "password_reset";
   if (options.usedAt === undefined && options.createdAt === undefined) {
@@ -130,13 +130,13 @@ function insertActionToken(
             ${expiresAt}::timestamptz, ${usedAt}::timestamptz, ${createdAt}::timestamptz)`;
 }
 
-interface OutboxOptions {
+interface IOutboxOptions {
   workspaceId?: string | null;
   toEmail: string;
   template?: string;
 }
 
-function insertOutbox(db: Queryable, id: string, options: OutboxOptions): Promise<number> {
+function insertOutbox(db: Queryable, id: string, options: IOutboxOptions): Promise<number> {
   const workspaceId = options.workspaceId ?? null;
   const template = options.template ?? "password_reset";
   return db.$executeRaw`
@@ -144,23 +144,23 @@ function insertOutbox(db: Queryable, id: string, options: OutboxOptions): Promis
     VALUES (${id}::uuid, ${workspaceId}::uuid, ${options.toEmail}::citext, ${template}, decode('00', 'hex'))`;
 }
 
-interface IdRow {
+interface IIdRow {
   id: string | null;
 }
 
-interface CountRow {
+interface ICountRow {
   n: bigint;
 }
 
-interface IdentityCounts {
+interface IIdentityCounts {
   users: bigint;
   logins: bigint;
   refreshTokens: bigint;
   actionTokens: bigint;
 }
 
-async function countIdentityRows(db: Queryable): Promise<IdentityCounts> {
-  const rows = await db.$queryRaw<IdentityCounts[]>`
+async function countIdentityRows(db: Queryable): Promise<IIdentityCounts> {
+  const rows = await db.$queryRaw<IIdentityCounts[]>`
     SELECT
       (SELECT count(*) FROM users) AS "users",
       (SELECT count(*) FROM user_external_logins) AS "logins",
@@ -173,7 +173,7 @@ async function countIdentityRows(db: Queryable): Promise<IdentityCounts> {
   return row;
 }
 
-async function singleId(rows: Promise<IdRow[]>): Promise<string | null> {
+async function singleId(rows: Promise<IIdRow[]>): Promise<string | null> {
   const row = (await rows)[0];
   if (row === undefined) {
     throw new Error("expected one row");
@@ -181,11 +181,11 @@ async function singleId(rows: Promise<IdRow[]>): Promise<string | null> {
   return row.id;
 }
 
-interface ValueRow {
+interface IValueRow {
   v: string | null;
 }
 
-async function singleValue(rows: Promise<ValueRow[]>): Promise<string | null> {
+async function singleValue(rows: Promise<IValueRow[]>): Promise<string | null> {
   const row = (await rows)[0];
   if (row === undefined) {
     throw new Error("expected one row");
@@ -193,9 +193,9 @@ async function singleValue(rows: Promise<ValueRow[]>): Promise<string | null> {
   return row.v;
 }
 
-interface IdentityTable {
+interface IIdentityTable {
   name: string;
-  visibleIds(db: Queryable): Promise<IdRow[]>;
+  visibleIds(db: Queryable): Promise<IIdRow[]>;
   idOfUserA: string;
   idOfUserB: string;
   updateRowOfB(db: Queryable): Promise<number>;
@@ -204,17 +204,17 @@ interface IdentityTable {
   deleteAll(db: Queryable): Promise<number>;
 }
 
-const identityTables: IdentityTable[] = [
+const identityTables: IIdentityTable[] = [
   {
     name: "users",
-    visibleIds: (db) => db.$queryRaw<IdRow[]>`SELECT id::text AS id FROM users ORDER BY id`,
+    visibleIds: (db) => db.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM users ORDER BY id`,
     idOfUserA: USER_A,
     idOfUserB: USER_B,
     updateRowOfB: (db) =>
       db.$executeRaw`UPDATE users SET display_name = 'Hacked' WHERE id = ${USER_B}::uuid`,
     changedColumnOfB: (db) =>
       singleValue(
-        db.$queryRaw<ValueRow[]>`SELECT display_name AS v FROM users WHERE id = ${USER_B}::uuid`,
+        db.$queryRaw<IValueRow[]>`SELECT display_name AS v FROM users WHERE id = ${USER_B}::uuid`,
       ),
     insertRowForB: (db) => insertUser(db, USER_B, "mallory@example.com"),
     deleteAll: (db) => db.$executeRaw`DELETE FROM users`,
@@ -222,7 +222,7 @@ const identityTables: IdentityTable[] = [
   {
     name: "user_external_logins",
     visibleIds: (db) =>
-      db.$queryRaw<IdRow[]>`SELECT id::text AS id FROM user_external_logins ORDER BY id`,
+      db.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM user_external_logins ORDER BY id`,
     idOfUserA: LOGIN_A,
     idOfUserB: LOGIN_B,
     updateRowOfB: (db) =>
@@ -230,7 +230,7 @@ const identityTables: IdentityTable[] = [
     changedColumnOfB: (db) =>
       singleValue(
         db.$queryRaw<
-          ValueRow[]
+          IValueRow[]
         >`SELECT provider_user_id AS v FROM user_external_logins WHERE user_id = ${USER_B}::uuid`,
       ),
     insertRowForB: (db) =>
@@ -246,7 +246,7 @@ const identityTables: IdentityTable[] = [
   {
     name: "refresh_tokens",
     visibleIds: (db) =>
-      db.$queryRaw<IdRow[]>`SELECT id::text AS id FROM refresh_tokens ORDER BY id`,
+      db.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM refresh_tokens ORDER BY id`,
     idOfUserA: REFRESH_A,
     idOfUserB: REFRESH_B,
     updateRowOfB: (db) =>
@@ -254,7 +254,7 @@ const identityTables: IdentityTable[] = [
     changedColumnOfB: (db) =>
       singleValue(
         db.$queryRaw<
-          ValueRow[]
+          IValueRow[]
         >`SELECT revoked_at::text AS v FROM refresh_tokens WHERE user_id = ${USER_B}::uuid`,
       ),
     insertRowForB: (db) =>
@@ -264,7 +264,7 @@ const identityTables: IdentityTable[] = [
   {
     name: "user_action_tokens",
     visibleIds: (db) =>
-      db.$queryRaw<IdRow[]>`SELECT id::text AS id FROM user_action_tokens ORDER BY id`,
+      db.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM user_action_tokens ORDER BY id`,
     idOfUserA: ACTION_A,
     idOfUserB: ACTION_B,
     updateRowOfB: (db) =>
@@ -272,7 +272,7 @@ const identityTables: IdentityTable[] = [
     changedColumnOfB: (db) =>
       singleValue(
         db.$queryRaw<
-          ValueRow[]
+          IValueRow[]
         >`SELECT used_at::text AS v FROM user_action_tokens WHERE user_id = ${USER_B}::uuid`,
       ),
     insertRowForB: (db) =>
@@ -372,7 +372,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
         withUser(
           app,
           USER_A,
-          (tx) => tx.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM email_outbox`,
+          (tx) => tx.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM email_outbox`,
         ),
       ).rejects.toThrow(/permission denied/i);
     });
@@ -417,7 +417,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
 
       await withUser(app, USER_A, (tx) => insertOutbox(tx, id, { toEmail: EMAIL_A }));
 
-      const rows = await admin.$queryRaw<ValueRow[]>`
+      const rows = await admin.$queryRaw<IValueRow[]>`
         SELECT status AS v FROM email_outbox WHERE id = ${id}::uuid`;
       expect(rows).toEqual([{ v: "queued" }]);
     });
@@ -426,16 +426,16 @@ describe("identity migration: row-level security, grants, lookups and checks", (
   describe("lookup functions", () => {
     it("identity_user_id_by_email finds the user, ignores letter case, and gives null for an unknown email", async () => {
       const exact = await singleId(
-        app.$queryRaw<IdRow[]>`SELECT identity_user_id_by_email(${EMAIL_A}::citext)::text AS id`,
+        app.$queryRaw<IIdRow[]>`SELECT identity_user_id_by_email(${EMAIL_A}::citext)::text AS id`,
       );
       const otherCase = await singleId(
         app.$queryRaw<
-          IdRow[]
+          IIdRow[]
         >`SELECT identity_user_id_by_email(${"ALICE@Example.COM"}::citext)::text AS id`,
       );
       const unknown = await singleId(
         app.$queryRaw<
-          IdRow[]
+          IIdRow[]
         >`SELECT identity_user_id_by_email(${"nobody@example.com"}::citext)::text AS id`,
       );
 
@@ -458,7 +458,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
       for (const hashHex of [REFRESH_HASH_A, "d1d1d1d1", "d2d2d2d2", "d3d3d3d3"]) {
         const found = await singleId(
           app.$queryRaw<
-            IdRow[]
+            IIdRow[]
           >`SELECT identity_user_id_by_refresh_token_hash(decode(${hashHex}, 'hex'))::text AS id`,
         );
         expect(found).toBe(USER_A);
@@ -468,7 +468,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
     it("identity_user_id_by_refresh_token_hash gives null for an unknown hash", async () => {
       const found = await singleId(
         app.$queryRaw<
-          IdRow[]
+          IIdRow[]
         >`SELECT identity_user_id_by_refresh_token_hash(decode('ffffffff', 'hex'))::text AS id`,
       );
 
@@ -488,7 +488,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
       for (const hashHex of [ACTION_HASH_A, "e1e1e1e1", "e2e2e2e2"]) {
         const found = await singleId(
           app.$queryRaw<
-            IdRow[]
+            IIdRow[]
           >`SELECT identity_user_id_by_action_token_hash(decode(${hashHex}, 'hex'))::text AS id`,
         );
         expect(found).toBe(USER_A);
@@ -498,7 +498,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
     it("identity_user_id_by_action_token_hash gives null for an unknown hash", async () => {
       const found = await singleId(
         app.$queryRaw<
-          IdRow[]
+          IIdRow[]
         >`SELECT identity_user_id_by_action_token_hash(decode('ffffffff', 'hex'))::text AS id`,
       );
 
@@ -508,22 +508,22 @@ describe("identity migration: row-level security, grants, lookups and checks", (
     it("identity_user_id_by_external_login needs the exact provider and provider_user_id", async () => {
       const match = await singleId(
         app.$queryRaw<
-          IdRow[]
+          IIdRow[]
         >`SELECT identity_user_id_by_external_login('google', 'google-a')::text AS id`,
       );
       const otherCase = await singleId(
         app.$queryRaw<
-          IdRow[]
+          IIdRow[]
         >`SELECT identity_user_id_by_external_login('google', 'GOOGLE-A')::text AS id`,
       );
       const prefix = await singleId(
         app.$queryRaw<
-          IdRow[]
+          IIdRow[]
         >`SELECT identity_user_id_by_external_login('google', 'google-')::text AS id`,
       );
       const otherProvider = await singleId(
         app.$queryRaw<
-          IdRow[]
+          IIdRow[]
         >`SELECT identity_user_id_by_external_login('github', 'google-a')::text AS id`,
       );
 
@@ -535,7 +535,7 @@ describe("identity migration: row-level security, grants, lookups and checks", (
   });
 
   describe("lookup function definitions", () => {
-    interface FunctionRow {
+    interface IFunctionRow {
       name: string;
       return_type: string;
       returns_set: boolean;
@@ -546,8 +546,8 @@ describe("identity migration: row-level security, grants, lookups and checks", (
       app_can_execute: boolean;
     }
 
-    async function readLookupFunctions(): Promise<FunctionRow[]> {
-      return app.$queryRaw<FunctionRow[]>`
+    async function readLookupFunctions(): Promise<IFunctionRow[]> {
+      return app.$queryRaw<IFunctionRow[]>`
         SELECT
           p.proname::text AS name,
           p.prorettype::regtype::text AS return_type,

@@ -6,7 +6,7 @@ import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
-import type { AgentLimits, AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentLimits, IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import {
   type AgentLimitsField,
   type AgentLimitsFormValues,
@@ -16,29 +16,29 @@ import {
 
 export type LimitsFieldErrors = Partial<Record<AgentLimitsField, string>>;
 
-export interface AgentLimitsFormProps {
-  readonly agent: AgentSummary;
+export interface IAgentLimitsFormProps {
+  readonly agent: IAgentSummary;
   readonly canEdit: boolean;
   readonly isSaving: boolean;
   /** Gets only the limits that differ from the saved ones; may be empty. */
   readonly onSave: (
-    changes: Partial<AgentLimits>,
+    changes: Partial<IAgentLimits>,
     showFieldErrors: (fieldErrors: LimitsFieldErrors | undefined) => void,
   ) => void;
 }
 
-interface LimitInput {
+interface ILimitInput {
   readonly field: AgentLimitsField;
   readonly label: string;
   readonly help: string;
 }
 
-interface LimitGroup {
+interface ILimitGroup {
   readonly title: string;
-  readonly inputs: readonly LimitInput[];
+  readonly inputs: readonly ILimitInput[];
 }
 
-const LIMIT_GROUPS: readonly LimitGroup[] = [
+const LIMIT_GROUPS: readonly ILimitGroup[] = [
   {
     title: "MONEY · MODEL CALLS THROUGH VETOFLUX",
     inputs: [
@@ -84,7 +84,7 @@ const LIMIT_GROUPS: readonly LimitGroup[] = [
 
 const FIELD_ORDER = LIMIT_GROUPS.flatMap((group) => group.inputs.map((input) => input.field));
 
-function changedLimits(saved: AgentLimits, edited: AgentLimits): Partial<AgentLimits> {
+function changedLimits(saved: IAgentLimits, edited: IAgentLimits): Partial<IAgentLimits> {
   return Object.fromEntries(
     FIELD_ORDER.filter((field) => edited[field] !== saved[field]).map((field) => [
       field,
@@ -93,7 +93,7 @@ function changedLimits(saved: AgentLimits, edited: AgentLimits): Partial<AgentLi
   );
 }
 
-export function AgentLimitsForm({ agent, canEdit, isSaving, onSave }: AgentLimitsFormProps) {
+export function AgentLimitsForm({ agent, canEdit, isSaving, onSave }: IAgentLimitsFormProps) {
   const formId = useId();
   const resolver = useMemo(() => zodResolver(agentLimitsSchema(agent)), [agent]);
   const {
@@ -102,12 +102,12 @@ export function AgentLimitsForm({ agent, canEdit, isSaving, onSave }: AgentLimit
     reset,
     setError,
     formState: { errors },
-  } = useForm<AgentLimitsFormValues, unknown, AgentLimits>({
+  } = useForm<AgentLimitsFormValues, unknown, IAgentLimits>({
     resolver,
     defaultValues: toAgentLimitsFormValues(agent),
   });
 
-  function submit(edited: AgentLimits): void {
+  function submit(edited: IAgentLimits): void {
     onSave(changedLimits(agent, edited), (fieldErrors) => {
       applyFieldErrors(fieldErrors, FIELD_ORDER, (field, message, shouldFocus) => {
         setError(field, { message }, { shouldFocus });

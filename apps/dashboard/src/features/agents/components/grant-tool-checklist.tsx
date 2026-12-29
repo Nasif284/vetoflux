@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { SearchField } from "../../../shared/ui/search-field.tsx";
-import type { ToolSummary } from "../../tools/index.ts";
+import type { IToolSummary } from "../../tools/index.ts";
 import { MAX_GRANT_TOOLS } from "../constants/grant-limits.ts";
 import { missingToolNames } from "../lib/missing-tool-names.ts";
 import { GRANT_FIELD_COPY } from "../messages/grant-field.messages.ts";
@@ -11,9 +11,9 @@ import { GrantMissingTools } from "./grant-missing-tools.tsx";
 import { GrantToolList } from "./grant-tool-list.tsx";
 import { GrantToolsLoading } from "./grant-tools-loading.tsx";
 
-export interface GrantToolChecklistProps {
+export interface IGrantToolChecklistProps {
   /** Every tool of the upstream; undefined while they load. */
-  readonly tools: readonly ToolSummary[] | undefined;
+  readonly tools: readonly IToolSummary[] | undefined;
   readonly hasFailed: boolean;
   readonly onRetry: () => void;
   /** The names in the saved grant; empty for a new one. */
@@ -40,7 +40,7 @@ export function GrantToolChecklist({
   onChange,
   error,
   upstreamPath,
-}: GrantToolChecklistProps) {
+}: IGrantToolChecklistProps) {
   const [filter, setFilter] = useState("");
 
   function toggle(name: string, isTicked: boolean): void {

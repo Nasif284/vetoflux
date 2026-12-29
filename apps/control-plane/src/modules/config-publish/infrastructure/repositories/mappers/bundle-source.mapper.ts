@@ -2,12 +2,12 @@ import type { Prisma } from "../../../../../generated/prisma/client.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { groupBy } from "../../../domain/services/group-by.ts";
 import type {
-  ConfigSnapshot,
-  SnapshotGrant,
-  SnapshotKey,
-  SnapshotTool,
-  SnapshotUpstream,
-  SnapshotWorkspace,
+  IConfigSnapshot,
+  ISnapshotGrant,
+  ISnapshotKey,
+  ISnapshotTool,
+  ISnapshotUpstream,
+  ISnapshotWorkspace,
 } from "../../../domain/value-objects/config-snapshot.value-object.ts";
 import { ConfigVersion } from "../../../domain/value-objects/config-version.value-object.ts";
 
@@ -55,20 +55,20 @@ type WorkspaceRow = Prisma.WorkspaceGetPayload<{ select: typeof WORKSPACE_COLUMN
 type AgentRow = Prisma.AgentGetPayload<{ select: typeof AGENT_COLUMNS }>;
 type UpstreamRow = Prisma.UpstreamGetPayload<{ select: typeof UPSTREAM_COLUMNS }>;
 
-export interface GrantRow extends SnapshotGrant {
+export interface IGrantRow extends ISnapshotGrant {
   agentId: string;
 }
 
-export type KeyRow = SnapshotKey;
+export type KeyRow = ISnapshotKey;
 
-export interface ToolRow extends Omit<SnapshotTool, "approved"> {
+export interface IToolRow extends Omit<ISnapshotTool, "approved"> {
   upstreamId: string;
   /** Null when no definition was ever approved, like the schema hash. */
   descriptionHash: Uint8Array | null;
   schemaHash: Uint8Array | null;
 }
 
-export interface CredentialRow {
+export interface ICredentialRow {
   upstreamId: string;
   credentialVersion: number;
   ciphertext: Uint8Array;
@@ -77,18 +77,18 @@ export interface CredentialRow {
   kekId: string;
 }
 
-export interface BundleSourceRows {
+export interface IBundleSourceRows {
   workspace: WorkspaceRow;
   agents: AgentRow[];
-  grants: GrantRow[];
+  grants: IGrantRow[];
   keys: KeyRow[];
   upstreams: UpstreamRow[];
-  tools: ToolRow[];
-  credentials: CredentialRow[];
+  tools: IToolRow[];
+  credentials: ICredentialRow[];
 }
 
 export const BundleSourceMapper = {
-  toSnapshot(rows: BundleSourceRows): ConfigSnapshot {
+  toSnapshot(rows: IBundleSourceRows): IConfigSnapshot {
     const credentials = new Map(rows.credentials.map((row) => [row.upstreamId, row]));
     const grants = groupBy(rows.grants, (grant) => grant.agentId);
     const tools = groupBy(rows.tools, (tool) => tool.upstreamId);
@@ -106,7 +106,7 @@ export const BundleSourceMapper = {
   },
 };
 
-function toWorkspace(row: WorkspaceRow): SnapshotWorkspace {
+function toWorkspace(row: WorkspaceRow): ISnapshotWorkspace {
   const { id, configVersion, activePolicyVersionId, ...settings } = row;
   return {
     ...settings,
@@ -116,20 +116,20 @@ function toWorkspace(row: WorkspaceRow): SnapshotWorkspace {
   };
 }
 
-function toGrant(row: GrantRow): SnapshotGrant {
+function toGrant(row: IGrantRow): ISnapshotGrant {
   const { upstreamId, toolScope, allowedToolNames, allowedModels, maxOutputTokens } = row;
   return { upstreamId, toolScope, allowedToolNames, allowedModels, maxOutputTokens };
 }
 
-function toKey(row: KeyRow): SnapshotKey {
+function toKey(row: KeyRow): ISnapshotKey {
   return { ...row, keyHash: Uint8Array.from(row.keyHash) };
 }
 
 function toUpstream(
   upstream: UpstreamRow,
-  tools: readonly ToolRow[],
-  current: CredentialRow | undefined,
-): SnapshotUpstream {
+  tools: readonly IToolRow[],
+  current: ICredentialRow | undefined,
+): ISnapshotUpstream {
   return {
     ...upstream,
     needsCredential: upstream.authType !== NO_CREDENTIAL_AUTH_TYPE,
@@ -149,7 +149,7 @@ function toUpstream(
   };
 }
 
-function toTool(row: ToolRow): SnapshotTool {
+function toTool(row: IToolRow): ISnapshotTool {
   const { descriptionHash, schemaHash } = row;
   return {
     id: row.id,

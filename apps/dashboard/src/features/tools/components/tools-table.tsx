@@ -7,7 +7,7 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 
-export interface ToolsTableProps {
+export interface IToolsTableProps {
   /** `workspace` names the upstream of each tool; `upstream` says when it was last seen. */
   readonly variant: "workspace" | "upstream";
   /** The rows: tools, or placeholders while they load. */
@@ -16,7 +16,7 @@ export interface ToolsTableProps {
 
 export const TOOLS_TABLE_COLUMNS = 5;
 
-export function ToolsTable({ variant, children }: ToolsTableProps) {
+export function ToolsTable({ variant, children }: IToolsTableProps) {
   const isWorkspace = variant === "workspace";
 
   return (

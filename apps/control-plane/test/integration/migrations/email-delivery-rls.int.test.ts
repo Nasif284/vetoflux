@@ -23,15 +23,15 @@ function rowId(n: number): string {
   return `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
 }
 
-interface IdRow {
+interface IIdRow {
   id: string;
 }
 
-interface CountRow {
+interface ICountRow {
   n: bigint;
 }
 
-interface TextRow {
+interface ITextRow {
   v: string | null;
 }
 
@@ -43,7 +43,7 @@ async function onlyRow<T>(rows: Promise<T[]>): Promise<T> {
   return row;
 }
 
-interface EmailOptions {
+interface IEmailOptions {
   workspaceId?: string | null;
   template?: string;
   status?: string;
@@ -52,7 +52,7 @@ interface EmailOptions {
   lastError?: string | null;
 }
 
-function insertEmail(db: Queryable, id: string, options: EmailOptions = {}): Promise<number> {
+function insertEmail(db: Queryable, id: string, options: IEmailOptions = {}): Promise<number> {
   const workspaceId = options.workspaceId ?? null;
   const template = options.template ?? "password_reset";
   const status = options.status ?? "queued";
@@ -73,7 +73,7 @@ function insertInviteEmailAsApp(db: Queryable, id: string, workspaceId: string):
             decode('00', 'hex'))`;
 }
 
-function ids(rows: IdRow[]): string[] {
+function ids(rows: IIdRow[]): string[] {
   return rows.map((row) => row.id);
 }
 
@@ -114,15 +114,15 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
   });
 
   describe("s4_system: email_outbox, plus only the clean-up rights elsewhere", () => {
-    const reads: [string, (db: Queryable) => Promise<CountRow[]>][] = [
-      ["users", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM users`],
-      ["workspaces", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM workspaces`],
-      ["memberships", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM memberships`],
+    const reads: [string, (db: Queryable) => Promise<ICountRow[]>][] = [
+      ["users", (db) => db.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM users`],
+      ["workspaces", (db) => db.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM workspaces`],
+      ["memberships", (db) => db.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM memberships`],
       [
         "refresh_tokens",
-        (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM refresh_tokens`,
+        (db) => db.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM refresh_tokens`,
       ],
-      ["outbox_events", (db) => db.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM outbox_events`],
+      ["outbox_events", (db) => db.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`],
     ];
 
     for (const [table, read] of reads) {
@@ -166,7 +166,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
           AND has_table_privilege('s4_system', c.oid, p.privilege)
         ORDER BY 1, 2`;
       const tables = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
+        admin.$queryRaw<ICountRow[]>`
           SELECT count(*) AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = 'public' AND c.relkind = 'r'
             AND c.relname NOT IN ('email_outbox', '_prisma_migrations')`,
@@ -225,7 +225,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
           SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname = 's4_system'`,
       );
       const owned = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
+        admin.$queryRaw<ICountRow[]>`
           SELECT count(*) AS n FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner
           WHERE r.rolname = 's4_system'`,
       );
@@ -249,7 +249,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
 
       await expect(system.$executeRaw`DELETE FROM email_outbox`).resolves.toBe(0);
       const left = await onlyRow(
-        admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM email_outbox`,
+        admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM email_outbox`,
       );
       expect(left.n).toBe(1n);
     });
@@ -286,7 +286,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       await insertEmail(admin, ROW_INVITE_B, { workspaceId: WORKSPACE_B, template: "invite" });
 
       const rows = await system.$queryRaw<
-        IdRow[]
+        IIdRow[]
       >`SELECT id::text AS id FROM email_outbox ORDER BY id`;
 
       expect(ids(rows)).toEqual([ROW_ACCOUNT, ROW_INVITE_A, ROW_INVITE_B]);
@@ -314,8 +314,8 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       await insertEmail(admin, ROW_ACCOUNT);
       await insertEmail(admin, ROW_INVITE_A, { workspaceId: WORKSPACE_A, template: "invite" });
 
-      const claimOne = (db: Queryable): Promise<IdRow[]> =>
-        db.$queryRaw<IdRow[]>`
+      const claimOne = (db: Queryable): Promise<IIdRow[]> =>
+        db.$queryRaw<IIdRow[]>`
           SELECT id::text AS id FROM email_outbox
           WHERE status = 'queued' AND next_attempt_at <= now()
           ORDER BY next_attempt_at, created_at, id
@@ -481,7 +481,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
 
     it("s4_system still has no grant on outbox_events, even with the policy in place", async () => {
       await expect(
-        system.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM outbox_events`,
+        system.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`,
       ).rejects.toThrow(/permission denied/i);
     });
   });
@@ -494,7 +494,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
         withWorkspace(
           app,
           context,
-          (tx) => tx.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM email_outbox`,
+          (tx) => tx.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM email_outbox`,
         ),
       ).rejects.toThrow(/permission denied/i);
       await expect(
@@ -516,7 +516,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT next_attempt_at::text AS v FROM email_outbox WHERE id = ${rowId(250)}::uuid`,
       );
       expect(row.v).not.toBeNull();

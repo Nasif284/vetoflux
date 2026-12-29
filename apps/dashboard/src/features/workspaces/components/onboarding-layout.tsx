@@ -5,12 +5,12 @@ import { Logo } from "../../../shared/ui/logo.tsx";
 import { useSession, useSignOut } from "../../auth/index.ts";
 import { mapSignOutError } from "../messages/workspaces.messages.ts";
 
-export interface OnboardingLayoutProps {
+export interface IOnboardingLayoutProps {
   readonly step?: 1 | 2;
   readonly children: ReactNode;
 }
 
-export function OnboardingLayout({ step, children }: OnboardingLayoutProps) {
+export function OnboardingLayout({ step, children }: IOnboardingLayoutProps) {
   const { state } = useSession();
   const signOutMutation = useSignOut();
   const email = state.status === "authenticated" ? state.session.user.email : "";

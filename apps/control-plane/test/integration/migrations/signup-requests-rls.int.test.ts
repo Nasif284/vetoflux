@@ -30,7 +30,7 @@ function minutesAfter(date: Date, minutes: number): Date {
   return new Date(date.getTime() + minutes * MINUTE_MS);
 }
 
-interface SignupRequestOptions {
+interface ISignupRequestOptions {
   createdAt?: Date | null;
   expiresAt?: Date;
   usedAt?: Date | null;
@@ -42,7 +42,7 @@ function insertSignupRequest(
   id: string,
   email: string,
   hashHex: string,
-  options: SignupRequestOptions = {},
+  options: ISignupRequestOptions = {},
 ): Promise<number> {
   const createdAt = options.createdAt ?? null;
   const expiresAt = options.expiresAt ?? minutesAfter(createdAt ?? new Date(), 30);
@@ -80,19 +80,19 @@ function insertOutbox(
     VALUES (${id}::uuid, ${workspaceId}::uuid, ${toEmail}::citext, ${template}, decode('00', 'hex'))`;
 }
 
-interface IdRow {
+interface IIdRow {
   id: string;
 }
 
-interface CountRow {
+interface ICountRow {
   n: bigint;
 }
 
-interface SmallCountRow {
+interface ISmallCountRow {
   n: number;
 }
 
-interface TextRow {
+interface ITextRow {
   v: string | null;
 }
 
@@ -115,14 +115,14 @@ function withSignupToken<T>(
   });
 }
 
-function visibleSignupIds(db: Queryable): Promise<IdRow[]> {
-  return db.$queryRaw<IdRow[]>`SELECT id::text AS id FROM signup_requests ORDER BY id`;
+function visibleSignupIds(db: Queryable): Promise<IIdRow[]> {
+  return db.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM signup_requests ORDER BY id`;
 }
 
 async function countSignupRequests(db: Queryable, email: string, since: Date): Promise<number> {
   const row = await onlyRow(
     db.$queryRaw<
-      SmallCountRow[]
+      ISmallCountRow[]
     >`SELECT identity_count_signup_requests(${email}::citext, ${since}::timestamptz) AS n`,
   );
   return row.n;
@@ -166,7 +166,7 @@ describe("signup_requests migration: row-level security, grants, count function,
     it("a fresh s4_app connection without app.signup_token_hash sees no signup requests", async () => {
       const fresh = connect(appUrl);
 
-      const rows = await fresh.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM signup_requests`;
+      const rows = await fresh.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM signup_requests`;
 
       expect(rows).toEqual([{ n: 0n }]);
     });
@@ -202,7 +202,7 @@ describe("signup_requests migration: row-level security, grants, count function,
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT used_at::text AS v FROM signup_requests WHERE id = ${rowId(2)}::uuid`,
       );
       expect(changed).toBe(0);
@@ -218,7 +218,7 @@ describe("signup_requests migration: row-level security, grants, count function,
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT used_at::text AS v FROM signup_requests WHERE id = ${rowId(1)}::uuid`,
       );
       expect(changed).toBe(1);
@@ -275,7 +275,7 @@ describe("signup_requests migration: row-level security, grants, count function,
     async function storedUsedAt(): Promise<string | null> {
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT used_at::text AS v FROM signup_requests WHERE id = ${rowId(1)}::uuid`,
       );
       return row.v;
@@ -343,7 +343,7 @@ describe("signup_requests migration: row-level security, grants, count function,
 
       const row = await onlyRow(
         admin.$queryRaw<
-          TextRow[]
+          ITextRow[]
         >`SELECT host(requested_ip) AS v FROM signup_requests WHERE id = ${rowId(3)}::uuid`,
       );
       expect(row.v).toBe("203.0.113.5");
@@ -373,13 +373,13 @@ describe("signup_requests migration: row-level security, grants, count function,
 
     it("exists, and PUBLIC cannot execute it", async () => {
       const row = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
+        admin.$queryRaw<ICountRow[]>`
           SELECT count(*) AS n
           FROM pg_proc p
           WHERE p.proname = 'identity_count_signup_requests' AND p.proacl IS NOT NULL`,
       );
       const publicGrants = await onlyRow(
-        admin.$queryRaw<CountRow[]>`
+        admin.$queryRaw<ICountRow[]>`
           SELECT count(*) AS n
           FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS acl
           WHERE p.proname = 'identity_count_signup_requests'
@@ -392,7 +392,7 @@ describe("signup_requests migration: row-level security, grants, count function,
 
     it("s4_app can execute it", async () => {
       const row = await onlyRow(
-        admin.$queryRaw<TextRow[]>`
+        admin.$queryRaw<ITextRow[]>`
           SELECT has_function_privilege('s4_app', p.oid, 'EXECUTE')::text AS v
           FROM pg_proc p
           WHERE p.proname = 'identity_count_signup_requests'`,
@@ -481,7 +481,7 @@ describe("signup_requests migration: row-level security, grants, count function,
 
         const row = await onlyRow(
           admin.$queryRaw<
-            TextRow[]
+            ITextRow[]
           >`SELECT template AS v FROM email_outbox WHERE id = ${rowId(20)}::uuid`,
         );
         expect(row.v).toBe(template);
@@ -512,7 +512,7 @@ describe("signup_requests migration: row-level security, grants, count function,
 
     it("s4_app still cannot read the outbox", async () => {
       await expect(
-        app.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM email_outbox`,
+        app.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM email_outbox`,
       ).rejects.toThrow(/permission denied/i);
     });
   });

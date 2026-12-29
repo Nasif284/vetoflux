@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import {
   canManageAgents,
-  type CurrentWorkspace,
+  type ICurrentWorkspace,
   useCurrentWorkspace,
   WorkspacePage,
 } from "../../workspaces/index.ts";
@@ -11,7 +11,7 @@ import { SETUP_STEP_VALUES, SetupSteps } from "../constants/setup-steps.ts";
 import { useSetupProgress } from "../hooks/use-setup-progress.ts";
 import { parseSetupStep } from "../validators/setup-step.schema.ts";
 
-export interface GetStartedPageProps {
+export interface IGetStartedPageProps {
   /** Null when the build holds an address that can't be used. */
   readonly gatewayUrl: string | null;
   readonly buildAddUpstreamPath: (slug: string) => string;
@@ -21,7 +21,7 @@ export interface GetStartedPageProps {
   readonly buildAgentPath: (slug: string, agentId: string) => string;
 }
 
-export function GetStartedPage(props: GetStartedPageProps) {
+export function GetStartedPage(props: IGetStartedPageProps) {
   const workspace = useCurrentWorkspace();
 
   return (
@@ -61,8 +61,8 @@ function SetupHeader({ doneCount }: { readonly doneCount?: number }) {
   );
 }
 
-interface SetupProps extends GetStartedPageProps {
-  readonly workspace: CurrentWorkspace;
+interface ISetupProps extends IGetStartedPageProps {
+  readonly workspace: ICurrentWorkspace;
 }
 
 function Setup({
@@ -73,7 +73,7 @@ function Setup({
   buildToolPath,
   buildAgentsPath,
   buildAgentPath,
-}: SetupProps) {
+}: ISetupProps) {
   const [searchParams] = useSearchParams();
   const chosenStep = parseSetupStep(searchParams.get("step"));
   const progress = useSetupProgress(workspaceId, {

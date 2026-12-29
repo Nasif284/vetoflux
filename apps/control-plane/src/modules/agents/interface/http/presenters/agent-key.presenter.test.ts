@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { SecretText } from "../../../../../shared/domain/value-objects/secret-text.value-object.ts";
 import type {
-  AgentKeySummary,
-  CreateAgentKeyResult,
+  IAgentKeySummary,
+  ICreateAgentKeyResult,
 } from "../../../application/ports/use-cases/create-agent-key.use-case.port.ts";
-import type { ListAgentKeysResult } from "../../../application/ports/use-cases/list-agent-keys.use-case.port.ts";
+import type { IListAgentKeysResult } from "../../../application/ports/use-cases/list-agent-keys.use-case.port.ts";
 import {
   toAgentKeyPage,
   toAgentKeyResponse,
@@ -33,7 +33,7 @@ const PUBLIC_KEYS = [
   "state",
 ];
 
-function aSummary(overrides: Partial<AgentKeySummary> = {}): AgentKeySummary {
+function aSummary(overrides: Partial<IAgentKeySummary> = {}): IAgentKeySummary {
   return {
     id: KEY_UUID,
     agentId: AGENT_UUID,
@@ -49,7 +49,7 @@ function aSummary(overrides: Partial<AgentKeySummary> = {}): AgentKeySummary {
   };
 }
 
-function aCreated(): CreateAgentKeyResult {
+function aCreated(): ICreateAgentKeyResult {
   return { ...aSummary(), secret: SecretText.of(FULL_KEY) };
 }
 
@@ -110,7 +110,7 @@ describe("toAgentKeyResponse", () => {
 
 describe("toAgentKeyPage", () => {
   it("maps every item without a secret and gives the page meta", () => {
-    const result: ListAgentKeysResult = {
+    const result: IListAgentKeysResult = {
       items: [aSummary(), aSummary({ id: SECOND_UUID })],
       page: 1,
       limit: 50,

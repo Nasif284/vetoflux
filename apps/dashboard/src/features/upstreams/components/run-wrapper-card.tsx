@@ -2,14 +2,14 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 import { FormSection } from "./form-section.tsx";
 
-export interface RunWrapperCardProps {
+export interface IRunWrapperCardProps {
   readonly layout?: FormLayout;
 }
 
 const DESCRIPTION =
   "Vetoflux stores no credential for this server: it keeps its own secrets on your machine. A wrapper that runs where your agent runs checks every message with the gateway before it passes.";
 
-export function RunWrapperCard({ layout = FormLayouts.CARDS }: RunWrapperCardProps) {
+export function RunWrapperCard({ layout = FormLayouts.CARDS }: IRunWrapperCardProps) {
   return (
     <FormSection
       layout={layout}

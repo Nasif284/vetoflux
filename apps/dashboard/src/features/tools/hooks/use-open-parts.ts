@@ -1,12 +1,12 @@
 import { useState } from "react";
 
-export interface OpenParts {
+export interface IOpenParts {
   readonly isOpen: (field: string) => boolean;
   readonly open: (field: string) => void;
 }
 
 /** `view` names what is compared, so opening a part never counts for another definition. */
-export function useOpenParts(view: string): OpenParts {
+export function useOpenParts(view: string): IOpenParts {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
 
   return {

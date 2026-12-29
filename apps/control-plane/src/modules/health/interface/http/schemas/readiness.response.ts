@@ -9,23 +9,23 @@ import {
   type ReadinessStatus,
 } from "../../../domain/enums/readiness-status.enum.ts";
 
-export interface LivenessResponse {
+export interface ILivenessResponse {
   status: LivenessStatus;
 }
 
-export interface ReadinessResponse {
+export interface IReadinessResponse {
   status: ReadinessStatus;
   checks: Record<string, CheckStatus>;
 }
 
 @ApiSchema({ name: "LivenessResponse" })
-export class LivenessResponseDoc implements LivenessResponse {
+export class LivenessResponseDoc implements ILivenessResponse {
   @ApiProperty({ type: String, enum: LIVENESS_STATUS_VALUES })
   status!: LivenessStatus;
 }
 
 @ApiSchema({ name: "ReadinessResponse" })
-export class ReadinessResponseDoc implements ReadinessResponse {
+export class ReadinessResponseDoc implements IReadinessResponse {
   @ApiProperty({ type: String, enum: READINESS_STATUS_VALUES })
   status!: ReadinessStatus;
 

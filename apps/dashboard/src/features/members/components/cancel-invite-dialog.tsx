@@ -1,15 +1,15 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Dialog } from "../../../shared/ui/dialog.tsx";
-import type { InviteSummary } from "../interfaces/members.interfaces.ts";
+import type { IInviteSummary } from "../interfaces/members.interfaces.ts";
 
-export interface CancelInviteDialogProps {
-  readonly invite: InviteSummary | null;
+export interface ICancelInviteDialogProps {
+  readonly invite: IInviteSummary | null;
   readonly isPending: boolean;
-  readonly error: DisplayError | null;
+  readonly error: IDisplayError | null;
   readonly onKeep: () => void;
-  readonly onConfirm: (invite: InviteSummary) => void;
+  readonly onConfirm: (invite: IInviteSummary) => void;
 }
 
 export function CancelInviteDialog({
@@ -18,7 +18,7 @@ export function CancelInviteDialog({
   error,
   onKeep,
   onConfirm,
-}: CancelInviteDialogProps) {
+}: ICancelInviteDialogProps) {
   const title = invite !== null ? `Cancel the invite to ${invite.email}?` : "";
 
   return (

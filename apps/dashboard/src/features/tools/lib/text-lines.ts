@@ -1,4 +1,4 @@
-import type { DefinitionPart } from "./definition-parts.ts";
+import type { IDefinitionPart } from "./definition-parts.ts";
 
 /** A longer part starts folded, with its first lines and a button for the rest. */
 export const FOLD_ABOVE_LINES = 200;
@@ -11,23 +11,23 @@ export function toLines(text: string): string[] {
   return text.split("\n");
 }
 
-export function lineCount(part: DefinitionPart | null): number {
+export function lineCount(part: IDefinitionPart | null): number {
   return part === null || part.text === null ? 0 : toLines(part.text).length;
 }
 
-export interface TextRow {
+export interface ITextRow {
   readonly text: string;
   /** Rows of another kind never join: a changed empty line must not hide among the same ones. */
   readonly kind?: string;
 }
 
-export type MarkedRow<TRow extends TextRow> = TRow & {
+export type MarkedRow<TRow extends ITextRow> = TRow & {
   /** Set when this one row stands for a run of empty lines. */
   readonly emptyLines?: number;
 };
 
 /** Turns more than 5 empty lines in a row into one mark, so no text hides far below. */
-export function markEmptyRuns<TRow extends TextRow>(rows: readonly TRow[]): MarkedRow<TRow>[] {
+export function markEmptyRuns<TRow extends ITextRow>(rows: readonly TRow[]): MarkedRow<TRow>[] {
   const marked: MarkedRow<TRow>[] = [];
   let run: TRow[] = [];
 

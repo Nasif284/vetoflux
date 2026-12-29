@@ -1,17 +1,17 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { ErrorBanner } from "./error-banner.tsx";
 
-export interface UpstreamAddedPanelProps {
+export interface IUpstreamAddedPanelProps {
   readonly name: string;
-  readonly syncError: DisplayError;
+  readonly syncError: IDisplayError;
   /** The answer was lost, so the tools may be there. */
   readonly maySync: boolean;
   readonly onOpen: () => void;
 }
 
-export function UpstreamAddedPanel({ name, syncError, maySync, onOpen }: UpstreamAddedPanelProps) {
+export function UpstreamAddedPanel({ name, syncError, maySync, onOpen }: IUpstreamAddedPanelProps) {
   return (
     <Card
       title={

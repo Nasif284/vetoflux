@@ -29,11 +29,11 @@ import {
 } from "../../../../../../test/builders/config-snapshot.builder.ts";
 import { CredentialStates } from "../../../domain/enums/credential-state.enum.ts";
 import type {
-  BundleAgent,
-  BundleContent,
-  BundleUpstream,
+  IBundleAgent,
+  IBundleContent,
+  IBundleUpstream,
 } from "../../../domain/value-objects/bundle-content.value-object.ts";
-import type { SnapshotWorkspace } from "../../../domain/value-objects/config-snapshot.value-object.ts";
+import type { ISnapshotWorkspace } from "../../../domain/value-objects/config-snapshot.value-object.ts";
 import { ProtobufBundleEncoder } from "./protobuf-bundle-encoder.ts";
 
 const PUBLISHED_AT = new Date("2026-12-24T10:00:00.123Z");
@@ -47,11 +47,11 @@ const SEALED = {
   kekId: "local-gateway-1",
 };
 
-function anAgent(overrides: Partial<BundleAgent> = {}): BundleAgent {
+function anAgent(overrides: Partial<IBundleAgent> = {}): IBundleAgent {
   return { ...aSnapshotAgent(), keys: [], ...overrides };
 }
 
-function anUpstream(overrides: Partial<BundleUpstream> = {}): BundleUpstream {
+function anUpstream(overrides: Partial<IBundleUpstream> = {}): IBundleUpstream {
   return {
     ...aSnapshotUpstream(),
     credentialState: CredentialStates.SEALED,
@@ -63,11 +63,11 @@ function anUpstream(overrides: Partial<BundleUpstream> = {}): BundleUpstream {
 
 function content(
   overrides: {
-    workspace?: Partial<SnapshotWorkspace>;
-    agents?: BundleAgent[];
-    upstreams?: BundleUpstream[];
+    workspace?: Partial<ISnapshotWorkspace>;
+    agents?: IBundleAgent[];
+    upstreams?: IBundleUpstream[];
   } = {},
-): BundleContent {
+): IBundleContent {
   return {
     workspace: aConfigSnapshot({ workspace: overrides.workspace ?? {} }).workspace,
     publishedAt: PUBLISHED_AT,
@@ -76,7 +76,7 @@ function content(
   };
 }
 
-function decoded(bundle: BundleContent): WorkspaceConfig {
+function decoded(bundle: IBundleContent): WorkspaceConfig {
   return decodeWorkspaceConfig(new ProtobufBundleEncoder().encode(bundle).bytes);
 }
 
@@ -248,7 +248,7 @@ describe("ProtobufBundleEncoder", () => {
   });
 
   describe("refuses a stored value the contract does not have", () => {
-    const unknown: [string, BundleContent][] = [
+    const unknown: [string, IBundleContent][] = [
       ["workspace status", content({ workspace: { status: "x" } })],
       ["fail mode", content({ workspace: { failModeWriteTools: "x" } })],
       ["fail mode", content({ workspace: { failModeReadTools: "constructor" } })],

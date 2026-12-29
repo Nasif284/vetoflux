@@ -6,17 +6,17 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useForgotPassword } from "../hooks/use-forgot-password.ts";
-import { mapForgotPasswordError, type DisplayError } from "../messages/auth.messages.ts";
+import { mapForgotPasswordError, type IDisplayError } from "../messages/auth.messages.ts";
 import {
   forgotPasswordSchema,
   type ForgotPasswordFormValues,
 } from "../validators/forgot-password.schema.ts";
 
-export interface ForgotPasswordFormProps {
+export interface IForgotPasswordFormProps {
   readonly onSent: (email: string) => void;
 }
 
-export function ForgotPasswordForm({ onSent }: ForgotPasswordFormProps) {
+export function ForgotPasswordForm({ onSent }: IForgotPasswordFormProps) {
   const {
     register,
     handleSubmit,
@@ -27,7 +27,7 @@ export function ForgotPasswordForm({ onSent }: ForgotPasswordFormProps) {
     defaultValues: { email: "" },
   });
 
-  const [bannerError, setBannerError] = useState<DisplayError | null>(null);
+  const [bannerError, setBannerError] = useState<IDisplayError | null>(null);
   const forgotMutation = useForgotPassword();
   const inFlight = useRef(false);
   const emailField = register("email");

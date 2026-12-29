@@ -1,8 +1,8 @@
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
-import type { GrantableToolRepository } from "../../application/ports/repositories/grantable-tool.repository.port.ts";
+import type { IGrantableToolRepository } from "../../application/ports/repositories/grantable-tool.repository.port.ts";
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 
-export class PrismaGrantableToolRepository implements GrantableToolRepository {
+export class PrismaGrantableToolRepository implements IGrantableToolRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {

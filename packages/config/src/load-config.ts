@@ -1,4 +1,4 @@
-import { ConfigError, type ConfigProblem } from "./config-error.ts";
+import { ConfigError, type IConfigProblem } from "./config-error.ts";
 import type { Field, FieldValue } from "./fields.ts";
 import { Secret } from "./secret.ts";
 
@@ -13,7 +13,7 @@ const WHOLE_NUMBER = /^-?\d+$/;
 
 export function loadConfig<S extends Schema>(schema: S, env: Env): Config<S> {
   const values: Record<string, unknown> = {};
-  const problems: ConfigProblem[] = [];
+  const problems: IConfigProblem[] = [];
 
   for (const [name, spec] of Object.entries(schema)) {
     const raw = Object.hasOwn(env, name) ? env[name] : undefined;

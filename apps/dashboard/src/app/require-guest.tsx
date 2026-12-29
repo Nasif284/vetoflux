@@ -3,11 +3,11 @@ import { Navigate, Outlet, useSearchParams } from "react-router";
 import { useSession } from "../features/auth/index.ts";
 import { cleanReturnPath } from "../shared/lib/return-path.ts";
 
-export interface RequireGuestProps {
+export interface IRequireGuestProps {
   readonly bootOnMount?: boolean;
 }
 
-export function RequireGuest({ bootOnMount = true }: RequireGuestProps) {
+export function RequireGuest({ bootOnMount = true }: IRequireGuestProps) {
   const { state, boot } = useSession();
   const [searchParams] = useSearchParams();
 

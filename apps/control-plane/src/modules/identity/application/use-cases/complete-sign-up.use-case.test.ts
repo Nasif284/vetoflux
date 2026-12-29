@@ -13,7 +13,7 @@ import { EmailAddress } from "../../../../shared/domain/value-objects/email-addr
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { CompleteSignUpUseCase } from "./complete-sign-up.use-case.ts";
-import type { CompleteSignUpInput } from "../ports/use-cases/complete-sign-up.use-case.port.ts";
+import type { ICompleteSignUpInput } from "../ports/use-cases/complete-sign-up.use-case.port.ts";
 import { IssueSessionUseCase } from "./issue-session.use-case.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -56,7 +56,7 @@ function setup() {
   }
   seedRequest();
 
-  function run(overrides: Partial<CompleteSignUpInput> = {}) {
+  function run(overrides: Partial<ICompleteSignUpInput> = {}) {
     return completeSignUp.execute({
       token: link.value,
       password: "correct horse battery",

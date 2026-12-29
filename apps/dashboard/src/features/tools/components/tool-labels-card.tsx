@@ -1,25 +1,25 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Checkbox } from "../../../shared/ui/checkbox.tsx";
 import { TOOL_LABELS } from "../constants/tool-labels.ts";
 import { useUpdateTool } from "../hooks/use-update-tool.ts";
-import type { ToolLabels, ToolSummary } from "../interfaces/tools.interfaces.ts";
+import type { ToolLabels, IToolSummary } from "../interfaces/tools.interfaces.ts";
 import { isVersionConflict, mapToolWriteError } from "../messages/tools.messages.ts";
 
-export interface ToolLabelsCardProps {
+export interface IToolLabelsCardProps {
   readonly workspaceId: string;
-  readonly tool: ToolSummary;
+  readonly tool: IToolSummary;
   /** The definition on screen, which may be older than the tool's current one. */
   readonly shownId: string | null;
   readonly canManage: boolean;
   /** A later definition than the first one is not approved yet. */
   readonly awaitsNewReview: boolean;
-  readonly onNotice: (notice: DisplayError | null) => void;
+  readonly onNotice: (notice: IDisplayError | null) => void;
 }
 
-interface EditedLabels {
+interface IEditedLabels {
   readonly savedKey: string;
   readonly labels: ToolLabels;
 }
@@ -31,11 +31,11 @@ export function ToolLabelsCard({
   canManage,
   awaitsNewReview,
   onNotice,
-}: ToolLabelsCardProps) {
+}: IToolLabelsCardProps) {
   const updateTool = useUpdateTool(workspaceId, tool.id);
   const savedKey = JSON.stringify([tool.labels, tool.labelSource]);
   // Edits count only on top of the values they were made on, so no newer ones are overwritten.
-  const [edited, setEdited] = useState<EditedLabels | null>(null);
+  const [edited, setEdited] = useState<IEditedLabels | null>(null);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
   const labels = edited?.savedKey === savedKey ? edited.labels : tool.labels;
 

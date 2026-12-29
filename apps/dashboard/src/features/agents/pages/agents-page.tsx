@@ -16,11 +16,11 @@ import { PageLinks } from "../components/page-links.tsx";
 import { useAgents } from "../hooks/use-agents.ts";
 import { mapLoadError } from "../messages/agents.messages.ts";
 
-export interface AgentsPageProps {
+export interface IAgentsPageProps {
   readonly buildAgentPath: (slug: string, agentId: string) => string;
 }
 
-export function AgentsPage({ buildAgentPath }: AgentsPageProps) {
+export function AgentsPage({ buildAgentPath }: IAgentsPageProps) {
   const workspace = useCurrentWorkspace();
   const [searchParams, setSearchParams] = useSearchParams();
   const agentsQuery = useAgents(workspace.workspaceId, parseListPage(searchParams.get("page")));

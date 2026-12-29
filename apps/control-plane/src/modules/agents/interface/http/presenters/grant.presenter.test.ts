@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GrantSummary } from "../../../application/ports/use-cases/get-agent.use-case.port.ts";
+import type { IGrantSummary } from "../../../application/ports/use-cases/get-agent.use-case.port.ts";
 import { toGrantResponse } from "./grant.presenter.ts";
 
 const UPSTREAM_UUID = "0193a5e2-7b1c-7d2e-8f3a-4b5c6d7e8f01";
@@ -17,7 +17,7 @@ const PUBLIC_KEYS = [
   "upstreamName",
 ];
 
-function aSummary(overrides: Partial<GrantSummary> = {}): GrantSummary {
+function aSummary(overrides: Partial<IGrantSummary> = {}): IGrantSummary {
   return {
     upstreamId: UPSTREAM_UUID,
     upstreamName: "github-mcp",

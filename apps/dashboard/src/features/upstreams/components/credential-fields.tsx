@@ -6,7 +6,7 @@ import { AuthTypes } from "../constants/auth-types.ts";
 import type { AuthType } from "../interfaces/upstreams.interfaces.ts";
 import type { CredentialField } from "../validators/upstream-fields.schema.ts";
 
-export interface CredentialFieldsProps {
+export interface ICredentialFieldsProps {
   readonly idPrefix: string;
   readonly authType: AuthType;
   readonly labels: Readonly<Record<CredentialField, string>>;
@@ -24,7 +24,7 @@ export function CredentialFields({
   fields,
   errors,
   help,
-}: CredentialFieldsProps) {
+}: ICredentialFieldsProps) {
   if (authType === AuthTypes.NONE) {
     return null;
   }

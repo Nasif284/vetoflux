@@ -1,11 +1,11 @@
 import { type CheckStatus } from "../../../domain/enums/check-status.enum.ts";
-export interface ReadinessResult {
+export interface IReadinessResult {
   ready: boolean;
   checks: Record<string, CheckStatus>;
 }
 
-export interface CheckReadiness {
-  execute(): Promise<ReadinessResult>;
+export interface ICheckReadiness {
+  execute(): Promise<IReadinessResult>;
 }
 
 export const CHECK_READINESS = Symbol("CheckReadiness");

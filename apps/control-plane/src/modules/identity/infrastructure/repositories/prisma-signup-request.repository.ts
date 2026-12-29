@@ -1,15 +1,15 @@
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
-import type { SignupRequestRepository } from "../../application/ports/repositories/signup-request.repository.port.ts";
+import type { ISignupRequestRepository } from "../../application/ports/repositories/signup-request.repository.port.ts";
 import type { SignupRequest } from "../../domain/entities/signup-request.entity.ts";
 import type { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { SignupRequestMapper } from "./mappers/signup-request.mapper.ts";
 
-interface CountRow {
+interface ICountRow {
   n: number;
 }
 
-export class PrismaSignupRequestRepository implements SignupRequestRepository {
+export class PrismaSignupRequestRepository implements ISignupRequestRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -54,7 +54,7 @@ export class PrismaSignupRequestRepository implements SignupRequestRepository {
   }
 
   async countCreatedSince(email: EmailAddress, since: Date): Promise<number> {
-    const rows = await this.#tx.$queryRaw<CountRow[]>`
+    const rows = await this.#tx.$queryRaw<ICountRow[]>`
       SELECT identity_count_signup_requests(${email.value}::citext, ${since}::timestamptz) AS n`;
     const n = rows[0]?.n;
     if (n === undefined) {

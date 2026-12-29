@@ -3,10 +3,10 @@ import { formatShortDate } from "../../../shared/lib/format-date.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
-import type { OpenParts } from "../hooks/use-open-parts.ts";
-import type { ToolVersion } from "../interfaces/tools.interfaces.ts";
-import type { DefinitionChanges } from "../lib/definition-changes.ts";
-import { type DefinitionPart, partLabel } from "../lib/definition-parts.ts";
+import type { IOpenParts } from "../hooks/use-open-parts.ts";
+import type { IToolVersion } from "../interfaces/tools.interfaces.ts";
+import type { IDefinitionChanges } from "../lib/definition-changes.ts";
+import { type IDefinitionPart, partLabel } from "../lib/definition-parts.ts";
 import { versionLabel } from "../lib/review-state.ts";
 import { toVisibleName } from "../lib/visible-text.ts";
 import { currentVersionHeading } from "../messages/review.messages.ts";
@@ -14,19 +14,19 @@ import { DefinitionDiff } from "./definition-diff.tsx";
 import { DefinitionPartView } from "./definition-part-view.tsx";
 import { HiddenCharactersBanner } from "./hidden-characters-banner.tsx";
 
-export interface ChangesCardProps {
+export interface IChangesCardProps {
   readonly description: string;
-  readonly approved: ToolVersion;
-  readonly current: ToolVersion;
+  readonly approved: IToolVersion;
+  readonly current: IToolVersion;
   readonly isReplaced: boolean;
-  readonly changes: DefinitionChanges;
-  readonly currentParts: readonly DefinitionPart[];
-  readonly openParts: OpenParts;
+  readonly changes: IDefinitionChanges;
+  readonly currentParts: readonly IDefinitionPart[];
+  readonly openParts: IOpenParts;
   /** Left out once the full definition is shown. */
   readonly onShowFull?: () => void;
 }
 
-function unchangedText(unchanged: readonly DefinitionPart[]): string {
+function unchangedText(unchanged: readonly IDefinitionPart[]): string {
   const names = unchanged.map(({ field, label }) =>
     partLabel(field) === field ? toVisibleName(field) : label.toLowerCase(),
   );
@@ -42,7 +42,7 @@ export function ChangesCard({
   currentParts,
   openParts,
   onShowFull,
-}: ChangesCardProps) {
+}: IChangesCardProps) {
   const [showsUnchanged, setShowsUnchanged] = useState(false);
   const approvedAt = approved.reviewedAt ?? approved.createdAt;
 

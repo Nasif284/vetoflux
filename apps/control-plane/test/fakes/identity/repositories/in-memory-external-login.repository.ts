@@ -1,5 +1,5 @@
 import type { ExternalLogin } from "../../../../src/modules/identity/domain/entities/external-login.entity.ts";
-import type { ExternalLoginRepository } from "../../../../src/modules/identity/application/ports/repositories/external-login.repository.port.ts";
+import type { IExternalLoginRepository } from "../../../../src/modules/identity/application/ports/repositories/external-login.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { IdentityErrors } from "../../../../src/modules/identity/domain/errors/identity.errors.ts";
 
@@ -7,7 +7,7 @@ function sameProvider(a: string, b: string): boolean {
   return a === b;
 }
 
-export class InMemoryExternalLoginRepository implements ExternalLoginRepository {
+export class InMemoryExternalLoginRepository implements IExternalLoginRepository {
   readonly #store: InMemoryIdentityStore;
 
   constructor(store: InMemoryIdentityStore) {

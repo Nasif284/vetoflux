@@ -13,7 +13,12 @@ import {
   seedAdminUpstream,
   seedUsersAndWorkspaces,
 } from "../../upstreams/upstreams-seed.ts";
-import { fingerprintId, seedAdminTool, toolId, type SeedTool } from "../../upstreams/tools-seed.ts";
+import {
+  fingerprintId,
+  seedAdminTool,
+  toolId,
+  type ISeedTool,
+} from "../../upstreams/tools-seed.ts";
 
 const UPSTREAM_1 = rowId(101);
 const UPSTREAM_2 = rowId(102);
@@ -42,7 +47,7 @@ describe("PrismaGrantableToolRepository", () => {
     await seedAdminUpstream(admin, UPSTREAM_B, WORKSPACE_B, "other-mcp");
   });
 
-  function seed(n: number, name: string, options: Partial<SeedTool> = {}): Promise<void> {
+  function seed(n: number, name: string, options: Partial<ISeedTool> = {}): Promise<void> {
     return seedAdminTool(admin, {
       id: toolId(n),
       upstreamId: UPSTREAM_1,

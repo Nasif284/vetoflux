@@ -6,7 +6,7 @@ import { useMe } from "../hooks/use-me.ts";
 import { useMyInvites } from "../hooks/use-my-invites.ts";
 import { mapWorkspacesLoadError } from "../messages/workspaces.messages.ts";
 
-export interface AppRedirectPageProps {
+export interface IAppRedirectPageProps {
   readonly buildMembersPath: (slug: string) => string;
   readonly joinWorkspacePath: string;
   readonly newWorkspacePath: string;
@@ -16,7 +16,7 @@ export function AppRedirectPage({
   buildMembersPath,
   joinWorkspacePath,
   newWorkspacePath,
-}: AppRedirectPageProps) {
+}: IAppRedirectPageProps) {
   const meQuery = useMe();
   const hasNoWorkspaces = meQuery.data !== undefined && meQuery.data.workspaces.length === 0;
   const myInvitesQuery = useMyInvites(1, hasNoWorkspaces);

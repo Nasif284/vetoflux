@@ -3,7 +3,7 @@ import type { InviteId } from "../../../domain/value-objects/invite-id.value-obj
 import type { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import type { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 
-export interface MyInvite {
+export interface IMyInvite {
   inviteId: InviteId;
   workspaceName: string;
   inviterDisplayName: string | null;
@@ -11,13 +11,13 @@ export interface MyInvite {
   expiresAt: Date;
 }
 
-export interface MyInvitesPage {
-  items: MyInvite[];
+export interface IMyInvitesPage {
+  items: IMyInvite[];
   totalItems: number;
 }
 
-export interface MyInviteRepository {
-  list(pagination: Pagination): Promise<MyInvitesPage>;
+export interface IMyInviteRepository {
+  list(pagination: Pagination): Promise<IMyInvitesPage>;
 
   tokenHashFor(inviteId: InviteId): Promise<TokenHash | null>;
 }

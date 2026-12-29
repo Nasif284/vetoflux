@@ -2,8 +2,8 @@ import { DomainError, ErrorCodes, isDomainError } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type {
   ListToolsResult,
-  McpTarget,
-  UpstreamMcpClient,
+  IMcpTarget,
+  IUpstreamMcpClient,
 } from "../../../src/modules/upstreams/application/ports/services/upstream-mcp-client.port.ts";
 import { ArchiveUpstreamUseCase } from "../../../src/modules/upstreams/application/use-cases/archive-upstream.use-case.ts";
 import { ApproveToolFingerprintUseCase } from "../../../src/modules/upstreams/application/use-cases/tools/approve-tool-fingerprint.use-case.ts";
@@ -44,13 +44,13 @@ function listing(names: readonly string[], description = "first definition"): un
 }
 
 // Holds both calls until both have arrived, so both syncs read before either one writes.
-class MeetingMcpClient implements UpstreamMcpClient {
-  readonly #inner: UpstreamMcpClient;
+class MeetingMcpClient implements IUpstreamMcpClient {
+  readonly #inner: IUpstreamMcpClient;
   readonly #bothArrived: Promise<void>;
   #release: () => void = () => undefined;
   #waiting = 0;
 
-  constructor(inner: UpstreamMcpClient) {
+  constructor(inner: IUpstreamMcpClient) {
     this.#inner = inner;
     this.#bothArrived = new Promise<void>((resolve) => {
       this.#release = resolve;
@@ -58,7 +58,7 @@ class MeetingMcpClient implements UpstreamMcpClient {
   }
 
   async listTools(
-    target: McpTarget,
+    target: IMcpTarget,
     credential: UpstreamCredential | null,
   ): Promise<ListToolsResult> {
     this.#waiting += 1;
@@ -70,7 +70,7 @@ class MeetingMcpClient implements UpstreamMcpClient {
   }
 }
 
-interface ToolState {
+interface IToolState {
   name: string;
   status: string;
   approvedId: string | null;
@@ -106,7 +106,7 @@ describe("tool sync races", () => {
     return new PrismaToolsTransaction(app, { newId: () => ids.newId() });
   }
 
-  function syncUseCase(client: UpstreamMcpClient): SyncUpstreamToolsUseCase {
+  function syncUseCase(client: IUpstreamMcpClient): SyncUpstreamToolsUseCase {
     return new SyncUpstreamToolsUseCase({
       transaction: toolsTransaction(),
       slots: new FakeConnectionSlots(),
@@ -131,8 +131,8 @@ describe("tool sync races", () => {
     return upstreamId;
   }
 
-  function toolsOf(upstreamId: string): Promise<ToolState[]> {
-    return admin.$queryRaw<ToolState[]>`
+  function toolsOf(upstreamId: string): Promise<IToolState[]> {
+    return admin.$queryRaw<IToolState[]>`
       SELECT t.name, t.status, t.approved_fingerprint_id::text AS "approvedId",
              a.status AS "approvedStatus", c.definition ->> 'description' AS "currentDescription",
              t.archived_at AS "archivedAt"

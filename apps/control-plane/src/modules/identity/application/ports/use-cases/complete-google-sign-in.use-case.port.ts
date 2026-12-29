@@ -1,7 +1,7 @@
-import type { IssuedSession } from "./issue-session.use-case.port.ts";
+import type { IIssuedSession } from "./issue-session.use-case.port.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 
-export interface CompleteGoogleSignInInput {
+export interface ICompleteGoogleSignInInput {
   code: string;
   state: string;
   iss?: string | null;
@@ -10,14 +10,14 @@ export interface CompleteGoogleSignInInput {
   userAgent: string | null;
 }
 
-export interface CompleteGoogleSignInResult {
+export interface ICompleteGoogleSignInResult {
   userId: UserId;
-  session: IssuedSession;
+  session: IIssuedSession;
   returnTo: string;
 }
 
-export interface CompleteGoogleSignIn {
-  execute(input: CompleteGoogleSignInInput): Promise<CompleteGoogleSignInResult>;
+export interface ICompleteGoogleSignIn {
+  execute(input: ICompleteGoogleSignInInput): Promise<ICompleteGoogleSignInResult>;
 }
 
 export const COMPLETE_GOOGLE_SIGN_IN = Symbol("CompleteGoogleSignIn");

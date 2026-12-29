@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { EmailDeliveryRepositories } from "../../../../src/modules/email-delivery/application/ports/services/email-delivery-transaction.port.ts";
+import type { IEmailDeliveryRepositories } from "../../../../src/modules/email-delivery/application/ports/services/email-delivery-transaction.port.ts";
 import { PrismaEmailDeliveryTransaction } from "../../../../src/modules/email-delivery/infrastructure/repositories/prisma/prisma-email-delivery-transaction.ts";
-import type { OutboundEmailSettings } from "../../../../src/modules/email-delivery/infrastructure/repositories/prisma-outbound-email.repository.ts";
+import type { IOutboundEmailSettings } from "../../../../src/modules/email-delivery/infrastructure/repositories/prisma-outbound-email.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { sealEmailPayload } from "../../../../src/shared/infrastructure/email/email-payload-codec.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 
 const ROW_ID = "0190a1b2-0000-7000-8000-000000000001";
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
-const SETTINGS: OutboundEmailSettings = {
+const SETTINGS: IOutboundEmailSettings = {
   payloadKey: PAYLOAD_KEY,
   dashboardOrigin: "https://app.example.com",
 };
@@ -30,7 +30,7 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-interface StoredRow {
+interface IStoredRow {
   status: string;
   attempts: number;
   hasPayload: boolean;
@@ -49,7 +49,7 @@ describe("PrismaEmailDeliveryTransaction", () => {
     return client;
   }
 
-  async function claimAndMarkSent(repositories: EmailDeliveryRepositories): Promise<void> {
+  async function claimAndMarkSent(repositories: IEmailDeliveryRepositories): Promise<void> {
     const claimed = await repositories.outboundEmails.claimNextDue(NOW);
     if (claimed?.kind !== "email") {
       throw new Error("test setup: expected a due email");
@@ -58,8 +58,8 @@ describe("PrismaEmailDeliveryTransaction", () => {
     await repositories.outboundEmails.save(claimed.email);
   }
 
-  async function readRow(): Promise<StoredRow> {
-    const rows = await admin.$queryRaw<StoredRow[]>`
+  async function readRow(): Promise<IStoredRow> {
+    const rows = await admin.$queryRaw<IStoredRow[]>`
       SELECT status, attempts, payload_enc IS NOT NULL AS "hasPayload"
       FROM email_outbox WHERE id = ${ROW_ID}::uuid`;
     const row = rows[0];

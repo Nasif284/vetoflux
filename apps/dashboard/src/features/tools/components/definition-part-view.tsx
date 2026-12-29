@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { CodeBlock } from "../../../shared/ui/code-block.tsx";
 import { isLong } from "../lib/approval-block.ts";
-import type { DefinitionPart } from "../lib/definition-parts.ts";
+import type { IDefinitionPart } from "../lib/definition-parts.ts";
 import { partSegments } from "../lib/part-text.ts";
 import { lineCount } from "../lib/text-lines.ts";
 import { escapeForCopy, toVisibleName } from "../lib/visible-text.ts";
@@ -9,17 +9,17 @@ import { PartHeading } from "./part-heading.tsx";
 import { ShowAllLines } from "./show-all-lines.tsx";
 import { UntrustedText } from "./untrusted-text.tsx";
 
-export interface DefinitionPartViewProps {
-  readonly part: DefinitionPart;
+export interface IDefinitionPartViewProps {
+  readonly part: IDefinitionPart;
   readonly isOpen: boolean;
   readonly onOpen: () => void;
 }
 
-function blockTitle({ field, label }: DefinitionPart): string {
+function blockTitle({ field, label }: IDefinitionPart): string {
   return field === label ? toVisibleName(field) : label.toLowerCase();
 }
 
-export function DefinitionPartView({ part, isOpen, onOpen }: DefinitionPartViewProps) {
+export function DefinitionPartView({ part, isOpen, onOpen }: IDefinitionPartViewProps) {
   const isFolded = isLong([part]) && !isOpen;
   // A definition can be long, and the page renders again at every click.
   const segments = useMemo(

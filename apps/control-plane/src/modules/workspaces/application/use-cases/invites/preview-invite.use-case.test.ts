@@ -21,7 +21,7 @@ import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspac
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { PreviewInviteUseCase } from "./preview-invite.use-case.ts";
-import type { PreviewInviteInput } from "../../ports/use-cases/invites/preview-invite.use-case.port.ts";
+import type { IPreviewInviteInput } from "../../ports/use-cases/invites/preview-invite.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -138,11 +138,11 @@ function setup() {
     return addInvite(options);
   }
 
-  function requestFor(token: string, overrides: Partial<PreviewInviteInput> = {}) {
+  function requestFor(token: string, overrides: Partial<IPreviewInviteInput> = {}) {
     return { token, ip: IP, ...overrides };
   }
 
-  async function failureOf(request: PreviewInviteInput): Promise<DomainError> {
+  async function failureOf(request: IPreviewInviteInput): Promise<DomainError> {
     try {
       await previewInvite.execute(request);
     } catch (error) {

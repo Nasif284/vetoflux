@@ -24,7 +24,7 @@ export const AGENT_KEY_SELECT = {
   createdAt: true,
 } as const;
 
-export interface AgentKeyRow {
+export interface IAgentKeyRow {
   id: string;
   workspaceId: string;
   agentId: string;
@@ -40,7 +40,7 @@ export interface AgentKeyRow {
 }
 
 export const AgentKeyMapper = {
-  toDomain(row: AgentKeyRow): AgentKey {
+  toDomain(row: IAgentKeyRow): AgentKey {
     try {
       return AgentKey.restore({
         id: AgentKeyId.create(row.id),

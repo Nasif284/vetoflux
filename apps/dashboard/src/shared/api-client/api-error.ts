@@ -55,7 +55,7 @@ export function parseApiErrorCode(raw: unknown): ApiErrorCode | "UNKNOWN_ERROR" 
   return isApiErrorCode(raw) ? raw : "UNKNOWN_ERROR";
 }
 
-export interface ApiErrorInit {
+export interface IApiErrorInit {
   readonly status: number;
   readonly code: ApiErrorCode | "UNKNOWN_ERROR";
   readonly ruleId?: string | null;
@@ -78,7 +78,7 @@ export class ApiError extends Error {
   readonly retryAfterSeconds: number | null;
   readonly details: readonly ApiErrorDetail[];
 
-  constructor(init: ApiErrorInit) {
+  constructor(init: IApiErrorInit) {
     // Security: error.message holds only the error code, never unvalidated server text.
     super(init.code);
     this.name = "ApiError";

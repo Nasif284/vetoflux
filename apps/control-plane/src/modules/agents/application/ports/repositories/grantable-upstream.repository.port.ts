@@ -2,11 +2,14 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import type { GrantableUpstreamKind } from "../../../domain/enums/grantable-upstream-kind.enum.ts";
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 
-export interface GrantableUpstream {
+export interface IGrantableUpstream {
   kind: GrantableUpstreamKind;
   name: string;
 }
 
-export interface GrantableUpstreamRepository {
-  lockForGrant(workspaceId: WorkspaceId, upstreamId: UpstreamId): Promise<GrantableUpstream | null>;
+export interface IGrantableUpstreamRepository {
+  lockForGrant(
+    workspaceId: WorkspaceId,
+    upstreamId: UpstreamId,
+  ): Promise<IGrantableUpstream | null>;
 }

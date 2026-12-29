@@ -1,14 +1,14 @@
 import { IconCheck } from "./icons/check.tsx";
 
-export interface StepListItem<T extends number> {
+export interface IStepListItem<T extends number> {
   readonly id: T;
   readonly label: string;
   readonly isDone: boolean;
 }
 
-export interface StepListProps<T extends number> {
+export interface IStepListProps<T extends number> {
   readonly label: string;
-  readonly items: readonly StepListItem<T>[];
+  readonly items: readonly IStepListItem<T>[];
   readonly currentId: T;
   readonly onSelect: (id: T) => void;
 }
@@ -27,7 +27,7 @@ export function StepList<T extends number>({
   items,
   currentId,
   onSelect,
-}: StepListProps<T>) {
+}: IStepListProps<T>) {
   const isAllDone = items.every(({ isDone }) => isDone);
 
   return (

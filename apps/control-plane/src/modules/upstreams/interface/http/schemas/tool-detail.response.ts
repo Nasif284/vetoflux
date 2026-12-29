@@ -1,12 +1,12 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { type ToolResponse, ToolResponseDoc } from "./tool.response.ts";
+import { type IToolResponse, ToolResponseDoc } from "./tool.response.ts";
 
-export interface ToolDetailResponse extends ToolResponse {
+export interface IToolDetailResponse extends IToolResponse {
   currentDefinition: Record<string, unknown>;
 }
 
 @ApiSchema({ name: "ToolDetailResponse" })
-export class ToolDetailResponseDoc extends ToolResponseDoc implements ToolDetailResponse {
+export class ToolDetailResponseDoc extends ToolResponseDoc implements IToolDetailResponse {
   @ApiProperty({
     type: "object",
     additionalProperties: true,

@@ -1,10 +1,10 @@
 import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
-import type { ToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
+import type { IToolsTransaction } from "../../ports/services/tools-transaction.port.ts";
 import type {
-  ListToolFingerprints,
-  ListToolFingerprintsInput,
-  ListToolFingerprintsResult,
+  IListToolFingerprints,
+  IListToolFingerprintsInput,
+  IListToolFingerprintsResult,
 } from "../../ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
 import { checkedToolId } from "./checked-tool-ids.ts";
 import { toToolFingerprintSummary } from "../../mappers/tool-fingerprint-summary.mapper.ts";
@@ -20,14 +20,14 @@ function checkedLimit(limit: number | undefined): number {
   return checked;
 }
 
-export class ListToolFingerprintsUseCase implements ListToolFingerprints {
-  readonly #transaction: ToolsTransaction;
+export class ListToolFingerprintsUseCase implements IListToolFingerprints {
+  readonly #transaction: IToolsTransaction;
 
-  constructor(deps: { transaction: ToolsTransaction }) {
+  constructor(deps: { transaction: IToolsTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: ListToolFingerprintsInput): Promise<ListToolFingerprintsResult> {
+  async execute(input: IListToolFingerprintsInput): Promise<IListToolFingerprintsResult> {
     const toolId = checkedToolId(input.toolId);
     const pagination = Pagination.create(input.page, checkedLimit(input.limit));
     const { workspaceId, userId } = input;

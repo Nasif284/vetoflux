@@ -1,5 +1,5 @@
 import { ErrorCodes } from "@vetoflux/errors";
-import { createTestCertificate, type TestCertificate } from "@vetoflux/testkit/mcp";
+import { createTestCertificate, type ITestCertificate } from "@vetoflux/testkit/mcp";
 import type { LookupAddress } from "node:dns";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -17,10 +17,10 @@ import { UpstreamBaseUrl } from "../../../../src/modules/upstreams/domain/value-
 import { UpstreamCredential } from "../../../../src/modules/upstreams/domain/value-objects/upstream-credential.value-object.ts";
 import {
   GuardedHttpsTransport,
-  type GuardedOperation,
-  type GuardedRequest,
-  type GuardedResponse,
-  type TransportLimits,
+  type IGuardedOperation,
+  type IGuardedRequest,
+  type IGuardedResponse,
+  type ITransportLimits,
 } from "../../../../src/modules/upstreams/infrastructure/services/http/guarded-https-transport.ts";
 import type {
   AddressPolicy,
@@ -29,7 +29,7 @@ import type {
 import { UpstreamRequestError } from "../../../../src/modules/upstreams/infrastructure/services/http/upstream-request-error.ts";
 import { FakeHttpsServer, type FakeHttpsHandler } from "./fake-https-server.ts";
 
-const DEFAULT_LIMITS: TransportLimits = {
+const DEFAULT_LIMITS: ITransportLimits = {
   connectMs: 2000,
   operationMs: 5000,
   maxResponseBytes: 4 * 1024 * 1024,
@@ -43,9 +43,9 @@ const BASIC_VALUE = Buffer.from(`${USERNAME}:${PASSWORD}`).toString("base64");
 
 const allowFakeServer: AddressPolicy = (ip) => ip === "127.0.0.1";
 
-let trusted: TestCertificate;
+let trusted: ITestCertificate;
 let originalCertificates: string[];
-const openOperations: GuardedOperation[] = [];
+const openOperations: IGuardedOperation[] = [];
 const closers: (() => Promise<void>)[] = [];
 
 beforeAll(() => {
@@ -80,7 +80,7 @@ const neverEndBody: FakeHttpsHandler = (_request, response) => {
 
 async function startServer(
   handler: FakeHttpsHandler = answer(200),
-  certificate: TestCertificate = trusted,
+  certificate: ITestCertificate = trusted,
 ): Promise<FakeHttpsServer> {
   const server = await FakeHttpsServer.start({ ...certificate, handler });
   closers.push(() => server.close());
@@ -118,16 +118,16 @@ function fakeResolver(...answers: string[][]) {
   return { resolveHost, hostnames };
 }
 
-interface OpenOptions {
+interface IOpenOptions {
   host?: string;
   resolveHost?: ResolveHost;
   isAllowedAddress?: AddressPolicy;
-  limits?: Partial<TransportLimits>;
+  limits?: Partial<ITransportLimits>;
   credential?: UpstreamCredential | null;
   authHeaderName?: string | undefined;
 }
 
-function openOperation(port: number, options: OpenOptions = {}) {
+function openOperation(port: number, options: IOpenOptions = {}) {
   const resolver = fakeResolver(["127.0.0.1"]);
   const transport = new GuardedHttpsTransport({
     resolveHost: options.resolveHost ?? resolver.resolveHost,
@@ -146,17 +146,17 @@ function openOperation(port: number, options: OpenOptions = {}) {
     options.credential ?? null,
   );
   openOperations.push(operation);
-  const get: GuardedRequest = { method: "GET", url: new URL(baseUrl.value) };
+  const get: IGuardedRequest = { method: "GET", url: new URL(baseUrl.value) };
   return { transport, operation, get, hostnames: resolver.hostnames };
 }
 
-async function readBody(response: GuardedResponse): Promise<Buffer> {
+async function readBody(response: IGuardedResponse): Promise<Buffer> {
   const chunks: Uint8Array[] = [];
   for await (const chunk of response.body) chunks.push(chunk);
   return Buffer.concat(chunks);
 }
 
-async function exchange(operation: GuardedOperation, request: GuardedRequest) {
+async function exchange(operation: IGuardedOperation, request: IGuardedRequest) {
   const response = await operation.request(request);
   return { status: response.status, headers: response.headers, body: await readBody(response) };
 }

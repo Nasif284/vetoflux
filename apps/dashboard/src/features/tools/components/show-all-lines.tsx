@@ -1,13 +1,13 @@
 import { Button } from "../../../shared/ui/button.tsx";
 
-export interface ShowAllLinesProps {
+export interface IShowAllLinesProps {
   readonly lines: number;
   readonly onOpen: () => void;
 }
 
 const NUMBER_FORMAT = new Intl.NumberFormat("en-US");
 
-export function ShowAllLines({ lines, onOpen }: ShowAllLinesProps) {
+export function ShowAllLines({ lines, onOpen }: IShowAllLinesProps) {
   return (
     <div className="flex">
       <Button variant="secondary" size="sm" onClick={onOpen}>

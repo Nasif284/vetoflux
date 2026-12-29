@@ -1,10 +1,10 @@
 import { hmacSha256 } from "@vetoflux/crypto";
 import type { SecretText } from "../../../../../shared/domain/value-objects/secret-text.value-object.ts";
-import type { AgentKeyHasher } from "../../../application/ports/services/agent-key-hasher.port.ts";
+import type { IAgentKeyHasher } from "../../../application/ports/services/agent-key-hasher.port.ts";
 import { AgentKeyHash } from "../../../domain/value-objects/agent-key-hash.value-object.ts";
 
 // See docs/specs/completed/s4-agents-upstreams.md §3.4: S1 computes the same HMAC to look a key up.
-export class HmacAgentKeyHasher implements AgentKeyHasher {
+export class HmacAgentKeyHasher implements IAgentKeyHasher {
   readonly #pepper: Uint8Array;
 
   constructor(pepper: Uint8Array) {

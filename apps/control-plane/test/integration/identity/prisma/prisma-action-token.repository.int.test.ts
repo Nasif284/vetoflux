@@ -32,7 +32,7 @@ function hashOf(n: number): TokenHash {
   return TokenHash.create(new Uint8Array(32).fill(n));
 }
 
-interface TokenOverrides {
+interface ITokenOverrides {
   userId?: string;
   purpose?: ActionTokenPurpose;
   expiresAt?: Date;
@@ -41,7 +41,7 @@ interface TokenOverrides {
   createdAt?: Date;
 }
 
-function buildToken(n: number, overrides: TokenOverrides = {}): ActionToken {
+function buildToken(n: number, overrides: ITokenOverrides = {}): ActionToken {
   const createdAt = overrides.createdAt ?? CREATED;
   return ActionToken.restore({
     id: tokenId(n),
@@ -55,7 +55,7 @@ function buildToken(n: number, overrides: TokenOverrides = {}): ActionToken {
   });
 }
 
-function freshToken(n: number, overrides: TokenOverrides = {}): ActionToken {
+function freshToken(n: number, overrides: ITokenOverrides = {}): ActionToken {
   return buildToken(n, { createdAt: new Date(), ...overrides });
 }
 
@@ -75,19 +75,19 @@ function seedToken(admin: PrismaClient, token: ActionToken): Promise<number> {
        ${token.usedAt}::timestamptz, ${token.requestedIp}::inet, ${token.createdAt}::timestamptz)`;
 }
 
-interface StoredToken {
+interface IStoredToken {
   id: string;
   userId: string;
   usedAt: Date | null;
 }
 
-async function readAllStored(admin: PrismaClient): Promise<StoredToken[]> {
-  return admin.$queryRaw<StoredToken[]>`
+async function readAllStored(admin: PrismaClient): Promise<IStoredToken[]> {
+  return admin.$queryRaw<IStoredToken[]>`
     SELECT id::text AS "id", user_id::text AS "userId", used_at AS "usedAt"
     FROM user_action_tokens ORDER BY id`;
 }
 
-async function readStored(admin: PrismaClient, id: string): Promise<StoredToken> {
+async function readStored(admin: PrismaClient, id: string): Promise<IStoredToken> {
   const row = (await readAllStored(admin)).find((stored) => stored.id === id);
   if (row === undefined) {
     throw new Error(`test setup: no token ${id}`);

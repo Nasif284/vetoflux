@@ -6,48 +6,48 @@ import { ActionTokenPurpose } from "../../domain/value-objects/action-token-purp
 import { ClientAddress } from "../../../../shared/domain/value-objects/client-address.value-object.ts";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { Delay } from "../ports/services/delay.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IDelay } from "../ports/services/delay.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
+  IIdentityRepositories,
+  IIdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
-import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
-import type { RateLimiter, RateLimitSetting } from "../ports/services/rate-limiter.port.ts";
+import type { IOpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
+import type { IRateLimiter, IRateLimitSetting } from "../ports/services/rate-limiter.port.ts";
 import type {
-  RequestPasswordReset,
-  RequestPasswordResetInput,
+  IRequestPasswordReset,
+  IRequestPasswordResetInput,
 } from "../ports/use-cases/request-password-reset.use-case.port.ts";
 
-export interface RequestPasswordResetSettings {
+export interface IRequestPasswordResetSettings {
   dashboardOrigin: string;
   resetPasswordPath: string;
-  perEmail: RateLimitSetting;
-  perIp: RateLimitSetting;
+  perEmail: IRateLimitSetting;
+  perIp: IRateLimitSetting;
   minResponseMs: number;
 }
 
-export class RequestPasswordResetUseCase implements RequestPasswordReset {
-  readonly #lookup: IdentityLookupRepository;
-  readonly #transaction: IdentityTransaction;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #rateLimiter: RateLimiter;
-  readonly #delay: Delay;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
-  readonly #settings: RequestPasswordResetSettings;
+export class RequestPasswordResetUseCase implements IRequestPasswordReset {
+  readonly #lookup: IIdentityLookupRepository;
+  readonly #transaction: IIdentityTransaction;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #rateLimiter: IRateLimiter;
+  readonly #delay: IDelay;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
+  readonly #settings: IRequestPasswordResetSettings;
 
   constructor(deps: {
-    lookup: IdentityLookupRepository;
-    transaction: IdentityTransaction;
-    tokens: OpaqueTokenFactory;
-    rateLimiter: RateLimiter;
-    delay: Delay;
-    ids: IdGenerator;
-    clock: Clock;
-    settings: RequestPasswordResetSettings;
+    lookup: IIdentityLookupRepository;
+    transaction: IIdentityTransaction;
+    tokens: IOpaqueTokenFactory;
+    rateLimiter: IRateLimiter;
+    delay: IDelay;
+    ids: IIdGenerator;
+    clock: IClock;
+    settings: IRequestPasswordResetSettings;
   }) {
     this.#lookup = deps.lookup;
     this.#transaction = deps.transaction;
@@ -59,7 +59,7 @@ export class RequestPasswordResetUseCase implements RequestPasswordReset {
     this.#settings = deps.settings;
   }
 
-  async execute(input: RequestPasswordResetInput): Promise<void> {
+  async execute(input: IRequestPasswordResetInput): Promise<void> {
     // Security: both branches return at the same deadline, so timing does not reveal an account.
     const deadline = new Date(this.#clock.now().getTime() + this.#settings.minResponseMs);
     const email = EmailAddress.create(input.email);
@@ -85,7 +85,7 @@ export class RequestPasswordResetUseCase implements RequestPasswordReset {
     await this.#delay.until(deadline);
   }
 
-  async #count(scope: RateLimitScope, subject: string, setting: RateLimitSetting): Promise<void> {
+  async #count(scope: RateLimitScope, subject: string, setting: IRateLimitSetting): Promise<void> {
     const { allowed, retryAfterSeconds } = await this.#rateLimiter.hit({
       scope,
       subject,
@@ -100,7 +100,7 @@ export class RequestPasswordResetUseCase implements RequestPasswordReset {
   async #issueLink(
     userId: UserId,
     ip: string | null,
-    repositories: IdentityRepositories,
+    repositories: IIdentityRepositories,
   ): Promise<void> {
     // Security: the user row lock serialises this with other forgot and reset requests.
     const user = await repositories.users.findByIdForUpdate(userId);

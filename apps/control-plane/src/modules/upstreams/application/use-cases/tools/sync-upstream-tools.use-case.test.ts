@@ -21,7 +21,7 @@ import { UserId } from "../../../../../shared/domain/value-objects/user-id.value
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { CredentialVersion } from "../../../domain/entities/credential-version.entity.ts";
 import type { Tool } from "../../../domain/entities/tool.entity.ts";
-import { Upstream, type CreateUpstreamInput } from "../../../domain/entities/upstream.entity.ts";
+import { Upstream, type ICreateUpstreamInput } from "../../../domain/entities/upstream.entity.ts";
 import { AuthTypes } from "../../../domain/enums/auth-type.enum.ts";
 import { LabelSources } from "../../../domain/enums/label-source.enum.ts";
 import { LlmProviders } from "../../../domain/enums/llm-provider.enum.ts";
@@ -73,8 +73,8 @@ function hashesOf(raw: unknown): FingerprintHashes {
   return new FakeToolFingerprinter().fingerprint(ToolDefinition.create(raw));
 }
 
-interface SeedOptions {
-  input?: Partial<CreateUpstreamInput>;
+interface ISeedOptions {
+  input?: Partial<ICreateUpstreamInput>;
   storesCredential?: boolean;
 }
 
@@ -120,7 +120,7 @@ function setup() {
     });
   }
 
-  async function seed(options: SeedOptions = {}): Promise<void> {
+  async function seed(options: ISeedOptions = {}): Promise<void> {
     const upstream = Upstream.create({
       id,
       workspaceId: WORKSPACE_ID,

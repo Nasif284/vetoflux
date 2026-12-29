@@ -1,62 +1,62 @@
-import type { RetentionRepository } from "../../../../src/modules/retention/application/ports/repositories/retention.repository.port.ts";
+import type { IRetentionRepository } from "../../../../src/modules/retention/application/ports/repositories/retention.repository.port.ts";
 
-type Method = keyof RetentionRepository;
+type Method = keyof IRetentionRepository;
 
-export interface RetentionCall {
+export interface IRetentionCall {
   method: Method;
   cutoff: Date;
   limit: number;
 }
 
-interface SignupRequestRow {
+interface ISignupRequestRow {
   createdAt: Date;
 }
 
-interface InviteRow {
+interface IInviteRow {
   expiresAt: Date;
   acceptedAt: Date | null;
 }
 
-interface EmailRow {
+interface IEmailRow {
   status: "queued" | "sent" | "failed";
   sentAt: Date | null;
   nextAttemptAt: Date;
 }
 
-interface IdempotencyKeyRow {
+interface IIdempotencyKeyRow {
   expiresAt: Date;
 }
 
-interface RateLimitWindowRow {
+interface IRateLimitWindowRow {
   windowStart: Date;
 }
 
-export class InMemoryRetentionRepository implements RetentionRepository {
-  readonly calls: RetentionCall[] = [];
-  #signupRequests: SignupRequestRow[] = [];
-  #invites: InviteRow[] = [];
-  #emails: EmailRow[] = [];
-  #idempotencyKeys: IdempotencyKeyRow[] = [];
-  #rateLimitWindows: RateLimitWindowRow[] = [];
+export class InMemoryRetentionRepository implements IRetentionRepository {
+  readonly calls: IRetentionCall[] = [];
+  #signupRequests: ISignupRequestRow[] = [];
+  #invites: IInviteRow[] = [];
+  #emails: IEmailRow[] = [];
+  #idempotencyKeys: IIdempotencyKeyRow[] = [];
+  #rateLimitWindows: IRateLimitWindowRow[] = [];
   readonly #failures = new Map<Method, Error>();
 
-  addSignupRequest(row: SignupRequestRow): void {
+  addSignupRequest(row: ISignupRequestRow): void {
     this.#signupRequests.push(row);
   }
 
-  addInvite(row: InviteRow): void {
+  addInvite(row: IInviteRow): void {
     this.#invites.push(row);
   }
 
-  addEmail(row: EmailRow): void {
+  addEmail(row: IEmailRow): void {
     this.#emails.push(row);
   }
 
-  addIdempotencyKey(row: IdempotencyKeyRow): void {
+  addIdempotencyKey(row: IIdempotencyKeyRow): void {
     this.#idempotencyKeys.push(row);
   }
 
-  addRateLimitWindow(row: RateLimitWindowRow): void {
+  addRateLimitWindow(row: IRateLimitWindowRow): void {
     this.#rateLimitWindows.push(row);
   }
 
@@ -80,11 +80,11 @@ export class InMemoryRetentionRepository implements RetentionRepository {
     };
   }
 
-  remainingEmails(): readonly EmailRow[] {
+  remainingEmails(): readonly IEmailRow[] {
     return [...this.#emails];
   }
 
-  callsTo(method: Method): RetentionCall[] {
+  callsTo(method: Method): IRetentionCall[] {
     return this.calls.filter((call) => call.method === method);
   }
 

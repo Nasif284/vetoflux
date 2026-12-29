@@ -6,14 +6,14 @@ import { SharedErrors } from "../../domain/errors/shared.errors.ts";
 const WINDOW_ORIGIN_MS = Date.UTC(2000, 0, 1);
 const MS_PER_SECOND = 1000;
 
-export interface RateLimitCount {
+export interface IRateLimitCount {
   scope: string;
   subject: string;
   limit: number;
   windowSeconds: number;
 }
 
-export interface RateLimitAnswer {
+export interface IRateLimitAnswer {
   allowed: boolean;
   retryAfterSeconds: number;
 }
@@ -28,7 +28,7 @@ export class PrismaRateLimiter {
     this.#clock = clock;
   }
 
-  async hit(input: RateLimitCount): Promise<RateLimitAnswer> {
+  async hit(input: IRateLimitCount): Promise<IRateLimitAnswer> {
     const keyHash = sha256(`${input.scope}|${input.subject}`);
     let rows: { allowed: boolean }[];
     try {

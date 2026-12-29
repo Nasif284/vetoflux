@@ -1,19 +1,19 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { useUpdateAgent } from "../hooks/use-update-agent.ts";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import { mapAgentWriteError } from "../messages/agents.messages.ts";
 import { ConfirmAgentDialog } from "./confirm-agent-dialog.tsx";
 
-export interface PauseAgentDialogProps {
+export interface IPauseAgentDialogProps {
   readonly workspaceId: string;
-  readonly agent: AgentSummary;
+  readonly agent: IAgentSummary;
   readonly onClose: () => void;
 }
 
-export function PauseAgentDialog({ workspaceId, agent, onClose }: PauseAgentDialogProps) {
+export function PauseAgentDialog({ workspaceId, agent, onClose }: IPauseAgentDialogProps) {
   const updateAgent = useUpdateAgent(workspaceId, agent.id);
-  const [error, setError] = useState<DisplayError | null>(null);
+  const [error, setError] = useState<IDisplayError | null>(null);
 
   return (
     <ConfirmAgentDialog

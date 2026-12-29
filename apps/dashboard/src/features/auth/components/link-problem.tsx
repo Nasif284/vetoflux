@@ -1,13 +1,13 @@
 import { Link } from "react-router";
 import { AuthLayout } from "../../../shared/ui/auth-layout.tsx";
 
-export interface LinkProblemProps {
+export interface ILinkProblemProps {
   readonly kind: "expired" | "conflict";
   readonly signUpPath: string;
   readonly loginPath: string;
 }
 
-export function LinkProblem({ kind, signUpPath, loginPath }: LinkProblemProps) {
+export function LinkProblem({ kind, signUpPath, loginPath }: ILinkProblemProps) {
   const isConflict = kind === "conflict";
   const title = isConflict
     ? "You already have an account"

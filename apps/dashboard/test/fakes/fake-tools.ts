@@ -16,7 +16,7 @@ export type FakeFingerprintRecord = Omit<
   "toolId" | "isCurrent" | "isApproved"
 >;
 
-export interface FakeToolRecord {
+export interface IFakeToolRecord {
   readonly id: string;
   readonly workspaceId: string;
   readonly upstreamId: string;
@@ -41,7 +41,7 @@ export type SeedDefinition = Partial<Omit<FakeFingerprintRecord, "definition">> 
   readonly definition?: ToolDefinition;
 };
 
-export interface SeedToolOptions {
+export interface ISeedToolOptions {
   readonly upstreamId: string;
   readonly name?: string;
   /** Oldest first; one pending definition by default. */
@@ -56,7 +56,7 @@ export interface SeedToolOptions {
   readonly lastSeenAt?: string;
 }
 
-export interface FakeSyncFailure {
+export interface IFakeSyncFailure {
   readonly status: number;
   readonly code: ErrorCode;
   readonly details?: readonly ErrorDetail[];
@@ -124,8 +124,8 @@ function newFingerprint(seed: SeedDefinition, name: string, createdAt: string) {
 export function newToolRecord(
   workspaceId: string,
   createdAt: string,
-  options: SeedToolOptions,
-): FakeToolRecord {
+  options: ISeedToolOptions,
+): IFakeToolRecord {
   const { name = "fetch_url", versions = [{}], approved = null } = options;
   const fingerprints = versions.map((version) => newFingerprint(version, name, createdAt));
   const current = fingerprints[(options.current ?? fingerprints.length) - 1];
@@ -163,13 +163,13 @@ export function newToolRecord(
   };
 }
 
-export function touchTool(tool: FakeToolRecord): void {
+export function touchTool(tool: IFakeToolRecord): void {
   tool.version += 1;
   tool.updatedAt = new Date().toISOString();
 }
 
 /** The server lists this definition now: a known one becomes current again, a new one is added. */
-export function serveDefinition(tool: FakeToolRecord, definition: ToolDefinition): boolean {
+export function serveDefinition(tool: IFakeToolRecord, definition: ToolDefinition): boolean {
   const served = newFingerprint({ definition }, tool.name, new Date().toISOString());
   const known = tool.fingerprints.find(
     (fingerprint) =>
@@ -189,7 +189,7 @@ export function serveDefinition(tool: FakeToolRecord, definition: ToolDefinition
 }
 
 /** Status is derived, as in the API. */
-export function toToolResponse(tool: FakeToolRecord): ToolResponse {
+export function toToolResponse(tool: IFakeToolRecord): ToolResponse {
   const isApproved = tool.approvedFingerprintId === tool.currentFingerprintId;
   const status = tool.disabled ? "disabled" : isApproved ? "active" : "held";
   const title = currentFingerprint(tool).definition["title"];
@@ -212,7 +212,7 @@ export function toToolResponse(tool: FakeToolRecord): ToolResponse {
   };
 }
 
-export function currentFingerprint(tool: FakeToolRecord): FakeFingerprintRecord {
+export function currentFingerprint(tool: IFakeToolRecord): FakeFingerprintRecord {
   const current = tool.fingerprints.find(({ id }) => id === tool.currentFingerprintId);
   if (current === undefined) {
     throw new Error("The current definition is missing");
@@ -221,7 +221,7 @@ export function currentFingerprint(tool: FakeToolRecord): FakeFingerprintRecord 
 }
 
 export function toFingerprintResponse(
-  tool: FakeToolRecord,
+  tool: IFakeToolRecord,
   fingerprint: FakeFingerprintRecord,
 ): ToolFingerprintResponse {
   return {
@@ -234,7 +234,7 @@ export function toFingerprintResponse(
 
 /** The review rules of the API: null when the approval was saved, else its error code. */
 export function approveFingerprint(
-  tool: FakeToolRecord,
+  tool: IFakeToolRecord,
   fingerprint: FakeFingerprintRecord,
   userId: string,
 ): ErrorCode | null {
@@ -258,7 +258,7 @@ export function approveFingerprint(
 }
 
 export function rejectFingerprint(
-  tool: FakeToolRecord,
+  tool: IFakeToolRecord,
   fingerprint: FakeFingerprintRecord,
   userId: string,
 ): ErrorCode | null {
@@ -274,9 +274,9 @@ export function rejectFingerprint(
 
 /** Applies what the server lists to the known tools; `add` stores a tool seen for the first time. */
 export function applySync(
-  tools: readonly FakeToolRecord[],
+  tools: readonly IFakeToolRecord[],
   served: readonly ToolDefinition[],
-  add: (name: string, definition: ToolDefinition) => FakeToolRecord,
+  add: (name: string, definition: ToolDefinition) => IFakeToolRecord,
 ): SyncResult {
   const syncedAt = new Date().toISOString();
   const counts = { added: 0, changed: 0, removed: 0, restored: 0, unchanged: 0 };

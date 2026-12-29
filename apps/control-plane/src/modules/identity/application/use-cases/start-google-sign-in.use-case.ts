@@ -1,31 +1,31 @@
 import { ReturnPath } from "../../domain/value-objects/return-path.value-object.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { GoogleIdentity } from "../ports/services/google-identity.port.ts";
-import type { OAuthStateSealer } from "../ports/services/oauth-state-sealer.port.ts";
-import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
-import type { PkceGenerator } from "../ports/services/pkce-generator.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IGoogleIdentity } from "../ports/services/google-identity.port.ts";
+import type { IOAuthStateSealer } from "../ports/services/oauth-state-sealer.port.ts";
+import type { IOpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
+import type { IPkceGenerator } from "../ports/services/pkce-generator.port.ts";
 import {
   OAUTH_STATE_LIFETIME_MINUTES,
-  type StartGoogleSignIn,
-  type StartGoogleSignInInput,
-  type StartGoogleSignInResult,
+  type IStartGoogleSignIn,
+  type IStartGoogleSignInInput,
+  type IStartGoogleSignInResult,
 } from "../ports/use-cases/start-google-sign-in.use-case.port.ts";
 
 const MS_PER_MINUTE = 60_000;
 
-export class StartGoogleSignInUseCase implements StartGoogleSignIn {
-  readonly #google: GoogleIdentity;
-  readonly #pkce: PkceGenerator;
-  readonly #sealer: OAuthStateSealer;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #clock: Clock;
+export class StartGoogleSignInUseCase implements IStartGoogleSignIn {
+  readonly #google: IGoogleIdentity;
+  readonly #pkce: IPkceGenerator;
+  readonly #sealer: IOAuthStateSealer;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #clock: IClock;
 
   constructor(deps: {
-    google: GoogleIdentity;
-    pkce: PkceGenerator;
-    sealer: OAuthStateSealer;
-    tokens: OpaqueTokenFactory;
-    clock: Clock;
+    google: IGoogleIdentity;
+    pkce: IPkceGenerator;
+    sealer: IOAuthStateSealer;
+    tokens: IOpaqueTokenFactory;
+    clock: IClock;
   }) {
     this.#google = deps.google;
     this.#pkce = deps.pkce;
@@ -34,7 +34,7 @@ export class StartGoogleSignInUseCase implements StartGoogleSignIn {
     this.#clock = deps.clock;
   }
 
-  async execute(input: StartGoogleSignInInput): Promise<StartGoogleSignInResult> {
+  async execute(input: IStartGoogleSignInInput): Promise<IStartGoogleSignInResult> {
     const returnTo = ReturnPath.create(input.returnTo);
 
     const state = this.#tokens.create().value;

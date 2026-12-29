@@ -1,5 +1,5 @@
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
-import type { ExternalLoginRepository } from "../../application/ports/repositories/external-login.repository.port.ts";
+import type { IExternalLoginRepository } from "../../application/ports/repositories/external-login.repository.port.ts";
 import type { ExternalLogin } from "../../domain/entities/external-login.entity.ts";
 import { isUniqueViolationOf } from "../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
@@ -9,7 +9,7 @@ const CONFLICT_INDEXES = [
   "uq_user_external_logins__user_id__provider",
 ];
 
-export class PrismaExternalLoginRepository implements ExternalLoginRepository {
+export class PrismaExternalLoginRepository implements IExternalLoginRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {

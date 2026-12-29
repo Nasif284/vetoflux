@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
@@ -9,9 +9,9 @@ import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { useAddUpstream } from "../hooks/use-add-upstream.ts";
 import type {
-  AddUpstreamInput,
+  IAddUpstreamInput,
   UpstreamKind,
-  UpstreamSummary,
+  IUpstreamSummary,
 } from "../interfaces/upstreams.interfaces.ts";
 import { mapAddUpstreamError } from "../messages/upstreams.messages.ts";
 import {
@@ -29,16 +29,16 @@ import { UpstreamCredentialCard } from "./upstream-credential-card.tsx";
 import { UpstreamKindCards } from "./upstream-kind-cards.tsx";
 import { UpstreamKindPicker } from "./upstream-kind-picker.tsx";
 
-export interface AddUpstreamFormProps {
+export interface IAddUpstreamFormProps {
   readonly workspaceId: string;
   readonly kind: UpstreamKind;
   readonly onKindChange: (kind: UpstreamKind) => void;
   /** Only for the cards layout: the flat one has no Cancel. */
   readonly onCancel?: () => void;
   /** Runs only while the form is still on screen. */
-  readonly onAdded: (upstream: UpstreamSummary) => void;
+  readonly onAdded: (upstream: IUpstreamSummary) => void;
   /** Runs for every added upstream, also when the person left the form meanwhile. */
-  readonly onSaved?: (upstream: UpstreamSummary) => void;
+  readonly onSaved?: (upstream: IUpstreamSummary) => void;
   readonly layout?: FormLayout;
 }
 
@@ -62,11 +62,11 @@ export function AddUpstreamForm({
   onAdded,
   onSaved,
   layout = FormLayouts.CARDS,
-}: AddUpstreamFormProps) {
+}: IAddUpstreamFormProps) {
   const formId = useId();
   const { run: addUpstream, isPending } = useAddUpstream(workspaceId, onSaved);
-  const [banner, setBanner] = useState<DisplayError | null>(null);
-  const form = useForm<AddUpstreamFormValues, unknown, AddUpstreamInput>({
+  const [banner, setBanner] = useState<IDisplayError | null>(null);
+  const form = useForm<AddUpstreamFormValues, unknown, IAddUpstreamInput>({
     resolver: zodResolver(addUpstreamSchema),
     defaultValues: emptyAddUpstreamForm(kind),
   });
@@ -78,7 +78,7 @@ export function AddUpstreamForm({
     onKindChange(nextKind);
   }
 
-  function submit(input: AddUpstreamInput): void {
+  function submit(input: IAddUpstreamInput): void {
     setBanner(null);
     addUpstream(input, {
       onDone: (upstream) => {

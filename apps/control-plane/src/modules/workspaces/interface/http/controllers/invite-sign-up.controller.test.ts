@@ -64,13 +64,13 @@ afterEach(async () => {
   app = undefined;
 });
 
-interface ParsedCookie {
+interface IParsedCookie {
   name: string;
   value: string;
   attributes: Map<string, string>;
 }
 
-function parseSetCookie(header: string): ParsedCookie {
+function parseSetCookie(header: string): IParsedCookie {
   const [pair = "", ...attributeParts] = header.split(";").map((part) => part.trim());
   const separator = pair.indexOf("=");
   const attributes = new Map<string, string>();
@@ -82,7 +82,7 @@ function parseSetCookie(header: string): ParsedCookie {
   return { name: pair.slice(0, separator), value: pair.slice(separator + 1), attributes };
 }
 
-function refreshCookieOf(response: LightMyRequestResponse): ParsedCookie | undefined {
+function refreshCookieOf(response: LightMyRequestResponse): IParsedCookie | undefined {
   const header = response.headers["set-cookie"];
   if (header === undefined) {
     return undefined;

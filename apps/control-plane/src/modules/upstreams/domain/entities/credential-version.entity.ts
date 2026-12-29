@@ -1,6 +1,6 @@
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 
-interface CredentialVersionState {
+interface ICredentialVersionState {
   version: number;
   hint: string;
   kekId: string;
@@ -8,13 +8,13 @@ interface CredentialVersionState {
   createdAt: Date;
 }
 
-export type CreateCredentialVersionInput = Omit<CredentialVersionState, "isCurrent">;
-export type RestoreCredentialVersionInput = CredentialVersionState;
+export type CreateCredentialVersionInput = Omit<ICredentialVersionState, "isCurrent">;
+export type RestoreCredentialVersionInput = ICredentialVersionState;
 
 export class CredentialVersion {
-  readonly #state: CredentialVersionState;
+  readonly #state: ICredentialVersionState;
 
-  private constructor(state: CredentialVersionState) {
+  private constructor(state: ICredentialVersionState) {
     this.#state = state;
   }
 

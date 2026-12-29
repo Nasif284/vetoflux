@@ -52,7 +52,7 @@ async function seedWorkspace(admin: PrismaClient, id: string, slug: string, name
     VALUES (gen_random_uuid(), ${id}::uuid, ${USER_A}::uuid, 'owner', now())`;
 }
 
-interface SeedInviteOptions {
+interface ISeedInviteOptions {
   role?: string;
   expiresAt?: Date;
   acceptedBy?: string | null;
@@ -64,7 +64,7 @@ function seedInvite(
   workspaceId: string,
   email: string,
   hashFill: number,
-  options: SeedInviteOptions = {},
+  options: ISeedInviteOptions = {},
 ): Promise<number> {
   const role = options.role ?? "viewer";
   const expiresAt = options.expiresAt ?? new Date(Date.now() + 3 * DAY_MS);

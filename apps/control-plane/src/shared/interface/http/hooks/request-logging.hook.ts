@@ -1,19 +1,19 @@
 import type { Logger } from "@vetoflux/logger";
 import { requestLoggerOf } from "./request-context.hook.ts";
 
-interface LoggedRequest {
+interface ILoggedRequest {
   id: string;
   method: string;
   routeOptions: { url?: string | undefined };
 }
-interface LoggedReply {
+interface ILoggedReply {
   statusCode: number;
   elapsedTime: number;
 }
 
 export function createRequestLoggingHook(
   logger: Logger,
-): (request: LoggedRequest, reply: LoggedReply) => Promise<void> {
+): (request: ILoggedRequest, reply: ILoggedReply) => Promise<void> {
   return (request, reply) => {
     const requestLogger = requestLoggerOf(request) ?? logger.child({ request_id: request.id });
     requestLogger.info(

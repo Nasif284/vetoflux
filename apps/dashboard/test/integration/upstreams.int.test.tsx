@@ -9,7 +9,7 @@ import {
   type FakeUpstreamRecord,
   type SeedUpstreamOptions,
 } from "../fakes/fake-api-server.ts";
-import { createTestQueryClient, renderApp, type RenderedApp } from "../support/render-app.tsx";
+import { createTestQueryClient, renderApp, type IRenderedApp } from "../support/render-app.tsx";
 
 const WS_ID = "ws_00000000-0000-4000-8000-000000000001";
 const UPSTREAMS_API = `/api/v1/workspaces/${WS_ID}/upstreams`;
@@ -23,7 +23,7 @@ const NEEDS_CREDENTIAL = /this auth type needs a credential\./i;
 
 type Role = "owner" | "admin" | "approver" | "viewer";
 
-interface Page {
+interface IPage {
   readonly user: UserEvent;
 }
 
@@ -115,17 +115,17 @@ function bodiesOf(server: FakeApiServer, method: string): unknown[] {
     .map((req) => req.body);
 }
 
-function openList(search = ""): RenderedApp {
+function openList(search = ""): IRenderedApp {
   return renderApp({ initialEntries: [`${UPSTREAMS_URL}${search}`] });
 }
 
-async function openAdd(): Promise<RenderedApp> {
+async function openAdd(): Promise<IRenderedApp> {
   const app = renderApp({ initialEntries: [NEW_URL] });
   await screen.findByRole("heading", { level: 1, name: "Add upstream" });
   return app;
 }
 
-async function openUpstream(upstream: FakeUpstreamRecord, search = ""): Promise<RenderedApp> {
+async function openUpstream(upstream: FakeUpstreamRecord, search = ""): Promise<IRenderedApp> {
   const app = renderApp({ initialEntries: [`${UPSTREAMS_URL}/${upstream.id}${search}`] });
   await screen.findByRole("heading", { level: 1, name: upstream.name });
   return app;
@@ -154,7 +154,7 @@ function radio(name: RegExp): HTMLElement {
   return screen.getByRole("radio", { name });
 }
 
-async function replaceText(page: Page, input: HTMLElement, text: string): Promise<void> {
+async function replaceText(page: IPage, input: HTMLElement, text: string): Promise<void> {
   await page.user.clear(input);
   if (text !== "") {
     await page.user.type(input, text);
@@ -162,7 +162,7 @@ async function replaceText(page: Page, input: HTMLElement, text: string): Promis
 }
 
 async function fillRemote(
-  page: Page,
+  page: IPage,
   values: { readonly name?: string; readonly url?: string; readonly token?: string } = {},
 ): Promise<void> {
   const { name = "acme-helpdesk", url = SERVER_URL, token = SECRET } = values;
@@ -173,19 +173,19 @@ async function fillRemote(
   }
 }
 
-async function chooseAuth(page: Page, authType: string, scope?: HTMLElement): Promise<void> {
+async function chooseAuth(page: IPage, authType: string, scope?: HTMLElement): Promise<void> {
   await page.user.selectOptions(field("Authentication", scope), authType);
 }
 
-async function clickAdd(page: Page): Promise<void> {
+async function clickAdd(page: IPage): Promise<void> {
   await page.user.click(button(/^add upstream$/i));
 }
 
-async function clickTest(page: Page): Promise<void> {
+async function clickTest(page: IPage): Promise<void> {
   await page.user.click(button(/^test connection$/i));
 }
 
-async function openRotate(page: Page, title: RegExp): Promise<HTMLElement> {
+async function openRotate(page: IPage, title: RegExp): Promise<HTMLElement> {
   const trigger = await screen.findByRole("button", {
     name: /^(rotate credential|add credential)$/i,
   });
@@ -193,7 +193,7 @@ async function openRotate(page: Page, title: RegExp): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: title });
 }
 
-async function openArchive(page: Page): Promise<HTMLElement> {
+async function openArchive(page: IPage): Promise<HTMLElement> {
   await page.user.click(button(/^archive$/i));
   return screen.findByRole("dialog", { name: /^archive acme-commerce\?$/i });
 }
@@ -863,7 +863,7 @@ describe("upstreams: test connection", () => {
     expect(testButton()).toBeInTheDocument();
   });
 
-  it.each<[string, (page: Page) => Promise<void>]>([
+  it.each<[string, (page: IPage) => Promise<void>]>([
     ["server URL", (page) => page.user.type(field("Server URL"), "-v2")],
     ["transport", (page) => page.user.selectOptions(field("Transport"), "sse")],
     ["authentication", (page) => chooseAuth(page, "none")],
@@ -1664,7 +1664,7 @@ describe("upstreams: settings", () => {
     expect(server.requestCount("DELETE", `${UPSTREAMS_API}/${upstream.id}`)).toBe(1);
   });
 
-  it.each<[string, string, (page: Page) => Promise<void>]>([
+  it.each<[string, string, (page: IPage) => Promise<void>]>([
     [
       "save",
       "",

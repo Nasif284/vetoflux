@@ -2,12 +2,12 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { ToolStatuses, useToolCount } from "../../tools/index.ts";
 import { heldToolsTitle } from "../messages/get-started.messages.ts";
 
-export interface HeldToolsBannerProps {
+export interface IHeldToolsBannerProps {
   readonly workspaceId: string;
 }
 
 /** Counts the whole workspace, like the number beside Tools in the sidebar. */
-export function HeldToolsBanner({ workspaceId }: HeldToolsBannerProps) {
+export function HeldToolsBanner({ workspaceId }: IHeldToolsBannerProps) {
   const heldQuery = useToolCount(workspaceId, { status: ToolStatuses.HELD, upstreamId: null });
 
   if (!heldQuery.isSuccess || heldQuery.data === 0) {

@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:
 import { createServer, type Server } from "node:https";
 import type { AddressInfo, Socket } from "node:net";
 
-export interface ReceivedRequest {
+export interface IReceivedRequest {
   method: string;
   url: string;
   headers: IncomingHttpHeaders;
@@ -11,7 +11,7 @@ export interface ReceivedRequest {
 
 export type FakeHttpsHandler = (request: IncomingMessage, response: ServerResponse) => void;
 
-export interface FakeHttpsServerOptions {
+export interface IFakeHttpsServerOptions {
   key: string;
   cert: string;
   handler: FakeHttpsHandler;
@@ -20,11 +20,11 @@ export interface FakeHttpsServerOptions {
 export class FakeHttpsServer {
   readonly #server: Server;
   readonly #sockets = new Set<Socket>();
-  readonly requests: ReceivedRequest[] = [];
+  readonly requests: IReceivedRequest[] = [];
   /** Raw TCP connections, counted before any TLS handshake. */
   connections = 0;
 
-  private constructor(options: FakeHttpsServerOptions) {
+  private constructor(options: IFakeHttpsServerOptions) {
     this.#server = createServer({ key: options.key, cert: options.cert }, (request, response) => {
       const chunks: Buffer[] = [];
       request.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -45,7 +45,7 @@ export class FakeHttpsServer {
     });
   }
 
-  static async start(options: FakeHttpsServerOptions): Promise<FakeHttpsServer> {
+  static async start(options: IFakeHttpsServerOptions): Promise<FakeHttpsServer> {
     const server = new FakeHttpsServer(options);
     await new Promise<void>((resolve) => server.#server.listen(0, "127.0.0.1", resolve));
     return server;

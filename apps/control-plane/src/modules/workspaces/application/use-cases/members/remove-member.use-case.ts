@@ -1,11 +1,11 @@
 import { DomainError } from "@vetoflux/errors";
 import { OwnershipRules } from "../../../domain/services/ownership-rules.ts";
 import { MembershipId } from "../../../domain/value-objects/membership-id.value-object.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  RemoveMember,
-  RemoveMemberInput,
+  IRemoveMember,
+  IRemoveMemberInput,
 } from "../../ports/use-cases/members/remove-member.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
@@ -23,17 +23,17 @@ function checkedMembershipId(raw: string): MembershipId {
   }
 }
 
-export class RemoveMemberUseCase implements RemoveMember {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #clock: Clock;
+export class RemoveMemberUseCase implements IRemoveMember {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #clock: IClock;
   readonly #rules = new OwnershipRules();
 
-  constructor(deps: { transaction: WorkspacesTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IWorkspacesTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: RemoveMemberInput): Promise<void> {
+  async execute(input: IRemoveMemberInput): Promise<void> {
     const membershipId = checkedMembershipId(input.membershipId);
     const { workspaceId, userId } = input;
 

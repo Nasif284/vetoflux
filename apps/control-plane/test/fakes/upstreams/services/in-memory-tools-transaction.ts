@@ -1,6 +1,6 @@
 import type {
-  ToolsTransaction,
-  ToolsTransactionRepositories,
+  IToolsTransaction,
+  IToolsTransactionRepositories,
 } from "../../../../src/modules/upstreams/application/ports/services/tools-transaction.port.ts";
 import { ToolFingerprintStatuses } from "../../../../src/modules/upstreams/domain/enums/tool-fingerprint-status.enum.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
@@ -15,7 +15,7 @@ import { InMemoryUpstreamCredentialRepository } from "../repositories/in-memory-
 import { InMemoryUpstreamRepository } from "../repositories/in-memory-upstream.repository.ts";
 import type { InMemoryUpstreamsStore } from "../repositories/in-memory-upstreams-store.ts";
 
-export class InMemoryToolsTransaction implements ToolsTransaction {
+export class InMemoryToolsTransaction implements IToolsTransaction {
   readonly workspacesSeen: { workspaceId: WorkspaceId; userId: UserId }[] = [];
   readonly #store: InMemoryUpstreamsStore;
   readonly repositories: {
@@ -47,7 +47,7 @@ export class InMemoryToolsTransaction implements ToolsTransaction {
 
   async asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
-    work: (repositories: ToolsTransactionRepositories) => Promise<T>,
+    work: (repositories: IToolsTransactionRepositories) => Promise<T>,
   ): Promise<T> {
     this.workspacesSeen.push({ ...scope });
     const before = this.#store.snapshot();

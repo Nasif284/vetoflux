@@ -1,19 +1,19 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { PageInfo } from "../../../../../../shared/domain/value-objects/pagination.value-object.ts";
-import type { MyInvite } from "../../repositories/my-invite.repository.port.ts";
+import type { IPageInfo } from "../../../../../../shared/domain/value-objects/pagination.value-object.ts";
+import type { IMyInvite } from "../../repositories/my-invite.repository.port.ts";
 
-export interface ListMyInvitesInput {
+export interface IListMyInvitesInput {
   userId: UserId;
   page?: number;
   limit?: number;
 }
 
-export interface ListMyInvitesResult extends PageInfo {
-  items: MyInvite[];
+export interface IListMyInvitesResult extends IPageInfo {
+  items: IMyInvite[];
 }
 
-export interface ListMyInvites {
-  execute(input: ListMyInvitesInput): Promise<ListMyInvitesResult>;
+export interface IListMyInvites {
+  execute(input: IListMyInvitesInput): Promise<IListMyInvitesResult>;
 }
 
 export const LIST_MY_INVITES = Symbol("ListMyInvites");

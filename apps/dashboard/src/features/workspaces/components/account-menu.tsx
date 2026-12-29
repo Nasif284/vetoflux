@@ -11,13 +11,13 @@ import { ROLE_LABELS } from "../constants/roles.ts";
 import type { WorkspaceRole } from "../interfaces/workspaces.interfaces.ts";
 import { mapSignOutError } from "../messages/workspaces.messages.ts";
 
-export interface AccountMenuProps {
+export interface IAccountMenuProps {
   readonly displayName: string;
   readonly email: string;
   readonly role?: WorkspaceRole;
 }
 
-export function AccountMenu({ displayName, email, role }: AccountMenuProps) {
+export function AccountMenu({ displayName, email, role }: IAccountMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);

@@ -6,32 +6,32 @@ import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-t
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
 import { KeyFormat } from "../../domain/services/key-format.ts";
 import { AgentKeyId } from "../../domain/value-objects/agent-key-id.value-object.ts";
-import type { AgentKeyHasher } from "../ports/services/agent-key-hasher.port.ts";
-import type { AgentKeySecretGenerator } from "../ports/services/agent-key-secret-generator.port.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IAgentKeyHasher } from "../ports/services/agent-key-hasher.port.ts";
+import type { IAgentKeySecretGenerator } from "../ports/services/agent-key-secret-generator.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
 import type {
-  CreateAgentKey,
-  CreateAgentKeyInput,
-  CreateAgentKeyResult,
+  ICreateAgentKey,
+  ICreateAgentKeyInput,
+  ICreateAgentKeyResult,
 } from "../ports/use-cases/create-agent-key.use-case.port.ts";
 import { toAgentKeySummary } from "../mappers/agent-key-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 
-export class CreateAgentKeyUseCase implements CreateAgentKey {
-  readonly #transaction: AgentsTransaction;
-  readonly #generator: AgentKeySecretGenerator;
-  readonly #hasher: AgentKeyHasher;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
+export class CreateAgentKeyUseCase implements ICreateAgentKey {
+  readonly #transaction: IAgentsTransaction;
+  readonly #generator: IAgentKeySecretGenerator;
+  readonly #hasher: IAgentKeyHasher;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
 
   constructor(deps: {
-    transaction: AgentsTransaction;
-    generator: AgentKeySecretGenerator;
-    hasher: AgentKeyHasher;
-    ids: IdGenerator;
-    clock: Clock;
+    transaction: IAgentsTransaction;
+    generator: IAgentKeySecretGenerator;
+    hasher: IAgentKeyHasher;
+    ids: IIdGenerator;
+    clock: IClock;
   }) {
     this.#transaction = deps.transaction;
     this.#generator = deps.generator;
@@ -40,7 +40,7 @@ export class CreateAgentKeyUseCase implements CreateAgentKey {
     this.#clock = deps.clock;
   }
 
-  async execute(input: CreateAgentKeyInput): Promise<CreateAgentKeyResult> {
+  async execute(input: ICreateAgentKeyInput): Promise<ICreateAgentKeyResult> {
     const agentId = checkedAgentId(input.agentId);
     const { workspaceId, userId } = input;
     const mode = input.mode ?? AgentKeyModes.LIVE;

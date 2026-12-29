@@ -1,4 +1,4 @@
-import type { TabItem } from "../../../shared/ui/tabs.tsx";
+import type { ITabItem } from "../../../shared/ui/tabs.tsx";
 
 export const SnippetClients = {
   MCP_CLIENT: "mcp_client",
@@ -22,7 +22,7 @@ export const SnippetLanguages = {
 
 export type SnippetLanguage = (typeof SnippetLanguages)[keyof typeof SnippetLanguages];
 
-export const LANGUAGE_TAB_ITEMS: readonly TabItem<SnippetLanguage>[] = [
+export const LANGUAGE_TAB_ITEMS: readonly ITabItem<SnippetLanguage>[] = [
   { id: SnippetLanguages.PYTHON, label: "Python" },
   { id: SnippetLanguages.TYPESCRIPT, label: "TypeScript" },
   { id: SnippetLanguages.CURL, label: "cURL" },

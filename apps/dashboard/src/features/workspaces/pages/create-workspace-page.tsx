@@ -5,7 +5,7 @@ import { useMe } from "../hooks/use-me.ts";
 import { parseFromSearch } from "../validators/from-search.schema.ts";
 import { workspaceSlugSchema } from "../validators/workspace-slug.schema.ts";
 
-export interface CreateWorkspacePageProps {
+export interface ICreateWorkspacePageProps {
   readonly buildInviteTeamPath: (slug: string) => string;
   readonly buildMembersPath: (slug: string) => string;
 }
@@ -13,7 +13,7 @@ export interface CreateWorkspacePageProps {
 export function CreateWorkspacePage({
   buildInviteTeamPath,
   buildMembersPath,
-}: CreateWorkspacePageProps) {
+}: ICreateWorkspacePageProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const meQuery = useMe();

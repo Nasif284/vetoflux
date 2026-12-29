@@ -1,11 +1,11 @@
 import { formatDateTime, formatShortDateTime } from "../../../shared/lib/format-date.ts";
 import { Badge, type BadgeTone } from "../../../shared/ui/badge.tsx";
-import type { FingerprintStatus, ToolVersion } from "../interfaces/tools.interfaces.ts";
+import type { FingerprintStatus, IToolVersion } from "../interfaces/tools.interfaces.ts";
 import { versionLabel } from "../lib/review-state.ts";
 import { reviewerName } from "../messages/review.messages.ts";
 
-export interface HistoryRowProps {
-  readonly version: ToolVersion;
+export interface IHistoryRowProps {
+  readonly version: IToolVersion;
   /** `undefined` when the members could not be loaded. */
   readonly memberNames: ReadonlyMap<string, string> | undefined;
 }
@@ -19,7 +19,7 @@ const STATUS_BADGES: Record<
   rejected: { tone: "blocked", label: "Rejected" },
 };
 
-export function HistoryRow({ version, memberNames }: HistoryRowProps) {
+export function HistoryRow({ version, memberNames }: IHistoryRowProps) {
   const { tone, label } = STATUS_BADGES[version.status];
 
   return (

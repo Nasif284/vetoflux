@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
 import { UpstreamRequestError } from "../http/upstream-request-error.ts";
-import { readServerSentEvents, type ServerSentEvent } from "./sse-parser.ts";
+import { readServerSentEvents, type IServerSentEvent } from "./sse-parser.ts";
 
 const LIMIT = 1024;
 const SMALL_LIMIT = 10;
@@ -17,8 +17,8 @@ async function* bodyOf(chunks: readonly Uint8Array[]): AsyncGenerator<Uint8Array
 async function collect(
   body: AsyncIterable<Uint8Array>,
   maxEventBytes: number = LIMIT,
-): Promise<ServerSentEvent[]> {
-  const events: ServerSentEvent[] = [];
+): Promise<IServerSentEvent[]> {
+  const events: IServerSentEvent[] = [];
   for await (const event of readServerSentEvents(body, maxEventBytes)) events.push(event);
   return events;
 }
@@ -26,7 +26,7 @@ async function collect(
 const read = (text: string, maxEventBytes: number = LIMIT) =>
   collect(bodyOf([Buffer.from(text)]), maxEventBytes);
 
-const message = (data: string): ServerSentEvent => ({ event: "message", data });
+const message = (data: string): IServerSentEvent => ({ event: "message", data });
 
 async function rejectionOf(work: Promise<unknown>): Promise<UpstreamRequestError> {
   const reason = await work.then(

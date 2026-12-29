@@ -15,8 +15,8 @@ import { DenyAllWorkspaceAuthorizer } from "./deny-all.authenticators.ts";
 import {
   WORKSPACE_AUTHORIZER,
   WorkspaceAccessGuard,
-  type WorkspaceAccessRequest,
-  type WorkspaceAuthorizer,
+  type IWorkspaceAccessRequest,
+  type IWorkspaceAuthorizer,
 } from "./workspace-access.guard.ts";
 
 const WS_A = "0193a5b2-7c4e-7d1f-9a2b-3c4d5e6f7a8b";
@@ -86,7 +86,7 @@ class PlainController {
   }
 }
 
-class RejectingAuthorizer implements WorkspaceAuthorizer {
+class RejectingAuthorizer implements IWorkspaceAuthorizer {
   readonly #error: Error;
   constructor(error: Error) {
     this.#error = error;
@@ -99,7 +99,7 @@ class RejectingAuthorizer implements WorkspaceAuthorizer {
   }
 }
 
-class SyncThrowingAuthorizer implements WorkspaceAuthorizer {
+class SyncThrowingAuthorizer implements IWorkspaceAuthorizer {
   authorize(): Promise<boolean> {
     throw new Error("sync boom");
   }
@@ -108,7 +108,7 @@ class SyncThrowingAuthorizer implements WorkspaceAuthorizer {
   }
 }
 
-class ResolvingAuthorizer implements WorkspaceAuthorizer {
+class ResolvingAuthorizer implements IWorkspaceAuthorizer {
   readonly #result: unknown;
   constructor(result: unknown) {
     this.#result = result;
@@ -128,7 +128,7 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function setup(authorizer: WorkspaceAuthorizer): Promise<NestFastifyApplication> {
+async function setup(authorizer: IWorkspaceAuthorizer): Promise<NestFastifyApplication> {
   const logger = createLogger({
     service: "control-plane",
     level: "trace",
@@ -158,11 +158,11 @@ async function setup(authorizer: WorkspaceAuthorizer): Promise<NestFastifyApplic
   return created;
 }
 
-function grant(workspaceId: string, action: string, userId = "user-1"): WorkspaceAccessRequest {
+function grant(workspaceId: string, action: string, userId = "user-1"): IWorkspaceAccessRequest {
   return { userId, workspaceId, action };
 }
 
-function fakeWith(...grants: WorkspaceAccessRequest[]): FakeWorkspaceAuthorizer {
+function fakeWith(...grants: IWorkspaceAccessRequest[]): FakeWorkspaceAuthorizer {
   return new FakeWorkspaceAuthorizer(["read", "manage_agents"], grants);
 }
 

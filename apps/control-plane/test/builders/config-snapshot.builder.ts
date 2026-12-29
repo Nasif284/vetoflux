@@ -1,11 +1,11 @@
 import type {
-  ConfigSnapshot,
-  SnapshotAgent,
-  SnapshotGrant,
-  SnapshotKey,
-  SnapshotTool,
-  SnapshotUpstream,
-  SnapshotWorkspace,
+  IConfigSnapshot,
+  ISnapshotAgent,
+  ISnapshotGrant,
+  ISnapshotKey,
+  ISnapshotTool,
+  ISnapshotUpstream,
+  ISnapshotWorkspace,
 } from "../../src/modules/config-publish/domain/value-objects/config-snapshot.value-object.ts";
 import { ConfigVersion } from "../../src/modules/config-publish/domain/value-objects/config-version.value-object.ts";
 import { WorkspaceId } from "../../src/shared/domain/value-objects/workspace-id.value-object.ts";
@@ -14,7 +14,7 @@ export const SNAPSHOT_WORKSPACE_ID = WorkspaceId.create("0193a5e0-7b1c-7d2e-8f3a
 export const SNAPSHOT_AGENT_ID = "0193a5e0-7b1c-7d2e-8f3a-0000000000a1";
 export const SNAPSHOT_UPSTREAM_ID = "0193a5e0-7b1c-7d2e-8f3a-0000000000b1";
 
-export function aSnapshotGrant(overrides: Partial<SnapshotGrant> = {}): SnapshotGrant {
+export function aSnapshotGrant(overrides: Partial<ISnapshotGrant> = {}): ISnapshotGrant {
   return {
     upstreamId: SNAPSHOT_UPSTREAM_ID,
     toolScope: "all",
@@ -25,7 +25,7 @@ export function aSnapshotGrant(overrides: Partial<SnapshotGrant> = {}): Snapshot
   };
 }
 
-export function aSnapshotAgent(overrides: Partial<SnapshotAgent> = {}): SnapshotAgent {
+export function aSnapshotAgent(overrides: Partial<ISnapshotAgent> = {}): ISnapshotAgent {
   return {
     id: SNAPSHOT_AGENT_ID,
     name: "support-bot",
@@ -44,8 +44,8 @@ export function aSnapshotAgent(overrides: Partial<SnapshotAgent> = {}): Snapshot
 
 export function aSnapshotKey(
   hashByte: number,
-  overrides: Partial<Omit<SnapshotKey, "keyHash">> = {},
-): SnapshotKey {
+  overrides: Partial<Omit<ISnapshotKey, "keyHash">> = {},
+): ISnapshotKey {
   return {
     agentId: SNAPSHOT_AGENT_ID,
     agentArchived: false,
@@ -57,7 +57,7 @@ export function aSnapshotKey(
   };
 }
 
-export function aSnapshotTool(overrides: Partial<SnapshotTool> = {}): SnapshotTool {
+export function aSnapshotTool(overrides: Partial<ISnapshotTool> = {}): ISnapshotTool {
   return {
     id: "0193a5e0-7b1c-7d2e-8f3a-0000000000c1",
     name: "search",
@@ -72,7 +72,7 @@ export function aSnapshotTool(overrides: Partial<SnapshotTool> = {}): SnapshotTo
   };
 }
 
-export function aSnapshotUpstream(overrides: Partial<SnapshotUpstream> = {}): SnapshotUpstream {
+export function aSnapshotUpstream(overrides: Partial<ISnapshotUpstream> = {}): ISnapshotUpstream {
   return {
     id: SNAPSHOT_UPSTREAM_ID,
     name: "github-mcp",
@@ -99,10 +99,10 @@ export function aSnapshotUpstream(overrides: Partial<SnapshotUpstream> = {}): Sn
 }
 
 export function aConfigSnapshot(
-  overrides: Partial<Omit<ConfigSnapshot, "workspace">> & {
-    workspace?: Partial<SnapshotWorkspace>;
+  overrides: Partial<Omit<IConfigSnapshot, "workspace">> & {
+    workspace?: Partial<ISnapshotWorkspace>;
   } = {},
-): ConfigSnapshot {
+): IConfigSnapshot {
   return {
     agents: overrides.agents ?? [aSnapshotAgent()],
     keys: overrides.keys ?? [aSnapshotKey(1)],

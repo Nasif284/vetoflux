@@ -1,16 +1,16 @@
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
 import type {
-  ListToolFingerprintsResult,
-  ToolFingerprintSummary,
+  IListToolFingerprintsResult,
+  IToolFingerprintSummary,
 } from "../../../application/ports/use-cases/tools/list-tool-fingerprints.use-case.port.ts";
 import { toPublicToolFingerprintId } from "../ids/tool-fingerprint-id.ts";
 import { toPublicToolId } from "../ids/tool-id.ts";
 import { toPublicUserId } from "../ids/user-id.ts";
-import type { ToolFingerprintResponse } from "../schemas/tool-fingerprint.response.ts";
+import type { IToolFingerprintResponse } from "../schemas/tool-fingerprint.response.ts";
 
 export function toToolFingerprintResponse(
-  summary: ToolFingerprintSummary,
-): ToolFingerprintResponse {
+  summary: IToolFingerprintSummary,
+): IToolFingerprintResponse {
   return {
     id: toPublicToolFingerprintId(summary.id),
     toolId: toPublicToolId(summary.toolId),
@@ -28,8 +28,8 @@ export function toToolFingerprintResponse(
 }
 
 export function toToolFingerprintPage(
-  result: ListToolFingerprintsResult,
-): Page<ToolFingerprintResponse> {
+  result: IListToolFingerprintsResult,
+): IPage<IToolFingerprintResponse> {
   return {
     data: result.items.map(toToolFingerprintResponse),
     meta: {

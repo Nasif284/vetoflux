@@ -1,9 +1,9 @@
-import { LocalKeyEncryptionKey, sealEnvelope, type KeyEncryptionKey } from "@vetoflux/crypto";
+import { LocalKeyEncryptionKey, sealEnvelope, type IKeyEncryptionKey } from "@vetoflux/crypto";
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { SealedCredential } from "../../../application/ports/services/credential-sealer.port.ts";
+import type { ISealedCredential } from "../../../application/ports/services/credential-sealer.port.ts";
 import { AuthTypes, type AuthType } from "../../../domain/enums/auth-type.enum.ts";
 import { CredentialBinding } from "../../../domain/value-objects/credential-binding.value-object.ts";
 import { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
@@ -26,7 +26,7 @@ const BINDING = CredentialBinding.create({
 
 const encoder = new TextEncoder();
 
-class UnreachableKek implements KeyEncryptionKey {
+class UnreachableKek implements IKeyEncryptionKey {
   readonly id = KEK.id;
 
   wrap(dek: Uint8Array, associatedData: string): Promise<Uint8Array> {
@@ -38,11 +38,11 @@ class UnreachableKek implements KeyEncryptionKey {
   }
 }
 
-function sealBearer(): Promise<SealedCredential> {
+function sealBearer(): Promise<ISealedCredential> {
   return new EnvelopeCredentialSealer(KEK).seal(UpstreamCredential.bearer(VALUE), BINDING);
 }
 
-function sealBytes(plaintext: Uint8Array): Promise<SealedCredential> {
+function sealBytes(plaintext: Uint8Array): Promise<ISealedCredential> {
   return sealEnvelope(KEK, plaintext, BINDING.associatedData());
 }
 

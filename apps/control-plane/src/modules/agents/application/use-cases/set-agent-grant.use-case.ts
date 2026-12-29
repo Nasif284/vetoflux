@@ -5,14 +5,14 @@ import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { GrantableUpstreamKinds } from "../../domain/enums/grantable-upstream-kind.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
-import type { AgentGrantRepository } from "../ports/repositories/agent-grant.repository.port.ts";
-import type { GrantableToolRepository } from "../ports/repositories/grantable-tool.repository.port.ts";
-import type { AgentsTransaction } from "../ports/services/agents-transaction.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IAgentGrantRepository } from "../ports/repositories/agent-grant.repository.port.ts";
+import type { IGrantableToolRepository } from "../ports/repositories/grantable-tool.repository.port.ts";
+import type { IAgentsTransaction } from "../ports/services/agents-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
 import type {
-  SetAgentGrant,
-  SetAgentGrantInput,
+  ISetAgentGrant,
+  ISetAgentGrantInput,
   SetAgentGrantResult,
 } from "../ports/use-cases/set-agent-grant.use-case.port.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
@@ -37,7 +37,10 @@ function changedFieldsOf(before: AgentGrant, after: AgentGrant): string[] {
   return changed;
 }
 
-async function requireKnownTools(tools: GrantableToolRepository, grant: AgentGrant): Promise<void> {
+async function requireKnownTools(
+  tools: IGrantableToolRepository,
+  grant: AgentGrant,
+): Promise<void> {
   if (grant.allowedToolNames.isEmpty()) {
     return;
   }
@@ -49,7 +52,7 @@ async function requireKnownTools(tools: GrantableToolRepository, grant: AgentGra
 
 // Security: grants without a limit would make a bundle too large to publish, revocations included.
 async function requireWithinLimits(
-  grants: AgentGrantRepository,
+  grants: IAgentGrantRepository,
   previous: AgentGrant | null,
   stored: AgentGrant,
 ): Promise<void> {
@@ -67,18 +70,18 @@ async function requireWithinLimits(
   }
 }
 
-export class SetAgentGrantUseCase implements SetAgentGrant {
-  readonly #transaction: AgentsTransaction;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
+export class SetAgentGrantUseCase implements ISetAgentGrant {
+  readonly #transaction: IAgentsTransaction;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: AgentsTransaction; ids: IdGenerator; clock: Clock }) {
+  constructor(deps: { transaction: IAgentsTransaction; ids: IIdGenerator; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#ids = deps.ids;
     this.#clock = deps.clock;
   }
 
-  async execute(input: SetAgentGrantInput): Promise<SetAgentGrantResult> {
+  async execute(input: ISetAgentGrantInput): Promise<SetAgentGrantResult> {
     const agentId = checkedAgentId(input.agentId);
     const upstreamId = checkedUpstreamId(input.upstreamId, AgentsErrors.upstreamNotFound);
     const { workspaceId, userId } = input;

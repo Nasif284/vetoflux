@@ -1,16 +1,16 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Dialog } from "../../../shared/ui/dialog.tsx";
-import type { MemberSummary } from "../interfaces/members.interfaces.ts";
+import type { IMemberSummary } from "../interfaces/members.interfaces.ts";
 
-export interface RemoveMemberDialogProps {
-  readonly member: MemberSummary | null;
+export interface IRemoveMemberDialogProps {
+  readonly member: IMemberSummary | null;
   readonly workspaceName: string;
   readonly isPending: boolean;
-  readonly error: DisplayError | null;
+  readonly error: IDisplayError | null;
   readonly onCancel: () => void;
-  readonly onConfirm: (member: MemberSummary) => void;
+  readonly onConfirm: (member: IMemberSummary) => void;
 }
 
 export function RemoveMemberDialog({
@@ -20,7 +20,7 @@ export function RemoveMemberDialog({
   error,
   onCancel,
   onConfirm,
-}: RemoveMemberDialogProps) {
+}: IRemoveMemberDialogProps) {
   const title =
     member !== null
       ? `Remove ${member.displayName} (${member.email}) from ${workspaceName}?`

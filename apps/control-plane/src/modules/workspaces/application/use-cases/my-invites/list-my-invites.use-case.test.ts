@@ -18,7 +18,7 @@ import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspac
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { ListMyInvitesUseCase } from "./list-my-invites.use-case.ts";
-import type { ListMyInvitesInput } from "../../ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
+import type { IListMyInvitesInput } from "../../ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -126,7 +126,7 @@ function setup() {
     return id;
   }
 
-  async function failureOf(request: ListMyInvitesInput): Promise<DomainError> {
+  async function failureOf(request: IListMyInvitesInput): Promise<DomainError> {
     try {
       await listMyInvites.execute(request);
     } catch (error) {

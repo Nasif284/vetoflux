@@ -19,9 +19,9 @@ import { EmailAddress } from "../../../../shared/domain/value-objects/email-addr
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { TokenHash } from "../../../../shared/domain/value-objects/token-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { GoogleProfile } from "../ports/services/google-identity.port.ts";
+import type { IGoogleProfile } from "../ports/services/google-identity.port.ts";
 import { CompleteGoogleSignInUseCase } from "./complete-google-sign-in.use-case.ts";
-import type { CompleteGoogleSignInInput } from "../ports/use-cases/complete-google-sign-in.use-case.port.ts";
+import type { ICompleteGoogleSignInInput } from "../ports/use-cases/complete-google-sign-in.use-case.port.ts";
 import { IssueSessionUseCase } from "./issue-session.use-case.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -40,7 +40,7 @@ const SEALED_STATE = {
   expiresAt: new Date(T0.getTime() + STATE_LIFETIME_SECONDS * 1000),
 };
 
-function profile(overrides: Partial<GoogleProfile> = {}): GoogleProfile {
+function profile(overrides: Partial<IGoogleProfile> = {}): IGoogleProfile {
   return {
     subject: SUBJECT,
     email: EMAIL,
@@ -87,8 +87,8 @@ function setup() {
   const sealedState = sealer.seal(SEALED_STATE);
 
   function validInput(
-    overrides: Partial<CompleteGoogleSignInInput> = {},
-  ): CompleteGoogleSignInInput {
+    overrides: Partial<ICompleteGoogleSignInInput> = {},
+  ): ICompleteGoogleSignInInput {
     return {
       code: "code-1",
       state: SEALED_STATE.state,
@@ -99,11 +99,11 @@ function setup() {
     };
   }
 
-  function run(overrides: Partial<CompleteGoogleSignInInput> = {}) {
+  function run(overrides: Partial<ICompleteGoogleSignInInput> = {}) {
     return completeSignIn.execute(validInput(overrides));
   }
 
-  function googleSays(overrides: Partial<GoogleProfile> = {}): void {
+  function googleSays(overrides: Partial<IGoogleProfile> = {}): void {
     google.answerWith({ outcome: "verified", profile: profile(overrides) });
   }
 

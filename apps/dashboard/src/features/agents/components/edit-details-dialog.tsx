@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { selectProps, textFieldProps } from "../../../shared/lib/field-props.ts";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -10,7 +10,7 @@ import { Select } from "../../../shared/ui/select.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { ENVIRONMENT_OPTIONS } from "../constants/environments.ts";
 import { useUpdateAgent } from "../hooks/use-update-agent.ts";
-import type { AgentSummary } from "../interfaces/agents.interfaces.ts";
+import type { IAgentSummary } from "../interfaces/agents.interfaces.ts";
 import { isVersionConflict, mapSaveDetailsError } from "../messages/agents.messages.ts";
 import {
   type AgentDetailsField,
@@ -19,18 +19,18 @@ import {
 } from "../validators/agent-details.schema.ts";
 import { ErrorBanner } from "./error-banner.tsx";
 
-export interface EditDetailsDialogProps {
+export interface IEditDetailsDialogProps {
   readonly workspaceId: string;
-  readonly agent: AgentSummary;
+  readonly agent: IAgentSummary;
   readonly onClose: () => void;
 }
 
 const FIELD_ORDER: readonly AgentDetailsField[] = ["description", "environment"];
 
-export function EditDetailsDialog({ workspaceId, agent, onClose }: EditDetailsDialogProps) {
+export function EditDetailsDialog({ workspaceId, agent, onClose }: IEditDetailsDialogProps) {
   const formId = useId();
   const updateAgent = useUpdateAgent(workspaceId, agent.id);
-  const [banner, setBanner] = useState<DisplayError | null>(null);
+  const [banner, setBanner] = useState<IDisplayError | null>(null);
   const savedValues = { description: agent.description, environment: agent.environment };
   const {
     register,

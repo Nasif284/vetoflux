@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AuthTypes } from "../constants/auth-types.ts";
-import type { AuthType, UpstreamAuthInput } from "../interfaces/upstreams.interfaces.ts";
+import type { AuthType, IUpstreamAuthInput } from "../interfaces/upstreams.interfaces.ts";
 import { UPSTREAM_FIELD_COPY, urlCopy } from "../messages/upstream-field.messages.ts";
 
 const HEADER_NAME_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/;
@@ -30,7 +30,7 @@ export function credentialFieldsOf(authType: AuthType): readonly CredentialField
   }
 }
 
-export interface FieldProblem<TField extends string> {
+export interface IFieldProblem<TField extends string> {
   readonly field: TField;
   readonly message: string;
 }
@@ -38,7 +38,7 @@ export interface FieldProblem<TField extends string> {
 export function credentialProblems(
   authType: AuthType,
   values: CredentialFormValues,
-): FieldProblem<CredentialField>[] {
+): IFieldProblem<CredentialField>[] {
   return credentialFieldsOf(authType)
     .filter((field) => values[field] === "")
     .map((field) => ({ field, message: UPSTREAM_FIELD_COPY.credentialRequired }));
@@ -47,14 +47,14 @@ export function credentialProblems(
 export function headerNameProblems(
   authType: AuthType,
   authHeaderName: string,
-): FieldProblem<"authHeaderName">[] {
+): IFieldProblem<"authHeaderName">[] {
   return authType === AuthTypes.CUSTOM_HEADER && !HEADER_NAME_PATTERN.test(authHeaderName.trim())
     ? [{ field: "authHeaderName", message: UPSTREAM_FIELD_COPY.headerName }]
     : [];
 }
 
 /** The checks a browser can do; the server also refuses private addresses. */
-export function baseUrlProblems(raw: string): FieldProblem<"baseUrl">[] {
+export function baseUrlProblems(raw: string): IFieldProblem<"baseUrl">[] {
   const text = raw.trim();
   const rule = baseUrlRule(text);
   return rule === null ? [] : [{ field: "baseUrl", message: urlCopy(rule) }];
@@ -77,7 +77,7 @@ export function toAuthInput(
   authType: AuthType,
   authHeaderName: string,
   values: CredentialFormValues,
-): UpstreamAuthInput {
+): IUpstreamAuthInput {
   switch (authType) {
     case AuthTypes.NONE:
       return { authType };

@@ -1,40 +1,40 @@
 import type { DynamicModule, Type } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import type { DependencyProbe } from "../../src/modules/health/index.ts";
-import type { MembershipRepository } from "../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
-import type { GoogleIdentity } from "../../src/modules/identity/application/ports/services/google-identity.port.ts";
-import { createApp, type AppOverrides } from "../../src/app.factory.ts";
+import type { IDependencyProbe } from "../../src/modules/health/index.ts";
+import type { IMembershipRepository } from "../../src/modules/workspaces/application/ports/repositories/membership.repository.port.ts";
+import type { IGoogleIdentity } from "../../src/modules/identity/application/ports/services/google-identity.port.ts";
+import { createApp, type IAppOverrides } from "../../src/app.factory.ts";
 import type { ControlPlaneConfig } from "../../src/shared/infrastructure/config/control-plane-config.ts";
-import type { RequestAuthenticator } from "../../src/shared/interface/http/guards/authentication.guard.ts";
-import type { WorkspaceAuthorizer } from "../../src/shared/interface/http/guards/workspace-access.guard.ts";
+import type { IRequestAuthenticator } from "../../src/shared/interface/http/guards/authentication.guard.ts";
+import type { IWorkspaceAuthorizer } from "../../src/shared/interface/http/guards/workspace-access.guard.ts";
 import { CapturedLogDestination } from "../fakes/shared/services/captured-log-destination.ts";
 import { aConfig } from "./config.builder.ts";
 
 export class TestAppBuilder {
   #config: ControlPlaneConfig = aConfig().build();
-  #overrides: AppOverrides = { logDestination: new CapturedLogDestination() };
+  #overrides: IAppOverrides = { logDestination: new CapturedLogDestination() };
 
   withConfig(config: ControlPlaneConfig): this {
     this.#config = config;
     return this;
   }
 
-  withAuthenticator(authenticator: RequestAuthenticator): this {
+  withAuthenticator(authenticator: IRequestAuthenticator): this {
     this.#overrides = { ...this.#overrides, authenticator };
     return this;
   }
 
-  withAuthorizer(authorizer: WorkspaceAuthorizer): this {
+  withAuthorizer(authorizer: IWorkspaceAuthorizer): this {
     this.#overrides = { ...this.#overrides, authorizer };
     return this;
   }
 
-  withMemberships(memberships: MembershipRepository): this {
+  withMemberships(memberships: IMembershipRepository): this {
     this.#overrides = { ...this.#overrides, memberships };
     return this;
   }
 
-  withGoogleIdentity(googleIdentity: GoogleIdentity): this {
+  withGoogleIdentity(googleIdentity: IGoogleIdentity): this {
     this.#overrides = { ...this.#overrides, googleIdentity };
     return this;
   }
@@ -44,7 +44,7 @@ export class TestAppBuilder {
     return this;
   }
 
-  withDependencyProbes(dependencyProbes: readonly DependencyProbe[]): this {
+  withDependencyProbes(dependencyProbes: readonly IDependencyProbe[]): this {
     this.#overrides = { ...this.#overrides, dependencyProbes };
     return this;
   }

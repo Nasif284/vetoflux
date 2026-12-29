@@ -13,17 +13,17 @@ import {
   createAgent,
   propertyNames,
   setGrant,
-  type UpstreamBody,
-  type UpstreamDetailBody,
+  type IUpstreamBody,
+  type IUpstreamDetailBody,
 } from "./fixtures/agents-upstreams-e2e.fixtures.ts";
 import {
   dataOf,
   pageOf,
   WorkspaceWorld,
-  type ErrorBody,
+  type IErrorBody,
   type InjectResponse,
-  type TestUser,
-  type WorkspaceBody,
+  type ITestUser,
+  type IWorkspaceBody,
 } from "./fixtures/workspace-e2e.fixtures.ts";
 
 function requireUrl(urls: Readonly<Record<string, string>>, name: string): string {
@@ -36,7 +36,7 @@ function requireUrl(urls: Readonly<Record<string, string>>, name: string): strin
 
 const NEVER_RETURNED = ["ciphertext", "nonce", "wrappeddek", "wrapped_dek", "kekid", "kek_id"];
 
-interface OpenApiDocument {
+interface IOpenApiDocument {
   paths: Record<string, Record<string, unknown>>;
   components: {
     schemas: Record<string, { properties?: Record<string, unknown> } | undefined>;
@@ -73,7 +73,7 @@ describe("upstreams e2e", () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
-  async function ownerWithWorkspace(): Promise<{ owner: TestUser; workspace: WorkspaceBody }> {
+  async function ownerWithWorkspace(): Promise<{ owner: ITestUser; workspace: IWorkspaceBody }> {
     const owner = await world.signUp();
     return { owner, workspace: await world.createWorkspace(owner) };
   }
@@ -105,11 +105,11 @@ describe("upstreams e2e", () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       expect(response.body).not.toContain(submitted);
       expect(response.body).not.toContain("X-Injected");
       const listed = await call(world, owner, "GET", `/workspaces/${workspace.id}/upstreams`);
-      expect(pageOf<UpstreamBody>(listed).data).toEqual([]);
+      expect(pageOf<IUpstreamBody>(listed).data).toEqual([]);
     });
 
     it("unknown body fields (kekId, status unreachable) answer 400 and change nothing", async () => {
@@ -132,10 +132,10 @@ describe("upstreams e2e", () => {
 
       for (const response of [withKekId, unreachable, withWorkspaceId]) {
         expect(response.statusCode).toBe(400);
-        expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
+        expect(response.json<IErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       }
       const listed = await call(world, owner, "GET", `${ws}/upstreams`);
-      expect(pageOf<UpstreamBody>(listed).data).toEqual([
+      expect(pageOf<IUpstreamBody>(listed).data).toEqual([
         expect.objectContaining({ id: upstream.id, status: "active", version: 1 }),
       ]);
     });
@@ -156,7 +156,7 @@ describe("upstreams e2e", () => {
       );
 
       expect(response.statusCode).toBe(400);
-      expect(response.json<ErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
+      expect(response.json<IErrorBody>().error.code).toBe("VF_VALIDATION_FAILED");
       expect(response.body).not.toContain(target);
     });
   });
@@ -168,14 +168,14 @@ describe("upstreams e2e", () => {
       const url = `/workspaces/${workspace.id}/upstreams/${upstream.id}`;
       const first = await call(world, owner, "PATCH", url, { version: 1, status: "disabled" });
       expect(first.statusCode).toBe(200);
-      expect(dataOf<UpstreamBody>(first)).toMatchObject({ status: "disabled", version: 2 });
+      expect(dataOf<IUpstreamBody>(first)).toMatchObject({ status: "disabled", version: 2 });
 
       const stale = await call(world, owner, "PATCH", url, { version: 1, status: "active" });
 
       expect(stale.statusCode).toBe(409);
-      expect(stale.json<ErrorBody>().error.code).toBe("VF_VERSION_CONFLICT");
+      expect(stale.json<IErrorBody>().error.code).toBe("VF_VERSION_CONFLICT");
       const after = await call(world, owner, "GET", url);
-      expect(dataOf<UpstreamBody>(after)).toMatchObject({ status: "disabled", version: 2 });
+      expect(dataOf<IUpstreamBody>(after)).toMatchObject({ status: "disabled", version: 2 });
     });
 
     it("archive upstream with a grant answers 409 VF_IN_USE, and succeeds after the grant is removed", async () => {
@@ -188,9 +188,9 @@ describe("upstreams e2e", () => {
       const blocked = await call(world, owner, "DELETE", `${ws}/upstreams/${upstream.id}`);
 
       expect(blocked.statusCode).toBe(409);
-      expect(blocked.json<ErrorBody>().error.code).toBe("VF_IN_USE");
+      expect(blocked.json<IErrorBody>().error.code).toBe("VF_IN_USE");
       const detail = await call(world, owner, "GET", `${ws}/upstreams/${upstream.id}`);
-      expect(dataOf<UpstreamDetailBody>(detail)).toMatchObject({
+      expect(dataOf<IUpstreamDetailBody>(detail)).toMatchObject({
         status: "active",
         grantedAgents: [{ agentId: agent.id, agentName: agent.name }],
       });
@@ -198,10 +198,10 @@ describe("upstreams e2e", () => {
       const archived = await call(world, owner, "DELETE", `${ws}/upstreams/${upstream.id}`);
       expect(archived.statusCode).toBe(200);
       const listed = await call(world, owner, "GET", `${ws}/upstreams`);
-      expect(pageOf<UpstreamBody>(listed).data).toEqual([]);
+      expect(pageOf<IUpstreamBody>(listed).data).toEqual([]);
       const again = await call(world, owner, "DELETE", `${ws}/upstreams/${upstream.id}`);
       expect(again.statusCode).toBe(409);
-      expect(again.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
+      expect(again.json<IErrorBody>().error.code).toBe("VF_CONFLICT");
     });
   });
 
@@ -215,7 +215,7 @@ describe("upstreams e2e", () => {
       const input = bearerUpstreamInput({ credential: { secret: firstSecret } });
 
       const created = await call(world, owner, "POST", `${ws}/upstreams`, input);
-      const upstream = dataOf<UpstreamBody>(created);
+      const upstream = dataOf<IUpstreamBody>(created);
       const url = `${ws}/upstreams/${upstream.id}`;
       const listed = await call(world, owner, "GET", `${ws}/upstreams`);
       const got = await call(world, owner, "GET", url);
@@ -271,11 +271,11 @@ describe("upstreams e2e", () => {
       expect(upstream.id.startsWith("up_")).toBe(true);
 
       const listed = await call(world, owner, "GET", `${ws}/upstreams?kind=mcp_remote`);
-      expect(pageOf<UpstreamBody>(listed).data.map((item) => item.id)).toEqual([upstream.id]);
+      expect(pageOf<IUpstreamBody>(listed).data.map((item) => item.id)).toEqual([upstream.id]);
       const otherKind = await call(world, owner, "GET", `${ws}/upstreams?kind=llm_provider`);
-      expect(pageOf<UpstreamBody>(otherKind).data).toEqual([]);
+      expect(pageOf<IUpstreamBody>(otherKind).data).toEqual([]);
       const detail = await call(world, owner, "GET", `${ws}/upstreams/${upstream.id}`);
-      expect(dataOf<UpstreamDetailBody>(detail)).toMatchObject({
+      expect(dataOf<IUpstreamDetailBody>(detail)).toMatchObject({
         id: upstream.id,
         grantedAgents: [],
       });
@@ -284,7 +284,7 @@ describe("upstreams e2e", () => {
         version: 1,
         status: "disabled",
       });
-      expect(dataOf<UpstreamBody>(updated)).toMatchObject({ status: "disabled", version: 2 });
+      expect(dataOf<IUpstreamBody>(updated)).toMatchObject({ status: "disabled", version: 2 });
       const archived = await call(world, owner, "DELETE", `${ws}/upstreams/${upstream.id}`);
       expect(archived.statusCode).toBe(200);
     });
@@ -300,7 +300,7 @@ describe("upstreams e2e", () => {
       });
 
       expect(second.statusCode).toBe(409);
-      expect(second.json<ErrorBody>().error.code).toBe("VF_CONFLICT");
+      expect(second.json<IErrorBody>().error.code).toBe("VF_CONFLICT");
     });
 
     it("a secret shorter than 16 characters has an empty hint", async () => {
@@ -329,7 +329,7 @@ describe("upstreams e2e", () => {
       );
 
       expect(rotated.statusCode).toBe(201);
-      expect(dataOf<UpstreamBody>(rotated)).toMatchObject({
+      expect(dataOf<IUpstreamBody>(rotated)).toMatchObject({
         id: upstream.id,
         credentialVersion: 2,
         credentialHint: "Mw4V",
@@ -340,7 +340,7 @@ describe("upstreams e2e", () => {
   describe("openapi.json", () => {
     const document = JSON.parse(
       readFileSync(new URL("../../openapi.json", import.meta.url), "utf8"),
-    ) as OpenApiDocument;
+    ) as IOpenApiDocument;
     const routes = [
       ["post", "/api/v1/workspaces/{ws}/agents"],
       ["get", "/api/v1/workspaces/{ws}/agents"],

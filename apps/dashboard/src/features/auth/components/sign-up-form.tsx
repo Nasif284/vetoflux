@@ -6,14 +6,14 @@ import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { TextField } from "../../../shared/ui/text-field.tsx";
 import { useSignUp } from "../hooks/use-sign-up.ts";
-import { mapSignUpError, type DisplayError } from "../messages/auth.messages.ts";
+import { mapSignUpError, type IDisplayError } from "../messages/auth.messages.ts";
 import { signUpSchema, type SignUpFormValues } from "../validators/sign-up.schema.ts";
 
-export interface SignUpFormProps {
+export interface ISignUpFormProps {
   readonly onSent: (email: string) => void;
 }
 
-export function SignUpForm({ onSent }: SignUpFormProps) {
+export function SignUpForm({ onSent }: ISignUpFormProps) {
   const {
     register,
     handleSubmit,
@@ -24,7 +24,7 @@ export function SignUpForm({ onSent }: SignUpFormProps) {
     defaultValues: { email: "" },
   });
 
-  const [bannerError, setBannerError] = useState<DisplayError | null>(null);
+  const [bannerError, setBannerError] = useState<IDisplayError | null>(null);
 
   const signUpMutation = useSignUp();
   const emailField = register("email");

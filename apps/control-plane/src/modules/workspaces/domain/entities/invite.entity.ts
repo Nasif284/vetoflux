@@ -10,7 +10,7 @@ export const INVITE_LIFETIME_DAYS = 7;
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
-interface InviteState {
+interface IInviteState {
   id: InviteId;
   workspaceId: WorkspaceId;
   email: EmailAddress;
@@ -23,7 +23,7 @@ interface InviteState {
   acceptedBy: UserId | null;
 }
 
-export interface IssueInviteInput {
+export interface IIssueInviteInput {
   id: InviteId;
   workspaceId: WorkspaceId;
   email: EmailAddress;
@@ -33,9 +33,9 @@ export interface IssueInviteInput {
   now: Date;
 }
 
-export type RestoreInviteInput = InviteState;
+export type RestoreInviteInput = IInviteState;
 
-export interface AcceptInviteInput {
+export interface IAcceptInviteInput {
   userId: UserId;
   userEmail: EmailAddress;
   now: Date;
@@ -48,13 +48,13 @@ function copyDate(date: Date | null): Date | null {
 }
 
 export class Invite {
-  readonly #state: InviteState;
+  readonly #state: IInviteState;
 
-  private constructor(state: InviteState) {
+  private constructor(state: IInviteState) {
     this.#state = state;
   }
 
-  static issue(input: IssueInviteInput): Invite {
+  static issue(input: IIssueInviteInput): Invite {
     return new Invite({
       id: input.id,
       workspaceId: input.workspaceId,
@@ -135,7 +135,7 @@ export class Invite {
     }
   }
 
-  accept(input: AcceptInviteInput): void {
+  accept(input: IAcceptInviteInput): void {
     this.assertUsableAt(input.now);
     if (!this.#state.email.equals(input.userEmail)) {
       throw WorkspacesErrors.inviteForDifferentEmail();

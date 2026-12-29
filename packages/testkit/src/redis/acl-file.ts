@@ -1,4 +1,4 @@
-export interface AclPasswords {
+export interface IAclPasswords {
   admin: string;
   s4Control: string;
 }
@@ -9,7 +9,7 @@ const S4_CONTROL_RULES =
 
 const PASSWORD = /^[0-9a-f]{64}$/;
 
-export function buildAclFile(passwords: AclPasswords): string {
+export function buildAclFile(passwords: IAclPasswords): string {
   // Security: a space or newline in a password would add ACL rules or users.
   for (const key of ["admin", "s4Control"] as const) {
     if (!PASSWORD.test(passwords[key])) {

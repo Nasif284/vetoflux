@@ -2,12 +2,12 @@ import { Badge } from "../../../shared/ui/badge.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconRefresh } from "../../../shared/ui/icons/refresh.tsx";
 import { KIND_LABELS } from "../constants/upstream-kinds.ts";
-import type { UpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
+import type { IUpstreamSummary } from "../interfaces/upstreams.interfaces.ts";
 import { visibleAddress } from "../lib/visible-address.ts";
 import { UpstreamStatusBadge } from "./upstream-status-badge.tsx";
 
-export interface UpstreamHeaderProps {
-  readonly upstream: UpstreamSummary;
+export interface IUpstreamHeaderProps {
+  readonly upstream: IUpstreamSummary;
   readonly canManage: boolean;
   readonly isSyncing: boolean;
   /** Left out when this upstream can't be synced, or not by this member. */
@@ -21,7 +21,7 @@ export function UpstreamHeader({
   isSyncing,
   onSync,
   onArchive,
-}: UpstreamHeaderProps) {
+}: IUpstreamHeaderProps) {
   return (
     <div className="flex w-full items-end gap-16">
       <div className="flex min-w-0 flex-1 flex-col gap-6">

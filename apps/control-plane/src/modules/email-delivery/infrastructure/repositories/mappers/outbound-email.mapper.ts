@@ -10,7 +10,7 @@ import {
   type EmailFailureCategory,
 } from "../../../domain/enums/email-failure-category.enum.ts";
 
-export interface OutboundEmailRow {
+export interface IOutboundEmailRow {
   id: string;
   template: string;
   toEmail: string;
@@ -32,7 +32,7 @@ function isFailureCategory(raw: string): raw is EmailFailureCategory {
 }
 
 export const OutboundEmailMapper = {
-  toDomain(row: OutboundEmailRow): OutboundEmail {
+  toDomain(row: IOutboundEmailRow): OutboundEmail {
     try {
       if (!isStatus(row.status)) {
         throw new Error("Unknown email status.");

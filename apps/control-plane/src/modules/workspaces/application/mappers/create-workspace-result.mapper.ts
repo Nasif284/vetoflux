@@ -1,8 +1,8 @@
 import type { Workspace } from "../../domain/entities/workspace.entity.ts";
 import { Roles } from "../../domain/enums/role.enum.ts";
-import type { CreateWorkspaceResult } from "../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
+import type { ICreateWorkspaceResult } from "../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 
-export function toCreateWorkspaceResult(workspace: Workspace): CreateWorkspaceResult {
+export function toCreateWorkspaceResult(workspace: Workspace): ICreateWorkspaceResult {
   return {
     id: workspace.id.value,
     slug: workspace.slug.value,

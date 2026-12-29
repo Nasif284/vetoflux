@@ -4,17 +4,17 @@ import type { EmailComposer } from "../../domain/services/email-composer.ts";
 import type { RetryPolicy } from "../../domain/services/retry-policy.ts";
 import type { EmailPayload } from "../../domain/value-objects/email-payload.value-object.ts";
 import type { PayloadProblem } from "../ports/repositories/outbound-email.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { EmailDeliveryTransaction } from "../ports/services/email-delivery-transaction.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IEmailDeliveryTransaction } from "../ports/services/email-delivery-transaction.port.ts";
 import {
   EMAIL_SEND_TIMEOUT_RULE,
-  type EmailSender,
+  type IEmailSender,
   type EmailSendResult,
 } from "../ports/services/email-sender.port.ts";
 import type {
-  DeliverQueuedEmails,
-  DeliverQueuedEmailsInput,
-  DeliverQueuedEmailsResult,
+  IDeliverQueuedEmails,
+  IDeliverQueuedEmailsInput,
+  IDeliverQueuedEmailsResult,
 } from "../ports/use-cases/deliver-queued-emails.use-case.port.ts";
 import { EmailDeliveryErrors } from "../../domain/errors/email-delivery.errors.ts";
 import {
@@ -36,19 +36,19 @@ function transientCategoryOf(error: unknown): TransientFailureCategory {
     : TransientFailureCategories.PROVIDER_UNAVAILABLE;
 }
 
-export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
-  readonly #transaction: EmailDeliveryTransaction;
-  readonly #sender: EmailSender;
+export class DeliverQueuedEmailsUseCase implements IDeliverQueuedEmails {
+  readonly #transaction: IEmailDeliveryTransaction;
+  readonly #sender: IEmailSender;
   readonly #composer: EmailComposer;
   readonly #retryPolicy: RetryPolicy;
-  readonly #clock: Clock;
+  readonly #clock: IClock;
 
   constructor(deps: {
-    transaction: EmailDeliveryTransaction;
-    sender: EmailSender;
+    transaction: IEmailDeliveryTransaction;
+    sender: IEmailSender;
     composer: EmailComposer;
     retryPolicy: RetryPolicy;
-    clock: Clock;
+    clock: IClock;
   }) {
     this.#transaction = deps.transaction;
     this.#sender = deps.sender;
@@ -57,12 +57,12 @@ export class DeliverQueuedEmailsUseCase implements DeliverQueuedEmails {
     this.#clock = deps.clock;
   }
 
-  async execute(input: DeliverQueuedEmailsInput): Promise<DeliverQueuedEmailsResult> {
+  async execute(input: IDeliverQueuedEmailsInput): Promise<IDeliverQueuedEmailsResult> {
     if (!Number.isInteger(input.max) || input.max < 1) {
       throw EmailDeliveryErrors.batchSizeInvalid();
     }
 
-    const result: DeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
+    const result: IDeliverQueuedEmailsResult = { sent: 0, retried: 0, failed: 0, linkOffOrigin: 0 };
     for (let handled = 0; handled < input.max; handled += 1) {
       const outcome = await this.#transaction.run(async (repositories) => {
         const now = this.#clock.now();

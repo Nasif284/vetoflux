@@ -2,7 +2,7 @@ import { Badge, type BadgeTone } from "../../../shared/ui/badge.tsx";
 import { STATUS_LABELS } from "../constants/upstream-statuses.ts";
 import type { UpstreamStatus } from "../interfaces/upstreams.interfaces.ts";
 
-export interface UpstreamStatusBadgeProps {
+export interface IUpstreamStatusBadgeProps {
   readonly status: UpstreamStatus;
 }
 
@@ -12,7 +12,7 @@ const STATUS_TONES: Record<UpstreamStatus, BadgeTone> = {
   disabled: "neutral",
 };
 
-export function UpstreamStatusBadge({ status }: UpstreamStatusBadgeProps) {
+export function UpstreamStatusBadge({ status }: IUpstreamStatusBadgeProps) {
   return (
     <Badge
       tone={STATUS_TONES[status]}

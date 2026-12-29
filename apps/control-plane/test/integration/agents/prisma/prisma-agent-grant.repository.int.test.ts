@@ -38,7 +38,7 @@ const GRANT_NEW = rowId(499);
 const T0 = new Date("2026-12-21T09:00:00Z");
 const T1 = new Date("2026-12-22T09:00:00Z");
 
-interface StoredGrant {
+interface IStoredGrant {
   id: string;
   toolScope: string;
   allowedToolNames: string[];
@@ -110,8 +110,8 @@ describe("PrismaAgentGrantRepository", () => {
     });
   }
 
-  async function storedGrants(): Promise<StoredGrant[]> {
-    return admin.$queryRaw<StoredGrant[]>`
+  async function storedGrants(): Promise<IStoredGrant[]> {
+    return admin.$queryRaw<IStoredGrant[]>`
       SELECT id::text AS id, tool_scope AS "toolScope", allowed_tool_names AS "allowedToolNames",
              max_output_tokens AS "maxOutputTokens", created_by::text AS "createdBy",
              created_at AS "createdAt", updated_at AS "updatedAt"

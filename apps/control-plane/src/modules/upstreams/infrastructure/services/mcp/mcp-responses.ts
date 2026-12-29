@@ -2,14 +2,14 @@ import {
   UpstreamSyncFailures,
   type UpstreamSyncFailure,
 } from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import type { GuardedResponse } from "../http/guarded-https-transport.ts";
+import type { IGuardedResponse } from "../http/guarded-https-transport.ts";
 import { UpstreamRequestError } from "../http/upstream-request-error.ts";
 import { invalidResponse } from "./json-rpc-messages.ts";
 
 export const JSON_CONTENT_TYPE = "application/json";
 export const EVENT_STREAM_CONTENT_TYPE = "text/event-stream";
 
-export function checkStatus({ status }: GuardedResponse): void {
+export function checkStatus({ status }: IGuardedResponse): void {
   if (status < 200 || status > 299) {
     throw new UpstreamRequestError(failureOf(status));
   }
@@ -22,11 +22,11 @@ function failureOf(status: number): UpstreamSyncFailure {
 }
 
 /** The media type without its parameters, in lower case. */
-export function contentTypeOf({ headers }: GuardedResponse): string {
+export function contentTypeOf({ headers }: IGuardedResponse): string {
   return (headers["content-type"] ?? "").split(";", 1).join("").trim().toLowerCase();
 }
 
-export async function readText({ body }: GuardedResponse): Promise<string> {
+export async function readText({ body }: IGuardedResponse): Promise<string> {
   const chunks: Uint8Array[] = [];
   for await (const chunk of body) {
     chunks.push(chunk);

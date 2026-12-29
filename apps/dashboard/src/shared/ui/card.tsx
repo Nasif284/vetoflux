@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 
-export interface CardProps {
+export interface ICardProps {
   readonly title: string;
   readonly description?: string;
   readonly action?: ReactNode;
@@ -8,7 +8,7 @@ export interface CardProps {
   readonly children: ReactNode;
 }
 
-export function Card({ title, description, action, className = "", children }: CardProps) {
+export function Card({ title, description, action, className = "", children }: ICardProps) {
   const titleId = useId();
 
   return (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import type { GuardedOperation, GuardedRequest } from "../http/guarded-https-transport.ts";
+import type { IGuardedOperation, IGuardedRequest } from "../http/guarded-https-transport.ts";
 import { SseSession } from "./sse-session.ts";
 
 const BASE = new URL("https://mcp.example.com/mcp");
@@ -11,8 +11,8 @@ async function* streamOf(text: string): AsyncGenerator<Uint8Array, void, undefin
 }
 
 function operationNaming(endpoint: string) {
-  const requests: GuardedRequest[] = [];
-  const operation: GuardedOperation = {
+  const requests: IGuardedRequest[] = [];
+  const operation: IGuardedOperation = {
     request: (request) => {
       requests.push(request);
       return Promise.resolve({

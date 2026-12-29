@@ -1,4 +1,4 @@
-import type { SegmentItem } from "../../../shared/ui/segmented.tsx";
+import type { ISegmentItem } from "../../../shared/ui/segmented.tsx";
 import type { UpstreamKind } from "../interfaces/upstreams.interfaces.ts";
 
 export const UpstreamKinds = {
@@ -30,7 +30,7 @@ export const ALL_KINDS = "all";
 
 export type KindFilter = UpstreamKind | typeof ALL_KINDS;
 
-export const KIND_FILTER_ITEMS: readonly SegmentItem<KindFilter>[] = [
+export const KIND_FILTER_ITEMS: readonly ISegmentItem<KindFilter>[] = [
   { id: ALL_KINDS, label: "All" },
   { id: UpstreamKinds.MCP_REMOTE, label: "Remote MCP" },
   { id: UpstreamKinds.MCP_LOCAL, label: "Local MCP" },

@@ -1,27 +1,27 @@
 import type { Logger } from "@vetoflux/logger";
 import { errorCodeOf } from "../../../../shared/interface/jobs/error-code.ts";
 import type {
-  PurgeExpiredRows,
-  PurgeExpiredRowsResult,
+  IPurgeExpiredRows,
+  IPurgeExpiredRowsResult,
 } from "../../application/ports/use-cases/purge-expired-rows.use-case.port.ts";
 
-export interface PurgeExpiredRowsJobSettings {
+export interface IPurgeExpiredRowsJobSettings {
   intervalMs: number;
   batchSize: number;
 }
 
 export class PurgeExpiredRowsJob {
-  readonly #purgeExpiredRows: Pick<PurgeExpiredRows, "execute">;
+  readonly #purgeExpiredRows: Pick<IPurgeExpiredRows, "execute">;
   readonly #logger: Logger;
-  readonly #settings: PurgeExpiredRowsJobSettings;
+  readonly #settings: IPurgeExpiredRowsJobSettings;
   #running = false;
   #loop: Promise<void> | null = null;
   #wake: (() => void) | null = null;
 
   constructor(deps: {
-    purgeExpiredRows: Pick<PurgeExpiredRows, "execute">;
+    purgeExpiredRows: Pick<IPurgeExpiredRows, "execute">;
     logger: Logger;
-    settings: PurgeExpiredRowsJobSettings;
+    settings: IPurgeExpiredRowsJobSettings;
   }) {
     this.#purgeExpiredRows = deps.purgeExpiredRows;
     this.#logger = deps.logger;
@@ -50,7 +50,7 @@ export class PurgeExpiredRowsJob {
   }
 
   async #runOnce(): Promise<void> {
-    let result: PurgeExpiredRowsResult;
+    let result: IPurgeExpiredRowsResult;
     try {
       result = await this.#purgeExpiredRows.execute({ batchSize: this.#settings.batchSize });
     } catch (error) {

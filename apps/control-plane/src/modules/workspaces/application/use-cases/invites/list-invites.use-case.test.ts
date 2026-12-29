@@ -11,7 +11,7 @@ import { InviteId } from "../../../domain/value-objects/invite-id.value-object.t
 import { InviteRole } from "../../../domain/value-objects/invite-role.value-object.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { ListInvitesUseCase } from "./list-invites.use-case.ts";
-import type { ListInvitesInput } from "../../ports/use-cases/invites/list-invites.use-case.port.ts";
+import type { IListInvitesInput } from "../../ports/use-cases/invites/list-invites.use-case.port.ts";
 
 const NOW = new Date("2026-12-08T10:00:00Z");
 const DEFAULT_LIMIT = 50;
@@ -63,7 +63,7 @@ function setup() {
     }
   }
 
-  async function failureOf(request: ListInvitesInput): Promise<DomainError> {
+  async function failureOf(request: IListInvitesInput): Promise<DomainError> {
     try {
       await listInvites.execute(request);
     } catch (error) {

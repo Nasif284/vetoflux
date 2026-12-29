@@ -3,15 +3,15 @@ import { Avatar } from "../../../shared/ui/avatar.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { TableCell, TableRow } from "../../../shared/ui/table.tsx";
 import { canRemove, type WorkspaceRole } from "../../workspaces/index.ts";
-import type { MemberSummary } from "../interfaces/members.interfaces.ts";
+import type { IMemberSummary } from "../interfaces/members.interfaces.ts";
 import { MemberRoleSelect } from "./member-role-select.tsx";
 
-export interface MemberRowProps {
-  readonly member: MemberSummary;
+export interface IMemberRowProps {
+  readonly member: IMemberSummary;
   readonly myRole: WorkspaceRole;
   readonly isYou: boolean;
-  readonly onSelectRole: (member: MemberSummary, nextRole: WorkspaceRole) => void;
-  readonly onRemoveMember: (member: MemberSummary) => void;
+  readonly onSelectRole: (member: IMemberSummary, nextRole: WorkspaceRole) => void;
+  readonly onRemoveMember: (member: IMemberSummary) => void;
 }
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
@@ -28,7 +28,7 @@ function formatJoinedDate(iso: string): string {
   return DATE_FORMATTER.format(date);
 }
 
-function formatJoinedSummary(member: MemberSummary): string {
+function formatJoinedSummary(member: IMemberSummary): string {
   const date = formatJoinedDate(member.joinedAt);
   if (member.invitedBy === null) {
     return date !== "" ? `${date} · created the workspace` : "Created the workspace";
@@ -38,7 +38,7 @@ function formatJoinedSummary(member: MemberSummary): string {
   return date !== "" ? `${date} · invited by ${inviter}` : `Invited by ${inviter}`;
 }
 
-export function MemberRow({ member, myRole, isYou, onSelectRole, onRemoveMember }: MemberRowProps) {
+export function MemberRow({ member, myRole, isYou, onSelectRole, onRemoveMember }: IMemberRowProps) {
   const showRemove = !isYou && canRemove(myRole, member.role);
 
   return (

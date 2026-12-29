@@ -18,7 +18,7 @@ import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspac
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { RemoveMemberUseCase } from "./remove-member.use-case.ts";
-import type { RemoveMemberInput } from "../../ports/use-cases/members/remove-member.use-case.port.ts";
+import type { IRemoveMemberInput } from "../../ports/use-cases/members/remove-member.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -108,8 +108,8 @@ function setup() {
 
   function requestFor(
     membershipId: MembershipId | string,
-    overrides: Partial<RemoveMemberInput> = {},
-  ): RemoveMemberInput {
+    overrides: Partial<IRemoveMemberInput> = {},
+  ): IRemoveMemberInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: CALLER_ID,
@@ -119,7 +119,7 @@ function setup() {
     };
   }
 
-  async function failureOf(request: RemoveMemberInput): Promise<DomainError> {
+  async function failureOf(request: IRemoveMemberInput): Promise<DomainError> {
     try {
       await removeMember.execute(request);
     } catch (error) {

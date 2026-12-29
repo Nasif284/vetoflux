@@ -15,7 +15,7 @@ import { MembershipId } from "../../../domain/value-objects/membership-id.value-
 import { Role } from "../../../domain/value-objects/role.value-object.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { RedeemInviteUseCase } from "./redeem-invite.use-case.ts";
-import type { RedeemInviteResult } from "../../ports/use-cases/invites/redeem-invite.use-case.port.ts";
+import type { IRedeemInviteResult } from "../../ports/use-cases/invites/redeem-invite.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -67,7 +67,7 @@ function setup() {
     return membership;
   }
 
-  function redeem(invite: Invite): Promise<RedeemInviteResult> {
+  function redeem(invite: Invite): Promise<IRedeemInviteResult> {
     return transaction.asInviteToken(REDEEMER_ID, TOKEN_HASH, (repositories) =>
       redeemInvite.execute({
         invite,

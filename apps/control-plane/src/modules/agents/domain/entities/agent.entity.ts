@@ -5,12 +5,12 @@ import { AgentStatuses, type AgentStatus } from "../enums/agent-status.enum.ts";
 import { AgentsErrors } from "../errors/agents.errors.ts";
 import type { AgentDescription } from "../value-objects/agent-description.value-object.ts";
 import type { AgentId } from "../value-objects/agent-id.value-object.ts";
-import type { AgentLimits, AgentLimitsInput } from "../value-objects/agent-limits.value-object.ts";
+import type { AgentLimits, IAgentLimitsInput } from "../value-objects/agent-limits.value-object.ts";
 import type { AgentName } from "../value-objects/agent-name.value-object.ts";
 
 const MAX_ACTIVE_KEYS = 2;
 
-interface AgentState {
+interface IAgentState {
   id: AgentId;
   workspaceId: WorkspaceId;
   name: AgentName;
@@ -26,7 +26,7 @@ interface AgentState {
   version: number;
 }
 
-export interface CreateAgentInput {
+export interface ICreateAgentInput {
   id: AgentId;
   workspaceId: WorkspaceId;
   name: AgentName;
@@ -37,13 +37,13 @@ export interface CreateAgentInput {
   now: Date;
 }
 
-export type RestoreAgentInput = AgentState;
+export type RestoreAgentInput = IAgentState;
 
-export interface AgentSettingsPatch {
+export interface IAgentSettingsPatch {
   description?: AgentDescription;
   environment?: AgentEnvironment;
   status?: AgentStatus;
-  limits?: Partial<AgentLimitsInput>;
+  limits?: Partial<IAgentLimitsInput>;
 }
 
 function copyDate(date: Date): Date;
@@ -53,13 +53,13 @@ function copyDate(date: Date | null): Date | null {
 }
 
 export class Agent {
-  readonly #state: AgentState;
+  readonly #state: IAgentState;
 
-  private constructor(state: AgentState) {
+  private constructor(state: IAgentState) {
     this.#state = state;
   }
 
-  static create(input: CreateAgentInput): Agent {
+  static create(input: ICreateAgentInput): Agent {
     return new Agent({
       id: input.id,
       workspaceId: input.workspaceId,
@@ -143,7 +143,7 @@ export class Agent {
   }
 
   changeSettings(
-    patch: AgentSettingsPatch,
+    patch: IAgentSettingsPatch,
     expectedVersion: number,
     actor: UserId,
     now: Date,

@@ -1,6 +1,6 @@
 import { User } from "../../../../src/modules/identity/domain/entities/user.entity.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
-import type { UserRepository } from "../../../../src/modules/identity/application/ports/repositories/user.repository.port.ts";
+import type { IUserRepository } from "../../../../src/modules/identity/application/ports/repositories/user.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 import { IdentityErrors } from "../../../../src/modules/identity/domain/errors/identity.errors.ts";
 
@@ -20,7 +20,7 @@ function copyOf(user: User, version = user.version): User {
   });
 }
 
-export class InMemoryUserRepository implements UserRepository {
+export class InMemoryUserRepository implements IUserRepository {
   readonly #store: InMemoryIdentityStore;
   readonly lockedIds: string[] = [];
 

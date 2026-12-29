@@ -1,6 +1,6 @@
-import type { WorkspaceAuthorizer } from "../../../../src/shared/interface/http/guards/workspace-access.guard.ts";
+import type { IWorkspaceAuthorizer } from "../../../../src/shared/interface/http/guards/workspace-access.guard.ts";
 
-export class ThrowingWorkspaceAuthorizer implements WorkspaceAuthorizer {
+export class ThrowingWorkspaceAuthorizer implements IWorkspaceAuthorizer {
   readonly #actions: readonly string[];
 
   constructor(actions: readonly string[]) {

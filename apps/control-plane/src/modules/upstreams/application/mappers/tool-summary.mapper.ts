@@ -1,7 +1,7 @@
 import type { Tool } from "../../domain/entities/tool.entity.ts";
-import type { ToolSummary } from "../ports/use-cases/tools/get-tool.use-case.port.ts";
+import type { IToolSummary } from "../ports/use-cases/tools/get-tool.use-case.port.ts";
 
-export function toToolSummary(tool: Tool): ToolSummary {
+export function toToolSummary(tool: Tool): IToolSummary {
   const { labels } = tool;
   return {
     id: tool.id.value,

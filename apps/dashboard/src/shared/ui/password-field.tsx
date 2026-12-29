@@ -3,7 +3,7 @@ import { fieldDescribedBy, FormField } from "./form-field.tsx";
 import { IconEye } from "./icons/eye.tsx";
 import { IconEyeOff } from "./icons/eye-off.tsx";
 
-export interface PasswordFieldProps {
+export interface IPasswordFieldProps {
   readonly id: string;
   readonly name?: string;
   readonly label: string;
@@ -37,7 +37,7 @@ export function PasswordField({
   inputRef,
   onChange,
   onBlur,
-}: PasswordFieldProps) {
+}: IPasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   const hasError = error !== undefined;
   const describedBy = fieldDescribedBy(id, help, error);

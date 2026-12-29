@@ -3,7 +3,7 @@ import { LABEL_SOURCE_VALUES } from "../../../domain/enums/label-source.enum.ts"
 import { TOOL_HELD_REASON_VALUES } from "../../../domain/enums/tool-held-reason.enum.ts";
 import { TOOL_STATUS_VALUES } from "../../../domain/enums/tool-status.enum.ts";
 
-export interface ToolLabelsResponse {
+export interface IToolLabelsResponse {
   readsPrivate: boolean;
   readsUntrusted: boolean;
   sendsExternal: boolean;
@@ -11,14 +11,14 @@ export interface ToolLabelsResponse {
   canReceivePii: boolean;
 }
 
-export interface ToolResponse {
+export interface IToolResponse {
   id: string;
   upstreamId: string;
   name: string;
   title: string | null;
   status: string;
   heldReason: string | null;
-  labels: ToolLabelsResponse;
+  labels: IToolLabelsResponse;
   labelSource: string;
   currentFingerprintId: string;
   approvedFingerprintId: string | null;
@@ -30,7 +30,7 @@ export interface ToolResponse {
 }
 
 @ApiSchema({ name: "ToolLabelsResponse" })
-export class ToolLabelsResponseDoc implements ToolLabelsResponse {
+export class ToolLabelsResponseDoc implements IToolLabelsResponse {
   @ApiProperty({ type: Boolean })
   readsPrivate!: boolean;
 
@@ -48,7 +48,7 @@ export class ToolLabelsResponseDoc implements ToolLabelsResponse {
 }
 
 @ApiSchema({ name: "ToolResponse" })
-export class ToolResponseDoc implements ToolResponse {
+export class ToolResponseDoc implements IToolResponse {
   @ApiProperty({ type: String, pattern: "^tool_[0-9a-f-]{36}$" })
   id!: string;
 

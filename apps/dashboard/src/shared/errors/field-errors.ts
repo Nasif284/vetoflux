@@ -1,19 +1,19 @@
 import type { ApiError } from "../api-client/api-error.ts";
 
-export interface FieldMapping<TField extends string> {
+export interface IFieldMapping<TField extends string> {
   readonly field: TField;
   readonly message: (rule: string) => string;
 }
 
-export interface MappedFieldErrors<TField extends string> {
+export interface IMappedFieldErrors<TField extends string> {
   readonly fieldErrors: Partial<Record<TField, string>>;
   readonly hasUnknownField: boolean;
 }
 
 export function toFieldErrors<TField extends string>(
   error: ApiError,
-  fields: Readonly<Record<string, FieldMapping<TField> | undefined>>,
-): MappedFieldErrors<TField> {
+  fields: Readonly<Record<string, IFieldMapping<TField> | undefined>>,
+): IMappedFieldErrors<TField> {
   const fieldErrors: Partial<Record<TField, string>> = {};
   let hasUnknownField = error.details.length === 0;
 

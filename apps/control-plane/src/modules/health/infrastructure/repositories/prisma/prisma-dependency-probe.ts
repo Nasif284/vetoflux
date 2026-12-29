@@ -1,8 +1,8 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.ts";
 import { checkDatabaseRole } from "../../../../../shared/infrastructure/prisma/database-role.check.ts";
-import type { DependencyProbe } from "../../../application/ports/services/dependency-probe.port.ts";
+import type { IDependencyProbe } from "../../../application/ports/services/dependency-probe.port.ts";
 
-export class PrismaDependencyProbe implements DependencyProbe {
+export class PrismaDependencyProbe implements IDependencyProbe {
   readonly name = "postgres";
   readonly #prisma: PrismaClient;
   #roleChecked = false;

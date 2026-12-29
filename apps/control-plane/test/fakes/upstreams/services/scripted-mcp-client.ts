@@ -1,15 +1,15 @@
 import type {
   ListToolsResult,
-  McpTarget,
-  UpstreamMcpClient,
+  IMcpTarget,
+  IUpstreamMcpClient,
 } from "../../../../src/modules/upstreams/application/ports/services/upstream-mcp-client.port.ts";
 import type { UpstreamSyncFailure } from "../../../../src/modules/upstreams/domain/enums/upstream-sync-failure.enum.ts";
 import type { UpstreamCredential } from "../../../../src/modules/upstreams/domain/value-objects/upstream-credential.value-object.ts";
 
 export const SCRIPTED_DURATION_MS = 42;
 
-export class ScriptedMcpClient implements UpstreamMcpClient {
-  readonly calls: { target: McpTarget; credential: UpstreamCredential | null }[] = [];
+export class ScriptedMcpClient implements IUpstreamMcpClient {
+  readonly calls: { target: IMcpTarget; credential: UpstreamCredential | null }[] = [];
   readonly calledWhileTransactionOpen: boolean[] = [];
   readonly #results: ListToolsResult[] = [];
   #isTransactionOpen: () => boolean = () => false;
@@ -32,7 +32,7 @@ export class ScriptedMcpClient implements UpstreamMcpClient {
   }
 
   async listTools(
-    target: McpTarget,
+    target: IMcpTarget,
     credential: UpstreamCredential | null,
   ): Promise<ListToolsResult> {
     this.calls.push({ target, credential });

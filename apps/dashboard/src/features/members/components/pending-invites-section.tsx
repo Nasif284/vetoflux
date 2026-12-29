@@ -1,4 +1,4 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Badge } from "../../../shared/ui/badge.tsx";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -12,16 +12,16 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 import { ROLE_LABELS } from "../../workspaces/index.ts";
-import type { InvitesPageData, InviteSummary } from "../interfaces/members.interfaces.ts";
+import type { IInvitesPageData, IInviteSummary } from "../interfaces/members.interfaces.ts";
 
-export interface PendingInvitesSectionProps {
+export interface IPendingInvitesSectionProps {
   readonly isPending: boolean;
   readonly isError: boolean;
-  readonly error: DisplayError | null;
-  readonly data: InvitesPageData | undefined;
+  readonly error: IDisplayError | null;
+  readonly data: IInvitesPageData | undefined;
   readonly onPageChange: (nextPage: number) => void;
   readonly onRetry: () => void;
-  readonly onCancelInvite: (invite: InviteSummary) => void;
+  readonly onCancelInvite: (invite: IInviteSummary) => void;
 }
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
@@ -42,7 +42,7 @@ function isSameLocalDay(a: Date, b: Date): boolean {
   );
 }
 
-function formatInviteSent(invite: InviteSummary): { readonly text: string; readonly isExpired: boolean } {
+function formatInviteSent(invite: IInviteSummary): { readonly text: string; readonly isExpired: boolean } {
   const created = new Date(invite.createdAt);
   const expires = new Date(invite.expiresAt);
   const now = new Date();
@@ -80,7 +80,7 @@ export function PendingInvitesSection({
   onPageChange,
   onRetry,
   onCancelInvite,
-}: PendingInvitesSectionProps) {
+}: IPendingInvitesSectionProps) {
   return (
     <section className="flex flex-col gap-12">
       <div className="flex flex-col gap-2">

@@ -1,11 +1,11 @@
 import { toVisibleName } from "../lib/visible-text.ts";
 
-export interface PartHeadingProps {
+export interface IPartHeadingProps {
   readonly field: string;
   readonly label: string;
 }
 
-export function PartHeading({ field, label }: PartHeadingProps) {
+export function PartHeading({ field, label }: IPartHeadingProps) {
   // Security: a name that the server chose keeps its case, so two names never look the same.
   const isServerName = field === label;
 

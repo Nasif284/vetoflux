@@ -1,6 +1,6 @@
 import { connect } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startRedis, type StartedRedis } from "../../../src/redis/start-redis.ts";
+import { startRedis, type IStartedRedis } from "../../../src/redis/start-redis.ts";
 
 const OK = "+OK\r\n";
 const SOCKET_TIMEOUT_MS = 5_000;
@@ -47,7 +47,7 @@ async function loadScript(url: string, source: string): Promise<string> {
 }
 
 describe("startRedis", () => {
-  let redis: StartedRedis;
+  let redis: IStartedRedis;
 
   beforeAll(async () => {
     redis = await startRedis();

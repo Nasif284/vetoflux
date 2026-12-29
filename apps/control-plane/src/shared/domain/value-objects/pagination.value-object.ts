@@ -4,7 +4,7 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 const MAX_PAGE = 10_000;
 
-export interface PageInfo {
+export interface IPageInfo {
   page: number;
   limit: number;
   totalItems: number;
@@ -40,7 +40,7 @@ export class Pagination {
     return Math.ceil(totalItems / this.limit);
   }
 
-  pageInfo(totalItems: number): PageInfo {
+  pageInfo(totalItems: number): IPageInfo {
     return {
       page: this.page,
       limit: this.limit,

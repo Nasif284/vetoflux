@@ -7,7 +7,7 @@ export type { Logger };
 export const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
-export interface CreateLoggerOptions {
+export interface ICreateLoggerOptions {
   service: string;
   level: string;
   extraRedactPaths?: readonly string[];
@@ -18,7 +18,7 @@ function isLogLevel(level: string): level is LogLevel {
   return (LOG_LEVELS as readonly string[]).includes(level);
 }
 
-export function createLogger(options: CreateLoggerOptions): Logger {
+export function createLogger(options: ICreateLoggerOptions): Logger {
   if (!isLogLevel(options.level)) {
     throw new Error(`Unknown log level. Allowed: ${LOG_LEVELS.join(", ")}`);
   }

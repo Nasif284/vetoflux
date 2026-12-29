@@ -1,21 +1,21 @@
-import type { AgentDetail, AgentKeySummary } from "../../agents/index.ts";
-import { UpstreamKinds, type UpstreamSummary } from "../../upstreams/index.ts";
+import type { IAgentDetail, IAgentKeySummary } from "../../agents/index.ts";
+import { UpstreamKinds, type IUpstreamSummary } from "../../upstreams/index.ts";
 import { SETUP_STEP_VALUES, type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
 
 /** `undefined` means not known yet, which never counts as done. */
-export interface SetupFacts {
-  readonly upstreams: readonly UpstreamSummary[] | undefined;
+export interface ISetupFacts {
+  readonly upstreams: readonly IUpstreamSummary[] | undefined;
   readonly activeToolCount: number | undefined;
   /** Null when the workspace has no agent. */
-  readonly agent: AgentDetail | null | undefined;
-  readonly keys: readonly AgentKeySummary[] | undefined;
+  readonly agent: IAgentDetail | null | undefined;
+  readonly keys: readonly IAgentKeySummary[] | undefined;
 }
 
-export function isActiveKey({ state }: AgentKeySummary): boolean {
+export function isActiveKey({ state }: IAgentKeySummary): boolean {
   return state === "active";
 }
 
-function isStepDone(step: SetupStep, { upstreams, activeToolCount, agent, keys }: SetupFacts) {
+function isStepDone(step: SetupStep, { upstreams, activeToolCount, agent, keys }: ISetupFacts) {
   switch (step) {
     case SetupSteps.CONNECT_UPSTREAM:
       return upstreams !== undefined && upstreams.length > 0;
@@ -39,7 +39,7 @@ function isStepDone(step: SetupStep, { upstreams, activeToolCount, agent, keys }
   }
 }
 
-export function findDoneSteps(facts: SetupFacts): readonly SetupStep[] {
+export function findDoneSteps(facts: ISetupFacts): readonly SetupStep[] {
   return SETUP_STEP_VALUES.filter((step) => isStepDone(step, facts));
 }
 
@@ -49,7 +49,7 @@ export function firstUnfinishedStep(done: readonly SetupStep[]): SetupStep {
 }
 
 /** The newest use of any of the keys, as an ISO date and time. */
-export function lastUse(keys: readonly AgentKeySummary[]): string | null {
+export function lastUse(keys: readonly IAgentKeySummary[]): string | null {
   return keys.reduce<string | null>(
     (latest, { lastUsedAt }) =>
       lastUsedAt !== null && (latest === null || Date.parse(lastUsedAt) > Date.parse(latest))
@@ -60,8 +60,8 @@ export function lastUse(keys: readonly AgentKeySummary[]): string | null {
 }
 
 export function oldestRemoteUpstream(
-  upstreams: readonly UpstreamSummary[],
-): UpstreamSummary | undefined {
+  upstreams: readonly IUpstreamSummary[],
+): IUpstreamSummary | undefined {
   return upstreams
     .filter(({ kind }) => kind === UpstreamKinds.MCP_REMOTE)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0];

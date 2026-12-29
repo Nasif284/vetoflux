@@ -6,7 +6,7 @@ export const SIGNUP_REQUEST_LIFETIME_MINUTES = 60;
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 
-interface SignupRequestState {
+interface ISignupRequestState {
   id: string;
   email: EmailAddress;
   tokenHash: TokenHash;
@@ -16,9 +16,9 @@ interface SignupRequestState {
   createdAt: Date;
 }
 
-export type RestoreSignupRequestInput = SignupRequestState;
+export type RestoreSignupRequestInput = ISignupRequestState;
 
-export interface IssueSignupRequestInput {
+export interface IIssueSignupRequestInput {
   id: string;
   email: EmailAddress;
   tokenHash: TokenHash;
@@ -33,13 +33,13 @@ function copyDate(date: Date | null): Date | null {
 }
 
 export class SignupRequest {
-  readonly #state: SignupRequestState;
+  readonly #state: ISignupRequestState;
 
-  private constructor(state: SignupRequestState) {
+  private constructor(state: ISignupRequestState) {
     this.#state = state;
   }
 
-  static issue(input: IssueSignupRequestInput): SignupRequest {
+  static issue(input: IIssueSignupRequestInput): SignupRequest {
     return new SignupRequest({
       id: input.id,
       email: input.email,

@@ -3,33 +3,33 @@ import { User } from "../../domain/entities/user.entity.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
 import { PlainPassword } from "../../domain/value-objects/plain-password.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
-import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
-import type { OpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
-import type { PasswordHasher } from "../ports/services/password-hasher.port.ts";
-import type { IssueSession } from "../ports/use-cases/issue-session.use-case.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IIdentityTransaction } from "../ports/services/identity-transaction.port.ts";
+import type { IOpaqueTokenFactory } from "../ports/services/opaque-token-factory.port.ts";
+import type { IPasswordHasher } from "../ports/services/password-hasher.port.ts";
+import type { IIssueSession } from "../ports/use-cases/issue-session.use-case.port.ts";
 import type {
-  CompleteSignUp,
-  CompleteSignUpInput,
-  CompleteSignUpResult,
+  ICompleteSignUp,
+  ICompleteSignUpInput,
+  ICompleteSignUpResult,
 } from "../ports/use-cases/complete-sign-up.use-case.port.ts";
 
-export class CompleteSignUpUseCase implements CompleteSignUp {
-  readonly #transaction: IdentityTransaction;
-  readonly #passwords: PasswordHasher;
-  readonly #tokens: OpaqueTokenFactory;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
-  readonly #issueSession: IssueSession;
+export class CompleteSignUpUseCase implements ICompleteSignUp {
+  readonly #transaction: IIdentityTransaction;
+  readonly #passwords: IPasswordHasher;
+  readonly #tokens: IOpaqueTokenFactory;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
+  readonly #issueSession: IIssueSession;
 
   constructor(deps: {
-    transaction: IdentityTransaction;
-    passwords: PasswordHasher;
-    tokens: OpaqueTokenFactory;
-    ids: IdGenerator;
-    clock: Clock;
-    issueSession: IssueSession;
+    transaction: IIdentityTransaction;
+    passwords: IPasswordHasher;
+    tokens: IOpaqueTokenFactory;
+    ids: IIdGenerator;
+    clock: IClock;
+    issueSession: IIssueSession;
   }) {
     this.#transaction = deps.transaction;
     this.#passwords = deps.passwords;
@@ -39,7 +39,7 @@ export class CompleteSignUpUseCase implements CompleteSignUp {
     this.#issueSession = deps.issueSession;
   }
 
-  async execute(input: CompleteSignUpInput): Promise<CompleteSignUpResult> {
+  async execute(input: ICompleteSignUpInput): Promise<ICompleteSignUpResult> {
     const password = PlainPassword.create(input.password);
     const displayName = DisplayName.create(input.displayName);
     const tokenHash = this.#tokens.hashOf(input.token);

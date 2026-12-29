@@ -5,13 +5,13 @@ export const inviteEmailSchema = z
   .trim()
   .pipe(z.email("Enter a valid email address.").max(254, "Email must be 254 characters or fewer."));
 
-export interface ValidatableInviteRow {
+export interface IValidatableInviteRow {
   readonly id: string;
   readonly email: string;
 }
 
 export function validateInviteRowEmails(
-  rows: readonly ValidatableInviteRow[],
+  rows: readonly IValidatableInviteRow[],
 ): ReadonlyMap<string, string> {
   const errors = new Map<string, string>();
   const seen = new Map<string, string>();

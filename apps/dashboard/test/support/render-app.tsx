@@ -5,16 +5,16 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { App } from "../../src/app/app.tsx";
 
-export interface RenderWithProvidersOptions {
+export interface IRenderWithProvidersOptions {
   readonly initialEntries?: string[];
 }
 
-export interface RenderAppOptions {
+export interface IRenderAppOptions {
   readonly initialEntries?: string[];
   readonly apiBaseUrl?: unknown;
 }
 
-export interface RenderedApp extends RenderResult {
+export interface IRenderedApp extends RenderResult {
   readonly user: UserEvent;
   readonly queryClient: QueryClient;
 }
@@ -34,8 +34,8 @@ export function createTestQueryClient(): QueryClient {
 
 export function renderWithProviders(
   ui: ReactElement,
-  options: RenderWithProvidersOptions = {},
-): RenderedApp {
+  options: IRenderWithProvidersOptions = {},
+): IRenderedApp {
   const queryClient = createTestQueryClient();
   const user = userEvent.setup();
   const result = render(
@@ -46,7 +46,7 @@ export function renderWithProviders(
   return { ...result, user, queryClient };
 }
 
-export function renderApp(options: RenderAppOptions = {}): RenderedApp {
+export function renderApp(options: IRenderAppOptions = {}): IRenderedApp {
   const queryClient = createTestQueryClient();
   const user = userEvent.setup();
   const result = render(

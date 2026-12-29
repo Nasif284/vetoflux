@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { microsToDollars } from "../../../shared/lib/money.ts";
 import { CALL_LIMIT_RANGES } from "../constants/agent-limits.ts";
-import type { AgentLimits } from "../interfaces/agents.interfaces.ts";
+import type { IAgentLimits } from "../interfaces/agents.interfaces.ts";
 import { AGENT_FIELD_COPY } from "../messages/agent-field.messages.ts";
 import {
   budgetSchema,
@@ -9,7 +9,7 @@ import {
   wholeNumberSchema,
 } from "./agent-fields.schema.ts";
 
-export function agentLimitsSchema(saved: AgentLimits) {
+export function agentLimitsSchema(saved: IAgentLimits) {
   return z.object({
     dailyBudgetMicros: budgetSchema(AGENT_FIELD_COPY.budget, saved.dailyBudgetMicros),
     sessionBudgetMicros: budgetSchema(AGENT_FIELD_COPY.budget, saved.sessionBudgetMicros),
@@ -24,7 +24,7 @@ export function agentLimitsSchema(saved: AgentLimits) {
 export type AgentLimitsFormValues = z.input<ReturnType<typeof agentLimitsSchema>>;
 export type AgentLimitsField = keyof AgentLimitsFormValues;
 
-export function toAgentLimitsFormValues(limits: AgentLimits): AgentLimitsFormValues {
+export function toAgentLimitsFormValues(limits: IAgentLimits): AgentLimitsFormValues {
   const budgetText = (micros: number | null) => (micros === null ? "" : microsToDollars(micros));
   return {
     dailyBudgetMicros: budgetText(limits.dailyBudgetMicros),

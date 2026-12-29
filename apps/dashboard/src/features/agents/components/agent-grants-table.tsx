@@ -7,11 +7,11 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 
-export interface AgentGrantsTableProps {
+export interface IAgentGrantsTableProps {
   readonly children: ReactNode;
 }
 
-export function AgentGrantsTable({ children }: AgentGrantsTableProps) {
+export function AgentGrantsTable({ children }: IAgentGrantsTableProps) {
   return (
     <Table>
       <TableHead>

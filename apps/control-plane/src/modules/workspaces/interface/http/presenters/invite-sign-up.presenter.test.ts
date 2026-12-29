@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { SignUpWithInviteResult } from "../../../application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
+import type { ISignUpWithInviteResult } from "../../../application/ports/use-cases/invites/sign-up-with-invite.use-case.port.ts";
 import { toInviteSignUpResponse } from "./invite-sign-up.presenter.ts";
 
 const NOW = new Date("2026-12-09T08:30:00Z");
 const REFRESH_VALUE = "refresh-value-for-cookie-only";
 
-function resultExpiringAt(expiresAt: Date): SignUpWithInviteResult {
+function resultExpiringAt(expiresAt: Date): ISignUpWithInviteResult {
   return {
     user: {
       userId: "0193a0c9-02d1-7c3a-9f1e-2b4d5c6a7e8f",

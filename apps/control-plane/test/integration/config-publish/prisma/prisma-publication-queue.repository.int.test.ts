@@ -1,8 +1,8 @@
 import { ErrorCodes } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
-import type { ClaimedWorkspace } from "../../../../src/modules/config-publish/application/ports/repositories/publication-queue.repository.port.ts";
-import type { ConfigPublishRepositories } from "../../../../src/modules/config-publish/application/ports/services/config-publish-transaction.port.ts";
+import type { IClaimedWorkspace } from "../../../../src/modules/config-publish/application/ports/repositories/publication-queue.repository.port.ts";
+import type { IConfigPublishRepositories } from "../../../../src/modules/config-publish/application/ports/services/config-publish-transaction.port.ts";
 import { PublicationErrors } from "../../../../src/modules/config-publish/domain/enums/publication-error.enum.ts";
 import { PublicationStatuses } from "../../../../src/modules/config-publish/domain/enums/publication-status.enum.ts";
 import { BundleHash } from "../../../../src/modules/config-publish/domain/value-objects/bundle-hash.value-object.ts";
@@ -32,21 +32,21 @@ describe("PrismaPublicationQueueRepository and PrismaConfigPublishTransaction", 
   let publisher: PrismaClient;
   let transaction: PrismaConfigPublishTransaction;
 
-  function claim(skip: readonly WorkspaceId[] = []): Promise<ClaimedWorkspace | null> {
+  function claim(skip: readonly WorkspaceId[] = []): Promise<IClaimedWorkspace | null> {
     return transaction.run(({ queue }) => queue.claimNextWorkspace({ skip }));
   }
 
   /** Claims, then keeps the transaction open until `release` is called. */
   function holdClaim(): {
-    claimed: Promise<ClaimedWorkspace | null>;
+    claimed: Promise<IClaimedWorkspace | null>;
     release: () => Promise<void>;
   } {
     let open: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       open = resolve;
     });
-    let report: (claimed: ClaimedWorkspace | null) => void = () => undefined;
-    const claimed = new Promise<ClaimedWorkspace | null>((resolve) => {
+    let report: (claimed: IClaimedWorkspace | null) => void = () => undefined;
+    const claimed = new Promise<IClaimedWorkspace | null>((resolve) => {
       report = resolve;
     });
     const finished = transaction.run(async ({ queue }) => {
@@ -313,12 +313,14 @@ describe("PrismaPublicationQueueRepository and PrismaConfigPublishTransaction", 
   it("every read in one transaction sees the same moment", async () => {
     await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 1 });
 
-    const versions = await transaction.run(async ({ queue, source }: ConfigPublishRepositories) => {
-      await queue.claimNextWorkspace({ skip: [] });
-      await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 2 });
-      const snapshot = await source.snapshot(A);
-      return snapshot.workspace.configVersion.value;
-    });
+    const versions = await transaction.run(
+      async ({ queue, source }: IConfigPublishRepositories) => {
+        await queue.claimNextWorkspace({ skip: [] });
+        await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 2 });
+        const snapshot = await source.snapshot(A);
+        return snapshot.workspace.configVersion.value;
+      },
+    );
 
     expect(versions).toBe(1n);
   });

@@ -1,12 +1,12 @@
 import type {
   GoogleCodeExchange,
-  GoogleIdentity,
+  IGoogleIdentity,
 } from "../../../../src/modules/identity/application/ports/services/google-identity.port.ts";
 
-type AuthorizationRequest = Parameters<GoogleIdentity["authorizationUrl"]>[0];
-type ExchangeRequest = Parameters<GoogleIdentity["exchangeCode"]>[0];
+type AuthorizationRequest = Parameters<IGoogleIdentity["authorizationUrl"]>[0];
+type ExchangeRequest = Parameters<IGoogleIdentity["exchangeCode"]>[0];
 
-export class FakeGoogleIdentity implements GoogleIdentity {
+export class FakeGoogleIdentity implements IGoogleIdentity {
   readonly authorizationRequests: AuthorizationRequest[] = [];
   readonly exchangeRequests: ExchangeRequest[] = [];
   #answer: GoogleCodeExchange | null = null;

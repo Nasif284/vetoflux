@@ -1,19 +1,19 @@
 import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  ListMyWorkspaces,
-  ListMyWorkspacesInput,
-  ListMyWorkspacesResult,
+  IListMyWorkspaces,
+  IListMyWorkspacesInput,
+  IListMyWorkspacesResult,
 } from "../../ports/use-cases/workspaces/list-my-workspaces.use-case.port.ts";
 
-export class ListMyWorkspacesUseCase implements ListMyWorkspaces {
-  readonly #transaction: WorkspacesTransaction;
+export class ListMyWorkspacesUseCase implements IListMyWorkspaces {
+  readonly #transaction: IWorkspacesTransaction;
 
-  constructor(deps: { transaction: WorkspacesTransaction }) {
+  constructor(deps: { transaction: IWorkspacesTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: ListMyWorkspacesInput): Promise<ListMyWorkspacesResult> {
+  async execute(input: IListMyWorkspacesInput): Promise<IListMyWorkspacesResult> {
     const pagination = Pagination.create(input.page, input.limit);
 
     const { items, totalItems } = await this.#transaction.asUser(input.userId, (repositories) =>

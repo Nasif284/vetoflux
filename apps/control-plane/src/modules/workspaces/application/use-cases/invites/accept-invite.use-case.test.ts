@@ -21,7 +21,7 @@ import { WorkspaceName } from "../../../domain/value-objects/workspace-name.valu
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { AcceptInviteUseCase } from "./accept-invite.use-case.ts";
 import { RedeemInviteUseCase } from "./redeem-invite.use-case.ts";
-import type { AcceptInviteInput } from "../../ports/use-cases/invites/accept-invite.use-case.port.ts";
+import type { IAcceptInviteInput } from "../../ports/use-cases/invites/accept-invite.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -135,12 +135,12 @@ function setup() {
 
   function requestFor(
     token: string,
-    overrides: Partial<AcceptInviteInput> = {},
-  ): AcceptInviteInput {
+    overrides: Partial<IAcceptInviteInput> = {},
+  ): IAcceptInviteInput {
     return { userId: ACCEPTER_ID, token, ip: IP, ...overrides };
   }
 
-  async function failureOf(request: AcceptInviteInput): Promise<DomainError> {
+  async function failureOf(request: IAcceptInviteInput): Promise<DomainError> {
     try {
       await acceptInvite.execute(request);
     } catch (error) {

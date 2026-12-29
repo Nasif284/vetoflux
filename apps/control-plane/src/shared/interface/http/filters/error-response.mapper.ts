@@ -5,22 +5,22 @@ import {
   isDomainError,
   isVetofluxError,
   type ErrorCode,
-  type ErrorDetail,
+  type IErrorDetail,
 } from "@vetoflux/errors";
-import type { ApiErrorResponse } from "../responses/api-response.ts";
+import type { IApiErrorResponse } from "../responses/api-response.ts";
 
-export interface ErrorResponse {
+export interface IErrorResponse {
   status: number;
-  body: ApiErrorResponse;
+  body: IApiErrorResponse;
   unexpected: boolean;
 }
 
-interface KnownError {
+interface IKnownError {
   code: ErrorCode;
   message: string;
   ruleId: string | null;
   retryable: boolean | undefined;
-  details: readonly ErrorDetail[] | undefined;
+  details: readonly IErrorDetail[] | undefined;
 }
 
 // Security: allow-listed Fastify codes get our fixed messages; any other `statusCode` is ignored.
@@ -46,7 +46,7 @@ const FASTIFY_PARSER_ERRORS: Readonly<Record<string, { code: ErrorCode; message:
   FST_ERR_MAX_PARAM_LENGTH: { code: ErrorCodes.NOT_FOUND, message: "Not found" },
 };
 
-export function toErrorResponse(error: unknown, requestId: string): ErrorResponse {
+export function toErrorResponse(error: unknown, requestId: string): IErrorResponse {
   const known = toKnownError(error);
   const status = known === undefined ? null : ERROR_CODES[known.code].httpStatus;
   // Security: no HTTP status, or VF_INTERNAL (a check caught a bug), means a generic 500.
@@ -58,7 +58,7 @@ export function toErrorResponse(error: unknown, requestId: string): ErrorRespons
     };
   }
 
-  const body: ApiErrorResponse = {
+  const body: IApiErrorResponse = {
     statusCode: status,
     message: known.message,
     error: {
@@ -74,7 +74,7 @@ export function toErrorResponse(error: unknown, requestId: string): ErrorRespons
   return { status, body, unexpected: false };
 }
 
-function toKnownError(error: unknown): KnownError | undefined {
+function toKnownError(error: unknown): IKnownError | undefined {
   if (isDomainError(error)) {
     return {
       code: error.code,
@@ -123,11 +123,11 @@ function fastifyParserError(error: Error): { code: ErrorCode; message: string } 
   return FASTIFY_PARSER_ERRORS[code];
 }
 
-function fixed(code: ErrorCode, message: string): KnownError {
+function fixed(code: ErrorCode, message: string): IKnownError {
   return { code, message, ruleId: null, retryable: undefined, details: undefined };
 }
 
-function internalErrorBody(requestId: string): ApiErrorResponse {
+function internalErrorBody(requestId: string): IApiErrorResponse {
   return {
     statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
     message: "Internal error",

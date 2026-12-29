@@ -1,19 +1,19 @@
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  GetWorkspace,
-  GetWorkspaceInput,
-  GetWorkspaceResult,
+  IGetWorkspace,
+  IGetWorkspaceInput,
+  IGetWorkspaceResult,
 } from "../../ports/use-cases/workspaces/get-workspace.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 
-export class GetWorkspaceUseCase implements GetWorkspace {
-  readonly #transaction: WorkspacesTransaction;
+export class GetWorkspaceUseCase implements IGetWorkspace {
+  readonly #transaction: IWorkspacesTransaction;
 
-  constructor(deps: { transaction: WorkspacesTransaction }) {
+  constructor(deps: { transaction: IWorkspacesTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  execute(input: GetWorkspaceInput): Promise<GetWorkspaceResult> {
+  execute(input: IGetWorkspaceInput): Promise<IGetWorkspaceResult> {
     const { workspaceId, userId } = input;
     return this.#transaction.asWorkspace({ workspaceId, userId }, async (repositories) => {
       const workspace = await repositories.workspaces.findById(workspaceId);

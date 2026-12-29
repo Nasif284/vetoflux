@@ -29,7 +29,7 @@ const UPSTREAM_1 = rowId(101);
 const UPSTREAM_B = rowId(190);
 const SETTINGS = ["app.user_id", "app.workspace_id"] as const;
 
-interface CountRow {
+interface ICountRow {
   n: bigint;
 }
 
@@ -61,10 +61,10 @@ describe("PrismaUpstreamsTransaction", () => {
   async function count(table: "upstreams" | "upstream_credentials" | "outbox_events") {
     const rows =
       table === "upstreams"
-        ? await admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM upstreams`
+        ? await admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM upstreams`
         : table === "upstream_credentials"
-          ? await admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM upstream_credentials`
-          : await admin.$queryRaw<CountRow[]>`SELECT count(*) AS n FROM outbox_events`;
+          ? await admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM upstream_credentials`
+          : await admin.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`;
     return rows[0]?.n;
   }
 

@@ -1,9 +1,9 @@
 import { Card } from "../../../shared/ui/card.tsx";
-import type { GrantedAgent } from "../interfaces/upstreams.interfaces.ts";
+import type { IGrantedAgent } from "../interfaces/upstreams.interfaces.ts";
 import { GrantedAgentList } from "./granted-agent-list.tsx";
 
-export interface UpstreamAgentsCardProps {
-  readonly agents: readonly GrantedAgent[];
+export interface IUpstreamAgentsCardProps {
+  readonly agents: readonly IGrantedAgent[];
   readonly buildAgentPath: (agentId: string) => string;
 }
 
@@ -16,7 +16,7 @@ function agentCountText(count: number): string {
     : `${String(count)} agents can reach this upstream`;
 }
 
-export function UpstreamAgentsCard({ agents, buildAgentPath }: UpstreamAgentsCardProps) {
+export function UpstreamAgentsCard({ agents, buildAgentPath }: IUpstreamAgentsCardProps) {
   return (
     <Card title="Agents with a grant" description={agentCountText(agents.length)}>
       <GrantedAgentList agents={agents} buildAgentPath={buildAgentPath} />

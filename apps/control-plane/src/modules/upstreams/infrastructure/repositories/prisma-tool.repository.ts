@@ -3,10 +3,10 @@ import type { Pagination } from "../../../../shared/domain/value-objects/paginat
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  ToolRepository,
-  ToolsFilter,
-  ToolsPage,
-  ToolWithHashes,
+  IToolRepository,
+  IToolsFilter,
+  IToolsPage,
+  IToolWithHashes,
 } from "../../application/ports/repositories/tool.repository.port.ts";
 import type { Tool } from "../../domain/entities/tool.entity.ts";
 import { ToolStatuses } from "../../domain/enums/tool-status.enum.ts";
@@ -18,7 +18,7 @@ import {
 } from "./mappers/tool-fingerprint.mapper.ts";
 import { ToolMapper } from "./mappers/tool.mapper.ts";
 
-export class PrismaToolRepository implements ToolRepository {
+export class PrismaToolRepository implements IToolRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -29,7 +29,7 @@ export class PrismaToolRepository implements ToolRepository {
     workspaceId: WorkspaceId,
     upstreamId: UpstreamId,
     archivedNames: readonly string[],
-  ): Promise<ToolWithHashes[]> {
+  ): Promise<IToolWithHashes[]> {
     // Prisma has no FOR UPDATE, so lock, then read. One order for all, so two callers cannot deadlock.
     const locked = await this.#tx.$queryRaw<{ id: string }[]>`
       SELECT id::text AS id FROM tools
@@ -154,9 +154,9 @@ export class PrismaToolRepository implements ToolRepository {
 
   async list(
     workspaceId: WorkspaceId,
-    filter: ToolsFilter,
+    filter: IToolsFilter,
     pagination: Pagination,
-  ): Promise<ToolsPage> {
+  ): Promise<IToolsPage> {
     const where: Prisma.ToolWhereInput = {
       workspaceId: workspaceId.value,
       archivedAt: null,

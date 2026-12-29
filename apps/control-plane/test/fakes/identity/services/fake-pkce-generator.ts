@@ -1,12 +1,12 @@
 import type {
-  PkceGenerator,
-  PkcePair,
+  IPkceGenerator,
+  IPkcePair,
 } from "../../../../src/modules/identity/application/ports/services/pkce-generator.port.ts";
 
-export class FakePkceGenerator implements PkceGenerator {
-  readonly issued: PkcePair[] = [];
+export class FakePkceGenerator implements IPkceGenerator {
+  readonly issued: IPkcePair[] = [];
 
-  create(): PkcePair {
+  create(): IPkcePair {
     const n = this.issued.length + 1;
     const pair = {
       verifier: `pkce-verifier-${String(n)}`,

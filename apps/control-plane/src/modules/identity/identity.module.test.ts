@@ -7,17 +7,17 @@ import { ConfigModule } from "../../shared/infrastructure/config/config.module.t
 import { PrismaModule } from "../../shared/infrastructure/prisma/prisma.module.ts";
 import {
   AUTHENTICATE_ACCESS_TOKEN,
-  type AuthenticateAccessToken,
+  type IAuthenticateAccessToken,
 } from "./application/ports/use-cases/authenticate-access-token.use-case.port.ts";
 import { AuthenticateAccessTokenUseCase } from "./application/use-cases/authenticate-access-token.use-case.ts";
 import {
   CHECK_ACCOUNT_EXISTS,
-  type CheckAccountExists,
+  type ICheckAccountExists,
 } from "./application/ports/use-cases/check-account-exists.use-case.port.ts";
 import { CheckAccountExistsUseCase } from "./application/use-cases/check-account-exists.use-case.ts";
 import {
   REGISTER_INVITED_USER,
-  type RegisterInvitedUser,
+  type IRegisterInvitedUser,
 } from "./application/ports/use-cases/register-invited-user.use-case.port.ts";
 import { RegisterInvitedUserUseCase } from "./application/use-cases/register-invited-user.use-case.ts";
 import { COMPLETE_GOOGLE_SIGN_IN } from "./application/ports/use-cases/complete-google-sign-in.use-case.port.ts";
@@ -36,7 +36,7 @@ import { SIGN_OUT } from "./application/ports/use-cases/sign-out.use-case.port.t
 import { SignOutUseCase } from "./application/use-cases/sign-out.use-case.ts";
 import {
   START_GOOGLE_SIGN_IN,
-  type StartGoogleSignIn,
+  type IStartGoogleSignIn,
 } from "./application/ports/use-cases/start-google-sign-in.use-case.port.ts";
 import { StartGoogleSignInUseCase } from "./application/use-cases/start-google-sign-in.use-case.ts";
 import { START_SIGN_UP } from "./application/ports/use-cases/start-sign-up.use-case.port.ts";
@@ -65,17 +65,17 @@ const EXPORTED_AUTHENTICATOR_ADAPTER = Symbol("ExportedAuthenticatorAdapter");
   providers: [
     {
       provide: EXPORTED_AUTHENTICATE,
-      useFactory: (useCase: AuthenticateAccessToken) => useCase,
+      useFactory: (useCase: IAuthenticateAccessToken) => useCase,
       inject: [AUTHENTICATE_ACCESS_TOKEN],
     },
     {
       provide: EXPORTED_CHECK_ACCOUNT_EXISTS,
-      useFactory: (useCase: CheckAccountExists) => useCase,
+      useFactory: (useCase: ICheckAccountExists) => useCase,
       inject: [CHECK_ACCOUNT_EXISTS],
     },
     {
       provide: EXPORTED_REGISTER_INVITED_USER,
-      useFactory: (useCase: RegisterInvitedUser) => useCase,
+      useFactory: (useCase: IRegisterInvitedUser) => useCase,
       inject: [REGISTER_INVITED_USER],
     },
     {
@@ -207,7 +207,7 @@ describe("IdentityModule", () => {
 
   it("rejects a garbage access token with VF_UNAUTHENTICATED", async () => {
     const moduleRef = await compile(ConsumerModule);
-    const authenticate = moduleRef.get<AuthenticateAccessToken>(EXPORTED_AUTHENTICATE, {
+    const authenticate = moduleRef.get<IAuthenticateAccessToken>(EXPORTED_AUTHENTICATE, {
       strict: false,
     });
 
@@ -238,7 +238,7 @@ describe("IdentityModule", () => {
   it("withOverrides({ googleIdentity }) makes StartGoogleSignIn use that Google", async () => {
     const googleIdentity = new FakeGoogleIdentity();
     const moduleRef = await compileOnly(IdentityModule.withOverrides({ googleIdentity }));
-    const start = moduleRef.get<StartGoogleSignIn>(START_GOOGLE_SIGN_IN, { strict: false });
+    const start = moduleRef.get<IStartGoogleSignIn>(START_GOOGLE_SIGN_IN, { strict: false });
 
     const result = await start.execute({ returnTo: "/" });
 

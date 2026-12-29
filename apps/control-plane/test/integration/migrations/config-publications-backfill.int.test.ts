@@ -23,12 +23,12 @@ const BOTH = "0190a1b2-0000-7000-8000-0000000000a3";
 const ARCHIVED_ONLY = "0190a1b2-0000-7000-8000-0000000000a4";
 const EMPTY = "0190a1b2-0000-7000-8000-0000000000a5";
 
-interface Objects {
+interface IObjects {
   table_gone: boolean;
   function_gone: boolean;
 }
 
-interface PublicationRow {
+interface IPublicationRow {
   workspace_id: string;
   config_version: bigint;
   reason: string;
@@ -103,8 +103,8 @@ async function seedWorkspaces(db: PrismaClient): Promise<void> {
   await insertUpstream(db, rowId(405), ARCHIVED_ONLY, true);
 }
 
-async function objectsGone(db: PrismaClient): Promise<Objects | undefined> {
-  const rows = await db.$queryRaw<Objects[]>`
+async function objectsGone(db: PrismaClient): Promise<IObjects | undefined> {
+  const rows = await db.$queryRaw<IObjects[]>`
     SELECT to_regclass('public.config_publications') IS NULL AS table_gone,
       to_regprocedure('public.config_request_publication(text)') IS NULL AS function_gone`;
   return rows[0];
@@ -115,8 +115,8 @@ describe("config_publications migration: down.sql and the data step", () => {
   const clients: PrismaClient[] = [];
   let server: PrismaClient;
   let admin: PrismaClient;
-  let afterDeploy: Objects | undefined;
-  let afterDown: Objects | undefined;
+  let afterDeploy: IObjects | undefined;
+  let afterDown: IObjects | undefined;
 
   function connect(url: string): PrismaClient {
     const client = createPrismaClient(url);
@@ -154,7 +154,7 @@ describe("config_publications migration: down.sql and the data step", () => {
   });
 
   it("requests one manual publication per workspace with a live agent or upstream", async () => {
-    const rows = await admin.$queryRaw<PublicationRow[]>`
+    const rows = await admin.$queryRaw<IPublicationRow[]>`
       SELECT workspace_id, config_version, reason, redis_status, published_by
       FROM config_publications
       ORDER BY workspace_id`;

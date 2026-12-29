@@ -1,7 +1,7 @@
 import type { AgentGrant } from "../../domain/entities/agent-grant.entity.ts";
-import type { GrantSummary } from "../ports/use-cases/get-agent.use-case.port.ts";
+import type { IGrantSummary } from "../ports/use-cases/get-agent.use-case.port.ts";
 
-export function toGrantSummary(grant: AgentGrant, upstreamName: string): GrantSummary {
+export function toGrantSummary(grant: AgentGrant, upstreamName: string): IGrantSummary {
   return {
     upstreamId: grant.upstreamId.value,
     upstreamName,

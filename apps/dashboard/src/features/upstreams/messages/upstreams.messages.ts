@@ -2,12 +2,12 @@ import type { ApiError } from "../../../shared/api-client/api-error.ts";
 import {
   buildGenericErrorCopy,
   defaultErrorCopy,
-  type DisplayError,
+  type IDisplayError,
   formatTryAgainSentence,
 } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import {
-  type FieldMapping,
+  type IFieldMapping,
   joinFieldErrors,
   toFieldErrors,
 } from "../../../shared/errors/field-errors.ts";
@@ -26,36 +26,36 @@ import {
   usernameCopy,
 } from "./upstream-field.messages.ts";
 
-export interface FormError<TField extends string> {
+export interface IFormError<TField extends string> {
   readonly fieldErrors?: Partial<Record<TField, string>>;
-  readonly banner?: DisplayError;
+  readonly banner?: IDisplayError;
 }
 
 type FieldMappings<TField extends string> = Readonly<
-  Record<string, FieldMapping<TField> | undefined>
+  Record<string, IFieldMapping<TField> | undefined>
 >;
 
 const SHORT_WAIT_SECONDS = 60;
 
-export const ROLE_REFUSED_COPY: DisplayError = {
+export const ROLE_REFUSED_COPY: IDisplayError = {
   tone: "blocked",
   title: "Your role doesn't allow this",
   message: "Your role may have changed. The page now shows what you can do.",
 };
 
-export const UPSTREAM_ARCHIVED_COPY: DisplayError = {
+export const UPSTREAM_ARCHIVED_COPY: IDisplayError = {
   tone: "neutral",
   title: "This upstream is archived",
   message: "Its tools are archived too, and it can’t be changed.",
 };
 
-export const LAST_SYNC_FAILED_COPY: DisplayError = {
+export const LAST_SYNC_FAILED_COPY: IDisplayError = {
   tone: "held",
   title: "The last sync failed",
   message: "Agents may still reach it.",
 };
 
-export function mapLoadError(error: unknown, title: string): DisplayError {
+export function mapLoadError(error: unknown, title: string): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "network") {
     return { tone: "blocked", title, message: "Check your connection, then try again." };
@@ -89,13 +89,13 @@ export function isStillGranted(error: unknown): boolean {
   return hasCode(error, "VF_IN_USE");
 }
 
-export const ROTATION_TARGET_CHANGED_COPY: DisplayError = {
+export const ROTATION_TARGET_CHANGED_COPY: IDisplayError = {
   tone: "held",
   title: "This upstream changed",
   message: "The latest address is shown. Check it before you enter the credential.",
 };
 
-const ROTATION_TARGET_UNKNOWN_COPY: DisplayError = {
+const ROTATION_TARGET_UNKNOWN_COPY: IDisplayError = {
   tone: "blocked",
   title: "Could not check the address",
   message: "The credential was not sent. Try again.",
@@ -106,7 +106,7 @@ const UPSTREAM_LOST_ANSWER_COPY = lostAnswerCopy(
 );
 
 /** For any write to an existing upstream: settings, status, credential, archive. */
-export function mapUpstreamWriteError(error: unknown): DisplayError {
+export function mapUpstreamWriteError(error: unknown): IDisplayError {
   const classified = classifyError(error);
   if (hasNoApiAnswer(error)) {
     return UPSTREAM_LOST_ANSWER_COPY;
@@ -135,7 +135,7 @@ export function mapUpstreamWriteError(error: unknown): DisplayError {
 function toFormError<TField extends string>(
   error: ApiError,
   fields: FieldMappings<TField>,
-): FormError<TField> {
+): IFormError<TField> {
   const { fieldErrors, hasUnknownField } = toFieldErrors(error, fields);
   return {
     fieldErrors,
@@ -181,7 +181,7 @@ function addUpstreamMappings(authType: AuthType): FieldMappings<AddUpstreamField
 export function mapAddUpstreamError(
   error: unknown,
   authType: AuthType,
-): FormError<AddUpstreamField> {
+): IFormError<AddUpstreamField> {
   const classified = classifyError(error);
   if (hasNoApiAnswer(error)) {
     return {
@@ -208,7 +208,7 @@ export function mapAddUpstreamError(
 function mapUpstreamFormError<TField extends string>(
   error: unknown,
   fields: FieldMappings<TField>,
-): FormError<TField> {
+): IFormError<TField> {
   const classified = classifyError(error);
   if (classified.kind === "api" && classified.error.code === "VF_VALIDATION_FAILED") {
     return toFormError(classified.error, fields);
@@ -219,7 +219,7 @@ function mapUpstreamFormError<TField extends string>(
 export function mapSaveSettingsError(
   error: unknown,
   authType: AuthType,
-): FormError<UpdateUpstreamField> {
+): IFormError<UpdateUpstreamField> {
   return mapUpstreamFormError(error, {
     ...URL_MAPPING,
     ...TRANSPORT_MAPPING,
@@ -228,7 +228,7 @@ export function mapSaveSettingsError(
 }
 
 /** For a refused save whose form is gone, so its fields can't show the reasons. */
-export function settingsNotSavedCopy(fieldErrors: Partial<Record<string, string>>): DisplayError {
+export function settingsNotSavedCopy(fieldErrors: Partial<Record<string, string>>): IDisplayError {
   return {
     tone: "blocked",
     title: "The settings were not saved",
@@ -239,7 +239,7 @@ export function settingsNotSavedCopy(fieldErrors: Partial<Record<string, string>
 export function mapRotateCredentialError(
   error: unknown,
   authType: AuthType,
-): FormError<RotateCredentialField> {
+): IFormError<RotateCredentialField> {
   if (error instanceof RotationTargetChangedError) {
     return { banner: ROTATION_TARGET_CHANGED_COPY };
   }
@@ -263,7 +263,7 @@ export function toolListProblem(error: ApiError): string | undefined {
   return undefined;
 }
 
-export function tooManyCallsCopy(error: ApiError, title: string): DisplayError {
+export function tooManyCallsCopy(error: ApiError, title: string): IDisplayError {
   const seconds = error.retryAfterSeconds;
   const longWait =
     seconds !== null && seconds >= SHORT_WAIT_SECONDS ? formatTryAgainSentence(seconds) : undefined;
@@ -288,7 +288,7 @@ export function isTestAnswer(error: unknown): boolean {
 export function mapTestConnectionError(
   error: unknown,
   authType: AuthType,
-): FormError<AddUpstreamField> {
+): IFormError<AddUpstreamField> {
   const classified = classifyError(error);
   if (classified.kind !== "api") {
     return { banner: defaultErrorCopy(error) };

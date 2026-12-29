@@ -1,26 +1,26 @@
-import type { MyWorkspace } from "../../ports/repositories/membership.repository.port.ts";
-import type { UserDirectory } from "../../ports/services/user-directory.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IMyWorkspace } from "../../ports/repositories/membership.repository.port.ts";
+import type { IUserDirectory } from "../../ports/services/user-directory.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  GetCurrentUser,
-  GetCurrentUserInput,
-  GetCurrentUserResult,
+  IGetCurrentUser,
+  IGetCurrentUserInput,
+  IGetCurrentUserResult,
 } from "../../ports/use-cases/workspaces/get-current-user.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 
 const PAGE_SIZE = 100;
 
-export class GetCurrentUserUseCase implements GetCurrentUser {
-  readonly #users: UserDirectory;
-  readonly #transaction: WorkspacesTransaction;
+export class GetCurrentUserUseCase implements IGetCurrentUser {
+  readonly #users: IUserDirectory;
+  readonly #transaction: IWorkspacesTransaction;
 
-  constructor(deps: { users: UserDirectory; transaction: WorkspacesTransaction }) {
+  constructor(deps: { users: IUserDirectory; transaction: IWorkspacesTransaction }) {
     this.#users = deps.users;
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: GetCurrentUserInput): Promise<GetCurrentUserResult> {
+  async execute(input: IGetCurrentUserInput): Promise<IGetCurrentUserResult> {
     const { userId } = input;
     const user = await this.#users.profileOf(userId);
     if (user === null) {
@@ -28,7 +28,7 @@ export class GetCurrentUserUseCase implements GetCurrentUser {
     }
 
     const workspaces = await this.#transaction.asUser(userId, async (repositories) => {
-      const all: MyWorkspace[] = [];
+      const all: IMyWorkspace[] = [];
       for (let page = 1; ; page += 1) {
         const pagination = Pagination.create(page, PAGE_SIZE);
         const { items, totalItems } = await repositories.memberships.listForUser(

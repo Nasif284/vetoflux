@@ -1,16 +1,16 @@
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
 import type {
-  GetToolResult,
-  ToolSummary,
+  IGetToolResult,
+  IToolSummary,
 } from "../../../application/ports/use-cases/tools/get-tool.use-case.port.ts";
-import type { ListToolsResult } from "../../../application/ports/use-cases/tools/list-tools.use-case.port.ts";
+import type { IListToolsResult } from "../../../application/ports/use-cases/tools/list-tools.use-case.port.ts";
 import { toPublicToolFingerprintId } from "../ids/tool-fingerprint-id.ts";
 import { toPublicToolId } from "../ids/tool-id.ts";
 import { toPublicUpstreamId } from "../ids/upstream-id.ts";
-import type { ToolDetailResponse } from "../schemas/tool-detail.response.ts";
-import type { ToolResponse } from "../schemas/tool.response.ts";
+import type { IToolDetailResponse } from "../schemas/tool-detail.response.ts";
+import type { IToolResponse } from "../schemas/tool.response.ts";
 
-export function toToolResponse(summary: ToolSummary): ToolResponse {
+export function toToolResponse(summary: IToolSummary): IToolResponse {
   const { labels, approvedFingerprintId } = summary;
   return {
     id: toPublicToolId(summary.id),
@@ -38,7 +38,7 @@ export function toToolResponse(summary: ToolSummary): ToolResponse {
   };
 }
 
-export function toToolPage(result: ListToolsResult): Page<ToolResponse> {
+export function toToolPage(result: IListToolsResult): IPage<IToolResponse> {
   return {
     data: result.items.map(toToolResponse),
     meta: {
@@ -50,6 +50,6 @@ export function toToolPage(result: ListToolsResult): Page<ToolResponse> {
   };
 }
 
-export function toToolDetailResponse(result: GetToolResult): ToolDetailResponse {
+export function toToolDetailResponse(result: IGetToolResult): IToolDetailResponse {
   return { ...toToolResponse(result), currentDefinition: result.currentDefinition };
 }

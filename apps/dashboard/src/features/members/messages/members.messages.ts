@@ -1,7 +1,7 @@
-import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
+import { defaultErrorCopy, type IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 
-function mapMembersLoadFailure(error: unknown, title: string): DisplayError {
+function mapMembersLoadFailure(error: unknown, title: string): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "network") {
     return {
@@ -21,11 +21,11 @@ function mapMembersLoadFailure(error: unknown, title: string): DisplayError {
   };
 }
 
-export function mapMembersLoadError(error: unknown): DisplayError {
+export function mapMembersLoadError(error: unknown): IDisplayError {
   return mapMembersLoadFailure(error, "Could not load members");
 }
 
-function mapMemberMutationError(error: unknown, lastOwnerMessage?: string): DisplayError {
+function mapMemberMutationError(error: unknown, lastOwnerMessage?: string): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "api") {
     if (classified.error.status === 403 || classified.error.code === "VF_FORBIDDEN") {
@@ -60,21 +60,21 @@ function mapMemberMutationError(error: unknown, lastOwnerMessage?: string): Disp
   return defaultErrorCopy(error);
 }
 
-export function mapChangeRoleError(error: unknown): DisplayError {
+export function mapChangeRoleError(error: unknown): IDisplayError {
   return mapMemberMutationError(error, "Make someone else an owner first.");
 }
 
-export function mapRemoveMemberError(error: unknown): DisplayError {
+export function mapRemoveMemberError(error: unknown): IDisplayError {
   return mapMemberMutationError(error, "Make someone else an owner before removing this one.");
 }
 
-export function mapInvitesLoadError(error: unknown): DisplayError {
+export function mapInvitesLoadError(error: unknown): IDisplayError {
   return mapMembersLoadFailure(error, "Could not load pending invites");
 }
 
 export type CreateInviteErrorResult =
   | { readonly kind: "field"; readonly field: "email" | "role"; readonly message: string }
-  | { readonly kind: "banner"; readonly banner: DisplayError };
+  | { readonly kind: "banner"; readonly banner: IDisplayError };
 
 export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
   const classified = classifyError(error);
@@ -122,7 +122,7 @@ export function mapCreateInviteError(error: unknown): CreateInviteErrorResult {
   };
 }
 
-export function mapCancelInviteError(error: unknown): DisplayError {
+export function mapCancelInviteError(error: unknown): IDisplayError {
   const classified = classifyError(error);
   if (classified.kind === "api") {
     if (classified.error.code === "VF_CONFLICT") {

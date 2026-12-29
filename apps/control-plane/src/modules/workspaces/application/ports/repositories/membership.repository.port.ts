@@ -6,20 +6,20 @@ import type { UserId } from "../../../../../shared/domain/value-objects/user-id.
 import type { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 
-export interface MyWorkspacesPage {
-  items: MyWorkspace[];
+export interface IMyWorkspacesPage {
+  items: IMyWorkspace[];
   totalItems: number;
 }
 
-export interface MyWorkspace {
+export interface IMyWorkspace {
   workspace: Workspace;
   role: Role;
 }
 
-export interface MembershipRepository {
+export interface IMembershipRepository {
   findRole(workspaceId: string, userId: UserId): Promise<Role | null>;
 
-  listForUser(userId: UserId, pagination: Pagination): Promise<MyWorkspacesPage>;
+  listForUser(userId: UserId, pagination: Pagination): Promise<IMyWorkspacesPage>;
 
   findById(workspaceId: WorkspaceId, membershipId: MembershipId): Promise<Membership | null>;
 

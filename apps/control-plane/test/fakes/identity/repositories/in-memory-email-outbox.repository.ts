@@ -1,12 +1,12 @@
 import type {
-  EmailOutboxRepository,
-  ExistingAccountEmail,
-  PasswordResetEmail,
-  SignupEmail,
+  IEmailOutboxRepository,
+  IExistingAccountEmail,
+  IPasswordResetEmail,
+  ISignupEmail,
 } from "../../../../src/modules/identity/application/ports/repositories/email-outbox.repository.port.ts";
 import type { InMemoryIdentityStore } from "./in-memory-identity-store.ts";
 
-export class InMemoryEmailOutboxRepository implements EmailOutboxRepository {
+export class InMemoryEmailOutboxRepository implements IEmailOutboxRepository {
   readonly #store: InMemoryIdentityStore;
   #failure: Error | null = null;
 
@@ -18,7 +18,7 @@ export class InMemoryEmailOutboxRepository implements EmailOutboxRepository {
     this.#failure = error;
   }
 
-  enqueueSignupEmail(email: SignupEmail): Promise<void> {
+  enqueueSignupEmail(email: ISignupEmail): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
@@ -26,7 +26,7 @@ export class InMemoryEmailOutboxRepository implements EmailOutboxRepository {
     return Promise.resolve();
   }
 
-  enqueueExistingAccountEmail(email: ExistingAccountEmail): Promise<void> {
+  enqueueExistingAccountEmail(email: IExistingAccountEmail): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }
@@ -34,7 +34,7 @@ export class InMemoryEmailOutboxRepository implements EmailOutboxRepository {
     return Promise.resolve();
   }
 
-  enqueuePasswordResetEmail(email: PasswordResetEmail): Promise<void> {
+  enqueuePasswordResetEmail(email: IPasswordResetEmail): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

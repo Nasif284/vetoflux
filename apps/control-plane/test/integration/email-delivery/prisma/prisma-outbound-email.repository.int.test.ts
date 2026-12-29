@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { ClaimedEmail } from "../../../../src/modules/email-delivery/application/ports/repositories/outbound-email.repository.port.ts";
+import type { IClaimedEmail } from "../../../../src/modules/email-delivery/application/ports/repositories/outbound-email.repository.port.ts";
 import { OutboundEmail } from "../../../../src/modules/email-delivery/domain/entities/outbound-email.entity.ts";
 import { RetryPolicy } from "../../../../src/modules/email-delivery/domain/services/retry-policy.ts";
 import {
   PrismaOutboundEmailRepository,
-  type OutboundEmailSettings,
+  type IOutboundEmailSettings,
 } from "../../../../src/modules/email-delivery/infrastructure/repositories/prisma-outbound-email.repository.ts";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { EmailAddress } from "../../../../src/shared/domain/value-objects/email-address.value-object.ts";
@@ -16,7 +16,7 @@ import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma
 const PAYLOAD_KEY = new Uint8Array(32).fill(7);
 const OTHER_KEY = new Uint8Array(32).fill(8);
 const ORIGIN = "https://app.example.com";
-const SETTINGS: OutboundEmailSettings = { payloadKey: PAYLOAD_KEY, dashboardOrigin: ORIGIN };
+const SETTINGS: IOutboundEmailSettings = { payloadKey: PAYLOAD_KEY, dashboardOrigin: ORIGIN };
 const NOW = new Date("2026-03-01T12:00:00.000Z");
 const EXPIRES_AT = new Date("2026-03-08T12:00:00.000Z");
 const INVITE_URL = `${ORIGIN}/invites/accept#token=tok-SECRET-1`;
@@ -39,7 +39,7 @@ function minutes(base: Date, n: number): Date {
   return new Date(base.getTime() + n * 60_000);
 }
 
-interface SeedOptions {
+interface ISeedOptions {
   template?: string;
   toEmail?: string;
   status?: string;
@@ -64,7 +64,7 @@ function inviteRecord(): Record<string, string> {
 async function seedEmail(
   admin: PrismaClient,
   id: string,
-  options: SeedOptions = {},
+  options: ISeedOptions = {},
 ): Promise<void> {
   const template = options.template ?? "invite";
   const status = options.status ?? "queued";
@@ -84,7 +84,7 @@ async function seedEmail(
             ${options.createdAt ?? minutes(NOW, -20)}::timestamptz)`;
 }
 
-interface StoredRow {
+interface IStoredRow {
   status: string;
   attempts: number;
   lastError: string | null;
@@ -94,8 +94,8 @@ interface StoredRow {
   hasPayload: boolean;
 }
 
-async function readRow(admin: PrismaClient, id: string): Promise<StoredRow> {
-  const rows = await admin.$queryRaw<StoredRow[]>`
+async function readRow(admin: PrismaClient, id: string): Promise<IStoredRow> {
+  const rows = await admin.$queryRaw<IStoredRow[]>`
     SELECT status, attempts, last_error AS "lastError", provider_message_id AS "providerMessageId",
            sent_at AS "sentAt", next_attempt_at AS "nextAttemptAt",
            payload_enc IS NOT NULL AS "hasPayload"
@@ -107,7 +107,9 @@ async function readRow(admin: PrismaClient, id: string): Promise<StoredRow> {
   return row;
 }
 
-async function claimEmail(repository: PrismaOutboundEmailRepository): Promise<ClaimedEmail | null> {
+async function claimEmail(
+  repository: PrismaOutboundEmailRepository,
+): Promise<IClaimedEmail | null> {
   const claimed = await repository.claimNextDue(NOW);
   if (claimed?.kind === "invalid_row") {
     throw new Error(`expected a loadable email, got invalid row ${claimed.id}`);
@@ -115,7 +117,7 @@ async function claimEmail(repository: PrismaOutboundEmailRepository): Promise<Cl
   return claimed;
 }
 
-function payloadOf(claimed: ClaimedEmail | null): EmailPayload {
+function payloadOf(claimed: IClaimedEmail | null): EmailPayload {
   if (!(claimed?.payload instanceof EmailPayload)) {
     throw new Error(`expected a readable payload, got ${String(claimed?.payload)}`);
   }
@@ -144,7 +146,7 @@ describe("PrismaOutboundEmailRepository", () => {
 
   function inTransaction<T>(
     work: (repository: PrismaOutboundEmailRepository) => Promise<T>,
-    settings: OutboundEmailSettings = SETTINGS,
+    settings: IOutboundEmailSettings = SETTINGS,
   ): Promise<T> {
     return system.$transaction((tx) => work(new PrismaOutboundEmailRepository(tx, settings)));
   }
@@ -276,7 +278,7 @@ describe("PrismaOutboundEmailRepository", () => {
       expect(claimed?.payload).toBe("link_off_origin");
     });
 
-    const unreadable: [string, SeedOptions][] = [
+    const unreadable: [string, ISeedOptions][] = [
       ["a payload sealed for another row id", { sealedForRowId: rowId(99) }],
       ["a payload sealed with another key", { sealedKey: OTHER_KEY }],
       [

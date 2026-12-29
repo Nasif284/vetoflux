@@ -5,7 +5,7 @@ import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconExternal } from "../../../shared/ui/icons/external.tsx";
 import { IconServer } from "../../../shared/ui/icons/server.tsx";
 import { parseListPage } from "../../../shared/validators/list-page.schema.ts";
-import type { ToolsTabContext } from "../../upstreams/index.ts";
+import type { IToolsTabContext } from "../../upstreams/index.ts";
 import { useCurrentWorkspace } from "../../workspaces/index.ts";
 import { ALL_STATUSES, type StatusFilter, ToolStatuses } from "../constants/tool-statuses.ts";
 import { useToolCounts } from "../hooks/use-tool-counts.ts";
@@ -21,7 +21,7 @@ import { ToolsEmpty } from "./tools-empty.tsx";
 import { ToolsLoading } from "./tools-loading.tsx";
 import { ToolsTable } from "./tools-table.tsx";
 
-export interface UpstreamToolsTabProps extends ToolsTabContext {
+export interface IUpstreamToolsTabProps extends IToolsTabContext {
   readonly buildToolsPath: (slug: string) => string;
   readonly buildToolPath: (slug: string, toolId: string) => string;
 }
@@ -46,7 +46,7 @@ export function UpstreamToolsTab({
   onSync,
   buildToolsPath,
   buildToolPath,
-}: UpstreamToolsTabProps) {
+}: IUpstreamToolsTabProps) {
   const { workspaceId, slug } = useCurrentWorkspace();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();

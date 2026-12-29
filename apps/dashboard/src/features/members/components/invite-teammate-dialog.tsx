@@ -1,5 +1,5 @@
 import { useId, useState, type SyntheticEvent } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { createIdempotencyKeyTracker } from "../../../shared/lib/idempotency-key.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
@@ -12,20 +12,20 @@ import {
   ROLE_LABELS,
   Roles,
 } from "../../workspaces/index.ts";
-import type { CreateMemberInviteInput, InviteRole } from "../interfaces/members.interfaces.ts";
+import type { ICreateMemberInviteInput, InviteRole } from "../interfaces/members.interfaces.ts";
 import { inviteTeammateSchema } from "../validators/invite-teammate.schema.ts";
 
-export interface InviteFieldError {
+export interface IInviteFieldError {
   readonly field: "email" | "role";
   readonly message: string;
 }
 
-export interface InviteTeammateDialogProps {
+export interface IInviteTeammateDialogProps {
   readonly isPending: boolean;
-  readonly submitError: DisplayError | null;
-  readonly fieldError?: InviteFieldError | null;
+  readonly submitError: IDisplayError | null;
+  readonly fieldError?: IInviteFieldError | null;
   readonly onClose: () => void;
-  readonly onSubmit: (input: CreateMemberInviteInput) => void;
+  readonly onSubmit: (input: ICreateMemberInviteInput) => void;
 }
 
 export function InviteTeammateDialog({
@@ -34,7 +34,7 @@ export function InviteTeammateDialog({
   fieldError = null,
   onClose,
   onSubmit,
-}: InviteTeammateDialogProps) {
+}: IInviteTeammateDialogProps) {
   const formId = useId();
   const emailId = useId();
   const [email, setEmail] = useState("");

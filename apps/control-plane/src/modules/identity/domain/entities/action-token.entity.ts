@@ -9,7 +9,7 @@ export const ACTION_TOKEN_LIFETIME_MINUTES = {
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 
-interface ActionTokenState {
+interface IActionTokenState {
   id: string;
   userId: UserId;
   purpose: ActionTokenPurpose;
@@ -20,9 +20,9 @@ interface ActionTokenState {
   createdAt: Date;
 }
 
-export type RestoreActionTokenInput = ActionTokenState;
+export type RestoreActionTokenInput = IActionTokenState;
 
-export interface IssueActionTokenInput {
+export interface IIssueActionTokenInput {
   id: string;
   userId: UserId;
   purpose: ActionTokenPurpose;
@@ -38,13 +38,13 @@ function copyDate(date: Date | null): Date | null {
 }
 
 export class ActionToken {
-  readonly #state: ActionTokenState;
+  readonly #state: IActionTokenState;
 
-  private constructor(state: ActionTokenState) {
+  private constructor(state: IActionTokenState) {
     this.#state = state;
   }
 
-  static issue(input: IssueActionTokenInput): ActionToken {
+  static issue(input: IIssueActionTokenInput): ActionToken {
     const lifetimeMinutes = ACTION_TOKEN_LIFETIME_MINUTES[input.purpose.value];
     return new ActionToken({
       id: input.id,

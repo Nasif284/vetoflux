@@ -1,7 +1,7 @@
 import { createLogger } from "@vetoflux/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CapturedLogDestination } from "../../../../../test/fakes/shared/services/captured-log-destination.ts";
-import type { ReconcilePublishedConfigResult } from "../../application/ports/use-cases/reconcile-published-config.use-case.port.ts";
+import type { IReconcilePublishedConfigResult } from "../../application/ports/use-cases/reconcile-published-config.use-case.port.ts";
 import { ReconcilePublishedConfigJob } from "./reconcile-published-config.job.ts";
 
 const INFO = 30;
@@ -10,14 +10,14 @@ const INTERVAL_MS = 60_000;
 
 describe("ReconcilePublishedConfigJob", () => {
   let calls: number;
-  let answer: () => Promise<ReconcilePublishedConfigResult>;
+  let answer: () => Promise<IReconcilePublishedConfigResult>;
   let destination: CapturedLogDestination;
   let job: ReconcilePublishedConfigJob;
 
   const advance = async (ms: number): Promise<void> => {
     await vi.advanceTimersByTimeAsync(ms);
   };
-  const answerWith = (result: ReconcilePublishedConfigResult): void => {
+  const answerWith = (result: IReconcilePublishedConfigResult): void => {
     answer = () => Promise.resolve(result);
   };
 

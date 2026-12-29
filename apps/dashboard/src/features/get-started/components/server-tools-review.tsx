@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
 import { ErrorBanner } from "../../agents/index.ts";
 import { useTools } from "../../tools/index.ts";
-import type { UpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
+import type { IUpstreamSummary, useSyncTools } from "../../upstreams/index.ts";
 import { SetupSteps } from "../constants/setup-steps.ts";
 import { mapToolsLoadError, REVIEW_COPY } from "../messages/get-started.messages.ts";
 import { HeldToolsBanner } from "./held-tools-banner.tsx";
@@ -12,9 +12,9 @@ import { ServerSyncNotice } from "./server-sync-notice.tsx";
 import { SetupStepCard } from "./setup-step-card.tsx";
 import { StepActions } from "./step-actions.tsx";
 
-export interface ServerToolsReviewProps {
+export interface IServerToolsReviewProps {
   readonly workspaceId: string;
-  readonly server: UpstreamSummary;
+  readonly server: IUpstreamSummary;
   readonly sync: ReturnType<typeof useSyncTools>;
   readonly headingRef: Ref<HTMLHeadingElement>;
   readonly onOpenTool: (toolId: string) => void;
@@ -30,7 +30,7 @@ export function ServerToolsReview({
   onOpenTool,
   onOpenUpstream,
   onContinue,
-}: ServerToolsReviewProps) {
+}: IServerToolsReviewProps) {
   const [page, setPage] = useState(1);
   const toolsQuery = useTools(workspaceId, { status: null, upstreamId: server.id }, page);
   const hasNoTools = toolsQuery.data?.meta.totalItems === 0;

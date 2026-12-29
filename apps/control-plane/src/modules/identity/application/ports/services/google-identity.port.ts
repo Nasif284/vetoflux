@@ -1,4 +1,4 @@
-export interface GoogleProfile {
+export interface IGoogleProfile {
   subject: string;
   email: string;
   emailVerified: boolean;
@@ -6,9 +6,9 @@ export interface GoogleProfile {
 }
 
 export type GoogleCodeExchange =
-  { outcome: "verified"; profile: GoogleProfile } | { outcome: "rejected" };
+  { outcome: "verified"; profile: IGoogleProfile } | { outcome: "rejected" };
 
-export interface GoogleIdentity {
+export interface IGoogleIdentity {
   authorizationUrl(params: {
     state: string;
     nonce: string;

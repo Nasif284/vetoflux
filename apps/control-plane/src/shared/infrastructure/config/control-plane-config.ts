@@ -4,7 +4,7 @@ import {
   field,
   loadConfig,
   type Config,
-  type ConfigProblem,
+  type IConfigProblem,
   type Env,
 } from "@vetoflux/config";
 import { constantTimeEqual } from "@vetoflux/crypto";
@@ -77,7 +77,7 @@ export function keyBytes(config: ControlPlaneConfig, variable: KeyVariable): Uin
 }
 
 function checkKeys(config: ControlPlaneConfig): void {
-  const problems: ConfigProblem[] = [];
+  const problems: IConfigProblem[] = [];
   const decoded = new Map<KeyVariable, Uint8Array>();
   for (const variable of KEY_VARIABLES) {
     try {
@@ -98,7 +98,7 @@ function checkKeys(config: ControlPlaneConfig): void {
 // Security: one key, one purpose; a reused key would let one feature's output pass in another.
 function checkKeysDiffer(decoded: ReadonlyMap<KeyVariable, Uint8Array>): void {
   const entries = [...decoded];
-  const problems: ConfigProblem[] = [];
+  const problems: IConfigProblem[] = [];
   for (const [index, [variable, bytes]] of entries.entries()) {
     for (const [otherVariable, otherBytes] of entries.slice(index + 1)) {
       if (constantTimeEqual(bytes, otherBytes)) {

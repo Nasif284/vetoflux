@@ -6,7 +6,7 @@ import { ErrorBanner } from "./error-banner.tsx";
 import { HistoryRow } from "./history-row.tsx";
 import { PageLinks } from "./page-links.tsx";
 
-export interface DefinitionHistoryCardProps {
+export interface IDefinitionHistoryCardProps {
   readonly workspaceId: string;
   readonly toolId: string;
   readonly memberNames: ReadonlyMap<string, string> | undefined;
@@ -16,7 +16,7 @@ export function DefinitionHistoryCard({
   workspaceId,
   toolId,
   memberNames,
-}: DefinitionHistoryCardProps) {
+}: IDefinitionHistoryCardProps) {
   const [page, setPage] = useState(1);
   const versionsQuery = useToolVersions(workspaceId, toolId, page);
 

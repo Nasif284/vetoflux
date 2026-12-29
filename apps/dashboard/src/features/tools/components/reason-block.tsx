@@ -1,11 +1,11 @@
 import { IconAlert } from "../../../shared/ui/icons/alert.tsx";
-import type { ReasonCopy } from "../messages/review.messages.ts";
+import type { IReasonCopy } from "../messages/review.messages.ts";
 
-export interface ReasonBlockProps {
-  readonly reason: ReasonCopy;
+export interface IReasonBlockProps {
+  readonly reason: IReasonCopy;
 }
 
-export function ReasonBlock({ reason }: ReasonBlockProps) {
+export function ReasonBlock({ reason }: IReasonBlockProps) {
   return (
     <div className="flex w-full items-start gap-8 rounded-md bg-status-held-bg p-12">
       <IconAlert size={16} className="shrink-0 text-status-held" />

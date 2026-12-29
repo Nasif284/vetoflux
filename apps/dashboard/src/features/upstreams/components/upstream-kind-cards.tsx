@@ -1,7 +1,7 @@
 import { FLAT_KIND_DESCRIPTIONS, KIND_LABELS, UpstreamKinds } from "../constants/upstream-kinds.ts";
-import type { UpstreamKindPickerProps } from "./upstream-kind-picker.tsx";
+import type { IUpstreamKindPickerProps } from "./upstream-kind-picker.tsx";
 
-export function UpstreamKindCards({ idPrefix, kind, onChange }: UpstreamKindPickerProps) {
+export function UpstreamKindCards({ idPrefix, kind, onChange }: IUpstreamKindPickerProps) {
   return (
     <div className="flex w-full flex-col gap-12">
       <h3 className="text-heading-3 text-text-primary">What are you connecting?</h3>

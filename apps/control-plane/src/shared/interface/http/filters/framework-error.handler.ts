@@ -2,10 +2,10 @@ import type { Logger } from "@vetoflux/logger";
 import { SECURITY_HEADERS } from "../hooks/security-headers.hook.ts";
 import { toErrorResponse } from "./error-response.mapper.ts";
 
-interface FrameworkRequest {
+interface IFrameworkRequest {
   id: string;
 }
-interface FrameworkReply {
+interface IFrameworkReply {
   header(name: string, value: string): unknown;
   code(status: number): unknown;
   send(payload?: unknown): unknown;
@@ -13,7 +13,7 @@ interface FrameworkReply {
 
 export function createFrameworkErrorHandler(
   logger: Logger,
-): (error: Error, request: FrameworkRequest, reply: FrameworkReply) => void {
+): (error: Error, request: IFrameworkRequest, reply: IFrameworkReply) => void {
   return (error, request, reply) => {
     const { status, body, unexpected } = toErrorResponse(error, request.id);
     if (unexpected) {

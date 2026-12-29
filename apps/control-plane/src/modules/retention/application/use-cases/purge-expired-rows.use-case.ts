@@ -1,25 +1,25 @@
 import type { RetentionPolicy } from "../../domain/services/retention-policy.ts";
-import type { RetentionRepository } from "../ports/repositories/retention.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
+import type { IRetentionRepository } from "../ports/repositories/retention.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
 import type {
-  PurgeExpiredRows,
-  PurgeExpiredRowsInput,
-  PurgeExpiredRowsResult,
+  IPurgeExpiredRows,
+  IPurgeExpiredRowsInput,
+  IPurgeExpiredRowsResult,
 } from "../ports/use-cases/purge-expired-rows.use-case.port.ts";
 import { RetentionErrors } from "../../domain/errors/retention.errors.ts";
 
-export class PurgeExpiredRowsUseCase implements PurgeExpiredRows {
-  readonly #retention: RetentionRepository;
+export class PurgeExpiredRowsUseCase implements IPurgeExpiredRows {
+  readonly #retention: IRetentionRepository;
   readonly #policy: RetentionPolicy;
-  readonly #clock: Clock;
+  readonly #clock: IClock;
 
-  constructor(deps: { retention: RetentionRepository; policy: RetentionPolicy; clock: Clock }) {
+  constructor(deps: { retention: IRetentionRepository; policy: RetentionPolicy; clock: IClock }) {
     this.#retention = deps.retention;
     this.#policy = deps.policy;
     this.#clock = deps.clock;
   }
 
-  async execute(input: PurgeExpiredRowsInput): Promise<PurgeExpiredRowsResult> {
+  async execute(input: IPurgeExpiredRowsInput): Promise<IPurgeExpiredRowsResult> {
     const { batchSize } = input;
     if (!Number.isInteger(batchSize) || batchSize < 1) {
       throw RetentionErrors.batchSizeInvalid();

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
 import {
-  type AgentDetail,
-  type AgentGrant,
-  type EditedGrant,
+  type IAgentDetail,
+  type IAgentGrant,
+  type IEditedGrant,
   ErrorBanner,
   GRANT_ALREADY_REMOVED_COPY,
   grantFor,
@@ -13,15 +13,15 @@ import {
   SetGrantDrawer,
   useLoadCurrentGrants,
 } from "../../agents/index.ts";
-import type { UpstreamSummary } from "../../upstreams/index.ts";
+import type { IUpstreamSummary } from "../../upstreams/index.ts";
 import { type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
 import { AgentAccessTable } from "./agent-access-table.tsx";
 import { EarlierStepNotice } from "./earlier-step-notice.tsx";
 
-export interface AgentAccessSectionProps {
+export interface IAgentAccessSectionProps {
   readonly workspaceId: string;
-  readonly agent: AgentDetail;
-  readonly upstreams: readonly UpstreamSummary[];
+  readonly agent: IAgentDetail;
+  readonly upstreams: readonly IUpstreamSummary[];
   readonly buildUpstreamPath: (upstreamId: string) => string;
   readonly onOpenStep: (step: SetupStep) => void;
 }
@@ -31,10 +31,10 @@ type OpenPanel =
   /** `edited` is null for a new grant. */
   | {
       readonly kind: "set";
-      readonly upstream: UpstreamSummary;
-      readonly edited: EditedGrant | null;
+      readonly upstream: IUpstreamSummary;
+      readonly edited: IEditedGrant | null;
     }
-  | { readonly kind: "remove"; readonly grant: AgentGrant };
+  | { readonly kind: "remove"; readonly grant: IAgentGrant };
 
 const CLOSED: OpenPanel = { kind: "none" };
 
@@ -44,16 +44,16 @@ export function AgentAccessSection({
   upstreams,
   buildUpstreamPath,
   onOpenStep,
-}: AgentAccessSectionProps) {
+}: IAgentAccessSectionProps) {
   const loadGrants = useLoadCurrentGrants(workspaceId, agent.id);
   const [panel, setPanel] = useState<OpenPanel>(CLOSED);
-  const [notice, setNotice] = useState<DisplayError | null>(null);
+  const [notice, setNotice] = useState<IDisplayError | null>(null);
 
   function close(): void {
     setPanel(CLOSED);
   }
 
-  function openForm(upstream: UpstreamSummary, shown: AgentGrant | undefined): void {
+  function openForm(upstream: IUpstreamSummary, shown: IAgentGrant | undefined): void {
     setNotice(null);
     loadGrants.mutate(undefined, {
       onSuccess: (current) => {

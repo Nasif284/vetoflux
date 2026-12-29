@@ -10,7 +10,7 @@ import {
   type AuditRetentionClass,
 } from "../enums/audit-retention-class.enum.ts";
 
-interface WorkspaceState {
+interface IWorkspaceState {
   id: WorkspaceId;
   slug: WorkspaceSlug;
   name: WorkspaceName;
@@ -28,7 +28,7 @@ interface WorkspaceState {
   version: number;
 }
 
-export interface CreateWorkspaceInput {
+export interface ICreateWorkspaceInput {
   id: WorkspaceId;
   slug: WorkspaceSlug;
   name: WorkspaceName;
@@ -37,7 +37,7 @@ export interface CreateWorkspaceInput {
   now: Date;
 }
 
-export type RestoreWorkspaceInput = WorkspaceState;
+export type RestoreWorkspaceInput = IWorkspaceState;
 
 function copyDate(date: Date): Date;
 function copyDate(date: Date | null): Date | null;
@@ -46,13 +46,13 @@ function copyDate(date: Date | null): Date | null {
 }
 
 export class Workspace {
-  readonly #state: WorkspaceState;
+  readonly #state: IWorkspaceState;
 
-  private constructor(state: WorkspaceState) {
+  private constructor(state: IWorkspaceState) {
     this.#state = state;
   }
 
-  static create(input: CreateWorkspaceInput): Workspace {
+  static create(input: ICreateWorkspaceInput): Workspace {
     return new Workspace({
       id: input.id,
       slug: input.slug,

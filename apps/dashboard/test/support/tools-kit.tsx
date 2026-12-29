@@ -5,12 +5,12 @@ import { expect, vi } from "vitest";
 import { App } from "../../src/app/app.tsx";
 import {
   FakeApiServer,
-  type FakeToolRecord,
+  type IFakeToolRecord,
   type FakeUpstreamRecord,
-  type SeedToolOptions,
+  type ISeedToolOptions,
   type SeedUpstreamOptions,
 } from "../fakes/fake-api-server.ts";
-import { createTestQueryClient, renderApp, type RenderedApp } from "./render-app.tsx";
+import { createTestQueryClient, renderApp, type IRenderedApp } from "./render-app.tsx";
 
 export const WS_ID = "ws_00000000-0000-4000-8000-000000000001";
 export const WORKSPACE_API = `/api/v1/workspaces/${WS_ID}`;
@@ -21,14 +21,14 @@ export const UPSTREAMS_URL = "/w/acme-pay/upstreams";
 
 export type Role = "owner" | "admin" | "approver" | "viewer";
 
-export interface ToolsWorld {
+export interface IToolsWorld {
   readonly server: FakeApiServer;
   readonly upstream: FakeUpstreamRecord;
   readonly userId: string;
 }
 
 /** A signed-in member of Acme Pay, and one remote MCP upstream named acme-commerce. */
-export function setupTools(role: Role = "owner", upstream: SeedUpstreamOptions = {}): ToolsWorld {
+export function setupTools(role: Role = "owner", upstream: SeedUpstreamOptions = {}): IToolsWorld {
   const server = new FakeApiServer({ delayMs: 5 });
   vi.stubGlobal("fetch", server.fetch);
   const member = server.seedUser({
@@ -41,9 +41,9 @@ export function setupTools(role: Role = "owner", upstream: SeedUpstreamOptions =
 }
 
 export function seedTool(
-  { server, upstream }: ToolsWorld,
-  options: Partial<SeedToolOptions> = {},
-): FakeToolRecord {
+  { server, upstream }: IToolsWorld,
+  options: Partial<ISeedToolOptions> = {},
+): IFakeToolRecord {
   return server.seedTool(WS_ID, { upstreamId: upstream.id, ...options });
 }
 
@@ -83,7 +83,7 @@ export function errorResponse(status: number, code: string): Response {
   );
 }
 
-export async function openTool(tool: FakeToolRecord): Promise<RenderedApp> {
+export async function openTool(tool: IFakeToolRecord): Promise<IRenderedApp> {
   const app = renderApp({ initialEntries: [`${TOOLS_URL}/${tool.id}`] });
   await screen.findByRole("heading", { level: 1, name: tool.name });
   return app;

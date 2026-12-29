@@ -1,6 +1,6 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
-export interface SyncResultResponse {
+export interface ISyncResultResponse {
   added: number;
   changed: number;
   removed: number;
@@ -13,7 +13,7 @@ export interface SyncResultResponse {
 }
 
 @ApiSchema({ name: "SyncResultResponse" })
-export class SyncResultResponseDoc implements SyncResultResponse {
+export class SyncResultResponseDoc implements ISyncResultResponse {
   @ApiProperty({ type: "integer", minimum: 0 })
   added!: number;
 

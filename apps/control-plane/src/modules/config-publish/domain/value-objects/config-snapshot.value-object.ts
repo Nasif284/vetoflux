@@ -1,14 +1,14 @@
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { ConfigVersion } from "./config-version.value-object.ts";
 
-export interface SealedCredential {
+export interface ISealedCredential {
   ciphertext: Uint8Array;
   nonce: Uint8Array;
   wrappedDek: Uint8Array;
   kekId: string;
 }
 
-export interface SnapshotWorkspace {
+export interface ISnapshotWorkspace {
   id: WorkspaceId;
   configVersion: ConfigVersion;
   status: string;
@@ -20,7 +20,7 @@ export interface SnapshotWorkspace {
   dailyBudgetMicros: bigint | null;
 }
 
-export interface SnapshotGrant {
+export interface ISnapshotGrant {
   upstreamId: string;
   toolScope: string;
   allowedToolNames: readonly string[];
@@ -28,7 +28,7 @@ export interface SnapshotGrant {
   maxOutputTokens: number | null;
 }
 
-export interface SnapshotAgent {
+export interface ISnapshotAgent {
   id: string;
   name: string;
   environment: string;
@@ -39,10 +39,10 @@ export interface SnapshotAgent {
   loopWindowSeconds: number;
   maxCallsPerMinute: number;
   maxCallsPerDay: number | null;
-  grants: readonly SnapshotGrant[];
+  grants: readonly ISnapshotGrant[];
 }
 
-export interface SnapshotKey {
+export interface ISnapshotKey {
   agentId: string;
   agentArchived: boolean;
   keyHash: Uint8Array;
@@ -51,7 +51,7 @@ export interface SnapshotKey {
   revokedAt: Date | null;
 }
 
-export interface SnapshotTool {
+export interface ISnapshotTool {
   id: string;
   name: string;
   status: string;
@@ -64,7 +64,7 @@ export interface SnapshotTool {
   approved: { descriptionHash: Uint8Array; schemaHash: Uint8Array } | null;
 }
 
-export interface SnapshotUpstream {
+export interface ISnapshotUpstream {
   id: string;
   name: string;
   kind: string;
@@ -76,14 +76,14 @@ export interface SnapshotUpstream {
   status: string;
   needsCredential: boolean;
   /** Null when no current credential is stored. */
-  credential: { version: number; sealed: SealedCredential } | null;
-  tools: readonly SnapshotTool[];
+  credential: { version: number; sealed: ISealedCredential } | null;
+  tools: readonly ISnapshotTool[];
 }
 
 /** One workspace at one config version: no archived agent, upstream or tool, but every key. */
-export interface ConfigSnapshot {
-  workspace: SnapshotWorkspace;
-  agents: readonly SnapshotAgent[];
-  keys: readonly SnapshotKey[];
-  upstreams: readonly SnapshotUpstream[];
+export interface IConfigSnapshot {
+  workspace: ISnapshotWorkspace;
+  agents: readonly ISnapshotAgent[];
+  keys: readonly ISnapshotKey[];
+  upstreams: readonly ISnapshotUpstream[];
 }

@@ -1,13 +1,13 @@
-interface HeaderReply {
+interface IHeaderReply {
   header(name: string, value: string): unknown;
 }
 
-export interface ConnectionDrainHooks {
+export interface IConnectionDrainHooks {
   preClose: () => Promise<void>;
-  onSend: <T>(request: unknown, reply: HeaderReply, payload: T) => Promise<T>;
+  onSend: <T>(request: unknown, reply: IHeaderReply, payload: T) => Promise<T>;
 }
 
-export function createConnectionDrainHooks(): ConnectionDrainHooks {
+export function createConnectionDrainHooks(): IConnectionDrainHooks {
   let closing = false;
   return {
     preClose: () => {

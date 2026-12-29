@@ -6,12 +6,12 @@ import {
   withUser,
 } from "../../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
-  InvitedUserRepositories,
-  NewUserRepositories,
-  SignupRepositories,
-  SignupTokenRepositories,
+  IIdentityRepositories,
+  IIdentityTransaction,
+  IInvitedUserRepositories,
+  INewUserRepositories,
+  ISignupRepositories,
+  ISignupTokenRepositories,
 } from "../../../application/ports/services/identity-transaction.port.ts";
 import type { PrismaTransactionScope } from "../../../../../shared/infrastructure/prisma/transaction-scope.ts";
 import type { TokenHash } from "../../../../../shared/domain/value-objects/token-hash.value-object.ts";
@@ -24,19 +24,19 @@ import { PrismaRefreshTokenRepository } from "../prisma-refresh-token.repository
 import { PrismaSignupRequestRepository } from "../prisma-signup-request.repository.ts";
 import { PrismaUserRepository } from "../prisma-user.repository.ts";
 
-export interface IdentityTransactionSettings {
+export interface IIdentityTransactionSettings {
   emailPayloadKey: Uint8Array;
   newId: () => string;
 }
 
-export class PrismaIdentityTransaction implements IdentityTransaction {
+export class PrismaIdentityTransaction implements IIdentityTransaction {
   readonly #prisma: PrismaClient;
-  readonly #settings: IdentityTransactionSettings;
+  readonly #settings: IIdentityTransactionSettings;
   readonly #scope: PrismaTransactionScope;
 
   constructor(
     prisma: PrismaClient,
-    settings: IdentityTransactionSettings,
+    settings: IIdentityTransactionSettings,
     scope: PrismaTransactionScope,
   ) {
     this.#prisma = prisma;
@@ -44,11 +44,11 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
     this.#scope = scope;
   }
 
-  asUser<T>(userId: UserId, work: (repositories: IdentityRepositories) => Promise<T>): Promise<T> {
+  asUser<T>(userId: UserId, work: (repositories: IIdentityRepositories) => Promise<T>): Promise<T> {
     return withUser(this.#prisma, userId.value, (tx) => work(this.#userRepositories(tx)));
   }
 
-  asSignup<T>(work: (repositories: SignupRepositories) => Promise<T>): Promise<T> {
+  asSignup<T>(work: (repositories: ISignupRepositories) => Promise<T>): Promise<T> {
     return this.#prisma.$transaction((tx) =>
       work({
         signupRequests: new PrismaSignupRequestRepository(tx),
@@ -60,7 +60,7 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
 
   asSignupToken<T>(
     tokenHash: TokenHash,
-    work: (repositories: SignupTokenRepositories) => Promise<T>,
+    work: (repositories: ISignupTokenRepositories) => Promise<T>,
   ): Promise<T> {
     return this.#prisma.$transaction(async (tx) => {
       await setSignupTokenHash(tx, tokenHash.toBytes());
@@ -74,7 +74,7 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
   asNewUser<T>(
     userId: UserId,
     tokenHash: TokenHash,
-    work: (repositories: NewUserRepositories) => Promise<T>,
+    work: (repositories: INewUserRepositories) => Promise<T>,
   ): Promise<T> {
     return withUser(this.#prisma, userId.value, async (tx) => {
       await setSignupTokenHash(tx, tokenHash.toBytes());
@@ -89,7 +89,7 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
   // Security: the scope is the one workspaces joins, so the account commits only with the invite.
   asNewInvitedUser<T>(
     userId: UserId,
-    work: (repositories: InvitedUserRepositories) => Promise<T>,
+    work: (repositories: IInvitedUserRepositories) => Promise<T>,
   ): Promise<T> {
     return this.#scope.run({ userId: userId.value }, async (tx) => {
       const result = await work({
@@ -104,7 +104,7 @@ export class PrismaIdentityTransaction implements IdentityTransaction {
     });
   }
 
-  #userRepositories(tx: TransactionClient): IdentityRepositories {
+  #userRepositories(tx: TransactionClient): IIdentityRepositories {
     return {
       users: new PrismaUserRepository(tx),
       refreshTokens: new PrismaRefreshTokenRepository(tx),

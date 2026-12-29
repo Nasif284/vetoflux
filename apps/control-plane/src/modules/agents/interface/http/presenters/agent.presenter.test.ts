@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { AgentSummary } from "../../../application/ports/use-cases/create-agent.use-case.port.ts";
-import type { GetAgentResult } from "../../../application/ports/use-cases/get-agent.use-case.port.ts";
-import type { ListAgentsResult } from "../../../application/ports/use-cases/list-agents.use-case.port.ts";
+import type { IAgentSummary } from "../../../application/ports/use-cases/create-agent.use-case.port.ts";
+import type { IGetAgentResult } from "../../../application/ports/use-cases/get-agent.use-case.port.ts";
+import type { IListAgentsResult } from "../../../application/ports/use-cases/list-agents.use-case.port.ts";
 import { toAgentDetailResponse, toAgentPage, toAgentResponse } from "./agent.presenter.ts";
 
 const AGENT_UUID = "0193a5e1-7b1c-7d2e-8f3a-4b5c6d7e8f01";
@@ -29,7 +29,7 @@ const PUBLIC_KEYS = [
   "version",
 ];
 
-function aSummary(overrides: Partial<AgentSummary> = {}): AgentSummary {
+function aSummary(overrides: Partial<IAgentSummary> = {}): IAgentSummary {
   return {
     id: AGENT_UUID,
     name: "support-bot",
@@ -95,7 +95,7 @@ describe("toAgentResponse", () => {
 
 describe("toAgentPage", () => {
   it("maps every item and the page meta", () => {
-    const result: ListAgentsResult = {
+    const result: IListAgentsResult = {
       items: [aSummary(), aSummary({ id: SECOND_UUID, name: "billing-bot" })],
       page: 2,
       limit: 2,
@@ -112,7 +112,7 @@ describe("toAgentPage", () => {
 
 describe("toAgentDetailResponse", () => {
   it("adds grants with up_ ids to the public fields", () => {
-    const result: GetAgentResult = {
+    const result: IGetAgentResult = {
       ...aSummary(),
       grants: [
         {

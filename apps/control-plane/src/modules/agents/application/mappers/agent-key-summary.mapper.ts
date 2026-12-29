@@ -1,7 +1,7 @@
 import type { AgentKey } from "../../domain/entities/agent-key.entity.ts";
-import type { AgentKeySummary } from "../ports/use-cases/create-agent-key.use-case.port.ts";
+import type { IAgentKeySummary } from "../ports/use-cases/create-agent-key.use-case.port.ts";
 
-export function toAgentKeySummary(key: AgentKey, now: Date): AgentKeySummary {
+export function toAgentKeySummary(key: AgentKey, now: Date): IAgentKeySummary {
   return {
     id: key.id.value,
     agentId: key.agentId.value,

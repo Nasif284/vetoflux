@@ -42,11 +42,11 @@ const NAMES: Record<string, string> = {
 
 type Queryable = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
 
-interface CountRow {
+interface ICountRow {
   n: bigint;
 }
 
-interface TextRow {
+interface ITextRow {
   v: string | null;
 }
 
@@ -99,7 +99,7 @@ function insertMembership(
     VALUES (${id}::uuid, ${workspaceId}::uuid, ${userId}::uuid, ${role}, ${invitedBy}::uuid, now())`;
 }
 
-interface InviteOptions {
+interface IInviteOptions {
   createdBy?: string | null;
   createdAt?: Date;
   expiresAt?: Date;
@@ -113,7 +113,7 @@ function insertInvite(
   email: string,
   role: string,
   hashHex: string,
-  options: InviteOptions = {},
+  options: IInviteOptions = {},
 ): Promise<number> {
   const createdBy = options.createdBy === undefined ? ALICE : options.createdBy;
   const createdAt = options.createdAt ?? new Date();
@@ -133,7 +133,7 @@ function hashOf(n: number): string {
 
 async function publicExecuteGrants(admin: Queryable, name: string): Promise<bigint> {
   const row = await onlyRow(
-    admin.$queryRaw<CountRow[]>`
+    admin.$queryRaw<ICountRow[]>`
       SELECT count(*) AS n
       FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS acl
       WHERE p.proname = ${name}
@@ -144,7 +144,7 @@ async function publicExecuteGrants(admin: Queryable, name: string): Promise<bigi
 
 async function appCanExecute(admin: Queryable, name: string): Promise<string | null> {
   const row = await onlyRow(
-    admin.$queryRaw<TextRow[]>`
+    admin.$queryRaw<ITextRow[]>`
       SELECT has_function_privilege('s4_app', p.oid, 'EXECUTE')::text AS v
       FROM pg_proc p
       WHERE p.proname = ${name}`,
@@ -184,7 +184,7 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
   });
 
   describe("workspaces_my_open_invites", () => {
-    interface OpenInviteRow {
+    interface IOpenInviteRow {
       invite_id: string;
       workspace_name: string;
       inviter_display_name: string | null;
@@ -192,8 +192,8 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
       expires_at: Date;
     }
 
-    function openInvites(db: Queryable): Promise<OpenInviteRow[]> {
-      return db.$queryRaw<OpenInviteRow[]>`SELECT * FROM workspaces_my_open_invites()`;
+    function openInvites(db: Queryable): Promise<IOpenInviteRow[]> {
+      return db.$queryRaw<IOpenInviteRow[]>`SELECT * FROM workspaces_my_open_invites()`;
     }
 
     it("workspaces_my_open_invites raises without app.user_id and cannot be executed by PUBLIC", async () => {
@@ -320,7 +320,7 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
 
     function tokenHashHex(db: Queryable, inviteId: string): Promise<string | null> {
       return onlyRow(
-        db.$queryRaw<TextRow[]>`
+        db.$queryRaw<ITextRow[]>`
           SELECT encode(workspaces_my_invite_token_hash(${inviteId}::uuid), 'hex') AS v`,
       ).then((row) => row.v);
     }
@@ -368,7 +368,7 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
   });
 
   describe("workspaces_member_profiles", () => {
-    interface ProfileRow {
+    interface IProfileRow {
       membership_id: string;
       user_id: string;
       role: string;
@@ -383,8 +383,8 @@ describe("invite onboarding migration: functions, member profiles and definer_lo
     const wMain = rowId(40);
     const wElse = rowId(41);
 
-    function profilesOf(db: Queryable, workspaceId: string): Promise<ProfileRow[]> {
-      return db.$queryRaw<ProfileRow[]>`
+    function profilesOf(db: Queryable, workspaceId: string): Promise<IProfileRow[]> {
+      return db.$queryRaw<IProfileRow[]>`
         SELECT * FROM workspaces_member_profiles(${workspaceId}::uuid) ORDER BY email`;
     }
 

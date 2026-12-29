@@ -1,19 +1,23 @@
-import type { DefinitionPart } from "./definition-parts.ts";
+import type { IDefinitionPart } from "./definition-parts.ts";
 import { findLookAlikes } from "./look-alikes.ts";
 import { FOLDED_HEAD_LINES, markEmptyRuns, toLines } from "./text-lines.ts";
-import { countHiddenCharacters, type TextSegment, toVisibleLine } from "./visible-text.ts";
+import { countHiddenCharacters, type ITextSegment, toVisibleLine } from "./visible-text.ts";
 
 export function emptyRunLabel(emptyLines: number): string {
   return `⟨${String(emptyLines)} empty lines⟩`;
 }
 
 /** A part as few segments as possible: neighbouring plain text is joined. */
-export function partSegments(text: string, part: DefinitionPart, isFolded: boolean): TextSegment[] {
+export function partSegments(
+  text: string,
+  part: IDefinitionPart,
+  isFolded: boolean,
+): ITextSegment[] {
   const lines = toLines(text);
   const shown = isFolded ? [...lines.slice(0, FOLDED_HEAD_LINES), "…"] : lines;
-  const joined: TextSegment[] = [];
+  const joined: ITextSegment[] = [];
 
-  function add(segment: TextSegment): void {
+  function add(segment: ITextSegment): void {
     const last = joined.at(-1);
     if (last?.kind === "text" && segment.kind === "text") {
       joined[joined.length - 1] = { kind: "text", text: last.text + segment.text };
@@ -35,14 +39,14 @@ export function partSegments(text: string, part: DefinitionPart, isFolded: boole
   return joined;
 }
 
-function countIn(parts: readonly DefinitionPart[], count: (text: string) => number): number {
+function countIn(parts: readonly IDefinitionPart[], count: (text: string) => number): number {
   return parts.reduce((total, { field, text }) => total + count(field) + count(text ?? ""), 0);
 }
 
-export function countHiddenIn(parts: readonly DefinitionPart[]): number {
+export function countHiddenIn(parts: readonly IDefinitionPart[]): number {
   return countIn(parts, countHiddenCharacters);
 }
 
-export function countLookAlikesIn(parts: readonly DefinitionPart[]): number {
+export function countLookAlikesIn(parts: readonly IDefinitionPart[]): number {
   return countIn(parts, (text) => findLookAlikes(text).length);
 }

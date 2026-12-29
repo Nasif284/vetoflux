@@ -12,7 +12,7 @@ import { AgentStatuses } from "../../domain/enums/agent-status.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
-import type { UpdateAgentInput } from "../ports/use-cases/update-agent.use-case.port.ts";
+import type { IUpdateAgentInput } from "../ports/use-cases/update-agent.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { UpdateAgentUseCase } from "./update-agent.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
@@ -48,7 +48,7 @@ function setup() {
     return result.id;
   }
 
-  function input(agentId: string, patch: Partial<UpdateAgentInput> = {}): UpdateAgentInput {
+  function input(agentId: string, patch: Partial<IUpdateAgentInput> = {}): IUpdateAgentInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: EDITOR_ID,

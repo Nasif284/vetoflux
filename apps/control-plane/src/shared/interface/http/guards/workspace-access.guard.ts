@@ -2,43 +2,43 @@ import { Inject, type CanActivate, type ExecutionContext } from "@nestjs/common"
 import { Reflector } from "@nestjs/core";
 import { DomainError, ErrorCodes, isDomainError } from "@vetoflux/errors";
 import { WORKSPACE_ACTION_KEY } from "../decorators/require-workspace-action.decorator.ts";
-import type { Principal } from "./authentication.guard.ts";
+import type { IPrincipal } from "./authentication.guard.ts";
 import { parseWorkspaceId } from "./workspace-id.ts";
 import { SharedErrors } from "../../../domain/errors/shared.errors.ts";
 
-export interface WorkspaceAccessRequest {
+export interface IWorkspaceAccessRequest {
   userId: string;
   workspaceId: string;
   action: string;
 }
 
-export interface WorkspaceAuthorizer {
-  authorize(request: WorkspaceAccessRequest): Promise<boolean>;
+export interface IWorkspaceAuthorizer {
+  authorize(request: IWorkspaceAccessRequest): Promise<boolean>;
   knownActions(): readonly string[];
 }
 
 export const WORKSPACE_AUTHORIZER = Symbol("WorkspaceAuthorizer");
 
-interface WorkspaceRequest {
+interface IWorkspaceRequest {
   params?: Record<string, string | undefined>;
-  principal?: Principal;
+  principal?: IPrincipal;
   workspaceId?: string;
 }
 
 export class WorkspaceAccessGuard implements CanActivate {
   readonly #reflector: Reflector;
-  readonly #authorizer: WorkspaceAuthorizer;
+  readonly #authorizer: IWorkspaceAuthorizer;
 
   constructor(
     @Inject(Reflector) reflector: Reflector,
-    @Inject(WORKSPACE_AUTHORIZER) authorizer: WorkspaceAuthorizer,
+    @Inject(WORKSPACE_AUTHORIZER) authorizer: IWorkspaceAuthorizer,
   ) {
     this.#reflector = reflector;
     this.#authorizer = authorizer;
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<WorkspaceRequest>();
+    const request = context.switchToHttp().getRequest<IWorkspaceRequest>();
     const rawWorkspaceId = request.params?.["ws"];
     if (rawWorkspaceId === undefined) {
       return true;
@@ -71,7 +71,7 @@ export class WorkspaceAccessGuard implements CanActivate {
     return true;
   }
 
-  async #authorize(accessRequest: WorkspaceAccessRequest): Promise<unknown> {
+  async #authorize(accessRequest: IWorkspaceAccessRequest): Promise<unknown> {
     try {
       return await this.#authorizer.authorize(accessRequest);
     } catch (error) {

@@ -4,19 +4,19 @@ import { DomainError, ErrorCodes, isDomainError } from "@vetoflux/errors";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
 import { SharedErrors } from "../../../domain/errors/shared.errors.ts";
 
-export interface Principal {
+export interface IPrincipal {
   userId: string;
 }
 
-export interface RequestAuthenticator {
-  authenticate(token: string): Promise<Principal>;
+export interface IRequestAuthenticator {
+  authenticate(token: string): Promise<IPrincipal>;
 }
 
 export const REQUEST_AUTHENTICATOR = Symbol("RequestAuthenticator");
 
-interface AuthenticatedRequest {
+interface IAuthenticatedRequest {
   headers: Record<string, string | string[] | undefined>;
-  principal?: Principal;
+  principal?: IPrincipal;
 }
 
 const BEARER_HEADER = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/i;
@@ -28,11 +28,11 @@ const PASS_THROUGH_CODES: ReadonlySet<string> = new Set([
 
 export class AuthenticationGuard implements CanActivate {
   readonly #reflector: Reflector;
-  readonly #authenticator: RequestAuthenticator;
+  readonly #authenticator: IRequestAuthenticator;
 
   constructor(
     @Inject(Reflector) reflector: Reflector,
-    @Inject(REQUEST_AUTHENTICATOR) authenticator: RequestAuthenticator,
+    @Inject(REQUEST_AUTHENTICATOR) authenticator: IRequestAuthenticator,
   ) {
     this.#reflector = reflector;
     this.#authenticator = authenticator;
@@ -51,7 +51,7 @@ export class AuthenticationGuard implements CanActivate {
       throw unauthenticated();
     }
 
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const request = context.switchToHttp().getRequest<IAuthenticatedRequest>();
     const token = readBearerToken(request.headers["authorization"]);
     if (token === undefined) {
       throw unauthenticated();
@@ -61,7 +61,7 @@ export class AuthenticationGuard implements CanActivate {
     return true;
   }
 
-  async #authenticate(token: string): Promise<Principal> {
+  async #authenticate(token: string): Promise<IPrincipal> {
     let principal: unknown;
     try {
       principal = await this.#authenticator.authenticate(token);

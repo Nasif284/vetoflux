@@ -12,7 +12,7 @@ import { AgentStatuses } from "../../domain/enums/agent-status.enum.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-type.enum.ts";
 import { AgentsErrors } from "../../domain/errors/agents.errors.ts";
-import type { CreateAgentInput } from "../ports/use-cases/create-agent.use-case.port.ts";
+import type { ICreateAgentInput } from "../ports/use-cases/create-agent.use-case.port.ts";
 import { CreateAgentUseCase } from "./create-agent.use-case.ts";
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 
@@ -30,7 +30,7 @@ function setup() {
   const ids = new SequentialIdGenerator();
   const createAgent = new CreateAgentUseCase({ transaction, ids, clock });
 
-  function input(overrides: Partial<CreateAgentInput> = {}): CreateAgentInput {
+  function input(overrides: Partial<ICreateAgentInput> = {}): ICreateAgentInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: USER_ID,

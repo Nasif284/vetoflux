@@ -31,7 +31,7 @@ const MINUTE_MS = 60 * 1000;
 const NEXT_AT = new Date("2026-12-08T09:59:00Z");
 const SENT_AT = new Date("2026-12-08T09:00:00Z");
 
-interface RestoreOverrides {
+interface IRestoreOverrides {
   status?: "queued" | "sent" | "failed";
   attempts?: number;
   lastError?: EmailFailureCategory | null;
@@ -39,7 +39,7 @@ interface RestoreOverrides {
   sentAt?: Date | null;
 }
 
-function restore(overrides: RestoreOverrides = {}): OutboundEmail {
+function restore(overrides: IRestoreOverrides = {}): OutboundEmail {
   return OutboundEmail.restore({
     id: "0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8fa1",
     template: EmailTemplate.create("invite"),

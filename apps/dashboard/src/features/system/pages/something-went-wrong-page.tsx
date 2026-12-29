@@ -1,7 +1,7 @@
 import { Button } from "../../../shared/ui/button.tsx";
 import { SystemPage } from "../../../shared/ui/system-page.tsx";
 
-export interface SomethingWentWrongPageProps {
+export interface ISomethingWentWrongPageProps {
   readonly requestId?: string;
   readonly message?: string;
   readonly onRetry?: () => void;
@@ -11,7 +11,7 @@ export function SomethingWentWrongPage({
   requestId,
   message = "Try again. If it keeps happening, quote this request ID.",
   onRetry,
-}: SomethingWentWrongPageProps) {
+}: ISomethingWentWrongPageProps) {
   return (
     <SystemPage
       code="500 · Error"

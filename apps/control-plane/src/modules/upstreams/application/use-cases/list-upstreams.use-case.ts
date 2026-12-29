@@ -1,20 +1,20 @@
 import { Pagination } from "../../../../shared/domain/value-objects/pagination.value-object.ts";
-import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type { IUpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
 import type {
-  ListUpstreams,
-  ListUpstreamsInput,
-  ListUpstreamsResult,
+  IListUpstreams,
+  IListUpstreamsInput,
+  IListUpstreamsResult,
 } from "../ports/use-cases/list-upstreams.use-case.port.ts";
 import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
-export class ListUpstreamsUseCase implements ListUpstreams {
-  readonly #transaction: UpstreamsTransaction;
+export class ListUpstreamsUseCase implements IListUpstreams {
+  readonly #transaction: IUpstreamsTransaction;
 
-  constructor(deps: { transaction: UpstreamsTransaction }) {
+  constructor(deps: { transaction: IUpstreamsTransaction }) {
     this.#transaction = deps.transaction;
   }
 
-  async execute(input: ListUpstreamsInput): Promise<ListUpstreamsResult> {
+  async execute(input: IListUpstreamsInput): Promise<IListUpstreamsResult> {
     const pagination = Pagination.create(input.page, input.limit);
 
     const { workspaceId, userId } = input;

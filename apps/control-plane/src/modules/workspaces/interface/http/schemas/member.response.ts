@@ -1,11 +1,11 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { ROLE_VALUES } from "../../../domain/enums/role.enum.ts";
-export interface MemberInviterResponse {
+export interface IMemberInviterResponse {
   userId: string;
   displayName: string | null;
 }
 
-export interface MemberResponse {
+export interface IMemberResponse {
   id: string;
   userId: string;
   email: string;
@@ -13,11 +13,11 @@ export interface MemberResponse {
   role: string;
   version: number;
   joinedAt: string;
-  invitedBy: MemberInviterResponse | null;
+  invitedBy: IMemberInviterResponse | null;
 }
 
 @ApiSchema({ name: "MemberInviterResponse" })
-export class MemberInviterResponseDoc implements MemberInviterResponse {
+export class MemberInviterResponseDoc implements IMemberInviterResponse {
   @ApiProperty({ type: String, pattern: "^usr_[0-9a-f]{32}$" })
   userId!: string;
 
@@ -30,7 +30,7 @@ export class MemberInviterResponseDoc implements MemberInviterResponse {
 }
 
 @ApiSchema({ name: "MemberResponse" })
-export class MemberResponseDoc implements MemberResponse {
+export class MemberResponseDoc implements IMemberResponse {
   @ApiProperty({ type: String, pattern: "^mem_[0-9a-f-]{36}$" })
   id!: string;
 

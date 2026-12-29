@@ -1,12 +1,12 @@
 import { Pagination } from "../../../shared/ui/pagination.tsx";
 import type { PageMeta } from "../interfaces/agents.interfaces.ts";
 
-export interface PageLinksProps {
+export interface IPageLinksProps {
   readonly meta: PageMeta;
   readonly onPageChange: (page: number) => void;
 }
 
-export function PageLinks({ meta, onPageChange }: PageLinksProps) {
+export function PageLinks({ meta, onPageChange }: IPageLinksProps) {
   if (meta.totalPages <= 1 && meta.page === 1) {
     return null;
   }

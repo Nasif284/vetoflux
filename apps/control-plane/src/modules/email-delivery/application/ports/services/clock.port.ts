@@ -1,3 +1,3 @@
-export interface Clock {
+export interface IClock {
   now(): Date;
 }

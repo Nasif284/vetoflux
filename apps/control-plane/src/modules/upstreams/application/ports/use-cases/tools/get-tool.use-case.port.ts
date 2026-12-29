@@ -3,15 +3,15 @@ import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/
 import type { LabelSource } from "../../../../domain/enums/label-source.enum.ts";
 import type { ToolHeldReason } from "../../../../domain/enums/tool-held-reason.enum.ts";
 import type { ToolStatus } from "../../../../domain/enums/tool-status.enum.ts";
-import type { ToolLabelsInput } from "../../../../domain/value-objects/tool-labels.value-object.ts";
+import type { IToolLabelsInput } from "../../../../domain/value-objects/tool-labels.value-object.ts";
 
-export interface GetToolInput {
+export interface IGetToolInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   toolId: string;
 }
 
-export interface ToolSummary {
+export interface IToolSummary {
   id: string;
   upstreamId: string;
   name: string;
@@ -19,7 +19,7 @@ export interface ToolSummary {
   title: string | null;
   status: ToolStatus;
   heldReason: ToolHeldReason | null;
-  labels: ToolLabelsInput;
+  labels: IToolLabelsInput;
   labelSource: LabelSource;
   currentFingerprintId: string;
   approvedFingerprintId: string | null;
@@ -30,13 +30,13 @@ export interface ToolSummary {
   version: number;
 }
 
-export interface GetToolResult extends ToolSummary {
+export interface IGetToolResult extends IToolSummary {
   /** Untrusted JSON from the upstream. */
   currentDefinition: Record<string, unknown>;
 }
 
-export interface GetTool {
-  execute(input: GetToolInput): Promise<GetToolResult>;
+export interface IGetTool {
+  execute(input: IGetToolInput): Promise<IGetToolResult>;
 }
 
 export const GET_TOOL = Symbol("GetTool");

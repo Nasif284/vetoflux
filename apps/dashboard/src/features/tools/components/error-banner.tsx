@@ -1,14 +1,14 @@
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 
-export interface ErrorBannerProps {
-  readonly error: DisplayError | null | undefined;
+export interface IErrorBannerProps {
+  readonly error: IDisplayError | null | undefined;
   readonly onRetry?: () => void;
   readonly retryLabel?: string;
 }
 
-export function ErrorBanner({ error, onRetry, retryLabel = "Retry" }: ErrorBannerProps) {
+export function ErrorBanner({ error, onRetry, retryLabel = "Retry" }: IErrorBannerProps) {
   if (error === null || error === undefined) {
     return null;
   }

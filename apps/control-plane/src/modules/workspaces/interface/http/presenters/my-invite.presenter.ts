@@ -1,10 +1,10 @@
-import type { Page } from "../../../../../shared/interface/http/responses/api-response.ts";
-import type { MyInvite } from "../../../application/ports/repositories/my-invite.repository.port.ts";
-import type { ListMyInvitesResult } from "../../../application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
+import type { IPage } from "../../../../../shared/interface/http/responses/api-response.ts";
+import type { IMyInvite } from "../../../application/ports/repositories/my-invite.repository.port.ts";
+import type { IListMyInvitesResult } from "../../../application/ports/use-cases/my-invites/list-my-invites.use-case.port.ts";
 import { toPublicInviteId } from "../ids/invite-id.ts";
-import type { MyInviteResponse } from "../schemas/my-invite.response.ts";
+import type { IMyInviteResponse } from "../schemas/my-invite.response.ts";
 
-export function toMyInviteResponse(invite: MyInvite): MyInviteResponse {
+export function toMyInviteResponse(invite: IMyInvite): IMyInviteResponse {
   return {
     id: toPublicInviteId(invite.inviteId.value),
     workspaceName: invite.workspaceName,
@@ -14,7 +14,7 @@ export function toMyInviteResponse(invite: MyInvite): MyInviteResponse {
   };
 }
 
-export function toMyInvitePage(result: ListMyInvitesResult): Page<MyInviteResponse> {
+export function toMyInvitePage(result: IListMyInvitesResult): IPage<IMyInviteResponse> {
   return {
     data: result.items.map(toMyInviteResponse),
     meta: {

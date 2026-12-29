@@ -1,7 +1,7 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { type AgentKeyResponse, AgentKeyResponseDoc } from "./agent-key.response.ts";
+import { type IAgentKeyResponse, AgentKeyResponseDoc } from "./agent-key.response.ts";
 
-export interface CreatedAgentKeyResponse extends AgentKeyResponse {
+export interface ICreatedAgentKeyResponse extends IAgentKeyResponse {
   secret: string;
 }
 
@@ -9,7 +9,7 @@ export interface CreatedAgentKeyResponse extends AgentKeyResponse {
 @ApiSchema({ name: "CreatedAgentKeyResponse" })
 export class CreatedAgentKeyResponseDoc
   extends AgentKeyResponseDoc
-  implements CreatedAgentKeyResponse
+  implements ICreatedAgentKeyResponse
 {
   @ApiProperty({ type: String, description: "The full key. Shown only in this response." })
   secret!: string;

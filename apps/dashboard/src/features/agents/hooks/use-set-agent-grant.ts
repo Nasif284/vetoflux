@@ -1,8 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import type {
-  AgentDetail,
-  AgentGrant,
-  SetAgentGrantInput,
+  IAgentDetail,
+  IAgentGrant,
+  ISetAgentGrantInput,
 } from "../interfaces/agents.interfaces.ts";
 import {
   GrantChangedError,
@@ -14,11 +14,11 @@ import { useAgentsService } from "./use-agents-service.ts";
 import { useReadAgent } from "./use-read-agent.ts";
 import { useRefreshGrants } from "./use-refresh-grants.ts";
 
-interface SetGrantVariables {
+interface ISetGrantVariables {
   readonly upstreamId: string;
-  readonly input: SetAgentGrantInput;
+  readonly input: ISetAgentGrantInput;
   /** The grant that the form began with; null for a new one. */
-  readonly shown: AgentGrant | null;
+  readonly shown: IAgentGrant | null;
 }
 
 export function useSetAgentGrant(workspaceId: string, agentId: string) {
@@ -26,7 +26,7 @@ export function useSetAgentGrant(workspaceId: string, agentId: string) {
   const readAgent = useReadAgent(workspaceId, agentId);
   const { refreshGrant, refreshAfterGrantFailure } = useRefreshGrants(workspaceId, agentId);
 
-  async function readCurrent(): Promise<AgentDetail> {
+  async function readCurrent(): Promise<IAgentDetail> {
     try {
       return await readAgent();
     } catch {
@@ -35,7 +35,7 @@ export function useSetAgentGrant(workspaceId: string, agentId: string) {
   }
 
   return useMutation({
-    mutationFn: async ({ upstreamId, input, shown }: SetGrantVariables): Promise<void> => {
+    mutationFn: async ({ upstreamId, input, shown }: ISetGrantVariables): Promise<void> => {
       const current = grantFor(await readCurrent(), upstreamId);
       // Security: the API has no version here, so an old form could bring removed access back.
       if (current?.updatedAt !== shown?.updatedAt) {

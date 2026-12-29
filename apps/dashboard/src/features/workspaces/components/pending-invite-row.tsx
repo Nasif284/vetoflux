@@ -1,6 +1,6 @@
 import { Button } from "../../../shared/ui/button.tsx";
 import { ROLE_LABELS, Roles } from "../constants/roles.ts";
-import type { InviteRole, MyInviteSummary } from "../interfaces/workspaces.interfaces.ts";
+import type { InviteRole, IMyInviteSummary } from "../interfaces/workspaces.interfaces.ts";
 
 const EXPIRES_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -21,11 +21,11 @@ function formatExpiryDate(iso: string): string {
   return EXPIRES_FORMATTER.format(date);
 }
 
-export interface PendingInviteRowProps {
-  readonly invite: MyInviteSummary;
+export interface IPendingInviteRowProps {
+  readonly invite: IMyInviteSummary;
   readonly isPending: boolean;
   readonly disabled: boolean;
-  readonly onAccept: (invite: MyInviteSummary) => void;
+  readonly onAccept: (invite: IMyInviteSummary) => void;
 }
 
 export function PendingInviteRow({
@@ -33,7 +33,7 @@ export function PendingInviteRow({
   isPending,
   disabled,
   onAccept,
-}: PendingInviteRowProps) {
+}: IPendingInviteRowProps) {
   const rolePhrase = formatRoleWithArticle(invite.role);
   const expiry = formatExpiryDate(invite.expiresAt);
   const inviteLine =

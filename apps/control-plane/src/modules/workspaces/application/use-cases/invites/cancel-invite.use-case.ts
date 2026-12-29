@@ -1,10 +1,10 @@
 import { DomainError } from "@vetoflux/errors";
 import { InviteId } from "../../../domain/value-objects/invite-id.value-object.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  CancelInvite,
-  CancelInviteInput,
+  ICancelInvite,
+  ICancelInviteInput,
 } from "../../ports/use-cases/invites/cancel-invite.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
@@ -22,16 +22,16 @@ function checkedInviteId(raw: string): InviteId {
   }
 }
 
-export class CancelInviteUseCase implements CancelInvite {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #clock: Clock;
+export class CancelInviteUseCase implements ICancelInvite {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: WorkspacesTransaction; clock: Clock }) {
+  constructor(deps: { transaction: IWorkspacesTransaction; clock: IClock }) {
     this.#transaction = deps.transaction;
     this.#clock = deps.clock;
   }
 
-  async execute(input: CancelInviteInput): Promise<void> {
+  async execute(input: ICancelInviteInput): Promise<void> {
     const inviteId = checkedInviteId(input.inviteId);
     const { workspaceId, userId } = input;
 

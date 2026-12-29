@@ -1,8 +1,8 @@
-import type { ToolSummary } from "../../tools/index.ts";
+import type { IToolSummary } from "../../tools/index.ts";
 
 /** The names that no listed tool has, each once. */
 export function missingToolNames(
-  tools: readonly ToolSummary[],
+  tools: readonly IToolSummary[],
   names: readonly string[],
 ): readonly string[] {
   const listed = new Set(tools.map(({ name }) => name));

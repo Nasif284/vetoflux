@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FakeApiServer } from "../fakes/fake-api-server.ts";
-import { renderApp, type RenderedApp } from "../support/render-app.tsx";
+import { renderApp, type IRenderedApp } from "../support/render-app.tsx";
 import {
   button,
   createGate,
@@ -14,19 +14,22 @@ import {
   setupTools,
   TOOLS_API,
   TOOLS_URL,
-  type ToolsWorld,
+  type IToolsWorld,
   UPSTREAMS_API,
   UPSTREAMS_URL,
   WS_ID,
 } from "../support/tools-kit.tsx";
 
-async function openUpstream({ upstream }: ToolsWorld, search = "?tab=tools"): Promise<RenderedApp> {
+async function openUpstream(
+  { upstream }: IToolsWorld,
+  search = "?tab=tools",
+): Promise<IRenderedApp> {
   const app = renderApp({ initialEntries: [`${UPSTREAMS_URL}/${upstream.id}${search}`] });
   await screen.findByRole("heading", { level: 1, name: upstream.name });
   return app;
 }
 
-async function addRemoteUpstream(app: RenderedApp, name: string): Promise<void> {
+async function addRemoteUpstream(app: IRenderedApp, name: string): Promise<void> {
   await app.user.type(await screen.findByLabelText("Name"), name);
   await app.user.type(screen.getByLabelText("Server URL"), "https://mcp.acmepay.in/helpdesk");
   await app.user.selectOptions(screen.getByLabelText("Authentication"), "none");

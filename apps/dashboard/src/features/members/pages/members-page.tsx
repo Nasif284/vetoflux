@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useSearchParams } from "react-router";
-import type { DisplayError } from "../../../shared/errors/error-copy.ts";
+import type { IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
@@ -15,10 +15,10 @@ import {
 import { useSession } from "../../auth/index.ts";
 import { canManageMembers, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
 import { CancelInviteDialog } from "../components/cancel-invite-dialog.tsx";
-import { ChangeRoleDialog, type PendingRoleChange } from "../components/change-role-dialog.tsx";
+import { ChangeRoleDialog, type IPendingRoleChange } from "../components/change-role-dialog.tsx";
 import {
   InviteTeammateDialog,
-  type InviteFieldError,
+  type IInviteFieldError,
 } from "../components/invite-teammate-dialog.tsx";
 import { MembersTable } from "../components/members-table.tsx";
 import { PendingInvitesSection } from "../components/pending-invites-section.tsx";
@@ -30,9 +30,9 @@ import { useInvites } from "../hooks/use-invites.ts";
 import { useMembers } from "../hooks/use-members.ts";
 import { useRemoveMember } from "../hooks/use-remove-member.ts";
 import type {
-  CreateMemberInviteInput,
-  InviteSummary,
-  MemberSummary,
+  ICreateMemberInviteInput,
+  IInviteSummary,
+  IMemberSummary,
 } from "../interfaces/members.interfaces.ts";
 import {
   mapCancelInviteError,
@@ -57,15 +57,15 @@ export function MembersPage() {
   const removeMemberMutation = useRemoveMember(workspace.workspaceId);
   const createInviteMutation = useCreateInvite(workspace.workspaceId);
   const cancelInviteMutation = useCancelInvite(workspace.workspaceId);
-  const [pendingRoleChange, setPendingRoleChange] = useState<PendingRoleChange | null>(null);
-  const [dialogError, setDialogError] = useState<DisplayError | null>(null);
-  const [pendingRemoveMember, setPendingRemoveMember] = useState<MemberSummary | null>(null);
-  const [removeDialogError, setRemoveDialogError] = useState<DisplayError | null>(null);
+  const [pendingRoleChange, setPendingRoleChange] = useState<IPendingRoleChange | null>(null);
+  const [dialogError, setDialogError] = useState<IDisplayError | null>(null);
+  const [pendingRemoveMember, setPendingRemoveMember] = useState<IMemberSummary | null>(null);
+  const [removeDialogError, setRemoveDialogError] = useState<IDisplayError | null>(null);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
-  const [inviteDialogError, setInviteDialogError] = useState<DisplayError | null>(null);
-  const [inviteFieldError, setInviteFieldError] = useState<InviteFieldError | null>(null);
-  const [pendingCancelInvite, setPendingCancelInvite] = useState<InviteSummary | null>(null);
-  const [cancelInviteError, setCancelInviteError] = useState<DisplayError | null>(null);
+  const [inviteDialogError, setInviteDialogError] = useState<IDisplayError | null>(null);
+  const [inviteFieldError, setInviteFieldError] = useState<IInviteFieldError | null>(null);
+  const [pendingCancelInvite, setPendingCancelInvite] = useState<IInviteSummary | null>(null);
+  const [cancelInviteError, setCancelInviteError] = useState<IDisplayError | null>(null);
 
   const currentUserId = state.status === "authenticated" ? state.session.user.id : null;
 
@@ -89,7 +89,7 @@ export function MembersPage() {
     setSearchParams(nextParams);
   }
 
-  function handleConfirmRoleChange(pending: PendingRoleChange): void {
+  function handleConfirmRoleChange(pending: IPendingRoleChange): void {
     if (pending.member.role === pending.nextRole) {
       setDialogError(null);
       setPendingRoleChange(null);
@@ -113,7 +113,7 @@ export function MembersPage() {
     );
   }
 
-  function handleConfirmRemoveMember(member: MemberSummary): void {
+  function handleConfirmRemoveMember(member: IMemberSummary): void {
     setRemoveDialogError(null);
     removeMemberMutation.mutate(member.id, {
       onSuccess: () => {
@@ -125,7 +125,7 @@ export function MembersPage() {
     });
   }
 
-  function handleCreateInvite(input: CreateMemberInviteInput): void {
+  function handleCreateInvite(input: ICreateMemberInviteInput): void {
     setInviteDialogError(null);
     setInviteFieldError(null);
     createInviteMutation.mutate(input, {
@@ -143,7 +143,7 @@ export function MembersPage() {
     });
   }
 
-  function handleConfirmCancelInvite(invite: InviteSummary): void {
+  function handleConfirmCancelInvite(invite: IInviteSummary): void {
     setCancelInviteError(null);
     cancelInviteMutation.mutate(invite.id, {
       onSuccess: () => {
@@ -155,7 +155,7 @@ export function MembersPage() {
     });
   }
 
-  const resolvedPendingRoleChange: PendingRoleChange | null =
+  const resolvedPendingRoleChange: IPendingRoleChange | null =
     pendingRoleChange === null
       ? null
       : {
@@ -165,7 +165,7 @@ export function MembersPage() {
             pendingRoleChange.member,
         };
 
-  const effectivePendingRoleChange: PendingRoleChange | null =
+  const effectivePendingRoleChange: IPendingRoleChange | null =
     resolvedPendingRoleChange !== null &&
     resolvedPendingRoleChange.member.role === resolvedPendingRoleChange.nextRole
       ? null

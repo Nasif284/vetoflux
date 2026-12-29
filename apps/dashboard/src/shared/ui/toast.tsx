@@ -1,13 +1,13 @@
 import { IconCheckCircle } from "./icons/check-circle.tsx";
 import { IconX } from "./icons/x.tsx";
 
-export interface ToastProps {
+export interface IToastProps {
   readonly title: string;
   readonly message: string;
   readonly onClose: () => void;
 }
 
-export function Toast({ title, message, onClose }: ToastProps) {
+export function Toast({ title, message, onClose }: IToastProps) {
   return (
     <div
       role="status"

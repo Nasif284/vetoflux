@@ -1,8 +1,8 @@
 import type { UserId } from "../../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { ToolSummary } from "./get-tool.use-case.port.ts";
+import type { IToolSummary } from "./get-tool.use-case.port.ts";
 
-export interface RejectToolFingerprintInput {
+export interface IRejectToolFingerprintInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
@@ -10,10 +10,10 @@ export interface RejectToolFingerprintInput {
   fingerprintId: string;
 }
 
-export type RejectToolFingerprintResult = ToolSummary;
+export type RejectToolFingerprintResult = IToolSummary;
 
-export interface RejectToolFingerprint {
-  execute(input: RejectToolFingerprintInput): Promise<RejectToolFingerprintResult>;
+export interface IRejectToolFingerprint {
+  execute(input: IRejectToolFingerprintInput): Promise<RejectToolFingerprintResult>;
 }
 
 export const REJECT_TOOL_FINGERPRINT = Symbol("RejectToolFingerprint");

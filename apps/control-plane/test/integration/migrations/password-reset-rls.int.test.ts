@@ -77,11 +77,11 @@ function insertOutbox(
             decode('00', 'hex'))`;
 }
 
-interface IdRow {
+interface IIdRow {
   id: string;
 }
 
-interface UsedRow {
+interface IUsedRow {
   usedAt: Date | null;
 }
 
@@ -98,7 +98,7 @@ describe("password-reset migration: user_action_tokens grants, checks and polici
   }
 
   async function usedAtOf(id: string): Promise<Date | null> {
-    const rows = await admin.$queryRaw<UsedRow[]>`
+    const rows = await admin.$queryRaw<IUsedRow[]>`
       SELECT used_at AS "usedAt" FROM user_action_tokens WHERE id = ${id}::uuid`;
     const row = rows[0];
     if (row === undefined) {
@@ -300,7 +300,7 @@ describe("password-reset migration: user_action_tokens grants, checks and polici
       const rows = await withUser(
         app,
         USER_A,
-        (tx) => tx.$queryRaw<IdRow[]>`SELECT id::text AS id FROM user_action_tokens ORDER BY id`,
+        (tx) => tx.$queryRaw<IIdRow[]>`SELECT id::text AS id FROM user_action_tokens ORDER BY id`,
       );
 
       expect(rows).toEqual([{ id: OPEN_A }, { id: USED_A }]);
@@ -330,7 +330,7 @@ describe("password-reset migration: user_action_tokens grants, checks and polici
         USER_A,
         (tx) =>
           tx.$queryRaw<
-            IdRow[]
+            IIdRow[]
           >`SELECT id::text AS id FROM user_action_tokens ORDER BY id FOR UPDATE`,
       );
 

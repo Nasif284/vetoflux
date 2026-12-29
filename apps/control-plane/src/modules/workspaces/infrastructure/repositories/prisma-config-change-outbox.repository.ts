@@ -1,24 +1,24 @@
 import { writeConfigChange } from "../../../../shared/infrastructure/prisma/config-change-outbox-writer.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  ConfigChange,
-  ConfigChangeOutboxRepository,
+  IConfigChange,
+  IConfigChangeOutboxRepository,
 } from "../../application/ports/repositories/config-change-outbox.repository.port.ts";
 
-export interface ConfigChangeOutboxSettings {
+export interface IConfigChangeOutboxSettings {
   newId: () => string;
 }
 
-export class PrismaConfigChangeOutboxRepository implements ConfigChangeOutboxRepository {
+export class PrismaConfigChangeOutboxRepository implements IConfigChangeOutboxRepository {
   readonly #tx: TransactionClient;
   readonly #newId: () => string;
 
-  constructor(tx: TransactionClient, settings: ConfigChangeOutboxSettings) {
+  constructor(tx: TransactionClient, settings: IConfigChangeOutboxSettings) {
     this.#tx = tx;
     this.#newId = settings.newId;
   }
 
-  async record(change: ConfigChange): Promise<void> {
+  async record(change: IConfigChange): Promise<void> {
     await writeConfigChange(this.#tx, {
       id: this.#newId(),
       workspaceId: change.workspaceId.value,

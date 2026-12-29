@@ -5,13 +5,13 @@ import { TimeZone } from "../../../domain/value-objects/time-zone.value-object.t
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
-import type { Clock } from "../../ports/services/clock.port.ts";
-import type { IdGenerator } from "../../ports/services/id-generator.port.ts";
-import type { WorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
+import type { IClock } from "../../ports/services/clock.port.ts";
+import type { IIdGenerator } from "../../ports/services/id-generator.port.ts";
+import type { IWorkspacesTransaction } from "../../ports/services/workspaces-transaction.port.ts";
 import type {
-  CreateWorkspace,
-  CreateWorkspaceInput,
-  CreateWorkspaceResult,
+  ICreateWorkspace,
+  ICreateWorkspaceInput,
+  ICreateWorkspaceResult,
 } from "../../ports/use-cases/workspaces/create-workspace.use-case.port.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
@@ -34,7 +34,7 @@ const STRING_FIELDS = [
   "createdAt",
 ] as const;
 
-function isCreateWorkspaceResult(value: unknown): value is CreateWorkspaceResult {
+function isCreateWorkspaceResult(value: unknown): value is ICreateWorkspaceResult {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -49,16 +49,16 @@ function isCreateWorkspaceResult(value: unknown): value is CreateWorkspaceResult
   );
 }
 
-export class CreateWorkspaceUseCase implements CreateWorkspace {
-  readonly #transaction: WorkspacesTransaction;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
+export class CreateWorkspaceUseCase implements ICreateWorkspace {
+  readonly #transaction: IWorkspacesTransaction;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
   readonly #settings: { workspacesPerUser: number };
 
   constructor(deps: {
-    transaction: WorkspacesTransaction;
-    ids: IdGenerator;
-    clock: Clock;
+    transaction: IWorkspacesTransaction;
+    ids: IIdGenerator;
+    clock: IClock;
     settings: { workspacesPerUser: number };
   }) {
     this.#transaction = deps.transaction;
@@ -67,7 +67,7 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
     this.#settings = deps.settings;
   }
 
-  async execute(input: CreateWorkspaceInput): Promise<CreateWorkspaceResult> {
+  async execute(input: ICreateWorkspaceInput): Promise<ICreateWorkspaceResult> {
     const slug = WorkspaceSlug.create(input.slug);
     const name = WorkspaceName.create(input.name);
     const timeZone = TimeZone.create(input.timeZone ?? DEFAULT_TIME_ZONE);

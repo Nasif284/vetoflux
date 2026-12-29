@@ -2,12 +2,12 @@ import { Link } from "react-router";
 import { IconClockLarge } from "../../../shared/ui/icons/clock-large.tsx";
 import { AuthIconHeading } from "./auth-icon-heading.tsx";
 
-export interface ResetLinkProblemProps {
+export interface IResetLinkProblemProps {
   readonly forgotPasswordPath: string;
 }
 
 // One state for a missing, malformed, expired or used link: the API gives one error on purpose.
-export function ResetLinkProblem({ forgotPasswordPath }: ResetLinkProblemProps) {
+export function ResetLinkProblem({ forgotPasswordPath }: IResetLinkProblemProps) {
   return (
     <>
       <AuthIconHeading

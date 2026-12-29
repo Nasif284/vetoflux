@@ -11,18 +11,18 @@ export type CreateInviteRequest = components["schemas"]["CreateInviteRequest"];
 export type PageMeta = components["schemas"]["PageMeta"];
 export type InviteRole = InviteResponse["role"];
 
-export interface ChangeMemberRoleInput {
+export interface IChangeMemberRoleInput {
   readonly memberId: string;
   readonly role: WorkspaceRole;
   readonly version: number;
 }
 
-export interface MemberInviter {
+export interface IMemberInviter {
   readonly userId: string;
   readonly displayName: string | null;
 }
 
-export interface MemberSummary {
+export interface IMemberSummary {
   readonly id: string;
   readonly userId: string;
   readonly email: string;
@@ -30,19 +30,19 @@ export interface MemberSummary {
   readonly role: WorkspaceRole;
   readonly version: number;
   readonly joinedAt: string;
-  readonly invitedBy: MemberInviter | null;
+  readonly invitedBy: IMemberInviter | null;
 }
 
-export interface MembersPageData {
-  readonly items: readonly MemberSummary[];
+export interface IMembersPageData {
+  readonly items: readonly IMemberSummary[];
   readonly meta: PageMeta;
 }
 
-export interface RemoveMemberInput {
+export interface IRemoveMemberInput {
   readonly memberId: string;
 }
 
-export interface InviteSummary {
+export interface IInviteSummary {
   readonly id: string;
   readonly email: string;
   readonly role: InviteRole;
@@ -51,12 +51,12 @@ export interface InviteSummary {
   readonly expired: boolean;
 }
 
-export interface InvitesPageData {
-  readonly items: readonly InviteSummary[];
+export interface IInvitesPageData {
+  readonly items: readonly IInviteSummary[];
   readonly meta: PageMeta;
 }
 
-export interface CreateMemberInviteInput {
+export interface ICreateMemberInviteInput {
   readonly email: string;
   readonly role: InviteRole;
   readonly idempotencyKey?: string;

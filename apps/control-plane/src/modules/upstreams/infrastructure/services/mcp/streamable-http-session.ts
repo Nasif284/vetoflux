@@ -1,4 +1,4 @@
-import type { GuardedOperation, GuardedResponse } from "../http/guarded-https-transport.ts";
+import type { IGuardedOperation, IGuardedResponse } from "../http/guarded-https-transport.ts";
 import { JsonRpcExchange } from "./json-rpc-exchange.ts";
 import {
   invalidResponse,
@@ -13,27 +13,27 @@ import {
   JSON_CONTENT_TYPE,
   readText,
 } from "./mcp-responses.ts";
-import type { McpSession } from "./mcp-session.ts";
+import type { IMcpSession } from "./mcp-session.ts";
 import { readServerSentEvents } from "./sse-parser.ts";
 
 const SESSION_HEADER = "mcp-session-id";
 // The protocol allows visible ASCII only; the length limit is ours.
 const SESSION_ID = /^[\x21-\x7e]{1,1024}$/;
 
-export interface McpSessionLimits {
+export interface IMcpSessionLimits {
   maxEventBytes: number;
   maxServerRequests: number;
 }
 
-export class StreamableHttpSession implements McpSession {
+export class StreamableHttpSession implements IMcpSession {
   readonly protocolVersions = ["2025-06-18", "2025-03-26"] as const;
-  readonly #operation: GuardedOperation;
+  readonly #operation: IGuardedOperation;
   readonly #url: URL;
   readonly #maxEventBytes: number;
   readonly #exchange: JsonRpcExchange;
   #sessionHeaders: Record<string, string> = {};
 
-  constructor(operation: GuardedOperation, url: URL, limits: McpSessionLimits) {
+  constructor(operation: IGuardedOperation, url: URL, limits: IMcpSessionLimits) {
     this.#operation = operation;
     this.#url = url;
     this.#maxEventBytes = limits.maxEventBytes;
@@ -69,7 +69,7 @@ export class StreamableHttpSession implements McpSession {
     }
   }
 
-  async #post(message: OutgoingMessage): Promise<GuardedResponse> {
+  async #post(message: OutgoingMessage): Promise<IGuardedResponse> {
     const response = await this.#operation.request({
       method: "POST",
       url: this.#url,
@@ -84,7 +84,7 @@ export class StreamableHttpSession implements McpSession {
     return response;
   }
 
-  #keepSessionId({ headers }: GuardedResponse): void {
+  #keepSessionId({ headers }: IGuardedResponse): void {
     const sessionId = headers[SESSION_HEADER];
     if (sessionId === undefined) {
       return;
@@ -95,7 +95,7 @@ export class StreamableHttpSession implements McpSession {
     this.#sessionHeaders[SESSION_HEADER] = sessionId;
   }
 
-  async *#textsOf(response: GuardedResponse): AsyncGenerator<string, void, undefined> {
+  async *#textsOf(response: IGuardedResponse): AsyncGenerator<string, void, undefined> {
     const contentType = contentTypeOf(response);
     if (contentType === JSON_CONTENT_TYPE) {
       yield await readText(response);

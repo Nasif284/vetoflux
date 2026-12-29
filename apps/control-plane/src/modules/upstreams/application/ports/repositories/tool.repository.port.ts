@@ -6,29 +6,29 @@ import type { FingerprintHashes } from "../../../domain/value-objects/fingerprin
 import type { ToolId } from "../../../domain/value-objects/tool-id.value-object.ts";
 import type { UpstreamId } from "../../../domain/value-objects/upstream-id.value-object.ts";
 
-export interface ToolWithHashes {
+export interface IToolWithHashes {
   tool: Tool;
   current: FingerprintHashes;
   approved: FingerprintHashes | null;
 }
 
-export interface ToolsFilter {
+export interface IToolsFilter {
   upstreamId: UpstreamId | null;
   status: ToolListFilter | null;
 }
 
-export interface ToolsPage {
+export interface IToolsPage {
   items: Tool[];
   totalItems: number;
 }
 
-export interface ToolRepository {
+export interface IToolRepository {
   /** The live tools and the archived ones with a given name, locked until the transaction ends. */
   listForUpstreamForUpdate(
     workspaceId: WorkspaceId,
     upstreamId: UpstreamId,
     archivedNames: readonly string[],
-  ): Promise<ToolWithHashes[]>;
+  ): Promise<IToolWithHashes[]>;
 
   /** Every upstream's tools, without the archived ones. */
   countLive(workspaceId: WorkspaceId): Promise<number>;
@@ -50,5 +50,5 @@ export interface ToolRepository {
   findForUpdate(workspaceId: WorkspaceId, id: ToolId): Promise<Tool | null>;
 
   /** Archived tools are left out. */
-  list(workspaceId: WorkspaceId, filter: ToolsFilter, pagination: Pagination): Promise<ToolsPage>;
+  list(workspaceId: WorkspaceId, filter: IToolsFilter, pagination: Pagination): Promise<IToolsPage>;
 }

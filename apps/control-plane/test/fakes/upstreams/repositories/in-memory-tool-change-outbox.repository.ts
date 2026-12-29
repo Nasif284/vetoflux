@@ -1,10 +1,10 @@
 import type {
-  ToolChange,
-  ToolChangeOutboxRepository,
+  IToolChange,
+  IToolChangeOutboxRepository,
 } from "../../../../src/modules/upstreams/application/ports/repositories/tool-change-outbox.repository.port.ts";
 import type { InMemoryUpstreamsStore } from "./in-memory-upstreams-store.ts";
 
-export class InMemoryToolChangeOutboxRepository implements ToolChangeOutboxRepository {
+export class InMemoryToolChangeOutboxRepository implements IToolChangeOutboxRepository {
   readonly #store: InMemoryUpstreamsStore;
   #failure: Error | null = null;
 
@@ -16,7 +16,7 @@ export class InMemoryToolChangeOutboxRepository implements ToolChangeOutboxRepos
     this.#failure = error;
   }
 
-  record(changes: readonly ToolChange[]): Promise<void> {
+  record(changes: readonly IToolChange[]): Promise<void> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

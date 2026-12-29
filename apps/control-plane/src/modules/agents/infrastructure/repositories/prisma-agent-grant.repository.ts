@@ -1,16 +1,16 @@
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
-  AgentGrantRepository,
-  AgentGrantWithUpstreamName,
-  GrantUsage,
+  IAgentGrantRepository,
+  IAgentGrantWithUpstreamName,
+  IGrantUsage,
 } from "../../application/ports/repositories/agent-grant.repository.port.ts";
 import type { AgentGrant } from "../../domain/entities/agent-grant.entity.ts";
 import type { AgentId } from "../../domain/value-objects/agent-id.value-object.ts";
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
-import { AgentGrantMapper, type AgentGrantRow } from "./mappers/agent-grant.mapper.ts";
+import { AgentGrantMapper, type IAgentGrantRow } from "./mappers/agent-grant.mapper.ts";
 
-export class PrismaAgentGrantRepository implements AgentGrantRepository {
+export class PrismaAgentGrantRepository implements IAgentGrantRepository {
   readonly #tx: TransactionClient;
 
   constructor(tx: TransactionClient) {
@@ -25,7 +25,7 @@ export class PrismaAgentGrantRepository implements AgentGrantRepository {
   }
 
   async upsert(grant: AgentGrant): Promise<AgentGrant> {
-    const rows = await this.#tx.$queryRaw<AgentGrantRow[]>`
+    const rows = await this.#tx.$queryRaw<IAgentGrantRow[]>`
       INSERT INTO agent_grants (id, workspace_id, agent_id, upstream_id, tool_scope,
                                 allowed_tool_names, allowed_models, max_output_tokens,
                                 created_by, created_at, updated_at)
@@ -53,8 +53,8 @@ export class PrismaAgentGrantRepository implements AgentGrantRepository {
     return AgentGrantMapper.toDomain(row);
   }
 
-  async usageIn(workspaceId: WorkspaceId): Promise<GrantUsage> {
-    const rows = await this.#tx.$queryRaw<GrantUsage[]>`
+  async usageIn(workspaceId: WorkspaceId): Promise<IGrantUsage> {
+    const rows = await this.#tx.$queryRaw<IGrantUsage[]>`
       SELECT count(*)::integer AS "grants",
              COALESCE(sum(cardinality(g.allowed_tool_names)), 0)::integer AS "toolNames"
       FROM agent_grants AS g
@@ -64,7 +64,7 @@ export class PrismaAgentGrantRepository implements AgentGrantRepository {
   }
 
   async remove(agentId: AgentId, upstreamId: UpstreamId): Promise<AgentGrant | null> {
-    const rows = await this.#tx.$queryRaw<AgentGrantRow[]>`
+    const rows = await this.#tx.$queryRaw<IAgentGrantRow[]>`
       DELETE FROM agent_grants
       WHERE agent_id = ${agentId.value}::uuid AND upstream_id = ${upstreamId.value}::uuid
       RETURNING id::text AS "id", workspace_id::text AS "workspaceId",
@@ -77,7 +77,7 @@ export class PrismaAgentGrantRepository implements AgentGrantRepository {
     return row === undefined ? null : AgentGrantMapper.toDomain(row);
   }
 
-  async listByAgentWithUpstreamNames(agentId: AgentId): Promise<AgentGrantWithUpstreamName[]> {
+  async listByAgentWithUpstreamNames(agentId: AgentId): Promise<IAgentGrantWithUpstreamName[]> {
     const names = await this.#tx.$queryRaw<{ upstreamId: string; upstreamName: string }[]>`
       SELECT upstream_id::text AS "upstreamId", upstream_name AS "upstreamName"
       FROM agents_grant_upstream_names(${agentId.value}::uuid)`;

@@ -1,9 +1,9 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { ToolScope } from "../../../domain/enums/tool-scope.enum.ts";
-import type { GrantSummary } from "./get-agent.use-case.port.ts";
+import type { IGrantSummary } from "./get-agent.use-case.port.ts";
 
-export interface SetAgentGrantInput {
+export interface ISetAgentGrantInput {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
@@ -15,10 +15,10 @@ export interface SetAgentGrantInput {
   maxOutputTokens?: number | null;
 }
 
-export type SetAgentGrantResult = GrantSummary;
+export type SetAgentGrantResult = IGrantSummary;
 
-export interface SetAgentGrant {
-  execute(input: SetAgentGrantInput): Promise<SetAgentGrantResult>;
+export interface ISetAgentGrant {
+  execute(input: ISetAgentGrantInput): Promise<SetAgentGrantResult>;
 }
 
 export const SET_AGENT_GRANT = Symbol("SetAgentGrant");

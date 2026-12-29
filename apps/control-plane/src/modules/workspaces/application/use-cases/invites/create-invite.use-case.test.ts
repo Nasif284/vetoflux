@@ -21,7 +21,7 @@ import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspac
 import { WorkspaceName } from "../../../domain/value-objects/workspace-name.value-object.ts";
 import { WorkspaceSlug } from "../../../domain/value-objects/workspace-slug.value-object.ts";
 import { CreateInviteUseCase } from "./create-invite.use-case.ts";
-import type { CreateInviteInput } from "../../ports/use-cases/invites/create-invite.use-case.port.ts";
+import type { ICreateInviteInput } from "../../ports/use-cases/invites/create-invite.use-case.port.ts";
 
 const T0 = new Date("2026-12-08T10:00:00Z");
 const NOW = new Date("2026-12-09T08:30:00Z");
@@ -161,7 +161,7 @@ function setup() {
       Promise.reject(new Error("outbox unavailable"));
   }
 
-  function input(overrides: Partial<CreateInviteInput> = {}): CreateInviteInput {
+  function input(overrides: Partial<ICreateInviteInput> = {}): ICreateInviteInput {
     return {
       workspaceId: WORKSPACE_ID,
       userId: CALLER_ID,
@@ -172,7 +172,7 @@ function setup() {
     };
   }
 
-  async function failureOf(request: CreateInviteInput): Promise<DomainError> {
+  async function failureOf(request: ICreateInviteInput): Promise<DomainError> {
     try {
       await createInvite.execute(request);
     } catch (error) {

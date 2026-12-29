@@ -1,8 +1,8 @@
 import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
 import { UserId } from "../../../domain/value-objects/user-id.value-object.ts";
-import type { Principal } from "../guards/authentication.guard.ts";
+import type { IPrincipal } from "../guards/authentication.guard.ts";
 
-export function currentUserIdOf(request: { principal?: Principal }): UserId {
+export function currentUserIdOf(request: { principal?: IPrincipal }): UserId {
   if (request.principal === undefined) {
     throw new Error("@CurrentUserId used on a route without an authenticated principal");
   }
@@ -11,5 +11,5 @@ export function currentUserIdOf(request: { principal?: Principal }): UserId {
 
 export const CurrentUserId = createParamDecorator(
   (_data: unknown, context: ExecutionContext): UserId =>
-    currentUserIdOf(context.switchToHttp().getRequest<{ principal?: Principal }>()),
+    currentUserIdOf(context.switchToHttp().getRequest<{ principal?: IPrincipal }>()),
 );

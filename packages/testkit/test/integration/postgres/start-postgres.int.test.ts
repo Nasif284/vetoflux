@@ -3,7 +3,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RYUK_IMAGE } from "../../../src/postgres/postgres-image.ts";
 import { SESSION_ID, SESSION_LABEL, startPostgres } from "../../../src/postgres/start-postgres.ts";
-import type { StartedPostgres } from "../../../src/postgres/start-postgres.ts";
+import type { IStartedPostgres } from "../../../src/postgres/start-postgres.ts";
 
 const DATABASES = ["vf_control", "vf_approvals", "vf_audit", "vf_insights_meta"];
 
@@ -39,7 +39,7 @@ async function countTestkitContainers(): Promise<number> {
 }
 
 describe("startPostgres", () => {
-  let postgres: StartedPostgres;
+  let postgres: IStartedPostgres;
 
   beforeAll(async () => {
     postgres = await startPostgres({ database: "vf_control", logins: [] });

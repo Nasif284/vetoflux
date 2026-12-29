@@ -1,7 +1,7 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { INVITE_ROLE_VALUES } from "../../../domain/enums/invite-role.enum.ts";
 
-export interface InvitePreviewResponse {
+export interface IInvitePreviewResponse {
   workspaceName: string;
   inviterDisplayName: string | null;
   email: string;
@@ -11,7 +11,7 @@ export interface InvitePreviewResponse {
 }
 
 @ApiSchema({ name: "InvitePreviewResponse" })
-export class InvitePreviewResponseDoc implements InvitePreviewResponse {
+export class InvitePreviewResponseDoc implements IInvitePreviewResponse {
   @ApiProperty({ type: String })
   workspaceName!: string;
 

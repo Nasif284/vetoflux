@@ -6,7 +6,7 @@ import {
 import { ConfigPublicationReasons } from "../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 import type { TransactionClient } from "../../../src/shared/infrastructure/prisma/rls-context.ts";
 
-export interface StoredPublication {
+export interface IStoredPublication {
   version: bigint;
   status: string;
   error: string | null;
@@ -40,8 +40,8 @@ export async function seedPublication(
 export async function publicationsOf(
   admin: PrismaClient,
   workspaceId: string,
-): Promise<StoredPublication[]> {
-  return admin.$queryRaw<StoredPublication[]>`
+): Promise<IStoredPublication[]> {
+  return admin.$queryRaw<IStoredPublication[]>`
     SELECT config_version AS "version", redis_status AS "status", error,
            encode(bundle_hash, 'hex') AS "hash", published_at AS "publishedAt"
     FROM config_publications WHERE workspace_id = ${workspaceId}::uuid ORDER BY config_version`;

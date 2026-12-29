@@ -3,7 +3,7 @@ import type { WorkspaceId } from "../../../../../shared/domain/value-objects/wor
 import type { AgentEnvironment } from "../../../domain/enums/agent-environment.enum.ts";
 import type { AgentStatus } from "../../../domain/enums/agent-status.enum.ts";
 
-export interface AgentLimitsFields {
+export interface IAgentLimitsFields {
   dailyBudgetMicros: number | null;
   sessionBudgetMicros: number | null;
   maxIdenticalCalls: number;
@@ -12,7 +12,7 @@ export interface AgentLimitsFields {
   maxCallsPerDay: number | null;
 }
 
-export interface CreateAgentInput extends Partial<AgentLimitsFields> {
+export interface ICreateAgentInput extends Partial<IAgentLimitsFields> {
   workspaceId: WorkspaceId;
   userId: UserId;
   ip: string | null;
@@ -21,7 +21,7 @@ export interface CreateAgentInput extends Partial<AgentLimitsFields> {
   environment: AgentEnvironment;
 }
 
-export interface AgentSummary extends AgentLimitsFields {
+export interface IAgentSummary extends IAgentLimitsFields {
   id: string;
   name: string;
   description: string;
@@ -33,10 +33,10 @@ export interface AgentSummary extends AgentLimitsFields {
   version: number;
 }
 
-export type CreateAgentResult = AgentSummary;
+export type CreateAgentResult = IAgentSummary;
 
-export interface CreateAgent {
-  execute(input: CreateAgentInput): Promise<CreateAgentResult>;
+export interface ICreateAgent {
+  execute(input: ICreateAgentInput): Promise<CreateAgentResult>;
 }
 
 export const CREATE_AGENT = Symbol("CreateAgent");

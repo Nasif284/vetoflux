@@ -3,13 +3,13 @@ import { Radio } from "../../../shared/ui/radio.tsx";
 import { KIND_DESCRIPTIONS, KIND_LABELS, UpstreamKinds } from "../constants/upstream-kinds.ts";
 import type { UpstreamKind } from "../interfaces/upstreams.interfaces.ts";
 
-export interface UpstreamKindPickerProps {
+export interface IUpstreamKindPickerProps {
   readonly idPrefix: string;
   readonly kind: UpstreamKind;
   readonly onChange: (kind: UpstreamKind) => void;
 }
 
-export function UpstreamKindPicker({ idPrefix, kind, onChange }: UpstreamKindPickerProps) {
+export function UpstreamKindPicker({ idPrefix, kind, onChange }: IUpstreamKindPickerProps) {
   return (
     <Card title="1 · What are you connecting?">
       <div role="radiogroup" aria-label="What are you connecting?" className="flex gap-12">

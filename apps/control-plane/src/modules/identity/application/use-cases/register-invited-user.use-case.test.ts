@@ -12,7 +12,7 @@ import { EmailAddress } from "../../../../shared/domain/value-objects/email-addr
 import { PasswordHash } from "../../domain/value-objects/password-hash.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import { RegisterInvitedUserUseCase } from "./register-invited-user.use-case.ts";
-import type { RegisterInvitedUserInput } from "../ports/use-cases/register-invited-user.use-case.port.ts";
+import type { IRegisterInvitedUserInput } from "../ports/use-cases/register-invited-user.use-case.port.ts";
 import { IssueSessionUseCase } from "./issue-session.use-case.ts";
 
 const T0 = new Date("2026-12-18T10:00:00Z");
@@ -53,7 +53,7 @@ function setup() {
     return Promise.resolve("joined-workspace");
   }
 
-  function run(overrides: Partial<RegisterInvitedUserInput<string>> = {}) {
+  function run(overrides: Partial<IRegisterInvitedUserInput<string>> = {}) {
     return registerInvitedUser.execute<string>({
       email: INVITE_EMAIL,
       displayName: "Ada Lovelace",

@@ -1,8 +1,8 @@
 import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import { Invite } from "../../../../src/modules/workspaces/domain/entities/invite.entity.ts";
 import type {
-  InviteRepository,
-  InvitesPage,
+  IInviteRepository,
+  IInvitesPage,
 } from "../../../../src/modules/workspaces/application/ports/repositories/invite.repository.port.ts";
 import type { InviteId } from "../../../../src/modules/workspaces/domain/value-objects/invite-id.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
@@ -12,7 +12,7 @@ import type { EmailAddress } from "../../../../src/shared/domain/value-objects/e
 import type { InMemoryWorkspacesStore } from "./in-memory-workspaces-store.ts";
 import { WorkspacesErrors } from "../../../../src/modules/workspaces/domain/errors/workspaces.errors.ts";
 
-export class InMemoryInviteRepository implements InviteRepository {
+export class InMemoryInviteRepository implements IInviteRepository {
   readonly #store: InMemoryWorkspacesStore;
   #failure: Error | null = null;
 
@@ -84,7 +84,7 @@ export class InMemoryInviteRepository implements InviteRepository {
     return Promise.resolve();
   }
 
-  listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<InvitesPage> {
+  listOpen(workspaceId: WorkspaceId, pagination: Pagination): Promise<IInvitesPage> {
     if (this.#failure !== null) {
       return Promise.reject(this.#failure);
     }

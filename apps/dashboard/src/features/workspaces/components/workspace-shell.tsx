@@ -6,19 +6,19 @@ import { IconTools } from "../../../shared/ui/icons/tools.tsx";
 import { IconUpstreams } from "../../../shared/ui/icons/upstreams.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
 import type {
-  CurrentWorkspace,
-  MeUserSummary,
-  WorkspaceSummary,
+  ICurrentWorkspace,
+  IMeUserSummary,
+  IWorkspaceSummary,
 } from "../interfaces/workspaces.interfaces.ts";
 import { AccountMenu } from "./account-menu.tsx";
 import { WorkspaceSwitcherMenu } from "./workspace-switcher-menu.tsx";
 
 export type WorkspaceNavItem = "agents" | "upstreams" | "tools" | "settings";
 
-export interface WorkspaceShellProps {
-  readonly workspace: CurrentWorkspace | null;
-  readonly workspaces: readonly WorkspaceSummary[];
-  readonly user: MeUserSummary;
+export interface IWorkspaceShellProps {
+  readonly workspace: ICurrentWorkspace | null;
+  readonly workspaces: readonly IWorkspaceSummary[];
+  readonly user: IMeUserSummary;
   readonly activeItem: WorkspaceNavItem | null;
   readonly onSelectWorkspace: (slug: string) => void;
   readonly onCreateWorkspace: () => void;
@@ -48,7 +48,7 @@ export function WorkspaceShell({
   toolsCount,
   setupItem,
   children,
-}: WorkspaceShellProps) {
+}: IWorkspaceShellProps) {
   const displayWorkspaceName = workspace?.name ?? workspaces[0]?.name ?? "Select workspace";
   const displayWorkspaceSlug = workspace?.slug ?? workspaces[0]?.slug ?? "";
   const displayWorkspaceRole = workspace?.myRole ?? workspaces[0]?.role;

@@ -2,7 +2,7 @@ import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { AGENT_ENVIRONMENT_VALUES } from "../../../domain/enums/agent-environment.enum.ts";
 import { AGENT_STATUS_VALUES } from "../../../domain/enums/agent-status.enum.ts";
 
-export interface AgentResponse {
+export interface IAgentResponse {
   id: string;
   name: string;
   description: string;
@@ -21,7 +21,7 @@ export interface AgentResponse {
 }
 
 @ApiSchema({ name: "AgentResponse" })
-export class AgentResponseDoc implements AgentResponse {
+export class AgentResponseDoc implements IAgentResponse {
   @ApiProperty({ type: String, pattern: "^agt_[0-9a-f-]{36}$" })
   id!: string;
 

@@ -3,7 +3,7 @@ import type { EmailAddress } from "../../../../../shared/domain/value-objects/em
 
 export const EMAIL_SEND_TIMEOUT_RULE = ErrorRules.TIMEOUT;
 
-export interface EmailToSend {
+export interface IEmailToSend {
   messageId: string;
   to: EmailAddress;
   subject: string;
@@ -14,6 +14,6 @@ export type EmailSendResult =
   | { outcome: "sent"; providerMessageId: string }
   | { outcome: "rejected" };
 
-export interface EmailSender {
-  send(email: EmailToSend): Promise<EmailSendResult>;
+export interface IEmailSender {
+  send(email: IEmailToSend): Promise<EmailSendResult>;
 }

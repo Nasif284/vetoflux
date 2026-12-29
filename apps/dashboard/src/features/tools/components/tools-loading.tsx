@@ -1,7 +1,7 @@
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
-import { TOOLS_TABLE_COLUMNS, ToolsTable, type ToolsTableProps } from "./tools-table.tsx";
+import { TOOLS_TABLE_COLUMNS, ToolsTable, type IToolsTableProps } from "./tools-table.tsx";
 
-export type ToolsLoadingProps = Pick<ToolsTableProps, "variant">;
+export type ToolsLoadingProps = Pick<IToolsTableProps, "variant">;
 
 export function ToolsLoading({ variant }: ToolsLoadingProps) {
   return (

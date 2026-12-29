@@ -6,23 +6,23 @@ import { Endpoint } from "../../../../../shared/interface/http/decorators/endpoi
 import { ValidBody } from "../../../../../shared/interface/http/decorators/valid-body.decorator.ts";
 import {
   ACCEPT_INVITE,
-  type AcceptInvite,
+  type IAcceptInvite,
 } from "../../../application/ports/use-cases/invites/accept-invite.use-case.port.ts";
 import { InviteAcceptanceEndpoints } from "../endpoints/invite-acceptance.endpoints.ts";
 import { toAcceptInviteResponse } from "../presenters/invite.presenter.ts";
 import { AcceptInviteRequest } from "../schemas/accept-invite.request.ts";
-import type { AcceptInviteResponse } from "../schemas/accept-invite.response.ts";
+import type { IAcceptInviteResponse } from "../schemas/accept-invite.response.ts";
 
-interface ClientRequest {
+interface IClientRequest {
   ip: string;
 }
 
 @ApiTags("invites")
 @Controller("invites")
 export class InviteAcceptanceController {
-  readonly #acceptInvite: AcceptInvite;
+  readonly #acceptInvite: IAcceptInvite;
 
-  constructor(@Inject(ACCEPT_INVITE) acceptInvite: AcceptInvite) {
+  constructor(@Inject(ACCEPT_INVITE) acceptInvite: IAcceptInvite) {
     this.#acceptInvite = acceptInvite;
   }
 
@@ -31,8 +31,8 @@ export class InviteAcceptanceController {
   async accept(
     @ValidBody(AcceptInviteRequest) body: AcceptInviteRequest,
     @CurrentUserId() userId: UserId,
-    @Req() request: ClientRequest,
-  ): Promise<AcceptInviteResponse> {
+    @Req() request: IClientRequest,
+  ): Promise<IAcceptInviteResponse> {
     const result = await this.#acceptInvite.execute({
       userId,
       token: body.token,

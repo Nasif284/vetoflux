@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Card } from "../../../shared/ui/card.tsx";
 import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 
-export interface FormSectionProps {
+export interface IFormSectionProps {
   readonly layout: FormLayout;
   /** The title of the numbered card. */
   readonly title: string;
@@ -20,7 +20,7 @@ export function FormSection({
   flatTitle,
   flatDescription,
   children,
-}: FormSectionProps) {
+}: IFormSectionProps) {
   if (layout === FormLayouts.CARDS) {
     return (
       <Card title={title} description={description}>

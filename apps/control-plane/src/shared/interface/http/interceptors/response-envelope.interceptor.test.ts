@@ -5,14 +5,14 @@ import { Test } from "@nestjs/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { Access, Endpoint } from "../decorators/endpoint.decorator.ts";
 import { Public } from "../decorators/public.decorator.ts";
-import type { Page } from "../responses/api-response.ts";
+import type { IPage } from "../responses/api-response.ts";
 import { ResponseEnvelopeInterceptor } from "./response-envelope.interceptor.ts";
 
-interface Item {
+interface IItem {
   id: string;
 }
 
-class ItemDoc implements Item {
+class ItemDoc implements IItem {
   id!: string;
 }
 
@@ -26,7 +26,7 @@ class FixtureController {
     message: "Item created.",
     response: ItemDoc,
   })
-  one(): Item {
+  one(): IItem {
     return { id: "a" };
   }
 
@@ -42,7 +42,7 @@ class FixtureController {
     response: ItemDoc,
     list: true,
   })
-  list(): Page<Item> {
+  list(): IPage<IItem> {
     return { data: [{ id: "a" }], meta: { page: 2, limit: 1, totalItems: 3, totalPages: 3 } };
   }
 
@@ -60,12 +60,12 @@ class FixtureController {
 
   @Get("raw")
   @Endpoint({ access: Access.PUBLIC, status: HttpStatus.OK, raw: true, response: ItemDoc })
-  raw(): Item {
+  raw(): IItem {
     return { id: "a" };
   }
 
   @Get("undecorated")
-  undecorated(): Item {
+  undecorated(): IItem {
     return { id: "a" };
   }
 }

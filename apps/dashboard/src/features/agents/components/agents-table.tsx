@@ -7,14 +7,14 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 
-export interface AgentsTableProps {
+export interface IAgentsTableProps {
   /** The rows: agents, or placeholders while they load. */
   readonly children: ReactNode;
 }
 
 export const AGENTS_TABLE_COLUMNS = 5;
 
-export function AgentsTable({ children }: AgentsTableProps) {
+export function AgentsTable({ children }: IAgentsTableProps) {
   return (
     <Table>
       <TableHead>

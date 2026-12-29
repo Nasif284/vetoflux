@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { DomainError, isDomainError, VetofluxError } from "./index.ts";
-import type { ErrorDetail } from "./index.ts";
+import type { IErrorDetail } from "./index.ts";
 
 describe("isDomainError", () => {
   it("isDomainError returns false for VetofluxError, plain Error and look-alike objects", () => {
@@ -42,7 +42,7 @@ describe("DomainError", () => {
   });
 
   it("changing the caller's array after construction does not change details", () => {
-    const input: ErrorDetail[] = [{ field: "email", rule: "isEmail" }];
+    const input: IErrorDetail[] = [{ field: "email", rule: "isEmail" }];
     const err = new DomainError("VF_VALIDATION_FAILED", "Invalid input", { details: input });
 
     input.push({ field: "name", rule: "isNotEmpty" });

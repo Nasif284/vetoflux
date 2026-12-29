@@ -7,29 +7,29 @@ import {
 } from "../../domain/value-objects/display-name.value-object.ts";
 import { EmailAddress } from "../../../../shared/domain/value-objects/email-address.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
-import type { IdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { GoogleIdentity, GoogleProfile } from "../ports/services/google-identity.port.ts";
-import type { IdGenerator } from "../ports/services/id-generator.port.ts";
+import type { IIdentityLookupRepository } from "../ports/repositories/identity-lookup.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IGoogleIdentity, IGoogleProfile } from "../ports/services/google-identity.port.ts";
+import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
 import type {
-  IdentityRepositories,
-  IdentityTransaction,
+  IIdentityRepositories,
+  IIdentityTransaction,
 } from "../ports/services/identity-transaction.port.ts";
-import type { OAuthState, OAuthStateSealer } from "../ports/services/oauth-state-sealer.port.ts";
-import type { SecretComparer } from "../ports/services/secret-comparer.port.ts";
+import type { IOAuthState, IOAuthStateSealer } from "../ports/services/oauth-state-sealer.port.ts";
+import type { ISecretComparer } from "../ports/services/secret-comparer.port.ts";
 import type {
-  IssuedSession,
-  IssueSession,
+  IIssuedSession,
+  IIssueSession,
 } from "../ports/use-cases/issue-session.use-case.port.ts";
 import type {
-  CompleteGoogleSignIn,
-  CompleteGoogleSignInInput,
-  CompleteGoogleSignInResult,
+  ICompleteGoogleSignIn,
+  ICompleteGoogleSignInInput,
+  ICompleteGoogleSignInResult,
 } from "../ports/use-cases/complete-google-sign-in.use-case.port.ts";
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
 import { ExternalLoginProviders } from "../../domain/enums/external-login-provider.enum.ts";
 
-interface RequestContext {
+interface IRequestContext {
   ip: string | null;
   userAgent: string | null;
   now: Date;
@@ -39,25 +39,25 @@ function stateInvalid(): DomainError {
   return IdentityErrors.googleStateInvalid();
 }
 
-export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
-  readonly #sealer: OAuthStateSealer;
-  readonly #comparer: SecretComparer;
-  readonly #google: GoogleIdentity;
-  readonly #lookup: IdentityLookupRepository;
-  readonly #transaction: IdentityTransaction;
-  readonly #ids: IdGenerator;
-  readonly #clock: Clock;
-  readonly #issueSession: IssueSession;
+export class CompleteGoogleSignInUseCase implements ICompleteGoogleSignIn {
+  readonly #sealer: IOAuthStateSealer;
+  readonly #comparer: ISecretComparer;
+  readonly #google: IGoogleIdentity;
+  readonly #lookup: IIdentityLookupRepository;
+  readonly #transaction: IIdentityTransaction;
+  readonly #ids: IIdGenerator;
+  readonly #clock: IClock;
+  readonly #issueSession: IIssueSession;
 
   constructor(deps: {
-    sealer: OAuthStateSealer;
-    comparer: SecretComparer;
-    google: GoogleIdentity;
-    lookup: IdentityLookupRepository;
-    transaction: IdentityTransaction;
-    ids: IdGenerator;
-    clock: Clock;
-    issueSession: IssueSession;
+    sealer: IOAuthStateSealer;
+    comparer: ISecretComparer;
+    google: IGoogleIdentity;
+    lookup: IIdentityLookupRepository;
+    transaction: IIdentityTransaction;
+    ids: IIdGenerator;
+    clock: IClock;
+    issueSession: IIssueSession;
   }) {
     this.#sealer = deps.sealer;
     this.#comparer = deps.comparer;
@@ -69,7 +69,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     this.#issueSession = deps.issueSession;
   }
 
-  async execute(input: CompleteGoogleSignInInput): Promise<CompleteGoogleSignInResult> {
+  async execute(input: ICompleteGoogleSignInInput): Promise<ICompleteGoogleSignInResult> {
     const opened = this.#openState(input);
 
     const exchange = await this.#google.exchangeCode({
@@ -82,7 +82,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
       throw stateInvalid();
     }
     const { profile } = exchange;
-    const context: RequestContext = {
+    const context: IRequestContext = {
       ip: input.ip,
       userAgent: input.userAgent,
       now: this.#clock.now(),
@@ -110,7 +110,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     return { ...created, returnTo: opened.returnTo };
   }
 
-  #openState(input: CompleteGoogleSignInInput): OAuthState {
+  #openState(input: ICompleteGoogleSignInInput): IOAuthState {
     if (input.sealedState === null || input.sealedState === "") {
       throw stateInvalid();
     }
@@ -127,7 +127,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     return opened;
   }
 
-  async #signInLinkedUser(userId: UserId, context: RequestContext): Promise<IssuedSession> {
+  async #signInLinkedUser(userId: UserId, context: IRequestContext): Promise<IIssuedSession> {
     return this.#transaction.asUser(userId, async (repositories) => {
       const user = await repositories.users.findById(userId);
       if (user === null) {
@@ -141,9 +141,9 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
 
   async #linkExistingUser(
     userId: UserId,
-    profile: GoogleProfile,
-    context: RequestContext,
-  ): Promise<IssuedSession> {
+    profile: IGoogleProfile,
+    context: IRequestContext,
+  ): Promise<IIssuedSession> {
     return this.#transaction.asUser(userId, async (repositories) => {
       const user = await repositories.users.findByIdForUpdate(userId);
       if (user === null) {
@@ -158,9 +158,9 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
 
   async #createUser(
     email: EmailAddress,
-    profile: GoogleProfile,
-    context: RequestContext,
-  ): Promise<{ userId: UserId; session: IssuedSession }> {
+    profile: IGoogleProfile,
+    context: IRequestContext,
+  ): Promise<{ userId: UserId; session: IIssuedSession }> {
     const user = User.registerFromGoogle({
       id: UserId.create(this.#ids.newId()),
       email,
@@ -177,7 +177,7 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
     return { userId: user.id, session };
   }
 
-  #googleLogin(userId: UserId, profile: GoogleProfile, now: Date): ExternalLogin {
+  #googleLogin(userId: UserId, profile: IGoogleProfile, now: Date): ExternalLogin {
     return ExternalLogin.create({
       id: this.#ids.newId(),
       userId,
@@ -189,9 +189,9 @@ export class CompleteGoogleSignInUseCase implements CompleteGoogleSignIn {
 
   #startSession(
     user: User,
-    context: RequestContext,
-    repositories: IdentityRepositories,
-  ): Promise<IssuedSession> {
+    context: IRequestContext,
+    repositories: IIdentityRepositories,
+  ): Promise<IIssuedSession> {
     return this.#issueSession.execute({
       userId: user.id,
       ip: context.ip,

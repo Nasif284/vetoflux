@@ -1,6 +1,6 @@
 import { ConfigPublicationReasons } from "../../../../shared/domain/enums/config-publication-reasons.enum.ts";
 import { CredentialVersion } from "../../domain/entities/credential-version.entity.ts";
-import type { UpstreamSettingsPatch } from "../../domain/entities/upstream.entity.ts";
+import type { IUpstreamSettingsPatch } from "../../domain/entities/upstream.entity.ts";
 import { ConfigChangeEntityTypes } from "../../domain/enums/config-change-entity-type.enum.ts";
 import {
   ConfigChangeEventTypes,
@@ -12,14 +12,14 @@ import type { UpstreamCredential } from "../../domain/value-objects/upstream-cre
 import type { UpstreamId } from "../../domain/value-objects/upstream-id.value-object.ts";
 import type { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
-import type { NewCredentialVersion } from "../ports/repositories/upstream-credential.repository.port.ts";
-import type { Clock } from "../ports/services/clock.port.ts";
-import type { CredentialSealer } from "../ports/services/credential-sealer.port.ts";
-import type { UpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
-import type { CredentialInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
+import type { INewCredentialVersion } from "../ports/repositories/upstream-credential.repository.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { ICredentialSealer } from "../ports/services/credential-sealer.port.ts";
+import type { IUpstreamsTransaction } from "../ports/services/upstreams-transaction.port.ts";
+import type { ICredentialInput } from "../ports/use-cases/add-upstream.use-case.port.ts";
 import type {
-  UpdateUpstream,
-  UpdateUpstreamInput,
+  IUpdateUpstream,
+  IUpdateUpstreamInput,
   UpdateUpstreamResult,
 } from "../ports/use-cases/update-upstream.use-case.port.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
@@ -27,7 +27,7 @@ import { credentialFromInput } from "./credential-from-input.ts";
 import { sealCredential } from "./seal-credential.ts";
 import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
-interface Target {
+interface ITarget {
   workspaceId: WorkspaceId;
   userId: UserId;
   upstreamId: UpstreamId;
@@ -35,32 +35,36 @@ interface Target {
   now: Date;
 }
 
-interface Rekey {
+interface IRekey {
   credential: UpstreamCredential;
   latestBefore: CredentialVersion | null;
-  sealed: NewCredentialVersion;
+  sealed: INewCredentialVersion;
 }
 
-export class UpdateUpstreamUseCase implements UpdateUpstream {
-  readonly #transaction: UpstreamsTransaction;
-  readonly #sealer: CredentialSealer;
-  readonly #clock: Clock;
+export class UpdateUpstreamUseCase implements IUpdateUpstream {
+  readonly #transaction: IUpstreamsTransaction;
+  readonly #sealer: ICredentialSealer;
+  readonly #clock: IClock;
 
-  constructor(deps: { transaction: UpstreamsTransaction; sealer: CredentialSealer; clock: Clock }) {
+  constructor(deps: {
+    transaction: IUpstreamsTransaction;
+    sealer: ICredentialSealer;
+    clock: IClock;
+  }) {
     this.#transaction = deps.transaction;
     this.#sealer = deps.sealer;
     this.#clock = deps.clock;
   }
 
-  async execute(input: UpdateUpstreamInput): Promise<UpdateUpstreamResult> {
-    const target: Target = {
+  async execute(input: IUpdateUpstreamInput): Promise<UpdateUpstreamResult> {
+    const target: ITarget = {
       workspaceId: input.workspaceId,
       userId: input.userId,
       upstreamId: checkedUpstreamId(input.upstreamId),
       version: input.version,
       now: this.#clock.now(),
     };
-    const settings: UpstreamSettingsPatch = {
+    const settings: IUpstreamSettingsPatch = {
       ...(input.baseUrl === undefined ? {} : { baseUrl: UpstreamBaseUrl.create(input.baseUrl) }),
       ...(input.transport === undefined ? {} : { transport: input.transport }),
       ...(input.status === undefined ? {} : { status: input.status }),
@@ -129,10 +133,10 @@ export class UpdateUpstreamUseCase implements UpdateUpstream {
 
   // The new version is part of the sealed binding, so it is read before sealing, outside the write.
   async #sealNewCredential(
-    target: Target,
-    settings: UpstreamSettingsPatch,
-    input: CredentialInput,
-  ): Promise<Rekey> {
+    target: ITarget,
+    settings: IUpstreamSettingsPatch,
+    input: ICredentialInput,
+  ): Promise<IRekey> {
     const { workspaceId, userId, upstreamId, now } = target;
     const read = await this.#transaction.asWorkspace(
       { workspaceId, userId },

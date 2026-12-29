@@ -3,8 +3,8 @@ import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
 import { Spinner } from "../../../shared/ui/spinner.tsx";
-import type { AgentDetail, AgentKeySummary } from "../../agents/index.ts";
-import type { UpstreamSummary } from "../../upstreams/index.ts";
+import type { IAgentDetail, IAgentKeySummary } from "../../agents/index.ts";
+import type { IUpstreamSummary } from "../../upstreams/index.ts";
 import { SETUP_STEP_VALUES, type SetupStep, SetupSteps } from "../constants/setup-steps.ts";
 import { isActiveKey, lastUse } from "../lib/setup-progress.ts";
 import { firstCallCopy } from "../messages/get-started.messages.ts";
@@ -13,11 +13,11 @@ import { EarlierStepNotice } from "./earlier-step-notice.tsx";
 import { SetupStepCard } from "./setup-step-card.tsx";
 import { StepActions } from "./step-actions.tsx";
 
-export interface ConnectCodeStepProps {
+export interface IConnectCodeStepProps {
   /** Null when there is no agent, undefined while it loads. */
-  readonly agent: AgentDetail | null | undefined;
-  readonly keys: readonly AgentKeySummary[] | undefined;
-  readonly upstreams: readonly UpstreamSummary[];
+  readonly agent: IAgentDetail | null | undefined;
+  readonly keys: readonly IAgentKeySummary[] | undefined;
+  readonly upstreams: readonly IUpstreamSummary[];
   readonly done: readonly SetupStep[];
   readonly gatewayUrl: string | null;
   readonly headingRef: Ref<HTMLHeadingElement>;
@@ -37,7 +37,7 @@ export function ConnectCodeStep({
   headingRef,
   onOpenAgent,
   onOpenStep,
-}: ConnectCodeStepProps) {
+}: IConnectCodeStepProps) {
   function renderContent() {
     if (agent === undefined || keys === undefined) {
       return <Spinner size="sm" label="Loading the agent" />;

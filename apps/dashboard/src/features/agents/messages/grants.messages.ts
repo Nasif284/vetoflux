@@ -1,4 +1,4 @@
-import { defaultErrorCopy, type DisplayError } from "../../../shared/errors/error-copy.ts";
+import { defaultErrorCopy, type IDisplayError } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { hasNoApiAnswer, lostAnswerCopy } from "../../../shared/errors/lost-answer.ts";
 import { type UpstreamKind, UpstreamKinds } from "../../upstreams/index.ts";
@@ -6,25 +6,25 @@ import { OUTPUT_TOKENS_RANGE } from "../constants/grant-limits.ts";
 import { GrantChangedError, GrantUnknownError } from "../lib/grant-check.ts";
 import type { SetGrantField } from "../validators/set-grant.schema.ts";
 import { wholeNumberCopy } from "./agent-field.messages.ts";
-import { type FormError, mapAgentWriteError, toFormError } from "./agents.messages.ts";
+import { type IFormError, mapAgentWriteError, toFormError } from "./agents.messages.ts";
 import { GRANT_FIELD_COPY } from "./grant-field.messages.ts";
 
 const NOT_SAVED = "The grant was not saved";
 
-const UNKNOWN_TOOL_COPY: DisplayError = {
+const UNKNOWN_TOOL_COPY: IDisplayError = {
   tone: "blocked",
   title: NOT_SAVED,
   message: "Some ticked tools are no longer on the server. Untick them, then save again.",
 };
 
-const WORKSPACE_LIMIT_COPY: DisplayError = {
+const WORKSPACE_LIMIT_COPY: IDisplayError = {
   tone: "blocked",
   title: NOT_SAVED,
   message:
     "This workspace has reached its limit for grants or listed tools. Remove a grant, or allow all tools.",
 };
 
-export const GRANT_ALREADY_REMOVED_COPY: DisplayError = {
+export const GRANT_ALREADY_REMOVED_COPY: IDisplayError = {
   tone: "info",
   title: "This grant is already removed",
   message: "The list has been updated.",
@@ -36,7 +36,7 @@ function notSentText(mayBeSaved: boolean): string {
     : "Nothing was saved.";
 }
 
-function grantUnknownCopy(mayBeSaved: boolean): DisplayError {
+function grantUnknownCopy(mayBeSaved: boolean): IDisplayError {
   return {
     tone: "blocked",
     title: "Could not check the current grant",
@@ -44,7 +44,7 @@ function grantUnknownCopy(mayBeSaved: boolean): DisplayError {
   };
 }
 
-function grantChangedCopy(isStillThere: boolean, mayBeSaved: boolean): DisplayError {
+function grantChangedCopy(isStillThere: boolean, mayBeSaved: boolean): IDisplayError {
   return {
     tone: "held",
     title: "This grant changed while you were editing",
@@ -63,7 +63,7 @@ export function mapSetGrantError(
   kind: UpstreamKind,
   isArchived: boolean,
   mayBeSaved: boolean,
-): FormError<SetGrantField> {
+): IFormError<SetGrantField> {
   if (error instanceof GrantChangedError) {
     return { banner: grantChangedCopy(error.current !== null, mayBeSaved) };
   }
@@ -103,7 +103,7 @@ export function mapSetGrantError(
   }
 }
 
-export function mapRemoveGrantError(error: unknown): DisplayError {
+export function mapRemoveGrantError(error: unknown): IDisplayError {
   return hasNoApiAnswer(error)
     ? lostAnswerCopy("The grant may be removed. Check the list before you try again.")
     : mapAgentWriteError(error);
