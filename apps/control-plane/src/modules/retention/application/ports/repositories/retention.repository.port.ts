@@ -8,4 +8,7 @@ export interface IRetentionRepository {
   deleteIdempotencyKeysExpiredBefore(cutoff: Date, limit: number): Promise<number>;
 
   deleteRateLimitWindowsStartedBefore(cutoff: Date, limit: number): Promise<number>;
+
+  /** Never an event that was not sent yet. */
+  deleteOutboxEventsPublishedBefore(cutoff: Date, limit: number): Promise<number>;
 }

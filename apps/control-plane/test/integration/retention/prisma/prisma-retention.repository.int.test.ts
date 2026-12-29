@@ -14,7 +14,9 @@ import {
   seedInvite,
   seedRateLimitWindow,
   seedSignupRequest,
+  WORKSPACE_ID,
 } from "../retention-seed.ts";
+import { insertOutboxRow } from "../../event-relay/outbox-seed.ts";
 
 const SECOND_MS = 1000;
 
@@ -288,6 +290,48 @@ describe("PrismaRetentionRepository (as s4_system)", () => {
       const remaining = await admin.$queryRaw<{ n: number }[]>`
         SELECT count(*)::int AS n FROM rate_limit_counters`;
       expect(remaining[0]?.n).toBe(1);
+    });
+  });
+
+  describe("deleteOutboxEventsPublishedBefore", () => {
+    const seedEvent = (n: number, sentDaysAgo: number | null): Promise<number> =>
+      insertOutboxRow(admin, {
+        id: rowId(n),
+        workspaceId: WORKSPACE_ID,
+        createdAt: "2026-01-01T00:00:00Z",
+        sentDaysAgo,
+      });
+
+    it("deletes events sent more than 7 days ago and never an unsent one", async () => {
+      await seedEvent(1, 8);
+      await seedEvent(2, 6);
+      await seedEvent(3, null);
+
+      const deleted = await repository.deleteOutboxEventsPublishedBefore(daysAgo(now, 7), 100);
+
+      expect(deleted).toBe(1);
+      expect(await idsOf(admin, "outbox_events")).toEqual([rowId(2), rowId(3)]);
+    });
+
+    it("deletes at most the limit", async () => {
+      for (let n = 1; n <= 3; n += 1) {
+        await seedEvent(n, 10 + n);
+      }
+
+      const deleted = await repository.deleteOutboxEventsPublishedBefore(daysAgo(now, 7), 2);
+
+      expect(deleted).toBe(2);
+      expect(await idsOf(admin, "outbox_events")).toHaveLength(1);
+    });
+
+    it("keeps an event sent less than 7 days ago even when given a cutoff in the future", async () => {
+      await seedEvent(1, 6);
+      await seedEvent(2, null);
+
+      const deleted = await repository.deleteOutboxEventsPublishedBefore(daysAgo(now, -1), 100);
+
+      expect(deleted).toBe(0);
+      expect(await idsOf(admin, "outbox_events")).toEqual([rowId(1), rowId(2)]);
     });
   });
 });

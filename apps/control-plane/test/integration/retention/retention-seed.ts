@@ -37,7 +37,7 @@ export async function idsOf(db: PrismaClient, table: string): Promise<string[]> 
 export async function resetRetentionTables(admin: PrismaClient): Promise<void> {
   await admin.$executeRaw`
     TRUNCATE invites, signup_requests, idempotency_keys, email_outbox, rate_limit_counters,
-      workspaces, users CASCADE`;
+      outbox_events, workspaces, users CASCADE`;
   await admin.$executeRaw`
     INSERT INTO users (id, email, display_name, security_stamp, email_verified_at, updated_at, version)
     VALUES (${USER_ID}::uuid, 'alice@example.com'::citext, 'Alice', 'stamp', now(), now(), 1)`;
