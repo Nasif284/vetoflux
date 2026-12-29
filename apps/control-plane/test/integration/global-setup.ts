@@ -21,6 +21,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
       { name: "s4_app", kind: "app" },
       { name: "s4_system", kind: "app" },
       { name: "s4_publisher", kind: "app" },
+      { name: "s4_relay", kind: "app" },
     ],
     migrate: {
       as: "s4_migrator",
