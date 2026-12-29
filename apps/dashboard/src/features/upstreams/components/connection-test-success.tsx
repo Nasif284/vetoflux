@@ -1,14 +1,25 @@
+import { Banner } from "../../../shared/ui/banner.tsx";
 import { IconCheckCircle } from "../../../shared/ui/icons/check-circle.tsx";
+import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 import type { ConnectionTestResult } from "../interfaces/upstreams.interfaces.ts";
 
 export interface ConnectionTestSuccessProps {
   readonly result: ConnectionTestResult;
+  readonly layout?: FormLayout;
 }
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-US");
 
-export function ConnectionTestSuccess({ result }: ConnectionTestSuccessProps) {
+export function ConnectionTestSuccess({
+  result,
+  layout = FormLayouts.CARDS,
+}: ConnectionTestSuccessProps) {
   const tools = result.toolCount === 1 ? "tool" : "tools";
+  const found = `${NUMBER_FORMATTER.format(result.toolCount)} ${tools} found in ${NUMBER_FORMATTER.format(result.durationMs)} ms.`;
+
+  if (layout === FormLayouts.FLAT) {
+    return <Banner tone="approved" title="Connected" message={`${found} Nothing is saved yet.`} />;
+  }
 
   return (
     <div
@@ -19,7 +30,7 @@ export function ConnectionTestSuccess({ result }: ConnectionTestSuccessProps) {
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="text-small-medium text-status-approved">Connected</p>
         <p className="text-small text-text-secondary">
-          {`${NUMBER_FORMATTER.format(result.toolCount)} ${tools} found in ${NUMBER_FORMATTER.format(result.durationMs)} ms. Nothing is saved until you add the upstream.`}
+          {`${found} Nothing is saved until you add the upstream.`}
         </p>
       </div>
     </div>

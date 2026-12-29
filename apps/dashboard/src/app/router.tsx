@@ -8,6 +8,7 @@ import {
   SignInPage,
   SignUpPage,
 } from "../features/auth/index.ts";
+import { GetStartedNavItem, GetStartedPage } from "../features/get-started/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
@@ -25,14 +26,17 @@ import {
   JoinWorkspacePage,
   WorkspaceLayout,
 } from "../features/workspaces/index.ts";
+import { parseGatewayUrl } from "./gateway-url.ts";
 import { RequireAuth } from "./require-auth.tsx";
 import { RequireGuest } from "./require-guest.tsx";
 import {
   addUpstreamPath,
   agentPath,
   agentsPath,
+  getStartedPath,
   inviteTeamPath,
   newWorkspaceFromPath,
+  reviewToolsPath,
   ROUTES,
   toolPath,
   toolsPath,
@@ -42,6 +46,8 @@ import {
 } from "./routes.ts";
 
 export function AppRouter() {
+  const gatewayUrl = parseGatewayUrl(import.meta.env.VITE_GATEWAY_URL);
+
   return (
     <Routes>
       <Route
@@ -80,7 +86,7 @@ export function AppRouter() {
         />
         <Route
           path={ROUTES.inviteTeam}
-          element={<InviteTeamPage buildMembersPath={workspaceMembersPath} appPath={ROUTES.app} />}
+          element={<InviteTeamPage buildMembersPath={getStartedPath} appPath={ROUTES.app} />}
         />
         <Route
           path={ROUTES.workspace}
@@ -93,11 +99,25 @@ export function AppRouter() {
               buildUpstreamsPath={upstreamsPath}
               buildToolsPath={toolsPath}
               toolsCount={<HeldToolsCount />}
+              setupItem={<GetStartedNavItem buildGetStartedPath={getStartedPath} />}
             />
           }
         >
           <Route index element={<Navigate to="settings/members" replace />} />
           <Route path="settings/members" element={<MembersPage />} />
+          <Route
+            path="get-started"
+            element={
+              <GetStartedPage
+                gatewayUrl={gatewayUrl}
+                buildAddUpstreamPath={addUpstreamPath}
+                buildUpstreamPath={upstreamPath}
+                buildToolPath={toolPath}
+                buildAgentsPath={agentsPath}
+                buildAgentPath={agentPath}
+              />
+            }
+          />
           <Route path="agents" element={<AgentsPage buildAgentPath={agentPath} />} />
           <Route
             path="agents/:agentId"
@@ -140,7 +160,12 @@ export function AppRouter() {
             }
           />
           <Route path="tools" element={<ToolsPage buildToolPath={toolPath} />} />
-          <Route path="tools/:toolId" element={<ToolDetailPage buildToolsPath={toolsPath} />} />
+          <Route
+            path="tools/:toolId"
+            element={
+              <ToolDetailPage buildToolsPath={toolsPath} buildReviewToolsPath={reviewToolsPath} />
+            }
+          />
         </Route>
       </Route>
       <Route element={<RequireGuest />}>

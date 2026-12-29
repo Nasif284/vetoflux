@@ -29,6 +29,8 @@ export interface WorkspaceShellProps {
   readonly onNavigateTools?: () => void;
   /** Beside Tools: how many wait for a review. */
   readonly toolsCount?: ReactNode;
+  /** Above every section. */
+  readonly setupItem?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -44,6 +46,7 @@ export function WorkspaceShell({
   onNavigateUpstreams,
   onNavigateTools,
   toolsCount,
+  setupItem,
   children,
 }: WorkspaceShellProps) {
   const displayWorkspaceName = workspace?.name ?? workspaces[0]?.name ?? "Select workspace";
@@ -70,6 +73,7 @@ export function WorkspaceShell({
           </>
         }
       >
+        {setupItem}
         {onNavigateAgents !== undefined ? (
           <>
             <SidebarSection label="Configure" />

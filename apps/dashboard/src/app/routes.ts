@@ -11,6 +11,7 @@ export const ROUTES = {
   inviteTeam: "/new/:slug/invite",
   workspace: "/w/:slug",
   workspaceMembers: "/w/:slug/settings/members",
+  getStarted: "/w/:slug/get-started",
   agents: "/w/:slug/agents",
   agent: "/w/:slug/agents/:agentId",
   upstreams: "/w/:slug/upstreams",
@@ -38,6 +39,15 @@ export function workspacePath(slug: string): string {
 
 export function workspaceMembersPath(slug: string): string {
   return `/w/${slug}/settings/members`;
+}
+
+export function getStartedPath(slug: string): string {
+  return `/w/${slug}/get-started`;
+}
+
+/** The step of Get started that lists the tools. */
+export function reviewToolsPath(slug: string): string {
+  return `${getStartedPath(slug)}?step=2`;
 }
 
 export function agentsPath(slug: string): string {

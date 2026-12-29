@@ -21,6 +21,8 @@ export interface WorkspaceLayoutProps {
   readonly buildUpstreamsPath: (slug: string) => string;
   readonly buildToolsPath: (slug: string) => string;
   readonly toolsCount: ReactNode;
+  /** The Get started item, which decides by itself whether it shows. */
+  readonly setupItem: ReactNode;
 }
 
 function isInside(pathname: string, sectionPath: string): boolean {
@@ -35,6 +37,7 @@ export function WorkspaceLayout({
   buildUpstreamsPath,
   buildToolsPath,
   toolsCount,
+  setupItem,
 }: WorkspaceLayoutProps) {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -202,6 +205,7 @@ export function WorkspaceLayout({
           void navigate(buildToolsPath(workspace.slug));
         }}
         toolsCount={toolsCount}
+        setupItem={setupItem}
       >
         <Outlet />
       </WorkspaceShell>

@@ -402,7 +402,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     server.setUnreachable(false);
     await app.user.click(screen.getByRole("button", { name: /send/i }));
 
-    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Get started" })).toBeVisible();
     const allInvitePosts = server.requests.filter(
       (req) => req.method === "POST" && req.path === `/api/v1/workspaces/${WS_ACME_ID}/invites`,
     );
@@ -445,7 +445,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     });
   });
 
-  it("W22: 2.2 \"Skip for now\" goes to /w/<slug>/settings/members and sends no invite", async () => {
+  it("W22: 2.2 \"Skip for now\" goes to /w/<slug>/get-started and sends no invite", async () => {
     const server = new FakeApiServer({ delayMs: 10 });
     vi.stubGlobal("fetch", server.fetch);
 
@@ -460,7 +460,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     await screen.findByRole("heading", { name: /invite your team/i });
 
     await app.user.click(screen.getByRole("button", { name: /skip for now/i }));
-    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Get started" })).toBeVisible();
     expect(server.requestCount("POST", `/api/v1/workspaces/${WS_ACME_ID}/invites`)).toBe(0);
   });
 
@@ -481,7 +481,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     await app.user.type(screen.getByLabelText(/^email$/i), "rahul@acmepay.in");
     await app.user.click(screen.getByRole("button", { name: /send/i }));
 
-    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Get started" })).toBeVisible();
     expect(server.requestCount("POST", `/api/v1/workspaces/${WS_ACME_ID}/invites`)).toBe(1);
   });
 
@@ -530,7 +530,7 @@ describe("onboarding: 2.2 Invite your team", () => {
     await screen.findByRole("heading", { name: /invite your team/i });
     await app.user.click(screen.getByRole("button", { name: /skip for now/i }));
 
-    expect(await screen.findByRole("tab", { name: /^members$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Get started" })).toBeVisible();
     const switcher = screen.getByRole("button", { name: /acme labs/i });
     await app.user.click(switcher);
     expect(await screen.findByRole("menuitem", { name: /acme pay/i })).toBeInTheDocument();

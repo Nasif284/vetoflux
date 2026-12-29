@@ -21,6 +21,14 @@ export function credentialLabels(kind: UpstreamKind, authType: AuthType): Creden
   };
 }
 
+/** For the flat form: shorter, as the authentication type stands beside it. */
+export function flatCredentialLabels(kind: UpstreamKind, authType: AuthType): CredentialLabels {
+  const labels = credentialLabels(kind, authType);
+  return kind !== UpstreamKinds.LLM_PROVIDER && authType === AuthTypes.BEARER
+    ? { ...labels, secret: "Token" }
+    : labels;
+}
+
 /** For the dialog that replaces a saved credential. */
 export function newCredentialLabels(kind: UpstreamKind, authType: AuthType): CredentialLabels {
   return {

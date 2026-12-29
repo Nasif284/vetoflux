@@ -4,6 +4,8 @@ import { applyFieldErrors } from "../../../shared/errors/field-errors.ts";
 import { formatTime } from "../../../shared/lib/format-date.ts";
 import { Button } from "../../../shared/ui/button.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { IconRefresh } from "../../../shared/ui/icons/refresh.tsx";
+import { type FormLayout, FormLayouts } from "../constants/form-layouts.ts";
 import { useTestConnection } from "../hooks/use-test-connection.ts";
 import type { ConnectionTestResult } from "../interfaces/upstreams.interfaces.ts";
 import { isTestAnswer, mapTestConnectionError } from "../messages/upstreams.messages.ts";
@@ -15,6 +17,7 @@ import type { AddUpstreamForm } from "./upstream-connection-fields.tsx";
 export interface TestConnectionSectionProps {
   readonly workspaceId: string;
   readonly form: AddUpstreamForm;
+  readonly layout?: FormLayout;
 }
 
 interface TestOutcome {
@@ -34,7 +37,12 @@ const CONNECTION_FIELDS: readonly AddUpstreamField[] = [
   "password",
 ];
 
-export function TestConnectionSection({ workspaceId, form }: TestConnectionSectionProps) {
+export function TestConnectionSection({
+  workspaceId,
+  form,
+  layout = FormLayouts.CARDS,
+}: TestConnectionSectionProps) {
+  const isFlat = layout === FormLayouts.FLAT;
   const { run, isPending } = useTestConnection(workspaceId);
   const [outcome, setOutcome] = useState<TestOutcome | null>(null);
   // Goes up with every edit, so an answer about older values is recognised and dropped.
@@ -92,12 +100,13 @@ export function TestConnectionSection({ workspaceId, form }: TestConnectionSecti
     return outcome.testedAt === null ? null : `Tested at ${formatTime(outcome.testedAt)}`;
   }
 
-  return (
-    <Card title="4 · Test connection">
+  const content = (
+    <>
       <div className="flex w-full items-center gap-12">
         <Button
           variant="secondary"
           loading={isPending}
+          icon={isFlat ? <IconRefresh size={16} /> : undefined}
           onClick={() => {
             void test();
           }}
@@ -108,8 +117,16 @@ export function TestConnectionSection({ workspaceId, form }: TestConnectionSecti
           {statusText()}
         </span>
       </div>
-      {outcome?.result !== undefined ? <ConnectionTestSuccess result={outcome.result} /> : null}
+      {outcome?.result !== undefined ? (
+        <ConnectionTestSuccess result={outcome.result} layout={layout} />
+      ) : null}
       <ErrorBanner error={outcome?.error} />
-    </Card>
+    </>
+  );
+
+  return isFlat ? (
+    <div className="flex w-full flex-col gap-24">{content}</div>
+  ) : (
+    <Card title="4 · Test connection">{content}</Card>
   );
 }
