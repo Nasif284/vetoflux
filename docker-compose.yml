@@ -1,5 +1,5 @@
 # Local data stack for development (spec: monorepo-skeleton, step 11).
-# Start: docker compose up -d --wait   ·   Reset all data: docker compose down -v
+# Start: pnpm stack:up (also creates the Kafka topics)   ·   Reset all data: docker compose down -v
 #
 # Security choices, all on purpose:
 # - Every image is pinned to an exact tag and its sha256 digest, so a re-pushed tag cannot
@@ -80,6 +80,8 @@ services:
       - "127.0.0.1:9092:9092"
     volumes:
       - kafka-data:/var/lib/kafka/data
+      # Run by `pnpm stack:up` once the broker is healthy.
+      - ./docker/kafka/create-topics.sh:/usr/local/bin/create-topics.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
       interval: 10s

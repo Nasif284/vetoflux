@@ -15,7 +15,7 @@
     "buf": "buf",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "stack:up": "docker compose up -d",
+    "stack:up": "docker compose up -d --wait && docker compose exec -T kafka sh /usr/local/bin/create-topics.sh",
     "stack:down": "docker compose down",
     "db:migrate": "pnpm --filter @vetoflux/control-plane run db:migrate:local",
     "dev:api": "pnpm --filter @vetoflux/control-plane run start:local",
