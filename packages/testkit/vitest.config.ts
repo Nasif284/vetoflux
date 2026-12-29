@@ -23,6 +23,7 @@ export default defineConfig({
         "src/postgres/start-postgres.ts",
         "src/postgres/create-login.ts",
         "src/postgres/command-migration.ts",
+        "src/kafka/index.ts",
         "src/redis/index.ts",
         "src/mcp/index.ts",
         "src/mcp/fake-mcp-server.ts",
