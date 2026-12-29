@@ -11,6 +11,8 @@ describe("RelayFailureReasons", () => {
       KAFKA_UNAVAILABLE: "kafka_unavailable",
       KAFKA_TIMEOUT: "kafka_timeout",
       NOT_AUTHORIZED: "not_authorized",
+      BROKER_NOT_LOCAL: "broker_not_local",
+      TOPIC_NOT_AUTHORIZED: "topic_not_authorized",
       TOPIC_MISSING: "topic_missing",
       MESSAGE_TOO_LARGE: "message_too_large",
       KAFKA_REJECTED: "kafka_rejected",
@@ -23,6 +25,7 @@ describe("RelayFailureReasons", () => {
   });
 
   it.each([
+    "topic_not_authorized",
     "topic_missing",
     "message_too_large",
     "kafka_rejected",
@@ -32,7 +35,7 @@ describe("RelayFailureReasons", () => {
     expect(isBrokerWide(reason)).toBe(false);
   });
 
-  it.each(["kafka_unavailable", "kafka_timeout", "not_authorized"] as const)(
+  it.each(["kafka_unavailable", "kafka_timeout", "not_authorized", "broker_not_local"] as const)(
     "pauses every stream for %s",
     (reason) => {
       expect(isBrokerWide(reason)).toBe(true);

@@ -22,17 +22,31 @@ export class PrismaOutboxEventRepository implements IOutboxEventRepository {
   async claimNextStream({ skip }: { skip: readonly EventStream[] }): Promise<EventStream | null> {
     const skippedWorkspaces = skip.map((stream) => stream.workspaceId.value);
     const skippedTopics = skip.map((stream) => stream.topic);
+    // Jumps through the index from stream to stream, so the cost does not grow with the backlog.
     const candidates = await this.#tx.$queryRaw<{ workspaceId: string; topic: string }[]>`
-      SELECT e.workspace_id::text AS "workspaceId", e.topic
-      FROM outbox_events AS e
-      WHERE e.published_at IS NULL
-        AND NOT EXISTS (
-          SELECT 1
-          FROM unnest(${skippedWorkspaces}::uuid[], ${skippedTopics}::text[])
-            AS s(workspace_id, topic)
-          WHERE s.workspace_id = e.workspace_id AND s.topic = e.topic)
-      GROUP BY e.workspace_id, e.topic
-      ORDER BY min(e.seq)
+      WITH RECURSIVE streams AS (
+        (SELECT workspace_id, topic, seq
+         FROM outbox_events
+         WHERE published_at IS NULL
+         ORDER BY workspace_id, topic, seq
+         LIMIT 1)
+        UNION ALL
+        SELECT following.*
+        FROM streams CROSS JOIN LATERAL (
+          SELECT e.workspace_id, e.topic, e.seq
+          FROM outbox_events AS e
+          WHERE e.published_at IS NULL
+            AND (e.workspace_id, e.topic) > (streams.workspace_id, streams.topic)
+          ORDER BY e.workspace_id, e.topic, e.seq
+          LIMIT 1) AS following)
+      SELECT streams.workspace_id::text AS "workspaceId", streams.topic
+      FROM streams
+      WHERE NOT EXISTS (
+        SELECT 1
+        FROM unnest(${skippedWorkspaces}::uuid[], ${skippedTopics}::text[])
+          AS skipped(workspace_id, topic)
+        WHERE skipped.workspace_id = streams.workspace_id AND skipped.topic = streams.topic)
+      ORDER BY streams.seq
       LIMIT ${MAX_CANDIDATES}::int`;
     for (const { workspaceId, topic } of candidates) {
       const stream = EventStream.create(WorkspaceId.create(workspaceId), topic);

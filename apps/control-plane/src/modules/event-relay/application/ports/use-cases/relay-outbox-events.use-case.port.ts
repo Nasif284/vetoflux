@@ -3,6 +3,8 @@ import type { EventStream } from "../../../domain/value-objects/event-stream.val
 
 export interface IRelayOutboxEventsInput {
   skip: readonly EventStream[];
+  /** Once aborted, the event being sent is finished and stamped, and no other is started. */
+  signal?: AbortSignal;
 }
 
 export interface IRelayedEvents {

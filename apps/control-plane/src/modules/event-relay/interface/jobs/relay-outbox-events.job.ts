@@ -40,8 +40,9 @@ export class RelayOutboxEventsJob {
   readonly #logger: Logger;
   readonly #settings: IRelayOutboxEventsJobSettings;
   readonly #backoffs = new Map<string, IStreamBackoff>();
-  /** Streams that failed for a reason of the whole broker; the others get their turn first. */
+  /** Streams that just had a turn, or failed for a broker-wide reason; the others go first. */
   readonly #goLast = new Map<string, EventStream>();
+  readonly #stopping = new AbortController();
   #failuresInARow = 0;
   #measuredAt = Number.NEGATIVE_INFINITY;
   #slowLoggedAt = Number.NEGATIVE_INFINITY;
@@ -71,6 +72,7 @@ export class RelayOutboxEventsJob {
 
   async stop(): Promise<void> {
     this.#running = false;
+    this.#stopping.abort();
     this.#wake?.();
     await this.#loop;
   }
@@ -99,6 +101,7 @@ export class RelayOutboxEventsJob {
     try {
       result = await this.#relayOutboxEvents.execute({
         skip: this.#streamsToSkip(),
+        signal: this.#stopping.signal,
       });
     } catch (error) {
       this.#logger.error({ error_code: errorCodeOf(error) }, "Outbox relay run failed");
@@ -125,6 +128,8 @@ export class RelayOutboxEventsJob {
   #onHandled({ stream, sent, waitedMs }: IRelayedEvents): RunOutcome {
     this.#backoffs.delete(stream.key);
     if (sent > 0) {
+      // Security: without this, one workspace could flood its stream and hold back every other one.
+      this.#goLast.set(stream.key, stream);
       this.#logger.info({ ...fieldsOf(stream), sent, waited_ms: waitedMs }, "Events sent to Kafka");
     }
     return "handled";
@@ -139,7 +144,9 @@ export class RelayOutboxEventsJob {
       this.#goLast.set(stream.key, stream);
       return "unavailable";
     }
-    const failures = (this.#backoffs.get(stream.key)?.failures ?? 0) + 1;
+    // After progress it is another event that fails, so its wait starts over.
+    const earlierFailures = sent > 0 ? 0 : (this.#backoffs.get(stream.key)?.failures ?? 0);
+    const failures = earlierFailures + 1;
     const waitMs = this.#doubled(failures, this.#settings.maxStreamBackoffMs);
     this.#backoffs.set(stream.key, {
       stream,

@@ -6,7 +6,7 @@ import {
   type ProduceResult,
   type SendOptions,
 } from "@platformatic/kafka";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { anOutboxRelayConfig } from "../../../../../../test/builders/outbox-relay-config.builder.ts";
 import { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { IEventMessage } from "../../../application/ports/services/event-publisher.port.ts";
@@ -98,6 +98,10 @@ describe("KafkaEventPublisher", () => {
     });
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("sends one message with the lower-case workspace id as key and the two headers", async () => {
     await expect(publisher.publish(MESSAGE)).resolves.toEqual(SENT);
 
@@ -144,7 +148,7 @@ describe("KafkaEventPublisher", () => {
     [
       "a refused topic",
       new ProtocolError("TOPIC_AUTHORIZATION_FAILED"),
-      RelayFailureReasons.NOT_AUTHORIZED,
+      RelayFailureReasons.TOPIC_NOT_AUTHORIZED,
     ],
     ["an unknown error", new Error("made-up"), RelayFailureReasons.KAFKA_REJECTED],
   ])("never throws: %s becomes a reason and the producer is kept", async (_name, error, reason) => {
@@ -193,6 +197,7 @@ describe("KafkaEventPublisher", () => {
   it("prepare() asks for each topic and reports nothing wrong", async () => {
     await expect(publisher.prepare([TOPIC, OTHER_TOPIC])).resolves.toEqual({
       missingTopics: [],
+      refusedTopics: [],
       failure: null,
     });
 
@@ -210,6 +215,7 @@ describe("KafkaEventPublisher", () => {
 
     await expect(publisher.prepare([TOPIC, OTHER_TOPIC])).resolves.toEqual({
       missingTopics: [TOPIC],
+      refusedTopics: [],
       failure: null,
     });
     expect(producer(0).asked).toHaveLength(2);
@@ -225,7 +231,78 @@ describe("KafkaEventPublisher", () => {
 
     await expect(publisher.prepare([TOPIC, OTHER_TOPIC])).resolves.toEqual({
       missingTopics: [],
+      refusedTopics: [],
       failure: reason,
+    });
+  });
+
+  it("prepare() names a refused topic and still checks the other", async () => {
+    script = (created) => {
+      created.metadataAnswer = (topics) =>
+        topics.includes(TOPIC)
+          ? Promise.reject(new ProtocolError("TOPIC_AUTHORIZATION_FAILED"))
+          : Promise.resolve(METADATA);
+    };
+
+    await expect(publisher.prepare([TOPIC, OTHER_TOPIC])).resolves.toEqual({
+      missingTopics: [],
+      refusedTopics: [TOPIC],
+      failure: null,
+    });
+  });
+
+  it("prepare() gives up after the delivery timeout when the broker never answers", async () => {
+    vi.useFakeTimers();
+    script = (created) => {
+      created.metadataAnswer = () => new Promise(() => undefined);
+    };
+
+    const preparing = publisher.prepare([TOPIC, OTHER_TOPIC]);
+    await vi.advanceTimersByTimeAsync(options.sendTimeout ?? 0);
+
+    await expect(preparing).resolves.toMatchObject({
+      failure: RelayFailureReasons.KAFKA_TIMEOUT,
+    });
+  });
+
+  describe("when the broker names an address that is not local", () => {
+    const remote: ClusterMetadata = {
+      ...METADATA,
+      brokers: new Map([
+        [1, { host: "localhost", port: 9092, rack: null }],
+        [2, { host: "10.0.0.5", port: 9092, rack: null }],
+      ]),
+    };
+
+    beforeEach(() => {
+      script = (created) => {
+        created.metadataAnswer = () => Promise.resolve(remote);
+      };
+    });
+
+    it("never sends an event without TLS", async () => {
+      await expect(publisher.publish(MESSAGE)).resolves.toEqual(
+        failedWith(RelayFailureReasons.BROKER_NOT_LOCAL),
+      );
+
+      expect(producer(0).sends).toEqual([]);
+    });
+
+    it("prepare() reports it", async () => {
+      await expect(publisher.prepare([TOPIC])).resolves.toMatchObject({
+        failure: RelayFailureReasons.BROKER_NOT_LOCAL,
+      });
+    });
+
+    it("sends with TLS, which may use any address", async () => {
+      const created = new ScriptedProducer();
+      created.metadataAnswer = () => Promise.resolve(remote);
+      const withTls = new KafkaEventPublisher({
+        options: { ...options, tls: { rejectUnauthorized: true } },
+        createProducer: () => created,
+      });
+
+      await expect(withTls.publish(MESSAGE)).resolves.toEqual(SENT);
     });
   });
 

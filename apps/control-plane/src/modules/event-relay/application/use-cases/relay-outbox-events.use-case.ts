@@ -35,7 +35,7 @@ export class RelayOutboxEventsUseCase implements IRelayOutboxEvents {
     publisher: IEventPublisher;
     clock: IClock;
     maxEvents: number;
-    /** No event is sent later than this after the start; one already being sent finishes. */
+    /** No event is sent later than this after the claim; one already being sent finishes. */
     sendBudgetMs: number;
   }) {
     if (!Number.isInteger(deps.maxEvents) || deps.maxEvents < 1) {
@@ -49,23 +49,22 @@ export class RelayOutboxEventsUseCase implements IRelayOutboxEvents {
     this.#sendBudgetMs = deps.sendBudgetMs;
   }
 
-  execute({ skip }: IRelayOutboxEventsInput): Promise<RelayOutboxEventsResult> {
-    const deadline = this.#clock.now().getTime() + this.#sendBudgetMs;
+  execute({ skip, signal }: IRelayOutboxEventsInput): Promise<RelayOutboxEventsResult> {
     return this.#transaction.run(async ({ outboxEvents }) => {
       const stream = await outboxEvents.claimNextStream({ skip });
       return stream === null
         ? { outcome: "nothing_due" }
-        : await this.#relay(stream, outboxEvents, deadline);
+        : await this.#relay(stream, outboxEvents, signal);
     });
   }
 
   async #relay(
     stream: EventStream,
     outboxEvents: IOutboxEventRepository,
-    deadline: number,
+    signal: AbortSignal | undefined,
   ): Promise<RelayOutboxEventsResult> {
     const events = await outboxEvents.loadUnsent(stream, this.#maxEvents);
-    const { sent, failure } = await this.#sendInOrder(events, deadline);
+    const { sent, failure } = await this.#sendInOrder(events, signal);
 
     if (sent.length > 0) {
       await outboxEvents.markPublished(sent.map((event) => event.id));
@@ -90,10 +89,14 @@ export class RelayOutboxEventsUseCase implements IRelayOutboxEvents {
     };
   }
 
-  async #sendInOrder(events: readonly OutboxEvent[], deadline: number): Promise<ISendRun> {
+  async #sendInOrder(
+    events: readonly OutboxEvent[],
+    signal: AbortSignal | undefined,
+  ): Promise<ISendRun> {
+    const deadline = this.#clock.now().getTime() + this.#sendBudgetMs;
     const sent: OutboxEvent[] = [];
     for (const event of events) {
-      if (this.#clock.now().getTime() >= deadline) {
+      if (signal?.aborted === true || this.#clock.now().getTime() >= deadline) {
         break;
       }
       // Security: sending past an unacknowledged event could undo a removal at the consumer.

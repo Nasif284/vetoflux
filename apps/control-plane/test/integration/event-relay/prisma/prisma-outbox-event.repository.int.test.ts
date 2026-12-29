@@ -14,6 +14,7 @@ import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import { RelayFailureReasons } from "../../../../src/modules/event-relay/domain/enums/relay-failure-reason.enum.ts";
 import { EventRelayErrors } from "../../../../src/modules/event-relay/domain/errors/event-relay.errors.ts";
 import { EventStream } from "../../../../src/modules/event-relay/domain/value-objects/event-stream.value-object.ts";
+import { PrismaOutboxEventRepository } from "../../../../src/modules/event-relay/infrastructure/repositories/prisma-outbox-event.repository.ts";
 import { PrismaEventRelayTransaction } from "../../../../src/modules/event-relay/infrastructure/services/prisma/prisma-event-relay-transaction.ts";
 import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -167,6 +168,28 @@ describe("PrismaOutboxEventRepository", () => {
       await first.release();
 
       expect(second).toBe(A_TOOLS.key);
+    });
+
+    it("reads a few rows, not the whole backlog", async () => {
+      await insertOutboxRow(admin, { id: rowId(1), workspaceId: WORKSPACE_B });
+      await admin.$executeRaw`
+        INSERT INTO outbox_events (id, workspace_id, topic, event_type, schema_version, payload)
+        SELECT gen_random_uuid(), ${WORKSPACE_A}::uuid, ${CONFIG_CHANGES_TOPIC}, 'key.revoked', 1,
+               decode('00', 'hex')
+        FROM generate_series(1, 5000)`;
+      await admin.$executeRaw`ANALYZE outbox_events`;
+
+      const { stream, rowsRead } = await relay.$transaction(async (tx) => {
+        const claimed = await new PrismaOutboxEventRepository(tx).claimNextStream({ skip: [B] });
+        const rows = await tx.$queryRaw<{ n: bigint }[]>`
+          SELECT seq_tup_read + idx_tup_fetch AS n
+          FROM pg_stat_xact_user_tables WHERE relname = 'outbox_events'`;
+        return { stream: claimed, rowsRead: Number(rows[0]?.n) };
+      });
+
+      expect(stream?.key).toBe(A.key);
+      expect(rowsRead).toBeGreaterThan(0);
+      expect(rowsRead).toBeLessThan(50);
     });
 
     it("still lists a stream of an unknown topic", async () => {

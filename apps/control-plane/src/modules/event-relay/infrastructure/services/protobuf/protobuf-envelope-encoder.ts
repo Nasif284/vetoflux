@@ -35,6 +35,14 @@ const PAYLOAD_READERS: ReadonlyMap<string, PayloadReader> = new Map([
   [TOOL_CHANGES_TOPIC, readToolChanged],
 ]);
 
+const TOOL_EVENT_TYPES: ReadonlyMap<ToolChangeType, string> = new Map([
+  [ToolChangeType.TOOL_CHANGE_TYPE_DISCOVERED, "tool.discovered"],
+  [ToolChangeType.TOOL_CHANGE_TYPE_DEFINITION_CHANGED, "tool.definition_changed"],
+  [ToolChangeType.TOOL_CHANGE_TYPE_APPROVED, "tool.approved"],
+  [ToolChangeType.TOOL_CHANGE_TYPE_REJECTED, "tool.rejected"],
+  [ToolChangeType.TOOL_CHANGE_TYPE_REMOVED, "tool.removed"],
+]);
+
 export class ProtobufEnvelopeEncoder implements IEnvelopeEncoder {
   readonly #producer: NonNullable<EventEnvelope["producer"]>;
 
@@ -55,7 +63,7 @@ export class ProtobufEnvelopeEncoder implements IEnvelopeEncoder {
     if (payload === null) {
       return failed(RelayFailureReasons.PAYLOAD_UNREADABLE);
     }
-    const value = encodeEventEnvelope({
+    const value = encodeOrNull({
       eventId: event.id,
       eventType: event.eventType,
       schemaVersion: event.schemaVersion,
@@ -69,9 +77,20 @@ export class ProtobufEnvelopeEncoder implements IEnvelopeEncoder {
       causationId: "",
       ...payload,
     });
+    if (value === null) {
+      return failed(RelayFailureReasons.PAYLOAD_UNREADABLE);
+    }
     return value.length > MAX_ENVELOPE_BYTES
       ? failed(RelayFailureReasons.MESSAGE_TOO_LARGE)
       : { outcome: "encoded", value };
+  }
+}
+
+function encodeOrNull(envelope: EventEnvelope): Uint8Array | null {
+  try {
+    return encodeEventEnvelope(envelope);
+  } catch {
+    return null;
   }
 }
 
@@ -84,12 +103,11 @@ function readConfigChanged({ payload, eventType }: OutboxEvent): EnvelopePayload
   return configChanged?.changeType === eventType ? { configChanged } : null;
 }
 
-function readToolChanged({ payload }: OutboxEvent): EnvelopePayload | null {
+function readToolChanged({ payload, eventType }: OutboxEvent): EnvelopePayload | null {
   const toolChanged = decodeExactly(payload, decodeToolChanged, encodeToolChanged);
-  return toolChanged === null ||
-    toolChanged.changeType === ToolChangeType.TOOL_CHANGE_TYPE_UNSPECIFIED
-    ? null
-    : { toolChanged };
+  return toolChanged !== null && TOOL_EVENT_TYPES.get(toolChanged.changeType) === eventType
+    ? { toolChanged }
+    : null;
 }
 
 function decodeExactly<T>(

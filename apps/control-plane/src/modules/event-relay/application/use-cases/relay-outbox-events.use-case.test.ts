@@ -159,6 +159,34 @@ describe("RelayOutboxEvents", () => {
     expect(result).toMatchObject({ outcome: "handled", sent: 2 });
   });
 
+  it("starts the time budget after the claim, so a slow claim does not use it up", async () => {
+    const { outboxEvents, publisher, clock, relay, addEvents } = setup({ sendBudgetMs: 5000 });
+    const ids = addEvents(2);
+    outboxEvents.afterNextClaim(() => {
+      clock.advanceSeconds(6);
+    });
+
+    const result = await relay.execute({ skip: [] });
+
+    expect(publisher.acknowledgedIds).toEqual(ids);
+    expect(result).toMatchObject({ outcome: "handled", sent: 2 });
+  });
+
+  it("stopping finishes and stamps the event being sent and starts no other", async () => {
+    const { publisher, relay, addEvents, sentFlags } = setup();
+    const ids = addEvents(3);
+    const stopping = new AbortController();
+    publisher.onPublish = () => {
+      stopping.abort();
+    };
+
+    const result = await relay.execute({ skip: [], signal: stopping.signal });
+
+    expect(publisher.attemptedIds).toEqual(ids.slice(0, 1));
+    expect(sentFlags(ids)).toEqual([true, false, false]);
+    expect(result).toMatchObject({ outcome: "handled", sent: 1 });
+  });
+
   it("does not claim a stream in the skip list", async () => {
     const { publisher, relay, addEvents } = setup();
     addEvents(1, STREAM);

@@ -12,4 +12,10 @@ export const EventRelayErrors = {
 
   kafkaAccessDenied: () =>
     new DomainError(ErrorCodes.INTERNAL, "Kafka refuses this login or its rights."),
+
+  brokerNotLocal: () =>
+    new DomainError(
+      ErrorCodes.INTERNAL,
+      "Without TLS, Kafka may only name brokers on this machine.",
+    ),
 };

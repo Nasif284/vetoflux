@@ -37,18 +37,21 @@ function handled(stream: EventStream, sent = 2): RelayOutboxEventsResult {
 function failed(
   stream: EventStream,
   reason: RelayFailureReason = RelayFailureReasons.PAYLOAD_UNREADABLE,
+  sent = 0,
 ): RelayOutboxEventsResult {
-  return { outcome: "failed", stream, sent: 1, eventId: EVENT_ID, reason, attempts: 4 };
+  return { outcome: "failed", stream, sent, eventId: EVENT_ID, reason, attempts: 4 };
 }
 
 class ScriptedRelay {
   readonly skips: string[][] = [];
+  signal: AbortSignal | undefined;
   answer: (skip: string[]) => RelayOutboxEventsResult | Promise<RelayOutboxEventsResult> = () =>
     NOTHING;
 
   async execute(input: IRelayOutboxEventsInput): Promise<RelayOutboxEventsResult> {
     const skip = input.skip.map((stream) => stream.key);
     this.skips.push(skip);
+    this.signal = input.signal;
     return this.answer(skip);
   }
 
@@ -126,6 +129,7 @@ describe("RelayOutboxEventsJob", () => {
     });
     await advance(POLL_MS);
     expect(stopped).toBe(false);
+    expect(relay.signal?.aborted).toBe(true);
 
     finish(handled(A));
     await stopping;
@@ -137,12 +141,50 @@ describe("RelayOutboxEventsJob", () => {
     relay.answersInOrder(handled(A), handled(B));
     job.start();
     await advance(0);
-    expect(relay.skips).toHaveLength(3);
+    // Streams that just had a turn wait for the others, so one more run asks whether they have more.
+    expect(relay.skips).toEqual([[], [A.key], [A.key, B.key], []]);
 
     await advance(POLL_MS - 1);
-    expect(relay.skips).toHaveLength(3);
-    await advance(1);
     expect(relay.skips).toHaveLength(4);
+    await advance(1);
+    expect(relay.skips).toHaveLength(5);
+  });
+
+  it("a workspace with a long backlog does not hold back the others", async () => {
+    const order: string[] = [];
+    let waitingB = 1;
+    relay.answer = (skip) => {
+      if (!skip.includes(A.key) && order.length < 6) {
+        order.push("A");
+        return handled(A);
+      }
+      if (waitingB > 0) {
+        waitingB -= 1;
+        order.push("B");
+        return handled(B);
+      }
+      return NOTHING;
+    };
+    job.start();
+    await advance(0);
+
+    expect(order).toEqual(["A", "B", "A", "A", "A", "A"]);
+  });
+
+  it("starts a stream's wait over when it made progress before failing", async () => {
+    const attempts: number[] = [];
+    relay.answer = (skip) => {
+      if (skip.includes(A.key)) {
+        return NOTHING;
+      }
+      attempts.push(performance.now());
+      return failed(A, RelayFailureReasons.KAFKA_REJECTED, attempts.length === 4 ? 3 : 0);
+    };
+    job.start();
+
+    await advance(10_000);
+
+    expect(waitsBetween(attempts).slice(0, 5)).toEqual([500, 1_000, 2_000, 500, 1_000]);
   });
 
   it("backs off only the failing stream, up to 5 min, for a poison event", async () => {
@@ -153,6 +195,9 @@ describe("RelayOutboxEventsJob", () => {
       if (!skip.includes(A.key)) {
         attempts.push(performance.now() - started);
         return failed(A);
+      }
+      if (skip.includes(B.key)) {
+        return NOTHING;
       }
       handledB += 1;
       return handledB % 2 === 1 ? handled(B) : NOTHING;
@@ -199,22 +244,24 @@ describe("RelayOutboxEventsJob", () => {
     ]);
   });
 
-  it.each([RelayFailureReasons.KAFKA_TIMEOUT, RelayFailureReasons.NOT_AUTHORIZED])(
-    "pauses the whole loop for %s",
-    async (reason) => {
-      relay.answersInOrder(failed(A, reason));
-      job.start();
-      await advance(POLL_MS - 1);
-      expect(relay.skips).toHaveLength(1);
+  it.each([
+    RelayFailureReasons.KAFKA_TIMEOUT,
+    RelayFailureReasons.NOT_AUTHORIZED,
+    RelayFailureReasons.BROKER_NOT_LOCAL,
+  ])("pauses the whole loop for %s", async (reason) => {
+    relay.answersInOrder(failed(A, reason));
+    job.start();
+    await advance(POLL_MS - 1);
+    expect(relay.skips).toHaveLength(1);
 
-      await advance(1);
+    await advance(1);
 
-      expect(relay.skips[1]).toEqual([A.key]);
-    },
-  );
+    expect(relay.skips[1]).toEqual([A.key]);
+  });
 
   it.each([
     RelayFailureReasons.TOPIC_MISSING,
+    RelayFailureReasons.TOPIC_NOT_AUTHORIZED,
     RelayFailureReasons.MESSAGE_TOO_LARGE,
     RelayFailureReasons.KAFKA_REJECTED,
     RelayFailureReasons.UNKNOWN_TOPIC,
@@ -276,8 +323,8 @@ describe("RelayOutboxEventsJob", () => {
     expect(relay.skips).toHaveLength(3);
     await advance(1);
 
-    // The fourth run finds nothing else due, so both streams get their turn again at once.
-    expect(relay.skips.slice(3)).toEqual([[A.key, C.key], []]);
+    // The fourth run finds nothing else due, so every stream gets its turn again at once.
+    expect(relay.skips.slice(3)).toEqual([[A.key, B.key, C.key], []]);
   });
 
   it("pauses the whole loop, longer each time, when a run throws", async () => {
@@ -348,7 +395,7 @@ describe("RelayOutboxEventsJob", () => {
 
   describe("logging", () => {
     it("logs each failure by event, workspace, topic, reason, attempts and sent", async () => {
-      relay.answersInOrder(failed(A, RelayFailureReasons.MESSAGE_TOO_LARGE));
+      relay.answersInOrder(failed(A, RelayFailureReasons.MESSAGE_TOO_LARGE, 1));
       job.start();
       await advance(0);
 

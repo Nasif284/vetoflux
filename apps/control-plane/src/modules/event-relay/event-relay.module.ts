@@ -43,7 +43,8 @@ export interface IEventRelayModuleOptions {
 const TOPICS = [CONFIG_CHANGES_TOPIC, TOOL_CHANGES_TOPIC];
 const MAX_EVENTS_PER_RUN = 50;
 const SEND_BUDGET_MS = 5_000;
-const DATABASE_MARGIN_MS = 5_000;
+// Room for a claim, a load and a stamp that each take the whole query timeout.
+const DATABASE_MARGIN_MS = 15_000;
 const MAX_BACKOFF_MS = 30_000;
 const MAX_STREAM_BACKOFF_MS = 5 * 60_000;
 const MAX_CONNECTIONS = 2;
@@ -167,15 +168,24 @@ export class EventRelayModule
   }
 
   async #prepareKafka(): Promise<void> {
-    const { missingTopics, failure } = await this.#publisher.prepare(TOPICS);
+    const { missingTopics, refusedTopics, failure } = await this.#publisher.prepare(TOPICS);
     if (failure === RelayFailureReasons.NOT_AUTHORIZED) {
       throw EventRelayErrors.kafkaAccessDenied();
+    }
+    if (failure === RelayFailureReasons.BROKER_NOT_LOCAL) {
+      throw EventRelayErrors.brokerNotLocal();
     }
     if (failure !== null) {
       this.#logger.warn({ reason: failure }, "Kafka is not reachable yet; the relay keeps trying");
     }
     for (const topic of missingTopics) {
       this.#logger.error({ topic }, "Kafka topic is missing; its events wait until it exists");
+    }
+    for (const topic of refusedTopics) {
+      this.#logger.error(
+        { topic },
+        "Kafka refuses this topic; its events wait until the right is granted",
+      );
     }
   }
 }

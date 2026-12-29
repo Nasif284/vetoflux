@@ -1,3 +1,4 @@
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { startKafka, type IStartedKafka } from "@vetoflux/testkit/kafka";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { IEventMessage } from "../../../../src/modules/event-relay/application/ports/services/event-publisher.port.ts";
@@ -32,9 +33,9 @@ describe("KafkaEventPublisher", () => {
   let kafka: IStartedKafka;
   const publishers: KafkaEventPublisher[] = [];
 
-  function newPublisher(): KafkaEventPublisher {
+  function newPublisher(brokers = kafka.bootstrapServer): KafkaEventPublisher {
     const config = anOutboxRelayConfig()
-      .with({ KAFKA_BROKERS: kafka.bootstrapServer, KAFKA_DELIVERY_TIMEOUT_MS: "2000" })
+      .with({ KAFKA_BROKERS: brokers, KAFKA_DELIVERY_TIMEOUT_MS: "2000" })
       .build();
     const publisher = new KafkaEventPublisher({ options: kafkaClientOptions(config) });
     publishers.push(publisher);
@@ -95,6 +96,7 @@ describe("KafkaEventPublisher", () => {
 
     expect(await publisher.prepare(["not.there"])).toEqual({
       missingTopics: ["not.there"],
+      refusedTopics: [],
       failure: null,
     });
     expect(await publisher.publish(messageFor("not.there"))).toEqual({
@@ -118,7 +120,11 @@ describe("KafkaEventPublisher", () => {
   it("finds the topics that exist", async () => {
     await kafka.createTopic("exists", { partitions: 3 });
 
-    expect(await newPublisher().prepare(["exists"])).toEqual({ missingTopics: [], failure: null });
+    expect(await newPublisher().prepare(["exists"])).toEqual({
+      missingTopics: [],
+      refusedTopics: [],
+      failure: null,
+    });
   });
 
   it("Kafka unreachable gives kafka_unavailable, and the event is sent after it returns", async () => {
@@ -128,6 +134,7 @@ describe("KafkaEventPublisher", () => {
 
     expect(await publisher.prepare(["outage"])).toEqual({
       missingTopics: [],
+      refusedTopics: [],
       failure: "kafka_unavailable",
     });
     expect(await publisher.publish(messageFor("outage"))).toEqual({
@@ -139,6 +146,25 @@ describe("KafkaEventPublisher", () => {
     await expect
       .poll(() => publisher.publish(messageFor("outage")), { timeout: 15_000 })
       .toEqual({ outcome: "sent" });
+  });
+
+  it("a broker that accepts connections but never answers does not block the start", async () => {
+    const sockets: Socket[] = [];
+    const silent = createServer((socket) => sockets.push(socket));
+    await new Promise<void>((resolve) => {
+      silent.listen(0, "127.0.0.1", resolve);
+    });
+    const { port } = silent.address() as AddressInfo;
+    const publisher = newPublisher(`127.0.0.1:${String(port)}`);
+    const started = performance.now();
+
+    const { failure } = await publisher.prepare(["any"]);
+    const waitedMs = performance.now() - started;
+    sockets.forEach((socket) => socket.destroy());
+    await new Promise((resolve) => silent.close(resolve));
+
+    expect(failure).toBe("kafka_timeout");
+    expect(waitedMs).toBeLessThan(4_000);
   });
 
   it("recovers when a connection that already worked is lost", async () => {

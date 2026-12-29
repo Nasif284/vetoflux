@@ -13,21 +13,27 @@ const FATAL_PRODUCER_ERRORS = [
   "INVALID_PRODUCER_ID_MAPPING",
 ];
 
-const REFUSED_LOGIN_OR_RIGHTS = [
-  "SASL_AUTHENTICATION_FAILED",
-  "TOPIC_AUTHORIZATION_FAILED",
-  "CLUSTER_AUTHORIZATION_FAILED",
-];
+const REFUSED_LOGIN_OR_RIGHTS = ["SASL_AUTHENTICATION_FAILED", "CLUSTER_AUTHORIZATION_FAILED"];
 const TOO_LARGE = ["MESSAGE_TOO_LARGE", "RECORD_LIST_TOO_LARGE"];
 const TOO_FEW_REPLICAS = ["NOT_ENOUGH_REPLICAS", "NOT_ENOUGH_REPLICAS_AFTER_APPEND"];
 
+export class BrokerNotLocalError extends Error {
+  override readonly name = "BrokerNotLocalError";
+}
+
 export function failureReasonOf(error: unknown): RelayFailureReason {
+  if (error instanceof BrokerNotLocalError) {
+    return RelayFailureReasons.BROKER_NOT_LOCAL;
+  }
   // Broker answers come before network errors: a refused password arrives inside a network error.
   if (
     hasBrokerError(error, REFUSED_LOGIN_OR_RIGHTS) ||
     hasClientError(error, "PLT_KFK_AUTHENTICATION")
   ) {
     return RelayFailureReasons.NOT_AUTHORIZED;
+  }
+  if (hasBrokerError(error, ["TOPIC_AUTHORIZATION_FAILED"])) {
+    return RelayFailureReasons.TOPIC_NOT_AUTHORIZED;
   }
   if (hasBrokerError(error, TOO_LARGE)) {
     return RelayFailureReasons.MESSAGE_TOO_LARGE;

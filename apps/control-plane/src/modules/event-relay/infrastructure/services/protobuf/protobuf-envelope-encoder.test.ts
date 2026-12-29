@@ -164,6 +164,25 @@ describe("ProtobufEnvelopeEncoder", () => {
     );
   });
 
+  it("gives payload_unreadable when a tool event's change_type and event_type disagree", () => {
+    const rejected = toolChanged({ changeType: ToolChangeType.TOOL_CHANGE_TYPE_REJECTED });
+    const named = (eventType: string): OutboxEvent =>
+      anEvent({ topic: TOOL_CHANGES_TOPIC, eventType, payload: encodeToolChanged(rejected) });
+
+    for (const eventType of ["tool.approved", "key.revoked", "tool.unknown", ""]) {
+      expect(encoder.encode(named(eventType), PRODUCED_AT)).toEqual(
+        failedWith(RelayFailureReasons.PAYLOAD_UNREADABLE),
+      );
+    }
+    expect(encoder.encode(named("tool.rejected"), PRODUCED_AT).outcome).toBe("encoded");
+  });
+
+  it("never throws for a row that cannot be written as an envelope", () => {
+    expect(encoder.encode(anEvent({ schemaVersion: -1 }), PRODUCED_AT)).toEqual(
+      failedWith(RelayFailureReasons.PAYLOAD_UNREADABLE),
+    );
+  });
+
   it("accepts an envelope of exactly 1,000,000 bytes", () => {
     expect(encodedValue(eventOfSize(MAX_BYTES))).toHaveLength(MAX_BYTES);
   });

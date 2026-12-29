@@ -29,7 +29,7 @@ const attempts = (...errors: Error[]): MultipleErrors =>
 
 const CASES: [string, RelayFailureReason][] = [
   ["SASL_AUTHENTICATION_FAILED", RelayFailureReasons.NOT_AUTHORIZED],
-  ["TOPIC_AUTHORIZATION_FAILED", RelayFailureReasons.NOT_AUTHORIZED],
+  ["TOPIC_AUTHORIZATION_FAILED", RelayFailureReasons.TOPIC_NOT_AUTHORIZED],
   ["CLUSTER_AUTHORIZATION_FAILED", RelayFailureReasons.NOT_AUTHORIZED],
   ["UNKNOWN_TOPIC_OR_PARTITION", RelayFailureReasons.TOPIC_MISSING],
   ["MESSAGE_TOO_LARGE", RelayFailureReasons.MESSAGE_TOO_LARGE],
