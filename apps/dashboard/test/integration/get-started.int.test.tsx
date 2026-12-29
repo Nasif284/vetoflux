@@ -50,6 +50,13 @@ const STEP_HEADINGS = {
   4: "Connect your code",
 } as const;
 
+const STEP_BUTTONS = {
+  1: /Connect an upstream/,
+  2: /Review your tools/,
+  3: /Create an agent and key/,
+  4: /Connect your code/,
+} as const;
+
 type Step = keyof typeof STEP_HEADINGS;
 
 function setup(role: Role = "owner"): FakeApiServer {
@@ -93,7 +100,7 @@ function stepHeading(step: Step): Promise<HTMLElement> {
 
 function stepButton(step: Step): HTMLElement {
   const list = screen.getByRole("list", { name: "Setup steps" });
-  return within(list).getByRole("button", { name: new RegExp(STEP_HEADINGS[step]) });
+  return within(list).getByRole("button", { name: STEP_BUTTONS[step] });
 }
 
 function doneSteps(): Step[] {
