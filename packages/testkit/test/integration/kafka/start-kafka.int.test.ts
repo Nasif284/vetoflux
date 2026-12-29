@@ -67,7 +67,10 @@ describe("startKafka", () => {
 
   it("is unreachable after disconnect and reachable after reconnect", async () => {
     await kafka.disconnect();
-    await expect(advertisedBroker(kafka.bootstrapServer)).rejects.toThrow(/ECONNREFUSED/);
+    // Where localhost is IPv4 and IPv6, the error has this code but an empty message.
+    await expect(advertisedBroker(kafka.bootstrapServer)).rejects.toMatchObject({
+      code: "ECONNREFUSED",
+    });
 
     await kafka.reconnect();
 
