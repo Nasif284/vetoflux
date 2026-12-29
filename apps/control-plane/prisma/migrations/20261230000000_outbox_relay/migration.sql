@@ -31,11 +31,13 @@ ALTER TABLE "outbox_events" ALTER COLUMN "seq" SET NOT NULL;
 -- later, and the relay can never send "added again" before "removed". nextval must come after the
 -- lock; a column DEFAULT would run before this trigger. SECURITY DEFINER, so s4_app needs no right
 -- on the sequence and cannot choose a position. search_path is pinned with pg_temp last and every
--- name is schema-qualified.
+-- name is schema-qualified. lock_timeout: any login can take this advisory lock, and a held one must
+-- not block key revocations for ever.
 CREATE FUNCTION outbox_events_assign_seq()
   RETURNS trigger
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = pg_catalog, public, pg_temp
+  SET lock_timeout = '2s'
 AS $$
 BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(
@@ -56,9 +58,19 @@ CREATE TRIGGER "outbox_events_assign_seq"
 ALTER TABLE "outbox_events"
   ADD CONSTRAINT "ck_outbox_events__last_error"
     CHECK ("last_error" IN (
-      'kafka_unavailable', 'kafka_timeout', 'not_authorized', 'topic_missing',
+      'kafka_unavailable', 'kafka_timeout', 'not_authorized', 'broker_not_local',
+      'topic_not_authorized', 'topic_missing',
       'message_too_large', 'kafka_rejected', 'unknown_topic', 'payload_unreadable'
     ));
+
+-- A row the relay cannot read or send would stop its stream, so it is refused when it is written.
+-- The id pattern is the one of the WorkspaceId value object.
+ALTER TABLE "outbox_events"
+  ADD CONSTRAINT "ck_outbox_events__schema_version" CHECK ("schema_version" > 0),
+  ADD CONSTRAINT "ck_outbox_events__payload" CHECK (octet_length("payload") <= 1000000),
+  ADD CONSTRAINT "ck_outbox_events__workspace_id" CHECK (
+    "workspace_id"::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+  );
 
 -- The relay's claim and load. The created_at index stays, for the age of the oldest unsent event.
 CREATE INDEX "ix_outbox_events__workspace_id__topic__seq__unpublished"
@@ -69,14 +81,16 @@ CREATE INDEX "ix_outbox_events__workspace_id__topic__seq__unpublished"
 DROP POLICY "system_jobs" ON "outbox_events";
 
 -- outbox_relay_read, outbox_relay_stamp: the relay works across workspaces and sets no app.*
--- context. Security: an event already sent never changes again.
+-- context. Security: an event already sent never changes again, and a stamp cannot lie in the past,
+-- or the 7-day clean-up could be made to delete an event nobody received. The relay sees no sent
+-- event; the new row must pass the read policy too, so both say the same.
 CREATE POLICY "outbox_relay_read" ON "outbox_events"
   FOR SELECT TO s4_relay
-  USING (true);
+  USING ("published_at" IS NULL OR "published_at" >= now());
 CREATE POLICY "outbox_relay_stamp" ON "outbox_events"
   FOR UPDATE TO s4_relay
   USING ("published_at" IS NULL)
-  WITH CHECK (true);
+  WITH CHECK ("published_at" IS NULL OR "published_at" >= now());
 
 -- Security: the relay can stamp an event, but never change what it says, whom it is about or its
 -- position, and never add or remove one. s4_relay has no right on any other table.

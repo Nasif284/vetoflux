@@ -212,11 +212,44 @@ describe("outbox_relay migration: rights on outbox_events", () => {
     expect(await columnsWith("s4_relay", "UPDATE")).toEqual(RELAY_UPDATE_COLUMNS);
   });
 
-  it("s4_relay reads every workspace's events without a context", async () => {
+  it("s4_relay reads every workspace's unsent events without a context, and no sent one", async () => {
+    await insertOutboxRow(admin, { id: rowId(4), workspaceId: WORKSPACE_B });
+
     const rows = await relay().$queryRaw<{ id: string }[]>`
       SELECT id::text AS id FROM outbox_events ORDER BY id`;
 
-    expect(rows.map((row) => row.id)).toEqual([UNSENT, SENT_6_DAYS_AGO, SENT_8_DAYS_AGO]);
+    expect(rows.map((row) => row.id)).toEqual([UNSENT, rowId(4)]);
+  });
+
+  it("s4_relay cannot back-date an event, so the clean-up cannot delete it early", async () => {
+    await expect(
+      relay().$executeRaw`UPDATE outbox_events SET published_at = '2000-01-01'::timestamptz`,
+    ).rejects.toThrow(/row-level security/);
+
+    expect((await storedRows()).find((row) => row.id === UNSENT)?.sent).toBe(false);
+  });
+
+  it.each([
+    ["schema_version", { schemaVersion: 0 }],
+    ["schema_version", { schemaVersion: -1 }],
+    ["payload", { payload: new Uint8Array(1_000_001) }],
+    ["workspace_id", { workspaceId: "00000000-0000-0000-0000-000000000001" }],
+  ])("refuses an event the relay could not read: a bad %s", async (column, bad) => {
+    await expect(insertOutboxRow(admin, { id: rowId(9), ...bad })).rejects.toThrow(
+      new RegExp(`ck_outbox_events__${column}`),
+    );
+  });
+
+  it("an insert gives up after 2 s when another login holds the workspace's lock", async () => {
+    await admin.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`
+          SELECT pg_advisory_xact_lock(
+            hashtextextended('outbox-write:' || ${WORKSPACE_A}::text, 0))`;
+        await expect(insertOutboxRow(admin, { id: rowId(9) })).rejects.toThrow(/lock timeout/);
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("has exactly these policies on outbox_events", async () => {
