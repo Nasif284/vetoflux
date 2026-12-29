@@ -1,4 +1,9 @@
-export { canManageMembers, canRemove, rolesICanAssign } from "./constants/role-permissions.ts";
+export {
+  canManageAgents,
+  canManageMembers,
+  canRemove,
+  rolesICanAssign,
+} from "./constants/role-permissions.ts";
 export {
   INVITE_ROLE_DESCRIPTIONS,
   INVITE_ROLE_VALUES,
@@ -7,6 +12,7 @@ export {
   Roles,
 } from "./constants/roles.ts";
 export { WorkspaceLayout } from "./components/workspace-layout.tsx";
+export { WorkspacePage } from "./components/workspace-page.tsx";
 export { AppRedirectPage } from "./pages/app-redirect-page.tsx";
 export { CreateWorkspacePage } from "./pages/create-workspace-page.tsx";
 export { InviteTeamPage } from "./pages/invite-team-page.tsx";

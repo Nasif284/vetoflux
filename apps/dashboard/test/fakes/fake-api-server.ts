@@ -2,10 +2,19 @@ import type { components } from "../../src/shared/api-client/schema.gen.ts";
 
 type AcceptInviteRequest = components["schemas"]["AcceptInviteRequest"];
 type AcceptInviteResponseEnvelope = components["schemas"]["AcceptInviteResponseEnvelope"];
+type AgentDetailResponse = components["schemas"]["AgentDetailResponse"];
+type AgentDetailResponseEnvelope = components["schemas"]["AgentDetailResponseEnvelope"];
+type AgentKeyResponse = components["schemas"]["AgentKeyResponse"];
+type AgentKeyResponseEnvelope = components["schemas"]["AgentKeyResponseEnvelope"];
+type AgentKeyResponsePage = components["schemas"]["AgentKeyResponsePage"];
+type AgentResponse = components["schemas"]["AgentResponse"];
+type AgentResponseEnvelope = components["schemas"]["AgentResponseEnvelope"];
+type AgentResponsePage = components["schemas"]["AgentResponsePage"];
 type ChangeMemberRoleRequest = components["schemas"]["ChangeMemberRoleRequest"];
 type CompleteSignUpRequest = components["schemas"]["CompleteSignUpRequest"];
 type CreateInviteRequest = components["schemas"]["CreateInviteRequest"];
 type CreateWorkspaceRequest = components["schemas"]["CreateWorkspaceRequest"];
+type CreatedAgentKeyResponseEnvelope = components["schemas"]["CreatedAgentKeyResponseEnvelope"];
 type ErrorCode = components["schemas"]["ErrorBody"]["code"];
 type ErrorDetail = components["schemas"]["ErrorDetailResponse"];
 type ErrorResponse = components["schemas"]["ErrorResponse"];
@@ -33,6 +42,10 @@ type WorkspaceResponseEnvelope = components["schemas"]["WorkspaceResponseEnvelop
 type WorkspaceRole = MeWorkspace["role"];
 type InviteRole = CreateInviteRequest["role"];
 type WorkspaceStatus = WorkspaceResponse["status"];
+type AgentEnvironment = AgentResponse["environment"];
+type AgentStatus = AgentResponse["status"];
+type AgentKeyMode = AgentKeyResponse["mode"];
+type KeyRevokeReason = NonNullable<AgentKeyResponse["revokeReason"]>;
 
 export interface FakeUserRecord {
   readonly id: string;
@@ -119,6 +132,17 @@ export interface SeedInviteOptions {
   readonly token?: string;
 }
 
+export type FakeAgentRecord = AgentDetailResponse & { readonly workspaceId: string };
+
+/** `state` is worked out from the dates when the key is read, as in the API. */
+export type FakeAgentKeyRecord = Omit<AgentKeyResponse, "state"> & {
+  readonly workspaceId: string;
+};
+
+export type SeedAgentOptions = Partial<AgentDetailResponse>;
+
+export type SeedAgentKeyOptions = Partial<Omit<AgentKeyResponse, "state" | "agentId">>;
+
 export interface RecordedRequest {
   readonly method: string;
   readonly path: string;
@@ -187,6 +211,58 @@ const WORKSPACE_ID_PATTERN = /^ws_[0-9a-f-]{36}$/;
 const MEMBER_ID_PATTERN = /^mem_[0-9a-f-]{36}$/;
 const INVITE_ID_PATTERN = /^inv_[0-9a-f-]{36}$/;
 const SLUG_PATTERN = /^[a-z0-9-]{3,40}$/;
+const AGENT_NAME_PATTERN = /^[a-z0-9-]{2,50}$/;
+const AGENT_ENVIRONMENTS: readonly AgentEnvironment[] = ["production", "staging", "development"];
+const AGENT_STATUSES: readonly AgentStatus[] = ["active", "paused"];
+const AGENT_KEY_MODES: readonly AgentKeyMode[] = ["live", "test"];
+const KEY_REVOKE_REASONS: readonly KeyRevokeReason[] = [
+  "rotated",
+  "compromised",
+  "unused",
+  "other",
+];
+const KEY_PREFIX_LENGTH = 12;
+const MAX_ACTIVE_KEYS = 2;
+const MAX_KEY_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
+
+type AgentLimits = Pick<
+  AgentResponse,
+  | "dailyBudgetMicros"
+  | "sessionBudgetMicros"
+  | "maxIdenticalCalls"
+  | "loopWindowSeconds"
+  | "maxCallsPerMinute"
+  | "maxCallsPerDay"
+>;
+
+const DEFAULT_AGENT_LIMITS: AgentLimits = {
+  dailyBudgetMicros: null,
+  sessionBudgetMicros: null,
+  maxIdenticalCalls: 3,
+  loopWindowSeconds: 120,
+  maxCallsPerMinute: 600,
+  maxCallsPerDay: null,
+};
+
+const AGENT_LIMIT_RANGES: Readonly<
+  Record<
+    keyof AgentLimits,
+    { readonly min: number; readonly max: number; readonly nullable: boolean }
+  >
+> = {
+  dailyBudgetMicros: { min: 0, max: Number.MAX_SAFE_INTEGER, nullable: true },
+  sessionBudgetMicros: { min: 0, max: Number.MAX_SAFE_INTEGER, nullable: true },
+  maxIdenticalCalls: { min: 2, max: 20, nullable: false },
+  loopWindowSeconds: { min: 10, max: 3600, nullable: false },
+  maxCallsPerMinute: { min: 1, max: 100_000, nullable: false },
+  maxCallsPerDay: { min: 1, max: 10_000_000, nullable: true },
+};
+
+const AGENT_SETTING_FIELDS: readonly string[] = [
+  "description",
+  "environment",
+  ...Object.keys(AGENT_LIMIT_RANGES),
+];
 const WORKSPACE_ROLES: readonly WorkspaceRole[] = ["owner", "admin", "approver", "viewer"];
 const INVITE_ROLES: readonly InviteRole[] = ["admin", "approver", "viewer"];
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -197,6 +273,114 @@ function isWorkspaceRole(value: unknown): value is WorkspaceRole {
 
 function isInviteRole(value: unknown): value is InviteRole {
   return typeof value === "string" && INVITE_ROLES.some((role) => role === value);
+}
+
+function isOneOf<TValue extends string>(
+  values: readonly TValue[],
+  value: unknown,
+): value is TValue {
+  return values.some((allowed) => allowed === value);
+}
+
+function unknownFieldDetails(
+  body: Record<string, unknown>,
+  allowed: readonly string[],
+): ErrorDetail[] {
+  return Object.keys(body)
+    .filter((field) => !allowed.includes(field))
+    .map((field) => ({ field, rule: "whitelistValidation" }));
+}
+
+function agentSettingDetails(body: Record<string, unknown>): ErrorDetail[] {
+  const details: ErrorDetail[] = [];
+  const { description, environment } = body;
+  if (description !== undefined) {
+    if (typeof description !== "string") {
+      details.push({ field: "description", rule: "isString" });
+    } else if (Array.from(description.trim()).length > 500) {
+      details.push({ field: "description", rule: "length" });
+    }
+  }
+  if (environment !== undefined && !isOneOf(AGENT_ENVIRONMENTS, environment)) {
+    details.push({ field: "environment", rule: "isIn" });
+  }
+  for (const [field, range] of Object.entries(AGENT_LIMIT_RANGES)) {
+    const value = body[field];
+    if (value === undefined || (value === null && range.nullable)) {
+      continue;
+    }
+    if (typeof value !== "number" || !Number.isInteger(value)) {
+      details.push({ field, rule: "isInt" });
+    } else if (value < range.min || value > range.max) {
+      details.push({ field, rule: "range" });
+    }
+  }
+  return details;
+}
+
+function agentSettingsFrom(
+  body: Record<string, unknown>,
+): Partial<AgentLimits & Pick<AgentResponse, "description" | "environment">> {
+  const settings = Object.fromEntries(
+    AGENT_SETTING_FIELDS.filter((field) => body[field] !== undefined).map((field) => [
+      field,
+      body[field],
+    ]),
+  );
+  if (typeof settings["description"] === "string") {
+    settings["description"] = settings["description"].trim();
+  }
+  return settings;
+}
+
+function toAgentResponse(agent: FakeAgentRecord): AgentResponse {
+  return {
+    id: agent.id,
+    name: agent.name,
+    description: agent.description,
+    environment: agent.environment,
+    status: agent.status,
+    dailyBudgetMicros: agent.dailyBudgetMicros,
+    sessionBudgetMicros: agent.sessionBudgetMicros,
+    maxIdenticalCalls: agent.maxIdenticalCalls,
+    loopWindowSeconds: agent.loopWindowSeconds,
+    maxCallsPerMinute: agent.maxCallsPerMinute,
+    maxCallsPerDay: agent.maxCallsPerDay,
+    createdAt: agent.createdAt,
+    updatedAt: agent.updatedAt,
+    archivedAt: agent.archivedAt,
+    version: agent.version,
+  };
+}
+
+function toAgentKeyResponse(key: FakeAgentKeyRecord): AgentKeyResponse {
+  return {
+    id: key.id,
+    agentId: key.agentId,
+    keyPrefix: key.keyPrefix,
+    mode: key.mode,
+    createdAt: key.createdAt,
+    expiresAt: key.expiresAt,
+    lastUsedAt: key.lastUsedAt,
+    revokedAt: key.revokedAt,
+    revokeReason: key.revokeReason,
+    state: agentKeyState(key),
+  };
+}
+
+function agentKeyState(key: FakeAgentKeyRecord): AgentKeyResponse["state"] {
+  if (key.revokedAt !== null) {
+    return "revoked";
+  }
+  return key.expiresAt !== null && Date.now() >= Date.parse(key.expiresAt) ? "expired" : "active";
+}
+
+function randomKeyPart(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
 }
 
 function parsePageParam(raw: string | null, defaultValue: number, min: number, max: number): number | null {
@@ -223,6 +407,9 @@ export class FakeApiServer {
   readonly #workspacesById = new Map<string, FakeWorkspaceRecord>();
   readonly #membersByWorkspace = new Map<string, FakeMemberRecord[]>();
   readonly #invitesByWorkspace = new Map<string, FakeInviteRecord[]>();
+  readonly #agents: FakeAgentRecord[] = [];
+  readonly #agentKeys: FakeAgentKeyRecord[] = [];
+  readonly #issuedAgentKeys: string[] = [];
   readonly #idempotencyResponses = new Map<string, { status: number; body: unknown }>();
   readonly #inbox: FakeInboxMessage[] = [];
   readonly #usedRefreshTokens = new Set<string>();
@@ -248,6 +435,11 @@ export class FakeApiServer {
 
   get inbox(): readonly FakeInboxMessage[] {
     return this.#inbox;
+  }
+
+  /** Every full agent key this server has answered with, oldest first. */
+  get issuedAgentKeys(): readonly string[] {
+    return this.#issuedAgentKeys;
   }
 
   requestCount(method: string, path: string): number {
@@ -398,6 +590,48 @@ export class FakeApiServer {
         return;
       }
     }
+  }
+
+  /** Returns the stored record: changing it is a change made by somebody else. */
+  seedAgent(workspaceId: string, options: SeedAgentOptions = {}): FakeAgentRecord {
+    const createdAt = new Date(Date.UTC(2026, 11, 10, 0, 0, this.#agents.length)).toISOString();
+    const agent: FakeAgentRecord = {
+      id: `agt_${crypto.randomUUID()}`,
+      name: `agent-${this.#nextSeq()}`,
+      description: "",
+      environment: "production",
+      status: "active",
+      ...DEFAULT_AGENT_LIMITS,
+      grants: [],
+      createdAt,
+      updatedAt: createdAt,
+      archivedAt: null,
+      version: 1,
+      ...options,
+      workspaceId,
+    };
+    this.#agents.push(agent);
+    return agent;
+  }
+
+  /** Returns the stored record: changing it is a change made by somebody else. */
+  seedAgentKey(agent: FakeAgentRecord, options: SeedAgentKeyOptions = {}): FakeAgentKeyRecord {
+    const mode = options.mode ?? "live";
+    const key: FakeAgentKeyRecord = {
+      id: `key_${crypto.randomUUID()}`,
+      keyPrefix: `vf_${mode}_${randomKeyPart()}`.slice(0, KEY_PREFIX_LENGTH),
+      mode,
+      createdAt: new Date(Date.UTC(2026, 11, 11, 0, 0, this.#agentKeys.length)).toISOString(),
+      expiresAt: null,
+      lastUsedAt: null,
+      revokedAt: null,
+      revokeReason: null,
+      ...options,
+      agentId: agent.id,
+      workspaceId: agent.workspaceId,
+    };
+    this.#agentKeys.push(key);
+    return key;
   }
 
   getWorkspace(workspaceId: string): FakeWorkspaceRecord | undefined {
@@ -583,6 +817,58 @@ export class FakeApiServer {
     const inviteMatch = /^\/api\/v1\/workspaces\/([^/]+)\/invites\/([^/]+)$/.exec(url.pathname);
     if (inviteMatch !== null && method === "DELETE") {
       return this.#handleCancelInvite(authorization, inviteMatch[1] ?? "", inviteMatch[2] ?? "");
+    }
+
+    const agentsMatch = /^\/api\/v1\/workspaces\/([^/]+)\/agents$/.exec(url.pathname);
+    if (agentsMatch !== null) {
+      const workspaceId = agentsMatch[1] ?? "";
+      if (method === "GET") {
+        return this.#handleListAgents(authorization, workspaceId, url.searchParams);
+      }
+      if (method === "POST") {
+        return this.#handleCreateAgent(authorization, workspaceId, body);
+      }
+    }
+
+    const agentMatch = /^\/api\/v1\/workspaces\/([^/]+)\/agents\/([^/]+)$/.exec(url.pathname);
+    if (agentMatch !== null) {
+      const workspaceId = agentMatch[1] ?? "";
+      const agentId = agentMatch[2] ?? "";
+      if (method === "GET") {
+        return this.#handleGetAgent(authorization, workspaceId, agentId);
+      }
+      if (method === "PATCH") {
+        return this.#handleUpdateAgent(authorization, workspaceId, agentId, body);
+      }
+      if (method === "DELETE") {
+        return this.#handleArchiveAgent(authorization, workspaceId, agentId);
+      }
+    }
+
+    const agentKeysMatch = /^\/api\/v1\/workspaces\/([^/]+)\/agents\/([^/]+)\/keys$/.exec(
+      url.pathname,
+    );
+    if (agentKeysMatch !== null) {
+      const workspaceId = agentKeysMatch[1] ?? "";
+      const agentId = agentKeysMatch[2] ?? "";
+      if (method === "GET") {
+        return this.#handleListAgentKeys(authorization, workspaceId, agentId, url.searchParams);
+      }
+      if (method === "POST") {
+        return this.#handleCreateAgentKey(authorization, workspaceId, agentId, body);
+      }
+    }
+
+    const revokeKeyMatch = /^\/api\/v1\/workspaces\/([^/]+)\/keys\/([^/]+)\/revoke$/.exec(
+      url.pathname,
+    );
+    if (revokeKeyMatch !== null && method === "POST") {
+      return this.#handleRevokeAgentKey(
+        authorization,
+        revokeKeyMatch[1] ?? "",
+        revokeKeyMatch[2] ?? "",
+        body,
+      );
     }
 
     return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
@@ -1392,6 +1678,364 @@ export class FakeApiServer {
     const envelope: MessageResponse = {
       statusCode: 200,
       message: "Invite cancelled",
+    };
+    return this.#json(200, envelope);
+  }
+
+  /** Null when the member may change agents and keys, else the 403 (or the access error). */
+  #refuseUnlessAgentManager(authorization: string | null, workspaceId: string): Response | null {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    if (ctx.member.role !== "owner" && ctx.member.role !== "admin") {
+      return this.#errorJson(403, "VF_FORBIDDEN", `req_${this.#nextSeq()}`);
+    }
+    return null;
+  }
+
+  #findAgent(workspaceId: string, agentId: string): FakeAgentRecord | undefined {
+    return this.#agents.find((a) => a.workspaceId === workspaceId && a.id === agentId);
+  }
+
+  #agentNameTaken(workspaceId: string, name: string): boolean {
+    return this.#agents.some(
+      (a) => a.workspaceId === workspaceId && a.name === name && a.archivedAt === null,
+    );
+  }
+
+  #handleListAgents(
+    authorization: string | null,
+    workspaceId: string,
+    searchParams: URLSearchParams,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+
+    const page = parsePageParam(searchParams.get("page"), 1, 1, 10000);
+    const limit = parsePageParam(searchParams.get("limit"), 50, 1, 100);
+    const status = searchParams.get("status");
+    if (
+      page === null ||
+      limit === null ||
+      (status !== null && status !== "archived" && !isOneOf(AGENT_STATUSES, status))
+    ) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+
+    const agents = this.#agents.filter((agent) => {
+      if (agent.workspaceId !== workspaceId) {
+        return false;
+      }
+      if (status === "archived") {
+        return agent.archivedAt !== null;
+      }
+      return agent.archivedAt === null && (status === null || agent.status === status);
+    });
+
+    const totalItems = agents.length;
+    const start = (page - 1) * limit;
+    const envelope: AgentResponsePage = {
+      statusCode: 200,
+      message: "Agents retrieved.",
+      data: agents.slice(start, start + limit).map(toAgentResponse),
+      meta: { page, limit, totalItems, totalPages: Math.ceil(totalItems / limit) },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleCreateAgent(
+    authorization: string | null,
+    workspaceId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+    const name = parsed["name"];
+    const details = [
+      ...unknownFieldDetails(parsed, ["name", ...AGENT_SETTING_FIELDS]),
+      ...agentSettingDetails(parsed),
+    ];
+    if (parsed["environment"] === undefined) {
+      details.push({ field: "environment", rule: "isIn" });
+    }
+    if (typeof name !== "string" || !AGENT_NAME_PATTERN.test(name)) {
+      details.push({ field: "name", rule: "pattern" });
+    }
+    if (typeof name !== "string" || details.length > 0) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, details);
+    }
+    if (this.#agentNameTaken(workspaceId, name)) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+
+    const agent = this.seedAgent(workspaceId, { ...agentSettingsFrom(parsed), name });
+    const envelope: AgentResponseEnvelope = {
+      statusCode: 201,
+      message: "Agent created.",
+      data: toAgentResponse(agent),
+    };
+    return this.#json(201, envelope);
+  }
+
+  #handleGetAgent(authorization: string | null, workspaceId: string, agentId: string): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const agent = this.#findAgent(workspaceId, agentId);
+    if (agent === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const envelope: AgentDetailResponseEnvelope = {
+      statusCode: 200,
+      message: "Agent retrieved.",
+      data: { ...toAgentResponse(agent), grants: agent.grants },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleUpdateAgent(
+    authorization: string | null,
+    workspaceId: string,
+    agentId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+    const { version, status } = parsed;
+    const details = [
+      ...unknownFieldDetails(parsed, ["version", "status", ...AGENT_SETTING_FIELDS]),
+      ...agentSettingDetails(parsed),
+    ];
+    if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
+      details.push({ field: "version", rule: "isInt" });
+    }
+    if (status !== undefined && !isOneOf(AGENT_STATUSES, status)) {
+      details.push({ field: "status", rule: "isIn" });
+    }
+    if (details.length > 0) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, details);
+    }
+
+    const agent = this.#findAgent(workspaceId, agentId);
+    if (agent === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    if (agent.archivedAt !== null) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    if (version !== agent.version) {
+      return this.#errorJson(409, "VF_VERSION_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+
+    const before = JSON.stringify(agent);
+    Object.assign(
+      agent,
+      agentSettingsFrom(parsed),
+      isOneOf(AGENT_STATUSES, status) ? { status } : {},
+    );
+    if (JSON.stringify(agent) !== before) {
+      agent.version += 1;
+      agent.updatedAt = new Date().toISOString();
+    }
+
+    const envelope: AgentResponseEnvelope = {
+      statusCode: 200,
+      message: "Agent updated.",
+      data: toAgentResponse(agent),
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleArchiveAgent(
+    authorization: string | null,
+    workspaceId: string,
+    agentId: string,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const agent = this.#findAgent(workspaceId, agentId);
+    if (agent === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    if (agent.archivedAt !== null) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+
+    const now = new Date().toISOString();
+    agent.archivedAt = now;
+    agent.updatedAt = now;
+    agent.version += 1;
+    for (const key of this.#agentKeys) {
+      if (key.agentId === agent.id && agentKeyState(key) === "active") {
+        key.revokedAt = now;
+        key.revokeReason = "other";
+      }
+    }
+
+    const envelope: AgentResponseEnvelope = {
+      statusCode: 200,
+      message: "Agent archived.",
+      data: toAgentResponse(agent),
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleListAgentKeys(
+    authorization: string | null,
+    workspaceId: string,
+    agentId: string,
+    searchParams: URLSearchParams,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+
+    const page = parsePageParam(searchParams.get("page"), 1, 1, 10000);
+    const limit = parsePageParam(searchParams.get("limit"), 50, 1, 100);
+    if (page === null || limit === null) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+    const agent = this.#findAgent(workspaceId, agentId);
+    if (agent === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+
+    const newestFirst = this.#agentKeys
+      .filter((key) => key.agentId === agent.id)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const totalItems = newestFirst.length;
+    const start = (page - 1) * limit;
+    const envelope: AgentKeyResponsePage = {
+      statusCode: 200,
+      message: "Keys retrieved.",
+      data: newestFirst.slice(start, start + limit).map(toAgentKeyResponse),
+      meta: { page, limit, totalItems, totalPages: Math.ceil(totalItems / limit) },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleCreateAgentKey(
+    authorization: string | null,
+    workspaceId: string,
+    agentId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+    const { mode = "live", expiresAt } = parsed;
+    const details = unknownFieldDetails(parsed, ["mode", "expiresAt"]);
+    if (!isOneOf(AGENT_KEY_MODES, mode)) {
+      details.push({ field: "mode", rule: "isIn" });
+    }
+    const now = Date.now();
+    if (expiresAt !== undefined) {
+      const lifetime = typeof expiresAt === "string" ? Date.parse(expiresAt) - now : Number.NaN;
+      if (Number.isNaN(lifetime)) {
+        details.push({ field: "expiresAt", rule: "isRFC3339" });
+      } else if (lifetime <= 0 || lifetime > MAX_KEY_LIFETIME_MS) {
+        details.push({ field: "expiresAt", rule: "range" });
+      }
+    }
+    if (!isOneOf(AGENT_KEY_MODES, mode) || details.length > 0) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, details);
+    }
+
+    const agent = this.#findAgent(workspaceId, agentId);
+    if (agent === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    if (agent.archivedAt !== null) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    const activeKeys = this.#agentKeys.filter(
+      (key) => key.agentId === agent.id && agentKeyState(key) === "active",
+    );
+    if (activeKeys.length >= MAX_ACTIVE_KEYS) {
+      return this.#errorJson(409, "VF_KEY_LIMIT", `req_${this.#nextSeq()}`);
+    }
+
+    const secret = `vf_${mode}_${randomKeyPart()}`;
+    this.#issuedAgentKeys.push(secret);
+    const key = this.seedAgentKey(agent, {
+      mode,
+      keyPrefix: secret.slice(0, KEY_PREFIX_LENGTH),
+      createdAt: new Date(now).toISOString(),
+      expiresAt: typeof expiresAt === "string" ? new Date(expiresAt).toISOString() : null,
+    });
+    const envelope: CreatedAgentKeyResponseEnvelope = {
+      statusCode: 201,
+      message: "Key created.",
+      data: { ...toAgentKeyResponse(key), secret },
+    };
+    return this.#json(201, envelope);
+  }
+
+  #handleRevokeAgentKey(
+    authorization: string | null,
+    workspaceId: string,
+    keyId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`);
+    }
+    const { reason = "other" } = parsed;
+    const details = unknownFieldDetails(parsed, ["reason"]);
+    if (!isOneOf(KEY_REVOKE_REASONS, reason)) {
+      details.push({ field: "reason", rule: "isIn" });
+    }
+    if (!isOneOf(KEY_REVOKE_REASONS, reason) || details.length > 0) {
+      return this.#errorJson(400, "VF_VALIDATION_FAILED", `req_${this.#nextSeq()}`, details);
+    }
+
+    const key = this.#agentKeys.find((k) => k.workspaceId === workspaceId && k.id === keyId);
+    if (key === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    if (key.revokedAt !== null) {
+      return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    key.revokedAt = new Date().toISOString();
+    key.revokeReason = reason;
+
+    const envelope: AgentKeyResponseEnvelope = {
+      statusCode: 200,
+      message: "Key revoked.",
+      data: toAgentKeyResponse(key),
     };
     return this.#json(200, envelope);
   }

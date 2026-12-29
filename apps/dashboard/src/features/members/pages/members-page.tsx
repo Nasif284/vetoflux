@@ -13,7 +13,7 @@ import {
   TableRow,
 } from "../../../shared/ui/table.tsx";
 import { useSession } from "../../auth/index.ts";
-import { canManageMembers, useCurrentWorkspace } from "../../workspaces/index.ts";
+import { canManageMembers, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
 import { CancelInviteDialog } from "../components/cancel-invite-dialog.tsx";
 import { ChangeRoleDialog, type PendingRoleChange } from "../components/change-role-dialog.tsx";
 import {
@@ -176,196 +176,198 @@ export function MembersPage() {
   const membersPanelId = useId();
 
   return (
-    <div className="flex flex-col gap-24">
+    <WorkspacePage breadcrumb={{ section: "Settings", current: "Members" }}>
       <div className="flex flex-col gap-24">
-        <div className="flex flex-col gap-4">
-          <h1 className="text-heading-1 text-text-primary">Settings</h1>
-          <p className="text-body text-text-secondary">
-            {workspace.name} workspace · changes apply to everyone in it
-          </p>
-        </div>
-
-        <div className="flex items-center border-b border-border-default" role="tablist">
-          <button
-            type="button"
-            id={membersTabId}
-            role="tab"
-            aria-selected="true"
-            aria-controls={membersPanelId}
-            className="border-b-2 border-text-primary pb-8 text-body-medium text-text-primary cursor-pointer"
-          >
-            Members
-          </button>
-        </div>
-      </div>
-
-      <div
-        id={membersPanelId}
-        role="tabpanel"
-        aria-labelledby={membersTabId}
-        className="flex flex-col gap-24"
-      >
-        <div className="flex items-start justify-between gap-16">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-heading-3 text-text-primary">
-              {membersQuery.isPending || membersQuery.isError
-                ? "Members"
-                : `${String(membersCount)} ${membersCount === 1 ? "member" : "members"}`}
-            </h2>
-            <p className="text-small text-text-secondary">
-              Roles apply to the whole workspace. There is always at least one owner.
+        <div className="flex flex-col gap-24">
+          <div className="flex flex-col gap-4">
+            <h1 className="text-heading-1 text-text-primary">Settings</h1>
+            <p className="text-body text-text-secondary">
+              {workspace.name} workspace · changes apply to everyone in it
             </p>
           </div>
-          {canManage ? (
-            <Button
-              variant="primary"
-              icon={<IconPlus size={16} />}
-              onClick={() => {
-                setInviteDialogError(null);
-                setInviteFieldError(null);
-                setInviteDialogOpen(true);
-              }}
+
+          <div className="flex items-center border-b border-border-default" role="tablist">
+            <button
+              type="button"
+              id={membersTabId}
+              role="tab"
+              aria-selected="true"
+              aria-controls={membersPanelId}
+              className="border-b-2 border-text-primary pb-8 text-body-medium text-text-primary cursor-pointer"
             >
-              Invite teammate
-            </Button>
+              Members
+            </button>
+          </div>
+        </div>
+
+        <div
+          id={membersPanelId}
+          role="tabpanel"
+          aria-labelledby={membersTabId}
+          className="flex flex-col gap-24"
+        >
+          <div className="flex items-start justify-between gap-16">
+            <div className="flex flex-col gap-2">
+              <h2 className="text-heading-3 text-text-primary">
+                {membersQuery.isPending || membersQuery.isError
+                  ? "Members"
+                  : `${String(membersCount)} ${membersCount === 1 ? "member" : "members"}`}
+              </h2>
+              <p className="text-small text-text-secondary">
+                Roles apply to the whole workspace. There is always at least one owner.
+              </p>
+            </div>
+            {canManage ? (
+              <Button
+                variant="primary"
+                icon={<IconPlus size={16} />}
+                onClick={() => {
+                  setInviteDialogError(null);
+                  setInviteFieldError(null);
+                  setInviteDialogOpen(true);
+                }}
+              >
+                Invite teammate
+              </Button>
+            ) : null}
+          </div>
+
+          {membersQuery.isPending ? (
+            <div aria-label="Loading members">
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeaderCell className="w-[380px]">Person</TableHeaderCell>
+                    <TableHeaderCell className="w-[200px]">Role</TableHeaderCell>
+                    <TableHeaderCell className="w-[276px]">Joined</TableHeaderCell>
+                    <TableHeaderCell className="w-[276px]">{null}</TableHeaderCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {[0, 1, 2, 3].map((row) => (
+                    <TableRow key={row}>
+                      <TableCell>
+                        <div className="h-[12px] w-[140px] animate-pulse rounded-sm bg-bg-subtle" />
+                      </TableCell>
+                      <TableCell>
+                        <div className="h-[12px] w-[80px] animate-pulse rounded-sm bg-bg-subtle" />
+                      </TableCell>
+                      <TableCell>
+                        <div className="h-[12px] w-[96px] animate-pulse rounded-sm bg-bg-subtle" />
+                      </TableCell>
+                      <TableCell>
+                        <div className="h-[12px] w-[48px] animate-pulse rounded-sm bg-bg-subtle" />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : membersQuery.isError ? (
+            (() => {
+              const loadError = mapMembersLoadError(membersQuery.error);
+              return (
+                <Banner
+                  tone={loadError.tone}
+                  title={loadError.title}
+                  message={loadError.message}
+                  action={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        void membersQuery.refetch();
+                      }}
+                    >
+                      Retry
+                    </Button>
+                  }
+                />
+              );
+            })()
+          ) : (
+            <MembersTable
+              data={membersQuery.data}
+              myRole={workspace.myRole}
+              currentUserId={currentUserId}
+              onPageChange={handlePageChange}
+              onSelectRole={(member, nextRole) => {
+                setDialogError(null);
+                setPendingRoleChange({ member, nextRole });
+              }}
+              onRemoveMember={(member) => {
+                setRemoveDialogError(null);
+                setPendingRemoveMember(member);
+              }}
+            />
+          )}
+
+          {canManage ? (
+            <PendingInvitesSection
+              isPending={invitesQuery.isPending}
+              isError={invitesQuery.isError}
+              error={invitesQuery.isError ? mapInvitesLoadError(invitesQuery.error) : null}
+              data={invitesQuery.data}
+              onPageChange={handleInvitesPageChange}
+              onRetry={() => {
+                void invitesQuery.refetch();
+              }}
+              onCancelInvite={(invite) => {
+                setCancelInviteError(null);
+                setPendingCancelInvite(invite);
+              }}
+            />
           ) : null}
         </div>
 
-        {membersQuery.isPending ? (
-          <div aria-label="Loading members">
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell className="w-[380px]">Person</TableHeaderCell>
-                  <TableHeaderCell className="w-[200px]">Role</TableHeaderCell>
-                  <TableHeaderCell className="w-[276px]">Joined</TableHeaderCell>
-                  <TableHeaderCell className="w-[276px]">{null}</TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {[0, 1, 2, 3].map((row) => (
-                  <TableRow key={row}>
-                    <TableCell>
-                      <div className="h-[12px] w-[140px] animate-pulse rounded-sm bg-bg-subtle" />
-                    </TableCell>
-                    <TableCell>
-                      <div className="h-[12px] w-[80px] animate-pulse rounded-sm bg-bg-subtle" />
-                    </TableCell>
-                    <TableCell>
-                      <div className="h-[12px] w-[96px] animate-pulse rounded-sm bg-bg-subtle" />
-                    </TableCell>
-                    <TableCell>
-                      <div className="h-[12px] w-[48px] animate-pulse rounded-sm bg-bg-subtle" />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        ) : membersQuery.isError ? (
-          (() => {
-            const loadError = mapMembersLoadError(membersQuery.error);
-            return (
-              <Banner
-                tone={loadError.tone}
-                title={loadError.title}
-                message={loadError.message}
-                action={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      void membersQuery.refetch();
-                    }}
-                  >
-                    Retry
-                  </Button>
-                }
-              />
-            );
-          })()
-        ) : (
-          <MembersTable
-            data={membersQuery.data}
-            myRole={workspace.myRole}
-            currentUserId={currentUserId}
-            onPageChange={handlePageChange}
-            onSelectRole={(member, nextRole) => {
-              setDialogError(null);
-              setPendingRoleChange({ member, nextRole });
-            }}
-            onRemoveMember={(member) => {
-              setRemoveDialogError(null);
-              setPendingRemoveMember(member);
-            }}
-          />
-        )}
+        <ChangeRoleDialog
+          pending={effectivePendingRoleChange}
+          isPending={changeRoleMutation.isPending}
+          error={dialogError}
+          onCancel={() => {
+            setDialogError(null);
+            setPendingRoleChange(null);
+          }}
+          onConfirm={handleConfirmRoleChange}
+        />
 
-        {canManage ? (
-          <PendingInvitesSection
-            isPending={invitesQuery.isPending}
-            isError={invitesQuery.isError}
-            error={invitesQuery.isError ? mapInvitesLoadError(invitesQuery.error) : null}
-            data={invitesQuery.data}
-            onPageChange={handleInvitesPageChange}
-            onRetry={() => {
-              void invitesQuery.refetch();
+        <RemoveMemberDialog
+          member={pendingRemoveMember}
+          workspaceName={workspace.name}
+          isPending={removeMemberMutation.isPending}
+          error={removeDialogError}
+          onCancel={() => {
+            setRemoveDialogError(null);
+            setPendingRemoveMember(null);
+          }}
+          onConfirm={handleConfirmRemoveMember}
+        />
+
+        {inviteDialogOpen ? (
+          <InviteTeammateDialog
+            isPending={createInviteMutation.isPending}
+            submitError={inviteDialogError}
+            fieldError={inviteFieldError}
+            onClose={() => {
+              setInviteDialogError(null);
+              setInviteFieldError(null);
+              setInviteDialogOpen(false);
             }}
-            onCancelInvite={(invite) => {
-              setCancelInviteError(null);
-              setPendingCancelInvite(invite);
-            }}
+            onSubmit={handleCreateInvite}
           />
         ) : null}
-      </div>
 
-      <ChangeRoleDialog
-        pending={effectivePendingRoleChange}
-        isPending={changeRoleMutation.isPending}
-        error={dialogError}
-        onCancel={() => {
-          setDialogError(null);
-          setPendingRoleChange(null);
-        }}
-        onConfirm={handleConfirmRoleChange}
-      />
-
-      <RemoveMemberDialog
-        member={pendingRemoveMember}
-        workspaceName={workspace.name}
-        isPending={removeMemberMutation.isPending}
-        error={removeDialogError}
-        onCancel={() => {
-          setRemoveDialogError(null);
-          setPendingRemoveMember(null);
-        }}
-        onConfirm={handleConfirmRemoveMember}
-      />
-
-      {inviteDialogOpen ? (
-        <InviteTeammateDialog
-          isPending={createInviteMutation.isPending}
-          submitError={inviteDialogError}
-          fieldError={inviteFieldError}
-          onClose={() => {
-            setInviteDialogError(null);
-            setInviteFieldError(null);
-            setInviteDialogOpen(false);
+        <CancelInviteDialog
+          invite={pendingCancelInvite}
+          isPending={cancelInviteMutation.isPending}
+          error={cancelInviteError}
+          onKeep={() => {
+            setCancelInviteError(null);
+            setPendingCancelInvite(null);
           }}
-          onSubmit={handleCreateInvite}
+          onConfirm={handleConfirmCancelInvite}
         />
-      ) : null}
-
-      <CancelInviteDialog
-        invite={pendingCancelInvite}
-        isPending={cancelInviteMutation.isPending}
-        error={cancelInviteError}
-        onKeep={() => {
-          setCancelInviteError(null);
-          setPendingCancelInvite(null);
-        }}
-        onConfirm={handleConfirmCancelInvite}
-      />
-    </div>
+      </div>
+    </WorkspacePage>
   );
 }

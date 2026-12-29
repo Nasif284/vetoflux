@@ -5,6 +5,10 @@ export function canManageMembers(myRole: WorkspaceRole): boolean {
   return myRole === Roles.OWNER || myRole === Roles.ADMIN;
 }
 
+export function canManageAgents(myRole: WorkspaceRole): boolean {
+  return myRole === Roles.OWNER || myRole === Roles.ADMIN;
+}
+
 export function rolesICanAssign(
   myRole: WorkspaceRole,
   targetRole: WorkspaceRole,

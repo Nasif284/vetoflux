@@ -14,7 +14,7 @@ export interface SidebarItemProps {
   readonly label: string;
   readonly icon?: ReactNode;
   readonly active?: boolean;
-  readonly count?: number;
+  readonly count?: ReactNode;
   readonly onClick?: () => void;
 }
 
@@ -26,13 +26,7 @@ export function SidebarSection({ label }: SidebarSectionProps) {
   );
 }
 
-export function SidebarItem({
-  label,
-  icon,
-  active = false,
-  count,
-  onClick,
-}: SidebarItemProps) {
+export function SidebarItem({ label, icon, active = false, count, onClick }: SidebarItemProps) {
   const stateClasses = active
     ? "border border-border-default bg-bg-raised shadow-small text-body-medium text-text-primary"
     : "text-body text-text-secondary hover:bg-bg-muted hover:text-text-primary";
@@ -40,16 +34,13 @@ export function SidebarItem({
   return (
     <button
       type="button"
+      aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={`flex h-[32px] w-full items-center gap-8 rounded-md px-8 py-6 text-left transition-colors cursor-pointer ${stateClasses}`}
     >
       {icon !== undefined ? <span className="shrink-0">{icon}</span> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count !== undefined ? (
-        <span className="flex h-[20px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-bg-muted px-6 text-small-medium text-text-secondary">
-          {count}
-        </span>
-      ) : null}
+      {count}
     </button>
   );
 }

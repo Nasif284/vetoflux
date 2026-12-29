@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
-import { AppSidebar, SidebarItem } from "../../../shared/ui/app-sidebar.tsx";
-import { AppTopBar } from "../../../shared/ui/app-top-bar.tsx";
-import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
+import { AppSidebar, SidebarItem, SidebarSection } from "../../../shared/ui/app-sidebar.tsx";
+import { IconAgents } from "../../../shared/ui/icons/agents.tsx";
 import { IconSettings } from "../../../shared/ui/icons/settings.tsx";
 import { Logo } from "../../../shared/ui/logo.tsx";
 import type {
@@ -12,13 +11,18 @@ import type {
 import { AccountMenu } from "./account-menu.tsx";
 import { WorkspaceSwitcherMenu } from "./workspace-switcher-menu.tsx";
 
+export type WorkspaceNavItem = "agents" | "settings";
+
 export interface WorkspaceShellProps {
   readonly workspace: CurrentWorkspace | null;
   readonly workspaces: readonly WorkspaceSummary[];
   readonly user: MeUserSummary;
+  readonly activeItem: WorkspaceNavItem | null;
   readonly onSelectWorkspace: (slug: string) => void;
   readonly onCreateWorkspace: () => void;
   readonly onNavigateMembers: () => void;
+  /** Left out when no workspace is open: then there are no agents to go to. */
+  readonly onNavigateAgents?: () => void;
   readonly children: ReactNode;
 }
 
@@ -26,9 +30,11 @@ export function WorkspaceShell({
   workspace,
   workspaces,
   user,
+  activeItem,
   onSelectWorkspace,
   onCreateWorkspace,
   onNavigateMembers,
+  onNavigateAgents,
   children,
 }: WorkspaceShellProps) {
   const displayWorkspaceName = workspace?.name ?? workspaces[0]?.name ?? "Select workspace";
@@ -55,11 +61,22 @@ export function WorkspaceShell({
           </>
         }
       >
+        {onNavigateAgents !== undefined ? (
+          <>
+            <SidebarSection label="Configure" />
+            <SidebarItem
+              label="Agents"
+              icon={<IconAgents size={16} />}
+              active={activeItem === "agents"}
+              onClick={onNavigateAgents}
+            />
+          </>
+        ) : null}
         <div className="flex-1" />
         <SidebarItem
           label="Settings"
           icon={<IconSettings size={16} />}
-          active
+          active={activeItem === "settings"}
           onClick={onNavigateMembers}
         />
         <AccountMenu
@@ -68,18 +85,7 @@ export function WorkspaceShell({
           role={displayWorkspaceRole}
         />
       </AppSidebar>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <AppTopBar
-          left={
-            <nav aria-label="Breadcrumb" className="flex items-center gap-6">
-              <span className="text-body text-text-secondary">Settings</span>
-              <IconChevronRight size={14} className="text-text-secondary" />
-              <span className="text-body-medium text-text-primary">Members</span>
-            </nav>
-          }
-        />
-        <main className="flex flex-1 flex-col gap-24 px-32 py-24">{children}</main>
-      </div>
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }
