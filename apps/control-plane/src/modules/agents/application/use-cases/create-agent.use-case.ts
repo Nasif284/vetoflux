@@ -15,7 +15,7 @@ import type {
   CreateAgentResult,
 } from "../ports/use-cases/create-agent.use-case.port.ts";
 import { agentLimitsPatch } from "./agent-limits-patch.ts";
-import { toAgentSummary } from "./agent-summary.ts";
+import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 
 export class CreateAgentUseCase implements CreateAgent {
   readonly #transaction: AgentsTransaction;

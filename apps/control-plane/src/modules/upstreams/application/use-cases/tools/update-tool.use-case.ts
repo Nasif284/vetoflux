@@ -11,7 +11,7 @@ import type {
   UpdateToolResult,
 } from "../../ports/use-cases/tools/update-tool.use-case.port.ts";
 import { checkedToolId } from "./checked-tool-ids.ts";
-import { toToolSummary } from "./tool-summary.ts";
+import { toToolSummary } from "../../mappers/tool-summary.mapper.ts";
 
 export class UpdateToolUseCase implements UpdateTool {
   readonly #transaction: ToolsTransaction;

@@ -1,5 +1,4 @@
 import { IdentityErrors } from "../../domain/errors/identity.errors.ts";
-import type { User } from "../../domain/entities/user.entity.ts";
 import { DisplayName } from "../../domain/value-objects/display-name.value-object.ts";
 import { UserId } from "../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { IdentityTransaction } from "../ports/services/identity-transaction.port.ts";
@@ -8,6 +7,7 @@ import type {
   UpdateUserProfileInput,
   UpdateUserProfileResult,
 } from "../ports/use-cases/update-user-profile.use-case.port.ts";
+import { toUserProfile } from "../mappers/user-profile.mapper.ts";
 
 export class UpdateUserProfileUseCase implements UpdateUserProfile {
   readonly #transaction: IdentityTransaction;
@@ -37,15 +37,6 @@ export class UpdateUserProfileUseCase implements UpdateUserProfile {
     if (saved === null) {
       throw IdentityErrors.signInAgain();
     }
-    return resultOf(saved);
+    return toUserProfile(saved);
   }
-}
-
-function resultOf(user: User): UpdateUserProfileResult {
-  return {
-    userId: user.id.value,
-    email: user.email.value,
-    displayName: user.displayName.value,
-    version: user.version,
-  };
 }

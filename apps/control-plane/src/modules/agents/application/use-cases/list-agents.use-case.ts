@@ -5,7 +5,7 @@ import type {
   ListAgentsInput,
   ListAgentsResult,
 } from "../ports/use-cases/list-agents.use-case.port.ts";
-import { toAgentSummary } from "./agent-summary.ts";
+import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 
 export class ListAgentsUseCase implements ListAgents {
   readonly #transaction: AgentsTransaction;

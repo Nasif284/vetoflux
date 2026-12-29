@@ -15,7 +15,7 @@ import type {
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
 import { credentialFromInput } from "./credential-from-input.ts";
 import { sealCredential } from "./seal-credential.ts";
-import { toUpstreamSummary } from "./upstream-summary.ts";
+import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
 export class RotateUpstreamCredentialUseCase implements RotateUpstreamCredential {
   readonly #transaction: UpstreamsTransaction;

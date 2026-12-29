@@ -17,6 +17,7 @@ import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
 import { ConfigChangeEventTypes } from "../../../domain/enums/config-change-event-type.enum.ts";
 import { ConfigChangeEntityTypes } from "../../../domain/enums/config-change-entity-type.enum.ts";
 import { Roles } from "../../../domain/enums/role.enum.ts";
+import { toCreateWorkspaceResult } from "../../mappers/create-workspace-result.mapper.ts";
 
 const IDEMPOTENCY_SCOPE = "POST /workspaces";
 const DEFAULT_TIME_ZONE = "UTC";
@@ -32,25 +33,6 @@ const STRING_FIELDS = [
   "auditRetentionClass",
   "createdAt",
 ] as const;
-
-function toResult(workspace: Workspace): CreateWorkspaceResult {
-  return {
-    id: workspace.id.value,
-    slug: workspace.slug.value,
-    name: workspace.name.value,
-    timeZone: workspace.timeZone.value,
-    status: workspace.status,
-    failModeWriteTools: workspace.failModeWriteTools,
-    failModeReadTools: workspace.failModeReadTools,
-    auditRetentionClass: workspace.auditRetentionClass,
-    dailyBudgetMicros: workspace.dailyBudgetMicros?.toString() ?? null,
-    restoreLlmReplies: workspace.restoreLlmReplies,
-    configVersion: workspace.configVersion,
-    createdAt: workspace.createdAt.toISOString(),
-    version: workspace.version,
-    myRole: Roles.OWNER,
-  };
-}
 
 function isCreateWorkspaceResult(value: unknown): value is CreateWorkspaceResult {
   if (typeof value !== "object" || value === null) {
@@ -150,7 +132,7 @@ export class CreateWorkspaceUseCase implements CreateWorkspace {
         occurredAt: now,
       });
 
-      const result = toResult(workspace);
+      const result = toCreateWorkspaceResult(workspace);
       if (claimedKeyId !== null) {
         await repositories.idempotencyKeys.complete(claimedKeyId, result);
       }

@@ -8,7 +8,7 @@ import type {
 } from "../../ports/use-cases/tools/reject-tool-fingerprint.use-case.port.ts";
 import { checkedToolFingerprintId, checkedToolId } from "./checked-tool-ids.ts";
 import { loadToolReview, recordToolReview } from "./tool-review.ts";
-import { toToolSummary } from "./tool-summary.ts";
+import { toToolSummary } from "../../mappers/tool-summary.mapper.ts";
 
 // A rejection changes nothing in the bundle, so it publishes no new config version.
 const NO_CONFIG_VERSION = 0n;

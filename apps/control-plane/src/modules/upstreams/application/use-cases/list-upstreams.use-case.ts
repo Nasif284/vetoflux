@@ -5,7 +5,7 @@ import type {
   ListUpstreamsInput,
   ListUpstreamsResult,
 } from "../ports/use-cases/list-upstreams.use-case.port.ts";
-import { toUpstreamSummary } from "./upstream-summary.ts";
+import { toUpstreamSummary } from "../mappers/upstream-summary.mapper.ts";
 
 export class ListUpstreamsUseCase implements ListUpstreams {
   readonly #transaction: UpstreamsTransaction;

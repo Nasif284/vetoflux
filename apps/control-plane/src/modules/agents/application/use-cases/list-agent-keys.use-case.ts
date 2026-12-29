@@ -7,7 +7,7 @@ import type {
   ListAgentKeysInput,
   ListAgentKeysResult,
 } from "../ports/use-cases/list-agent-keys.use-case.port.ts";
-import { toAgentKeySummary } from "./agent-key-summary.ts";
+import { toAgentKeySummary } from "../mappers/agent-key-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 
 export class ListAgentKeysUseCase implements ListAgentKeys {

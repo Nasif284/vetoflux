@@ -5,6 +5,7 @@ import type {
   GetUserProfileInput,
   GetUserProfileResult,
 } from "../ports/use-cases/get-user-profile.use-case.port.ts";
+import { toUserProfile } from "../mappers/user-profile.mapper.ts";
 
 export class GetUserProfileUseCase implements GetUserProfile {
   readonly #transaction: IdentityTransaction;
@@ -21,11 +22,6 @@ export class GetUserProfileUseCase implements GetUserProfile {
     if (user === null) {
       return null;
     }
-    return {
-      userId: user.id.value,
-      email: user.email.value,
-      displayName: user.displayName.value,
-      version: user.version,
-    };
+    return toUserProfile(user);
   }
 }

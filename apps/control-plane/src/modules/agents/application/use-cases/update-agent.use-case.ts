@@ -12,7 +12,7 @@ import type {
   UpdateAgentResult,
 } from "../ports/use-cases/update-agent.use-case.port.ts";
 import { agentLimitsPatch } from "./agent-limits-patch.ts";
-import { toAgentSummary } from "./agent-summary.ts";
+import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 
 export class UpdateAgentUseCase implements UpdateAgent {

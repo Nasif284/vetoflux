@@ -1,4 +1,3 @@
-import { PlainTextName } from "../../../../../shared/domain/value-objects/plain-text-name.value-object.ts";
 import type { Invite } from "../../../domain/entities/invite.entity.ts";
 import { RateLimitScopes } from "../../../domain/enums/rate-limit-scope.enum.ts";
 import { WorkspacesErrors } from "../../../domain/errors/workspaces.errors.ts";
@@ -13,6 +12,7 @@ import type {
   PreviewInviteInput,
   PreviewInviteResult,
 } from "../../ports/use-cases/invites/preview-invite.use-case.port.ts";
+import { toInvitePreview } from "../../mappers/invite-preview.mapper.ts";
 
 const MAX_TOKEN_LENGTH = 43;
 
@@ -79,13 +79,6 @@ export class PreviewInviteUseCase implements PreviewInvite {
     );
 
     const accountExists = await this.#accounts.exists(invite.email);
-    return {
-      workspaceName: PlainTextName.clean(workspaceName),
-      inviterDisplayName: PlainTextName.cleanOrNull(inviterName),
-      email: invite.email.value,
-      role: invite.role.value,
-      expiresAt: invite.expiresAt,
-      accountExists,
-    };
+    return toInvitePreview({ invite, workspaceName, inviterName, accountExists });
   }
 }

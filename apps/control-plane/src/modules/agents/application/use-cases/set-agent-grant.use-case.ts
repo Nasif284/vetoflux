@@ -17,7 +17,7 @@ import type {
 } from "../ports/use-cases/set-agent-grant.use-case.port.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
 import { checkedUpstreamId } from "./checked-upstream-id.ts";
-import { toGrantSummary } from "./grant-summary.ts";
+import { toGrantSummary } from "../mappers/grant-summary.mapper.ts";
 
 const MAX_GRANTS = 2_000;
 const MAX_LISTED_TOOL_NAMES = 10_000;

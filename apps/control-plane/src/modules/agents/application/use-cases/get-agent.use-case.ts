@@ -5,9 +5,9 @@ import type {
   GetAgentInput,
   GetAgentResult,
 } from "../ports/use-cases/get-agent.use-case.port.ts";
-import { toAgentSummary } from "./agent-summary.ts";
+import { toAgentSummary } from "../mappers/agent-summary.mapper.ts";
 import { checkedAgentId } from "./checked-agent-id.ts";
-import { toGrantSummary } from "./grant-summary.ts";
+import { toGrantSummary } from "../mappers/grant-summary.mapper.ts";
 
 export class GetAgentUseCase implements GetAgent {
   readonly #transaction: AgentsTransaction;

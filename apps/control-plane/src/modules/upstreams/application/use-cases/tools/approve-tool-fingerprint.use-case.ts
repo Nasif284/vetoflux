@@ -9,7 +9,7 @@ import type {
 } from "../../ports/use-cases/tools/approve-tool-fingerprint.use-case.port.ts";
 import { checkedToolFingerprintId, checkedToolId } from "./checked-tool-ids.ts";
 import { loadToolReview, recordToolReview } from "./tool-review.ts";
-import { toToolSummary } from "./tool-summary.ts";
+import { toToolSummary } from "../../mappers/tool-summary.mapper.ts";
 
 export class ApproveToolFingerprintUseCase implements ApproveToolFingerprint {
   readonly #transaction: ToolsTransaction;

@@ -1,5 +1,5 @@
-import type { Tool } from "../../../domain/entities/tool.entity.ts";
-import type { ToolSummary } from "../../ports/use-cases/tools/get-tool.use-case.port.ts";
+import type { Tool } from "../../domain/entities/tool.entity.ts";
+import type { ToolSummary } from "../ports/use-cases/tools/get-tool.use-case.port.ts";
 
 export function toToolSummary(tool: Tool): ToolSummary {
   const { labels } = tool;
