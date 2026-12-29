@@ -82,7 +82,7 @@ export function Dialog({
         {headerDivider ? (
           <>
             <div className="flex items-start justify-between gap-12 border-b border-border-default px-24 py-20">
-              <div className="flex min-w-0 flex-1 flex-col gap-4">
+              <div className="flex min-w-0 flex-1 flex-col gap-4 wrap-anywhere">
                 <h2 id={titleId} className="text-heading-2 text-text-primary">
                   {title}
                 </h2>

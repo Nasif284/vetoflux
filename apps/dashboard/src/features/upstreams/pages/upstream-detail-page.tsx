@@ -7,6 +7,7 @@ import { ErrorBanner } from "../components/error-banner.tsx";
 import { UpstreamDetailView } from "../components/upstream-detail-view.tsx";
 import { UpstreamNotFound } from "../components/upstream-not-found.tsx";
 import { useUpstream } from "../hooks/use-upstream.ts";
+import type { RenderToolsTab } from "../interfaces/tools-tab.interfaces.ts";
 import {
   isNotFound,
   mapLoadError,
@@ -17,11 +18,13 @@ import { parseUpstreamId } from "../validators/upstream-id.schema.ts";
 export interface UpstreamDetailPageProps {
   readonly buildUpstreamsPath: (slug: string) => string;
   readonly buildAgentPath: (slug: string, agentId: string) => string;
+  readonly renderToolsTab: RenderToolsTab;
 }
 
 export function UpstreamDetailPage({
   buildUpstreamsPath,
   buildAgentPath,
+  renderToolsTab,
 }: UpstreamDetailPageProps) {
   const workspace = useCurrentWorkspace();
   const params = useParams<{ upstreamId: string }>();
@@ -67,6 +70,7 @@ export function UpstreamDetailPage({
           canManage={canManageUpstreams(workspace.myRole)}
           upstreamsPath={upstreamsPath}
           buildAgentPath={(agentId) => buildAgentPath(workspace.slug, agentId)}
+          renderToolsTab={renderToolsTab}
         />
       ) : null}
     </WorkspacePage>

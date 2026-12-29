@@ -6,6 +6,8 @@ export const upstreamsQueryKeys = {
     [...workspacesQueryKeys.scope(workspaceId), "upstreams", { kind, page }] as const,
   upstreamsAll: (workspaceId: string) =>
     [...workspacesQueryKeys.scope(workspaceId), "upstreams"] as const,
+  everyUpstream: (workspaceId: string) =>
+    [...workspacesQueryKeys.scope(workspaceId), "upstreams", "all"] as const,
   upstream: (workspaceId: string, upstreamId: string | null) =>
     [...workspacesQueryKeys.scope(workspaceId), "upstream", upstreamId] as const,
   /** Roots of the tool lists and tool pages: a change to an upstream can change its tools. */

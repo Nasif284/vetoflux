@@ -4,14 +4,12 @@ import type { DisplayError } from "../../../shared/errors/error-copy.ts";
 import { TabPanel, Tabs } from "../../../shared/ui/tabs.tsx";
 import { UpstreamKinds } from "../constants/upstream-kinds.ts";
 import { UpstreamStatuses } from "../constants/upstream-statuses.ts";
-import {
-  LOCAL_UPSTREAM_TAB_ITEMS,
-  UPSTREAM_TAB_ITEMS,
-  type UpstreamTab,
-  UpstreamTabs,
-} from "../constants/upstream-tabs.ts";
+import { TAB_ITEMS, type UpstreamTab, UpstreamTabs } from "../constants/upstream-tabs.ts";
+import { useSyncTools } from "../hooks/use-sync-tools.ts";
 import { useUpdateUpstream } from "../hooks/use-update-upstream.ts";
+import type { RenderToolsTab } from "../interfaces/tools-tab.interfaces.ts";
 import type { UpstreamDetail } from "../interfaces/upstreams.interfaces.ts";
+import { mapSyncError, mapSyncErrorAboveTools } from "../messages/sync.messages.ts";
 import { LAST_SYNC_FAILED_COPY } from "../messages/upstreams.messages.ts";
 import { parseUpstreamTab } from "../validators/upstream-tab.schema.ts";
 import { ArchiveUpstreamDialog } from "./archive-upstream-dialog.tsx";
@@ -28,6 +26,7 @@ export interface UpstreamDetailViewProps {
   readonly canManage: boolean;
   readonly upstreamsPath: string;
   readonly buildAgentPath: (agentId: string) => string;
+  readonly renderToolsTab: RenderToolsTab;
 }
 
 type OpenDialog = "none" | "disable" | "archive" | "rotate";
@@ -38,6 +37,7 @@ export function UpstreamDetailView({
   canManage,
   upstreamsPath,
   buildAgentPath,
+  renderToolsTab,
 }: UpstreamDetailViewProps) {
   const tabsId = useId();
   const navigate = useNavigate();
@@ -47,8 +47,14 @@ export function UpstreamDetailView({
   const [openDialog, setOpenDialog] = useState<OpenDialog>("none");
   const [notice, setNotice] = useState<DisplayError | null>(null);
 
-  const isLocal = upstream.kind === UpstreamKinds.MCP_LOCAL;
-  const activeTab = isLocal ? UpstreamTabs.SETTINGS : parseUpstreamTab(searchParams.get("tab"));
+  const [syncError, setSyncError] = useState<unknown>(null);
+  const syncTools = useSyncTools(workspaceId);
+
+  const activeTab = parseUpstreamTab(searchParams.get("tab"), upstream.kind);
+  const canSync =
+    canManage &&
+    upstream.kind === UpstreamKinds.MCP_REMOTE &&
+    upstream.status !== UpstreamStatuses.DISABLED;
 
   function open(dialog: OpenDialog): void {
     setNotice(null);
@@ -61,31 +67,38 @@ export function UpstreamDetailView({
 
   function selectTab(tab: UpstreamTab): void {
     setNotice(null);
+    setSyncError(null);
     setSearchParams({ tab }, { replace: true });
   }
 
-  return (
-    <>
-      <UpstreamHeader
-        upstream={upstream}
-        canManage={canManage}
-        onArchive={() => {
-          open("archive");
-        }}
-      />
-      <Tabs
-        idPrefix={tabsId}
-        label="Upstream sections"
-        items={isLocal ? LOCAL_UPSTREAM_TAB_ITEMS : UPSTREAM_TAB_ITEMS}
-        activeId={activeTab}
-        onSelect={selectTab}
-      />
-      {upstream.status === UpstreamStatuses.UNREACHABLE ? (
-        <ErrorBanner error={LAST_SYNC_FAILED_COPY} />
-      ) : null}
-      <ErrorBanner error={notice} />
-      <TabPanel idPrefix={tabsId} activeId={activeTab}>
-        {activeTab === UpstreamTabs.SETTINGS ? (
+  function sync(): void {
+    setNotice(null);
+    setSyncError(null);
+    syncTools.mutate(upstream, {
+      onError: (error) => {
+        setSyncError(error);
+      },
+    });
+  }
+
+  function syncErrorCopy(): DisplayError | null {
+    if (syncError === null) {
+      return null;
+    }
+    return activeTab === UpstreamTabs.TOOLS
+      ? mapSyncErrorAboveTools(syncError, upstream.lastSyncedAt)
+      : mapSyncError(syncError);
+  }
+
+  const syncProps = {
+    isSyncing: syncTools.isPending,
+    ...(canSync ? { onSync: sync } : {}),
+  };
+
+  function renderTab() {
+    switch (activeTab) {
+      case UpstreamTabs.SETTINGS:
+        return (
           <UpstreamSettingsTab
             settingsUpdate={settingsUpdate}
             statusUpdate={statusUpdate}
@@ -97,7 +110,9 @@ export function UpstreamDetailView({
             }}
             onNotice={setNotice}
           />
-        ) : (
+        );
+      case UpstreamTabs.CREDENTIAL:
+        return (
           <UpstreamCredentialTab
             upstream={upstream}
             canManage={canManage}
@@ -105,7 +120,40 @@ export function UpstreamDetailView({
               open("rotate");
             }}
           />
-        )}
+        );
+      case UpstreamTabs.TOOLS:
+        return renderToolsTab({
+          upstreamId: upstream.id,
+          lastSyncedAt: upstream.lastSyncedAt,
+          ...syncProps,
+        });
+    }
+  }
+
+  return (
+    <>
+      <UpstreamHeader
+        upstream={upstream}
+        canManage={canManage}
+        {...syncProps}
+        onArchive={() => {
+          open("archive");
+        }}
+      />
+      <Tabs
+        idPrefix={tabsId}
+        label="Upstream sections"
+        items={TAB_ITEMS[upstream.kind]}
+        activeId={activeTab}
+        onSelect={selectTab}
+      />
+      {upstream.status === UpstreamStatuses.UNREACHABLE && syncError === null ? (
+        <ErrorBanner error={LAST_SYNC_FAILED_COPY} />
+      ) : null}
+      <ErrorBanner error={syncErrorCopy()} />
+      <ErrorBanner error={notice} />
+      <TabPanel idPrefix={tabsId} activeId={activeTab}>
+        {renderTab()}
       </TabPanel>
       {openDialog === "disable" ? (
         <DisableUpstreamDialog

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { SessionProvider } from "../features/auth/index.ts";
+import { ToastProvider } from "../shared/ui/toast-provider.tsx";
 
 export interface ProvidersProps {
   readonly apiBaseUrl: string;
@@ -30,7 +31,9 @@ export function Providers({ apiBaseUrl, queryClient: injectedClient, children }:
 
   return (
     <QueryClientProvider client={client}>
-      <SessionProvider apiBaseUrl={apiBaseUrl}>{children}</SessionProvider>
+      <SessionProvider apiBaseUrl={apiBaseUrl}>
+        <ToastProvider>{children}</ToastProvider>
+      </SessionProvider>
     </QueryClientProvider>
   );
 }

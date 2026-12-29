@@ -69,6 +69,25 @@ export function createMembersService(http: HttpClient) {
       );
       return toMembersPageData(response);
     },
+    /** Every member of the workspace: user id to display name. */
+    async listMemberNames(
+      workspaceId: string,
+      signal?: AbortSignal,
+    ): Promise<ReadonlyMap<string, string>> {
+      const names = new Map<string, string>();
+      let totalPages = 1;
+      for (let page = 1; page <= totalPages; page += 1) {
+        const response = await http.request<MemberResponsePage>(
+          `/api/v1/workspaces/${workspaceId}/members?page=${String(page)}&limit=100`,
+          { signal },
+        );
+        for (const member of response.data) {
+          names.set(member.userId, member.displayName);
+        }
+        totalPages = response.meta.totalPages;
+      }
+      return names;
+    },
     async changeMemberRole(
       workspaceId: string,
       input: ChangeMemberRoleInput,

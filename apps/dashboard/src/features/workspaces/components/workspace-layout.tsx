@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { Banner } from "../../../shared/ui/banner.tsx";
@@ -19,6 +19,8 @@ export interface WorkspaceLayoutProps {
   readonly buildNewWorkspacePath: (slug?: string) => string;
   readonly buildAgentsPath: (slug: string) => string;
   readonly buildUpstreamsPath: (slug: string) => string;
+  readonly buildToolsPath: (slug: string) => string;
+  readonly toolsCount: ReactNode;
 }
 
 function isInside(pathname: string, sectionPath: string): boolean {
@@ -31,6 +33,8 @@ export function WorkspaceLayout({
   buildNewWorkspacePath,
   buildAgentsPath,
   buildUpstreamsPath,
+  buildToolsPath,
+  toolsCount,
 }: WorkspaceLayoutProps) {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -167,6 +171,7 @@ export function WorkspaceLayout({
   const sections: readonly { readonly item: WorkspaceNavItem; readonly path: string }[] = [
     { item: "agents", path: buildAgentsPath(workspace.slug) },
     { item: "upstreams", path: buildUpstreamsPath(workspace.slug) },
+    { item: "tools", path: buildToolsPath(workspace.slug) },
     { item: "settings", path: buildMembersPath(workspace.slug) },
   ];
   const activeItem = sections.find(({ path }) => isInside(pathname, path))?.item ?? null;
@@ -193,6 +198,10 @@ export function WorkspaceLayout({
         onNavigateUpstreams={() => {
           void navigate(buildUpstreamsPath(workspace.slug));
         }}
+        onNavigateTools={() => {
+          void navigate(buildToolsPath(workspace.slug));
+        }}
+        toolsCount={toolsCount}
       >
         <Outlet />
       </WorkspaceShell>

@@ -9,6 +9,7 @@ export type RotateUpstreamCredentialRequest =
   components["schemas"]["RotateUpstreamCredentialRequest"];
 export type TestUpstreamConnectionRequest = components["schemas"]["TestUpstreamConnectionRequest"];
 export type ConnectionTestResponse = components["schemas"]["ConnectionTestResponse"];
+export type SyncResultResponse = components["schemas"]["SyncResultResponse"];
 export type PageMeta = components["schemas"]["PageMeta"];
 
 export type UpstreamKind = UpstreamResponse["kind"];
@@ -93,4 +94,15 @@ export interface UpstreamChanges {
 /** `version` is the upstream's version as last read. */
 export interface UpdateUpstreamInput extends UpstreamChanges {
   readonly version: number;
+}
+
+export interface SyncResult {
+  readonly added: number;
+  readonly changed: number;
+  readonly removed: number;
+  /** Tools that the server had removed before and lists again. */
+  readonly restored: number;
+  /** Every listed tool that waits for a review, not only those this sync held. */
+  readonly held: number;
+  readonly toolCount: number;
 }
