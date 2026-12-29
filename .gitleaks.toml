@@ -24,3 +24,10 @@ regexTarget = "secret"
 regexes = [
   '''^feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308$''',
 ]
+
+[[allowlists]]
+description = "Made-up upstream credential in dashboard tests"
+regexTarget = "secret"
+regexes = [
+  '''^sk-UNMISTAKABLE-7Qx9vK2mZ4pL$''',
+]
