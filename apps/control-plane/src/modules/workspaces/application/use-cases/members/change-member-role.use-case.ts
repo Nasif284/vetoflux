@@ -84,6 +84,11 @@ export class ChangeMemberRoleUseCase implements IChangeMemberRole {
       const now = this.#clock.now();
       target.changeRole(newRole, now);
       const newVersion = await repositories.memberships.save(target);
+      const cancelled = this.#permissions.allows(newRole, MANAGE_MEMBERS)
+        ? []
+        : await repositories.invites.removeOpenCreatedBy(workspaceId, target.userId);
+
+      // Events come last: the first one makes other changes in this workspace wait until the commit.
       await repositories.configChanges.record({
         workspaceId,
         eventType: ConfigChangeEventTypes.MEMBERSHIP_ROLE_CHANGED,
@@ -96,24 +101,18 @@ export class ChangeMemberRoleUseCase implements IChangeMemberRole {
         occurredAt: now,
       });
 
-      if (!this.#permissions.allows(newRole, MANAGE_MEMBERS)) {
-        const cancelled = await repositories.invites.removeOpenCreatedBy(
+      for (const inviteId of cancelled) {
+        await repositories.configChanges.record({
           workspaceId,
-          target.userId,
-        );
-        for (const inviteId of cancelled) {
-          await repositories.configChanges.record({
-            workspaceId,
-            eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITE_CANCELLED,
-            entityType: ConfigChangeEntityTypes.INVITE,
-            entityId: inviteId.value,
-            actorUserId: userId,
-            actorIp: input.ip,
-            changedFields: [],
-            summary: "Invite cancelled because its creator may no longer manage members.",
-            occurredAt: now,
-          });
-        }
+          eventType: ConfigChangeEventTypes.MEMBERSHIP_INVITE_CANCELLED,
+          entityType: ConfigChangeEntityTypes.INVITE,
+          entityId: inviteId.value,
+          actorUserId: userId,
+          actorIp: input.ip,
+          changedFields: [],
+          summary: "Invite cancelled because its creator may no longer manage members.",
+          occurredAt: now,
+        });
       }
 
       return toChangeMemberRoleResult(target, newVersion);

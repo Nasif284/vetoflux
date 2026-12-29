@@ -166,6 +166,28 @@ describe("PurgeExpiredRows", () => {
       expect(retention.remaining().rateLimitCounters).toBe(2);
     });
 
+    it("deletes events sent before the cutoff and keeps one exactly at it", async () => {
+      const { retention, useCase } = setup();
+      retention.addOutboxEvent({ publishedAt: before(CUTOFFS.outboxEventsPublishedBefore) });
+      retention.addOutboxEvent({ publishedAt: CUTOFFS.outboxEventsPublishedBefore });
+      retention.addOutboxEvent({ publishedAt: after(CUTOFFS.outboxEventsPublishedBefore) });
+
+      const result = await useCase.execute({ batchSize: 100 });
+
+      expect(result.outboxEvents).toBe(1);
+      expect(retention.remaining().outboxEvents).toBe(2);
+    });
+
+    it("never deletes an event that was not sent", async () => {
+      const { retention, useCase } = setup();
+      retention.addOutboxEvent({ publishedAt: null });
+
+      const result = await useCase.execute({ batchSize: 100 });
+
+      expect(result.outboxEvents).toBe(0);
+      expect(retention.remaining().outboxEvents).toBe(1);
+    });
+
     it("returns zero for every table when nothing is old enough", async () => {
       const { useCase } = setup();
 
@@ -175,6 +197,7 @@ describe("PurgeExpiredRows", () => {
         emails: 0,
         idempotencyKeys: 0,
         rateLimitCounters: 0,
+        outboxEvents: 0,
       });
     });
 
@@ -204,6 +227,11 @@ describe("PurgeExpiredRows", () => {
           windowStart: before(CUTOFFS.rateLimitWindowsStartedBefore, DAY_MS),
         });
       }
+      for (let i = 0; i < 5; i += 1) {
+        retention.addOutboxEvent({
+          publishedAt: before(CUTOFFS.outboxEventsPublishedBefore, DAY_MS),
+        });
+      }
 
       await expect(useCase.execute({ batchSize: 100 })).resolves.toEqual({
         signupRequests: 3,
@@ -211,6 +239,7 @@ describe("PurgeExpiredRows", () => {
         emails: 1,
         idempotencyKeys: 4,
         rateLimitCounters: 6,
+        outboxEvents: 5,
       });
     });
   });
@@ -236,6 +265,9 @@ describe("PurgeExpiredRows", () => {
       expect(retention.callsTo("deleteRateLimitWindowsStartedBefore")[0]?.cutoff).toEqual(
         CUTOFFS.rateLimitWindowsStartedBefore,
       );
+      expect(retention.callsTo("deleteOutboxEventsPublishedBefore")[0]?.cutoff).toEqual(
+        CUTOFFS.outboxEventsPublishedBefore,
+      );
     });
 
     it("reads the clock once per run, so a long run uses one point in time", async () => {
@@ -258,7 +290,7 @@ describe("PurgeExpiredRows", () => {
       const cutoffs = new Set(
         retention.calls.map((call) => `${call.method}:${call.cutoff.toISOString()}`),
       );
-      expect(cutoffs.size).toBe(5);
+      expect(cutoffs.size).toBe(6);
     });
   });
 
@@ -268,7 +300,7 @@ describe("PurgeExpiredRows", () => {
 
       await useCase.execute({ batchSize: 250 });
 
-      expect(retention.calls).toHaveLength(5);
+      expect(retention.calls).toHaveLength(6);
       expect(retention.calls.every((call) => call.limit === 250)).toBe(true);
     });
 
@@ -347,6 +379,7 @@ describe("PurgeExpiredRows", () => {
         emails: 0,
         idempotencyKeys: 0,
         rateLimitCounters: 0,
+        outboxEvents: 0,
       });
     });
   });
@@ -400,6 +433,7 @@ describe("PurgeExpiredRows", () => {
       expect(retention.callsTo("deleteEmailsFinishedBefore")).toHaveLength(0);
       expect(retention.callsTo("deleteIdempotencyKeysExpiredBefore")).toHaveLength(0);
       expect(retention.callsTo("deleteRateLimitWindowsStartedBefore")).toHaveLength(0);
+      expect(retention.callsTo("deleteOutboxEventsPublishedBefore")).toHaveLength(0);
     });
   });
 });

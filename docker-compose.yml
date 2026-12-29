@@ -1,5 +1,5 @@
 # Local data stack for development (spec: monorepo-skeleton, step 11).
-# Start: docker compose up -d --wait   ·   Reset all data: docker compose down -v
+# Start: pnpm stack:up (also creates the Kafka topics)   ·   Reset all data: docker compose down -v
 #
 # Security choices, all on purpose:
 # - Every image is pinned to an exact tag and its sha256 digest, so a re-pushed tag cannot
@@ -21,6 +21,7 @@ services:
       S4_APP_PASSWORD: ${S4_APP_PASSWORD:?set S4_APP_PASSWORD in .env}
       S4_SYSTEM_PASSWORD: ${S4_SYSTEM_PASSWORD:?set S4_SYSTEM_PASSWORD in .env}
       S4_PUBLISHER_PASSWORD: ${S4_PUBLISHER_PASSWORD:?set S4_PUBLISHER_PASSWORD in .env}
+      S4_RELAY_PASSWORD: ${S4_RELAY_PASSWORD:?set S4_RELAY_PASSWORD in .env}
     ports:
       # Host port is configurable in case another Postgres already uses 5432.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
@@ -79,6 +80,8 @@ services:
       - "127.0.0.1:9092:9092"
     volumes:
       - kafka-data:/var/lib/kafka/data
+      # Run by `pnpm stack:up` once the broker is healthy.
+      - ./docker/kafka/create-topics.sh:/usr/local/bin/create-topics.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
       interval: 10s

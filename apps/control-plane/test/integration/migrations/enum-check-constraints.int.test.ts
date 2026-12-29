@@ -8,6 +8,7 @@ import { TOOL_SCOPE_VALUES } from "../../../src/modules/agents/domain/enums/tool
 import { PUBLICATION_ERROR_VALUES } from "../../../src/modules/config-publish/domain/enums/publication-error.enum.ts";
 import { PUBLICATION_STATUS_VALUES } from "../../../src/modules/config-publish/domain/enums/publication-status.enum.ts";
 import { EMAIL_FAILURE_CATEGORY_VALUES } from "../../../src/modules/email-delivery/domain/enums/email-failure-category.enum.ts";
+import { RELAY_FAILURE_REASON_VALUES } from "../../../src/modules/event-relay/domain/enums/relay-failure-reason.enum.ts";
 import { ACTION_TOKEN_PURPOSE_VALUES } from "../../../src/modules/identity/domain/enums/action-token-purpose.enum.ts";
 import { EXTERNAL_LOGIN_PROVIDER_VALUES } from "../../../src/modules/identity/domain/enums/external-login-provider.enum.ts";
 import { AUDIT_RETENTION_CLASS_VALUES } from "../../../src/modules/workspaces/domain/enums/audit-retention-class.enum.ts";
@@ -56,6 +57,7 @@ const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
   { name: "ck_tools__status", values: TOOL_STATUS_VALUES },
   { name: "ck_tools__label_source", values: LABEL_SOURCE_VALUES },
   { name: "ck_tool_fingerprints__status", values: TOOL_FINGERPRINT_STATUS_VALUES },
+  { name: "ck_outbox_events__last_error", values: RELAY_FAILURE_REASON_VALUES },
 ];
 
 interface IDefinitionRow {

@@ -8,6 +8,7 @@ export interface IPurgeExpiredRowsResult {
   emails: number;
   idempotencyKeys: number;
   rateLimitCounters: number;
+  outboxEvents: number;
 }
 
 export interface IPurgeExpiredRows {

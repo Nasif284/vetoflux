@@ -42,6 +42,9 @@ export class PurgeExpiredRowsUseCase implements IPurgeExpiredRows {
       rateLimitCounters: await deleteAll(batchSize, (limit) =>
         retention.deleteRateLimitWindowsStartedBefore(cutoffs.rateLimitWindowsStartedBefore, limit),
       ),
+      outboxEvents: await deleteAll(batchSize, (limit) =>
+        retention.deleteOutboxEventsPublishedBefore(cutoffs.outboxEventsPublishedBefore, limit),
+      ),
     };
   }
 }

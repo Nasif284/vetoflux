@@ -106,6 +106,8 @@ model OutboxEvent {
   publishedAt   DateTime? @map("published_at") @db.Timestamptz
   attempts      Int       @default(0)
   lastError     String?   @map("last_error")
+  // Commit order within a workspace; always set by a trigger, never by the application.
+  seq           BigInt
 
   @@map("outbox_events")
 }

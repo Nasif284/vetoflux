@@ -32,6 +32,12 @@ describe("RetentionPolicy", () => {
     );
   });
 
+  it("cuts sent outbox events off 7 days before now", () => {
+    expect(new RetentionPolicy().cutoffs(NOW).outboxEventsPublishedBefore).toEqual(
+      new Date("2026-12-03T12:00:00.000Z"),
+    );
+  });
+
   it("does not change the date it is given", () => {
     const now = new Date(NOW.getTime());
 

@@ -31,6 +31,10 @@ interface IRateLimitWindowRow {
   windowStart: Date;
 }
 
+interface IOutboxEventRow {
+  publishedAt: Date | null;
+}
+
 export class InMemoryRetentionRepository implements IRetentionRepository {
   readonly calls: IRetentionCall[] = [];
   #signupRequests: ISignupRequestRow[] = [];
@@ -38,6 +42,7 @@ export class InMemoryRetentionRepository implements IRetentionRepository {
   #emails: IEmailRow[] = [];
   #idempotencyKeys: IIdempotencyKeyRow[] = [];
   #rateLimitWindows: IRateLimitWindowRow[] = [];
+  #outboxEvents: IOutboxEventRow[] = [];
   readonly #failures = new Map<Method, Error>();
 
   addSignupRequest(row: ISignupRequestRow): void {
@@ -60,6 +65,10 @@ export class InMemoryRetentionRepository implements IRetentionRepository {
     this.#rateLimitWindows.push(row);
   }
 
+  addOutboxEvent(row: IOutboxEventRow): void {
+    this.#outboxEvents.push(row);
+  }
+
   failWith(method: Method, error: Error): void {
     this.#failures.set(method, error);
   }
@@ -70,6 +79,7 @@ export class InMemoryRetentionRepository implements IRetentionRepository {
     emails: number;
     idempotencyKeys: number;
     rateLimitCounters: number;
+    outboxEvents: number;
   } {
     return {
       signupRequests: this.#signupRequests.length,
@@ -77,6 +87,7 @@ export class InMemoryRetentionRepository implements IRetentionRepository {
       emails: this.#emails.length,
       idempotencyKeys: this.#idempotencyKeys.length,
       rateLimitCounters: this.#rateLimitWindows.length,
+      outboxEvents: this.#outboxEvents.length,
     };
   }
 
@@ -131,6 +142,18 @@ export class InMemoryRetentionRepository implements IRetentionRepository {
     return this.#delete("deleteRateLimitWindowsStartedBefore", cutoff, limit, () => {
       const [gone, kept] = take(this.#rateLimitWindows, limit, (r) => r.windowStart < cutoff);
       this.#rateLimitWindows = kept;
+      return gone;
+    });
+  }
+
+  deleteOutboxEventsPublishedBefore(cutoff: Date, limit: number): Promise<number> {
+    return this.#delete("deleteOutboxEventsPublishedBefore", cutoff, limit, () => {
+      const [gone, kept] = take(
+        this.#outboxEvents,
+        limit,
+        (r) => r.publishedAt !== null && r.publishedAt < cutoff,
+      );
+      this.#outboxEvents = kept;
       return gone;
     });
   }

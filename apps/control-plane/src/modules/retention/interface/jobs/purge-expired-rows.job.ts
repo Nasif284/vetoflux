@@ -62,7 +62,8 @@ export class PurgeExpiredRowsJob {
       result.invites +
       result.emails +
       result.idempotencyKeys +
-      result.rateLimitCounters;
+      result.rateLimitCounters +
+      result.outboxEvents;
     if (deleted > 0) {
       this.#logger.info({ ...result }, "Clean-up deleted expired rows");
     }

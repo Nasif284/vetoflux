@@ -17,6 +17,7 @@ const NOTHING: IPurgeExpiredRowsResult = {
   emails: 0,
   idempotencyKeys: 0,
   rateLimitCounters: 0,
+  outboxEvents: 0,
 };
 
 type Step = () => Promise<IPurgeExpiredRowsResult>;
@@ -239,13 +240,14 @@ describe("PurgeExpiredRowsJob", () => {
       expect(destination.entries()).toHaveLength(0);
     });
 
-    it("logs one info line with the five counts when a run deleted something", async () => {
+    it("logs one info line with the six counts when a run deleted something", async () => {
       stub.returns({
         signupRequests: 3,
         invites: 0,
         emails: 2,
         idempotencyKeys: 7,
         rateLimitCounters: 5,
+        outboxEvents: 4,
       });
       job.start();
       await advance(0);
@@ -258,7 +260,17 @@ describe("PurgeExpiredRowsJob", () => {
         emails: 2,
         idempotencyKeys: 7,
         rateLimitCounters: 5,
+        outboxEvents: 4,
       });
+    });
+
+    it("logs a run that deleted only sent events", async () => {
+      stub.returns({ ...NOTHING, outboxEvents: 1 });
+      job.start();
+      await advance(0);
+
+      const infos = destination.entries().filter((entry) => entry["level"] === INFO);
+      expect(infos).toHaveLength(1);
     });
 
     it("logs a separate line for each run that deleted something", async () => {

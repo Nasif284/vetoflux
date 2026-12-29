@@ -122,7 +122,6 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
         "refresh_tokens",
         (db) => db.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM refresh_tokens`,
       ],
-      ["outbox_events", (db) => db.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`],
     ];
 
     for (const [table, read] of reads) {
@@ -154,7 +153,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       });
     }
 
-    it("s4_system's table privileges outside email_outbox are exactly DELETE on the four clean-up tables", async () => {
+    it("s4_system's table privileges outside email_outbox are exactly DELETE on the five clean-up tables", async () => {
       const rows = await admin.$queryRaw<{ table_name: string; privilege: string }[]>`
         SELECT c.relname::text AS table_name, p.privilege
         FROM pg_class c
@@ -176,6 +175,7 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       expect(rows).toEqual([
         { table_name: "idempotency_keys", privilege: "DELETE" },
         { table_name: "invites", privilege: "DELETE" },
+        { table_name: "outbox_events", privilege: "DELETE" },
         { table_name: "rate_limit_counters", privilege: "DELETE" },
         { table_name: "signup_requests", privilege: "DELETE" },
       ]);
@@ -201,6 +201,8 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
         { table_name: "invites", column_name: "accepted_at", privilege: "SELECT" },
         { table_name: "invites", column_name: "expires_at", privilege: "SELECT" },
         { table_name: "invites", column_name: "id", privilege: "SELECT" },
+        { table_name: "outbox_events", column_name: "id", privilege: "SELECT" },
+        { table_name: "outbox_events", column_name: "published_at", privilege: "SELECT" },
         { table_name: "rate_limit_counters", column_name: "window_start", privilege: "SELECT" },
         { table_name: "signup_requests", column_name: "created_at", privilege: "SELECT" },
         { table_name: "signup_requests", column_name: "id", privilege: "SELECT" },
@@ -469,20 +471,18 @@ describe("email-delivery migration: outbox columns, checks and the s4_system log
       expect(rows).toEqual([{ policyname: "retention_delete", cmd: "DELETE" }]);
     });
 
-    it("outbox_events has the system_jobs policy FOR ALL TO s4_system", async () => {
-      const row = await onlyRow(
-        admin.$queryRaw<{ cmd: string; roles: string }[]>`
-          SELECT cmd::text AS cmd, roles::text AS roles FROM pg_policies
-          WHERE schemaname = 'public' AND tablename = 'outbox_events' AND policyname = 'system_jobs'`,
+    it("s4_system cannot SELECT outbox_events.payload", async () => {
+      await expect(system.$queryRaw`SELECT payload FROM outbox_events`).rejects.toThrow(
+        /permission denied/i,
       );
-
-      expect(row).toEqual({ cmd: "ALL", roles: "{s4_system}" });
     });
 
-    it("s4_system still has no grant on outbox_events, even with the policy in place", async () => {
-      await expect(
-        system.$queryRaw<ICountRow[]>`SELECT count(*) AS n FROM outbox_events`,
-      ).rejects.toThrow(/permission denied/i);
+    it("no policy named system_jobs exists on outbox_events", async () => {
+      const rows = await admin.$queryRaw<{ cmd: string }[]>`
+        SELECT cmd::text AS cmd FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'outbox_events' AND policyname = 'system_jobs'`;
+
+      expect(rows).toEqual([]);
     });
   });
 

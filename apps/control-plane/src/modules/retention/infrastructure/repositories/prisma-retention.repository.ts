@@ -51,4 +51,13 @@ export class PrismaRetentionRepository implements IRetentionRepository {
         ORDER BY window_start
         LIMIT ${limit}::int)`;
   }
+
+  // An unsent event has no published_at, so it never matches; the table's policy says the same.
+  deleteOutboxEventsPublishedBefore(cutoff: Date, limit: number): Promise<number> {
+    return this.#prisma.$executeRaw`
+      DELETE FROM outbox_events WHERE id IN (
+        SELECT id FROM outbox_events
+        WHERE published_at < ${cutoff}::timestamptz
+        LIMIT ${limit}::int)`;
+  }
 }

@@ -1,7 +1,9 @@
 import { ConfigChanged as ConfigChangedMessage } from "../gen/ts/vetoflux/events/v1/config_changed.ts";
+import { EventEnvelope as EventEnvelopeMessage } from "../gen/ts/vetoflux/events/v1/envelope.ts";
 import { ToolChanged as ToolChangedMessage } from "../gen/ts/vetoflux/events/v1/tool_changed.ts";
 
 export type { ConfigChanged } from "../gen/ts/vetoflux/events/v1/config_changed.ts";
+export type { EventEnvelope } from "../gen/ts/vetoflux/events/v1/envelope.ts";
 export type { Finding, ToolChanged } from "../gen/ts/vetoflux/events/v1/tool_changed.ts";
 export { ToolChangeDetector, ToolChangeType } from "../gen/ts/vetoflux/events/v1/tool_changed.ts";
 
@@ -27,4 +29,13 @@ export function encodeToolChanged(message: ToolChangedMessage): Uint8Array {
 
 export function decodeToolChanged(bytes: Uint8Array): ToolChangedMessage {
   return ToolChangedMessage.decode(bytes);
+}
+
+export function encodeEventEnvelope(message: EventEnvelopeMessage): Uint8Array {
+  return EventEnvelopeMessage.encode(message).finish();
+}
+
+/** Throws on malformed bytes; a payload this version does not know leaves every payload unset. */
+export function decodeEventEnvelope(bytes: Uint8Array): EventEnvelopeMessage {
+  return EventEnvelopeMessage.decode(bytes);
 }
