@@ -3,9 +3,7 @@ import { hmacSha256 } from "@vetoflux/crypto";
 import type { IMcpSession } from "../../../application/ports/services/session-token.port.ts";
 import type { McpRequestId } from "../../../application/ports/services/upstream-mcp.port.ts";
 
-/**
- * The id an upstream sees for an agent's request: the same on every pod, so a cancellation finds it.
- */
+/** The id an upstream sees for an agent's request; the same on every pod, for cancellations. */
 export function upstreamIdOf({ idKey }: IMcpSession, requestId: McpRequestId): string {
   // Security: the agent's own id is free text no verdict sees, and could name another agent's call.
   const mac = hmacSha256(idKey, JSON.stringify(requestId));

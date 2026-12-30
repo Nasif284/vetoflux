@@ -215,7 +215,7 @@ async function runToolsCall(
       },
       progressed: (progress) => {
         if (progressToken !== null) {
-          stream.write(toProgressMessage(progressToken, progress));
+          stream.writeOptional(toProgressMessage(progressToken, progress));
         }
       },
     },

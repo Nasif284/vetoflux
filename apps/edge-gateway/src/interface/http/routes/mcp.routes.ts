@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { IRequestLimits } from "../../../application/ports/services/request-limits.port.ts";
 import { createAuthorizeAgentHook, refuseBrowsers } from "../hooks/authorize-agent.hook.ts";
 import { createOpenRequestsHook } from "../hooks/open-requests.hook.ts";
+import { createRequestLimitsHooks } from "../hooks/request-limits.hook.ts";
 import { HttpStatus } from "../http-status.ts";
 import type { RequestDrain } from "../request-drain.ts";
 import { traceOf } from "../request-trace.ts";
@@ -11,14 +13,20 @@ const MCP_PATH = "/mcp/:upstream";
 
 export function registerMcpRoutes(
   app: FastifyInstance,
-  deps: IMcpUseCases & { drain: RequestDrain },
+  deps: IMcpUseCases & {
+    drain: RequestDrain;
+    requestLimits: IRequestLimits;
+    maxBodyBytes: number;
+  },
 ): void {
   const authorize = createAuthorizeAgentHook(deps.authorizeAgent);
+  const limits = createRequestLimitsHooks(deps.requestLimits, deps.maxBodyBytes);
   app.post(
     MCP_PATH,
     {
       // Security: in this order, and all of it before the body is read.
-      onRequest: [createOpenRequestsHook(deps.drain), refuseBrowsers, authorize],
+      onRequest: [createOpenRequestsHook(deps.drain), refuseBrowsers, authorize, limits.beforeBody],
+      preValidation: limits.afterBody,
       // Security: again, because a client can hold its body back until its key is revoked.
       preHandler: authorize,
       schema: { body: mcpMessageSchema },

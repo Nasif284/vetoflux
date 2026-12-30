@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "@vetoflux/logger";
 import { fastify, type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import type { IRequestLimits } from "../../application/ports/services/request-limits.port.ts";
 import type { IAuthorizeAgent } from "../../application/ports/use-cases/authorize-agent.use-case.port.ts";
 import type { ICallTool } from "../../application/ports/use-cases/call-tool.use-case.port.ts";
 import type { ICancelCall } from "../../application/ports/use-cases/cancel-call.use-case.port.ts";
@@ -18,6 +19,7 @@ import { newRequestTrace, REQUEST_TRACE, traceOf, type IRequestTrace } from "./r
 import { registerHealthRoutes } from "./routes/health.routes.ts";
 import { registerMcpRoutes } from "./routes/mcp.routes.ts";
 import { parseMcpBody } from "./schemas/strict-json.parser.ts";
+import { closeWhenUnread } from "./unread-answer.ts";
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const RECEIVE_LIMITS: IReceiveLimits = {
@@ -25,6 +27,7 @@ const RECEIVE_LIMITS: IReceiveLimits = {
   requestMs: 30_000,
   checkEveryMs: 5_000,
 };
+const UNREAD_ANSWER_MS = 30_000;
 const REQUEST_ID_HEADER = "x-request-id";
 
 export interface IReceiveLimits {
@@ -44,8 +47,11 @@ export interface IHttpServerDeps {
   readonly callTool: ICallTool;
   readonly cancelCall: ICancelCall;
   readonly drain: RequestDrain;
+  readonly requestLimits: IRequestLimits;
   readonly logger: Logger;
   readonly receiveLimits?: IReceiveLimits;
+  /** How long a client may leave a waiting answer untouched. */
+  readonly unreadAnswerMs?: number;
 }
 
 /** Not listening yet. */
@@ -85,8 +91,13 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
   app.addHook("onRequest", (request, reply) => {
     const trace = newRequestTrace();
     request.setDecorator<IRequestTrace>(REQUEST_TRACE, trace);
+    let isCutOff = false;
+    closeWhenUnread(reply, deps.unreadAnswerMs ?? UNREAD_ANSWER_MS, () => {
+      // Node reports an answer that is cut off after its last write as sent.
+      isCutOff = true;
+    });
     onRequestEnd(reply, (wasAnswered) => {
-      if (!wasAnswered) {
+      if (!wasAnswered || isCutOff) {
         // The upstream may or may not have run the call.
         const isCall = trace.mcpMethod === McpMethods.TOOLS_CALL;
         trace.outcome = isCall ? "unknown" : "client_disconnected";
@@ -102,7 +113,7 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
   });
 
   registerHealthRoutes(app, deps);
-  registerMcpRoutes(app, deps);
+  registerMcpRoutes(app, { ...deps, maxBodyBytes: MAX_BODY_BYTES });
   return app;
 }
 

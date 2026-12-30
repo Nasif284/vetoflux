@@ -241,6 +241,55 @@ describe("protocol and limits", () => {
     await expect(statusWithoutBody(url, tenant.key, 4 * 1024 * 1024 + 1)).resolves.toBe(413);
   });
 
+  it("refuses the 41st open request of an agent, before its body is read", async () => {
+    const gateway = await sharedGateway();
+    const [tenant, other] = [await published(), await published()];
+    const { upstreamName, key } = tenant;
+    const open = await Promise.all(
+      Array.from({ length: 40 }, () => gateway.openRequest(upstreamName, key)),
+    );
+    try {
+      await vi.waitFor(async () => {
+        const url = `${gateway.url}/mcp/${upstreamName}`;
+        await expect(statusWithoutBody(url, key, 100)).resolves.toBe(503);
+      });
+      expectAuthorized(await gateway.call(other.upstreamName, other.key), other);
+
+      await expect(open[0]?.finish()).resolves.toBe(200);
+
+      expectAuthorized(await gateway.call(upstreamName, key), tenant);
+    } finally {
+      open.forEach((request) => {
+        request.abort();
+      });
+    }
+  });
+
+  it("gives the body bytes back when the client leaves halfway", async () => {
+    const gateway = await sharedGateway();
+    const [tenant, other] = [await published(), await published()];
+    const { upstreamName, key } = tenant;
+    const open = await Promise.all(
+      Array.from({ length: 16 }, () => gateway.openRequest(upstreamName, key, 4 * 1024 * 1024)),
+    );
+    try {
+      await vi.waitFor(async () => {
+        expect((await gateway.call(upstreamName, key)).status).toBe(503);
+      });
+      expectAuthorized(await gateway.call(other.upstreamName, other.key), other);
+
+      open[0]?.abort();
+
+      await vi.waitFor(async () => {
+        expectAuthorized(await gateway.call(upstreamName, key), tenant);
+      });
+    } finally {
+      open.forEach((request) => {
+        request.abort();
+      });
+    }
+  });
+
   it("refuses a request with an Origin header", async () => {
     const gateway = await sharedGateway();
     const tenant = await published();

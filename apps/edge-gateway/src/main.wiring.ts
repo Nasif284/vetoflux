@@ -39,6 +39,7 @@ import {
   type IUpstreamMcpLimits,
 } from "./infrastructure/services/mcp/http-upstream-mcp.ts";
 import { InMemoryCheckedTools } from "./infrastructure/services/memory/in-memory-checked-tools.ts";
+import { InProcessRequestLimits } from "./infrastructure/services/memory/in-process-request-limits.ts";
 import { InProcessUpstreamSlots } from "./infrastructure/services/memory/in-process-upstream-slots.ts";
 import { createRedisClient } from "./infrastructure/services/redis/redis-client.ts";
 import { RedisReadinessProbe } from "./infrastructure/services/redis/redis-readiness-probe.ts";
@@ -56,6 +57,10 @@ const CANCEL_SLOTS = { perAgent: 5, perWorkspace: 25, total: 100 };
 const MAX_CHECKED_TOOLS = 20_000;
 const MAX_REMEMBERED_CHANGES = 1_000;
 const MIB = 1024 * 1024;
+const REQUEST_LIMITS = {
+  openRequests: { perAgent: 40, perWorkspace: 200, total: 1_000 },
+  bodyBytes: { perWorkspace: 64 * MIB, total: 256 * MIB },
+};
 const UPSTREAM_LIMITS: IUpstreamMcpLimits = {
   connectMs: 5_000,
   shortRequestMs: 15_000,
@@ -161,6 +166,7 @@ export function createEdgeGateway(
       slots: new InProcessUpstreamSlots(CANCEL_SLOTS),
     }),
     drain,
+    requestLimits: new InProcessRequestLimits(REQUEST_LIMITS),
     logger,
   });
 

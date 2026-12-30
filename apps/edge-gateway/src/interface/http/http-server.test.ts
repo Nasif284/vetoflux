@@ -3,12 +3,13 @@ import { setImmediate as nextTurn, setTimeout as wait } from "node:timers/promis
 import { ErrorCodes, type ErrorCode, type IVetofluxErrorJSON } from "@vetoflux/errors";
 import { createLogger } from "@vetoflux/logger";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AGENT_ID,
   UPSTREAM_ID,
   WORKSPACE_ID,
 } from "../../../test/builders/workspace-config.builder.ts";
+import { FakeRequestLimits } from "../../../test/fakes/services/fake-request-limits.ts";
 import { FakeAuthorizeAgent } from "../../../test/fakes/use-cases/fake-authorize-agent.ts";
 import { FakeCallTool } from "../../../test/fakes/use-cases/fake-call-tool.ts";
 import { FakeCancelCall } from "../../../test/fakes/use-cases/fake-cancel-call.ts";
@@ -31,6 +32,8 @@ const SECRET_MESSAGE = "unexpected-message-marker";
 let authorizeAgent: FakeAuthorizeAgent;
 let checkReadiness: FakeCheckReadiness;
 let drain: RequestDrain;
+let requestLimits: FakeRequestLimits;
+let callTool: FakeCallTool;
 let deps: () => IHttpServerDeps;
 let app: FastifyInstance;
 let output: string[];
@@ -41,6 +44,8 @@ beforeEach(() => {
   authorizeAgent = new FakeAuthorizeAgent();
   checkReadiness = new FakeCheckReadiness();
   drain = new RequestDrain();
+  requestLimits = new FakeRequestLimits();
+  callTool = new FakeCallTool();
   output = [];
   sockets = [];
   releases = [];
@@ -59,9 +64,10 @@ beforeEach(() => {
     openMcpSession: new FakeOpenMcpSession(),
     checkMcpSession: new FakeCheckMcpSession(),
     listTools: new FakeListTools(),
-    callTool: new FakeCallTool(),
+    callTool,
     cancelCall: new FakeCancelCall(),
     drain,
+    requestLimits,
     logger,
   });
   app = createHttpServer(deps());
@@ -170,6 +176,145 @@ describe("the time to receive a request", () => {
     await new Promise((resolve) => socket.resume().once("close", resolve));
 
     expect(Date.now() - startedAt).toBeLessThan(1_500);
+  });
+});
+
+describe("what an agent may hold open", () => {
+  const AUTH = `Authorization: Bearer ${KEY}`;
+  const JSON_TYPE = "Content-Type: application/json";
+  const NOTHING_HELD = { openRequests: 0, heldBytes: 0 };
+
+  it.each(["refusesRequests", "refusesBodies"] as const)(
+    "answers 503 before the body when the limit is reached: %s",
+    async (limit) => {
+      requestLimits[limit] = true;
+
+      const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Content-Length: 1000"]);
+
+      expect(await firstAnswer(socket)).toContain("503 Service Unavailable");
+      await vi.waitFor(() => {
+        expect(requestLimits).toMatchObject(NOTHING_HELD);
+      });
+    },
+  );
+
+  it("counts nothing for a caller without a valid key", async () => {
+    authorizeAgent.error = EdgeGatewayErrors.agentKeyInvalid();
+
+    await send(mcpPost());
+
+    expect(requestLimits.openedFor).toEqual([]);
+    expect(requestLimits.bodies).toEqual([]);
+  });
+
+  it.each([
+    ["its declared length", "Content-Length: 1000", 1000],
+    ["4 MiB without a declared length", "Transfer-Encoding: chunked", FOUR_MIB],
+  ])("counts a body with %s, until the client leaves halfway", async (_name, header, bytes) => {
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, header]);
+    await vi.waitFor(() => {
+      expect(requestLimits).toMatchObject({ openRequests: 1, heldBytes: bytes });
+    });
+    expect(requestLimits.openedFor).toEqual([{ workspaceId: WORKSPACE_ID, agentId: AGENT_ID }]);
+
+    socket.destroy();
+
+    await vi.waitFor(() => {
+      expect(requestLimits).toMatchObject(NOTHING_HELD);
+    });
+  });
+
+  it("gives the body bytes back once it is parsed, and the request when it is answered", async () => {
+    const release = callTool.gate.hold();
+    releases.push(release);
+    const called = callTool.gate.nextCall();
+    const payload = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "echo" },
+    });
+
+    const answer = send(mcpPost({ payload }));
+    await called;
+
+    expect(requestLimits.bodies).toEqual([payload.length]);
+    expect(requestLimits).toMatchObject({ openRequests: 1, heldBytes: 0 });
+    release();
+    await answer;
+    expect(requestLimits).toMatchObject(NOTHING_HELD);
+  });
+});
+
+describe("a client that does not read its answer", () => {
+  const LIMIT_MS = 400;
+  const ANSWER_BYTES = 32 * 1024 * 1024;
+  const CALL = JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: "echo" },
+  });
+
+  async function sendCall(): Promise<Socket> {
+    app = createHttpServer({ ...deps(), unreadAnswerMs: LIMIT_MS });
+    const socket = await sendHeadersOnly([
+      `Authorization: Bearer ${KEY}`,
+      "Content-Type: application/json",
+      `Content-Length: ${String(CALL.length)}`,
+    ]);
+    socket.on("error", () => undefined);
+    socket.write(CALL);
+    return socket;
+  }
+
+  it.each([false, true])("closes the connection (event stream: %s)", async (streams) => {
+    callTool.streams = streams;
+    callTool.answer = { kind: "result", result: { text: "x".repeat(ANSWER_BYTES) } };
+
+    await sendCall();
+
+    await vi.waitFor(
+      () => {
+        expect(completedLines()).toMatchObject([{ outcome: "unknown" }]);
+      },
+      { timeout: 4_000 },
+    );
+    expect(requestLimits.openRequests).toBe(0);
+  });
+
+  it("keeps a slow client that goes on reading", async () => {
+    callTool.answer = { kind: "result", result: { text: "x".repeat(ANSWER_BYTES) } };
+    const socket = await sendCall();
+    let received = 0;
+    let sincePause = 0;
+    socket.on("data", (chunk) => {
+      received += chunk.length;
+      sincePause += chunk.length;
+      if (sincePause > ANSWER_BYTES / 8) {
+        sincePause = 0;
+        socket.pause();
+        setTimeout(() => socket.resume(), LIMIT_MS / 4);
+      }
+    });
+
+    await vi.waitFor(
+      () => {
+        expect(received).toBeGreaterThan(ANSWER_BYTES);
+      },
+      { timeout: 4_000 },
+    );
+  });
+
+  it("waits longer than the limit for an upstream that has not answered yet", async () => {
+    const release = callTool.gate.hold();
+    releases.push(release);
+    const socket = await sendCall();
+
+    await wait(LIMIT_MS * 2.5);
+    release();
+
+    expect(await firstAnswer(socket)).toContain("200 OK");
   });
 });
 

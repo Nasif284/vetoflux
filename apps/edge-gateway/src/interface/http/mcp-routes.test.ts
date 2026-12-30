@@ -10,6 +10,7 @@ import {
   UPSTREAM_ID,
   WORKSPACE_ID,
 } from "../../../test/builders/workspace-config.builder.ts";
+import { FakeRequestLimits } from "../../../test/fakes/services/fake-request-limits.ts";
 import { FakeAuthorizeAgent } from "../../../test/fakes/use-cases/fake-authorize-agent.ts";
 import { FakeCallTool } from "../../../test/fakes/use-cases/fake-call-tool.ts";
 import { FakeCancelCall } from "../../../test/fakes/use-cases/fake-cancel-call.ts";
@@ -65,6 +66,7 @@ beforeEach(() => {
     callTool,
     cancelCall,
     drain: new RequestDrain(),
+    requestLimits: new FakeRequestLimits(),
     logger,
   });
 });
@@ -796,6 +798,23 @@ describe("event-stream answers", () => {
       progress({ progressToken: "pt-1", progress: 2 }),
       { event: "message", data: { jsonrpc: "2.0", id: 1, result: { content: [] } } },
     ]);
+  });
+
+  it("drops progress, but never the final answer, for a slow reader", async () => {
+    const text = "x".repeat(2 * 1024 * 1024);
+    callTool.progress = Array.from({ length: 20_000 }, (_, step) => ({
+      progress: step,
+      total: null,
+    }));
+    callTool.answer = { kind: "result", result: { text } };
+
+    // All of it is written at once, so nothing has been read when the limit is reached.
+    const events = eventsOf((await post(WITH_TOKEN)).body);
+
+    const progressBytes = JSON.stringify(events.slice(0, -1)).length;
+    expect(progressBytes).toBeGreaterThan(512 * 1024);
+    expect(progressBytes).toBeLessThan(1.1 * 1024 * 1024);
+    expect(events.at(-1)?.data).toStrictEqual({ jsonrpc: "2.0", id: 1, result: { text } });
   });
 
   it("writes no progress when the agent sent no progress token", async () => {
