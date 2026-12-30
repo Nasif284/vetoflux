@@ -41,8 +41,8 @@ async function published(tenant: ITenant = aTenant()): Promise<ITenant> {
   return tenant;
 }
 
-// An authorized agent also gets 503 for now, so only the log line shows that access was given.
 function expectAuthorized(answer: IAnswer, tenant: ITenant): void {
+  expect(answer.status).toBe(200);
   expect(answer.log).toMatchObject({
     workspace_id: tenant.workspaceId,
     agent_id: tenant.agentId,
@@ -437,9 +437,9 @@ describe("stopping", () => {
       expectUnavailable(await gateway.call(tenant.upstreamName, tenant.key));
       expect(isStopped).toBe(false);
 
-      await expect(open.finish()).resolves.toBe(503);
+      await expect(open.finish()).resolves.toBe(200);
       expectAuthorized(
-        { status: 503, requestId: "", text: "", code: undefined, log: await open.logLine() },
+        { status: 200, requestId: "", text: "", code: undefined, log: await open.logLine() },
         tenant,
       );
       // Far below the grace time, so the finished request is what ended the wait.

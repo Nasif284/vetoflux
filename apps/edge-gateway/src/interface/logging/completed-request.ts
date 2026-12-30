@@ -1,3 +1,4 @@
+import { ErrorCodes } from "@vetoflux/errors";
 import type { Logger } from "@vetoflux/logger";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { failureFields } from "./failure-fields.ts";
@@ -9,9 +10,13 @@ export function logCompletedRequest(
   logger: Logger,
   request: FastifyRequest,
   reply: FastifyReply,
-  { startedAt, outcome, failure, access }: IRequestTrace,
+  { startedAt, outcome, failure, access, mcpMethod, toolId }: IRequestTrace,
 ): void {
-  const isUnavailable = reply.statusCode >= HttpStatus.SERVICE_UNAVAILABLE;
+  const isUnavailable =
+    reply.statusCode >= HttpStatus.SERVICE_UNAVAILABLE ||
+    outcome === ErrorCodes.GATEWAY_UNAVAILABLE;
+  // An MCP failure is answered with 200, so the status alone does not show it.
+  const isMcpFailure = failure !== null && reply.statusCode <= HttpStatus.ACCEPTED;
   const line = {
     request_id: request.id,
     method: request.method,
@@ -26,8 +31,10 @@ export function logCompletedRequest(
           workspace_id: access.config.workspaceId.value,
           agent_id: access.agent.id,
           upstream_id: access.upstream.id,
+          mcp_method: mcpMethod,
         }),
-    ...(isUnavailable && failure !== null ? failureFields(failure) : {}),
+    ...(toolId === null ? {} : { tool_id: toolId }),
+    ...((isUnavailable || isMcpFailure) && failure !== null ? failureFields(failure) : {}),
   };
   if (isUnavailable) {
     logger.warn(line, "request completed");

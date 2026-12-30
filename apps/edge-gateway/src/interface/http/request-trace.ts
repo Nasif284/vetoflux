@@ -1,5 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import type { IAuthorizedAgent } from "../../application/ports/use-cases/authorize-agent.use-case.port.ts";
+import type { McpMethod } from "../../domain/enums/mcp-method.enum.ts";
 
 export const REQUEST_TRACE = "trace";
 
@@ -10,10 +11,21 @@ export interface IRequestTrace {
   outcome: string;
   failure: unknown;
   access: IAuthorizedAgent | null;
+  /** Null until the message has passed every check. */
+  mcpMethod: McpMethod | null;
+  /** Null when the config does not know the called tool. */
+  toolId: string | null;
 }
 
 export function newRequestTrace(): IRequestTrace {
-  return { startedAt: performance.now(), outcome: "ok", failure: null, access: null };
+  return {
+    startedAt: performance.now(),
+    outcome: "ok",
+    failure: null,
+    access: null,
+    mcpMethod: null,
+    toolId: null,
+  };
 }
 
 export function traceOf(request: FastifyRequest): IRequestTrace {

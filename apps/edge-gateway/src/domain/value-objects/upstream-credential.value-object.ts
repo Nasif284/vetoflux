@@ -1,4 +1,5 @@
 import { EdgeGatewayErrors } from "../errors/edge-gateway.errors.ts";
+import { containsText } from "../services/text-search.ts";
 
 const REDACTED = "[redacted]";
 const INSPECT_CUSTOM = Symbol.for("nodejs.util.inspect.custom");
@@ -47,21 +48,7 @@ export class UpstreamCredential {
 
   /** True when any key or string inside a parsed JSON value contains the credential. */
   isIn(value: unknown): boolean {
-    // A list of open values, not recursion, so deep nesting cannot overflow the stack.
-    const open: unknown[] = [value];
-    while (open.length > 0) {
-      const next = open.pop();
-      if (typeof next === "string") {
-        if (next.includes(this.#secret)) {
-          return true;
-        }
-      } else if (typeof next === "object" && next !== null) {
-        for (const [key, member] of Object.entries(next)) {
-          open.push(key, member);
-        }
-      }
-    }
-    return false;
+    return containsText(value, this.#secret);
   }
 
   toString(): string {

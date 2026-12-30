@@ -1,12 +1,25 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { constantTimeEqual } from "@vetoflux/crypto";
+import { constantTimeEqual, LocalKeyEncryptionKey } from "@vetoflux/crypto";
 import type { Logger } from "@vetoflux/logger";
+import {
+  isPublicAddress,
+  resolveWithDns,
+  type AddressPolicy,
+  type ResolveHost,
+} from "@vetoflux/mcp-transport";
 import type { Redis } from "ioredis";
+import type { IVerdictClient } from "./application/ports/services/verdict-client.port.ts";
 import { AuthorizeAgentUseCase } from "./application/use-cases/authorize-agent.use-case.ts";
+import { CallToolUseCase } from "./application/use-cases/call-tool.use-case.ts";
+import { CancelCallUseCase } from "./application/use-cases/cancel-call.use-case.ts";
+import { CheckMcpSessionUseCase } from "./application/use-cases/check-mcp-session.use-case.ts";
 import { CheckReadinessUseCase } from "./application/use-cases/check-readiness.use-case.ts";
 import { GetWorkspaceConfigUseCase } from "./application/use-cases/get-workspace-config.use-case.ts";
+import { ListToolsUseCase } from "./application/use-cases/list-tools.use-case.ts";
+import { OpenMcpSessionUseCase } from "./application/use-cases/open-mcp-session.use-case.ts";
 import { RefreshWorkspaceConfigUseCase } from "./application/use-cases/refresh-workspace-config.use-case.ts";
 import { AccessRules } from "./domain/services/access-rules.ts";
+import { ToolRules } from "./domain/services/tool-rules.ts";
 import {
   gatewayKeyBytes,
   type EdgeGatewayConfig,
@@ -15,15 +28,54 @@ import { InMemoryLoadedConfigRepository } from "./infrastructure/repositories/in
 import { RedisConfigRepository } from "./infrastructure/repositories/redis-config.repository.ts";
 import { RedisKeyIndexRepository } from "./infrastructure/repositories/redis-key-index.repository.ts";
 import { SystemClock } from "./infrastructure/services/clock/system-clock.ts";
+import { EnvelopeCredentialOpener } from "./infrastructure/services/crypto/envelope-credential-opener.ts";
 import { HmacAgentKeyHasher } from "./infrastructure/services/crypto/hmac-agent-key-hasher.ts";
+import { SealedSessionToken } from "./infrastructure/services/crypto/sealed-session-token.ts";
+import { Sha256ToolFingerprinter } from "./infrastructure/services/crypto/sha256-tool-fingerprinter.ts";
+import { LogToolChangeReporter } from "./infrastructure/services/logging/log-tool-change-reporter.ts";
+import {
+  HttpUpstreamMcp,
+  type IUpstreamMcpLimits,
+} from "./infrastructure/services/mcp/http-upstream-mcp.ts";
+import { InMemoryCheckedTools } from "./infrastructure/services/memory/in-memory-checked-tools.ts";
+import { InProcessUpstreamSlots } from "./infrastructure/services/memory/in-process-upstream-slots.ts";
 import { createRedisClient } from "./infrastructure/services/redis/redis-client.ts";
 import { RedisReadinessProbe } from "./infrastructure/services/redis/redis-readiness-probe.ts";
+import { UnavailableVerdictClient } from "./infrastructure/services/verdict/unavailable-verdict-client.ts";
 import { createHttpServer } from "./interface/http/http-server.ts";
 import { RequestDrain } from "./interface/http/request-drain.ts";
 import { CheckConfigVersionsJob } from "./interface/jobs/check-config-versions.job.ts";
 import { ConfigChangedSubscriber } from "./interface/redis/config-changed.subscriber.ts";
 
 const REDIS_TIMEOUT_MS = 500;
+const VERDICT_TIMEOUT_MS = 50;
+const UPSTREAM_SLOTS = { perAgent: 20, total: 500 };
+const MAX_CHECKED_TOOLS = 20_000;
+const MAX_REMEMBERED_CHANGES = 1_000;
+const MIB = 1024 * 1024;
+const UPSTREAM_LIMITS: IUpstreamMcpLimits = {
+  connectMs: 5_000,
+  shortRequestMs: 15_000,
+  callSilenceMs: 60_000,
+  callMs: 120_000,
+  maxMessageBytes: 4 * MIB,
+  maxResponseBytes: 16 * MIB,
+  maxServerRequests: 20,
+};
+
+/** What a test replaces to reach a fake upstream or script a verdict; config cannot change it. */
+export interface IGatewayEdges {
+  readonly verdictClient: IVerdictClient;
+  readonly resolveHost: ResolveHost;
+  readonly isAllowedAddress: AddressPolicy;
+}
+
+// Security: no call is allowed until a policy engine decides, and only public addresses are reached.
+const PRODUCTION_EDGES: IGatewayEdges = {
+  verdictClient: new UnavailableVerdictClient(),
+  resolveHost: resolveWithDns,
+  isAllowedAddress: isPublicAddress,
+};
 
 export interface IEdgeGateway {
   /** Resolves once the gateway listens; Redis may still be unreachable, which `/readyz` shows. */
@@ -32,7 +84,12 @@ export interface IEdgeGateway {
   stop(): Promise<void>;
 }
 
-export function createEdgeGateway(config: EdgeGatewayConfig, logger: Logger): IEdgeGateway {
+export function createEdgeGateway(
+  config: EdgeGatewayConfig,
+  logger: Logger,
+  edges: Partial<IGatewayEdges> = {},
+): IEdgeGateway {
+  const { verdictClient, resolveHost, isAllowedAddress } = { ...PRODUCTION_EDGES, ...edges };
   const commands = createConnection(config, logger, "commands");
   // Redis allows no other commands on a connection that subscribes, so it needs its own.
   const subscriber = createConnection(config, logger, "subscriber");
@@ -61,7 +118,44 @@ export function createEdgeGateway(config: EdgeGatewayConfig, logger: Logger): IE
     logger,
   });
   const drain = new RequestDrain();
-  const app = createHttpServer({ authorizeAgent, checkReadiness, drain, logger });
+  const sessionToken = new SealedSessionToken({
+    key: gatewayKeyBytes(config, "MCP_SESSION_KEY"),
+    clock,
+  });
+  const upstreamDeps = {
+    sessionToken,
+    credentialOpener: new EnvelopeCredentialOpener(
+      new LocalKeyEncryptionKey(
+        config.GATEWAY_LOCAL_KMS_KEY_ID,
+        gatewayKeyBytes(config, "GATEWAY_LOCAL_KMS_KEY"),
+      ),
+    ),
+    slots: new InProcessUpstreamSlots(UPSTREAM_SLOTS),
+    upstreamMcp: new HttpUpstreamMcp({ resolveHost, isAllowedAddress, limits: UPSTREAM_LIMITS }),
+  };
+  const toolDeps = {
+    ...upstreamDeps,
+    fingerprinter: new Sha256ToolFingerprinter(),
+    checkedTools: new InMemoryCheckedTools({ maxTools: MAX_CHECKED_TOOLS }),
+    changeReporter: new LogToolChangeReporter({ logger, maxRemembered: MAX_REMEMBERED_CHANGES }),
+    rules: new ToolRules({ sameBytes: constantTimeEqual }),
+    clock,
+  };
+  const app = createHttpServer({
+    authorizeAgent,
+    checkReadiness,
+    openMcpSession: new OpenMcpSessionUseCase(upstreamDeps),
+    checkMcpSession: new CheckMcpSessionUseCase({ sessionToken }),
+    listTools: new ListToolsUseCase(toolDeps),
+    callTool: new CallToolUseCase({
+      ...toolDeps,
+      verdictClient,
+      verdictTimeoutMs: VERDICT_TIMEOUT_MS,
+    }),
+    cancelCall: new CancelCallUseCase(upstreamDeps),
+    drain,
+    logger,
+  });
 
   return {
     async start(): Promise<void> {

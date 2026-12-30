@@ -10,7 +10,12 @@ import {
   WORKSPACE_ID,
 } from "../../../test/builders/workspace-config.builder.ts";
 import { FakeAuthorizeAgent } from "../../../test/fakes/use-cases/fake-authorize-agent.ts";
+import { FakeCallTool } from "../../../test/fakes/use-cases/fake-call-tool.ts";
+import { FakeCancelCall } from "../../../test/fakes/use-cases/fake-cancel-call.ts";
+import { FakeCheckMcpSession } from "../../../test/fakes/use-cases/fake-check-mcp-session.ts";
 import { FakeCheckReadiness } from "../../../test/fakes/use-cases/fake-check-readiness.ts";
+import { FakeListTools } from "../../../test/fakes/use-cases/fake-list-tools.ts";
+import { FakeOpenMcpSession } from "../../../test/fakes/use-cases/fake-open-mcp-session.ts";
 import { CheckStatuses } from "../../domain/enums/check-status.enum.ts";
 import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
 import { createHttpServer } from "./http-server.ts";
@@ -47,7 +52,17 @@ beforeEach(() => {
       },
     },
   });
-  app = createHttpServer({ authorizeAgent, checkReadiness, drain, logger });
+  app = createHttpServer({
+    authorizeAgent,
+    checkReadiness,
+    openMcpSession: new FakeOpenMcpSession(),
+    checkMcpSession: new FakeCheckMcpSession(),
+    listTools: new FakeListTools(),
+    callTool: new FakeCallTool(),
+    cancelCall: new FakeCancelCall(),
+    drain,
+    logger,
+  });
 });
 
 afterEach(async () => {
@@ -80,6 +95,11 @@ function expectError(response: LightMyRequestResponse, status: number, code: Err
   expect(response.statusCode).toBe(status);
   expect(errorOf(response)).toMatchObject({ code, rule_id: null });
   expect(errorOf(response).request_id).toBe(response.headers["x-request-id"]);
+}
+
+function expectPong(response: LightMyRequestResponse): void {
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toStrictEqual({ jsonrpc: "2.0", id: 1, result: {} });
 }
 
 function completedLines(): Record<string, unknown>[] {
@@ -178,10 +198,10 @@ describe("POST /mcp/:upstream access check", () => {
     expect(response.body).not.toContain(SECRET_MESSAGE);
   });
 
-  it("answers 503 to an authorized agent, as calls are not built yet", async () => {
+  it("answers the ping of an authorized agent", async () => {
     const response = await send(mcpPost());
 
-    expectError(response, 503, ErrorCodes.GATEWAY_UNAVAILABLE);
+    expectPong(response);
     expect(authorizeAgent.inputs).toHaveLength(1);
   });
 
@@ -216,11 +236,20 @@ describe("POST /mcp/:upstream body of an authorized agent", () => {
   });
 
   it("accepts a body of exactly 4 MiB", async () => {
-    const payload = JSON.stringify({ pad: "x".repeat(FOUR_MIB - '{"pad":""}'.length) });
+    const bodyWith = (pad: string): string =>
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "search_issues", arguments: { pad } },
+      });
+    const payload = bodyWith("x".repeat(FOUR_MIB - bodyWith("").length));
 
     const response = await send(mcpPost({ payload }));
 
-    expectError(response, 503, ErrorCodes.GATEWAY_UNAVAILABLE);
+    expect(Buffer.byteLength(payload)).toBe(FOUR_MIB);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ jsonrpc: "2.0", id: 1, result: { content: [] } });
   });
 
   it.each([
@@ -386,7 +415,7 @@ describe("draining", () => {
     release();
     const response = await pending;
 
-    expectError(response, 503, ErrorCodes.GATEWAY_UNAVAILABLE);
+    expectPong(response);
     await expect(isSettled(idle)).resolves.toBe(true);
   });
 
@@ -448,7 +477,7 @@ describe("request logging", () => {
     {
       name: "an authorized agent",
       request: mcpPost(),
-      line: { ...mcpLine, ...unavailable, ...AUTHORIZED, reason: expect.any(String) },
+      line: { ...mcpLine, status: 200, outcome: "ok", mcp_method: "ping", ...AUTHORIZED },
     },
     {
       name: "a bad key",
@@ -484,12 +513,18 @@ describe("request logging", () => {
     {
       name: "invalid JSON",
       request: mcpPost({ payload: "{body-marker" }),
-      line: { ...mcpLine, ...invalid, ...AUTHORIZED },
+      line: { ...mcpLine, ...invalid, mcp_method: null, ...AUTHORIZED },
     },
     {
       name: "a body over the limit",
       request: mcpPost({ payload: "body-marker".repeat(FOUR_MIB / 10) }),
-      line: { ...mcpLine, status: 413, outcome: ErrorCodes.PAYLOAD_TOO_LARGE, ...AUTHORIZED },
+      line: {
+        ...mcpLine,
+        status: 413,
+        outcome: ErrorCodes.PAYLOAD_TOO_LARGE,
+        mcp_method: null,
+        ...AUTHORIZED,
+      },
     },
     {
       name: "a draining gateway",

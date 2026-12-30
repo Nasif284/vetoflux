@@ -26,7 +26,8 @@ const PEPPER = randomBytes(32);
 const KMS_KEY = randomBytes(32);
 const SESSION_KEY = randomBytes(32);
 const CHANNEL = "cfg:v1:changed";
-const MCP_BODY = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+// The gateway answers an unknown method itself, so an authorized request needs no upstream.
+const MCP_BODY = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "test/unknown" });
 
 /** Every log line of every gateway this file started. */
 export const logLines: string[] = [];

@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import type { Logger } from "@vetoflux/logger";
 import { fastify, type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import type { IAuthorizeAgent } from "../../application/ports/use-cases/authorize-agent.use-case.port.ts";
+import type { ICallTool } from "../../application/ports/use-cases/call-tool.use-case.port.ts";
+import type { ICancelCall } from "../../application/ports/use-cases/cancel-call.use-case.port.ts";
+import type { ICheckMcpSession } from "../../application/ports/use-cases/check-mcp-session.use-case.port.ts";
 import type { ICheckReadiness } from "../../application/ports/use-cases/check-readiness.use-case.port.ts";
+import type { IListTools } from "../../application/ports/use-cases/list-tools.use-case.port.ts";
+import type { IOpenMcpSession } from "../../application/ports/use-cases/open-mcp-session.use-case.port.ts";
+import { McpMethods } from "../../domain/enums/mcp-method.enum.ts";
 import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
 import { logCompletedRequest } from "../logging/completed-request.ts";
 import { toErrorAnswer } from "./presenters/error-mapper.ts";
@@ -11,6 +17,7 @@ import { onRequestEnd } from "./request-end.ts";
 import { newRequestTrace, REQUEST_TRACE, traceOf, type IRequestTrace } from "./request-trace.ts";
 import { registerHealthRoutes } from "./routes/health.routes.ts";
 import { registerMcpRoutes } from "./routes/mcp.routes.ts";
+import { parseMcpBody } from "./schemas/strict-json.parser.ts";
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const MAX_RECEIVE_MS = 30_000;
@@ -19,6 +26,11 @@ const REQUEST_ID_HEADER = "x-request-id";
 export interface IHttpServerDeps {
   readonly authorizeAgent: IAuthorizeAgent;
   readonly checkReadiness: ICheckReadiness;
+  readonly openMcpSession: IOpenMcpSession;
+  readonly checkMcpSession: ICheckMcpSession;
+  readonly listTools: IListTools;
+  readonly callTool: ICallTool;
+  readonly cancelCall: ICancelCall;
   readonly drain: RequestDrain;
   readonly logger: Logger;
 }
@@ -33,6 +45,8 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
     bodyLimit: MAX_BODY_BYTES,
     requestTimeout: MAX_RECEIVE_MS,
     exposeHeadRoutes: false,
+    // Security: a checked body is forwarded as it is, so checking must not change it.
+    ajv: { customOptions: { coerceTypes: false, removeAdditional: false, useDefaults: false } },
     // Stops the requests that are still open when the time to drain has passed.
     forceCloseConnections: true,
     // For a URL the router cannot read: no hook runs, and the default answer repeats the path.
@@ -43,7 +57,13 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
       logCompletedRequest(deps.logger, request, reply, trace);
     },
   });
-  app.removeContentTypeParser("text/plain");
+  // Security: the default JSON parser keeps the last of two equal keys, so it is replaced.
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser<Buffer>(
+    "application/json",
+    { parseAs: "buffer" },
+    async (request: FastifyRequest, body: Buffer) => Promise.resolve(parseMcpBody(request, body)),
+  );
 
   app.decorateRequest(REQUEST_TRACE, null);
   app.addHook("onRequest", (request, reply) => {
@@ -51,7 +71,9 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
     request.setDecorator<IRequestTrace>(REQUEST_TRACE, trace);
     onRequestEnd(reply, (wasAnswered) => {
       if (!wasAnswered) {
-        trace.outcome = "client_disconnected";
+        // The upstream may or may not have run the call.
+        const isCall = trace.mcpMethod === McpMethods.TOOLS_CALL;
+        trace.outcome = isCall ? "unknown" : "client_disconnected";
       }
       logCompletedRequest(deps.logger, request, reply, trace);
     });

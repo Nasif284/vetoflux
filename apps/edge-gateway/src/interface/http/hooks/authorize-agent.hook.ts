@@ -1,9 +1,8 @@
 import type { FastifyRequest } from "fastify";
 import type { IAuthorizeAgent } from "../../../application/ports/use-cases/authorize-agent.use-case.port.ts";
 import { EdgeGatewayErrors } from "../../../domain/errors/edge-gateway.errors.ts";
+import { bearerTokenOf } from "../bearer-token.ts";
 import { traceOf } from "../request-trace.ts";
-
-const BEARER = /^Bearer ([^\s,]+)$/i;
 
 interface IUpstreamParams {
   readonly upstream: string;
@@ -16,7 +15,7 @@ export function createAuthorizeAgentHook(
   return async (request) => {
     const { upstream } = request.params as IUpstreamParams;
     traceOf(request).access = await authorizeAgent.execute({
-      presentedKey: bearerToken(request.headers.authorization),
+      presentedKey: bearerTokenOf(request.headers.authorization),
       upstreamName: upstream,
     });
   };
@@ -26,8 +25,4 @@ export function refuseBrowsers(request: FastifyRequest): Promise<void> {
   return request.headers.origin === undefined
     ? Promise.resolve()
     : Promise.reject(EdgeGatewayErrors.browserRequestRefused());
-}
-
-function bearerToken(header: string | undefined): string | null {
-  return BEARER.exec(header ?? "")?.[1] ?? null;
 }

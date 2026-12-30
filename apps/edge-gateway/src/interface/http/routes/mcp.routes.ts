@@ -1,17 +1,18 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { IAuthorizeAgent } from "../../../application/ports/use-cases/authorize-agent.use-case.port.ts";
-import { EdgeGatewayErrors } from "../../../domain/errors/edge-gateway.errors.ts";
 import { createAuthorizeAgentHook, refuseBrowsers } from "../hooks/authorize-agent.hook.ts";
 import { createOpenRequestsHook } from "../hooks/open-requests.hook.ts";
 import { HttpStatus } from "../http-status.ts";
 import type { RequestDrain } from "../request-drain.ts";
 import { traceOf } from "../request-trace.ts";
+import { mcpMessageSchema } from "../schemas/mcp.request.ts";
+import { createMcpMessageHandler, type IMcpUseCases } from "./mcp-message.handler.ts";
 
 const MCP_PATH = "/mcp/:upstream";
 
 export function registerMcpRoutes(
   app: FastifyInstance,
-  deps: { authorizeAgent: IAuthorizeAgent; drain: RequestDrain },
+  deps: IMcpUseCases & { authorizeAgent: IAuthorizeAgent; drain: RequestDrain },
 ): void {
   app.post(
     MCP_PATH,
@@ -22,11 +23,9 @@ export function registerMcpRoutes(
         refuseBrowsers,
         createAuthorizeAgentHook(deps.authorizeAgent),
       ],
+      schema: { body: mcpMessageSchema },
     },
-    () =>
-      Promise.reject(
-        EdgeGatewayErrors.gatewayUnavailable(new Error("MCP requests are not supported yet")),
-      ),
+    createMcpMessageHandler(deps),
   );
 
   app.route({
