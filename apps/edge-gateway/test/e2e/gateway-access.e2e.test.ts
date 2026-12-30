@@ -265,6 +265,29 @@ describe("protocol and limits", () => {
     }
   });
 
+  it("lets an agent hold 16 MiB of body bytes and no more", async () => {
+    const gateway = await sharedGateway();
+    const { upstreamName, key } = await published();
+    const url = `${gateway.url}/mcp/${upstreamName}`;
+    const open = [];
+    try {
+      for (let count = 0; count < 3; count += 1) {
+        open.push(await gateway.openRequest(upstreamName, key, 4 * 1024 * 1024));
+      }
+      await expect(gateway.call(upstreamName, key)).resolves.toMatchObject({ status: 200 });
+
+      open.push(await gateway.openRequest(upstreamName, key, 4 * 1024 * 1024));
+
+      await vi.waitFor(async () => {
+        await expect(statusWithoutBody(url, key, 100)).resolves.toBe(503);
+      });
+    } finally {
+      open.forEach((request) => {
+        request.abort();
+      });
+    }
+  });
+
   it("gives the body bytes back when the client leaves halfway", async () => {
     const gateway = await sharedGateway();
     const [tenant, other] = [await published(), await published()];
