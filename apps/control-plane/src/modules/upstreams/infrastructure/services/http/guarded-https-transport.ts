@@ -1,6 +1,6 @@
 import {
   GuardedHttpsTransport as SharedHttpsTransport,
-  type IGuardedHttpsTransportDeps,
+  type IGuardedHttpsTransportDeps as ISharedTransportDeps,
   type IGuardedOperation,
 } from "@vetoflux/mcp-transport";
 import type { IMcpTarget } from "../../../application/ports/services/upstream-mcp-client.port.ts";
@@ -10,19 +10,22 @@ import type { AuthHeaderName } from "../../../domain/value-objects/auth-header-n
 import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
 
 export type {
-  IGuardedHttpsTransportDeps,
   IGuardedOperation,
   IGuardedRequest,
   IGuardedResponse,
   ITransportLimits,
 } from "@vetoflux/mcp-transport";
 
+const USER_AGENT = "vetoflux-sync/1";
+
+export type IGuardedHttpsTransportDeps = Omit<ISharedTransportDeps, "userAgent">;
+
 /** The shared transport, opened with an upstream's own origin and credential. */
 export class GuardedHttpsTransport {
   readonly #transport: SharedHttpsTransport;
 
   constructor(deps: IGuardedHttpsTransportDeps) {
-    this.#transport = new SharedHttpsTransport(deps);
+    this.#transport = new SharedHttpsTransport({ ...deps, userAgent: USER_AGENT });
   }
 
   open(

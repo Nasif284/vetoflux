@@ -9,6 +9,8 @@ export const TransportFailures = Object.freeze({
   REDIRECT_REFUSED: "redirect_refused",
   TOO_LARGE: "too_large",
   INVALID_RESPONSE: "invalid_response",
+  /** The caller's signal stopped it. */
+  ABORTED: "aborted",
 } as const);
 
 export type TransportFailure = (typeof TransportFailures)[keyof typeof TransportFailures];

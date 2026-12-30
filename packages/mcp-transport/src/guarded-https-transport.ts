@@ -8,10 +8,7 @@ import { UpstreamRequestError } from "./upstream-request-error.ts";
 const DEFAULT_HTTPS_PORT = 443;
 
 // Security: identity, because a small compressed body can unpack to a huge one.
-const FIXED_HEADERS = {
-  "user-agent": "vetoflux-sync/1",
-  "accept-encoding": "identity",
-};
+const ACCEPTED_ENCODING = { "accept-encoding": "identity" };
 
 export interface ITransportLimits {
   /** DNS, TCP and TLS together, for each request. */
@@ -20,12 +17,15 @@ export interface ITransportLimits {
   operationMs: number;
   /** All response bodies of one operation together. */
   maxResponseBytes: number;
+  /** The longest wait for the next byte once connected; no limit of its own when left out. */
+  silenceMs?: number;
 }
 
 export interface IGuardedHttpsTransportDeps {
   resolveHost: ResolveHost;
   isAllowedAddress: AddressPolicy;
   limits: ITransportLimits;
+  userAgent: string;
 }
 
 export interface IGuardedTarget {
@@ -33,6 +33,8 @@ export interface IGuardedTarget {
   origin: string;
   /** Sent with every request, and dropped when the operation closes. */
   credentialHeaders: Readonly<Record<string, string>>;
+  /** Aborting it stops the operation. */
+  signal?: AbortSignal;
 }
 
 export interface IGuardedRequest {
@@ -60,20 +62,22 @@ export class GuardedHttpsTransport {
   readonly #lookup: LookupFunction;
   readonly #isAllowedAddress: AddressPolicy;
   readonly #limits: ITransportLimits;
+  readonly #userAgent: string;
 
   constructor(deps: IGuardedHttpsTransportDeps) {
     this.#lookup = createPinnedLookup(deps.resolveHost, deps.isAllowedAddress);
     this.#isAllowedAddress = deps.isAllowedAddress;
     this.#limits = deps.limits;
+    this.#userAgent = deps.userAgent;
   }
 
-  open({ origin, credentialHeaders }: IGuardedTarget): IGuardedOperation {
+  open(target: IGuardedTarget): IGuardedOperation {
     return new HttpsOperation({
-      origin,
-      credentialHeaders,
+      ...target,
       lookup: this.#lookup,
       isAllowedAddress: this.#isAllowedAddress,
       limits: this.#limits,
+      userAgent: this.#userAgent,
     });
   }
 }
@@ -82,6 +86,7 @@ interface IHttpsOperationDeps extends IGuardedTarget {
   lookup: LookupFunction;
   isAllowedAddress: AddressPolicy;
   limits: ITransportLimits;
+  userAgent: string;
 }
 
 class HttpsOperation implements IGuardedOperation {
@@ -89,6 +94,11 @@ class HttpsOperation implements IGuardedOperation {
   readonly #lookup: LookupFunction;
   readonly #isAllowedAddress: AddressPolicy;
   readonly #limits: ITransportLimits;
+  readonly #userAgent: string;
+  readonly #signal: AbortSignal | undefined;
+  readonly #onAbort = (): void => {
+    this.#stop(TransportFailures.ABORTED);
+  };
   readonly #openRequests = new Set<ClientRequest>();
   readonly #deadline: NodeJS.Timeout;
   #credentialHeaders: Readonly<Record<string, string>>;
@@ -104,6 +114,13 @@ class HttpsOperation implements IGuardedOperation {
     this.#deadline = setTimeout(() => {
       this.#stop(TransportFailures.TIMEOUT);
     }, deps.limits.operationMs);
+    this.#userAgent = deps.userAgent;
+    this.#signal = deps.signal;
+    if (deps.signal?.aborted === true) {
+      this.#onAbort();
+    } else {
+      deps.signal?.addEventListener("abort", this.#onAbort, { once: true });
+    }
   }
 
   async request(request: IGuardedRequest): Promise<IGuardedResponse> {
@@ -129,6 +146,7 @@ class HttpsOperation implements IGuardedOperation {
   #stop(failure: TransportFailure): void {
     this.#stopReason ??= new UpstreamRequestError(failure);
     clearTimeout(this.#deadline);
+    this.#signal?.removeEventListener("abort", this.#onAbort);
     this.#credentialHeaders = {};
     for (const openRequest of this.#openRequests) {
       openRequest.destroy(this.#stopReason);
@@ -159,7 +177,12 @@ class HttpsOperation implements IGuardedOperation {
         path: url.pathname + url.search,
         method,
         // Security: the last name wins, so a caller cannot replace a fixed or credential header.
-        headers: { ...headers, ...FIXED_HEADERS, ...this.#credentialHeaders },
+        headers: {
+          ...headers,
+          "user-agent": this.#userAgent,
+          ...ACCEPTED_ENCODING,
+          ...this.#credentialHeaders,
+        },
         lookup: this.#lookup,
         // Security: a new agent per request, so no proxy from the environment and no reused socket.
         agent: false,
@@ -171,6 +194,7 @@ class HttpsOperation implements IGuardedOperation {
       const connectTimer = setTimeout(() => {
         outgoing.destroy(new UpstreamRequestError(TransportFailures.TIMEOUT));
       }, this.#limits.connectMs);
+      let stopSilenceTimer = (): void => undefined;
       outgoing.once("socket", (socket) => {
         socket.once("connect", () => {
           phaseFailure = TransportFailures.TLS_FAILED;
@@ -178,6 +202,7 @@ class HttpsOperation implements IGuardedOperation {
         socket.once("secureConnect", () => {
           phaseFailure = TransportFailures.UNREACHABLE;
           clearTimeout(connectTimer);
+          stopSilenceTimer = this.#startSilenceTimer(outgoing);
         });
       });
       outgoing.on("error", (error) => {
@@ -185,17 +210,50 @@ class HttpsOperation implements IGuardedOperation {
       });
       outgoing.once("close", () => {
         clearTimeout(connectTimer);
+        stopSilenceTimer();
         this.#openRequests.delete(outgoing);
         // Security: Node closes a 101 answer without an error, so only this ends the wait.
         reject(this.#asRequestError(null, TransportFailures.INVALID_RESPONSE));
       });
       outgoing.once("response", (response) => {
+        stopSilenceTimer();
         // Without a listener, a connection lost before the body is read could crash the process.
         response.on("error", () => undefined);
         resolve(response);
       });
       outgoing.end(body);
     });
+  }
+
+  /** Returns the function that stops the timer. */
+  #startSilenceTimer(stream: ClientRequest | IncomingMessage): () => void {
+    const { silenceMs } = this.#limits;
+    if (silenceMs === undefined) {
+      return () => undefined;
+    }
+    const timer = setTimeout(() => {
+      stream.destroy(new UpstreamRequestError(TransportFailures.TIMEOUT));
+    }, silenceMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }
+
+  // The timer runs only while a chunk is awaited, so a slow reader is not the upstream's silence.
+  async *#chunksOf(response: IncomingMessage): AsyncGenerator<Buffer, void, undefined> {
+    const chunks = (response as AsyncIterable<Buffer>)[Symbol.asyncIterator]();
+    try {
+      for (;;) {
+        const stopSilenceTimer = this.#startSilenceTimer(response);
+        const next = await chunks.next().finally(stopSilenceTimer);
+        if (next.done === true) {
+          return;
+        }
+        yield next.value;
+      }
+    } finally {
+      await chunks.return?.();
+    }
   }
 
   #checkResponse(response: IncomingMessage): void {
@@ -216,7 +274,7 @@ class HttpsOperation implements IGuardedOperation {
 
   async *#readBody(response: IncomingMessage): AsyncGenerator<Uint8Array, void, undefined> {
     try {
-      for await (const chunk of response as AsyncIterable<Buffer>) {
+      for await (const chunk of this.#chunksOf(response)) {
         this.#receivedBytes += chunk.length;
         if (this.#receivedBytes > this.#limits.maxResponseBytes) {
           throw new UpstreamRequestError(TransportFailures.TOO_LARGE);

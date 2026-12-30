@@ -101,6 +101,8 @@ export interface IOpenOptions {
   isAllowedAddress?: AddressPolicy;
   limits?: Partial<ITransportLimits>;
   credentialHeaders?: Record<string, string>;
+  signal?: AbortSignal;
+  userAgent?: string;
 }
 
 /** Trusts one test certificate process-wide, and closes what each test opened. */
@@ -135,11 +137,13 @@ export function createHttpsFixture() {
           maxResponseBytes: 4 * 1024 * 1024,
           ...options.limits,
         },
+        userAgent: options.userAgent ?? "test-agent/1",
       });
       const url = new URL(`https://${options.host ?? "mcp.test"}:${String(port)}/mcp`);
       const operation = transport.open({
         origin: url.origin,
         credentialHeaders: options.credentialHeaders ?? {},
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
       });
       operations.push(operation);
       const get: IGuardedRequest = { method: "GET", url };

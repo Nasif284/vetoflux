@@ -33,6 +33,7 @@ const SYNC_FAILURES: Readonly<Record<TransportFailure, UpstreamSyncFailure>> = {
   [TransportFailures.REDIRECT_REFUSED]: UpstreamSyncFailures.REDIRECT_REFUSED,
   [TransportFailures.TOO_LARGE]: UpstreamSyncFailures.TOO_LARGE,
   [TransportFailures.INVALID_RESPONSE]: UpstreamSyncFailures.INVALID_RESPONSE,
+  [TransportFailures.ABORTED]: UpstreamSyncFailures.UNREACHABLE,
 };
 
 const CLIENT_INFO = { name: "vetoflux-sync", version: "1" };
