@@ -1,8 +1,11 @@
-import type { IUpstreamSlots } from "../../../src/application/ports/services/upstream-slots.port.ts";
+import type {
+  ISlotOwner,
+  IUpstreamSlots,
+} from "../../../src/application/ports/services/upstream-slots.port.ts";
 
 export class FakeUpstreamSlots implements IUpstreamSlots {
   empty = false;
-  readonly acquiredFor: string[] = [];
+  readonly acquiredFor: ISlotOwner[] = [];
   released = 0;
 
   /** Slots taken and not given back. */
@@ -10,11 +13,11 @@ export class FakeUpstreamSlots implements IUpstreamSlots {
     return this.acquiredFor.length - this.released;
   }
 
-  acquire(agentId: string): (() => void) | null {
+  acquire(owner: ISlotOwner): (() => void) | null {
     if (this.empty) {
       return null;
     }
-    this.acquiredFor.push(agentId);
+    this.acquiredFor.push(owner);
     return () => {
       this.released += 1;
     };

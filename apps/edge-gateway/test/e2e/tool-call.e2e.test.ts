@@ -19,6 +19,7 @@ import {
   openSession,
   publishTenant,
   resolveToLoopback,
+  rpc,
   startUpstream,
   stopFakeUpstreams,
   trustFakeUpstreams,
@@ -219,6 +220,39 @@ describe("a tools/call with an allow verdict", () => {
     expect(messagesOf(answer)).toEqual([
       { jsonrpc: "2.0", id: 1, error: { code: -32603, message: "forged" } },
     ]);
+  });
+
+  it("can cancel while all 20 upstream slots of the agent are taken", async () => {
+    const server = await startUpstream({ callBehaviour: FakeCallBehaviours.SILENT });
+    const tenant = await publishTenant(admin, server);
+    const session = await openSession(gateway, tenant);
+    await gateway.send(tenant, rpc("tools/list"), session);
+    const agent = new AbortController();
+    const hanging = Array.from({ length: 20 }, (_, index) =>
+      fetch(`${gateway.url}/mcp/${tenant.upstreamName}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${tenant.key}`,
+          ...session,
+        },
+        body: JSON.stringify({ ...CALL, id: `call-${String(index)}` }),
+        signal: agent.signal,
+      }).catch(() => null),
+    );
+    await expect.poll(() => callsIn(methodsSeenBy(server)), { timeout: 5_000 }).toBe(20);
+    expect((await gateway.send(tenant, rpc("tools/list"), session)).status).toBe(503);
+
+    const cancelled = await gateway.send(
+      tenant,
+      { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: "call-3" } },
+      session,
+    );
+
+    agent.abort();
+    await Promise.all(hanging);
+    expect(cancelled.status).toBe(202);
+    expect(methodsSeenBy(server).at(-1)).toBe("notifications/cancelled");
   });
 
   it("aborts the upstream request when the agent disconnects mid-stream", async () => {

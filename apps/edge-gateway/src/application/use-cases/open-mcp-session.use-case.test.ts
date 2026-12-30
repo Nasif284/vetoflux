@@ -130,7 +130,7 @@ describe("OpenMcpSessionUseCase", () => {
     controller.abort();
     expect(target?.signal.aborted).toBe(true);
     expect(upstreamMcp.open).toBe(0);
-    expect(slots.acquiredFor).toEqual([access.agent.id]);
+    expect(slots.acquiredFor).toEqual([{ workspaceId: WORKSPACE_ID, agentId: access.agent.id }]);
     expect(slots.released).toBe(1);
   });
 });

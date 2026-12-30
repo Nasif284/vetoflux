@@ -49,7 +49,9 @@ import { ConfigChangedSubscriber } from "./interface/redis/config-changed.subscr
 
 const REDIS_TIMEOUT_MS = 500;
 const VERDICT_TIMEOUT_MS = 50;
-const UPSTREAM_SLOTS = { perAgent: 20, total: 500 };
+const UPSTREAM_SLOTS = { perAgent: 20, perWorkspace: 100, total: 500 };
+// Security: its own slots, so an agent with hanging calls can still stop one.
+const CANCEL_SLOTS = { perAgent: 5, perWorkspace: 25, total: 100 };
 const MAX_CHECKED_TOOLS = 20_000;
 const MAX_REMEMBERED_CHANGES = 1_000;
 const MIB = 1024 * 1024;
@@ -152,7 +154,10 @@ export function createEdgeGateway(
       verdictClient,
       verdictTimeoutMs: VERDICT_TIMEOUT_MS,
     }),
-    cancelCall: new CancelCallUseCase(upstreamDeps),
+    cancelCall: new CancelCallUseCase({
+      ...upstreamDeps,
+      slots: new InProcessUpstreamSlots(CANCEL_SLOTS),
+    }),
     drain,
     logger,
   });

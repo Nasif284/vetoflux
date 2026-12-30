@@ -30,7 +30,10 @@ export class UpstreamGate {
   ): Promise<Result> {
     checkUpstreamIsOn(upstream);
     checkAgentIsThere(signal);
-    const release = this.#slots.acquire(agent.id);
+    const release = this.#slots.acquire({
+      workspaceId: config.workspaceId.value,
+      agentId: agent.id,
+    });
     if (release === null) {
       throw EdgeGatewayErrors.gatewayUnavailable(new Error("No upstream slot is free"));
     }
