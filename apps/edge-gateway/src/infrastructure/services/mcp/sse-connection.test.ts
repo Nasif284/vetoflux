@@ -167,6 +167,7 @@ describe("SseConnection", () => {
       "cannot connect",
       () => Promise.reject(new UpstreamRequestError(TransportFailures.TLS_FAILED)),
     ],
+    ["is never accepted", () => new Promise<number>(() => undefined)],
   ])(
     "returns the answer of a call when our refusal of a server request %s",
     async (_n, refusal) => {

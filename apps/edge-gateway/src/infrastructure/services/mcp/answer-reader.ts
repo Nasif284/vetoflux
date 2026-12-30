@@ -1,5 +1,6 @@
 import { TransportFailures, UpstreamRequestError } from "@vetoflux/mcp-transport";
 import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
+import type { McpRequestId } from "../../../application/ports/services/upstream-mcp.port.ts";
 import type { AnswerMessage } from "./mcp-answers.ts";
 import {
   invalidResponse,
@@ -21,6 +22,7 @@ export interface IAnswerReaderDeps {
 export class AnswerReader {
   readonly #deps: IAnswerReaderDeps;
   #serverRequests = 0;
+  #refusals: Promise<void> = Promise.resolve();
 
   constructor(deps: IAnswerReaderDeps) {
     this.#deps = deps;
@@ -37,7 +39,7 @@ export class AnswerReader {
         if (message.kind === "request") {
           this.#countServerRequest();
           // Security: an upstream may ask the agent for nothing, such as a model call or a file.
-          await refuse(send, message.id);
+          this.#refuse(send, message.id);
         } else if (message.kind === "notification") {
           passOnProgress(message, progress);
         } else if (message.id === id) {
@@ -50,6 +52,15 @@ export class AnswerReader {
     throw new UpstreamRequestError(TransportFailures.UNREACHABLE);
   }
 
+  // Not awaited: an upstream that never accepts a refusal must not hold back its own answer.
+  #refuse(send: (message: JsonObject) => Promise<unknown>, id: McpRequestId): void {
+    // Security: one after the other, so an upstream cannot make one call open many sockets.
+    this.#refusals = this.#refusals
+      .then(() => send(methodNotFoundMessage(id)))
+      // Security: a failure here says nothing about our request, which may already have run.
+      .then(ignore, ignore);
+  }
+
   #countServerRequest(): void {
     this.#serverRequests += 1;
     if (this.#serverRequests > this.#deps.maxServerRequests) {
@@ -58,18 +69,8 @@ export class AnswerReader {
   }
 }
 
-async function refuse(
-  send: (message: JsonObject) => Promise<unknown>,
-  id: Parameters<typeof methodNotFoundMessage>[0],
-): Promise<void> {
-  try {
-    await send(methodNotFoundMessage(id));
-  } catch (error) {
-    // Security: says nothing about our own request, which the upstream may already have run.
-    if (!(error instanceof UpstreamRequestError)) {
-      throw error;
-    }
-  }
+function ignore(): void {
+  // Nothing depends on how a refusal ends.
 }
 
 // Security: only the numbers are passed on; progress text would get past a scan of the answer.

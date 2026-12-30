@@ -46,6 +46,8 @@ const sentBy = ({ body }: IGuardedRequest): ISentMessage => JSON.parse(body ?? "
 
 interface IScriptedAnswer {
   readonly failure?: Error;
+  /** Never answers. */
+  readonly hangs?: boolean;
   readonly status?: number;
   readonly headers?: Record<string, string>;
   readonly body?: string;
@@ -64,6 +66,9 @@ class ScriptedTransport {
       request: (request) => {
         this.requests.push(request);
         const next = this.answers.shift() ?? {};
+        if (next.hangs === true) {
+          return new Promise(() => undefined);
+        }
         if (next.failure !== undefined) {
           return Promise.reject(next.failure);
         }
@@ -139,6 +144,15 @@ function call(...answers: IScriptedAnswer[]) {
 }
 
 describe("StreamableHttpConnection", () => {
+  it("does not wait for a refusal the upstream never accepts, and opens no second one", async () => {
+    const asked = events({ id: "srv-1", method: "ping" }, { id: "srv-2", method: "ping" }, RESULT);
+
+    const answer = await call(asked, { hangs: true }, { hangs: true });
+
+    expect(answer).toMatchObject({ kind: "result" });
+    expect(calls.requests).toHaveLength(2);
+  });
+
   it.each([TransportFailures.TLS_FAILED, TransportFailures.BLOCKED_ADDRESS])(
     "returns the answer of a call when our refusal of a server request fails with %s",
     async (failure) => {
