@@ -12,6 +12,7 @@ import { FakeUpstreamMcp } from "../../../test/fakes/services/fake-upstream-mcp.
 import { FakeUpstreamSlots } from "../../../test/fakes/services/fake-upstream-slots.ts";
 import { ProtocolVersions } from "../../domain/enums/protocol-version.enum.ts";
 import { UpstreamStatuses } from "../../domain/enums/upstream-status.enum.ts";
+import { UpstreamTransports } from "../../domain/enums/upstream-transport.enum.ts";
 import type { ICancelCallInput } from "../ports/use-cases/cancel-call.use-case.port.ts";
 import { CancelCallUseCase } from "./cancel-call.use-case.ts";
 
@@ -55,6 +56,20 @@ function expectNothingContacted(): void {
 }
 
 describe("CancelCallUseCase", () => {
+  it("contacts nothing over SSE, where no upstream session outlives its request", async () => {
+    await cancel({ access: anAccess({ upstream: { transport: UpstreamTransports.SSE } }) });
+
+    expectNothingContacted();
+  });
+
+  it("checks the session token over SSE too", async () => {
+    const access = anAccess({ upstream: { transport: UpstreamTransports.SSE } });
+
+    await expect(cancel({ access, sessionToken: "made-up" })).rejects.toMatchObject({
+      code: ErrorCodes.NOT_FOUND,
+    });
+  });
+
   it("refuses a request without a session token", async () => {
     await expect(cancel({ sessionToken: null })).rejects.toMatchObject({
       code: ErrorCodes.VALIDATION_FAILED,

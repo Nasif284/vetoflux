@@ -95,8 +95,13 @@ export class CallToolUseCase implements ICallTool {
 
   // Security: preparing takes up to 15 seconds, in which the key, a grant or the policy may change.
   async #recheckAfterWait(input: ICallToolInput, judged: ICheckedCall): Promise<void> {
-    const { policyVersionId } = this.#checkCall(input, await input.recheckAccess());
-    if (policyVersionId !== judged.policyVersionId) {
+    const current = this.#checkCall(input, await input.recheckAccess());
+    // Security: unknown again, so nothing shows that the upstream still offers the approved tool.
+    if (!current.isDefinitionFresh) {
+      const cause = new Error("The tool check expired after the verdict");
+      throw EdgeGatewayErrors.gatewayUnavailable(cause);
+    }
+    if (current.policyVersionId !== judged.policyVersionId) {
       const cause = new Error("The policy changed after the verdict");
       throw EdgeGatewayErrors.gatewayUnavailable(cause);
     }
@@ -157,10 +162,7 @@ export class CallToolUseCase implements ICallTool {
     }
   }
 
-  async #askVerdict(
-    { call, sessionLabel }: ICallToolInput,
-    { access, tool, policyVersionId }: ICheckedCall,
-  ): Promise<unknown> {
+  async #askVerdict(input: ICallToolInput, checked: ICheckedCall): Promise<unknown> {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
@@ -169,7 +171,18 @@ export class CallToolUseCase implements ICallTool {
       }, this.#verdictTimeoutMs);
     });
     try {
-      const verdict = this.#verdictClient.evaluate({
+      return await Promise.race([this.#evaluate(input, checked), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async #evaluate(
+    { call, sessionLabel }: ICallToolInput,
+    { access, tool, policyVersionId }: ICheckedCall,
+  ): Promise<unknown> {
+    try {
+      return await this.#verdictClient.evaluate({
         workspaceId: access.config.workspaceId.value,
         agentId: access.agent.id,
         upstreamId: access.upstream.id,
@@ -179,21 +192,16 @@ export class CallToolUseCase implements ICallTool {
         policyVersionId,
         sessionLabel,
       });
-      return await Promise.race([verdict, timeout]);
     } catch (error) {
       throw toVerdictError(error);
-    } finally {
-      clearTimeout(timer);
     }
   }
 }
 
-// Security: a foreign error may quote the arguments, so only its class name reaches the log.
+// Security: the client's error may quote the arguments, so only a class name reaches the log.
 function toVerdictError(error: unknown): DomainError {
-  if (isDomainError(error)) {
-    return error;
-  }
-  const name = error instanceof Error ? error.name : typeof error;
+  const source = isDomainError(error) ? (error.cause ?? error) : error;
+  const name = source instanceof Error ? source.name : typeof source;
   return EdgeGatewayErrors.gatewayUnavailable(new Error(`The verdict client failed: ${name}`));
 }
 

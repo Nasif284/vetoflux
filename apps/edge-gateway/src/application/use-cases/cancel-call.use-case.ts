@@ -1,3 +1,4 @@
+import { UpstreamTransports } from "../../domain/enums/upstream-transport.enum.ts";
 import type { ISessionToken } from "../ports/services/session-token.port.ts";
 import type {
   ICancelCall,
@@ -17,6 +18,10 @@ export class CancelCallUseCase implements ICancelCall {
 
   async execute({ access, sessionToken, requestId, signal }: ICancelCallInput): Promise<void> {
     const session = openSession(this.#sessionToken, access, sessionToken);
+    // Its call ran in an upstream session of its own, which no other request can name.
+    if (access.upstream.transport === UpstreamTransports.SSE) {
+      return;
+    }
     await this.#gate.run(access, signal, (connection) => connection.cancel(session, requestId));
   }
 }

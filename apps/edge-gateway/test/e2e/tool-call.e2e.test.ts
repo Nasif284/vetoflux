@@ -90,7 +90,7 @@ describe("the verdict gate", () => {
     const answer = await production.send(tenant, CALL, await openSession(production, tenant));
 
     expect(answer.status).toBe(503);
-    expect(answer.log).toMatchObject({ reason: "No policy engine is connected" });
+    expect(answer.log).toMatchObject({ reason: "The verdict client failed: NoPolicyEngineError" });
     expect(callsIn(methodsSeenBy(server))).toBe(0);
   });
 

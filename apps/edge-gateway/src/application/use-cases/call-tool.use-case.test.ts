@@ -653,6 +653,25 @@ describe("CallToolUseCase access after a handshake", () => {
     expectHandshakeThenNothingForwarded();
   });
 
+  it.each([
+    ["the same config", APPROVED],
+    ["a config that approves another definition", CHANGED],
+  ])(
+    "forwards nothing when the check expires during the handshake, with %s",
+    async (_n, approved) => {
+      checkedAgo(50_000);
+      const recheckAccess = () => {
+        clock.advance(14_000);
+        return Promise.resolve(anAccess({ upstream: { tools: [aTool({ approved })] } }));
+      };
+
+      await expect(call({ recheckAccess })).rejects.toMatchObject({
+        code: ErrorCodes.GATEWAY_UNAVAILABLE,
+      });
+      expectHandshakeThenNothingForwarded();
+    },
+  );
+
   it("forwards nothing when another policy was published during the handshake", async () => {
     const newer = anAccess({ policyVersionId: "policy-newer" });
 
@@ -714,9 +733,12 @@ describe("CallToolUseCase access after a handshake", () => {
   });
 });
 
-it("never puts the text of a foreign verdict error into its own error", async () => {
+it.each([
+  ["alone", (foreign: Error) => foreign],
+  ["wrapped", (foreign: Error) => EdgeGatewayErrors.gatewayUnavailable(foreign)],
+])("never puts the text of a foreign verdict error into its own error (%s)", async (_n, wrap) => {
   checkedAgo(0);
-  verdictClient.rejects(new Error(`refused {"query":"bug"}`));
+  verdictClient.rejects(wrap(new Error(`refused {"query":"bug"}`)));
 
   const error: unknown = await call().catch((thrown: unknown) => thrown);
 
