@@ -114,6 +114,39 @@ describe("UpstreamCredential finds other forms of the secret", () => {
     },
   );
 
+  it.each(["x-oauth-basic", "api_token", "X-OAuth-Basic"])(
+    "a username that is the API key, because its password is the placeholder %s",
+    (placeholder) => {
+      const apiKeyAsUser = UpstreamCredential.basic("made-up-api-key-0001", placeholder);
+
+      expect(apiKeyAsUser.isIn({ text: "key made-up-api-key-0001" })).toBe(true);
+      expect(apiKeyAsUser.isIn({ text: `use ${placeholder} as the password` })).toBe(false);
+    },
+  );
+
+  it("a very long token by its end", () => {
+    const token = Array.from({ length: 500 }, (_, index) => `part-${String(index)}`).join(".");
+    const credential = UpstreamCredential.bearer(token);
+
+    for (const form of [token, base64(token), Buffer.from(token).toString("base64url")]) {
+      expect(credential.isIn({ text: `before ${form} after` })).toBe(true);
+    }
+    expect(credential.isIn({ text: token.slice(0, -8) })).toBe(false);
+  });
+
+  it.each([
+    ["starts with its only different character", `b${"a".repeat(4_095)}`],
+    ["has it 64 characters before the end", `${"a".repeat(4_032)}b${"a".repeat(63)}`],
+  ])("searches a similar answer within a second when a repetitive token %s", (_n, token) => {
+    const nearMisses = [token, token.slice(-64)].map((text) => `${text.slice(0, -1)}#`.repeat(12));
+    const text = nearMisses.join("") + "a".repeat(1024 * 1024);
+    const startedAt = performance.now();
+
+    UpstreamCredential.bearer(token).isIn({ text });
+
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+  });
+
   it("a long username whose password is too short to be the secret", () => {
     const apiKeyAsUser = UpstreamCredential.basic("made-up-api-key-0001", "x");
 

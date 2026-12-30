@@ -3,6 +3,15 @@ import { containsText } from "../services/text-search.ts";
 
 // A shorter one alone would be found in ordinary text and refuse good answers.
 const MIN_SEARCHED_ALONE = 8;
+// Security: a long repetitive text to look for makes one search block every request for seconds.
+const MAX_SEARCHED = 64;
+// Passwords that APIs document for a key sent as the username.
+const PLACEHOLDER_PASSWORDS: ReadonlySet<string> = new Set([
+  "api_token",
+  "password",
+  "placeholder",
+  "x-oauth-basic",
+]);
 const REDACTED = "[redacted]";
 const INSPECT_CUSTOM = Symbol.for("nodejs.util.inspect.custom");
 // Security: a line break or NUL could add a header of its own.
@@ -13,13 +22,14 @@ const CONTROL_CHARACTER = /[\x00-\x1f\x7f]/;
 export class UpstreamCredential {
   readonly #headerName: string;
   readonly #headerValue: string;
-  /** The forms that must never come back in an answer. */
+  /** The ends of all forms that must never come back in an answer. */
   readonly #searched: readonly string[];
 
   private constructor(headerName: string, headerValue: string, secrets: readonly string[]) {
     this.#headerName = headerName;
     this.#headerValue = headerValue;
-    this.#searched = secrets.flatMap((secret) => [secret, ...base64FormsOf(secret)]);
+    const forms = secrets.flatMap((secret) => [secret, ...base64FormsOf(secret)]);
+    this.#searched = [...new Set(forms.map((form) => form.slice(-MAX_SEARCHED)))];
   }
 
   static bearer(token: string): UpstreamCredential {
@@ -37,7 +47,9 @@ export class UpstreamCredential {
     }
     const pair = `${checked(username)}:${checked(password)}`;
     // Some APIs take their key as the username, with a short or meaningless password.
-    const alone = password.length < MIN_SEARCHED_ALONE ? username : password;
+    const isKeyTheUsername =
+      password.length < MIN_SEARCHED_ALONE || PLACEHOLDER_PASSWORDS.has(password.toLowerCase());
+    const alone = isKeyTheUsername ? username : password;
     const secrets = alone.length < MIN_SEARCHED_ALONE ? [pair] : [pair, alone];
     const header = `Basic ${Buffer.from(pair, "utf8").toString("base64")}`;
     return new UpstreamCredential("authorization", header, secrets);
@@ -48,7 +60,7 @@ export class UpstreamCredential {
     return { [this.#headerName]: this.#headerValue };
   }
 
-  /** True when any key or string inside a parsed JSON value contains the credential. */
+  /** True when any key or string inside a parsed JSON value contains the end of the credential. */
   isIn(value: unknown): boolean {
     return containsText(value, ...this.#searched);
   }
