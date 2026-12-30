@@ -2,6 +2,8 @@ import { TransportFailures, type TransportFailure } from "./transport-failure.ts
 import { UpstreamRequestError } from "./upstream-request-error.ts";
 
 const DEFAULT_EVENT = "message";
+// Security: each line costs time, also an empty one, and that blocks every other request.
+const MAX_LINES = 100_000;
 const LINE_END = /\r\n|\r|\n/;
 
 export interface IServerSentEvent {
@@ -10,7 +12,7 @@ export interface IServerSentEvent {
   data: string;
 }
 
-/** Throws `UpstreamRequestError` for bad UTF-8 or an event over the limit. */
+/** Throws `UpstreamRequestError` for bad UTF-8, an event over the limit or too many lines. */
 export async function* readServerSentEvents(
   body: AsyncIterable<Uint8Array>,
   maxEventBytes: number,
@@ -58,12 +60,17 @@ async function* readLines(
   const maxLineBytes = maxEventBytes + "data: ".length;
   let line = "";
   let lineBytes = 0;
+  let lines = 0;
   let endedWithCarriageReturn = false;
   for await (const chunk of decodeUtf8(body)) {
     // A line feed that opens this chunk can be the second half of the line end before it.
     const text = endedWithCarriageReturn && chunk.startsWith("\n") ? chunk.slice(1) : chunk;
     endedWithCarriageReturn = chunk.endsWith("\r");
     const [rest = "", ...nextLines] = text.split(LINE_END);
+    lines += nextLines.length;
+    if (lines > MAX_LINES) {
+      throw failed(TransportFailures.TOO_LARGE);
+    }
     line += rest;
     lineBytes += Buffer.byteLength(rest);
     for (const next of nextLines) {

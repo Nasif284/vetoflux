@@ -50,6 +50,20 @@ describe("readServerSentEvents limits and bad input", () => {
     expect(error.failure).toBe(TransportFailures.INVALID_RESPONSE);
   });
 
+  it.each([
+    ["empty lines", "\n"],
+    ["comments", ":\n"],
+    ["tiny events", "data:x\n\n"],
+  ])("refuses a stream of endless %s", async (_name, line) => {
+    const chunk = Buffer.from(line.repeat(20_000));
+
+    await expectTooLarge(collect(bodyOf(Array<Buffer>(10).fill(chunk))));
+  });
+
+  it("reads a stream of 100,000 lines", async () => {
+    expect(await read("data:x\n\n".repeat(50_000))).toHaveLength(50_000);
+  });
+
   it("reads data of exactly the limit", async () => {
     const data = "a".repeat(SMALL_LIMIT);
 
