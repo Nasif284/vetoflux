@@ -10,6 +10,7 @@ import type {
 } from "../../../application/ports/services/upstream-mcp.port.ts";
 import { UpstreamTransports } from "../../../domain/enums/upstream-transport.enum.ts";
 import { EdgeGatewayErrors } from "../../../domain/errors/edge-gateway.errors.ts";
+import { SseConnection } from "./sse-connection.ts";
 import { StreamableHttpConnection } from "./streamable-http-connection.ts";
 
 const USER_AGENT = "vetoflux-gateway/1";
@@ -55,10 +56,10 @@ export class HttpUpstreamMcp implements IUpstreamMcp {
 
   connect({ upstream, credential, signal }: IUpstreamTarget): IUpstreamConnection {
     const { baseUrl, transport } = upstream;
-    if (baseUrl === null || transport !== UpstreamTransports.STREAMABLE_HTTP) {
+    if (baseUrl === null) {
       return unsupportedConnection();
     }
-    return new StreamableHttpConnection({
+    const deps = {
       shortRequests: this.#shortRequests,
       calls: this.#calls,
       url: new URL(baseUrl),
@@ -66,7 +67,15 @@ export class HttpUpstreamMcp implements IUpstreamMcp {
       signal,
       maxMessageBytes: this.#limits.maxMessageBytes,
       maxServerRequests: this.#limits.maxServerRequests,
-    });
+    };
+    switch (transport) {
+      case UpstreamTransports.STREAMABLE_HTTP:
+        return new StreamableHttpConnection(deps);
+      case UpstreamTransports.SSE:
+        return new SseConnection({ ...deps, handshakeMs: this.#limits.shortRequestMs });
+      default:
+        return unsupportedConnection();
+    }
   }
 }
 
@@ -78,6 +87,7 @@ function unsupportedConnection(): IUpstreamConnection {
   return {
     initialize: refuse,
     listTools: refuse,
+    prepareCall: refuse,
     callTool: refuse,
     cancel: refuse,
     close: () => undefined,

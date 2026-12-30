@@ -72,9 +72,12 @@ export class CallToolUseCase implements ICallTool {
     const { access, session } = checked;
     await this.#checkVerdict(input, checked);
     // Security: the only place that forwards a call; there is no second try after a failure.
-    return this.#gate.run(access, signal, (connection) =>
-      connection.callTool(session, call, listener),
-    );
+    return this.#gate.run(access, signal, async (connection) => {
+      if (await connection.prepareCall()) {
+        await this.#recheckAfterWait(input, checked);
+      }
+      return connection.callTool(session, call, listener);
+    });
   }
 
   /** Every check that needs no upstream, in the order the answers promise. */
@@ -88,6 +91,16 @@ export class CallToolUseCase implements ICallTool {
     }
     const policyVersionId = publishedPolicyOf(access);
     return { access, session, tool, policyVersionId, isDefinitionFresh: lastCheck !== null };
+  }
+
+  // Security: preparing takes up to 15 seconds, in which the key, a grant or the policy may change.
+  async #recheckAfterWait(input: ICallToolInput, judged: ICheckedCall): Promise<void> {
+    const { policyVersionId } = this.#checkCall(input, await input.recheckAccess());
+    if (policyVersionId !== judged.policyVersionId) {
+      const cause = new Error("The policy changed after the verdict");
+      throw EdgeGatewayErrors.gatewayUnavailable(cause);
+    }
+    checkAgentIsThere(input.signal);
   }
 
   #freshCheck(access: IAuthorizedAgent, toolName: string): ICheckedTool | null {

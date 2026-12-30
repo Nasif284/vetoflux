@@ -114,6 +114,29 @@ describe("FakeMcpServer", () => {
     await seen('"nextCursor":"page-2"');
   });
 
+  it("answers an SSE tools/call only on the stream of its own endpoint", async () => {
+    await start("sse");
+    const first = await send("GET", "/mcp");
+    const second = await send("GET", "/mcp");
+    const seenByFirst = follow(first);
+    const seenBySecond = follow(second);
+    let textOfFirst = "";
+    first.on("data", (chunk: string) => {
+      textOfFirst += chunk;
+    });
+    await seenByFirst("data: /messages?session=1\n\n");
+    await seenBySecond("data: /messages?session=2\n\n");
+
+    const call = rpc(7, "tools/call", { name: "echo" });
+    expect((await send("POST", "/messages?session=2", call)).statusCode).toBe(202);
+    await seenBySecond('"text":"called echo"');
+    // A later answer on the first stream shows that nothing for the call was still on its way.
+    await send("POST", "/messages?session=1", rpc(2, "tools/list"));
+    await seenByFirst('"nextCursor":"page-2"');
+
+    expect(textOfFirst).not.toContain("called echo");
+  });
+
   describe("tools/call", () => {
     const SESSION = { "mcp-session-id": "session-1", authorization: "Bearer made-up-token" };
     const CALL = rpc(7, "tools/call", {

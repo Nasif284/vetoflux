@@ -21,6 +21,7 @@ import type {
   IUpstreamConnection,
 } from "../../../../src/application/ports/services/upstream-mcp.port.ts";
 import { ProtocolVersions } from "../../../../src/domain/enums/protocol-version.enum.ts";
+import { UpstreamKinds } from "../../../../src/domain/enums/upstream-kind.enum.ts";
 import { UpstreamTransports } from "../../../../src/domain/enums/upstream-transport.enum.ts";
 import { UpstreamCredential } from "../../../../src/domain/value-objects/upstream-credential.value-object.ts";
 import {
@@ -83,7 +84,7 @@ interface IScenario {
   limits?: Partial<IUpstreamMcpLimits>;
   credential?: UpstreamCredential | null;
   isAllowedAddress?: AddressPolicy;
-  transport?: "streamable_http" | "sse";
+  upstream?: Parameters<typeof anUpstream>[0];
 }
 
 async function prepare(scenario: IScenario = {}) {
@@ -102,7 +103,7 @@ async function prepare(scenario: IScenario = {}) {
   const connection = mcp.connect({
     upstream: anUpstream({
       baseUrl: `https://mcp.test:${String(server.port)}/mcp`,
-      transport: scenario.transport ?? UpstreamTransports.STREAMABLE_HTTP,
+      ...scenario.upstream,
     }),
     credential:
       scenario.credential === undefined ? UpstreamCredential.bearer(TOKEN) : scenario.credential,
@@ -201,8 +202,10 @@ describe("HttpUpstreamMcp", () => {
       expect(server.requests).toHaveLength(1);
     });
 
-    it("contacts no SSE upstream", async () => {
-      const { server, connection } = await prepare({ transport: UpstreamTransports.SSE });
+    it("contacts no stdio upstream", async () => {
+      const { server, connection } = await prepare({
+        upstream: { kind: UpstreamKinds.MCP_LOCAL, transport: UpstreamTransports.STDIO },
+      });
 
       await expectFailure(
         connection.initialize(ProtocolVersions.V2025_06_18),

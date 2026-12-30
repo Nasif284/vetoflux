@@ -612,6 +612,108 @@ describe("CallToolUseCase access after its own listing", () => {
   });
 });
 
+describe("CallToolUseCase access after a handshake", () => {
+  beforeEach(() => {
+    checkedAgo(0);
+    upstreamMcp.needsPreparation = true;
+  });
+
+  function expectHandshakeThenNothingForwarded(): void {
+    expect(log.events).toContain("upstream.prepareCall");
+    expectNothingForwarded();
+  }
+
+  it("forwards nothing for a key revoked during the handshake", async () => {
+    const recheckAccess = () => Promise.reject(EdgeGatewayErrors.agentKeyInvalid());
+
+    await expect(call({ recheckAccess })).rejects.toMatchObject({ code: ErrorCodes.KEY_INVALID });
+    expectHandshakeThenNothingForwarded();
+  });
+
+  it.each([
+    [
+      "the tool was held",
+      () => anAccess({ upstream: { tools: [aTool({ status: ToolStatuses.HELD })] } }),
+      ErrorCodes.TOOL_HELD,
+    ],
+    [
+      "the tool was disabled",
+      () => anAccess({ upstream: { tools: [aTool({ status: ToolStatuses.DISABLED })] } }),
+      ErrorCodes.TOOL_DISABLED,
+    ],
+    [
+      "the grant was removed",
+      () => anAccess({ grant: { toolScope: ToolScopes.LISTED, allowedToolNames: ["other_tool"] } }),
+      ErrorCodes.UPSTREAM_NOT_GRANTED,
+    ],
+  ])("forwards nothing when %s during the handshake", async (_name, changed, code) => {
+    await expect(call({ recheckAccess: () => Promise.resolve(changed()) })).rejects.toMatchObject({
+      code,
+    });
+    expectHandshakeThenNothingForwarded();
+  });
+
+  it("forwards nothing when another policy was published during the handshake", async () => {
+    const newer = anAccess({ policyVersionId: "policy-newer" });
+
+    await expect(call({ recheckAccess: () => Promise.resolve(newer) })).rejects.toMatchObject({
+      code: ErrorCodes.GATEWAY_UNAVAILABLE,
+    });
+    expectHandshakeThenNothingForwarded();
+  });
+
+  it("asks for access only after the handshake and before the call is sent", async () => {
+    const recheckAccess = () => {
+      log.add("access.recheck");
+      return Promise.resolve(anAccess());
+    };
+
+    await call({ recheckAccess });
+
+    const steps = ["upstream.prepareCall", "access.recheck", "upstream.callTool"];
+    expect(log.events.filter((event) => steps.includes(event))).toEqual(steps);
+    expect(upstreamMcp.open).toBe(0);
+    expect(slots.held).toBe(0);
+  });
+
+  it("prepares the call only after the verdict is allow", async () => {
+    await call();
+
+    const steps = ["verdict", "upstream.prepareCall", "upstream.callTool"];
+    expect(log.events.filter((event) => steps.includes(event))).toEqual(steps);
+  });
+
+  it("starts no handshake when the verdict is block", async () => {
+    verdictClient.answers(Verdicts.BLOCK);
+
+    await expect(call()).rejects.toMatchObject({ code: ErrorCodes.POLICY_BLOCKED });
+    expect(log.events).not.toContain("upstream.prepareCall");
+    expectNothingForwarded();
+  });
+
+  it("does not ask for access again when no handshake was needed", async () => {
+    upstreamMcp.needsPreparation = false;
+    let rechecks = 0;
+    const recheckAccess = () => {
+      rechecks += 1;
+      return Promise.resolve(anAccess());
+    };
+
+    await call({ recheckAccess });
+
+    expect(rechecks).toBe(0);
+    expect(upstreamMcp.called).toHaveLength(1);
+  });
+
+  it("forwards nothing when the handshake fails", async () => {
+    const failure = new Error("handshake failed");
+    upstreamMcp.failures.prepareCall = failure;
+
+    await expect(call()).rejects.toBe(failure);
+    expectHandshakeThenNothingForwarded();
+  });
+});
+
 it("never puts the text of a foreign verdict error into its own error", async () => {
   checkedAgo(0);
   verdictClient.rejects(new Error(`refused {"query":"bug"}`));

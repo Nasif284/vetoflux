@@ -44,16 +44,18 @@ export interface IUpstreamTarget {
 
 /** Throws UPSTREAM_*, CREDENTIAL_REJECTED, or NOT_FOUND when the upstream forgot the session. */
 export interface IUpstreamConnection {
-  /** Asks for this version and finishes the handshake; the session holds the version agreed on. */
+  /** Asks for this version and finishes the handshake; the session holds the version for the agent. */
   initialize(version: ProtocolVersion): Promise<IUpstreamSession>;
   listTools(session: IMcpSession, cursor: string | null): Promise<IToolsPage>;
+  /** Does what must come before a call; true when it had to wait for the upstream. */
+  prepareCall(): Promise<boolean>;
   /** Sends the call once and never again. */
   callTool(
     session: IMcpSession,
     call: IUpstreamCall,
     listener: ICallListener,
   ): Promise<UpstreamAnswer>;
-  /** `requestId` is the agent's own id of the call. */
+  /** `requestId` is the agent's own id of the call; over SSE there is nothing to send. */
   cancel(session: IMcpSession, requestId: McpRequestId): Promise<void>;
   /** Stops what is open and drops the credential. */
   close(): void;

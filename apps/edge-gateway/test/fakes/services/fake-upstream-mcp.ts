@@ -19,7 +19,7 @@ import {
 import type { EventLog } from "./event-log.ts";
 import { aRawTool } from "./fake-tool-fingerprinter.ts";
 
-export type UpstreamOperation = "initialize" | "listTools" | "callTool" | "cancel";
+export type UpstreamOperation = "initialize" | "listTools" | "prepareCall" | "callTool" | "cancel";
 
 export class FakeUpstreamMcp implements IUpstreamMcp {
   readonly targets: IUpstreamTarget[] = [];
@@ -33,6 +33,8 @@ export class FakeUpstreamMcp implements IUpstreamMcp {
     upstreamSessionId: "upstream-session-1",
     protocolVersion: ProtocolVersions.V2025_06_18,
   };
+  /** Whether a call needs a handshake with the upstream first, as over SSE. */
+  needsPreparation = false;
   answer: UpstreamAnswer = { kind: "result", result: { content: [] } };
   /** The page answered for a cursor. */
   pageFor: (cursor: string | null) => IToolsPage = () => ({
@@ -64,6 +66,8 @@ export class FakeUpstreamMcp implements IUpstreamMcp {
         this.listed.push({ session, cursor });
         return this.#run("listTools", () => this.pageFor(cursor));
       },
+      prepareCall: () =>
+        this.needsPreparation ? this.#run("prepareCall", () => true) : Promise.resolve(false),
       callTool: (session, call, listener) => {
         this.called.push({ session, call, listener });
         return this.#run("callTool", () => this.answer);

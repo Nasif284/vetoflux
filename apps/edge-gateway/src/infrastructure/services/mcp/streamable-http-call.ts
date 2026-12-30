@@ -12,47 +12,26 @@ import {
   type IGuardedResponse,
 } from "@vetoflux/mcp-transport";
 import type { IUpstreamSession } from "../../../application/ports/services/session-token.port.ts";
-import type {
-  ICallListener,
-  McpRequestId,
-} from "../../../application/ports/services/upstream-mcp.port.ts";
 import { EdgeGatewayErrors } from "../../../domain/errors/edge-gateway.errors.ts";
-import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
-import {
-  invalidResponse,
-  methodNotFoundMessage,
-  readMessages,
-  requestMessage,
-  type IncomingMessage,
-  type JsonObject,
-} from "./mcp-messages.ts";
+import { AnswerReader, type IAnswerReaderDeps } from "./answer-reader.ts";
+import type { AnswerMessage } from "./mcp-answers.ts";
+import { invalidResponse, requestMessage, type JsonObject } from "./mcp-messages.ts";
+import type { IOutgoingRequest } from "./mcp-requests.ts";
 
 const NOT_FOUND = 404;
 const SESSION_HEADER = "mcp-session-id";
 const PROTOCOL_HEADER = "mcp-protocol-version";
-const PROGRESS_METHOD = "notifications/progress";
 // The protocol allows visible ASCII only; the length limit is ours.
 const SESSION_ID = /^[\x21-\x7e]{1,1024}$/;
 
-export interface IStreamableHttpCallDeps {
+export interface IStreamableHttpCallDeps extends IAnswerReaderDeps {
   readonly operation: IGuardedOperation;
   readonly url: URL;
-  readonly credential: UpstreamCredential | null;
   readonly maxMessageBytes: number;
-  readonly maxServerRequests: number;
-}
-
-export interface IOutgoingRequest {
-  readonly id: string;
-  readonly method: string;
-  readonly params: JsonObject;
-  /** Null before the upstream has opened a session. */
-  readonly session: IUpstreamSession | null;
-  readonly progress?: { readonly token: string | null; readonly listener: ICallListener };
 }
 
 export interface IReceivedAnswer {
-  readonly message: Extract<IncomingMessage, { kind: "result" | "error" }>;
+  readonly message: AnswerMessage;
   /** The session id the upstream gave with this answer. */
   readonly sessionId: string | null;
 }
@@ -60,34 +39,35 @@ export interface IReceivedAnswer {
 /** One JSON-RPC request over Streamable HTTP, answered as JSON or as an event stream. */
 export class StreamableHttpCall {
   readonly #deps: IStreamableHttpCallDeps;
-  #serverRequests = 0;
+  readonly #reader: AnswerReader;
 
   constructor(deps: IStreamableHttpCallDeps) {
     this.#deps = deps;
+    this.#reader = new AnswerReader(deps);
   }
 
-  async request(outgoing: IOutgoingRequest): Promise<IReceivedAnswer> {
-    const { id, method, params, session, progress } = outgoing;
+  /** `session` is null before the upstream has opened one. */
+  async request(
+    outgoing: IOutgoingRequest,
+    session: IUpstreamSession | null,
+  ): Promise<IReceivedAnswer> {
+    const { id, method, params, progress } = outgoing;
     const response = await this.#post(requestMessage(id, method, params), session);
     this.#checkAccepted(response, session);
     const sessionId = sessionIdOf(response);
     if (contentTypeOf(response) === EVENT_STREAM_CONTENT_TYPE) {
       progress?.listener.streamStarted();
     }
-    for await (const text of this.#textsOf(response)) {
-      for (const message of readMessages(text, this.#deps.credential)) {
-        if (message.kind === "request") {
-          await this.#refuse(message.id, session);
-        } else if (message.kind === "notification") {
-          passOnProgress(message, progress);
-        } else if (message.id === id) {
-          return { message, sessionId };
-        } else {
-          throw invalidResponse();
-        }
-      }
+    const texts = this.#textsOf(response);
+    try {
+      const message = await this.#reader.read(texts, outgoing, (refusal) =>
+        // Security: left open, the answer to each refusal would keep one more socket.
+        this.#post(refusal, session, { discardsBody: true }),
+      );
+      return { message, sessionId };
+    } finally {
+      await texts.return();
     }
-    throw new UpstreamRequestError(TransportFailures.UNREACHABLE);
   }
 
   /** Sends a message that has no answer to read. */
@@ -120,16 +100,6 @@ export class StreamableHttpCall {
       },
       body: JSON.stringify(message),
     });
-  }
-
-  // Security: an upstream may not ask the agent for anything, such as a model call or a file.
-  async #refuse(id: McpRequestId, session: IUpstreamSession | null): Promise<void> {
-    this.#serverRequests += 1;
-    if (this.#serverRequests > this.#deps.maxServerRequests) {
-      throw invalidResponse();
-    }
-    // Security: left open, the answer to each refusal would keep one more socket.
-    await this.#post(methodNotFoundMessage(id), session, { discardsBody: true });
   }
 
   async *#textsOf(response: IGuardedResponse): AsyncGenerator<string, void, undefined> {
@@ -171,24 +141,6 @@ function sessionIdOf({ headers }: IGuardedResponse): string | null {
     throw invalidResponse();
   }
   return sessionId;
-}
-
-// Security: only the numbers are passed on; progress text would get past a scan of the answer.
-function passOnProgress(
-  { method, params }: Extract<IncomingMessage, { kind: "notification" }>,
-  expected: IOutgoingRequest["progress"],
-): void {
-  if (method !== PROGRESS_METHOD || expected === undefined || expected.token === null) {
-    return;
-  }
-  const { progressToken, progress, total } = params;
-  if (progressToken === expected.token && isFiniteNumber(progress)) {
-    expected.listener.progressed({ progress, total: isFiniteNumber(total) ? total : null });
-  }
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 async function* upTo(
