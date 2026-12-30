@@ -1,11 +1,17 @@
 import type { ClientRequest, IncomingHttpHeaders, IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
+import { pipeline, Transform } from "node:stream";
 import { TransportFailures, type TransportFailure } from "./transport-failure.ts";
 import { createPinnedLookup, type AddressPolicy, type ResolveHost } from "./pinned-lookup.ts";
 import { UpstreamRequestError } from "./upstream-request-error.ts";
 
 const DEFAULT_HTTPS_PORT = 443;
+
+// Security: Node does much work for each chunk, also for a chunk of one byte.
+const FREE_PIECES = 10_000;
+const BYTES_PER_MORE_PIECE = 256;
+const MAX_INFORMATIONAL_ANSWERS = 10;
 
 // Security: identity, because a small compressed body can unpack to a huge one.
 const ACCEPTED_ENCODING = { "accept-encoding": "identity" };
@@ -105,6 +111,8 @@ class HttpsOperation implements IGuardedOperation {
   readonly #deadline: NodeJS.Timeout;
   #credentialHeaders: Readonly<Record<string, string>>;
   #receivedBytes = 0;
+  #receivedPieces = 0;
+  #informationalAnswers = 0;
   #stopReason: UpstreamRequestError | null = null;
 
   constructor(deps: IHttpsOperationDeps) {
@@ -211,6 +219,12 @@ class HttpsOperation implements IGuardedOperation {
           stopSilenceTimer = this.#startSilenceTimer(outgoing);
         });
       });
+      outgoing.on("information", () => {
+        this.#informationalAnswers += 1;
+        if (this.#informationalAnswers > MAX_INFORMATIONAL_ANSWERS) {
+          outgoing.destroy(new UpstreamRequestError(TransportFailures.INVALID_RESPONSE));
+        }
+      });
       outgoing.on("error", (error) => {
         reject(this.#asRequestError(error, phaseFailure));
       });
@@ -225,7 +239,10 @@ class HttpsOperation implements IGuardedOperation {
         stopSilenceTimer();
         // Without a listener, a connection lost before the body is read could crash the process.
         response.on("error", () => undefined);
-        resolve(response);
+        // Node goes on with what has arrived, so a refused request can still get its response.
+        if (!outgoing.destroyed) {
+          resolve(response);
+        }
       });
       outgoing.end(body);
     });
@@ -247,7 +264,7 @@ class HttpsOperation implements IGuardedOperation {
 
   // The timer runs only while a chunk is awaited, so a slow reader is not the upstream's silence.
   async *#chunksOf(response: IncomingMessage): AsyncGenerator<Buffer, void, undefined> {
-    const chunks = (response as AsyncIterable<Buffer>)[Symbol.asyncIterator]();
+    const chunks = this.#counted(response)[Symbol.asyncIterator]();
     try {
       for (;;) {
         const stopSilenceTimer = this.#startSilenceTimer(response);
@@ -260,6 +277,28 @@ class HttpsOperation implements IGuardedOperation {
     } finally {
       await chunks.return?.();
     }
+  }
+
+  // A stream of its own, because Node joins small chunks before a reader could count them.
+  #counted(response: IncomingMessage): AsyncIterable<Buffer> {
+    const counter = new Transform({
+      transform: (chunk: Buffer, _encoding, done) => {
+        this.#receivedBytes += chunk.length;
+        this.#receivedPieces += 1;
+        const maxPieces = FREE_PIECES + this.#receivedBytes / BYTES_PER_MORE_PIECE;
+        const isTooLarge =
+          this.#receivedBytes > this.#limits.maxResponseBytes || this.#receivedPieces > maxPieces;
+        if (isTooLarge) {
+          done(new UpstreamRequestError(TransportFailures.TOO_LARGE));
+        } else {
+          done(null, chunk);
+        }
+      },
+    });
+    pipeline(response, counter, () => {
+      // The reader of the counter gets every error.
+    });
+    return counter;
   }
 
   #checkResponse(response: IncomingMessage): void {
@@ -280,13 +319,7 @@ class HttpsOperation implements IGuardedOperation {
 
   async *#readBody(response: IncomingMessage): AsyncGenerator<Uint8Array, void, undefined> {
     try {
-      for await (const chunk of this.#chunksOf(response)) {
-        this.#receivedBytes += chunk.length;
-        if (this.#receivedBytes > this.#limits.maxResponseBytes) {
-          throw new UpstreamRequestError(TransportFailures.TOO_LARGE);
-        }
-        yield chunk;
-      }
+      yield* this.#chunksOf(response);
       // Security: a stream we cut at the deadline can look complete, so it is checked here.
       if (this.#stopReason !== null) {
         throw this.#stopReason;

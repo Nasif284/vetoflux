@@ -4,6 +4,8 @@ import { UpstreamRequestError } from "./upstream-request-error.ts";
 const DEFAULT_EVENT = "message";
 // Security: each line costs time, also an empty one, and that blocks every other request.
 const MAX_LINES = 100_000;
+// Security: every event is parsed as a message, which costs far more than its line.
+const MAX_EVENTS = 10_000;
 const LINE_END = /\r\n|\r|\n/;
 
 export interface IServerSentEvent {
@@ -12,7 +14,7 @@ export interface IServerSentEvent {
   data: string;
 }
 
-/** Throws `UpstreamRequestError` for bad UTF-8, an event over the limit or too many lines. */
+/** Throws `UpstreamRequestError` for bad UTF-8, an event over the limit or too many lines or events. */
 export async function* readServerSentEvents(
   body: AsyncIterable<Uint8Array>,
   maxEventBytes: number,
@@ -20,9 +22,14 @@ export async function* readServerSentEvents(
   let event = "";
   let data: string[] = [];
   let eventBytes = 0;
+  let events = 0;
   for await (const line of readLines(body, maxEventBytes)) {
     if (line === "") {
       if (data.length > 0) {
+        events += 1;
+        if (events > MAX_EVENTS) {
+          throw failed(TransportFailures.TOO_LARGE);
+        }
         yield { event: event === "" ? DEFAULT_EVENT : event, data: data.join("\n") };
       }
       event = "";

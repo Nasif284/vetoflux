@@ -61,7 +61,14 @@ describe("readServerSentEvents limits and bad input", () => {
   });
 
   it("reads a stream of 100,000 lines", async () => {
-    expect(await read("data:x\n\n".repeat(50_000))).toHaveLength(50_000);
+    expect(await read(":\n".repeat(99_998) + "data:x\n\n")).toEqual([message("x")]);
+  });
+
+  it("reads a stream of 10,000 events, and refuses one with more", async () => {
+    const events = "data:x\n\n".repeat(10_000);
+
+    expect(await read(events)).toHaveLength(10_000);
+    await expectTooLarge(read(`${events}data:x\n\n`));
   });
 
   it("reads data of exactly the limit", async () => {

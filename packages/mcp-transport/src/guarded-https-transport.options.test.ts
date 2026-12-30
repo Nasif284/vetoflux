@@ -264,3 +264,60 @@ it("closes the connection of a discarded answer at once, and keeps the operation
   });
   await expect(operation.request(get)).resolves.toMatchObject({ status: 200 });
 });
+
+describe("GuardedHttpsTransport work an upstream can cause", () => {
+  const pieces =
+    (count: number, bytes: number): FakeHttpsHandler =>
+    (_request, response) => {
+      response.writeHead(200);
+      for (let piece = 0; piece < count; piece += 1) response.write("x".repeat(bytes));
+      response.end();
+    };
+  const hints =
+    (count: number): FakeHttpsHandler =>
+    (_request, response) => {
+      for (let hint = 0; hint < count; hint += 1) {
+        response.writeEarlyHints({ link: "</style.css>; rel=preload" });
+      }
+      response.writeHead(200).end("ok");
+    };
+
+  it.each([
+    [9_000, 1],
+    [15_000, 256],
+  ])("reads a body in %i pieces of %i bytes", async (count, bytes) => {
+    const server = await startServer(pieces(count, bytes));
+    const { operation, get } = openOperation(server.port);
+
+    expect((await exchange(operation, get)).body).toHaveLength(count * bytes);
+  });
+
+  it("refuses a body in too many small pieces", async () => {
+    const server = await startServer(pieces(11_000, 1));
+    const { operation, get } = openOperation(server.port);
+
+    await expectFailure(exchange(operation, get), TransportFailures.TOO_LARGE);
+  });
+
+  it("counts the pieces of all bodies of one operation together", async () => {
+    const server = await startServer(pieces(6_000, 1));
+    const { operation, get } = openOperation(server.port);
+    await exchange(operation, get);
+
+    await expectFailure(exchange(operation, get), TransportFailures.TOO_LARGE);
+  });
+
+  it("accepts a few informational answers", async () => {
+    const server = await startServer(hints(10));
+    const { operation, get } = openOperation(server.port);
+
+    expect((await exchange(operation, get)).status).toBe(200);
+  });
+
+  it("refuses more than 10 informational answers", async () => {
+    const server = await startServer(hints(11));
+    const { operation, get } = openOperation(server.port);
+
+    await expectFailure(exchange(operation, get), TransportFailures.INVALID_RESPONSE);
+  });
+});
