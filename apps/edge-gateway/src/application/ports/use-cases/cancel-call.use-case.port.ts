@@ -5,7 +5,6 @@ export interface ICancelCallInput {
   readonly access: IAuthorizedAgent;
   readonly sessionToken: string | null;
   readonly requestId: McpRequestId;
-  readonly signal: AbortSignal;
 }
 
 export interface ICancelCall {

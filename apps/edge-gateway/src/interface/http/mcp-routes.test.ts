@@ -568,7 +568,6 @@ describe("ping and notifications", () => {
     expectAccepted(response);
     expect(cancelCall.inputs).toHaveLength(1);
     expect(cancelCall.inputs[0]?.requestId).toBe(requestId);
-    expect(cancelCall.inputs[0]?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("answers 202 to an unknown notification without calling a use case", async () => {
@@ -900,12 +899,11 @@ describe("the signal given to a use case", () => {
     ["initialize", INITIALIZE, () => openMcpSession],
     ["tools/list", TOOLS_LIST, () => listTools],
     ["tools/call", TOOLS_CALL, () => callTool],
-    ["notifications/cancelled", CANCELLED, () => cancelCall],
   ] as const;
 
   async function disconnectDuring(
     payload: string,
-    fake: FakeOpenMcpSession | FakeListTools | FakeCallTool | FakeCancelCall,
+    fake: FakeOpenMcpSession | FakeListTools | FakeCallTool,
   ): Promise<AbortSignal | undefined> {
     releases.push(fake.gate.hold());
     const called = fake.gate.nextCall();
@@ -925,6 +923,12 @@ describe("the signal given to a use case", () => {
     await vi.waitFor(() => {
       expect(signal?.aborted).toBe(true);
     });
+  });
+
+  it("gives a cancellation none, because it must reach the upstream without its client", async () => {
+    await post(CANCELLED);
+
+    expect(cancelCall.inputs[0]).not.toHaveProperty("signal");
   });
 
   it("aborts when the client disconnects from a started stream", async () => {

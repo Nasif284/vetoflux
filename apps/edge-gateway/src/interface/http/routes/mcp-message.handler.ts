@@ -173,7 +173,7 @@ async function runMethod(
       break;
     case McpMethods.CANCELLED: {
       const { requestId } = params as ICancelledParams;
-      await useCases.cancelCall.execute({ access, sessionToken, requestId, signal });
+      await useCases.cancelCall.execute({ access, sessionToken, requestId });
       void reply.status(HttpStatus.ACCEPTED).send();
       break;
     }

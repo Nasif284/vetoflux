@@ -44,7 +44,6 @@ function cancel(overrides: Partial<ICancelCallInput> = {}) {
     access: anAccess(),
     sessionToken: token,
     requestId: 41,
-    signal: new AbortController().signal,
     ...overrides,
   });
 }
@@ -134,24 +133,15 @@ describe("CancelCallUseCase", () => {
     expect(slots.held).toBe(0);
   });
 
-  it("contacts nothing when the signal is already aborted", async () => {
-    await expect(cancel({ signal: AbortSignal.abort() })).rejects.toThrow();
-    expect(upstreamMcp.targets).toEqual([]);
-    expect(slots.held).toBe(0);
-  });
-
   it("passes the cancellation to the same upstream session", async () => {
-    const controller = new AbortController();
-
-    await cancel({ signal: controller.signal });
+    await cancel();
 
     expect(upstreamMcp.cancelled).toEqual([
       { session: { ...SESSION, idKey: FAKE_ID_KEY }, requestId: 41 },
     ]);
     expect(upstreamMcp.initialized).toEqual([]);
     expect(upstreamMcp.targets[0]?.credential).toBe(credentialOpener.returned[0]);
-    controller.abort();
-    expect(upstreamMcp.targets[0]?.signal.aborted).toBe(true);
+    expect(upstreamMcp.targets[0]?.signal.aborted).toBe(false);
     expect(upstreamMcp.open).toBe(0);
     expect(slots.released).toBe(1);
   });

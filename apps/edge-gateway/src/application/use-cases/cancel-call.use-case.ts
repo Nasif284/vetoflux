@@ -16,12 +16,14 @@ export class CancelCallUseCase implements ICancelCall {
     this.#gate = new UpstreamGate(deps);
   }
 
-  async execute({ access, sessionToken, requestId, signal }: ICancelCallInput): Promise<void> {
+  async execute({ access, sessionToken, requestId }: ICancelCallInput): Promise<void> {
     const session = openSession(this.#sessionToken, access, sessionToken);
     // Its call ran in an upstream session of its own, which no other request can name.
     if (access.upstream.transport === UpstreamTransports.SSE) {
       return;
     }
+    // Never aborted: an agent that cancels and leaves at once still wants the call to stop.
+    const { signal } = new AbortController();
     await this.#gate.run(access, signal, (connection) => connection.cancel(session, requestId));
   }
 }
