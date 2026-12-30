@@ -11,11 +11,17 @@ export class UpstreamName {
   }
 
   static create(raw: string): UpstreamName {
+    const name = UpstreamName.parse(raw);
     // Security: a malformed name gets the same answer as an unknown one.
-    if (!NAME_PATTERN.test(raw)) {
+    if (name === null) {
       throw EdgeGatewayErrors.upstreamNotGranted();
     }
-    return new UpstreamName(raw);
+    return name;
+  }
+
+  /** Null when the name is malformed. */
+  static parse(raw: string): UpstreamName | null {
+    return NAME_PATTERN.test(raw) ? new UpstreamName(raw) : null;
   }
 
   equals(other: UpstreamName): boolean {

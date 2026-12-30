@@ -15,7 +15,8 @@ export interface IAccessRequest {
   readonly agentId: string;
   readonly keyHash: Uint8Array;
   readonly keyMode: KeyMode;
-  readonly upstreamName: UpstreamName;
+  /** Null when the agent sent a malformed name; it is refused like an unknown one. */
+  readonly upstreamName: UpstreamName | null;
   readonly now: Date;
 }
 
@@ -37,7 +38,8 @@ export class AccessRules {
   check(request: IAccessRequest): IAccess {
     // Security: the key is checked first, so only a valid agent can learn about upstreams.
     const agent = this.#agentWithValidKey(request);
-    const upstream = request.config.upstreamByName(request.upstreamName);
+    const { config, upstreamName } = request;
+    const upstream = upstreamName === null ? null : config.upstreamByName(upstreamName);
     const grant = upstream === null ? null : agent.grantFor(upstream.id);
     if (upstream === null || grant === null || !upstream.isRemoteMcp()) {
       throw EdgeGatewayErrors.upstreamNotGranted();

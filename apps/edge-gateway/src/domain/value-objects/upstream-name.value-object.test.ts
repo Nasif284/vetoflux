@@ -42,6 +42,11 @@ describe("UpstreamName", () => {
     expect(UpstreamName.create(raw).value).toBe(raw);
   });
 
+  it("parses a malformed name to null and a valid one to its value", () => {
+    expect(UpstreamName.parse("../github")).toBeNull();
+    expect(UpstreamName.parse("github")?.value).toBe("github");
+  });
+
   it("equals another UpstreamName with the same value", () => {
     expect(UpstreamName.create("github").equals(UpstreamName.create("github"))).toBe(true);
     expect(UpstreamName.create("github").equals(UpstreamName.create("linear"))).toBe(false);

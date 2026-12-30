@@ -200,6 +200,11 @@ describe("AccessRules: upstream and grant", () => {
     expectNotGranted({ config, upstreamName: UpstreamName.create("nowhere") });
   });
 
+  it("answers a malformed name like an unknown one, but only after the key is checked", () => {
+    expectNotGranted({ upstreamName: null });
+    expectKeyInvalid({ upstreamName: null, keyHash: fakeHash(7) });
+  });
+
   it("refuses an upstream when the agent has no grants", () => {
     expectNotGranted({ config: aWorkspaceConfig({ agents: [anAgent({ grants: [] })] }) });
   });
