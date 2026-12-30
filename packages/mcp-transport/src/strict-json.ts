@@ -4,10 +4,13 @@ import { UpstreamRequestError } from "./upstream-request-error.ts";
 const MAX_DEPTH = 100;
 const MAX_VALUES = 100_000;
 
-/** Parses upstream JSON; refuses bad JSON, a duplicate key and too many values or levels. */
-export function parseStrictJson(text: string): unknown {
+/** Parses JSON from outside; refuses bad JSON, a duplicate key and too many values or levels. */
+export function parseStrictJson(
+  text: string,
+  { maxValues = MAX_VALUES }: { maxValues?: number } = {},
+): unknown {
   // Security: parsing blocks every other request, so the size is checked before it starts.
-  if (isTooComplex(text)) {
+  if (isTooComplex(text, maxValues)) {
     throw new UpstreamRequestError(TransportFailures.TOO_LARGE);
   }
   let value: unknown;
@@ -25,7 +28,7 @@ export function parseStrictJson(text: string): unknown {
 }
 
 // Reads any text, valid JSON or not. Each value needs a comma or a bracket, so those are counted.
-function isTooComplex(text: string): boolean {
+function isTooComplex(text: string, maxValues: number): boolean {
   let depth = 0;
   let values = 1;
   for (let index = 0; index < text.length; index += 1) {
@@ -46,7 +49,7 @@ function isTooComplex(text: string): boolean {
         index = closingQuote(text, index);
         break;
     }
-    if (depth > MAX_DEPTH || values > MAX_VALUES) {
+    if (depth > MAX_DEPTH || values > maxValues) {
       return true;
     }
   }

@@ -250,3 +250,17 @@ describe("GuardedHttpsTransport abort signal", () => {
     expect(server.connections).toBe(1);
   });
 });
+
+it("closes the connection of a discarded answer at once, and keeps the operation usable", async () => {
+  const server = await startServer(neverEndBody);
+  const { operation, get } = openOperation(server.port);
+
+  const response = await operation.request({ ...get, discardsBody: true });
+
+  expect(response.status).toBe(200);
+  await expect(readBody(response)).resolves.toHaveLength(0);
+  await vi.waitFor(() => {
+    expect(server.openConnections).toBe(0);
+  });
+  await expect(operation.request(get)).resolves.toMatchObject({ status: 200 });
+});

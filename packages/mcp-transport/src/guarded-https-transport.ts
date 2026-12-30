@@ -42,6 +42,8 @@ export interface IGuardedRequest {
   url: URL;
   headers?: Readonly<Record<string, string>>;
   body?: string;
+  /** Closes the connection once the headers are in; the body is then empty. */
+  discardsBody?: boolean;
 }
 
 export interface IGuardedResponse {
@@ -131,6 +133,10 @@ class HttpsOperation implements IGuardedOperation {
     } catch (error) {
       response.destroy();
       throw error;
+    }
+    if (request.discardsBody === true) {
+      response.destroy();
+      return { status: response.statusCode ?? 0, headers: response.headers, body: emptyBody() };
     }
     return {
       status: response.statusCode ?? 0,
@@ -301,6 +307,10 @@ class HttpsOperation implements IGuardedOperation {
       isHttpParseError(error) ? TransportFailures.INVALID_RESPONSE : otherwise,
     );
   }
+}
+
+async function* emptyBody(): AsyncGenerator<Uint8Array, void, undefined> {
+  // Nothing to give: the connection is already closed.
 }
 
 /** Also checks the scheme, because `blob:https://host/x` has the origin of `https://host`. */

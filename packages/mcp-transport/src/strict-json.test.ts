@@ -105,3 +105,12 @@ describe("parseStrictJson accepted text", () => {
     expect(parseStrictJson(text)).toStrictEqual(JSON.parse(text));
   });
 });
+
+describe("parseStrictJson with a lower limit", () => {
+  const zeros = (count: number) => `[${Array<number>(count).fill(0).join(",")}]`;
+
+  it("refuses more values than the caller allows, but not fewer", () => {
+    expect(() => parseStrictJson(zeros(20), { maxValues: 10 })).toThrow(UpstreamRequestError);
+    expect(parseStrictJson(zeros(5), { maxValues: 10 })).toEqual([0, 0, 0, 0, 0]);
+  });
+});
