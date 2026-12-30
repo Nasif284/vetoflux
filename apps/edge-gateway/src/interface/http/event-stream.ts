@@ -9,10 +9,13 @@ const MAX_UNREAD_BYTES = 1024 * 1024;
 /** An answer sent as server-sent events, which starts only when it is needed. */
 export class EventStream {
   readonly #reply: FastifyReply;
+  readonly #onCompleted: (bytes: number) => void;
   #body: PassThrough | null = null;
 
-  constructor(reply: FastifyReply) {
+  /** `onCompleted` gets the bytes that still wait for the client after the last message. */
+  constructor(reply: FastifyReply, onCompleted: (bytes: number) => void) {
     this.#reply = reply;
+    this.#onCompleted = onCompleted;
   }
 
   get hasStarted(): boolean {
@@ -40,6 +43,7 @@ export class EventStream {
 
   end(message: JsonRpcMessage): void {
     this.#write(message);
+    this.#onCompleted(this.#unreadBytes());
     this.#body?.end();
   }
 

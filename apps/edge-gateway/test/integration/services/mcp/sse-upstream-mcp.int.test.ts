@@ -83,6 +83,7 @@ interface IScenario {
   limits?: Partial<IUpstreamMcpLimits>;
   credential?: UpstreamCredential | null;
   isAllowedAddress?: AddressPolicy;
+  takeAnswerBytes?: (bytes: number) => boolean;
   resolveHost?: ResolveHost;
 }
 
@@ -107,6 +108,7 @@ async function prepare(scenario: IScenario = {}) {
     credential:
       scenario.credential === undefined ? UpstreamCredential.bearer(TOKEN) : scenario.credential,
     signal: abort.signal,
+    takeAnswerBytes: scenario.takeAnswerBytes ?? (() => true),
   });
   connections.push(connection);
   return { server, connection, abort };
@@ -619,6 +621,26 @@ describe("HttpUpstreamMcp over SSE", () => {
       await failed;
       await expect.poll(() => prepared.server.abandonedCalls).toBe(1);
     });
+  });
+
+  it("ends a sent call whose answer does not fit, and says not to repeat it", async () => {
+    let steps = 0;
+    const { connection } = await prepare({
+      server: { callBehaviour: FakeCallBehaviours.HUGE_BODY },
+      takeAnswerBytes: () => (steps += 1) === 1,
+    });
+
+    await expect(connection.callTool(SESSION, CALL, new RecordingListener())).rejects.toMatchObject(
+      { code: ErrorCodes.GATEWAY_UNAVAILABLE, retryable: false },
+    );
+  });
+
+  it("may be tried again when not even the handshake fits", async () => {
+    const { connection } = await prepare({ takeAnswerBytes: () => false });
+
+    await expect(connection.callTool(SESSION, CALL, new RecordingListener())).rejects.toMatchObject(
+      { code: ErrorCodes.GATEWAY_UNAVAILABLE, retryable: undefined },
+    );
   });
 
   it("contacts nothing for a cancellation, because each request has its own session", async () => {

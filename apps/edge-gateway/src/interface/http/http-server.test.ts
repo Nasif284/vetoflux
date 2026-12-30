@@ -9,6 +9,7 @@ import {
   UPSTREAM_ID,
   WORKSPACE_ID,
 } from "../../../test/builders/workspace-config.builder.ts";
+import { FakeAnswerBytes } from "../../../test/fakes/services/fake-answer-bytes.ts";
 import { FakeRequestLimits } from "../../../test/fakes/services/fake-request-limits.ts";
 import { FakeAuthorizeAgent } from "../../../test/fakes/use-cases/fake-authorize-agent.ts";
 import { FakeCallTool } from "../../../test/fakes/use-cases/fake-call-tool.ts";
@@ -39,6 +40,7 @@ let authorizeAgent: FakeAuthorizeAgent;
 let checkReadiness: FakeCheckReadiness;
 let drain: RequestDrain;
 let requestLimits: FakeRequestLimits;
+let answerBytes: FakeAnswerBytes;
 let callTool: FakeCallTool;
 let deps: () => IHttpServerDeps;
 let app: FastifyInstance;
@@ -51,6 +53,7 @@ beforeEach(() => {
   checkReadiness = new FakeCheckReadiness();
   drain = new RequestDrain();
   requestLimits = new FakeRequestLimits();
+  answerBytes = new FakeAnswerBytes();
   callTool = new FakeCallTool();
   output = [];
   sockets = [];
@@ -74,6 +77,7 @@ beforeEach(() => {
     cancelCall: new FakeCancelCall(),
     drain,
     requestLimits,
+    answerBytes,
     logger,
   });
   app = createHttpServer(deps());
@@ -404,59 +408,96 @@ describe("a client that leaves early", () => {
   });
 });
 
-describe("a client that does not read its answer", () => {
+describe("the time a client has to take its answer", () => {
   const LIMIT_MS = 400;
   const ANSWER_BYTES = 32 * 1024 * 1024;
+  const HEADERS = [`Authorization: Bearer ${KEY}`, "Content-Type: application/json"];
+
+  beforeEach(() => {
+    callTool.answer = { kind: "result", result: { text: "x".repeat(ANSWER_BYTES) } };
+    app = createHttpServer({ ...deps(), sendLimits: { baseMs: LIMIT_MS, bytesPerMs: Infinity } });
+  });
 
   async function sendCall(): Promise<Socket> {
-    app = createHttpServer({ ...deps(), unreadAnswerMs: LIMIT_MS });
-    const socket = await sendHeadersOnly([
-      `Authorization: Bearer ${KEY}`,
-      "Content-Type: application/json",
-      `Content-Length: ${String(CALL.length)}`,
-    ]);
+    const socket = await sendHeadersOnly([...HEADERS, `Content-Length: ${String(CALL.length)}`]);
     socket.on("error", () => undefined);
     socket.write(CALL);
     return socket;
   }
 
-  it.each([false, true])("closes the connection (event stream: %s)", async (streams) => {
-    callTool.streams = streams;
-    callTool.answer = { kind: "result", result: { text: "x".repeat(ANSWER_BYTES) } };
-
-    await sendCall();
-
+  async function expectCutOff(...linesBefore: object[]): Promise<void> {
     await vi.waitFor(
       () => {
-        expect(completedLines()).toMatchObject([{ outcome: "unknown" }]);
+        expect(completedLines()).toMatchObject([...linesBefore, { outcome: "unknown" }]);
       },
       { timeout: 4_000 },
     );
     expect(requestLimits.openRequests).toBe(0);
+    expect(answerBytes.waiting).toBe(0);
+  }
+
+  it.each([false, true])("closes a client that never reads (event stream: %s)", async (streams) => {
+    callTool.streams = streams;
+
+    await sendCall();
+
+    await vi.waitFor(() => {
+      expect(answerBytes.waiting).toBeGreaterThanOrEqual(ANSWER_BYTES);
+    });
+    await expectCutOff();
+  });
+
+  it("closes a client that reads a little all the time", async () => {
+    const socket = await sendCall();
+    socket.on("data", () => {
+      socket.pause();
+      setTimeout(() => socket.resume(), LIMIT_MS / 8);
+    });
+
+    await expectCutOff();
+  });
+
+  it("closes a client that sends stray bytes instead of reading", async () => {
+    const socket = await sendCall();
+    const timer = setInterval(() => socket.write("\r\n"), LIMIT_MS / 8);
+    releases.push(() => {
+      clearInterval(timer);
+    });
+
+    await expectCutOff();
   });
 
   it("closes the connection when the unread answer is of a second, pipelined request", async () => {
-    callTool.answer = { kind: "result", result: { text: "x".repeat(ANSWER_BYTES) } };
-    app = createHttpServer({ ...deps(), unreadAnswerMs: LIMIT_MS });
-    const headers = [`Authorization: Bearer ${KEY}`, "Content-Type: application/json"];
-    const socket = await sendHeadersOnly([...headers, `Content-Length: ${String(BODY.length)}`]);
+    const socket = await sendHeadersOnly([...HEADERS, `Content-Length: ${String(BODY.length)}`]);
     socket.on("error", () => undefined);
-    const second = ["POST /mcp/github HTTP/1.1", "Host: localhost", ...headers];
 
-    socket.write(
-      [BODY + second.join("\r\n"), `Content-Length: ${String(CALL.length)}`, "", CALL].join("\r\n"),
-    );
+    socket.write(BODY + pipelined(CALL));
 
-    await vi.waitFor(
-      () => {
-        expect(completedLines()).toMatchObject([{ outcome: "ok" }, { outcome: "unknown" }]);
-      },
-      { timeout: 4_000 },
-    );
+    await expectCutOff({ outcome: "ok" });
   });
 
-  it("keeps a slow client that goes on reading", async () => {
-    callTool.answer = { kind: "result", result: { text: "x".repeat(ANSWER_BYTES) } };
+  it("does not count the time an answer waits behind an earlier one", async () => {
+    callTool.answer = { kind: "result", result: { text: "first" } };
+    const release = callTool.gate.hold();
+    releases.push(release);
+    const socket = await sendHeadersOnly([...HEADERS, `Content-Length: ${String(CALL.length)}`]);
+    let received = "";
+    socket.on("data", (chunk) => {
+      received += String(chunk);
+    });
+    socket.write(CALL + pipelined(BODY));
+
+    await wait(LIMIT_MS * 2.5);
+    release();
+
+    await vi.waitFor(() => {
+      expect(received.match(/200 OK/g)).toHaveLength(2);
+    });
+  });
+
+  it("gives a large answer more time", async () => {
+    const sendLimits = { baseMs: LIMIT_MS, bytesPerMs: ANSWER_BYTES / 3_000 };
+    app = createHttpServer({ ...deps(), sendLimits });
     const socket = await sendCall();
     let received = 0;
     let sincePause = 0;
@@ -488,6 +529,11 @@ describe("a client that does not read its answer", () => {
 
     expect(await firstAnswer(socket)).toContain("200 OK");
   });
+
+  function pipelined(body: string): string {
+    const lines = ["POST /mcp/github HTTP/1.1", "Host: localhost", ...HEADERS];
+    return [...lines, `Content-Length: ${String(body.length)}`, "", body].join("\r\n");
+  }
 });
 
 describe("POST /mcp/:upstream access check", () => {

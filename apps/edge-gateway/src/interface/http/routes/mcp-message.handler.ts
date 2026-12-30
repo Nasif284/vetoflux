@@ -127,7 +127,7 @@ function openExchange(
   request: FastifyRequest,
   reply: FastifyReply,
 ): IExchange {
-  const { access } = traceOf(request);
+  const { access, answerCompleted } = traceOf(request);
   if (access === null) {
     throw EdgeGatewayErrors.gatewayUnavailable(new Error("The access check did not run"));
   }
@@ -140,7 +140,7 @@ function openExchange(
   return {
     request,
     reply,
-    stream: new EventStream(reply),
+    stream: new EventStream(reply, answerCompleted),
     access,
     recheckAccess: () => authorizeRequest(authorizeAgent, request),
     sessionToken: headerOf(request, SESSION_HEADER),

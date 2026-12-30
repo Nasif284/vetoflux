@@ -84,6 +84,7 @@ interface IScenario {
   limits?: Partial<IUpstreamMcpLimits>;
   credential?: UpstreamCredential | null;
   isAllowedAddress?: AddressPolicy;
+  takeAnswerBytes?: (bytes: number) => boolean;
   upstream?: Parameters<typeof anUpstream>[0];
 }
 
@@ -108,6 +109,7 @@ async function prepare(scenario: IScenario = {}) {
     credential:
       scenario.credential === undefined ? UpstreamCredential.bearer(TOKEN) : scenario.credential,
     signal: abort.signal,
+    takeAnswerBytes: scenario.takeAnswerBytes ?? (() => true),
   });
   connections.push(connection);
   return { server, connection, abort };
@@ -163,6 +165,7 @@ describe("HttpUpstreamMcp", () => {
           upstream: anUpstream({ baseUrl: `https://mcp.test:${String(server.port)}/mcp` }),
           credential: UpstreamCredential.bearer(TOKEN),
           signal: new AbortController().signal,
+          takeAnswerBytes: () => true,
         });
         connections.push(connection);
 
@@ -549,6 +552,45 @@ describe("HttpUpstreamMcp", () => {
 
       await failed;
       await expect.poll(() => server.abandonedCalls).toBe(1);
+    });
+  });
+
+  describe("answer bytes", () => {
+    it("counts what arrives in few steps, at least as much as arrived", async () => {
+      const taken: number[] = [];
+      const { connection } = await prepare({
+        server: { callBehaviour: FakeCallBehaviours.HUGE_BODY },
+        takeAnswerBytes: (bytes) => {
+          taken.push(bytes);
+          return true;
+        },
+      });
+
+      await expectFailure(
+        connection.callTool(SESSION, CALL, new RecordingListener()),
+        ErrorCodes.UPSTREAM_INVALID_RESPONSE,
+      );
+
+      const bytes = taken.reduce((sum, step) => sum + step, 0);
+      expect(bytes).toBeGreaterThan(LIMITS.maxMessageBytes);
+      expect(taken.length).toBeLessThanOrEqual(bytes / (64 * 1024));
+    });
+
+    it("ends a sent call that does not fit with an answer that says not to repeat it", async () => {
+      const { connection } = await prepare({ takeAnswerBytes: () => false });
+
+      await expect(
+        connection.callTool(SESSION, CALL, new RecordingListener()),
+      ).rejects.toMatchObject({ code: ErrorCodes.GATEWAY_UNAVAILABLE, retryable: false });
+    });
+
+    it("lets a list that does not fit be tried again", async () => {
+      const { connection } = await prepare({ takeAnswerBytes: () => false });
+
+      await expect(connection.listTools(SESSION, null)).rejects.toMatchObject({
+        code: ErrorCodes.GATEWAY_UNAVAILABLE,
+        retryable: undefined,
+      });
     });
   });
 

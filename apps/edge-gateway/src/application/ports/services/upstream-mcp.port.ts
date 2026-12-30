@@ -40,6 +40,8 @@ export interface IUpstreamTarget {
   readonly credential: UpstreamCredential | null;
   /** Aborting stops every open request. */
   readonly signal: AbortSignal;
+  /** Counts bytes that arrive from the upstream; false when no more fit in memory. */
+  readonly takeAnswerBytes: (bytes: number) => boolean;
 }
 
 /** Throws UPSTREAM_*, CREDENTIAL_REJECTED, or NOT_FOUND when the upstream forgot the session. */

@@ -1,7 +1,13 @@
-import type { GuardedHttpsTransport, IGuardedOperation } from "@vetoflux/mcp-transport";
+import type {
+  GuardedHttpsTransport,
+  IGuardedOperation,
+  IGuardedResponse,
+} from "@vetoflux/mcp-transport";
 import { EdgeGatewayErrors } from "../../../domain/errors/edge-gateway.errors.ts";
 import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
-import { toUpstreamError } from "./upstream-failure.ts";
+import { NoAnswerRoomError, toUpstreamError } from "./upstream-failure.ts";
+
+const COUNTING_STEP_BYTES = 64 * 1024;
 
 export type OperationOpener = Pick<GuardedHttpsTransport, "open">;
 
@@ -12,17 +18,25 @@ export interface IUpstreamConnectionDeps {
   readonly url: URL;
   readonly credential: UpstreamCredential | null;
   readonly signal: AbortSignal;
+  readonly takeAnswerBytes: (bytes: number) => boolean;
   readonly maxMessageBytes: number;
   readonly maxServerRequests: number;
 }
 
+type OperationTarget = Pick<
+  IUpstreamConnectionDeps,
+  "url" | "credential" | "signal" | "takeAnswerBytes"
+>;
+
 /** Everything one connection has open, so that closing it leaves nothing behind. */
 export class UpstreamOperations {
-  readonly #target: Pick<IUpstreamConnectionDeps, "url" | "credential" | "signal">;
+  readonly #target: OperationTarget;
   readonly #operations = new Set<IGuardedOperation>();
   #isClosed = false;
+  #receivedBytes = 0;
+  #countedBytes = 0;
 
-  constructor(target: Pick<IUpstreamConnectionDeps, "url" | "credential" | "signal">) {
+  constructor(target: OperationTarget) {
     this.#target = target;
   }
 
@@ -46,7 +60,31 @@ export class UpstreamOperations {
       signal,
     });
     this.#operations.add(operation);
-    return operation;
+    return {
+      request: async (request) => {
+        const response = await operation.request(request);
+        return { ...response, body: this.#counted(response) };
+      },
+      close: () => {
+        operation.close();
+      },
+    };
+  }
+
+  async *#counted({ body }: IGuardedResponse): AsyncGenerator<Uint8Array, void, undefined> {
+    for await (const chunk of body) {
+      this.#receivedBytes += chunk.length;
+      if (this.#receivedBytes > this.#countedBytes) {
+        // In steps, so that many small chunks do not cost one entry each.
+        const missing = this.#receivedBytes - this.#countedBytes;
+        const step = Math.max(COUNTING_STEP_BYTES, missing);
+        if (!this.#target.takeAnswerBytes(step)) {
+          throw new NoAnswerRoomError();
+        }
+        this.#countedBytes += step;
+      }
+      yield chunk;
+    }
   }
 
   close(): void {

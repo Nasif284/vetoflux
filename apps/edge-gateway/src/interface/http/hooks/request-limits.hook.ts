@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { IRequestLimits } from "../../../application/ports/services/request-limits.port.ts";
 import { EdgeGatewayErrors } from "../../../domain/errors/edge-gateway.errors.ts";
 import { onRequestEnd } from "../request-end.ts";
-import { traceOf } from "../request-trace.ts";
+import { limitOwnerOf, traceOf } from "../request-trace.ts";
 
 /** Runs after the access check, because the limits belong to an agent. */
 export function createRequestLimitsHook(
@@ -14,7 +14,7 @@ export function createRequestLimitsHook(
     if (access === null) {
       return refuse("The access check did not run");
     }
-    const owner = { workspaceId: access.config.workspaceId.value, agentId: access.agent.id };
+    const owner = limitOwnerOf(access);
     const closeRequest = limits.openRequest(owner);
     if (closeRequest === null) {
       return refuse("Too many requests are open");

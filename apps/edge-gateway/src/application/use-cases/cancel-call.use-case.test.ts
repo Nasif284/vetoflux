@@ -6,6 +6,7 @@ import {
   WORKSPACE_ID,
 } from "../../../test/builders/workspace-config.builder.ts";
 import { EventLog } from "../../../test/fakes/services/event-log.ts";
+import { FakeAnswerBytes } from "../../../test/fakes/services/fake-answer-bytes.ts";
 import { FakeCredentialOpener } from "../../../test/fakes/services/fake-credential-opener.ts";
 import { FAKE_ID_KEY, FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
 import { FakeUpstreamMcp } from "../../../test/fakes/services/fake-upstream-mcp.ts";
@@ -40,7 +41,13 @@ beforeEach(() => {
 });
 
 function cancel(overrides: Partial<ICancelCallInput> = {}) {
-  return new CancelCallUseCase({ sessionToken, credentialOpener, slots, upstreamMcp }).execute({
+  return new CancelCallUseCase({
+    sessionToken,
+    credentialOpener,
+    slots,
+    upstreamMcp,
+    answerBytes: new FakeAnswerBytes(),
+  }).execute({
     access: anAccess(),
     sessionToken: token,
     requestId: 41,

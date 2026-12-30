@@ -21,14 +21,17 @@ export class UsageLimit {
   }
 
   /** The function that gives the amount back, or null when it does not fit under every limit. */
-  take({ workspaceId, agentId }: IUsageOwner, amount = 1): (() => void) | null {
+  take(owner: IUsageOwner, amount = 1): (() => void) | null {
+    const { workspaceId, agentId } = owner;
     const isOverLimit =
       this.#total + amount > this.#limits.total ||
       (this.#byWorkspace.get(workspaceId) ?? 0) + amount > this.#limits.perWorkspace ||
       (this.#byAgent.get(agentId) ?? 0) + amount > this.#limits.perAgent;
-    if (isOverLimit) {
-      return null;
-    }
+    return isOverLimit ? null : this.hold(owner, amount);
+  }
+
+  /** Counts the amount whether it fits or not; returns the function that gives it back. */
+  hold({ workspaceId, agentId }: IUsageOwner, amount: number): () => void {
     const change = (by: number): void => {
       this.#total += by;
       add(this.#byWorkspace, workspaceId, by);

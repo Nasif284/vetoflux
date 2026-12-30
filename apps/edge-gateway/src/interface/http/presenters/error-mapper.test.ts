@@ -47,6 +47,12 @@ describe("toErrorAnswer", () => {
     expect(answer.body.error.retryable).toBe(true);
   });
 
+  it("tells the agent not to repeat a call that may have run", () => {
+    const answer = toErrorAnswer(EdgeGatewayErrors.callAnswerDropped(), REQUEST_ID);
+
+    expect(answer).toMatchObject({ status: 503, body: { error: { retryable: false } } });
+  });
+
   it("answers 413 for a body that is too large", () => {
     const answer = toErrorAnswer(fastifyError("FST_ERR_CTP_BODY_TOO_LARGE", 413), REQUEST_ID);
 

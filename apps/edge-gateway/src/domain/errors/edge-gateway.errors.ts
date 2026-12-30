@@ -54,6 +54,14 @@ export const EdgeGatewayErrors = {
       { cause, retryable: false },
     ),
 
+  callAnswerDropped: (cause?: unknown) =>
+    new DomainError(
+      ErrorCodes.GATEWAY_UNAVAILABLE,
+      "The gateway could not take in the answer. The call may have run.",
+      // Security: the call may have changed something, so an agent must not repeat it by itself.
+      { cause, retryable: false },
+    ),
+
   upstreamInvalidResponse: (cause?: unknown) =>
     new DomainError(
       ErrorCodes.UPSTREAM_INVALID_RESPONSE,

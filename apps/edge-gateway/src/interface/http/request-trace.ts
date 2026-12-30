@@ -13,6 +13,8 @@ export interface IRequestTrace {
   access: IAuthorizedAgent | null;
   /** Counts more memory for the body; false when none is left, or before the access check. */
   takeBodyBytes: (bytes: number) => boolean;
+  /** Called once the whole answer is in memory, with its size. */
+  answerCompleted: (bytes: number) => void;
   /** Closes the connection after an error, so the rest of the body is not read. */
   closesAfterError: boolean;
   /** Null until the message has passed every check. */
@@ -28,6 +30,7 @@ export function newRequestTrace(): IRequestTrace {
     failure: null,
     access: null,
     takeBodyBytes: () => false,
+    answerCompleted: () => undefined,
     closesAfterError: false,
     mcpMethod: null,
     toolId: null,
@@ -36,4 +39,9 @@ export function newRequestTrace(): IRequestTrace {
 
 export function traceOf(request: FastifyRequest): IRequestTrace {
   return request.getDecorator<IRequestTrace>(REQUEST_TRACE);
+}
+
+/** Whom the limits of this process count a request for. */
+export function limitOwnerOf({ config, agent }: IAuthorizedAgent) {
+  return { workspaceId: config.workspaceId.value, agentId: agent.id };
 }

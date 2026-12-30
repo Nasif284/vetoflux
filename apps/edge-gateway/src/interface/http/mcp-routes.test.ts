@@ -10,6 +10,7 @@ import {
   UPSTREAM_ID,
   WORKSPACE_ID,
 } from "../../../test/builders/workspace-config.builder.ts";
+import { FakeAnswerBytes } from "../../../test/fakes/services/fake-answer-bytes.ts";
 import { FakeRequestLimits } from "../../../test/fakes/services/fake-request-limits.ts";
 import { FakeAuthorizeAgent } from "../../../test/fakes/use-cases/fake-authorize-agent.ts";
 import { FakeCallTool } from "../../../test/fakes/use-cases/fake-call-tool.ts";
@@ -67,6 +68,7 @@ beforeEach(() => {
     cancelCall,
     drain: new RequestDrain(),
     requestLimits: new FakeRequestLimits(),
+    answerBytes: new FakeAnswerBytes(),
     logger,
   });
 });

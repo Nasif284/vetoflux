@@ -118,6 +118,7 @@ beforeEach(() => {
     url: new URL("https://mcp.example.test/mcp?team=1"),
     credential: UpstreamCredential.bearer("made-up-token-0001"),
     signal: new AbortController().signal,
+    takeAnswerBytes: () => true,
     maxMessageBytes: 5_000,
     maxServerRequests: 2,
   });

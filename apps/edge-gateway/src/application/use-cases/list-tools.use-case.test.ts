@@ -9,6 +9,7 @@ import {
   WORKSPACE_ID,
 } from "../../../test/builders/workspace-config.builder.ts";
 import { EventLog } from "../../../test/fakes/services/event-log.ts";
+import { FakeAnswerBytes } from "../../../test/fakes/services/fake-answer-bytes.ts";
 import { FakeCredentialOpener } from "../../../test/fakes/services/fake-credential-opener.ts";
 import { FakeListCursor } from "../../../test/fakes/services/fake-list-cursor.ts";
 import { FAKE_ID_KEY, FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
@@ -85,6 +86,7 @@ function list(
     listCursor,
     credentialOpener,
     slots,
+    answerBytes: new FakeAnswerBytes(),
     upstreamMcp,
     fingerprinter,
     checkedTools,

@@ -54,7 +54,7 @@ export class HttpUpstreamMcp implements IUpstreamMcp {
     });
   }
 
-  connect({ upstream, credential, signal }: IUpstreamTarget): IUpstreamConnection {
+  connect({ upstream, credential, signal, takeAnswerBytes }: IUpstreamTarget): IUpstreamConnection {
     const { baseUrl, transport } = upstream;
     if (baseUrl === null) {
       return unsupportedConnection();
@@ -65,6 +65,7 @@ export class HttpUpstreamMcp implements IUpstreamMcp {
       url: new URL(baseUrl),
       credential,
       signal,
+      takeAnswerBytes,
       maxMessageBytes: this.#limits.maxMessageBytes,
       maxServerRequests: this.#limits.maxServerRequests,
     };

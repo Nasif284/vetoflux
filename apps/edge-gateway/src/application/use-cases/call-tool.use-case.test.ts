@@ -10,6 +10,7 @@ import {
   WORKSPACE_ID,
 } from "../../../test/builders/workspace-config.builder.ts";
 import { EventLog } from "../../../test/fakes/services/event-log.ts";
+import { FakeAnswerBytes } from "../../../test/fakes/services/fake-answer-bytes.ts";
 import { FakeCredentialOpener } from "../../../test/fakes/services/fake-credential-opener.ts";
 import { FAKE_ID_KEY, FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
 import {
@@ -92,6 +93,7 @@ function call(overrides: Partial<ICallToolInput> = {}) {
     sessionToken,
     credentialOpener,
     slots,
+    answerBytes: new FakeAnswerBytes(),
     upstreamMcp,
     fingerprinter: new FakeToolFingerprinter(),
     checkedTools,

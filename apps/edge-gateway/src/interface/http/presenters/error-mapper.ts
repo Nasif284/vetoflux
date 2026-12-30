@@ -15,10 +15,11 @@ export interface IErrorAnswer {
 
 /** The one place that turns an error into an HTTP answer; anything unknown is a 503. */
 export function toErrorAnswer(error: unknown, requestId: string): IErrorAnswer {
-  const { code, message } = toDomainError(error);
+  const { code, message, retryable } = toDomainError(error);
+  const options = { requestId, ...(retryable === undefined ? {} : { retryable }) };
   return {
     status: ERROR_CODES[code].httpStatus ?? HttpStatus.SERVICE_UNAVAILABLE,
-    body: { error: new VetofluxError(code, message, { requestId }).toJSON() },
+    body: { error: new VetofluxError(code, message, options).toJSON() },
   };
 }
 

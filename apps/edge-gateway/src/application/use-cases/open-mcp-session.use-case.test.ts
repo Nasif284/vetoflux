@@ -2,6 +2,7 @@ import { ErrorCodes } from "@vetoflux/errors";
 import { beforeEach, describe, expect, it } from "vitest";
 import { anAccess, WORKSPACE_ID } from "../../../test/builders/workspace-config.builder.ts";
 import { EventLog } from "../../../test/fakes/services/event-log.ts";
+import { FakeAnswerBytes } from "../../../test/fakes/services/fake-answer-bytes.ts";
 import { FakeCredentialOpener } from "../../../test/fakes/services/fake-credential-opener.ts";
 import { FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
 import { FakeUpstreamMcp } from "../../../test/fakes/services/fake-upstream-mcp.ts";
@@ -29,6 +30,7 @@ function open(overrides: Partial<IOpenMcpSessionInput> = {}) {
     sessionToken,
     credentialOpener,
     slots,
+    answerBytes: new FakeAnswerBytes(),
     upstreamMcp,
   }).execute({
     access: anAccess(),

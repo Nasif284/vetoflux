@@ -39,6 +39,7 @@ import {
   type IUpstreamMcpLimits,
 } from "./infrastructure/services/mcp/http-upstream-mcp.ts";
 import { InMemoryCheckedTools } from "./infrastructure/services/memory/in-memory-checked-tools.ts";
+import { InProcessAnswerBytes } from "./infrastructure/services/memory/in-process-answer-bytes.ts";
 import { InProcessRequestLimits } from "./infrastructure/services/memory/in-process-request-limits.ts";
 import { InProcessUpstreamSlots } from "./infrastructure/services/memory/in-process-upstream-slots.ts";
 import { createRedisClient } from "./infrastructure/services/redis/redis-client.ts";
@@ -61,6 +62,7 @@ const REQUEST_LIMITS = {
   openRequests: { perAgent: 40, perWorkspace: 100, total: 2_000 },
   bodyBytes: { perAgent: 16 * MIB, perWorkspace: 64 * MIB, total: 256 * MIB },
 };
+const ANSWER_BYTES = { perAgent: 32 * MIB, perWorkspace: 64 * MIB, total: 256 * MIB };
 const UPSTREAM_LIMITS: IUpstreamMcpLimits = {
   connectMs: 5_000,
   shortRequestMs: 15_000,
@@ -128,7 +130,9 @@ export function createEdgeGateway(
   const drain = new RequestDrain();
   const sessionKey = gatewayKeyBytes(config, "MCP_SESSION_KEY");
   const sessionToken = new SealedSessionToken({ key: sessionKey, clock });
+  const answerBytes = new InProcessAnswerBytes(ANSWER_BYTES);
   const upstreamDeps = {
+    answerBytes,
     sessionToken,
     credentialOpener: new EnvelopeCredentialOpener(
       new LocalKeyEncryptionKey(
@@ -167,6 +171,7 @@ export function createEdgeGateway(
     }),
     drain,
     requestLimits: new InProcessRequestLimits(REQUEST_LIMITS),
+    answerBytes,
     logger,
   });
 

@@ -1,7 +1,7 @@
 import { DomainError, ErrorCodes } from "@vetoflux/errors";
 import { TransportFailures, UpstreamRequestError } from "@vetoflux/mcp-transport";
 import { describe, expect, it } from "vitest";
-import { toUpstreamError } from "./upstream-failure.ts";
+import { NoAnswerRoomError, toUpstreamError } from "./upstream-failure.ts";
 
 const { UPSTREAM_UNREACHABLE, UPSTREAM_INVALID_RESPONSE, CREDENTIAL_REJECTED } = ErrorCodes;
 
@@ -35,6 +35,15 @@ describe("toUpstreamError", () => {
 
     expect(error).toBeInstanceOf(DomainError);
     expect(error).toMatchObject({ code: UPSTREAM_UNREACHABLE, retryable });
+  });
+
+  it.each([
+    [true, false],
+    [false, undefined],
+  ])("answers 503 when no room is left (call: %s)", (isCall, retryable) => {
+    const error = toUpstreamError(new NoAnswerRoomError(), { isCall });
+
+    expect(error).toMatchObject({ code: ErrorCodes.GATEWAY_UNAVAILABLE, retryable });
   });
 
   it("leaves another error as it is", () => {
