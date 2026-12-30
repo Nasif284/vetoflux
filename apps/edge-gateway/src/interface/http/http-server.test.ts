@@ -283,6 +283,26 @@ describe("a client that does not read its answer", () => {
     expect(requestLimits.openRequests).toBe(0);
   });
 
+  it("closes the connection when the unread answer is of a second, pipelined request", async () => {
+    callTool.answer = { kind: "result", result: { text: "x".repeat(ANSWER_BYTES) } };
+    app = createHttpServer({ ...deps(), unreadAnswerMs: LIMIT_MS });
+    const headers = [`Authorization: Bearer ${KEY}`, "Content-Type: application/json"];
+    const socket = await sendHeadersOnly([...headers, `Content-Length: ${String(BODY.length)}`]);
+    socket.on("error", () => undefined);
+    const second = ["POST /mcp/github HTTP/1.1", "Host: localhost", ...headers];
+
+    socket.write(
+      [BODY + second.join("\r\n"), `Content-Length: ${String(CALL.length)}`, "", CALL].join("\r\n"),
+    );
+
+    await vi.waitFor(
+      () => {
+        expect(completedLines()).toMatchObject([{ outcome: "ok" }, { outcome: "unknown" }]);
+      },
+      { timeout: 4_000 },
+    );
+  });
+
   it("keeps a slow client that goes on reading", async () => {
     callTool.answer = { kind: "result", result: { text: "x".repeat(ANSWER_BYTES) } };
     const socket = await sendCall();
