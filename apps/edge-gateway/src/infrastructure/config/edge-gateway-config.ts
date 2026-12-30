@@ -26,11 +26,14 @@ export const edgeGatewayConfigSchema = {
   AGENT_KEY_HASH_KEY: field.secret(),
   GATEWAY_LOCAL_KMS_KEY: field.secret(),
   GATEWAY_LOCAL_KMS_KEY_ID: field.string(),
+  MCP_SESSION_KEY: field.secret(),
 };
 
 export type EdgeGatewayConfig = Config<typeof edgeGatewayConfigSchema>;
 
-export type GatewayKeyVariable = "AGENT_KEY_HASH_KEY" | "GATEWAY_LOCAL_KMS_KEY";
+const KEY_VARIABLES = ["AGENT_KEY_HASH_KEY", "GATEWAY_LOCAL_KMS_KEY", "MCP_SESSION_KEY"] as const;
+
+export type GatewayKeyVariable = (typeof KEY_VARIABLES)[number];
 
 export function loadEdgeGatewayConfig(env: Env): EdgeGatewayConfig {
   const config = loadConfig(edgeGatewayConfigSchema, env);
@@ -76,23 +79,20 @@ function redisUrlProblems(value: string): IConfigProblem[] {
 }
 
 function keyProblems(config: EdgeGatewayConfig): IConfigProblem[] {
-  const hashKey = decodeKey(config.AGENT_KEY_HASH_KEY.reveal());
-  const gatewayKey = decodeKey(config.GATEWAY_LOCAL_KMS_KEY.reveal());
-  const problems: IConfigProblem[] = [];
-  if (hashKey === null) {
-    problems.push({ variable: "AGENT_KEY_HASH_KEY", rule: KEY_RULE });
-  }
-  if (gatewayKey === null) {
-    problems.push({ variable: "GATEWAY_LOCAL_KMS_KEY", rule: KEY_RULE });
-  }
-  // Security: one key, one purpose, so a leak of the hash key does not open the credentials too.
-  if (hashKey !== null && gatewayKey !== null && constantTimeEqual(hashKey, gatewayKey)) {
-    problems.push(
-      { variable: "AGENT_KEY_HASH_KEY", rule: "must differ from GATEWAY_LOCAL_KMS_KEY" },
-      { variable: "GATEWAY_LOCAL_KMS_KEY", rule: "must differ from AGENT_KEY_HASH_KEY" },
-    );
-  }
-  return problems;
+  const keys = KEY_VARIABLES.map((variable) => ({
+    variable,
+    bytes: decodeKey(config[variable].reveal()),
+  }));
+  return keys.flatMap(({ variable, bytes }) => {
+    if (bytes === null) {
+      return [{ variable, rule: KEY_RULE }];
+    }
+    // Security: one key, one purpose, so a leak of the hash key does not open the credentials too.
+    return keys
+      .filter((other) => other.variable !== variable && other.bytes !== null)
+      .filter((other) => constantTimeEqual(bytes, other.bytes ?? new Uint8Array()))
+      .map((other) => ({ variable, rule: `must differ from ${other.variable}` }));
+  });
 }
 
 function keyIdProblems(value: string): IConfigProblem[] {

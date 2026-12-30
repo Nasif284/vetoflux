@@ -24,6 +24,7 @@ import {
 
 const PEPPER = randomBytes(32);
 const KMS_KEY = randomBytes(32);
+const SESSION_KEY = randomBytes(32);
 const CHANNEL = "cfg:v1:changed";
 const MCP_BODY = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
 
@@ -35,6 +36,7 @@ export const secrets = new Set<string>([
   PEPPER.toString("base64"),
   PEPPER.toString("hex"),
   KMS_KEY.toString("base64"),
+  SESSION_KEY.toString("base64"),
 ]);
 const startedGateways: ITestGateway[] = [];
 
@@ -195,6 +197,7 @@ export async function startGateway(options: {
     AGENT_KEY_HASH_KEY: PEPPER.toString("base64"),
     GATEWAY_LOCAL_KMS_KEY: KMS_KEY.toString("base64"),
     GATEWAY_LOCAL_KMS_KEY_ID: "local-gateway-test",
+    MCP_SESSION_KEY: SESSION_KEY.toString("base64"),
   });
   const lines: string[] = [];
   const logger = createLogger({

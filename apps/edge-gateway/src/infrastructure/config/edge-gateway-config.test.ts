@@ -6,6 +6,7 @@ import { gatewayKeyBytes, loadEdgeGatewayConfig } from "./edge-gateway-config.ts
 const REDIS_PASSWORD = "redis-pw-not-real";
 const AGENT_KEY_HASH_KEY = Buffer.alloc(32, 0x66).toString("base64");
 const GATEWAY_KEY = Buffer.alloc(32, 0x55).toString("base64");
+const SESSION_KEY = Buffer.alloc(32, 0x77).toString("base64");
 const BASE_ENV: Record<string, string> = {
   HOST: "0.0.0.0",
   PORT: "8080",
@@ -15,8 +16,9 @@ const BASE_ENV: Record<string, string> = {
   AGENT_KEY_HASH_KEY,
   GATEWAY_LOCAL_KMS_KEY: GATEWAY_KEY,
   GATEWAY_LOCAL_KMS_KEY_ID: "local-gateway-1",
+  MCP_SESSION_KEY: SESSION_KEY,
 };
-const KEY_VARIABLES = ["AGENT_KEY_HASH_KEY", "GATEWAY_LOCAL_KMS_KEY"] as const;
+const KEY_VARIABLES = ["AGENT_KEY_HASH_KEY", "GATEWAY_LOCAL_KMS_KEY", "MCP_SESSION_KEY"] as const;
 
 function envWith(overrides: Record<string, string | undefined> = {}): Env {
   const env: Record<string, string | undefined> = { ...BASE_ENV, ...overrides };
@@ -47,6 +49,43 @@ describe("loadEdgeGatewayConfig", () => {
     expect(error.message).not.toContain(AGENT_KEY_HASH_KEY);
   });
 
+  it.each([
+    ["MCP_SESSION_KEY", "AGENT_KEY_HASH_KEY"],
+    ["MCP_SESSION_KEY", "GATEWAY_LOCAL_KMS_KEY"],
+  ] as const)("refuses %s equal to %s and names both", (first, second) => {
+    const shared = BASE_ENV[second] ?? "";
+
+    const error = loadError(envWith({ [first]: shared }));
+
+    expect(error.problems).toHaveLength(2);
+    expect(error.problems).toEqual(
+      expect.arrayContaining([
+        { variable: first, rule: `must differ from ${second}` },
+        { variable: second, rule: `must differ from ${first}` },
+      ]),
+    );
+    expect(error.message).not.toContain(shared);
+  });
+
+  it("names every equal pair when all three keys are one", () => {
+    const error = loadError(
+      envWith({
+        GATEWAY_LOCAL_KMS_KEY: AGENT_KEY_HASH_KEY,
+        MCP_SESSION_KEY: AGENT_KEY_HASH_KEY,
+      }),
+    );
+
+    const pairs = KEY_VARIABLES.flatMap((variable) =>
+      KEY_VARIABLES.filter((other) => other !== variable).map((other) => ({
+        variable,
+        rule: `must differ from ${other}`,
+      })),
+    );
+    expect(error.problems).toHaveLength(pairs.length);
+    expect(error.problems).toEqual(expect.arrayContaining(pairs));
+    expect(error.message).not.toContain(AGENT_KEY_HASH_KEY);
+  });
+
   it("refuses redis: to a non-local host", () => {
     const error = loadError(envWith({ REDIS_URL: "redis://leak-host.example:6379" }));
 
@@ -63,6 +102,7 @@ describe("loadEdgeGatewayConfig", () => {
     "AGENT_KEY_HASH_KEY",
     "GATEWAY_LOCAL_KMS_KEY",
     "GATEWAY_LOCAL_KMS_KEY_ID",
+    "MCP_SESSION_KEY",
   ])("requires %s", (variable) => {
     for (const missing of [undefined, ""]) {
       const error = loadError(envWith({ [variable]: missing }));
@@ -79,6 +119,7 @@ describe("loadEdgeGatewayConfig", () => {
       config.REDIS_PASSWORD,
       config.AGENT_KEY_HASH_KEY,
       config.GATEWAY_LOCAL_KMS_KEY,
+      config.MCP_SESSION_KEY,
     ]) {
       expect(secret).toBeInstanceOf(Secret);
     }
@@ -116,7 +157,8 @@ describe("loadEdgeGatewayConfig", () => {
     const config = loadEdgeGatewayConfig(envWith());
     const printed = `${JSON.stringify(config)}\n${inspect(config, { depth: 5 })}`;
 
-    for (const secret of [REDIS_PASSWORD, AGENT_KEY_HASH_KEY, GATEWAY_KEY]) {
+    expect(config.MCP_SESSION_KEY).toBeInstanceOf(Secret);
+    for (const secret of [REDIS_PASSWORD, AGENT_KEY_HASH_KEY, GATEWAY_KEY, SESSION_KEY]) {
       expect(printed).not.toContain(secret);
     }
   });
@@ -258,6 +300,7 @@ describe("gatewayKeyBytes", () => {
   it.each([
     ["AGENT_KEY_HASH_KEY", 0x66],
     ["GATEWAY_LOCAL_KMS_KEY", 0x55],
+    ["MCP_SESSION_KEY", 0x77],
   ] as const)("returns the 32 decoded bytes of %s", (variable, fill) => {
     const bytes = gatewayKeyBytes(loadEdgeGatewayConfig(envWith()), variable);
 
