@@ -1,5 +1,11 @@
 import { ErrorCodes } from "@vetoflux/errors";
-import type { IGuardedOperation, IGuardedRequest, IGuardedTarget } from "@vetoflux/mcp-transport";
+import {
+  TransportFailures,
+  UpstreamRequestError,
+  type IGuardedOperation,
+  type IGuardedRequest,
+  type IGuardedTarget,
+} from "@vetoflux/mcp-transport";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { IMcpSession } from "../../../application/ports/services/session-token.port.ts";
 import type {
@@ -39,6 +45,7 @@ interface ISentMessage {
 const sentBy = ({ body }: IGuardedRequest): ISentMessage => JSON.parse(body ?? "") as ISentMessage;
 
 interface IScriptedAnswer {
+  readonly failure?: Error;
   readonly status?: number;
   readonly headers?: Record<string, string>;
   readonly body?: string;
@@ -56,7 +63,11 @@ class ScriptedTransport {
     return {
       request: (request) => {
         this.requests.push(request);
-        const { status = 200, headers = {}, body: script = "" } = this.answers.shift() ?? {};
+        const next = this.answers.shift() ?? {};
+        if (next.failure !== undefined) {
+          return Promise.reject(next.failure);
+        }
+        const { status = 200, headers = {}, body: script = "" } = next;
         const { id = "", params } = sentBy(request);
         const body = script
           .replaceAll(ASKED_ID, id)
@@ -128,6 +139,17 @@ function call(...answers: IScriptedAnswer[]) {
 }
 
 describe("StreamableHttpConnection", () => {
+  it.each([TransportFailures.TLS_FAILED, TransportFailures.BLOCKED_ADDRESS])(
+    "returns the answer of a call when our refusal of a server request fails with %s",
+    async (failure) => {
+      const asked = events({ id: "srv-1", method: "ping" }, RESULT);
+
+      const answer = await call(asked, { failure: new UpstreamRequestError(failure) });
+
+      expect(answer).toMatchObject({ kind: "result" });
+    },
+  );
+
   it("keeps the credential on the upstream's own origin", async () => {
     await call(json(ASKED_ID, { result: {} }));
 

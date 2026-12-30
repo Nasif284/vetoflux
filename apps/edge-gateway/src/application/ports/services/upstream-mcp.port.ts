@@ -44,7 +44,7 @@ export interface IUpstreamTarget {
 
 /** Throws UPSTREAM_*, CREDENTIAL_REJECTED, or NOT_FOUND when the upstream forgot the session. */
 export interface IUpstreamConnection {
-  /** Asks for this version and finishes the handshake; the session holds the version for the agent. */
+  /** Asks for this version and finishes the handshake; the session holds the agent's version. */
   initialize(version: ProtocolVersion): Promise<IUpstreamSession>;
   listTools(session: IMcpSession, cursor: string | null): Promise<IToolsPage>;
   /** Does what must come before a call; true when it had to wait for the upstream. */

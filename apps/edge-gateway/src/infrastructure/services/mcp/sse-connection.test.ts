@@ -68,6 +68,11 @@ class ScriptedSseUpstream {
     this.#write(`data: ${JSON.stringify({ jsonrpc: "2.0", id, result })}\n\n`);
   }
 
+  /** Sends a request of the upstream's own. */
+  ask(): void {
+    this.#write('data: {"jsonrpc":"2.0","id":"srv-1","method":"ping"}\n\n');
+  }
+
   async #receive(request: IGuardedRequest): Promise<IGuardedResponse> {
     this.requests.push(request);
     if (request.method === "GET") {
@@ -155,6 +160,29 @@ describe("SseConnection", () => {
       retryable: false,
     });
   });
+
+  it.each([
+    ["is refused", () => Promise.resolve(400)],
+    [
+      "cannot connect",
+      () => Promise.reject(new UpstreamRequestError(TransportFailures.TLS_FAILED)),
+    ],
+  ])(
+    "returns the answer of a call when our refusal of a server request %s",
+    async (_n, refusal) => {
+      await connection.prepareCall();
+      upstream.onMessage = (message) => {
+        if (message.method === undefined) {
+          return refusal();
+        }
+        upstream.ask();
+        upstream.answer(message);
+        return Promise.resolve(202);
+      };
+
+      expect(await connection.callTool(SESSION, CALL, LISTENER)).toMatchObject({ kind: "result" });
+    },
+  );
 
   it("stops the handshake timer once the handshake is done", async () => {
     vi.useFakeTimers();

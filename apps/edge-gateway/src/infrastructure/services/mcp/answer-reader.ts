@@ -37,7 +37,7 @@ export class AnswerReader {
         if (message.kind === "request") {
           this.#countServerRequest();
           // Security: an upstream may ask the agent for nothing, such as a model call or a file.
-          await send(methodNotFoundMessage(message.id));
+          await refuse(send, message.id);
         } else if (message.kind === "notification") {
           passOnProgress(message, progress);
         } else if (message.id === id) {
@@ -54,6 +54,20 @@ export class AnswerReader {
     this.#serverRequests += 1;
     if (this.#serverRequests > this.#deps.maxServerRequests) {
       throw invalidResponse();
+    }
+  }
+}
+
+async function refuse(
+  send: (message: JsonObject) => Promise<unknown>,
+  id: Parameters<typeof methodNotFoundMessage>[0],
+): Promise<void> {
+  try {
+    await send(methodNotFoundMessage(id));
+  } catch (error) {
+    // Security: says nothing about our own request, which the upstream may already have run.
+    if (!(error instanceof UpstreamRequestError)) {
+      throw error;
     }
   }
 }
