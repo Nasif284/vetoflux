@@ -1,18 +1,20 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { request as httpRequest, type ClientRequest } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
-import { hmacSha256, sha256 } from "@vetoflux/crypto";
+import { hmacSha256, LocalKeyEncryptionKey, sealEnvelope, sha256 } from "@vetoflux/crypto";
 import { createLogger } from "@vetoflux/logger";
 import {
   encodeWorkspaceConfig,
   type Agent,
   type Header,
+  type SealedCredential,
+  type Upstream,
   type WorkspaceConfig,
 } from "@vetoflux/proto";
 import type { Redis } from "ioredis";
 import { expect, vi } from "vitest";
 import { loadEdgeGatewayConfig } from "../../src/infrastructure/config/edge-gateway-config.ts";
-import { createEdgeGateway } from "../../src/main.wiring.ts";
+import { createEdgeGateway, type IGatewayEdges } from "../../src/main.wiring.ts";
 import {
   aBundleMessage,
   aGrantMessage,
@@ -25,6 +27,7 @@ import {
 const PEPPER = randomBytes(32);
 const KMS_KEY = randomBytes(32);
 const SESSION_KEY = randomBytes(32);
+const KMS_KEY_ID = "local-gateway-test";
 const CHANNEL = "cfg:v1:changed";
 // The gateway answers an unknown method itself, so an authorized request needs no upstream.
 const MCP_BODY = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "test/unknown" });
@@ -59,8 +62,17 @@ export interface IOpenRequest {
   logLine(): Promise<LogLine>;
 }
 
+export interface IMcpAnswer {
+  readonly status: number;
+  readonly headers: Headers;
+  readonly text: string;
+  readonly log: LogLine;
+}
+
 export interface ITestGateway {
   readonly url: string;
+  /** Sends one MCP message as the tenant's agent. */
+  send(tenant: ITenant, message: unknown, headers?: Record<string, string>): Promise<IMcpAnswer>;
   call(upstreamName: string, key?: string, headers?: Record<string, string>): Promise<IAnswer>;
   openRequest(upstreamName: string, key: string): Promise<IOpenRequest>;
   health(path: "/healthz" | "/readyz"): Promise<{ status: number; body: unknown }>;
@@ -95,6 +107,7 @@ export interface ITenantOptions {
   readonly keyMode?: ReturnType<typeof aKeyMessage>["mode"];
   readonly agent?: Partial<Agent>;
   readonly header?: Partial<Header>;
+  readonly upstream?: Partial<Upstream>;
 }
 
 /** One workspace with one agent, one key and one granted upstream. */
@@ -120,9 +133,29 @@ export function aTenant(options: ITenantOptions = {}): ITenant {
         ...options.agent,
       }),
     ],
-    upstreams: [anUpstreamMessage({ id: upstreamId, name: upstreamName })],
+    upstreams: [anUpstreamMessage({ id: upstreamId, name: upstreamName, ...options.upstream })],
   });
   return { workspaceId, agentId, upstreamId, upstreamName, key, bundle };
+}
+
+/** Seals a credential as S4 does, for exactly this workspace, upstream and version. */
+export async function sealCredential(
+  target: { workspaceId: string; upstreamId: string },
+  body: Readonly<Record<string, string>>,
+  version = 1,
+): Promise<SealedCredential> {
+  Object.values(body).forEach((value) => secrets.add(value));
+  const { ciphertext, nonce, wrappedDek, kekId } = await sealEnvelope(
+    new LocalKeyEncryptionKey(KMS_KEY_ID, KMS_KEY),
+    Buffer.from(JSON.stringify(body)),
+    `vetoflux:upstream-credential:v1|${target.workspaceId}|${target.upstreamId}|${String(version)}`,
+  );
+  return {
+    ciphertext: Buffer.from(ciphertext),
+    nonce: Buffer.from(nonce),
+    wrappedDek: Buffer.from(wrappedDek),
+    kekId,
+  };
 }
 
 export interface IPublishOptions {
@@ -183,6 +216,7 @@ export async function removeKeyFromIndex(redis: Redis, key: string): Promise<voi
 export async function startGateway(options: {
   redisUrl: string;
   shutdownGraceMs?: number;
+  edges?: Partial<IGatewayEdges>;
 }): Promise<ITestGateway> {
   const redis = new URL(options.redisUrl);
   secrets.add(redis.password);
@@ -197,7 +231,7 @@ export async function startGateway(options: {
     REDIS_PASSWORD: redis.password,
     AGENT_KEY_HASH_KEY: PEPPER.toString("base64"),
     GATEWAY_LOCAL_KMS_KEY: KMS_KEY.toString("base64"),
-    GATEWAY_LOCAL_KMS_KEY_ID: "local-gateway-test",
+    GATEWAY_LOCAL_KMS_KEY_ID: KMS_KEY_ID,
     MCP_SESSION_KEY: SESSION_KEY.toString("base64"),
   });
   const lines: string[] = [];
@@ -211,7 +245,7 @@ export async function startGateway(options: {
       },
     },
   });
-  const gateway = createEdgeGateway(config, logger);
+  const gateway = createEdgeGateway(config, logger, options.edges);
   await gateway.start();
   const url = `http://127.0.0.1:${String(port)}`;
   let stopping: Promise<void> | undefined;
@@ -251,6 +285,21 @@ export async function startGateway(options: {
         code: body.error?.code,
         log: await completedLine(requestId),
       };
+    },
+    async send({ upstreamName, key }, message, headers = {}) {
+      const response = await fetch(`${url}/mcp/${upstreamName}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${key}`,
+          ...headers,
+        },
+        body: JSON.stringify(message),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const text = await response.text();
+      const log = await completedLine(response.headers.get("x-request-id") ?? "");
+      return { status: response.status, headers: response.headers, text, log };
     },
     openRequest: (upstreamName, key) =>
       openRequest(`${url}/mcp/${upstreamName}`, key, completedLine),
