@@ -69,7 +69,7 @@ describe("UpstreamCredential", () => {
       ["a boolean", true],
       ["an empty object", {}],
       ["other text", { content: [{ text: "nothing here" }] }],
-      ["only the start of the secret", secret.slice(0, -1)],
+      ["only the start of the secret", secret.slice(0, -2)],
     ])("finds nothing in %s", (_case, value) => {
       expect(build().isIn(value)).toBe(false);
     });
@@ -99,6 +99,31 @@ describe("UpstreamCredential finds other forms of the secret", () => {
     ["the base64 form of the password", basic, base64("pässword")],
   ])("%s", (_name, credential, text) => {
     expect(credential.isIn({ content: [{ text: `before ${text} after` }] })).toBe(true);
+  });
+
+  it.each(["made-up-token-001", "made-up-token-0001", "made-up-token-00001", "???>>>~~~ÿÿ-0001"])(
+    "every base64 form of %s, with and without padding",
+    (token) => {
+      const credential = UpstreamCredential.bearer(token);
+      const padded = base64(token);
+      const urlSafe = Buffer.from(token, "utf8").toString("base64url");
+
+      for (const form of [padded, padded.replace(/=+$/, ""), urlSafe]) {
+        expect(credential.isIn({ text: `before ${form} after` })).toBe(true);
+      }
+    },
+  );
+
+  it("a long username whose password is too short to be the secret", () => {
+    const apiKeyAsUser = UpstreamCredential.basic("made-up-api-key-0001", "x");
+
+    expect(apiKeyAsUser.isIn({ text: "key made-up-api-key-0001" })).toBe(true);
+  });
+
+  it("does not search for the username when the password is long enough to be the secret", () => {
+    const person = UpstreamCredential.basic("someone@example.test", "pässword");
+
+    expect(person.isIn({ text: "owner: someone@example.test" })).toBe(false);
   });
 
   it("does not search for a very short password alone, which would refuse ordinary text", () => {

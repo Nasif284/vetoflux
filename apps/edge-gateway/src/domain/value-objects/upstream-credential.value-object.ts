@@ -1,8 +1,8 @@
 import { EdgeGatewayErrors } from "../errors/edge-gateway.errors.ts";
 import { containsText } from "../services/text-search.ts";
 
-// A shorter password alone would be found in ordinary text and refuse good answers.
-const MIN_SEARCHED_PASSWORD = 8;
+// A shorter one alone would be found in ordinary text and refuse good answers.
+const MIN_SEARCHED_ALONE = 8;
 const REDACTED = "[redacted]";
 const INSPECT_CUSTOM = Symbol.for("nodejs.util.inspect.custom");
 // Security: a line break or NUL could add a header of its own.
@@ -19,7 +19,7 @@ export class UpstreamCredential {
   private constructor(headerName: string, headerValue: string, secrets: readonly string[]) {
     this.#headerName = headerName;
     this.#headerValue = headerValue;
-    this.#searched = secrets.flatMap((secret) => [secret, toBase64(secret)]);
+    this.#searched = secrets.flatMap((secret) => [secret, ...base64FormsOf(secret)]);
   }
 
   static bearer(token: string): UpstreamCredential {
@@ -36,8 +36,11 @@ export class UpstreamCredential {
       throw EdgeGatewayErrors.gatewayUnavailable();
     }
     const pair = `${checked(username)}:${checked(password)}`;
-    const secrets = password.length < MIN_SEARCHED_PASSWORD ? [pair] : [pair, password];
-    return new UpstreamCredential("authorization", `Basic ${toBase64(pair)}`, secrets);
+    // Some APIs take their key as the username, with a short or meaningless password.
+    const alone = password.length < MIN_SEARCHED_ALONE ? username : password;
+    const secrets = alone.length < MIN_SEARCHED_ALONE ? [pair] : [pair, alone];
+    const header = `Basic ${Buffer.from(pair, "utf8").toString("base64")}`;
+    return new UpstreamCredential("authorization", header, secrets);
   }
 
   /** The one header to send upstream, with its lower-case name. */
@@ -63,8 +66,10 @@ export class UpstreamCredential {
   }
 }
 
-function toBase64(text: string): string {
-  return Buffer.from(text, "utf8").toString("base64");
+// Without padding, because the padded form contains the unpadded one.
+function base64FormsOf(text: string): readonly string[] {
+  const urlSafe = Buffer.from(text, "utf8").toString("base64url");
+  return [urlSafe, urlSafe.replaceAll("-", "+").replaceAll("_", "/")];
 }
 
 // Security: the error names no value, because the value is the secret.
