@@ -22,6 +22,7 @@
     "dev:worker": "pnpm --filter @vetoflux/control-plane run start:email-worker:local",
     "dev:publisher": "pnpm --filter @vetoflux/control-plane run start:config-publisher:local",
     "dev:relay": "pnpm --filter @vetoflux/control-plane run start:outbox-relay:local",
+    "dev:gateway": "pnpm --filter @vetoflux/edge-gateway run start:local",
     "dev:dashboard": "pnpm --filter @vetoflux/dashboard run dev",
     "openapi": "pnpm --filter @vetoflux/control-plane run generate:openapi",
     "openapi:dashboard": "pnpm --filter @vetoflux/dashboard run generate:api",

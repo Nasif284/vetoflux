@@ -390,7 +390,33 @@ importers:
         specifier: 8.4.1
         version: 8.4.1(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1)
 
-  apps/edge-gateway: {}
+  apps/edge-gateway:
+    dependencies:
+      '@vetoflux/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@vetoflux/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
+      '@vetoflux/errors':
+        specifier: workspace:*
+        version: link:../../packages/errors
+      '@vetoflux/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
+      '@vetoflux/proto':
+        specifier: workspace:*
+        version: link:../../packages/proto
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
+      ioredis:
+        specifier: 6.2.0
+        version: 6.2.0(supports-color@10.2.2)
+    devDependencies:
+      '@vetoflux/testkit':
+        specifier: workspace:*
+        version: link:../../packages/testkit
 
   packages/config: {}
 
@@ -6881,6 +6907,16 @@ snapshots:
   internmap@2.0.3: {}
 
   interpret@3.1.1: {}
+
+  ioredis@6.2.0(supports-color@10.2.2):
+    dependencies:
+      '@ioredis/commands': 2.4.0
+      debug: 4.4.3(supports-color@10.2.2)
+      denque: 2.1.0
+      redis-errors: 1.2.0
+      standard-as-callback: 2.1.0
+    transitivePeerDependencies:
+      - supports-color
 
   ioredis@6.2.0(supports-color@7.2.0):
     dependencies:
