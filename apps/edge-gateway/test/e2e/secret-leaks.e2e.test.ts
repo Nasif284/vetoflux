@@ -1,4 +1,10 @@
-import { FakeCallBehaviours, FakeMcpBehaviours } from "@vetoflux/testkit/mcp";
+import { Transport } from "@vetoflux/proto";
+import {
+  FakeCallBehaviours,
+  FakeMcpBehaviours,
+  type FakeCallBehaviour,
+  type FakeMcpTransport,
+} from "@vetoflux/testkit/mcp";
 import { startRedis, type IStartedRedis } from "@vetoflux/testkit/redis";
 import type { Redis } from "ioredis";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -69,13 +75,23 @@ function expectNoSecretIn({ text, headers }: IMcpAnswer, { key }: ITenant): void
   }
 }
 
-async function useEveryMethod(callBehaviour: string | undefined): Promise<void> {
-  const known = Object.values(FakeCallBehaviours).find((name) => name === callBehaviour);
+const PROTO_TRANSPORTS = {
+  streamable_http: Transport.TRANSPORT_STREAMABLE_HTTP,
+  sse: Transport.TRANSPORT_SSE,
+} as const;
+
+async function useEveryMethod(
+  transport: FakeMcpTransport,
+  callBehaviour: FakeCallBehaviour | undefined,
+): Promise<void> {
   const server = await startUpstream({
+    transport,
     pages: [[{ ...ECHO, _meta: { note: "meta-marker" } }]],
-    ...(known === undefined ? {} : { callBehaviour: known }),
+    ...(callBehaviour === undefined ? {} : { callBehaviour }),
   });
-  const tenant = await publishTenant(admin, server);
+  const tenant = await publishTenant(admin, server, {
+    upstream: { transport: PROTO_TRANSPORTS[transport] },
+  });
   const session = await openSession(gateway, tenant);
   Object.values(session).forEach((token) => secrets.add(token));
   const messages = [
@@ -94,7 +110,11 @@ async function useEveryMethod(callBehaviour: string | undefined): Promise<void> 
 
 it("no log line holds the key, its hash, the credential, the session token, arguments or results", async () => {
   const behaviours = Object.values(FakeCallBehaviours).filter((name) => !SLOW.includes(name));
-  await Promise.all([undefined, ...behaviours].map(useEveryMethod));
+  for (const transport of ["streamable_http", "sse"] as const) {
+    await Promise.all(
+      [undefined, ...behaviours].map((behaviour) => useEveryMethod(transport, behaviour)),
+    );
+  }
   for (const behaviour of [
     FakeMcpBehaviours.UNAUTHORIZED,
     FakeMcpBehaviours.SERVER_ERROR,
