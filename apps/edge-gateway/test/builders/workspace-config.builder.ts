@@ -1,3 +1,4 @@
+import type { IAuthorizedAgent } from "../../src/application/ports/use-cases/authorize-agent.use-case.port.ts";
 import { Agent } from "../../src/domain/entities/agent.entity.ts";
 import { Upstream } from "../../src/domain/entities/upstream.entity.ts";
 import { WorkspaceConfig } from "../../src/domain/entities/workspace-config.entity.ts";
@@ -134,4 +135,22 @@ export function aWorkspaceConfigProps(
 
 export function aWorkspaceConfig(overrides: Partial<WorkspaceConfigProps> = {}): WorkspaceConfig {
   return WorkspaceConfig.create(aWorkspaceConfigProps(overrides));
+}
+
+export function anAccess(
+  options: {
+    upstream?: Partial<UpstreamProps>;
+    grant?: Partial<GrantProps>;
+    policyVersionId?: string | null;
+  } = {},
+): IAuthorizedAgent {
+  const upstream = anUpstream(options.upstream);
+  const grant = aGrant(options.grant);
+  const agent = anAgent({ grants: [grant] });
+  const config = aWorkspaceConfig({
+    agents: [agent],
+    upstreams: [upstream],
+    policyVersionId: options.policyVersionId === undefined ? "policy-1" : options.policyVersionId,
+  });
+  return { agent, grant, upstream, config };
 }

@@ -97,4 +97,11 @@ describe("DomainError", () => {
       expect(err.retryAfterSeconds).toBeUndefined();
     }
   });
+
+  it("keeps a retryable flag of its own, and has none by default", () => {
+    const error = new DomainError("VF_NOT_FOUND", "Gone", { retryable: false });
+
+    expect(error.retryable).toBe(false);
+    expect(new DomainError("VF_NOT_FOUND", "Gone").retryable).toBeUndefined();
+  });
 });

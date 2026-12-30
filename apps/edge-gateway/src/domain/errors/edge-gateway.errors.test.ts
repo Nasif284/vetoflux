@@ -28,6 +28,30 @@ describe("EdgeGatewayErrors", () => {
       () => EdgeGatewayErrors.configInvalid("bad hash"),
       ErrorCodes.GATEWAY_UNAVAILABLE,
     ],
+    ["sessionNotFound", () => EdgeGatewayErrors.sessionNotFound(), ErrorCodes.NOT_FOUND],
+    ["toolHeld", () => EdgeGatewayErrors.toolHeld(), ErrorCodes.TOOL_HELD],
+    ["toolDisabled", () => EdgeGatewayErrors.toolDisabled(), ErrorCodes.TOOL_DISABLED],
+    ["policyBlocked", () => EdgeGatewayErrors.policyBlocked(), ErrorCodes.POLICY_BLOCKED],
+    [
+      "upstreamUnreachable",
+      () => EdgeGatewayErrors.upstreamUnreachable(),
+      ErrorCodes.UPSTREAM_UNREACHABLE,
+    ],
+    [
+      "upstreamCallUnfinished",
+      () => EdgeGatewayErrors.upstreamCallUnfinished(),
+      ErrorCodes.UPSTREAM_UNREACHABLE,
+    ],
+    [
+      "upstreamInvalidResponse",
+      () => EdgeGatewayErrors.upstreamInvalidResponse(),
+      ErrorCodes.UPSTREAM_INVALID_RESPONSE,
+    ],
+    [
+      "credentialRejected",
+      () => EdgeGatewayErrors.credentialRejected(),
+      ErrorCodes.CREDENTIAL_REJECTED,
+    ],
   ])("%s builds a domain error with its code", (_name, build, code) => {
     const error = build();
     expect(isDomainError(error)).toBe(true);

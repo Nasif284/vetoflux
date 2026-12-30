@@ -27,6 +27,40 @@ export const EdgeGatewayErrors = {
 
   routeNotFound: () => new DomainError(ErrorCodes.NOT_FOUND, "Not found."),
 
+  sessionNotFound: () =>
+    new DomainError(ErrorCodes.NOT_FOUND, "The session is unknown or has expired."),
+
+  toolHeld: () =>
+    new DomainError(ErrorCodes.TOOL_HELD, "The tool is new or has changed and awaits a review."),
+
+  toolDisabled: () =>
+    new DomainError(ErrorCodes.TOOL_DISABLED, "An admin has turned this tool off."),
+
+  policyBlocked: () => new DomainError(ErrorCodes.POLICY_BLOCKED, "The policy blocks this call."),
+
+  upstreamUnreachable: (cause?: unknown) =>
+    new DomainError(ErrorCodes.UPSTREAM_UNREACHABLE, "The upstream could not be reached.", {
+      cause,
+    }),
+
+  upstreamCallUnfinished: (cause?: unknown) =>
+    new DomainError(
+      ErrorCodes.UPSTREAM_UNREACHABLE,
+      "The upstream did not finish its answer. The call may have run.",
+      // Security: the call may have changed something, so an agent must not repeat it by itself.
+      { cause, retryable: false },
+    ),
+
+  upstreamInvalidResponse: (cause?: unknown) =>
+    new DomainError(
+      ErrorCodes.UPSTREAM_INVALID_RESPONSE,
+      "The upstream's answer was refused. If this was a call, it may have run.",
+      { cause },
+    ),
+
+  credentialRejected: () =>
+    new DomainError(ErrorCodes.CREDENTIAL_REJECTED, "The upstream refused the credential."),
+
   gatewayUnavailable: unavailable,
 
   // Security: the reason goes only into the cause, for the log; it must not hold a config value.

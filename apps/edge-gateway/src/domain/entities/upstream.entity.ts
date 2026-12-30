@@ -2,7 +2,7 @@ import { AuthTypes, type AuthType } from "../enums/auth-type.enum.ts";
 import { CredentialStates, type CredentialState } from "../enums/credential-state.enum.ts";
 import type { ToolStatus } from "../enums/tool-status.enum.ts";
 import { UpstreamKinds, type UpstreamKind } from "../enums/upstream-kind.enum.ts";
-import type { UpstreamStatus } from "../enums/upstream-status.enum.ts";
+import { UpstreamStatuses, type UpstreamStatus } from "../enums/upstream-status.enum.ts";
 import { UpstreamTransports, type UpstreamTransport } from "../enums/upstream-transport.enum.ts";
 import { EdgeGatewayErrors } from "../errors/edge-gateway.errors.ts";
 
@@ -81,6 +81,10 @@ export class Upstream {
 
   isRemoteMcp(): boolean {
     return this.kind === UpstreamKinds.MCP_REMOTE;
+  }
+
+  isDisabled(): boolean {
+    return this.status === UpstreamStatuses.DISABLED;
   }
 
   /** Null means the tool is not in the config, which counts as held. */
