@@ -1,5 +1,4 @@
-import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import { UpstreamRequestError } from "../http/upstream-request-error.ts";
+import { TransportFailures, UpstreamRequestError } from "@vetoflux/mcp-transport";
 import {
   invalidResponse,
   methodNotFoundMessage,
@@ -48,7 +47,7 @@ export class JsonRpcExchange {
     this.#serverRequests += 1;
     // Security: each refusal is a new connection, so a server cannot make us open thousands.
     if (this.#serverRequests > this.#maxServerRequests) {
-      throw new UpstreamRequestError(UpstreamSyncFailures.TOO_LARGE);
+      throw new UpstreamRequestError(TransportFailures.TOO_LARGE);
     }
     await this.#send(methodNotFoundMessage(id));
   }

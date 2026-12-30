@@ -1,6 +1,6 @@
 import type { LookupAddress } from "node:dns";
 import type { LookupFunction } from "node:net";
-import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
+import { TransportFailures } from "./transport-failure.ts";
 import { UpstreamRequestError } from "./upstream-request-error.ts";
 
 export type AddressPolicy = (ip: string) => boolean;
@@ -21,12 +21,12 @@ export function createPinnedLookup(
     resolveHost(hostname, { all: true }, (error, addresses) => {
       const first = error === null ? addresses[0] : undefined;
       if (first === undefined) {
-        callback(new UpstreamRequestError(UpstreamSyncFailures.UNREACHABLE), []);
+        callback(new UpstreamRequestError(TransportFailures.UNREACHABLE), []);
         return;
       }
       // Security: one refused address refuses the host, so a mixed answer cannot reach inside.
       if (!addresses.every(({ address }) => isAllowedAddress(address))) {
-        callback(new UpstreamRequestError(UpstreamSyncFailures.BLOCKED_ADDRESS), []);
+        callback(new UpstreamRequestError(TransportFailures.BLOCKED_ADDRESS), []);
         return;
       }
       // Security: the socket connects to these addresses, so DNS cannot change after the check.

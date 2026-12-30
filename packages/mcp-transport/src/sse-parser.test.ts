@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import { UpstreamRequestError } from "../http/upstream-request-error.ts";
+import { TransportFailures } from "./transport-failure.ts";
+import { UpstreamRequestError } from "./upstream-request-error.ts";
 import { readServerSentEvents, type IServerSentEvent } from "./sse-parser.ts";
 
 const LIMIT = 1024;
@@ -38,7 +38,7 @@ async function rejectionOf(work: Promise<unknown>): Promise<UpstreamRequestError
 }
 
 async function expectTooLarge(work: Promise<unknown>): Promise<void> {
-  expect((await rejectionOf(work)).failure).toBe(UpstreamSyncFailures.TOO_LARGE);
+  expect((await rejectionOf(work)).failure).toBe(TransportFailures.TOO_LARGE);
 }
 
 describe("readServerSentEvents limits and bad input", () => {
@@ -47,7 +47,7 @@ describe("readServerSentEvents limits and bad input", () => {
 
     const error = await rejectionOf(collect(bodyOf([bytes])));
 
-    expect(error.failure).toBe(UpstreamSyncFailures.INVALID_RESPONSE);
+    expect(error.failure).toBe(TransportFailures.INVALID_RESPONSE);
   });
 
   it("reads data of exactly the limit", async () => {
@@ -91,7 +91,7 @@ describe("readServerSentEvents limits and bad input", () => {
   });
 
   it("passes on the failure of the body unchanged", async () => {
-    const failure = new UpstreamRequestError(UpstreamSyncFailures.TIMEOUT);
+    const failure = new UpstreamRequestError(TransportFailures.TIMEOUT);
     async function* broken(): AsyncGenerator<Uint8Array> {
       yield Buffer.from("data: a\n");
       await Promise.resolve();

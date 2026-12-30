@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
-import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import { UpstreamRequestError } from "../http/upstream-request-error.ts";
+import { TransportFailures } from "./transport-failure.ts";
+import { UpstreamRequestError } from "./upstream-request-error.ts";
 import { parseStrictJson } from "./strict-json.ts";
 
 const MARKER = "made-up-marker-7731";
@@ -41,7 +41,7 @@ describe("parseStrictJson refusals", () => {
   ])("refuses $name without quoting the input", ({ text }) => {
     const error = refusalOf(text);
 
-    expect(error.failure).toBe(UpstreamSyncFailures.INVALID_RESPONSE);
+    expect(error.failure).toBe(TransportFailures.INVALID_RESPONSE);
     expect(error.cause).toBeUndefined();
     expect(inspect(error, { depth: null, showHidden: true })).not.toContain(MARKER);
   });
@@ -49,7 +49,7 @@ describe("parseStrictJson refusals", () => {
   it("refuses a duplicate key at the deepest level allowed", () => {
     const text = nestedArrays(MAX_DEPTH - 1, '{"a":1,"a":2}');
 
-    expect(refusalOf(text).failure).toBe(UpstreamSyncFailures.INVALID_RESPONSE);
+    expect(refusalOf(text).failure).toBe(TransportFailures.INVALID_RESPONSE);
   });
 
   it.each([
@@ -61,7 +61,7 @@ describe("parseStrictJson refusals", () => {
   ])("refuses $name before parsing it", ({ text }) => {
     const parse = vi.spyOn(JSON, "parse");
     try {
-      expect(refusalOf(text).failure).toBe(UpstreamSyncFailures.TOO_LARGE);
+      expect(refusalOf(text).failure).toBe(TransportFailures.TOO_LARGE);
       expect(parse).not.toHaveBeenCalled();
     } finally {
       parse.mockRestore();
@@ -69,7 +69,7 @@ describe("parseStrictJson refusals", () => {
   });
 
   it.each(['{"a', '"\\', '{"a":"\\"', '["'])("refuses the unfinished string in %s", (text) => {
-    expect(refusalOf(text).failure).toBe(UpstreamSyncFailures.INVALID_RESPONSE);
+    expect(refusalOf(text).failure).toBe(TransportFailures.INVALID_RESPONSE);
   });
 });
 

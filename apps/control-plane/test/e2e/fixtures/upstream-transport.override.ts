@@ -1,6 +1,6 @@
-import { isPublicAddress } from "../../../src/modules/upstreams/domain/services/address-classifier.ts";
+import { isPublicAddress } from "@vetoflux/mcp-transport";
 import type { IGuardedHttpsTransportDeps } from "../../../src/modules/upstreams/infrastructure/services/http/guarded-https-transport.ts";
-import type { ResolveHost } from "../../../src/modules/upstreams/infrastructure/services/http/pinned-lookup.ts";
+import type { ResolveHost } from "@vetoflux/mcp-transport";
 import {
   UPSTREAM_TRANSPORT_SETTINGS,
   UpstreamsModule,

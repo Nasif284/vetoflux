@@ -11,7 +11,7 @@ import {
   UpstreamSyncFailures,
   type UpstreamSyncFailure,
 } from "../../../../src/modules/upstreams/domain/enums/upstream-sync-failure.enum.ts";
-import { isPublicAddress } from "../../../../src/modules/upstreams/domain/services/address-classifier.ts";
+import { isPublicAddress } from "@vetoflux/mcp-transport";
 import { AuthHeaderName } from "../../../../src/modules/upstreams/domain/value-objects/auth-header-name.value-object.ts";
 import { UpstreamBaseUrl } from "../../../../src/modules/upstreams/domain/value-objects/upstream-base-url.value-object.ts";
 import { UpstreamCredential } from "../../../../src/modules/upstreams/domain/value-objects/upstream-credential.value-object.ts";
@@ -22,11 +22,8 @@ import {
   type IGuardedResponse,
   type ITransportLimits,
 } from "../../../../src/modules/upstreams/infrastructure/services/http/guarded-https-transport.ts";
-import type {
-  AddressPolicy,
-  ResolveHost,
-} from "../../../../src/modules/upstreams/infrastructure/services/http/pinned-lookup.ts";
-import { UpstreamRequestError } from "../../../../src/modules/upstreams/infrastructure/services/http/upstream-request-error.ts";
+import type { AddressPolicy, ResolveHost } from "@vetoflux/mcp-transport";
+import { UpstreamRequestError } from "@vetoflux/mcp-transport";
 import { FakeHttpsServer, type FakeHttpsHandler } from "./fake-https-server.ts";
 
 const DEFAULT_LIMITS: ITransportLimits = {

@@ -1,8 +1,5 @@
-import {
-  UpstreamSyncFailures,
-  type UpstreamSyncFailure,
-} from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import { UpstreamRequestError } from "../http/upstream-request-error.ts";
+import { TransportFailures, type TransportFailure } from "./transport-failure.ts";
+import { UpstreamRequestError } from "./upstream-request-error.ts";
 
 const DEFAULT_EVENT = "message";
 const LINE_END = /\r\n|\r|\n/;
@@ -38,7 +35,7 @@ export async function* readServerSentEvents(
       // The line end counts too, so an endless run of empty data lines also reaches the limit.
       eventBytes += Buffer.byteLength(value) + 1;
       if (eventBytes - 1 > maxEventBytes) {
-        throw failed(UpstreamSyncFailures.TOO_LARGE);
+        throw failed(TransportFailures.TOO_LARGE);
       }
       data.push(value);
     }
@@ -75,7 +72,7 @@ async function* readLines(
       lineBytes = Buffer.byteLength(next);
     }
     if (lineBytes > maxLineBytes) {
-      throw failed(UpstreamSyncFailures.TOO_LARGE);
+      throw failed(TransportFailures.TOO_LARGE);
     }
   }
 }
@@ -89,7 +86,7 @@ async function* decodeUtf8(
     try {
       return decoder.decode(chunk, { stream: chunk !== undefined });
     } catch {
-      throw failed(UpstreamSyncFailures.INVALID_RESPONSE);
+      throw failed(TransportFailures.INVALID_RESPONSE);
     }
   };
   for await (const chunk of body) {
@@ -100,6 +97,6 @@ async function* decodeUtf8(
   if (last !== "") yield last;
 }
 
-function failed(failure: UpstreamSyncFailure): UpstreamRequestError {
+function failed(failure: TransportFailure): UpstreamRequestError {
   return new UpstreamRequestError(failure);
 }

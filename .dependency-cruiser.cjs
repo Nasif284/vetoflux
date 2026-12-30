@@ -14,10 +14,27 @@ module.exports = {
   forbidden: [
     {
       name: "domain-is-pure",
-      comment: "domain imports only domain code and packages/errors",
+      comment:
+        "domain imports only domain code, packages/errors and two pure files of packages/mcp-transport",
       severity: "error",
       from: { path: L("domain") },
-      to: { pathNot: [L("domain"), "^packages/errors/", "node_modules/@vetoflux/errors"] },
+      to: {
+        pathNot: [
+          L("domain"),
+          "^packages/errors/",
+          "node_modules/@vetoflux/errors",
+          "^packages/mcp-transport/src/(address-classifier|tool-definition-parts)\\.ts$",
+        ],
+      },
+    },
+    {
+      name: "transport-files-for-domain-are-pure",
+      comment: "domain may import these two, so they import nothing themselves",
+      severity: "error",
+      from: {
+        path: "^packages/mcp-transport/src/(address-classifier|tool-definition-parts)\\.ts$",
+      },
+      to: { path: ".*" },
     },
     {
       name: "application-no-adapters",

@@ -1,9 +1,6 @@
 import type { LookupAddress, LookupOptions } from "node:dns";
 import { describe, expect, it } from "vitest";
-import {
-  UpstreamSyncFailures,
-  type UpstreamSyncFailure,
-} from "../../../domain/enums/upstream-sync-failure.enum.ts";
+import { TransportFailures, type TransportFailure } from "./transport-failure.ts";
 import { createPinnedLookup, type AddressPolicy, type ResolveHost } from "./pinned-lookup.ts";
 import { UpstreamRequestError } from "./upstream-request-error.ts";
 
@@ -37,7 +34,7 @@ function lookUp(resolveHost: ResolveHost, options: LookupOptions): Promise<ILook
   });
 }
 
-function expectRefused(result: ILookupResult, failure: UpstreamSyncFailure): void {
+function expectRefused(result: ILookupResult, failure: TransportFailure): void {
   expect(result.error).toBeInstanceOf(UpstreamRequestError);
   expect(result.error).toMatchObject({ failure });
   expect(result.error?.cause).toBeUndefined();
@@ -53,14 +50,14 @@ describe("createPinnedLookup", () => {
     for (const all of [true, false]) {
       const result = await lookUp(fakeResolver(addresses).resolveHost, { all });
 
-      expectRefused(result, UpstreamSyncFailures.BLOCKED_ADDRESS);
+      expectRefused(result, TransportFailures.BLOCKED_ADDRESS);
     }
   });
 
   it("reports unreachable when the host has no address", async () => {
     const result = await lookUp(fakeResolver([]).resolveHost, { all: true });
 
-    expectRefused(result, UpstreamSyncFailures.UNREACHABLE);
+    expectRefused(result, TransportFailures.UNREACHABLE);
   });
 
   it("reports unreachable, without the cause, when the resolver fails", async () => {
@@ -68,7 +65,7 @@ describe("createPinnedLookup", () => {
 
     const result = await lookUp(fakeResolver([], failed).resolveHost, { all: true });
 
-    expectRefused(result, UpstreamSyncFailures.UNREACHABLE);
+    expectRefused(result, TransportFailures.UNREACHABLE);
   });
 
   it("asks the resolver once for every address of the host", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import { UpstreamRequestError } from "../http/upstream-request-error.ts";
+import { UpstreamRequestError } from "@vetoflux/mcp-transport";
 import { parseMessages } from "./json-rpc-messages.ts";
 
 const RESULT = { jsonrpc: "2.0", id: 1, result: { tools: [] } };

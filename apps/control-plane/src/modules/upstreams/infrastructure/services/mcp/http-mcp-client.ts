@@ -1,19 +1,39 @@
 import { ErrorRules } from "@vetoflux/errors";
+import {
+  TransportFailures,
+  UpstreamRequestError,
+  type IGuardedOperation,
+  type TransportFailure,
+} from "@vetoflux/mcp-transport";
 import type {
   ListToolsResult,
   IMcpTarget,
   IUpstreamMcpClient,
 } from "../../../application/ports/services/upstream-mcp-client.port.ts";
-import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
+import {
+  UpstreamSyncFailures,
+  type UpstreamSyncFailure,
+} from "../../../domain/enums/upstream-sync-failure.enum.ts";
 import { UpstreamTransports } from "../../../domain/enums/upstream-transport.enum.ts";
 import { UpstreamsErrors } from "../../../domain/errors/upstreams.errors.ts";
 import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
-import type { GuardedHttpsTransport, IGuardedOperation } from "../http/guarded-https-transport.ts";
-import { UpstreamRequestError } from "../http/upstream-request-error.ts";
+import type { GuardedHttpsTransport } from "../http/guarded-https-transport.ts";
 import { invalidResponse } from "./json-rpc-messages.ts";
 import type { IMcpSession } from "./mcp-session.ts";
 import { SseSession } from "./sse-session.ts";
 import { StreamableHttpSession } from "./streamable-http-session.ts";
+
+const SYNC_FAILURES: Readonly<Record<TransportFailure, UpstreamSyncFailure>> = {
+  [TransportFailures.UNREACHABLE]: UpstreamSyncFailures.UNREACHABLE,
+  [TransportFailures.BLOCKED_ADDRESS]: UpstreamSyncFailures.BLOCKED_ADDRESS,
+  [TransportFailures.TLS_FAILED]: UpstreamSyncFailures.TLS_FAILED,
+  [TransportFailures.TIMEOUT]: UpstreamSyncFailures.TIMEOUT,
+  [TransportFailures.HTTP_STATUS]: UpstreamSyncFailures.HTTP_STATUS,
+  [TransportFailures.CREDENTIAL_REJECTED]: UpstreamSyncFailures.CREDENTIAL_REJECTED,
+  [TransportFailures.REDIRECT_REFUSED]: UpstreamSyncFailures.REDIRECT_REFUSED,
+  [TransportFailures.TOO_LARGE]: UpstreamSyncFailures.TOO_LARGE,
+  [TransportFailures.INVALID_RESPONSE]: UpstreamSyncFailures.INVALID_RESPONSE,
+};
 
 const CLIENT_INFO = { name: "vetoflux-sync", version: "1" };
 
@@ -61,7 +81,7 @@ export class HttpMcpClient implements IUpstreamMcpClient {
       }
     } catch (error) {
       if (error instanceof UpstreamRequestError) {
-        return { outcome: "failed", failure: error.failure };
+        return { outcome: "failed", failure: SYNC_FAILURES[error.failure] };
       }
       throw error;
     } finally {
@@ -92,7 +112,7 @@ export class HttpMcpClient implements IUpstreamMcpClient {
         throw invalidResponse();
       }
       if (tools.length + listed.length > maxTools) {
-        throw new UpstreamRequestError(UpstreamSyncFailures.TOO_LARGE);
+        throw new UpstreamRequestError(TransportFailures.TOO_LARGE);
       }
       tools.push(...(listed as unknown[]));
       // Some servers send null instead of leaving the last cursor out.
@@ -110,7 +130,7 @@ export class HttpMcpClient implements IUpstreamMcpClient {
       params = { cursor: nextCursor };
     }
     // Security: a cut list would archive the tools it leaves out, so too many pages is a failure.
-    throw new UpstreamRequestError(UpstreamSyncFailures.TOO_LARGE);
+    throw new UpstreamRequestError(TransportFailures.TOO_LARGE);
   }
 
   // The tools are already known, so a server that cannot end the session changes nothing.

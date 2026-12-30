@@ -6,6 +6,7 @@
 # Security-critical code
 /packages/crypto/                  @Nasif284
 /packages/auth/                    @Nasif284
+/packages/mcp-transport/           @Nasif284
 /apps/control-plane/src/modules/identity/              @Nasif284
 /apps/control-plane/src/shared/interface/http/  @Nasif284
 /apps/control-plane/src/app.module.ts          @Nasif284

@@ -270,6 +270,9 @@ importers:
       '@vetoflux/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@vetoflux/mcp-transport':
+        specifier: workspace:*
+        version: link:../../packages/mcp-transport
       '@vetoflux/proto':
         specifier: workspace:*
         version: link:../../packages/proto
@@ -404,6 +407,9 @@ importers:
       '@vetoflux/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@vetoflux/mcp-transport':
+        specifier: workspace:*
+        version: link:../../packages/mcp-transport
       '@vetoflux/proto':
         specifier: workspace:*
         version: link:../../packages/proto
@@ -443,6 +449,12 @@ importers:
       pino:
         specifier: 10.4.0
         version: 10.4.0
+
+  packages/mcp-transport:
+    devDependencies:
+      '@vetoflux/testkit':
+        specifier: workspace:*
+        version: link:../testkit
 
   packages/proto:
     dependencies:

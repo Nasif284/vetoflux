@@ -1,4 +1,13 @@
-import type { IGuardedOperation, IGuardedResponse } from "../http/guarded-https-transport.ts";
+import {
+  checkStatus,
+  contentTypeOf,
+  EVENT_STREAM_CONTENT_TYPE,
+  JSON_CONTENT_TYPE,
+  readServerSentEvents,
+  readText,
+  type IGuardedOperation,
+  type IGuardedResponse,
+} from "@vetoflux/mcp-transport";
 import { JsonRpcExchange } from "./json-rpc-exchange.ts";
 import {
   invalidResponse,
@@ -6,15 +15,7 @@ import {
   type JsonObject,
   type OutgoingMessage,
 } from "./json-rpc-messages.ts";
-import {
-  checkStatus,
-  contentTypeOf,
-  EVENT_STREAM_CONTENT_TYPE,
-  JSON_CONTENT_TYPE,
-  readText,
-} from "./mcp-responses.ts";
 import type { IMcpSession } from "./mcp-session.ts";
-import { readServerSentEvents } from "./sse-parser.ts";
 
 const SESSION_HEADER = "mcp-session-id";
 // The protocol allows visible ASCII only; the length limit is ours.

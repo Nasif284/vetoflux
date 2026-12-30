@@ -1,5 +1,5 @@
-import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import { UpstreamRequestError } from "../http/upstream-request-error.ts";
+import { TransportFailures } from "./transport-failure.ts";
+import { UpstreamRequestError } from "./upstream-request-error.ts";
 
 const MAX_DEPTH = 100;
 const MAX_VALUES = 100_000;
@@ -8,18 +8,18 @@ const MAX_VALUES = 100_000;
 export function parseStrictJson(text: string): unknown {
   // Security: parsing blocks every other request, so the size is checked before it starts.
   if (isTooComplex(text)) {
-    throw new UpstreamRequestError(UpstreamSyncFailures.TOO_LARGE);
+    throw new UpstreamRequestError(TransportFailures.TOO_LARGE);
   }
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
     // Security: no cause, because a JSON.parse error quotes the upstream's text.
-    throw new UpstreamRequestError(UpstreamSyncFailures.INVALID_RESPONSE);
+    throw new UpstreamRequestError(TransportFailures.INVALID_RESPONSE);
   }
   // Security: JSON.parse keeps the last duplicate; S1 could keep another and see a different tool.
   if (hasDuplicateKey(text)) {
-    throw new UpstreamRequestError(UpstreamSyncFailures.INVALID_RESPONSE);
+    throw new UpstreamRequestError(TransportFailures.INVALID_RESPONSE);
   }
   return value;
 }

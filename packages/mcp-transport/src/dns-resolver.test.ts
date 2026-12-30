@@ -2,7 +2,7 @@ import { createSocket, type Socket } from "node:dgram";
 import type { LookupAddress } from "node:dns";
 import { once } from "node:events";
 import { afterEach, describe, expect, it } from "vitest";
-import { createDnsResolver } from "../../../../src/modules/upstreams/infrastructure/services/http/dns-resolver.ts";
+import { createDnsResolver } from "./dns-resolver.ts";
 
 const TYPE_A = 1;
 const HEADER_BYTES = 12;
