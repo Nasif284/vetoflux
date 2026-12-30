@@ -27,6 +27,12 @@ const SOCKET_WAIT_MS = 2000;
 // Built at run time, so no literal here looks like a real key to a secret scanner.
 const KEY = `vf_live_${"Zq7-_".repeat(9).slice(0, 43)}`;
 const BODY = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" });
+const CALL = JSON.stringify({
+  jsonrpc: "2.0",
+  id: 1,
+  method: "tools/call",
+  params: { name: "echo" },
+});
 const SECRET_MESSAGE = "unexpected-message-marker";
 
 let authorizeAgent: FakeAuthorizeAgent;
@@ -224,24 +230,146 @@ describe("what an agent may hold open", () => {
     });
   });
 
-  it("gives the body bytes back once it is parsed, and the request when it is answered", async () => {
+  it("holds the body bytes and the request until it is answered", async () => {
     const release = callTool.gate.hold();
     releases.push(release);
     const called = callTool.gate.nextCall();
-    const payload = JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: "echo" },
-    });
+    const payload = CALL;
 
     const answer = send(mcpPost({ payload }));
     await called;
 
     expect(requestLimits.bodies).toEqual([payload.length]);
-    expect(requestLimits).toMatchObject({ openRequests: 1, heldBytes: 0 });
+    expect(requestLimits).toMatchObject({ openRequests: 1, heldBytes: payload.length });
     release();
     await answer;
+    expect(requestLimits).toMatchObject(NOTHING_HELD);
+  });
+
+  it("counts a body without a declared length by its real size once it is read", async () => {
+    releases.push(callTool.gate.hold());
+    const called = callTool.gate.nextCall();
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Transfer-Encoding: chunked"]);
+
+    socket.write(`${CALL.length.toString(16)}\r\n${CALL}\r\n0\r\n\r\n`);
+    await called;
+
+    expect(requestLimits.bodies[0]).toBe(FOUR_MIB);
+    expect(requestLimits).toMatchObject({ openRequests: 1, heldBytes: CALL.length });
+  });
+});
+
+describe("a client that leaves early", () => {
+  const AUTH = `Authorization: Bearer ${KEY}`;
+  const JSON_TYPE = "Content-Type: application/json";
+  const NOTHING_HELD = { openRequests: 0, heldBytes: 0 };
+
+  function requestText(body: string, declaredBytes = body.length): string {
+    const length = `Content-Length: ${String(declaredBytes)}`;
+    const head = ["POST /mcp/github HTTP/1.1", "Host: localhost", AUTH, JSON_TYPE, length];
+    return [...head, "", body].join("\r\n");
+  }
+
+  async function leave(socket: Socket): Promise<void> {
+    const closed = new Promise((resolve) => {
+      app.server.once("connection-closed", resolve);
+    });
+    socket.destroy();
+    await closed;
+  }
+
+  beforeEach(() => {
+    app.server.on("connection", (socket: Socket) => {
+      socket.once("close", () => app.server.emit("connection-closed"));
+    });
+  });
+
+  it("holds nothing after leaving during the access check", async () => {
+    const release = authorizeAgent.hold();
+    releases.push(release);
+    const checked = authorizeAgent.nextCall();
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Transfer-Encoding: chunked"]);
+    await checked;
+
+    await leave(socket);
+    release();
+
+    await vi.waitFor(() => {
+      expect(requestLimits.openedFor).toHaveLength(1);
+    });
+    expect(requestLimits).toMatchObject(NOTHING_HELD);
+    await drain.whenIdle();
+    expect(completedLines()).toMatchObject([{ outcome: "client_disconnected" }]);
+  });
+
+  it("passes an aborted signal on after leaving during the second access check", async () => {
+    const first = authorizeAgent.nextCall();
+    const socket = await sendHeadersOnly([
+      AUTH,
+      JSON_TYPE,
+      `Content-Length: ${String(CALL.length)}`,
+    ]);
+    await first;
+    await nextTurn();
+    const release = authorizeAgent.hold();
+    releases.push(release);
+    const second = authorizeAgent.nextCall();
+    socket.write(CALL);
+    await second;
+
+    await leave(socket);
+    release();
+
+    await vi.waitFor(() => {
+      expect(callTool.inputs).toHaveLength(1);
+    });
+    expect(callTool.inputs[0]?.signal.aborted).toBe(true);
+    expect(requestLimits).toMatchObject(NOTHING_HELD);
+  });
+
+  it("ends every pipelined request when the connection closes", async () => {
+    const warnings: Error[] = [];
+    const warned = (warning: Error): void => {
+      warnings.push(warning);
+    };
+    process.on("warning", warned);
+    releases.push(callTool.gate.hold());
+    await app.listen({ host: "127.0.0.1", port: 0 });
+    const { port } = app.server.address() as { port: number };
+    const socket = connect(port, "127.0.0.1");
+    sockets.push(socket);
+    socket.write(requestText(CALL).repeat(12) + requestText("{", 1000));
+    await vi.waitFor(() => {
+      expect(callTool.inputs).toHaveLength(12);
+      expect(requestLimits.openRequests).toBe(13);
+    });
+
+    await leave(socket);
+
+    await vi.waitFor(() => {
+      expect(requestLimits).toMatchObject(NOTHING_HELD);
+    });
+    await drain.whenIdle();
+    expect(callTool.inputs.map(({ signal }) => signal.aborted)).toEqual(Array(12).fill(true));
+    const outcomes = completedLines().map(({ outcome }) => outcome);
+    expect(outcomes).toEqual([...Array<string>(12).fill("unknown"), "client_disconnected"]);
+    process.off("warning", warned);
+    expect(warnings).toEqual([]);
+  });
+
+  it("ends an answered request once, although its connection closes later", async () => {
+    const socket = await sendHeadersOnly([
+      AUTH,
+      JSON_TYPE,
+      `Content-Length: ${String(BODY.length)}`,
+    ]);
+    socket.write(BODY);
+    await firstAnswer(socket);
+
+    await leave(socket);
+
+    await drain.whenIdle();
+    expect(completedLines()).toMatchObject([{ outcome: "ok" }]);
     expect(requestLimits).toMatchObject(NOTHING_HELD);
   });
 });
@@ -249,12 +377,6 @@ describe("what an agent may hold open", () => {
 describe("a client that does not read its answer", () => {
   const LIMIT_MS = 400;
   const ANSWER_BYTES = 32 * 1024 * 1024;
-  const CALL = JSON.stringify({
-    jsonrpc: "2.0",
-    id: 1,
-    method: "tools/call",
-    params: { name: "echo" },
-  });
 
   async function sendCall(): Promise<Socket> {
     app = createHttpServer({ ...deps(), unreadAnswerMs: LIMIT_MS });

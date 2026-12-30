@@ -260,7 +260,6 @@ describe("POST /mcp/:upstream refuses a body", () => {
     ],
     ["over 100 levels", nested(98)],
     ["over 10,000 values", zeros(10_001)],
-    ["over 100,000 values", zeros(100_001)],
     ["a number too large to hold", call('{"name":"t","arguments":{"limit":1e400}}')],
     ["a negative one", call('{"name":"t","arguments":{"a":[{"limit":-1e400}]}}')],
     ["an integer that would be rounded", call('{"name":"t","arguments":{"id":9007199254740993}}')],
@@ -373,7 +372,7 @@ describe("POST /mcp/:upstream refuses a body", () => {
 
   it.each([
     ["100 levels", nested(97)],
-    ["90,000 values", zeros(9_000)],
+    ["9,000 values", zeros(9_000)],
     ["a name of 128", rpc("tools/call", { name: "n".repeat(128) })],
     [
       "a progress token of 256",

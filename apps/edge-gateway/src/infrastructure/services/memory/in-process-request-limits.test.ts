@@ -3,7 +3,7 @@ import { InProcessRequestLimits } from "./in-process-request-limits.ts";
 
 const LIMITS = {
   openRequests: { perAgent: 2, perWorkspace: 3, total: 4 },
-  bodyBytes: { perWorkspace: 100, total: 150 },
+  bodyBytes: { perAgent: 60, perWorkspace: 100, total: 150 },
 };
 const A = { workspaceId: "workspace-1", agentId: "agent-a" };
 const B = { workspaceId: "workspace-1", agentId: "agent-b" };
@@ -25,10 +25,11 @@ describe("InProcessRequestLimits", () => {
     expect(limits.openRequest(OTHER)).not.toBeNull();
   });
 
-  it("limits the body bytes of a workspace and of the process", () => {
+  it("limits the body bytes of an agent, a workspace and the process", () => {
     const limits = new InProcessRequestLimits(LIMITS);
     const release = limits.receiveBody(A, 60);
 
+    expect(limits.receiveBody(A, 1)).toBeNull();
     expect(limits.receiveBody(B, 41)).toBeNull();
     expect(limits.receiveBody(B, 40)).not.toBeNull();
     expect(limits.receiveBody(OTHER, 51)).toBeNull();
@@ -42,7 +43,7 @@ describe("InProcessRequestLimits", () => {
 
   it("counts requests and bytes apart", () => {
     const limits = new InProcessRequestLimits(LIMITS);
-    limits.receiveBody(A, 100);
+    limits.receiveBody(A, 60);
 
     expect(limits.openRequest(A)).not.toBeNull();
   });

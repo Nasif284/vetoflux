@@ -84,7 +84,10 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
   app.addContentTypeParser<Buffer>(
     "application/json",
     { parseAs: "buffer" },
-    async (request: FastifyRequest, body: Buffer) => Promise.resolve(parseMcpBody(request, body)),
+    async (request: FastifyRequest, body: Buffer) => {
+      traceOf(request).bodyBytes = body.length;
+      return Promise.resolve(parseMcpBody(request, body));
+    },
   );
 
   app.decorateRequest(REQUEST_TRACE, null);

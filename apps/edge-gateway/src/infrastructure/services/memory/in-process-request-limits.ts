@@ -6,7 +6,7 @@ import { UsageLimit, type IUsageLimits } from "./usage-limit.ts";
 
 export interface IInProcessRequestLimits {
   readonly openRequests: IUsageLimits;
-  readonly bodyBytes: Omit<IUsageLimits, "perAgent">;
+  readonly bodyBytes: IUsageLimits;
 }
 
 export class InProcessRequestLimits implements IRequestLimits {
@@ -15,7 +15,7 @@ export class InProcessRequestLimits implements IRequestLimits {
 
   constructor({ openRequests, bodyBytes }: IInProcessRequestLimits) {
     this.#openRequests = new UsageLimit(openRequests);
-    this.#bodyBytes = new UsageLimit({ ...bodyBytes, perAgent: bodyBytes.perWorkspace });
+    this.#bodyBytes = new UsageLimit(bodyBytes);
   }
 
   openRequest(owner: IRequestOwner): (() => void) | null {

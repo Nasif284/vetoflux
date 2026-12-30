@@ -59,7 +59,7 @@ const MAX_REMEMBERED_CHANGES = 1_000;
 const MIB = 1024 * 1024;
 const REQUEST_LIMITS = {
   openRequests: { perAgent: 40, perWorkspace: 200, total: 1_000 },
-  bodyBytes: { perWorkspace: 64 * MIB, total: 256 * MIB },
+  bodyBytes: { perAgent: 16 * MIB, perWorkspace: 64 * MIB, total: 256 * MIB },
 };
 const UPSTREAM_LIMITS: IUpstreamMcpLimits = {
   connectMs: 5_000,

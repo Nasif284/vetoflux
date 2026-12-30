@@ -11,6 +11,8 @@ export interface IRequestTrace {
   outcome: string;
   failure: unknown;
   access: IAuthorizedAgent | null;
+  /** The size of the body that was read, or null before that. */
+  bodyBytes: number | null;
   /** Null until the message has passed every check. */
   mcpMethod: McpMethod | null;
   /** Null when the config does not know the called tool. */
@@ -23,6 +25,7 @@ export function newRequestTrace(): IRequestTrace {
     outcome: "ok",
     failure: null,
     access: null,
+    bodyBytes: null,
     mcpMethod: null,
     toolId: null,
   };
