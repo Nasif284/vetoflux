@@ -26,6 +26,7 @@ const KEY = `vf_live_${"Zq7-_".repeat(9).slice(0, 43)}`;
 const TOOL = aTool();
 const CAUSE = "upstream-cause-marker";
 
+let authorizeAgent: FakeAuthorizeAgent;
 let openMcpSession: FakeOpenMcpSession;
 let checkMcpSession: FakeCheckMcpSession;
 let listTools: FakeListTools;
@@ -37,6 +38,7 @@ let sockets: Socket[];
 let releases: (() => void)[];
 
 beforeEach(() => {
+  authorizeAgent = new FakeAuthorizeAgent();
   openMcpSession = new FakeOpenMcpSession();
   checkMcpSession = new FakeCheckMcpSession();
   listTools = new FakeListTools();
@@ -55,7 +57,7 @@ beforeEach(() => {
     },
   });
   app = createHttpServer({
-    authorizeAgent: new FakeAuthorizeAgent(),
+    authorizeAgent,
     checkReadiness: new FakeCheckReadiness(),
     openMcpSession,
     checkMcpSession,
@@ -255,7 +257,11 @@ describe("POST /mcp/:upstream refuses a body", () => {
       call('{"name":"a","arguments":{"a":1,"\\u0061":2}}'),
     ],
     ["over 100 levels", nested(98)],
+    ["over 10,000 values", zeros(10_001)],
     ["over 100,000 values", zeros(100_001)],
+    ["a number too large to hold", call('{"name":"t","arguments":{"limit":1e400}}')],
+    ["a negative one", call('{"name":"t","arguments":{"a":[{"limit":-1e400}]}}')],
+    ["an integer that would be rounded", call('{"name":"t","arguments":{"id":9007199254740993}}')],
     ["a batch array", `[${PING}]`],
     ["an empty array", "[]"],
     ["a string", '"ping"'],
@@ -365,7 +371,7 @@ describe("POST /mcp/:upstream refuses a body", () => {
 
   it.each([
     ["100 levels", nested(97)],
-    ["90,000 values", zeros(90_000)],
+    ["90,000 values", zeros(9_000)],
     ["a name of 128", rpc("tools/call", { name: "n".repeat(128) })],
     [
       "a progress token of 256",
@@ -617,6 +623,18 @@ describe("tools/list", () => {
 });
 
 describe("tools/call", () => {
+  it("lets the use case check the same key and upstream again", async () => {
+    await post(TOOLS_CALL);
+    const recheck = callTool.inputs[0]?.recheckAccess;
+    authorizeAgent.inputs.length = 0;
+
+    await expect(recheck?.()).resolves.toMatchObject({ agent: { id: AGENT_ID } });
+    expect(authorizeAgent.inputs).toEqual([{ presentedKey: KEY, upstreamName: "github" }]);
+
+    authorizeAgent.error = EdgeGatewayErrors.agentKeyInvalid();
+    await expect(recheck?.()).rejects.toMatchObject({ code: ErrorCodes.KEY_INVALID });
+  });
+
   it("passes the call with no type changed and returns the result", async () => {
     const args = { text: "1", count: 1, flag: "true", none: null, extra: { deep: [1, "2"] } };
     callTool.answer = { kind: "result", result: { content: [{ type: "text", text: "done" }] } };

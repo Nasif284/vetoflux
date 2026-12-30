@@ -1,7 +1,10 @@
 import { isDomainError, ErrorCodes } from "@vetoflux/errors";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { McpRequestId } from "../../../application/ports/services/upstream-mcp.port.ts";
-import type { IAuthorizedAgent } from "../../../application/ports/use-cases/authorize-agent.use-case.port.ts";
+import type {
+  IAuthorizeAgent,
+  IAuthorizedAgent,
+} from "../../../application/ports/use-cases/authorize-agent.use-case.port.ts";
 import type { ICallTool } from "../../../application/ports/use-cases/call-tool.use-case.port.ts";
 import type { ICancelCall } from "../../../application/ports/use-cases/cancel-call.use-case.port.ts";
 import type { ICheckMcpSession } from "../../../application/ports/use-cases/check-mcp-session.use-case.port.ts";
@@ -16,6 +19,7 @@ import { EdgeGatewayErrors } from "../../../domain/errors/edge-gateway.errors.ts
 import { ProtocolNegotiation } from "../../../domain/services/protocol-negotiation.ts";
 import { SessionLabel } from "../../../domain/value-objects/session-label.value-object.ts";
 import { EventStream } from "../event-stream.ts";
+import { authorizeRequest } from "../hooks/authorize-agent.hook.ts";
 import { HttpStatus } from "../http-status.ts";
 import {
   isMcpDecision,
@@ -42,6 +46,7 @@ const NOTIFICATION_PREFIX = "notifications/";
 const SESSION_HEADER = "mcp-session-id";
 
 export interface IMcpUseCases {
+  readonly authorizeAgent: IAuthorizeAgent;
   readonly openMcpSession: IOpenMcpSession;
   readonly checkMcpSession: ICheckMcpSession;
   readonly listTools: IListTools;
@@ -54,6 +59,7 @@ interface IExchange {
   readonly reply: FastifyReply;
   readonly stream: EventStream;
   readonly access: IAuthorizedAgent;
+  readonly recheckAccess: () => Promise<IAuthorizedAgent>;
   readonly sessionToken: string | null;
   /** Aborts when the agent disconnects before its answer is complete. */
   readonly signal: AbortSignal;
@@ -77,7 +83,7 @@ export function createMcpMessageHandler(
     checkProtocolVersion(request, method);
     const trace = traceOf(request);
     trace.mcpMethod = method;
-    const exchange = openExchange(request, reply);
+    const exchange = openExchange(useCases.authorizeAgent, request, reply);
     try {
       await runMethod(useCases, method, message, exchange);
     } catch (error) {
@@ -116,7 +122,11 @@ function checkProtocolVersion(request: FastifyRequest, method: McpMethod): void 
   }
 }
 
-function openExchange(request: FastifyRequest, reply: FastifyReply): IExchange {
+function openExchange(
+  authorizeAgent: IAuthorizeAgent,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): IExchange {
   const { access } = traceOf(request);
   if (access === null) {
     throw EdgeGatewayErrors.gatewayUnavailable(new Error("The access check did not run"));
@@ -132,6 +142,7 @@ function openExchange(request: FastifyRequest, reply: FastifyReply): IExchange {
     reply,
     stream: new EventStream(reply),
     access,
+    recheckAccess: () => authorizeRequest(authorizeAgent, request),
     sessionToken: headerOf(request, SESSION_HEADER),
     signal: abort.signal,
   };
@@ -186,7 +197,7 @@ async function runToolsCall(
   callTool: ICallTool,
   id: McpRequestId,
   params: IToolsCallParams,
-  { request, reply, stream, access, sessionToken, signal }: IExchange,
+  { request, reply, stream, access, recheckAccess, sessionToken, signal }: IExchange,
 ): Promise<void> {
   const trace = traceOf(request);
   trace.toolId = access.upstream.tool(params.name)?.id ?? null;
@@ -194,6 +205,7 @@ async function runToolsCall(
   const progressToken = params._meta?.progressToken ?? null;
   const answer = await callTool.execute({
     access,
+    recheckAccess,
     sessionToken,
     call: { requestId: id, name: params.name, arguments: params.arguments ?? null, progressToken },
     sessionLabel: label === null ? null : SessionLabel.create(label).value,

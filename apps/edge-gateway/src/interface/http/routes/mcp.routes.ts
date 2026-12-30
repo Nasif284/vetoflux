@@ -1,5 +1,4 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { IAuthorizeAgent } from "../../../application/ports/use-cases/authorize-agent.use-case.port.ts";
 import { createAuthorizeAgentHook, refuseBrowsers } from "../hooks/authorize-agent.hook.ts";
 import { createOpenRequestsHook } from "../hooks/open-requests.hook.ts";
 import { HttpStatus } from "../http-status.ts";
@@ -12,17 +11,16 @@ const MCP_PATH = "/mcp/:upstream";
 
 export function registerMcpRoutes(
   app: FastifyInstance,
-  deps: IMcpUseCases & { authorizeAgent: IAuthorizeAgent; drain: RequestDrain },
+  deps: IMcpUseCases & { drain: RequestDrain },
 ): void {
+  const authorize = createAuthorizeAgentHook(deps.authorizeAgent);
   app.post(
     MCP_PATH,
     {
       // Security: in this order, and all of it before the body is read.
-      onRequest: [
-        createOpenRequestsHook(deps.drain),
-        refuseBrowsers,
-        createAuthorizeAgentHook(deps.authorizeAgent),
-      ],
+      onRequest: [createOpenRequestsHook(deps.drain), refuseBrowsers, authorize],
+      // Security: again, because a client can hold its body back until its key is revoked.
+      preHandler: authorize,
       schema: { body: mcpMessageSchema },
     },
     createMcpMessageHandler(deps),

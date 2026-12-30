@@ -20,8 +20,20 @@ import { registerMcpRoutes } from "./routes/mcp.routes.ts";
 import { parseMcpBody } from "./schemas/strict-json.parser.ts";
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
-const MAX_RECEIVE_MS = 30_000;
+const RECEIVE_LIMITS: IReceiveLimits = {
+  headersMs: 10_000,
+  requestMs: 30_000,
+  checkEveryMs: 5_000,
+};
 const REQUEST_ID_HEADER = "x-request-id";
+
+export interface IReceiveLimits {
+  readonly headersMs: number;
+  /** Headers and body together. */
+  readonly requestMs: number;
+  /** How often Node looks for requests that are over a limit. */
+  readonly checkEveryMs: number;
+}
 
 export interface IHttpServerDeps {
   readonly authorizeAgent: IAuthorizeAgent;
@@ -33,17 +45,21 @@ export interface IHttpServerDeps {
   readonly cancelCall: ICancelCall;
   readonly drain: RequestDrain;
   readonly logger: Logger;
+  readonly receiveLimits?: IReceiveLimits;
 }
 
 /** Not listening yet. */
 export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
+  const { headersMs, requestMs, checkEveryMs } = deps.receiveLimits ?? RECEIVE_LIMITS;
   const app = fastify({
     // Security: Fastify's own request log would hold the raw URL.
     logger: false,
     genReqId: () => randomUUID(),
     requestIdHeader: false,
     bodyLimit: MAX_BODY_BYTES,
-    requestTimeout: MAX_RECEIVE_MS,
+    requestTimeout: requestMs,
+    // Security: Node swaps the two limits when the one for headers is larger, as its default is.
+    http: { headersTimeout: headersMs, connectionsCheckingInterval: checkEveryMs },
     exposeHeadRoutes: false,
     // Security: a checked body is forwarded as it is, so checking must not change it.
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, useDefaults: false } },

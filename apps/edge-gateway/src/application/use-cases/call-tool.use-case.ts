@@ -1,3 +1,4 @@
+import { isDomainError, type DomainError } from "@vetoflux/errors";
 import type { IApprovedHashes, ITool } from "../../domain/entities/upstream.entity.ts";
 import { Verdicts } from "../../domain/enums/verdict.enum.ts";
 import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
@@ -7,6 +8,7 @@ import type { IClock } from "../ports/services/clock.port.ts";
 import type { IMcpSession, ISessionToken } from "../ports/services/session-token.port.ts";
 import type { UpstreamAnswer } from "../ports/services/upstream-mcp.port.ts";
 import type { IVerdictClient } from "../ports/services/verdict-client.port.ts";
+import type { IAuthorizedAgent } from "../ports/use-cases/authorize-agent.use-case.port.ts";
 import type { ICallTool, ICallToolInput } from "../ports/use-cases/call-tool.use-case.port.ts";
 import { openSession } from "./agent-session.ts";
 import { checkedToolKeyOf, LiveTools, type ILiveToolsDeps } from "./live-tools.ts";
@@ -19,6 +21,14 @@ import {
 
 const MAX_CHECK_AGE_MS = 60_000;
 const MAX_PAGES = 20;
+
+interface ICheckedCall {
+  readonly access: IAuthorizedAgent;
+  readonly session: IMcpSession;
+  readonly tool: ITool;
+  readonly policyVersionId: string;
+  readonly isDefinitionFresh: boolean;
+}
 
 export class CallToolUseCase implements ICallTool {
   readonly #sessionToken: ISessionToken;
@@ -50,28 +60,38 @@ export class CallToolUseCase implements ICallTool {
   }
 
   async execute(input: ICallToolInput): Promise<UpstreamAnswer> {
-    const { access, call, listener, signal } = input;
-    const session = openSession(this.#sessionToken, access, input.sessionToken);
-    const tool = this.#rules.checkCallable(access.grant, access.upstream, call.name);
-    checkUpstreamIsOn(access.upstream);
-    const lastCheck = this.#freshCheck(input);
-    if (lastCheck !== null) {
-      this.#checkUnchanged(tool, lastCheck.hashes);
-    }
-    const policyVersionId = publishedPolicyOf(input);
+    const { call, listener, signal } = input;
+    let checked = this.#checkCall(input, input.access);
     checkAgentIsThere(signal);
-    if (lastCheck === null) {
-      this.#checkUnchanged(tool, await this.#readLiveHashes(input, session));
+    if (!checked.isDefinitionFresh) {
+      const live = await this.#readLiveHashes(input, checked.session);
+      // Security: listing takes up to 15 seconds, in which the key or a grant may be revoked.
+      checked = this.#checkCall(input, await input.recheckAccess());
+      this.#checkUnchanged(checked.tool, live);
     }
-    await this.#checkVerdict(input, tool, policyVersionId);
+    const { access, session } = checked;
+    await this.#checkVerdict(input, checked);
     // Security: the only place that forwards a call; there is no second try after a failure.
     return this.#gate.run(access, signal, (connection) =>
       connection.callTool(session, call, listener),
     );
   }
 
-  #freshCheck({ access, call }: ICallToolInput): ICheckedTool | null {
-    const check = this.#checkedTools.find(checkedToolKeyOf(access, call.name));
+  /** Every check that needs no upstream, in the order the answers promise. */
+  #checkCall({ sessionToken, call }: ICallToolInput, access: IAuthorizedAgent): ICheckedCall {
+    const session = openSession(this.#sessionToken, access, sessionToken);
+    const tool = this.#rules.checkCallable(access.grant, access.upstream, call.name);
+    checkUpstreamIsOn(access.upstream);
+    const lastCheck = this.#freshCheck(access, call.name);
+    if (lastCheck !== null) {
+      this.#checkUnchanged(tool, lastCheck.hashes);
+    }
+    const policyVersionId = publishedPolicyOf(access);
+    return { access, session, tool, policyVersionId, isDefinitionFresh: lastCheck !== null };
+  }
+
+  #freshCheck(access: IAuthorizedAgent, toolName: string): ICheckedTool | null {
+    const check = this.#checkedTools.find(checkedToolKeyOf(access, toolName));
     if (check === null) {
       return null;
     }
@@ -107,14 +127,13 @@ export class CallToolUseCase implements ICallTool {
         seenCursors.add(nextCursor);
         cursor = nextCursor;
       }
-      const missing = { hashes: null, checkedAt: listedAt };
-      this.#checkedTools.save(checkedToolKeyOf(access, call.name), missing);
+      this.#liveTools.recordMissing(access, call.name, listedAt);
       return null;
     });
   }
 
-  async #checkVerdict(input: ICallToolInput, tool: ITool, policyVersionId: string): Promise<void> {
-    const verdict = await this.#askVerdict(input, tool, policyVersionId);
+  async #checkVerdict(input: ICallToolInput, checked: ICheckedCall): Promise<void> {
+    const verdict = await this.#askVerdict(input, checked);
     checkAgentIsThere(input.signal);
     if (verdict === Verdicts.BLOCK) {
       throw EdgeGatewayErrors.policyBlocked();
@@ -126,14 +145,14 @@ export class CallToolUseCase implements ICallTool {
   }
 
   async #askVerdict(
-    { access, call, sessionLabel }: ICallToolInput,
-    tool: ITool,
-    policyVersionId: string,
+    { call, sessionLabel }: ICallToolInput,
+    { access, tool, policyVersionId }: ICheckedCall,
   ): Promise<unknown> {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        reject(new Error("The verdict did not come in time"));
+        const cause = new Error("The verdict did not come in time");
+        reject(EdgeGatewayErrors.gatewayUnavailable(cause));
       }, this.#verdictTimeoutMs);
     });
     try {
@@ -149,14 +168,23 @@ export class CallToolUseCase implements ICallTool {
       });
       return await Promise.race([verdict, timeout]);
     } catch (error) {
-      throw EdgeGatewayErrors.gatewayUnavailable(error);
+      throw toVerdictError(error);
     } finally {
       clearTimeout(timer);
     }
   }
 }
 
-function publishedPolicyOf({ access: { config } }: ICallToolInput): string {
+// Security: a foreign error may quote the arguments, so only its class name reaches the log.
+function toVerdictError(error: unknown): DomainError {
+  if (isDomainError(error)) {
+    return error;
+  }
+  const name = error instanceof Error ? error.name : typeof error;
+  return EdgeGatewayErrors.gatewayUnavailable(new Error(`The verdict client failed: ${name}`));
+}
+
+function publishedPolicyOf({ config }: IAuthorizedAgent): string {
   if (!config.hasPublishedPolicy() || config.policyVersionId === null) {
     throw EdgeGatewayErrors.policyBlocked();
   }

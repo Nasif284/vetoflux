@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { inspect } from "node:util";
 import { ErrorCodes } from "@vetoflux/errors";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -22,6 +23,7 @@ import { InMemoryCheckedTools } from "../../../test/fakes/services/in-memory-che
 import { RecordingToolChangeReporter } from "../../../test/fakes/services/recording-tool-change-reporter.ts";
 import { ScriptedVerdictClient } from "../../../test/fakes/services/scripted-verdict-client.ts";
 import type { IApprovedHashes } from "../../domain/entities/upstream.entity.ts";
+import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
 import { ProtocolVersions } from "../../domain/enums/protocol-version.enum.ts";
 import { ToolScopes } from "../../domain/enums/tool-scope.enum.ts";
 import { ToolStatuses } from "../../domain/enums/tool-status.enum.ts";
@@ -85,6 +87,7 @@ beforeEach(() => {
 });
 
 function call(overrides: Partial<ICallToolInput> = {}) {
+  const access = overrides.access ?? anAccess();
   return new CallToolUseCase({
     sessionToken,
     credentialOpener,
@@ -98,7 +101,8 @@ function call(overrides: Partial<ICallToolInput> = {}) {
     verdictClient,
     verdictTimeoutMs: VERDICT_TIMEOUT_MS,
   }).execute({
-    access: anAccess(),
+    access,
+    recheckAccess: () => Promise.resolve(access),
     sessionToken: token,
     call: CALL,
     sessionLabel: "run-1",
@@ -534,5 +538,87 @@ describe("CallToolUseCase live definition check", () => {
 
     await expect(call()).rejects.toMatchObject({ code: ErrorCodes.POLICY_BLOCKED });
     expectNothingForwarded();
+  });
+});
+
+describe("CallToolUseCase access after its own listing", () => {
+  beforeEach(() => {
+    upstreamLists(aRawTool());
+  });
+
+  it("forwards nothing for a key revoked while the tools were listed", async () => {
+    const recheckAccess = () => Promise.reject(EdgeGatewayErrors.agentKeyInvalid());
+
+    await expect(call({ recheckAccess })).rejects.toMatchObject({ code: ErrorCodes.KEY_INVALID });
+    expect(verdictClient.requests).toEqual([]);
+    expectNothingForwarded();
+  });
+
+  it("asks for access only after the listing has ended", async () => {
+    const heldAtRecheck: number[] = [];
+    const recheckAccess = () => {
+      heldAtRecheck.push(slots.held);
+      return Promise.resolve(anAccess());
+    };
+
+    await call({ recheckAccess });
+
+    expect(heldAtRecheck).toEqual([0]);
+    expect(upstreamMcp.called).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "the tool was disabled",
+      () => anAccess({ upstream: { tools: [aTool({ status: ToolStatuses.DISABLED })] } }),
+      ErrorCodes.TOOL_DISABLED,
+    ],
+    [
+      "the approved definition is another one",
+      () => anAccess({ upstream: { tools: [aTool({ approved: CHANGED })] } }),
+      ErrorCodes.TOOL_HELD,
+    ],
+    [
+      "the upstream was disabled",
+      () => anAccess({ upstream: { status: UpstreamStatuses.DISABLED } }),
+      ErrorCodes.UPSTREAM_UNREACHABLE,
+    ],
+    [
+      "the base URL is another one",
+      () => anAccess({ upstream: { baseUrl: "https://moved.example.test/mcp" } }),
+      ErrorCodes.NOT_FOUND,
+    ],
+    [
+      "the policy was withdrawn",
+      () => anAccess({ policyVersionId: null }),
+      ErrorCodes.POLICY_BLOCKED,
+    ],
+  ])("forwards nothing when %s in the meantime", async (_name, changed, code) => {
+    await expect(call({ recheckAccess: () => Promise.resolve(changed()) })).rejects.toMatchObject({
+      code,
+    });
+    expect(verdictClient.requests).toEqual([]);
+    expectNothingForwarded();
+  });
+
+  it("asks the verdict with the policy version of the newer config", async () => {
+    const newer = anAccess({ policyVersionId: "policy-new" });
+
+    await call({ recheckAccess: () => Promise.resolve(newer) });
+
+    expect(verdictClient.requests).toMatchObject([{ policyVersionId: "policy-new" }]);
+  });
+});
+
+it("never puts the text of a foreign verdict error into its own error", async () => {
+  checkedAgo(0);
+  verdictClient.rejects(new Error(`refused {"query":"bug"}`));
+
+  const error: unknown = await call().catch((thrown: unknown) => thrown);
+
+  expect(inspect(error, { depth: 10 })).not.toContain("bug");
+  expect(error).toMatchObject({
+    code: ErrorCodes.GATEWAY_UNAVAILABLE,
+    cause: { message: "The verdict client failed: Error" },
   });
 });

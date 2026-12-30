@@ -18,7 +18,7 @@ import { FakeListTools } from "../../../test/fakes/use-cases/fake-list-tools.ts"
 import { FakeOpenMcpSession } from "../../../test/fakes/use-cases/fake-open-mcp-session.ts";
 import { CheckStatuses } from "../../domain/enums/check-status.enum.ts";
 import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
-import { createHttpServer } from "./http-server.ts";
+import { createHttpServer, type IHttpServerDeps, type IReceiveLimits } from "./http-server.ts";
 import { RequestDrain } from "./request-drain.ts";
 
 const FOUR_MIB = 4 * 1024 * 1024;
@@ -31,6 +31,7 @@ const SECRET_MESSAGE = "unexpected-message-marker";
 let authorizeAgent: FakeAuthorizeAgent;
 let checkReadiness: FakeCheckReadiness;
 let drain: RequestDrain;
+let deps: () => IHttpServerDeps;
 let app: FastifyInstance;
 let output: string[];
 let sockets: Socket[];
@@ -52,7 +53,7 @@ beforeEach(() => {
       },
     },
   });
-  app = createHttpServer({
+  deps = () => ({
     authorizeAgent,
     checkReadiness,
     openMcpSession: new FakeOpenMcpSession(),
@@ -63,6 +64,7 @@ beforeEach(() => {
     drain,
     logger,
   });
+  app = createHttpServer(deps());
 });
 
 afterEach(async () => {
@@ -143,6 +145,34 @@ function firstAnswer(socket: Socket): Promise<string> {
   });
 }
 
+describe("the time to receive a request", () => {
+  function serverWith(receiveLimits?: IReceiveLimits): FastifyInstance {
+    return createHttpServer({ ...deps(), ...(receiveLimits && { receiveLimits }) });
+  }
+
+  it("is 10 seconds for the headers and 30 in all", () => {
+    const { server } = serverWith();
+
+    // Node swaps the two when the first is larger, which would double the time for a body.
+    expect(server).toMatchObject({ headersTimeout: 10_000, requestTimeout: 30_000 });
+  });
+
+  it("cuts off a body that comes too slowly", async () => {
+    await app.close();
+    app = serverWith({ headersMs: 200, requestMs: 400, checkEveryMs: 50 });
+    const startedAt = Date.now();
+    const socket = await sendHeadersOnly([
+      `Authorization: Bearer ${KEY}`,
+      "Content-Type: application/json",
+      "Content-Length: 1000",
+    ]);
+
+    await new Promise((resolve) => socket.resume().once("close", resolve));
+
+    expect(Date.now() - startedAt).toBeLessThan(1_500);
+  });
+});
+
 describe("POST /mcp/:upstream access check", () => {
   it.each([
     ["no Authorization header", undefined],
@@ -171,7 +201,8 @@ describe("POST /mcp/:upstream access check", () => {
   it("passes the decoded upstream name", async () => {
     await send(mcpPost({ url: "/mcp/git%68ub" }));
 
-    expect(authorizeAgent.inputs).toEqual([{ presentedKey: KEY, upstreamName: "github" }]);
+    const input = { presentedKey: KEY, upstreamName: "github" };
+    expect(authorizeAgent.inputs).toEqual([input, input]);
   });
 
   it.each([
@@ -198,11 +229,29 @@ describe("POST /mcp/:upstream access check", () => {
     expect(response.body).not.toContain(SECRET_MESSAGE);
   });
 
-  it("answers the ping of an authorized agent", async () => {
+  it("answers the ping of an authorized agent, checked before and after the body", async () => {
     const response = await send(mcpPost());
 
     expectPong(response);
-    expect(authorizeAgent.inputs).toHaveLength(1);
+    expect(authorizeAgent.inputs).toHaveLength(2);
+  });
+
+  it("refuses a request whose key was revoked while its body was on the way", async () => {
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" });
+    const called = authorizeAgent.nextCall();
+    const socket = await sendHeadersOnly([
+      `Authorization: Bearer ${KEY}`,
+      "Content-Type: application/json",
+      `Content-Length: ${String(body.length)}`,
+    ]);
+    await called;
+    await nextTurn();
+    authorizeAgent.error = EdgeGatewayErrors.agentKeyInvalid();
+
+    socket.write(body);
+
+    await expect(firstAnswer(socket)).resolves.toContain("401");
+    expect(authorizeAgent.inputs).toHaveLength(2);
   });
 
   it.each([

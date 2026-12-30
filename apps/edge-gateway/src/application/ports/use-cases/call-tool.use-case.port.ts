@@ -7,6 +7,8 @@ import type { IAuthorizedAgent } from "./authorize-agent.use-case.port.ts";
 
 export interface ICallToolInput {
   readonly access: IAuthorizedAgent;
+  /** Checks the key and the config again; rejects as `IAuthorizeAgent` does. */
+  readonly recheckAccess: () => Promise<IAuthorizedAgent>;
   readonly sessionToken: string | null;
   readonly call: IUpstreamCall;
   readonly sessionLabel: string | null;
