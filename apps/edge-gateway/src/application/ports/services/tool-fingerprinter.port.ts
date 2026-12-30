@@ -9,6 +9,8 @@ export interface IListedTool {
 }
 
 export interface IToolFingerprinter {
+  /** Cheap, so that only tools the config knows are hashed; null when there is no usable name. */
+  nameOf(raw: unknown): string | null;
   /** `raw` is unchecked upstream data; null when it has no usable name. */
   fingerprint(raw: unknown): IListedTool | null;
 }

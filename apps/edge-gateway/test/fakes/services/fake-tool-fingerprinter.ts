@@ -29,6 +29,14 @@ export function aRawTool(overrides: Partial<IRawTool> = {}): IRawTool {
 }
 
 export class FakeToolFingerprinter implements IToolFingerprinter {
+  /** The names of the tools that were hashed, in order. */
+  readonly hashed: string[] = [];
+
+  nameOf(raw: unknown): string | null {
+    const name = (raw as Partial<IRawTool> | null)?.name;
+    return typeof name === "string" ? name : null;
+  }
+
   fingerprint(raw: unknown): IListedTool | null {
     if (typeof raw !== "object" || raw === null) {
       return null;
@@ -37,6 +45,7 @@ export class FakeToolFingerprinter implements IToolFingerprinter {
     if (typeof tool.name !== "string") {
       return null;
     }
+    this.hashed.push(tool.name);
     const hashes =
       tool.unhashable === true
         ? null

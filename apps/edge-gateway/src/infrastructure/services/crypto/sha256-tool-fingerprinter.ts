@@ -13,12 +13,14 @@ const MAX_TOOL_BYTES = 65_536;
 type JsonObject = Readonly<Record<string, unknown>>;
 
 export class Sha256ToolFingerprinter implements IToolFingerprinter {
+  nameOf(raw: unknown): string | null {
+    const name = isJsonObject(raw) ? raw["name"] : null;
+    return typeof name === "string" && TOOL_NAME.test(name) ? name : null;
+  }
+
   fingerprint(raw: unknown): IListedTool | null {
-    if (!isJsonObject(raw)) {
-      return null;
-    }
-    const { name } = raw;
-    if (typeof name !== "string" || !TOOL_NAME.test(name)) {
+    const name = this.nameOf(raw);
+    if (name === null || !isJsonObject(raw)) {
       return null;
     }
     const reviewedFields = Object.entries(raw).filter(([field]) => field !== "_meta");

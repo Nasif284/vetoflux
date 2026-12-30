@@ -154,3 +154,14 @@ describe("Sha256ToolFingerprinter", () => {
     expect(listed(PING).definition).toStrictEqual(PING);
   });
 });
+
+it.each([
+  ["a tool", TOOL, "send_email"],
+  ["a tool that cannot be hashed", { name: "send_email" }, "send_email"],
+  ["a name with a space", { name: "send email" }, null],
+  ["no name", {}, null],
+  ["an array", ["send_email"], null],
+  ["null", null, null],
+])("reads the name of %s", (_name, raw, name) => {
+  expect(new Sha256ToolFingerprinter().nameOf(raw)).toBe(name);
+});

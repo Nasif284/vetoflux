@@ -8,6 +8,7 @@ import {
   TransportFailures,
   UpstreamRequestError,
   type IGuardedOperation,
+  type IGuardedRequest,
   type IGuardedResponse,
 } from "@vetoflux/mcp-transport";
 import type { IMcpSession } from "../../../application/ports/services/session-token.port.ts";
@@ -67,7 +68,8 @@ export class StreamableHttpCall {
 
   async request(outgoing: IOutgoingRequest): Promise<IReceivedAnswer> {
     const { id, method, params, session, progress } = outgoing;
-    const response = await this.send(requestMessage(id, method, params), session);
+    const response = await this.#post(requestMessage(id, method, params), session);
+    this.#checkAccepted(response, session);
     const sessionId = sessionIdOf(response);
     if (contentTypeOf(response) === EVENT_STREAM_CONTENT_TYPE) {
       progress?.listener.streamStarted();
@@ -88,19 +90,27 @@ export class StreamableHttpCall {
     throw new UpstreamRequestError(TransportFailures.UNREACHABLE);
   }
 
+  /** Sends a message that has no answer to read. */
+  async notify(message: JsonObject, session: IMcpSession): Promise<void> {
+    this.#checkAccepted(await this.#post(message, session, { discardsBody: true }), session);
+  }
+
   /** Throws unless the upstream accepts the message. */
-  async send(message: JsonObject, session: IMcpSession | null): Promise<IGuardedResponse> {
-    const response = await this.#post(message, session);
+  #checkAccepted(response: IGuardedResponse, session: IMcpSession | null): void {
     if (response.status === NOT_FOUND && session !== null && session.upstreamSessionId !== null) {
       throw EdgeGatewayErrors.sessionNotFound();
     }
     checkStatus(response);
-    return response;
   }
 
   // Security: every header is written here; none comes from the agent's request.
-  #post(message: JsonObject, session: IMcpSession | null): Promise<IGuardedResponse> {
+  #post(
+    message: JsonObject,
+    session: IMcpSession | null,
+    options: Pick<IGuardedRequest, "discardsBody"> = {},
+  ): Promise<IGuardedResponse> {
     return this.#deps.operation.request({
+      ...options,
       method: "POST",
       url: this.#deps.url,
       headers: {
@@ -118,7 +128,8 @@ export class StreamableHttpCall {
     if (this.#serverRequests > this.#deps.maxServerRequests) {
       throw invalidResponse();
     }
-    await this.#post(methodNotFoundMessage(id), session);
+    // Security: left open, the answer to each refusal would keep one more socket.
+    await this.#post(methodNotFoundMessage(id), session, { discardsBody: true });
   }
 
   async *#textsOf(response: IGuardedResponse): AsyncGenerator<string, void, undefined> {

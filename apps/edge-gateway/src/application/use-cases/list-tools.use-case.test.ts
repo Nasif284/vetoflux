@@ -70,13 +70,16 @@ beforeEach(() => {
   });
 });
 
-function list(overrides: Partial<IListToolsInput> = {}) {
+function list(
+  overrides: Partial<IListToolsInput> = {},
+  fingerprinter = new FakeToolFingerprinter(),
+) {
   return new ListToolsUseCase({
     sessionToken,
     credentialOpener,
     slots,
     upstreamMcp,
-    fingerprinter: new FakeToolFingerprinter(),
+    fingerprinter,
     checkedTools,
     changeReporter,
     rules: new ToolRules({ sameBytes: (a, b) => timingSafeEqual(a, b) }),
@@ -301,4 +304,37 @@ describe("ListToolsUseCase filtering", () => {
 
     expect(lastCheckOf("search_issues")).toEqual({ hashes: null, checkedAt: START });
   });
+});
+
+it("hashes only tools the config knows, and a repeated one only once", async () => {
+  const fingerprinter = new FakeToolFingerprinter();
+  const unknown = Array.from({ length: 50 }, (_, index) => aRawTool({ name: `t${String(index)}` }));
+  upstreamMcp.pageFor = () => ({
+    tools: [...unknown, aRawTool(), aRawTool(), aRawTool()],
+    nextCursor: null,
+  });
+
+  const { tools } = await list({}, fingerprinter);
+
+  expect(fingerprinter.hashed).toEqual(["search_issues"]);
+  expect(tools).toEqual([]);
+});
+
+it("does not let a slow list that started earlier hide a change seen since", async () => {
+  const key = {
+    workspaceId: WORKSPACE_ID,
+    upstreamId: UPSTREAM_ID,
+    baseUrl: BASE_URL,
+    toolName: "search_issues",
+  };
+  const newer = { hashes: null, checkedAt: new Date(START.getTime() + 1_000) };
+  upstreamMcp.pageFor = () => {
+    checkedTools.save(key, newer);
+    clock.advance(2_000);
+    return { tools: [aRawTool()], nextCursor: null };
+  };
+
+  await list();
+
+  expect(lastCheckOf("search_issues")).toEqual(newer);
 });

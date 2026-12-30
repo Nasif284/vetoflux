@@ -82,7 +82,7 @@ beforeEach(() => {
     url: new URL("https://mcp.example.test/mcp?team=1"),
     credential: UpstreamCredential.bearer("made-up-token-0001"),
     signal: new AbortController().signal,
-    maxMessageBytes: 500,
+    maxMessageBytes: 5_000,
     maxServerRequests: 2,
   });
 });
@@ -220,8 +220,8 @@ describe("StreamableHttpConnection", () => {
   });
 
   it.each([
-    ["as JSON", json("agent-1", { result: { text: "x".repeat(500) } })],
-    ["as an event", events({ id: "agent-1", result: { text: "x".repeat(500) } })],
+    ["as JSON", json("agent-1", { result: { text: "x".repeat(5_000) } })],
+    ["as an event", events({ id: "agent-1", result: { text: "x".repeat(5_000) } })],
   ])("refuses a message over the limit %s", async (_name, answer) => {
     await expect(call(answer)).rejects.toMatchObject({
       code: ErrorCodes.UPSTREAM_INVALID_RESPONSE,
@@ -251,4 +251,23 @@ describe("StreamableHttpConnection", () => {
     await expect(call()).rejects.toMatchObject({ code: ErrorCodes.UPSTREAM_UNREACHABLE });
     expect(calls.targets).toHaveLength(1);
   });
+});
+
+it("refuses a list page with more than 1,000 tools", async () => {
+  const tools = (count: number) => json(1, { result: { tools: Array<number>(count).fill(0) } });
+  shortRequests.answers = [tools(1_001)];
+
+  await expect(connection.listTools(SESSION, null)).rejects.toMatchObject({
+    code: ErrorCodes.UPSTREAM_INVALID_RESPONSE,
+  });
+});
+
+it("drops the answers to its own refusals and notifications, so their sockets close", async () => {
+  const ask = (id: number) => ({ id, method: "sampling/createMessage" });
+
+  await call(events(ask(1), ask(2), RESULT));
+  await connection.cancel(SESSION, "agent-1");
+
+  expect(calls.requests.map(({ discardsBody }) => discardsBody)).toEqual([undefined, true, true]);
+  expect(shortRequests.requests.map(({ discardsBody }) => discardsBody)).toEqual([true]);
 });

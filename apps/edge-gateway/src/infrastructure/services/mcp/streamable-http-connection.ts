@@ -18,6 +18,8 @@ import { StreamableHttpCall, type IOutgoingRequest } from "./streamable-http-cal
 import { toUpstreamError } from "./upstream-failure.ts";
 
 const CLIENT_INFO = { name: "vetoflux-gateway", version: "1" };
+// The most tools the control plane accepts from one upstream.
+const MAX_TOOLS_PER_PAGE = 1_000;
 const MAX_CURSOR_LENGTH = 1024;
 const INTERNAL_ERROR = -32603;
 const FIRST_RESERVED_CODE = -32099;
@@ -63,7 +65,7 @@ export class StreamableHttpConnection implements IUpstreamConnection {
         throw invalidResponse();
       }
       const session = { upstreamSessionId: sessionId, protocolVersion };
-      await call.send(notificationMessage(McpMethods.INITIALIZED), session);
+      await call.notify(notificationMessage(McpMethods.INITIALIZED), session);
       return session;
     });
   }
@@ -77,7 +79,7 @@ export class StreamableHttpConnection implements IUpstreamConnection {
         session,
       });
       const { tools, nextCursor } = resultOf(message);
-      if (!Array.isArray(tools)) {
+      if (!Array.isArray(tools) || tools.length > MAX_TOOLS_PER_PAGE) {
         throw invalidResponse();
       }
       return { tools, nextCursor: checkedCursor(nextCursor) };
@@ -103,7 +105,7 @@ export class StreamableHttpConnection implements IUpstreamConnection {
   cancel(session: IMcpSession, requestId: McpRequestId): Promise<void> {
     return this.#run(false, async () => {
       const cancellation = notificationMessage(McpMethods.CANCELLED, { requestId });
-      await this.#shortRequestCall().send(cancellation, session);
+      await this.#shortRequestCall().notify(cancellation, session);
     });
   }
 
