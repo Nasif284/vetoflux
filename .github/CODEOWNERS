@@ -12,7 +12,11 @@
 /apps/control-plane/src/app.module.ts          @Nasif284
 /apps/control-plane/src/app.factory.ts         @Nasif284
 /apps/control-plane/src/app-overrides.ts       @Nasif284
-/apps/edge-gateway/src/verdict/    @Nasif284
+# The verdict gate: what decides whether a tools/call is forwarded
+/apps/edge-gateway/src/application/use-cases/call-tool.use-case.ts                @Nasif284
+/apps/edge-gateway/src/application/ports/services/verdict-client.port.ts          @Nasif284
+/apps/edge-gateway/src/domain/enums/verdict.enum.ts                               @Nasif284
+/apps/edge-gateway/src/infrastructure/services/verdict/                           @Nasif284
 /apps/policy-engine/               @Nasif284
 /apps/audit-ledger/                @Nasif284
 /packages/testkit/                 @Nasif284

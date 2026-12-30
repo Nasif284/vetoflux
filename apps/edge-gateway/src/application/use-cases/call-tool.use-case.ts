@@ -1,0 +1,164 @@
+import type { IApprovedHashes, ITool } from "../../domain/entities/upstream.entity.ts";
+import { Verdicts } from "../../domain/enums/verdict.enum.ts";
+import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
+import type { ToolRules } from "../../domain/services/tool-rules.ts";
+import type { ICheckedTool, ICheckedTools } from "../ports/services/checked-tools.port.ts";
+import type { IClock } from "../ports/services/clock.port.ts";
+import type { IMcpSession, ISessionToken } from "../ports/services/session-token.port.ts";
+import type { UpstreamAnswer } from "../ports/services/upstream-mcp.port.ts";
+import type { IVerdictClient } from "../ports/services/verdict-client.port.ts";
+import type { ICallTool, ICallToolInput } from "../ports/use-cases/call-tool.use-case.port.ts";
+import { openSession } from "./agent-session.ts";
+import { checkedToolKeyOf, LiveTools, type ILiveToolsDeps } from "./live-tools.ts";
+import {
+  checkAgentIsThere,
+  checkUpstreamIsOn,
+  UpstreamGate,
+  type IUpstreamGateDeps,
+} from "./upstream-gate.ts";
+
+const MAX_CHECK_AGE_MS = 60_000;
+const MAX_PAGES = 20;
+
+export class CallToolUseCase implements ICallTool {
+  readonly #sessionToken: ISessionToken;
+  readonly #gate: UpstreamGate;
+  readonly #liveTools: LiveTools;
+  readonly #checkedTools: ICheckedTools;
+  readonly #rules: ToolRules;
+  readonly #clock: IClock;
+  readonly #verdictClient: IVerdictClient;
+  readonly #verdictTimeoutMs: number;
+
+  constructor(
+    deps: IUpstreamGateDeps &
+      ILiveToolsDeps & {
+        sessionToken: ISessionToken;
+        clock: IClock;
+        verdictClient: IVerdictClient;
+        verdictTimeoutMs: number;
+      },
+  ) {
+    this.#sessionToken = deps.sessionToken;
+    this.#gate = new UpstreamGate(deps);
+    this.#liveTools = new LiveTools(deps);
+    this.#checkedTools = deps.checkedTools;
+    this.#rules = deps.rules;
+    this.#clock = deps.clock;
+    this.#verdictClient = deps.verdictClient;
+    this.#verdictTimeoutMs = deps.verdictTimeoutMs;
+  }
+
+  async execute(input: ICallToolInput): Promise<UpstreamAnswer> {
+    const { access, call, listener, signal } = input;
+    const session = openSession(this.#sessionToken, access, input.sessionToken);
+    const tool = this.#rules.checkCallable(access.grant, access.upstream, call.name);
+    checkUpstreamIsOn(access.upstream);
+    const lastCheck = this.#freshCheck(input);
+    if (lastCheck !== null) {
+      this.#checkUnchanged(tool, lastCheck.hashes);
+    }
+    const policyVersionId = publishedPolicyOf(input);
+    checkAgentIsThere(signal);
+    if (lastCheck === null) {
+      this.#checkUnchanged(tool, await this.#readLiveHashes(input, session));
+    }
+    await this.#checkVerdict(input, tool, policyVersionId);
+    // Security: the only place that forwards a call; there is no second try after a failure.
+    return this.#gate.run(access, signal, (connection) =>
+      connection.callTool(session, call, listener),
+    );
+  }
+
+  #freshCheck({ access, call }: ICallToolInput): ICheckedTool | null {
+    const check = this.#checkedTools.find(checkedToolKeyOf(access, call.name));
+    if (check === null) {
+      return null;
+    }
+    const ageMs = this.#clock.now().getTime() - check.checkedAt.getTime();
+    return ageMs >= 0 && ageMs <= MAX_CHECK_AGE_MS ? check : null;
+  }
+
+  #checkUnchanged(tool: ITool, live: IApprovedHashes | null): void {
+    if (!this.#rules.isUnchanged(tool, live)) {
+      throw EdgeGatewayErrors.toolHeld();
+    }
+  }
+
+  /** Null when the upstream does not list the tool, or lists it in a way that cannot be hashed. */
+  #readLiveHashes(
+    { access, call, signal }: ICallToolInput,
+    session: IMcpSession,
+  ): Promise<IApprovedHashes | null> {
+    const listedAt = this.#clock.now();
+    return this.#gate.run(access, signal, async (connection) => {
+      const seenCursors = new Set<string>();
+      let cursor: string | null = null;
+      for (let page = 0; page < MAX_PAGES; page += 1) {
+        const { tools, nextCursor } = await connection.listTools(session, cursor);
+        const listed = this.#liveTools.record(access, tools, listedAt);
+        const found = listed.find(({ name }) => name === call.name);
+        if (found !== undefined) {
+          return found.hashes;
+        }
+        if (nextCursor === null || seenCursors.has(nextCursor)) {
+          break;
+        }
+        seenCursors.add(nextCursor);
+        cursor = nextCursor;
+      }
+      const missing = { hashes: null, checkedAt: listedAt };
+      this.#checkedTools.save(checkedToolKeyOf(access, call.name), missing);
+      return null;
+    });
+  }
+
+  async #checkVerdict(input: ICallToolInput, tool: ITool, policyVersionId: string): Promise<void> {
+    const verdict = await this.#askVerdict(input, tool, policyVersionId);
+    checkAgentIsThere(input.signal);
+    if (verdict === Verdicts.BLOCK) {
+      throw EdgeGatewayErrors.policyBlocked();
+    }
+    // Security: anything but exactly "allow" stops the call, also a value the types do not know.
+    if (verdict !== Verdicts.ALLOW) {
+      throw EdgeGatewayErrors.gatewayUnavailable(new Error("The verdict is unknown"));
+    }
+  }
+
+  async #askVerdict(
+    { access, call, sessionLabel }: ICallToolInput,
+    tool: ITool,
+    policyVersionId: string,
+  ): Promise<unknown> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error("The verdict did not come in time"));
+      }, this.#verdictTimeoutMs);
+    });
+    try {
+      const verdict = this.#verdictClient.evaluate({
+        workspaceId: access.config.workspaceId.value,
+        agentId: access.agent.id,
+        upstreamId: access.upstream.id,
+        toolId: tool.id,
+        toolName: tool.name,
+        arguments: call.arguments,
+        policyVersionId,
+        sessionLabel,
+      });
+      return await Promise.race([verdict, timeout]);
+    } catch (error) {
+      throw EdgeGatewayErrors.gatewayUnavailable(error);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+function publishedPolicyOf({ access: { config } }: ICallToolInput): string {
+  if (!config.hasPublishedPolicy() || config.policyVersionId === null) {
+    throw EdgeGatewayErrors.policyBlocked();
+  }
+  return config.policyVersionId;
+}
