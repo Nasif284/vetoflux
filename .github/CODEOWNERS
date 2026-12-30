@@ -12,25 +12,10 @@
 /apps/control-plane/src/app.module.ts          @Nasif284
 /apps/control-plane/src/app.factory.ts         @Nasif284
 /apps/control-plane/src/app-overrides.ts       @Nasif284
-# The verdict gate: what decides whether a tools/call is forwarded
-/apps/edge-gateway/src/application/use-cases/call-tool.use-case.ts                @Nasif284
-/apps/edge-gateway/src/application/ports/services/verdict-client.port.ts          @Nasif284
-/apps/edge-gateway/src/domain/enums/verdict.enum.ts                               @Nasif284
-/apps/edge-gateway/src/infrastructure/services/verdict/                           @Nasif284
-/apps/edge-gateway/src/application/use-cases/upstream-gate.ts                     @Nasif284
-/apps/edge-gateway/src/application/use-cases/live-tools.ts                        @Nasif284
-/apps/edge-gateway/src/main.wiring.ts                                             @Nasif284
-# What decides who gets in, and what holds or opens secrets
-/apps/edge-gateway/src/application/use-cases/authorize-agent.use-case.ts          @Nasif284
-/apps/edge-gateway/src/domain/services/                                           @Nasif284
-/apps/edge-gateway/src/infrastructure/config/                                     @Nasif284
-/apps/edge-gateway/src/infrastructure/services/crypto/                            @Nasif284
-/apps/edge-gateway/src/domain/value-objects/upstream-credential.value-object.ts   @Nasif284
-# What limits a client, and what talks to agents and upstreams
-/apps/edge-gateway/src/interface/http/                                            @Nasif284
-/apps/edge-gateway/src/infrastructure/services/mcp/                               @Nasif284
-/apps/edge-gateway/src/infrastructure/services/memory/                            @Nasif284
-/docker/redis/                                                                    @Nasif284
+# The gateway: all of it decides or limits what an agent can reach
+/apps/edge-gateway/src/            @Nasif284
+/packages/logger/                  @Nasif284
+/docker/redis/                     @Nasif284
 /apps/policy-engine/               @Nasif284
 /apps/audit-ledger/                @Nasif284
 /packages/testkit/                 @Nasif284
