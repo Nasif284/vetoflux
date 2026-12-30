@@ -1,4 +1,4 @@
-import { open, randomToken, seal, sha256 } from "@vetoflux/crypto";
+import { randomToken } from "@vetoflux/crypto";
 import type { IClock } from "../../../application/ports/services/clock.port.ts";
 import type {
   IMcpSession,
@@ -7,15 +7,13 @@ import type {
   IUpstreamSession,
 } from "../../../application/ports/services/session-token.port.ts";
 import { ProtocolNegotiation } from "../../../domain/services/protocol-negotiation.ts";
+import { openText, ownerBinding, sealText } from "./sealed-text.ts";
 
 const KEY_BYTES = 32;
-const NONCE_BYTES = 12;
 const ID_KEY_BYTES = 32;
 const LIFETIME_MS = 24 * 60 * 60 * 1000;
 // Room for an upstream session id of 1,024 characters.
 const MAX_TOKEN_LENGTH = 4096;
-
-const encoder = new TextEncoder();
 
 /** The gateway keeps no session state: the token holds it, sealed, and the agent carries it. */
 export class SealedSessionToken implements ISessionToken {
@@ -40,29 +38,19 @@ export class SealedSessionToken implements ISessionToken {
       exp: expiresAt,
       key: randomToken(ID_KEY_BYTES),
     });
-    const { nonce, ciphertext } = seal(this.#key, encoder.encode(payload), bindingOf(owner));
-    return Buffer.concat([nonce, ciphertext]).toString("base64url");
+    return sealText(this.#key, payload, bindingOf(owner));
   }
 
   open(token: string, owner: ISessionOwner): IMcpSession | null {
     if (token.length > MAX_TOKEN_LENGTH) {
       return null;
     }
-    const bytes = Buffer.from(token, "base64url");
-    // Node skips characters that are not base64url, so only an exact round trip proves the format.
-    if (bytes.toString("base64url") !== token) {
-      return null;
-    }
-    const sealed = {
-      nonce: bytes.subarray(0, NONCE_BYTES),
-      ciphertext: bytes.subarray(NONCE_BYTES),
-    };
-    const plaintext = open(this.#key, sealed, bindingOf(owner));
-    return plaintext === null ? null : this.#read(plaintext);
+    const payload = openText(this.#key, token, bindingOf(owner));
+    return payload === null ? null : this.#read(payload);
   }
 
-  #read(plaintext: Uint8Array): IMcpSession | null {
-    const { sid, ver, exp, key } = parsePayload(plaintext);
+  #read(payload: string): IMcpSession | null {
+    const { sid, ver, exp, key } = parsePayload(payload);
     const protocolVersion = typeof ver === "string" ? ProtocolNegotiation.supported(ver) : null;
     // Security: written as "still before", so an expiry that is not a number counts as expired.
     const isAlive = typeof exp === "number" && this.#clock.now().getTime() < exp;
@@ -78,16 +66,13 @@ export class SealedSessionToken implements ISessionToken {
 }
 
 // Security: the token opens only for the agent, upstream and address it was made for.
-function bindingOf({ workspaceId, agentId, upstreamId, baseUrl }: ISessionOwner): Uint8Array {
-  const urlHash = Buffer.from(sha256(baseUrl)).toString("hex");
-  return encoder.encode(
-    `vetoflux:mcp-session:v1|${workspaceId}|${agentId}|${upstreamId}|${urlHash}`,
-  );
+function bindingOf(owner: ISessionOwner): string {
+  return `vetoflux:mcp-session:v1|${ownerBinding(owner)}`;
 }
 
-function parsePayload(plaintext: Uint8Array): Record<string, unknown> {
+function parsePayload(payload: string): Record<string, unknown> {
   try {
-    const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plaintext));
+    const body: unknown = JSON.parse(payload);
     return Object(body) as Record<string, unknown>;
   } catch {
     return {};

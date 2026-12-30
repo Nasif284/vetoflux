@@ -14,6 +14,7 @@ import {
 import {
   approvedTool,
   baseUrlOf,
+  ECHO,
   INITIALIZE,
   messagesOf,
   methodsSeenBy,
@@ -122,6 +123,29 @@ describe("an MCP session", () => {
     const answer = await gateway.send(tenant, rpc("tools/list"), session);
 
     expect(messagesOf(answer)).toEqual([{ jsonrpc: "2.0", id: 1, result: { tools: [open] } }]);
+  });
+
+  it("pages with its own cursors, and refuses one it did not make for this session", async () => {
+    const second = { ...ECHO, name: "second" };
+    const server = await startUpstream({ pages: [[ECHO], [second]] });
+    const tools = [approvedTool(ECHO), approvedTool(second)];
+    const tenant = await publishTenant(admin, server, { upstream: { tools } });
+    const session = await openSession(gateway, tenant);
+    const [first] = messagesOf(await gateway.send(tenant, rpc("tools/list"), session));
+    const { nextCursor } = first?.["result"] as { nextCursor: string };
+    expect(nextCursor).not.toContain("page-2");
+    const next = rpc("tools/list", { cursor: nextCursor }, 2);
+
+    expect(messagesOf(await gateway.send(tenant, next, session))).toMatchObject([
+      { id: 2, result: { tools: [{ name: "second" }] } },
+    ]);
+
+    const otherSession = await openSession(gateway, tenant);
+    const seenBefore = server.requests.length;
+    expect((await gateway.send(tenant, next, otherSession)).status).toBe(400);
+    const madeUp = rpc("tools/list", { cursor: "page-2" }, 3);
+    expect((await gateway.send(tenant, madeUp, session)).status).toBe(400);
+    expect(server.requests).toHaveLength(seenBefore);
   });
 
   it("answers 404 for a session token of another agent or upstream", async () => {

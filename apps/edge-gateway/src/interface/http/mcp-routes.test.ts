@@ -314,7 +314,7 @@ describe("POST /mcp/:upstream refuses a body", () => {
     ["a number as cursor", rpc("tools/list", { cursor: 5 })],
     ["a null cursor", rpc("tools/list", { cursor: null })],
     ["an empty cursor", rpc("tools/list", { cursor: "" })],
-    ["a cursor over 1024", rpc("tools/list", { cursor: "c".repeat(1025) })],
+    ["a cursor over 2048", rpc("tools/list", { cursor: "c".repeat(2049) })],
     ["tools/call without params", rpc("tools/call")],
     ["tools/call without a name", rpc("tools/call", { arguments: {} })],
     ["a number as name", rpc("tools/call", { name: 5 })],
@@ -609,7 +609,7 @@ describe("tools/list", () => {
 
   it("passes the cursor and returns the next one", async () => {
     listTools.result = { tools, nextCursor: "page-3" };
-    const cursor = "c".repeat(1024);
+    const cursor = "c".repeat(2048);
 
     const response = await post(rpc("tools/list", { cursor }));
 

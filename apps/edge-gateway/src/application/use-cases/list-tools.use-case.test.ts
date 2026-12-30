@@ -10,6 +10,7 @@ import {
 } from "../../../test/builders/workspace-config.builder.ts";
 import { EventLog } from "../../../test/fakes/services/event-log.ts";
 import { FakeCredentialOpener } from "../../../test/fakes/services/fake-credential-opener.ts";
+import { FakeListCursor } from "../../../test/fakes/services/fake-list-cursor.ts";
 import { FAKE_ID_KEY, FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
 import {
   aRawTool,
@@ -44,7 +45,16 @@ const CHANGE = {
   configVersion: "7",
 };
 
+const OWNER = {
+  workspaceId: WORKSPACE_ID,
+  agentId: anAccess().agent.id,
+  upstreamId: UPSTREAM_ID,
+  baseUrl: BASE_URL,
+};
+const OPEN_SESSION = { ...SESSION, idKey: FAKE_ID_KEY };
+
 let sessionToken: FakeSessionToken;
+let listCursor: FakeListCursor;
 let credentialOpener: FakeCredentialOpener;
 let slots: FakeUpstreamSlots;
 let upstreamMcp: FakeUpstreamMcp;
@@ -56,18 +66,14 @@ let token: string;
 beforeEach(() => {
   const log = new EventLog();
   sessionToken = new FakeSessionToken();
+  listCursor = new FakeListCursor();
   credentialOpener = new FakeCredentialOpener(log);
   slots = new FakeUpstreamSlots();
   upstreamMcp = new FakeUpstreamMcp(log);
   checkedTools = new InMemoryCheckedTools();
   changeReporter = new RecordingToolChangeReporter();
   clock = new FixedClock(START);
-  token = sessionToken.seal(SESSION, {
-    workspaceId: WORKSPACE_ID,
-    agentId: anAccess().agent.id,
-    upstreamId: UPSTREAM_ID,
-    baseUrl: BASE_URL,
-  });
+  token = sessionToken.seal(SESSION, OWNER);
 });
 
 function list(
@@ -76,6 +82,7 @@ function list(
 ) {
   return new ListToolsUseCase({
     sessionToken,
+    listCursor,
     credentialOpener,
     slots,
     upstreamMcp,
@@ -173,9 +180,7 @@ describe("ListToolsUseCase access to the upstream", () => {
 
     await list({ signal: controller.signal });
 
-    expect(upstreamMcp.listed).toEqual([
-      { session: { ...SESSION, idKey: FAKE_ID_KEY }, cursor: null },
-    ]);
+    expect(upstreamMcp.listed).toEqual([{ session: OPEN_SESSION, cursor: null }]);
     expect(upstreamMcp.targets[0]?.credential).toBe(credentialOpener.returned[0]);
     controller.abort();
     expect(upstreamMcp.targets[0]?.signal.aborted).toBe(true);
@@ -264,10 +269,23 @@ describe("ListToolsUseCase filtering", () => {
   it("asks for one upstream page with the agent's cursor and returns the next one", async () => {
     upstreamMcp.pageFor = () => ({ tools: [aRawTool()], nextCursor: "page-3" });
 
-    const result = await list({ cursor: "page-2" });
+    const result = await list({ cursor: listCursor.seal("page-2", OWNER, OPEN_SESSION) });
 
     expect(upstreamMcp.listed.map(({ cursor }) => cursor)).toEqual(["page-2"]);
-    expect(result.nextCursor).toBe("page-3");
+    expect(result.nextCursor).not.toBe("page-3");
+    expect(listCursor.open(result.nextCursor ?? "", OWNER, OPEN_SESSION)).toBe("page-3");
+  });
+
+  it("refuses a cursor that does not open, and contacts nothing", async () => {
+    const foreign = listCursor.seal("page-2", { ...OWNER, agentId: "agent-2" }, OPEN_SESSION);
+
+    for (const cursor of ["page-2", foreign]) {
+      await expect(list({ cursor })).rejects.toMatchObject({
+        code: ErrorCodes.VALIDATION_FAILED,
+      });
+    }
+    expect(slots.acquiredFor).toEqual([]);
+    expect(upstreamMcp.targets).toEqual([]);
   });
 
   it("returns a null cursor after the last page", async () => {

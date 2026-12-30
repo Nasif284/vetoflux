@@ -30,6 +30,7 @@ import { RedisKeyIndexRepository } from "./infrastructure/repositories/redis-key
 import { SystemClock } from "./infrastructure/services/clock/system-clock.ts";
 import { EnvelopeCredentialOpener } from "./infrastructure/services/crypto/envelope-credential-opener.ts";
 import { HmacAgentKeyHasher } from "./infrastructure/services/crypto/hmac-agent-key-hasher.ts";
+import { SealedListCursor } from "./infrastructure/services/crypto/sealed-list-cursor.ts";
 import { SealedSessionToken } from "./infrastructure/services/crypto/sealed-session-token.ts";
 import { Sha256ToolFingerprinter } from "./infrastructure/services/crypto/sha256-tool-fingerprinter.ts";
 import { LogToolChangeReporter } from "./infrastructure/services/logging/log-tool-change-reporter.ts";
@@ -120,10 +121,8 @@ export function createEdgeGateway(
     logger,
   });
   const drain = new RequestDrain();
-  const sessionToken = new SealedSessionToken({
-    key: gatewayKeyBytes(config, "MCP_SESSION_KEY"),
-    clock,
-  });
+  const sessionKey = gatewayKeyBytes(config, "MCP_SESSION_KEY");
+  const sessionToken = new SealedSessionToken({ key: sessionKey, clock });
   const upstreamDeps = {
     sessionToken,
     credentialOpener: new EnvelopeCredentialOpener(
@@ -148,7 +147,10 @@ export function createEdgeGateway(
     checkReadiness,
     openMcpSession: new OpenMcpSessionUseCase(upstreamDeps),
     checkMcpSession: new CheckMcpSessionUseCase({ sessionToken }),
-    listTools: new ListToolsUseCase(toolDeps),
+    listTools: new ListToolsUseCase({
+      ...toolDeps,
+      listCursor: new SealedListCursor({ key: sessionKey }),
+    }),
     callTool: new CallToolUseCase({
       ...toolDeps,
       verdictClient,

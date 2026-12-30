@@ -24,7 +24,7 @@ import { newGatewayRequestId, newProgressToken, upstreamIdOf } from "./upstream-
 const CLIENT_INFO = { name: "vetoflux-gateway", version: "1" };
 // The most tools the control plane accepts from one upstream.
 const MAX_TOOLS_PER_PAGE = 1_000;
-const MAX_CURSOR_LENGTH = 1024;
+const MAX_CURSOR_BYTES = 1024;
 const INTERNAL_ERROR = -32603;
 const FIRST_RESERVED_CODE = -32099;
 const LAST_RESERVED_CODE = -32000;
@@ -186,7 +186,8 @@ function checkedCursor(value: unknown): string | null {
   if (value === undefined || value === null) {
     return null;
   }
-  if (typeof value !== "string" || value === "" || value.length > MAX_CURSOR_LENGTH) {
+  // Counted in bytes, because a sealed cursor over the agent's limit could never come back.
+  if (typeof value !== "string" || value === "" || Buffer.byteLength(value) > MAX_CURSOR_BYTES) {
     throw invalidResponse();
   }
   return value;

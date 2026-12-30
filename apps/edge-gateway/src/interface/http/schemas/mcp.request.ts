@@ -64,7 +64,7 @@ export const MCP_PARAMS_SCHEMAS = {
     properties: { requestId: requestIdSchema },
   },
   [McpMethods.PING]: anyObjectSchema,
-  [McpMethods.TOOLS_LIST]: { type: "object", properties: { cursor: text(1024) } },
+  [McpMethods.TOOLS_LIST]: { type: "object", properties: { cursor: text(2048) } },
   [McpMethods.TOOLS_CALL]: {
     type: "object",
     required: ["name"],

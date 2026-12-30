@@ -163,6 +163,8 @@ describe("StreamableHttpConnection", () => {
     ["an object as the tools", { tools: {} }],
     ["an empty cursor", { tools: [], nextCursor: "" }],
     ["a number as the cursor", { tools: [], nextCursor: 2 }],
+    // Counted in bytes, so that the sealed cursor stays short enough for the agent to send back.
+    ["a cursor over 1,024 bytes", { tools: [], nextCursor: "\u00e9".repeat(513) }],
   ])("refuses a list with %s", async (_name, result) => {
     shortRequests.answers = [json(ASKED_ID, { result })];
 
