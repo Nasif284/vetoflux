@@ -15,11 +15,15 @@ function rulesByUser(text: string): Map<string, string> {
 describe("the local stack's Redis users", () => {
   it("have exactly the rights that tests run with", () => {
     const tested = rulesByUser(
-      buildAclFile({ admin: "a1".repeat(32), s4Control: "b2".repeat(32) }),
+      buildAclFile({
+        admin: "a1".repeat(32),
+        s4Control: "b2".repeat(32),
+        s1Gateway: "d3".repeat(32),
+      }),
     );
     const local = rulesByUser(readFileSync(START_SCRIPT, "utf8"));
 
-    expect([...tested.keys()]).toEqual(["default", "s4_control"]);
+    expect([...tested.keys()]).toEqual(["default", "s4_control", "s1_gateway"]);
     expect(local).toEqual(tested);
   });
 });

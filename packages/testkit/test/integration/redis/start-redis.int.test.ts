@@ -46,12 +46,25 @@ async function loadScript(url: string, source: string): Promise<string> {
   return sha;
 }
 
+/** The seeded cfg:* values and their TTLs, as the admin sees them. */
+async function seededCfg(url: string): Promise<string[]> {
+  return [
+    await run(url, "GET cfg:v1:gw:string"),
+    await run(url, "HGET cfg:v1:gw:hash config_version"),
+    await run(url, "TTL cfg:v1:gw:string"),
+    await run(url, "TTL cfg:v1:gw:hash"),
+  ];
+}
+
 describe("startRedis", () => {
   let redis: IStartedRedis;
 
   beforeAll(async () => {
     redis = await startRedis();
     await run(redis.adminUrl, "HSET sess:v1:x field secret");
+    await run(redis.adminUrl, "SET sess:v1:string secret");
+    await run(redis.adminUrl, "SET cfg:v1:gw:string original");
+    await run(redis.adminUrl, "HSET cfg:v1:gw:hash config_version 1");
   });
 
   afterAll(async () => {
@@ -64,14 +77,19 @@ describe("startRedis", () => {
     expect(reply).toMatch(/^-NOAUTH /);
   });
 
-  it.each(["default", "s4_control"])("refuses a wrong password for %s", async (user) => {
-    const reply = await exchange(redis.adminUrl, [`AUTH ${user} ${"0".repeat(64)}`]);
+  it.each(["default", "s4_control", "s1_gateway"])(
+    "refuses a wrong password for %s",
+    async (user) => {
+      const reply = await exchange(redis.adminUrl, [`AUTH ${user} ${"0".repeat(64)}`]);
 
-    expect(reply).toMatch(/^-WRONGPASS /);
-  });
+      expect(reply).toMatch(/^-WRONGPASS /);
+    },
+  );
 
-  it("gives the two users different passwords", () => {
-    expect(new URL(redis.adminUrl).password).not.toBe(new URL(redis.s4ControlUrl).password);
+  it("gives the three users different passwords", () => {
+    const urls = [redis.adminUrl, redis.s4ControlUrl, redis.s1GatewayUrl];
+
+    expect(new Set(urls.map((url) => new URL(url).password)).size).toBe(3);
   });
 
   it("answers PING to the admin", async () => {
@@ -147,6 +165,62 @@ describe("startRedis", () => {
     const sha = await loadScript(redis.s4ControlUrl, "return redis.call('hget', KEYS[1], 'field')");
 
     expect(await run(redis.s4ControlUrl, `EVALSHA ${sha} 1 sess:v1:x`)).toMatch(/^-NOPERM /);
+  });
+
+  it("lets s1_gateway read cfg:* strings and hashes and ping", async () => {
+    const url = redis.s1GatewayUrl;
+
+    expect(await run(url, "GET cfg:v1:gw:string")).toBe("$8\r\noriginal\r\n");
+    expect(await run(url, "HMGET cfg:v1:gw:hash config_version")).toBe("*1\r\n$1\r\n1\r\n");
+    expect(await run(url, "PING")).toBe("+PONG\r\n");
+  });
+
+  it("lets s1_gateway subscribe to cfg:v1:changed", async () => {
+    const reply = await run(redis.s1GatewayUrl, "SUBSCRIBE cfg:v1:changed");
+
+    expect(reply).toBe("*3\r\n$9\r\nsubscribe\r\n$14\r\ncfg:v1:changed\r\n:1\r\n");
+  });
+
+  it.each([
+    "SET cfg:v1:gw:string changed",
+    "HSET cfg:v1:gw:hash config_version 2",
+    "DEL cfg:v1:gw:string",
+    "DEL cfg:v1:gw:hash",
+    "EXPIRE cfg:v1:gw:string 60",
+    "EXPIRE cfg:v1:gw:hash 60",
+  ])("s1_gateway cannot write cfg keys, scan, flush or read other key areas: %s", async (cmd) => {
+    expect(await run(redis.s1GatewayUrl, cmd)).toMatch(/^-NOPERM /);
+    expect(await seededCfg(redis.adminUrl)).toEqual([
+      "$8\r\noriginal\r\n",
+      "$1\r\n1\r\n",
+      ":-1\r\n",
+      ":-1\r\n",
+    ]);
+  });
+
+  it.each([
+    "GET sess:v1:string",
+    "HMGET sess:v1:x field",
+    "KEYS *",
+    "SCAN 0",
+    "FLUSHALL",
+    "FLUSHDB",
+  ])("s1_gateway cannot write cfg keys, scan, flush or read other key areas: %s", async (cmd) => {
+    expect(await run(redis.s1GatewayUrl, cmd)).toMatch(/^-NOPERM /);
+  });
+
+  it.each([
+    "PUBLISH cfg:v1:changed 1",
+    "SUBSCRIBE apr:v1:done",
+    "PSUBSCRIBE *",
+    "CONFIG GET requirepass",
+    'EVAL "return 1" 0',
+    'SCRIPT LOAD "return 1"',
+    "ACL LIST",
+    "HGETALL cfg:v1:gw:hash",
+    "HGET cfg:v1:gw:hash config_version",
+  ])("refuses s1_gateway %s", async (command) => {
+    expect(await run(redis.s1GatewayUrl, command)).toMatch(/^-NOPERM /);
   });
 });
 
