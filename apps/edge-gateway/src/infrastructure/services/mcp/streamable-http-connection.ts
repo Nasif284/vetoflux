@@ -1,5 +1,8 @@
 import type { GuardedHttpsTransport, IGuardedOperation } from "@vetoflux/mcp-transport";
-import type { IMcpSession } from "../../../application/ports/services/session-token.port.ts";
+import type {
+  IMcpSession,
+  IUpstreamSession,
+} from "../../../application/ports/services/session-token.port.ts";
 import type {
   ICallListener,
   IToolsPage,
@@ -16,6 +19,7 @@ import type { UpstreamCredential } from "../../../domain/value-objects/upstream-
 import { invalidResponse, notificationMessage, type JsonObject } from "./mcp-messages.ts";
 import { StreamableHttpCall, type IOutgoingRequest } from "./streamable-http-call.ts";
 import { toUpstreamError } from "./upstream-failure.ts";
+import { newGatewayRequestId, newProgressToken, upstreamIdOf } from "./upstream-ids.ts";
 
 const CLIENT_INFO = { name: "vetoflux-gateway", version: "1" };
 // The most tools the control plane accepts from one upstream.
@@ -42,18 +46,17 @@ export class StreamableHttpConnection implements IUpstreamConnection {
   readonly #deps: IStreamableHttpConnectionDeps;
   readonly #operations = new Set<IGuardedOperation>();
   #shortRequests: StreamableHttpCall | null = null;
-  #lastId = 0;
   #isClosed = false;
 
   constructor(deps: IStreamableHttpConnectionDeps) {
     this.#deps = deps;
   }
 
-  initialize(version: ProtocolVersion): Promise<IMcpSession> {
+  initialize(version: ProtocolVersion): Promise<IUpstreamSession> {
     return this.#run(false, async () => {
       const call = this.#shortRequestCall();
       const { message, sessionId } = await call.request({
-        id: this.#nextId(),
+        id: newGatewayRequestId(),
         method: McpMethods.INITIALIZE,
         params: { protocolVersion: version, capabilities: {}, clientInfo: CLIENT_INFO },
         session: null,
@@ -73,7 +76,7 @@ export class StreamableHttpConnection implements IUpstreamConnection {
   listTools(session: IMcpSession, cursor: string | null): Promise<IToolsPage> {
     return this.#run(false, async () => {
       const { message } = await this.#shortRequestCall().request({
-        id: this.#nextId(),
+        id: newGatewayRequestId(),
         method: McpMethods.TOOLS_LIST,
         params: cursor === null ? {} : { cursor },
         session,
@@ -104,7 +107,9 @@ export class StreamableHttpConnection implements IUpstreamConnection {
 
   cancel(session: IMcpSession, requestId: McpRequestId): Promise<void> {
     return this.#run(false, async () => {
-      const cancellation = notificationMessage(McpMethods.CANCELLED, { requestId });
+      const cancellation = notificationMessage(McpMethods.CANCELLED, {
+        requestId: upstreamIdOf(session, requestId),
+      });
       await this.#shortRequestCall().notify(cancellation, session);
     });
   }
@@ -149,11 +154,6 @@ export class StreamableHttpConnection implements IUpstreamConnection {
       maxServerRequests,
     });
   }
-
-  #nextId(): number {
-    this.#lastId += 1;
-    return this.#lastId;
-  }
 }
 
 function toolsCallRequest(
@@ -161,16 +161,17 @@ function toolsCallRequest(
   { requestId, name, arguments: toolArguments, progressToken }: IUpstreamCall,
   listener: ICallListener,
 ): IOutgoingRequest {
+  const upstreamToken = progressToken === null ? null : newProgressToken();
   return {
-    id: requestId,
+    id: upstreamIdOf(session, requestId),
     method: McpMethods.TOOLS_CALL,
     params: {
       name,
       ...(toolArguments === null ? {} : { arguments: toolArguments }),
-      ...(progressToken === null ? {} : { _meta: { progressToken } }),
+      ...(upstreamToken === null ? {} : { _meta: { progressToken: upstreamToken } }),
     },
     session,
-    progress: { token: progressToken, listener },
+    progress: { token: upstreamToken, listener },
   };
 }
 

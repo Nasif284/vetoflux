@@ -1,7 +1,7 @@
 import type { Upstream } from "../../../domain/entities/upstream.entity.ts";
 import type { ProtocolVersion } from "../../../domain/enums/protocol-version.enum.ts";
 import type { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
-import type { IMcpSession } from "./session-token.port.ts";
+import type { IMcpSession, IUpstreamSession } from "./session-token.port.ts";
 
 export type McpRequestId = string | number;
 
@@ -12,10 +12,11 @@ export interface IToolsPage {
 }
 
 export interface IUpstreamCall {
-  /** The agent's own id, so that a later cancellation names the same request. */
+  /** The agent's own id; the upstream sees another one, made from it. */
   readonly requestId: McpRequestId;
   readonly name: string;
   readonly arguments: Readonly<Record<string, unknown>> | null;
+  /** The agent's own token; the upstream sees another one. */
   readonly progressToken: McpRequestId | null;
 }
 
@@ -44,7 +45,7 @@ export interface IUpstreamTarget {
 /** Throws UPSTREAM_*, CREDENTIAL_REJECTED, or NOT_FOUND when the upstream forgot the session. */
 export interface IUpstreamConnection {
   /** Asks for this version and finishes the handshake; the session holds the version agreed on. */
-  initialize(version: ProtocolVersion): Promise<IMcpSession>;
+  initialize(version: ProtocolVersion): Promise<IUpstreamSession>;
   listTools(session: IMcpSession, cursor: string | null): Promise<IToolsPage>;
   /** Sends the call once and never again. */
   callTool(
@@ -52,6 +53,7 @@ export interface IUpstreamConnection {
     call: IUpstreamCall,
     listener: ICallListener,
   ): Promise<UpstreamAnswer>;
+  /** `requestId` is the agent's own id of the call. */
   cancel(session: IMcpSession, requestId: McpRequestId): Promise<void>;
   /** Stops what is open and drops the credential. */
   close(): void;

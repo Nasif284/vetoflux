@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { FixedClock } from "../../../../test/fakes/services/fixed-clock.ts";
 import type {
-  IMcpSession,
   ISessionOwner,
+  IUpstreamSession,
 } from "../../../application/ports/services/session-token.port.ts";
 import { ProtocolVersions } from "../../../domain/enums/protocol-version.enum.ts";
 import { SealedSessionToken } from "./sealed-session-token.ts";
@@ -18,7 +18,8 @@ const OWNER: ISessionOwner = {
   upstreamId: "44444444-4444-4444-8444-444444444444",
   baseUrl: "https://mcp.example.test/mcp",
 };
-const SESSION: IMcpSession = {
+const ID_KEY = new Uint8Array(32).fill(5);
+const SESSION: IUpstreamSession = {
   upstreamSessionId: "upstream-session-7f3a9c",
   protocolVersion: ProtocolVersions.V2025_06_18,
 };
@@ -51,6 +52,7 @@ function aPayload(overrides: Record<string, unknown> = {}): string {
     sid: "sid-1",
     ver: ProtocolVersions.V2025_06_18,
     exp: START.getTime() + DAY_MS,
+    key: Buffer.from(ID_KEY).toString("base64url"),
     ...overrides,
   });
 }
@@ -116,7 +118,7 @@ describe("SealedSessionToken", () => {
       const token = tokens.seal(SESSION, OWNER);
 
       expect(tokens.open(token, { ...OWNER, ...change })).toBeNull();
-      expect(tokens.open(token, OWNER)).toStrictEqual(SESSION);
+      expect(tokens.open(token, OWNER)).toMatchObject(SESSION);
     });
 
     it("a token sealed with another key", () => {
@@ -131,7 +133,7 @@ describe("SealedSessionToken", () => {
       const token = tokens.seal(SESSION, OWNER);
 
       clock.advance(DAY_MS - 1);
-      expect(tokens.open(token, OWNER)).toStrictEqual(SESSION);
+      expect(tokens.open(token, OWNER)).toMatchObject(SESSION);
       clock.advance(1);
       expect(tokens.open(token, OWNER)).toBeNull();
       clock.advance(DAY_MS);
@@ -148,6 +150,10 @@ describe("SealedSessionToken", () => {
       ["a text expiry", aPayload({ exp: String(START.getTime() + DAY_MS) })],
       ["a null expiry", aPayload({ exp: null })],
       ["a past expiry", aPayload({ exp: START.getTime() - 1 })],
+      ["no id key, as before it was added", aPayload({ key: undefined })],
+      ["a short id key", aPayload({ key: "A".repeat(42) })],
+      ["a long id key", aPayload({ key: "A".repeat(44) })],
+      ["a number as the id key", aPayload({ key: 5 })],
       ["an array", "[]"],
       ["JSON null", "null"],
       ["a bare string", '"sid-1"'],
@@ -184,7 +190,7 @@ describe("SealedSessionToken", () => {
     )("returns $upstreamSessionId with $protocolVersion", (session) => {
       const { tokens } = aSetup();
 
-      expect(tokens.open(tokens.seal(session, OWNER), OWNER)).toStrictEqual(session);
+      expect(tokens.open(tokens.seal(session, OWNER), OWNER)).toMatchObject(session);
     });
 
     it("opens the documented token layout", () => {
@@ -193,6 +199,7 @@ describe("SealedSessionToken", () => {
       expect(tokens.open(handSealed(aPayload()), OWNER)).toStrictEqual({
         upstreamSessionId: "sid-1",
         protocolVersion: ProtocolVersions.V2025_06_18,
+        idKey: ID_KEY,
       });
     });
 
@@ -200,7 +207,7 @@ describe("SealedSessionToken", () => {
       const { clock, tokens } = aSetup();
       const otherPod = new SealedSessionToken({ key: aKey(), clock });
 
-      expect(otherPod.open(tokens.seal(SESSION, OWNER), OWNER)).toStrictEqual(SESSION);
+      expect(otherPod.open(tokens.seal(SESSION, OWNER), OWNER)).toMatchObject(SESSION);
     });
 
     it("gives a base64url token that does not show the upstream session id", () => {
@@ -212,6 +219,17 @@ describe("SealedSessionToken", () => {
       expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
       expect(token).not.toContain(sid);
       expect(Buffer.from(token, "base64url").toString("latin1")).not.toContain(sid);
+    });
+
+    it("gives every session its own 32-byte id key, the same at each opening", () => {
+      const { tokens } = aSetup();
+      const token = tokens.seal(SESSION, OWNER);
+
+      const first = tokens.open(token, OWNER)?.idKey;
+
+      expect(first).toHaveLength(32);
+      expect(tokens.open(token, OWNER)?.idKey).toEqual(first);
+      expect(tokens.open(tokens.seal(SESSION, OWNER), OWNER)?.idKey).not.toEqual(first);
     });
 
     it("gives a different token on every seal", () => {
@@ -228,9 +246,9 @@ describe("SealedSessionToken", () => {
 
       key.fill(0);
 
-      expect(tokens.open(before, OWNER)).toStrictEqual(SESSION);
+      expect(tokens.open(before, OWNER)).toMatchObject(SESSION);
       const fresh = new SealedSessionToken({ key: aKey(), clock });
-      expect(fresh.open(tokens.seal(SESSION, OWNER), OWNER)).toStrictEqual(SESSION);
+      expect(fresh.open(tokens.seal(SESSION, OWNER), OWNER)).toMatchObject(SESSION);
     });
   });
 });

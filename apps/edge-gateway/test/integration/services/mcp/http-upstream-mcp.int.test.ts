@@ -42,6 +42,7 @@ const LIMITS: IUpstreamMcpLimits = {
 const SESSION: IMcpSession = {
   upstreamSessionId: "session-1",
   protocolVersion: ProtocolVersions.V2025_06_18,
+  idKey: new Uint8Array(32).fill(1),
 };
 const CALL: IUpstreamCall = {
   requestId: "agent-7",
@@ -49,6 +50,7 @@ const CALL: IUpstreamCall = {
   arguments: { text: "hello" },
   progressToken: "p-1",
 };
+const UPSTREAM_ID = expect.stringMatching(/^vf-[\w-]{43}$/) as unknown;
 const ANSWER_MODES: FakeMcpAnswerMode[] = ["json", "event_stream"];
 
 let certificate: ITestCertificate;
@@ -268,7 +270,8 @@ describe("HttpUpstreamMcp", () => {
       const session = await connection.initialize(ProtocolVersions.V2025_06_18);
 
       expect(session.upstreamSessionId).toBeNull();
-      expect((await connection.listTools(session, null)).tools).toHaveLength(1);
+      const opened = { ...session, idKey: SESSION.idKey };
+      expect((await connection.listTools(opened, null)).tools).toHaveLength(1);
     });
   });
 
@@ -343,9 +346,13 @@ describe("HttpUpstreamMcp", () => {
       expect(server.requests).toHaveLength(1);
       expect(server.requests[0]?.body).toEqual({
         jsonrpc: "2.0",
-        id: "agent-7",
+        id: UPSTREAM_ID,
         method: "tools/call",
-        params: { name: "echo", arguments: { text: "hello" }, _meta: { progressToken: "p-1" } },
+        params: {
+          name: "echo",
+          arguments: { text: "hello" },
+          _meta: { progressToken: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown },
+        },
       });
     });
 
@@ -380,7 +387,7 @@ describe("HttpUpstreamMcp", () => {
       expect(server.requests[0]?.headers.authorization).toBeUndefined();
       expect(server.requests[0]?.body).toEqual({
         jsonrpc: "2.0",
-        id: 5,
+        id: UPSTREAM_ID,
         method: "tools/call",
         params: { name: "echo" },
       });
@@ -553,7 +560,7 @@ describe("HttpUpstreamMcp", () => {
       body: {
         jsonrpc: "2.0",
         method: "notifications/cancelled",
-        params: { requestId: "agent-7" },
+        params: { requestId: UPSTREAM_ID },
       },
     });
   });

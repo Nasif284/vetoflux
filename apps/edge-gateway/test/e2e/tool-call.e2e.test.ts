@@ -1,5 +1,9 @@
 import { ToolStatus } from "@vetoflux/proto";
-import { FakeCallBehaviours, type FakeMcpAnswerMode } from "@vetoflux/testkit/mcp";
+import {
+  FakeCallBehaviours,
+  type FakeMcpAnswerMode,
+  type FakeMcpServer,
+} from "@vetoflux/testkit/mcp";
 import { startRedis, type IStartedRedis } from "@vetoflux/testkit/redis";
 import type { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -66,6 +70,13 @@ beforeEach(() => {
   verdictClient.requests.length = 0;
 });
 
+const CANCEL = {
+  jsonrpc: "2.0",
+  method: "notifications/cancelled",
+  params: { requestId: CALL.id },
+};
+const bodiesSeenBy = ({ requests }: FakeMcpServer) =>
+  requests.map(({ body }) => body as Readonly<Record<string, unknown>>);
 const callsIn = (methods: unknown[]): number =>
   methods.filter((method) => method === "tools/call").length;
 
@@ -134,7 +145,14 @@ describe("a tools/call with an allow verdict", () => {
     );
     expect(callsIn(methodsSeenBy(server))).toBe(1);
     const forwarded = server.requests.at(-1);
-    expect(forwarded?.body).toEqual(CALL);
+    expect(forwarded?.body).toEqual({
+      ...CALL,
+      id: expect.stringMatching(/^vf-/) as unknown,
+      params: {
+        ...CALL.params,
+        _meta: { progressToken: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown },
+      },
+    });
     expect(JSON.stringify(forwarded)).not.toContain(tenant.key);
     const names = Object.keys(forwarded?.headers ?? {});
     expect(names.filter((name) => /^(cookie$|x-)/.test(name))).toEqual([]);
@@ -220,6 +238,36 @@ describe("a tools/call with an allow verdict", () => {
     expect(messagesOf(answer)).toEqual([
       { jsonrpc: "2.0", id: 1, error: { code: -32603, message: "forged" } },
     ]);
+  });
+
+  it("a cancellation from another pod names the same upstream id", async () => {
+    const server = await startUpstream();
+    const tenant = await publishTenant(admin, server);
+    const session = await openSession(gateway, tenant);
+    await gateway.send(tenant, CALL, session);
+    const otherPod = await startGateway({ redisUrl: redis.s1GatewayUrl, edges: LOCAL });
+    await otherPod.waitUntilReady();
+    const callId = bodiesSeenBy(server).at(-1)?.["id"];
+
+    await otherPod.send(tenant, CANCEL, session);
+
+    expect(callId).toMatch(/^vf-/);
+    expect(bodiesSeenBy(server).at(-1)).toMatchObject({ params: { requestId: callId } });
+  });
+
+  it("an agent cannot cancel the call of another agent on an upstream without sessions", async () => {
+    const server = await startUpstream({ sessionless: true });
+    const [owner, other] = [await publishTenant(admin, server), await publishTenant(admin, server)];
+    const ownSession = await openSession(gateway, owner);
+    const otherSession = await openSession(gateway, other);
+    await gateway.send(owner, CALL, ownSession);
+    const callId = bodiesSeenBy(server).at(-1)?.["id"];
+
+    await gateway.send(other, CANCEL, otherSession);
+
+    const cancellation = bodiesSeenBy(server).at(-1);
+    expect(cancellation).toMatchObject({ method: "notifications/cancelled" });
+    expect(cancellation).not.toMatchObject({ params: { requestId: callId } });
   });
 
   it("can cancel while all 20 upstream slots of the agent are taken", async () => {

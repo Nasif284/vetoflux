@@ -6,6 +6,7 @@ import type {
   ICallListener,
   ICallProgress,
   IUpstreamCall,
+  McpRequestId,
 } from "../../../application/ports/services/upstream-mcp.port.ts";
 import { ProtocolVersions } from "../../../domain/enums/protocol-version.enum.ts";
 import { UpstreamCredential } from "../../../domain/value-objects/upstream-credential.value-object.ts";
@@ -14,6 +15,7 @@ import { StreamableHttpConnection } from "./streamable-http-connection.ts";
 const SESSION: IMcpSession = {
   upstreamSessionId: "session-1",
   protocolVersion: ProtocolVersions.V2025_06_18,
+  idKey: new Uint8Array(32).fill(1),
 };
 const CALL: IUpstreamCall = {
   requestId: "agent-1",
@@ -21,6 +23,20 @@ const CALL: IUpstreamCall = {
   arguments: null,
   progressToken: "p-1",
 };
+
+// Stand for the id and the progress token of the request that is being answered.
+const ASKED_ID = "<asked-id>";
+const ASKED_TOKEN = "<asked-token>";
+
+interface ISentMessage {
+  readonly id?: string;
+  readonly params?: {
+    readonly requestId?: string;
+    readonly _meta?: { readonly progressToken: string };
+  };
+}
+
+const sentBy = ({ body }: IGuardedRequest): ISentMessage => JSON.parse(body ?? "") as ISentMessage;
 
 interface IScriptedAnswer {
   readonly status?: number;
@@ -40,7 +56,11 @@ class ScriptedTransport {
     return {
       request: (request) => {
         this.requests.push(request);
-        const { status = 200, headers = {}, body = "" } = this.answers.shift() ?? {};
+        const { status = 200, headers = {}, body: script = "" } = this.answers.shift() ?? {};
+        const { id = "", params } = sentBy(request);
+        const body = script
+          .replaceAll(ASKED_ID, id)
+          .replaceAll(ASKED_TOKEN, params?._meta?.progressToken ?? "");
         return Promise.resolve({
           status,
           headers: { "content-type": "application/json", ...headers },
@@ -100,7 +120,7 @@ const progressed = (params: Record<string, unknown>) => ({
   method: "notifications/progress",
   params,
 });
-const RESULT = { id: "agent-1", result: { ok: true } };
+const RESULT = { id: ASKED_ID, result: { ok: true } };
 
 function call(...answers: IScriptedAnswer[]) {
   calls.answers = answers;
@@ -109,7 +129,7 @@ function call(...answers: IScriptedAnswer[]) {
 
 describe("StreamableHttpConnection", () => {
   it("keeps the credential on the upstream's own origin", async () => {
-    await call(json("agent-1", { result: {} }));
+    await call(json(ASKED_ID, { result: {} }));
 
     expect(calls.targets).toHaveLength(1);
     expect(calls.targets[0]).toMatchObject({
@@ -122,8 +142,8 @@ describe("StreamableHttpConnection", () => {
 
   it("shares one operation, and so one time limit, between the pages of a list", async () => {
     shortRequests.answers = [
-      json(1, { result: { tools: [], nextCursor: "two" } }),
-      json(2, { result: { tools: [], nextCursor: null } }),
+      json(ASKED_ID, { result: { tools: [], nextCursor: "two" } }),
+      json(ASKED_ID, { result: { tools: [], nextCursor: null } }),
     ];
 
     await expect(connection.listTools(SESSION, null)).resolves.toEqual({
@@ -144,7 +164,7 @@ describe("StreamableHttpConnection", () => {
     ["an empty cursor", { tools: [], nextCursor: "" }],
     ["a number as the cursor", { tools: [], nextCursor: 2 }],
   ])("refuses a list with %s", async (_name, result) => {
-    shortRequests.answers = [json(1, { result })];
+    shortRequests.answers = [json(ASKED_ID, { result })];
 
     await expect(connection.listTools(SESSION, null)).rejects.toMatchObject({
       code: ErrorCodes.UPSTREAM_INVALID_RESPONSE,
@@ -156,7 +176,7 @@ describe("StreamableHttpConnection", () => {
     async (sessionId) => {
       shortRequests.answers = [
         {
-          ...json(1, { result: { protocolVersion: "2025-06-18" } }),
+          ...json(ASKED_ID, { result: { protocolVersion: "2025-06-18" } }),
           headers: { "mcp-session-id": sessionId },
         },
       ];
@@ -170,7 +190,7 @@ describe("StreamableHttpConnection", () => {
 
   it("fails the handshake when the upstream refuses the initialized message", async () => {
     shortRequests.answers = [
-      json(1, { result: { protocolVersion: "2025-06-18" } }),
+      json(ASKED_ID, { result: { protocolVersion: "2025-06-18" } }),
       { status: 500 },
     ];
 
@@ -192,10 +212,10 @@ describe("StreamableHttpConnection", () => {
   it("passes on only finite progress numbers for its own token", async () => {
     await call(
       events(
-        progressed({ progressToken: "p-1", progress: 1, total: 2, message: "text" }),
-        progressed({ progressToken: "p-1", progress: "2" }),
+        progressed({ progressToken: ASKED_TOKEN, progress: 1, total: 2, message: "text" }),
+        progressed({ progressToken: ASKED_TOKEN, progress: "2" }),
         progressed({ progressToken: "p-2", progress: 3 }),
-        progressed({ progressToken: "p-1", progress: 4, total: "many" }),
+        progressed({ progressToken: ASKED_TOKEN, progress: 4, total: "many" }),
         { method: "notifications/message", params: { data: "a log line" } },
         RESULT,
       ),
@@ -220,8 +240,8 @@ describe("StreamableHttpConnection", () => {
   });
 
   it.each([
-    ["as JSON", json("agent-1", { result: { text: "x".repeat(5_000) } })],
-    ["as an event", events({ id: "agent-1", result: { text: "x".repeat(5_000) } })],
+    ["as JSON", json(ASKED_ID, { result: { text: "x".repeat(5_000) } })],
+    ["as an event", events({ id: ASKED_ID, result: { text: "x".repeat(5_000) } })],
   ])("refuses a message over the limit %s", async (_name, answer) => {
     await expect(call(answer)).rejects.toMatchObject({
       code: ErrorCodes.UPSTREAM_INVALID_RESPONSE,
@@ -237,12 +257,12 @@ describe("StreamableHttpConnection", () => {
     [-32602, -32602],
   ])("passes the upstream error code %i on as %i", async (code, expected) => {
     await expect(
-      call(json("agent-1", { error: { code, message: "no", data: { approval_id: "x" } } })),
+      call(json(ASKED_ID, { error: { code, message: "no", data: { approval_id: "x" } } })),
     ).resolves.toEqual({ kind: "error", code: expected, message: "no" });
   });
 
   it("closes every operation, and opens none afterwards", async () => {
-    await call(json("agent-1", { result: {} }));
+    await call(json(ASKED_ID, { result: {} }));
     await connection.cancel(SESSION, "agent-1");
 
     connection.close();
@@ -254,7 +274,8 @@ describe("StreamableHttpConnection", () => {
 });
 
 it("refuses a list page with more than 1,000 tools", async () => {
-  const tools = (count: number) => json(1, { result: { tools: Array<number>(count).fill(0) } });
+  const tools = (count: number) =>
+    json(ASKED_ID, { result: { tools: Array<number>(count).fill(0) } });
   shortRequests.answers = [tools(1_001)];
 
   await expect(connection.listTools(SESSION, null)).rejects.toMatchObject({
@@ -270,4 +291,65 @@ it("drops the answers to its own refusals and notifications, so their sockets cl
 
   expect(calls.requests.map(({ discardsBody }) => discardsBody)).toEqual([undefined, true, true]);
   expect(shortRequests.requests.map(({ discardsBody }) => discardsBody)).toEqual([true]);
+});
+
+describe("the ids an upstream sees", () => {
+  const done = json(ASKED_ID, { result: { tools: [] } });
+
+  async function idOfCall(requestId: McpRequestId, session = SESSION): Promise<unknown> {
+    calls.answers = [done];
+    await connection.callTool(session, { ...CALL, requestId }, listener);
+    return sentBy(calls.requests.at(-1) as IGuardedRequest).id;
+  }
+
+  it("sends neither the agent's request id nor its progress token upstream", async () => {
+    const call = { ...CALL, requestId: "id-marker", progressToken: "token-marker" };
+    calls.answers = [done, done];
+
+    await connection.callTool(SESSION, call, listener);
+    await connection.callTool(SESSION, call, listener);
+    await connection.cancel(SESSION, "id-marker");
+
+    const sent = [...calls.requests, ...shortRequests.requests].map(({ body }) => body).join("");
+    expect(sent).not.toContain("marker");
+    const [first, second] = calls.requests.map((request) => sentBy(request).params?._meta);
+    expect(first?.progressToken).toMatch(/^[0-9a-f-]{36}$/);
+    expect(first?.progressToken).not.toBe(second?.progressToken);
+  });
+
+  it("gives each agent id and each session an upstream id of its own", async () => {
+    const other = { ...SESSION, idKey: new Uint8Array(32).fill(2) };
+    const ids = [
+      await idOfCall("1"),
+      await idOfCall(1),
+      await idOfCall("2"),
+      await idOfCall("1", other),
+    ];
+
+    expect(new Set(ids).size).toBe(4);
+    ids.forEach((id) => {
+      expect(id).toMatch(/^vf-[\w-]{43}$/);
+    });
+  });
+
+  it("names the same upstream id in a call and in its cancellation", async () => {
+    const id = await idOfCall(7);
+
+    await connection.cancel({ ...SESSION }, 7);
+
+    expect(sentBy(shortRequests.requests[0] as IGuardedRequest).params?.requestId).toBe(id);
+  });
+
+  it("a call and a list open at the same time have different ids", async () => {
+    shortRequests.answers = [done, done];
+    await connection.listTools(SESSION, null);
+    await connection.listTools(SESSION, null);
+
+    const lists = shortRequests.requests.map((request) => sentBy(request).id);
+
+    expect(new Set([...lists, await idOfCall(1)]).size).toBe(3);
+    lists.forEach((id) => {
+      expect(id).toMatch(/^vfg-/);
+    });
+  });
 });

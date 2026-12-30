@@ -7,7 +7,7 @@ import {
 } from "../../../test/builders/workspace-config.builder.ts";
 import { EventLog } from "../../../test/fakes/services/event-log.ts";
 import { FakeCredentialOpener } from "../../../test/fakes/services/fake-credential-opener.ts";
-import { FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
+import { FAKE_ID_KEY, FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
 import { FakeUpstreamMcp } from "../../../test/fakes/services/fake-upstream-mcp.ts";
 import { FakeUpstreamSlots } from "../../../test/fakes/services/fake-upstream-slots.ts";
 import { ProtocolVersions } from "../../domain/enums/protocol-version.enum.ts";
@@ -130,7 +130,9 @@ describe("CancelCallUseCase", () => {
 
     await cancel({ signal: controller.signal });
 
-    expect(upstreamMcp.cancelled).toEqual([{ session: SESSION, requestId: 41 }]);
+    expect(upstreamMcp.cancelled).toEqual([
+      { session: { ...SESSION, idKey: FAKE_ID_KEY }, requestId: 41 },
+    ]);
     expect(upstreamMcp.initialized).toEqual([]);
     expect(upstreamMcp.targets[0]?.credential).toBe(credentialOpener.returned[0]);
     controller.abort();

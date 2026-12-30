@@ -143,6 +143,19 @@ describe("FakeMcpServer", () => {
       });
     });
 
+    it("refuses an id already used in the session, until the next initialize", async () => {
+      await startCalls();
+      await send("POST", "/mcp", CALL, SESSION);
+
+      const list = rpc(7, "tools/list");
+      expect((await send("POST", "/mcp", list, SESSION)).statusCode).toBe(400);
+      const text = { ...CALL, id: "7" };
+      expect((await send("POST", "/mcp", text, SESSION)).statusCode).toBe(200);
+
+      await send("POST", "/mcp", INITIALIZE);
+      expect((await send("POST", "/mcp", CALL, SESSION)).statusCode).toBe(200);
+    });
+
     it("streams progress before the result", async () => {
       await startCalls(FakeCallBehaviours.PROGRESS);
 

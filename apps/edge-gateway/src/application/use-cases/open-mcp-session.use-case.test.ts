@@ -115,7 +115,9 @@ describe("OpenMcpSessionUseCase", () => {
       upstreamId: access.upstream.id,
       baseUrl: "https://mcp.example.test/mcp",
     };
-    expect(sessionToken.open(opened.sessionToken, owner)).toEqual(upstreamMcp.sessionToReturn);
+    expect(sessionToken.open(opened.sessionToken, owner)).toMatchObject(
+      upstreamMcp.sessionToReturn,
+    );
   });
 
   it("connects with the opened credential and the request's signal, then releases both", async () => {

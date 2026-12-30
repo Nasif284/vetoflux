@@ -1,4 +1,7 @@
-import type { IMcpSession } from "../../../src/application/ports/services/session-token.port.ts";
+import type {
+  IMcpSession,
+  IUpstreamSession,
+} from "../../../src/application/ports/services/session-token.port.ts";
 import type {
   ICallListener,
   IToolsPage,
@@ -26,7 +29,7 @@ export class FakeUpstreamMcp implements IUpstreamMcp {
   readonly called: { session: IMcpSession; call: IUpstreamCall; listener: ICallListener }[] = [];
   readonly cancelled: { session: IMcpSession; requestId: McpRequestId }[] = [];
 
-  sessionToReturn: IMcpSession = {
+  sessionToReturn: IUpstreamSession = {
     upstreamSessionId: "upstream-session-1",
     protocolVersion: ProtocolVersions.V2025_06_18,
   };

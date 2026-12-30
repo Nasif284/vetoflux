@@ -1,14 +1,16 @@
-import { open, seal, sha256 } from "@vetoflux/crypto";
+import { open, randomToken, seal, sha256 } from "@vetoflux/crypto";
 import type { IClock } from "../../../application/ports/services/clock.port.ts";
 import type {
   IMcpSession,
   ISessionOwner,
   ISessionToken,
+  IUpstreamSession,
 } from "../../../application/ports/services/session-token.port.ts";
 import { ProtocolNegotiation } from "../../../domain/services/protocol-negotiation.ts";
 
 const KEY_BYTES = 32;
 const NONCE_BYTES = 12;
+const ID_KEY_BYTES = 32;
 const LIFETIME_MS = 24 * 60 * 60 * 1000;
 // Room for an upstream session id of 1,024 characters.
 const MAX_TOKEN_LENGTH = 4096;
@@ -30,12 +32,13 @@ export class SealedSessionToken implements ISessionToken {
     this.#clock = clock;
   }
 
-  seal({ upstreamSessionId, protocolVersion }: IMcpSession, owner: ISessionOwner): string {
+  seal({ upstreamSessionId, protocolVersion }: IUpstreamSession, owner: ISessionOwner): string {
     const expiresAt = this.#clock.now().getTime() + LIFETIME_MS;
     const payload = JSON.stringify({
       sid: upstreamSessionId,
       ver: protocolVersion,
       exp: expiresAt,
+      key: randomToken(ID_KEY_BYTES),
     });
     const { nonce, ciphertext } = seal(this.#key, encoder.encode(payload), bindingOf(owner));
     return Buffer.concat([nonce, ciphertext]).toString("base64url");
@@ -59,14 +62,18 @@ export class SealedSessionToken implements ISessionToken {
   }
 
   #read(plaintext: Uint8Array): IMcpSession | null {
-    const { sid, ver, exp } = parsePayload(plaintext);
+    const { sid, ver, exp, key } = parsePayload(plaintext);
     const protocolVersion = typeof ver === "string" ? ProtocolNegotiation.supported(ver) : null;
     // Security: written as "still before", so an expiry that is not a number counts as expired.
     const isAlive = typeof exp === "number" && this.#clock.now().getTime() < exp;
-    if (!isAlive || protocolVersion === null || (sid !== null && typeof sid !== "string")) {
+    const idKey = typeof key === "string" ? new Uint8Array(Buffer.from(key, "base64url")) : null;
+    if (!isAlive || protocolVersion === null || idKey?.length !== ID_KEY_BYTES) {
       return null;
     }
-    return { upstreamSessionId: sid, protocolVersion };
+    if (sid !== null && typeof sid !== "string") {
+      return null;
+    }
+    return { upstreamSessionId: sid, protocolVersion, idKey };
   }
 }
 

@@ -10,7 +10,7 @@ import {
 } from "../../../test/builders/workspace-config.builder.ts";
 import { EventLog } from "../../../test/fakes/services/event-log.ts";
 import { FakeCredentialOpener } from "../../../test/fakes/services/fake-credential-opener.ts";
-import { FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
+import { FAKE_ID_KEY, FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
 import {
   aRawTool,
   FakeToolFingerprinter,
@@ -173,7 +173,9 @@ describe("ListToolsUseCase access to the upstream", () => {
 
     await list({ signal: controller.signal });
 
-    expect(upstreamMcp.listed).toEqual([{ session: SESSION, cursor: null }]);
+    expect(upstreamMcp.listed).toEqual([
+      { session: { ...SESSION, idKey: FAKE_ID_KEY }, cursor: null },
+    ]);
     expect(upstreamMcp.targets[0]?.credential).toBe(credentialOpener.returned[0]);
     controller.abort();
     expect(upstreamMcp.targets[0]?.signal.aborted).toBe(true);

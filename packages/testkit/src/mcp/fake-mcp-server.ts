@@ -142,6 +142,7 @@ export class FakeMcpServer {
   #sseStream: ServerResponse | null = null;
   #afterServerError: (() => void) | null = null;
   #listCalls = 0;
+  readonly #usedIds = new Set<unknown>();
   readonly requests: IFakeMcpRequest[] = [];
   /** Calls whose client left before the answer was complete. */
   abandonedCalls = 0;
@@ -241,6 +242,13 @@ export class FakeMcpServer {
       response.writeHead(202).end();
       return;
     }
+    if (initialize) this.#usedIds.clear();
+    // The protocol allows each request id once in a session.
+    if (this.#usedIds.has(body.id)) {
+      response.writeHead(400).end();
+      return;
+    }
+    this.#usedIds.add(body.id);
     if (initialize && !sessionless) response.setHeader("mcp-session-id", SESSION_ID);
     if (body.method === "tools/call") {
       this.#answerCall(body, request.headers.authorization ?? "", response);

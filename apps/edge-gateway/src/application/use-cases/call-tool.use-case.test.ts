@@ -11,7 +11,7 @@ import {
 } from "../../../test/builders/workspace-config.builder.ts";
 import { EventLog } from "../../../test/fakes/services/event-log.ts";
 import { FakeCredentialOpener } from "../../../test/fakes/services/fake-credential-opener.ts";
-import { FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
+import { FAKE_ID_KEY, FakeSessionToken } from "../../../test/fakes/services/fake-session-token.ts";
 import {
   aRawTool,
   FakeToolFingerprinter,
@@ -365,7 +365,7 @@ describe("CallToolUseCase verdict gate", () => {
 
     expect(answer).toBe(upstreamMcp.answer);
     expect(upstreamMcp.called).toHaveLength(1);
-    expect(upstreamMcp.called[0]?.session).toEqual(SESSION);
+    expect(upstreamMcp.called[0]?.session).toEqual({ ...SESSION, idKey: FAKE_ID_KEY });
     expect(upstreamMcp.called[0]?.call).toEqual(CALL);
     expect(upstreamMcp.called[0]?.listener).toBe(LISTENER);
     expect(upstreamMcp.targets.at(-1)?.credential).toBe(credentialOpener.returned[0]);
@@ -413,7 +413,9 @@ describe("CallToolUseCase live definition check", () => {
 
     await call();
 
-    expect(upstreamMcp.listed).toEqual([{ session: SESSION, cursor: null }]);
+    expect(upstreamMcp.listed).toEqual([
+      { session: { ...SESSION, idKey: FAKE_ID_KEY }, cursor: null },
+    ]);
     expect(log.events.indexOf("credential.open")).toBeLessThan(
       log.events.indexOf("upstream.listTools"),
     );

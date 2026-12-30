@@ -11,7 +11,7 @@ import {
   type IGuardedRequest,
   type IGuardedResponse,
 } from "@vetoflux/mcp-transport";
-import type { IMcpSession } from "../../../application/ports/services/session-token.port.ts";
+import type { IUpstreamSession } from "../../../application/ports/services/session-token.port.ts";
 import type {
   ICallListener,
   McpRequestId,
@@ -43,12 +43,12 @@ export interface IStreamableHttpCallDeps {
 }
 
 export interface IOutgoingRequest {
-  readonly id: McpRequestId;
+  readonly id: string;
   readonly method: string;
   readonly params: JsonObject;
   /** Null before the upstream has opened a session. */
-  readonly session: IMcpSession | null;
-  readonly progress?: { readonly token: McpRequestId | null; readonly listener: ICallListener };
+  readonly session: IUpstreamSession | null;
+  readonly progress?: { readonly token: string | null; readonly listener: ICallListener };
 }
 
 export interface IReceivedAnswer {
@@ -91,12 +91,12 @@ export class StreamableHttpCall {
   }
 
   /** Sends a message that has no answer to read. */
-  async notify(message: JsonObject, session: IMcpSession): Promise<void> {
+  async notify(message: JsonObject, session: IUpstreamSession): Promise<void> {
     this.#checkAccepted(await this.#post(message, session, { discardsBody: true }), session);
   }
 
   /** Throws unless the upstream accepts the message. */
-  #checkAccepted(response: IGuardedResponse, session: IMcpSession | null): void {
+  #checkAccepted(response: IGuardedResponse, session: IUpstreamSession | null): void {
     if (response.status === NOT_FOUND && session !== null && session.upstreamSessionId !== null) {
       throw EdgeGatewayErrors.sessionNotFound();
     }
@@ -106,7 +106,7 @@ export class StreamableHttpCall {
   // Security: every header is written here; none comes from the agent's request.
   #post(
     message: JsonObject,
-    session: IMcpSession | null,
+    session: IUpstreamSession | null,
     options: Pick<IGuardedRequest, "discardsBody"> = {},
   ): Promise<IGuardedResponse> {
     return this.#deps.operation.request({
@@ -123,7 +123,7 @@ export class StreamableHttpCall {
   }
 
   // Security: an upstream may not ask the agent for anything, such as a model call or a file.
-  async #refuse(id: McpRequestId, session: IMcpSession | null): Promise<void> {
+  async #refuse(id: McpRequestId, session: IUpstreamSession | null): Promise<void> {
     this.#serverRequests += 1;
     if (this.#serverRequests > this.#deps.maxServerRequests) {
       throw invalidResponse();
@@ -151,7 +151,7 @@ export class StreamableHttpCall {
   }
 }
 
-function sessionHeaders(session: IMcpSession | null): Record<string, string> {
+function sessionHeaders(session: IUpstreamSession | null): Record<string, string> {
   if (session === null) {
     return {};
   }
