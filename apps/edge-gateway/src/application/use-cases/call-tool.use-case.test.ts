@@ -457,7 +457,7 @@ describe("CallToolUseCase live definition check", () => {
     expect(changeReporter.reported).toContainEqual({
       workspaceId: WORKSPACE_ID,
       upstreamId: UPSTREAM_ID,
-      toolId: aTool().id,
+      toolIds: [aTool().id],
       configVersion: "7",
     });
   });

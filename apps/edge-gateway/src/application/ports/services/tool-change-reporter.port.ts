@@ -1,11 +1,12 @@
-export interface IToolChange {
+export interface IToolChanges {
   readonly workspaceId: string;
   readonly upstreamId: string;
-  readonly toolId: string;
+  /** Every changed tool of one listed page. */
+  readonly toolIds: readonly string[];
   readonly configVersion: string;
 }
 
 export interface IToolChangeReporter {
-  /** Called on every sighting; reports each change once per config version. */
-  report(change: IToolChange): void;
+  /** Called on every sighting; writes one line for what is new since the last one. */
+  report(changes: IToolChanges): void;
 }

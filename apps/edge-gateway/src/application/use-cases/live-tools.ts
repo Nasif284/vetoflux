@@ -39,6 +39,7 @@ export class LiveTools {
   /** Returns only tools the config knows; `listedAt` is the time before the upstream was asked. */
   record(access: IAuthorizedAgent, rawTools: readonly unknown[], listedAt: Date): IListedTool[] {
     const listed = this.#readPage(access.upstream, rawTools);
+    const changedIds: string[] = [];
     for (const { name, hashes } of listed) {
       const tool = access.upstream.tool(name);
       if (tool === null) {
@@ -47,13 +48,16 @@ export class LiveTools {
       this.#remember(access, name, { hashes, checkedAt: listedAt });
       const isApproved = tool.status === ToolStatuses.ACTIVE && tool.approved !== null;
       if (isApproved && !this.#rules.isUnchanged(tool, hashes)) {
-        this.#changeReporter.report({
-          workspaceId: access.config.workspaceId.value,
-          upstreamId: access.upstream.id,
-          toolId: tool.id,
-          configVersion: access.config.version.toString(),
-        });
+        changedIds.push(tool.id);
       }
+    }
+    if (changedIds.length > 0) {
+      this.#changeReporter.report({
+        workspaceId: access.config.workspaceId.value,
+        upstreamId: access.upstream.id,
+        toolIds: changedIds,
+        configVersion: access.config.version.toString(),
+      });
     }
     return listed;
   }

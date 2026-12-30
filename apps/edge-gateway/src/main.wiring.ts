@@ -55,7 +55,7 @@ const UPSTREAM_SLOTS = { perAgent: 20, perWorkspace: 100, total: 500 };
 // Security: its own slots, so an agent with hanging calls can still stop one.
 const CANCEL_SLOTS = { perAgent: 5, perWorkspace: 25, total: 100 };
 const MAX_CHECKED_TOOLS = 20_000;
-const MAX_REMEMBERED_CHANGES = 1_000;
+const REPORTED_CHANGES = { maxUpstreams: 1_000, maxToolsPerUpstream: 100 };
 const MIB = 1024 * 1024;
 const REQUEST_LIMITS = {
   openRequests: { perAgent: 40, perWorkspace: 200, total: 1_000 },
@@ -143,7 +143,7 @@ export function createEdgeGateway(
     ...upstreamDeps,
     fingerprinter: new Sha256ToolFingerprinter(),
     checkedTools: new InMemoryCheckedTools({ maxTools: MAX_CHECKED_TOOLS }),
-    changeReporter: new LogToolChangeReporter({ logger, maxRemembered: MAX_REMEMBERED_CHANGES }),
+    changeReporter: new LogToolChangeReporter({ logger, ...REPORTED_CHANGES }),
     rules: new ToolRules({ sameBytes: constantTimeEqual }),
     clock,
   };

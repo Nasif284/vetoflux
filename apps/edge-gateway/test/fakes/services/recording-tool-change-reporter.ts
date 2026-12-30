@@ -1,12 +1,12 @@
 import type {
-  IToolChange,
+  IToolChanges,
   IToolChangeReporter,
 } from "../../../src/application/ports/services/tool-change-reporter.port.ts";
 
 export class RecordingToolChangeReporter implements IToolChangeReporter {
-  readonly reported: IToolChange[] = [];
+  readonly reported: IToolChanges[] = [];
 
-  report(change: IToolChange): void {
-    this.reported.push(change);
+  report(changes: IToolChanges): void {
+    this.reported.push(changes);
   }
 }
