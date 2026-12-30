@@ -16,6 +16,14 @@ describe("EdgeGatewayErrors", () => {
       ErrorCodes.GATEWAY_UNAVAILABLE,
     ],
     [
+      "browserRequestRefused",
+      () => EdgeGatewayErrors.browserRequestRefused(),
+      ErrorCodes.FORBIDDEN,
+    ],
+    ["requestInvalid", () => EdgeGatewayErrors.requestInvalid(), ErrorCodes.VALIDATION_FAILED],
+    ["payloadTooLarge", () => EdgeGatewayErrors.payloadTooLarge(), ErrorCodes.PAYLOAD_TOO_LARGE],
+    ["routeNotFound", () => EdgeGatewayErrors.routeNotFound(), ErrorCodes.NOT_FOUND],
+    [
       "configInvalid",
       () => EdgeGatewayErrors.configInvalid("bad hash"),
       ErrorCodes.GATEWAY_UNAVAILABLE,

@@ -1,0 +1,81 @@
+import { randomUUID } from "node:crypto";
+import type { Logger } from "@vetoflux/logger";
+import { fastify, type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import type { IAuthorizeAgent } from "../../application/ports/use-cases/authorize-agent.use-case.port.ts";
+import type { ICheckReadiness } from "../../application/ports/use-cases/check-readiness.use-case.port.ts";
+import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
+import { logCompletedRequest } from "../logging/completed-request.ts";
+import { toErrorAnswer } from "./presenters/error-mapper.ts";
+import type { RequestDrain } from "./request-drain.ts";
+import { onRequestEnd } from "./request-end.ts";
+import { newRequestTrace, REQUEST_TRACE, traceOf, type IRequestTrace } from "./request-trace.ts";
+import { registerHealthRoutes } from "./routes/health.routes.ts";
+import { registerMcpRoutes } from "./routes/mcp.routes.ts";
+
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+const MAX_RECEIVE_MS = 30_000;
+const REQUEST_ID_HEADER = "x-request-id";
+
+export interface IHttpServerDeps {
+  readonly authorizeAgent: IAuthorizeAgent;
+  readonly checkReadiness: ICheckReadiness;
+  readonly drain: RequestDrain;
+  readonly logger: Logger;
+}
+
+/** Not listening yet. */
+export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
+  const app = fastify({
+    // Security: Fastify's own request log would hold the raw URL.
+    logger: false,
+    genReqId: () => randomUUID(),
+    requestIdHeader: false,
+    bodyLimit: MAX_BODY_BYTES,
+    requestTimeout: MAX_RECEIVE_MS,
+    exposeHeadRoutes: false,
+    // Stops the requests that are still open when the time to drain has passed.
+    forceCloseConnections: true,
+    // For a URL the router cannot read: no hook runs, and the default answer repeats the path.
+    frameworkErrors: (error, request, reply) => {
+      const trace = newRequestTrace();
+      reply.header(REQUEST_ID_HEADER, request.id);
+      sendError(error, request, reply, trace);
+      logCompletedRequest(deps.logger, request, reply, trace);
+    },
+  });
+  app.removeContentTypeParser("text/plain");
+
+  app.decorateRequest(REQUEST_TRACE, null);
+  app.addHook("onRequest", (request, reply) => {
+    const trace = newRequestTrace();
+    request.setDecorator<IRequestTrace>(REQUEST_TRACE, trace);
+    onRequestEnd(reply, (wasAnswered) => {
+      if (!wasAnswered) {
+        trace.outcome = "client_disconnected";
+      }
+      logCompletedRequest(deps.logger, request, reply, trace);
+    });
+    reply.header(REQUEST_ID_HEADER, request.id);
+    // Security: refused here, because Fastify reads the body before its not-found handler runs.
+    return request.is404 ? Promise.reject(EdgeGatewayErrors.routeNotFound()) : Promise.resolve();
+  });
+  app.setErrorHandler((error, request, reply) => {
+    sendError(error, request, reply, traceOf(request));
+  });
+
+  registerHealthRoutes(app, deps);
+  registerMcpRoutes(app, deps);
+  return app;
+}
+
+function sendError(
+  error: unknown,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  trace: IRequestTrace,
+): void {
+  const { status, body } = toErrorAnswer(error, request.id);
+  trace.outcome = body.error.code;
+  trace.failure = error;
+  void reply.status(status).send(body);
+}

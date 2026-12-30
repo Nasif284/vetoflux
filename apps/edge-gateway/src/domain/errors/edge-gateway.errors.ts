@@ -16,6 +16,17 @@ export const EdgeGatewayErrors = {
   upstreamNotGranted: () =>
     new DomainError(ErrorCodes.UPSTREAM_NOT_GRANTED, "The agent has no access to this upstream."),
 
+  // Security: agents are not browsers, so an Origin header means a web page is calling (DNS rebinding).
+  browserRequestRefused: () =>
+    new DomainError(ErrorCodes.FORBIDDEN, "Requests from a browser are not accepted."),
+
+  requestInvalid: () => new DomainError(ErrorCodes.VALIDATION_FAILED, "The request is not valid."),
+
+  payloadTooLarge: () =>
+    new DomainError(ErrorCodes.PAYLOAD_TOO_LARGE, "The request body is too large."),
+
+  routeNotFound: () => new DomainError(ErrorCodes.NOT_FOUND, "Not found."),
+
   gatewayUnavailable: unavailable,
 
   // Security: the reason goes only into the cause, for the log; it must not hold a config value.
