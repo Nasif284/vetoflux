@@ -27,7 +27,8 @@ interface ICheckedCall {
   readonly session: IMcpSession;
   readonly tool: ITool;
   readonly policyVersionId: string;
-  readonly isDefinitionFresh: boolean;
+  /** Null when it is too long ago that the upstream was seen to offer the tool. */
+  readonly toolCheck: ICheckedTool | null;
 }
 
 export class CallToolUseCase implements ICallTool {
@@ -63,11 +64,11 @@ export class CallToolUseCase implements ICallTool {
     const { call, listener, signal } = input;
     let checked = this.#checkCall(input, input.access);
     checkAgentIsThere(signal);
-    if (!checked.isDefinitionFresh) {
-      const live = await this.#readLiveHashes(input, checked.session);
+    if (checked.toolCheck === null) {
+      const live = await this.#checkLiveTool(input, checked.session);
       // Security: listing takes up to 15 seconds, in which the key or a grant may be revoked.
-      checked = this.#checkCall(input, await input.recheckAccess());
-      this.#checkUnchanged(checked.tool, live);
+      checked = this.#checkCall(input, await input.recheckAccess(), live);
+      this.#checkUnchanged(checked.tool, live.hashes);
     }
     const { access, session } = checked;
     await this.#checkVerdict(input, checked);
@@ -81,23 +82,27 @@ export class CallToolUseCase implements ICallTool {
   }
 
   /** Every check that needs no upstream, in the order the answers promise. */
-  #checkCall({ sessionToken, call }: ICallToolInput, access: IAuthorizedAgent): ICheckedCall {
+  #checkCall(
+    { sessionToken, call }: ICallToolInput,
+    access: IAuthorizedAgent,
+    ownCheck: ICheckedTool | null = null,
+  ): ICheckedCall {
     const session = openSession(this.#sessionToken, access, sessionToken);
     const tool = this.#rules.checkCallable(access.grant, access.upstream, call.name);
     checkUpstreamIsOn(access.upstream);
-    const lastCheck = this.#freshCheck(access, call.name);
-    if (lastCheck !== null) {
-      this.#checkUnchanged(tool, lastCheck.hashes);
+    const toolCheck = this.#freshCheck(access, call.name, ownCheck);
+    if (toolCheck !== null) {
+      this.#checkUnchanged(tool, toolCheck.hashes);
     }
     const policyVersionId = publishedPolicyOf(access);
-    return { access, session, tool, policyVersionId, isDefinitionFresh: lastCheck !== null };
+    return { access, session, tool, policyVersionId, toolCheck };
   }
 
   // Security: preparing takes up to 15 seconds, in which the key, a grant or the policy may change.
   async #recheckAfterWait(input: ICallToolInput, judged: ICheckedCall): Promise<void> {
-    const current = this.#checkCall(input, await input.recheckAccess());
+    const current = this.#checkCall(input, await input.recheckAccess(), judged.toolCheck);
     // Security: unknown again, so nothing shows that the upstream still offers the approved tool.
-    if (!current.isDefinitionFresh) {
+    if (current.toolCheck === null) {
       const cause = new Error("The tool check expired after the verdict");
       throw EdgeGatewayErrors.gatewayUnavailable(cause);
     }
@@ -108,8 +113,13 @@ export class CallToolUseCase implements ICallTool {
     checkAgentIsThere(input.signal);
   }
 
-  #freshCheck(access: IAuthorizedAgent, toolName: string): ICheckedTool | null {
-    const check = this.#checkedTools.find(checkedToolKeyOf(access, toolName));
+  // The call's own check counts too, because the tools of others can push it out of the list.
+  #freshCheck(
+    access: IAuthorizedAgent,
+    toolName: string,
+    ownCheck: ICheckedTool | null,
+  ): ICheckedTool | null {
+    const check = newerOf(this.#checkedTools.find(checkedToolKeyOf(access, toolName)), ownCheck);
     if (check === null) {
       return null;
     }
@@ -123,11 +133,11 @@ export class CallToolUseCase implements ICallTool {
     }
   }
 
-  /** Null when the upstream does not list the tool, or lists it in a way that cannot be hashed. */
-  #readLiveHashes(
+  /** Without hashes when the upstream does not list the tool, or in a way that cannot be hashed. */
+  #checkLiveTool(
     { access, call, signal }: ICallToolInput,
     session: IMcpSession,
-  ): Promise<IApprovedHashes | null> {
+  ): Promise<ICheckedTool> {
     const listedAt = this.#clock.now();
     return this.#gate.run(access, signal, async (connection) => {
       const seenCursors = new Set<string>();
@@ -137,7 +147,7 @@ export class CallToolUseCase implements ICallTool {
         const listed = this.#liveTools.record(access, tools, listedAt);
         const found = listed.find(({ name }) => name === call.name);
         if (found !== undefined) {
-          return found.hashes;
+          return { hashes: found.hashes, checkedAt: listedAt };
         }
         if (nextCursor === null || seenCursors.has(nextCursor)) {
           break;
@@ -146,7 +156,7 @@ export class CallToolUseCase implements ICallTool {
         cursor = nextCursor;
       }
       this.#liveTools.recordMissing(access, call.name, listedAt);
-      return null;
+      return { hashes: null, checkedAt: listedAt };
     });
   }
 
@@ -196,6 +206,13 @@ export class CallToolUseCase implements ICallTool {
       throw toVerdictError(error);
     }
   }
+}
+
+function newerOf(shared: ICheckedTool | null, own: ICheckedTool | null): ICheckedTool | null {
+  if (shared === null || own === null) {
+    return shared ?? own;
+  }
+  return own.checkedAt > shared.checkedAt ? own : shared;
 }
 
 // Security: the client's error may quote the arguments, so only a class name reaches the log.

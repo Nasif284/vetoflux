@@ -674,6 +674,64 @@ describe("CallToolUseCase access after a handshake", () => {
     },
   );
 
+  it("forwards a call whose check left the shared list during the handshake", async () => {
+    const recheckAccess = () => {
+      checkedTools.clear();
+      return Promise.resolve(anAccess());
+    };
+
+    await expect(call({ recheckAccess })).resolves.toEqual(upstreamMcp.answer);
+    expect(upstreamMcp.called).toHaveLength(1);
+  });
+
+  it("forwards a call that listed the tool itself, although its check left the list", async () => {
+    checkedTools.clear();
+    const recheckAccess = () => {
+      checkedTools.clear();
+      return Promise.resolve(anAccess());
+    };
+
+    await expect(call({ recheckAccess })).resolves.toEqual(upstreamMcp.answer);
+    expect(upstreamMcp.listed).toHaveLength(1);
+  });
+
+  it("forwards nothing when its own check expired and the shared list has none", async () => {
+    checkedAgo(50_000);
+    const recheckAccess = () => {
+      checkedTools.clear();
+      clock.advance(14_000);
+      return Promise.resolve(anAccess());
+    };
+
+    await expect(call({ recheckAccess })).rejects.toMatchObject({
+      code: ErrorCodes.GATEWAY_UNAVAILABLE,
+    });
+    expectHandshakeThenNothingForwarded();
+  });
+
+  it.each([
+    ["a changed definition", CHANGED],
+    ["no such tool", null],
+  ])("forwards nothing when a newer check in the shared list knows %s", async (_name, hashes) => {
+    checkedAgo(10_000);
+    const recheckAccess = () => {
+      checkedAgo(0, hashes);
+      return Promise.resolve(anAccess());
+    };
+
+    await expect(call({ recheckAccess })).rejects.toMatchObject({ code: ErrorCodes.TOOL_HELD });
+    expectHandshakeThenNothingForwarded();
+  });
+
+  it("goes by its own check when the one in the shared list is older", async () => {
+    const recheckAccess = () => {
+      checkedAgo(10_000, CHANGED);
+      return Promise.resolve(anAccess());
+    };
+
+    await expect(call({ recheckAccess })).resolves.toEqual(upstreamMcp.answer);
+  });
+
   it("forwards nothing when another policy was published during the handshake", async () => {
     const newer = anAccess({ policyVersionId: "policy-newer" });
 

@@ -14,6 +14,11 @@ export class InMemoryCheckedTools implements ICheckedTools {
   save(key: ICheckedToolKey, checked: ICheckedTool): void {
     this.#entries.set(idOf(key), checked);
   }
+
+  /** As when the tools of others push every entry out. */
+  clear(): void {
+    this.#entries.clear();
+  }
 }
 
 function idOf({ workspaceId, upstreamId, baseUrl, toolName }: ICheckedToolKey): string {
