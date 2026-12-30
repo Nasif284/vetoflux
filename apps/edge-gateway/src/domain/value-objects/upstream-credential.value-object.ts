@@ -1,6 +1,8 @@
 import { EdgeGatewayErrors } from "../errors/edge-gateway.errors.ts";
 import { containsText } from "../services/text-search.ts";
 
+// A shorter password alone would be found in ordinary text and refuse good answers.
+const MIN_SEARCHED_PASSWORD = 8;
 const REDACTED = "[redacted]";
 const INSPECT_CUSTOM = Symbol.for("nodejs.util.inspect.custom");
 // Security: a line break or NUL could add a header of its own.
@@ -11,21 +13,21 @@ const CONTROL_CHARACTER = /[\x00-\x1f\x7f]/;
 export class UpstreamCredential {
   readonly #headerName: string;
   readonly #headerValue: string;
-  /** The part that must never come back in an answer. */
-  readonly #secret: string;
+  /** The forms that must never come back in an answer. */
+  readonly #searched: readonly string[];
 
-  private constructor(headerName: string, scheme: string, secret: string) {
+  private constructor(headerName: string, headerValue: string, secrets: readonly string[]) {
     this.#headerName = headerName;
-    this.#headerValue = scheme + secret;
-    this.#secret = secret;
+    this.#headerValue = headerValue;
+    this.#searched = secrets.flatMap((secret) => [secret, toBase64(secret)]);
   }
 
   static bearer(token: string): UpstreamCredential {
-    return new UpstreamCredential("authorization", "Bearer ", checked(token));
+    return new UpstreamCredential("authorization", `Bearer ${checked(token)}`, [token]);
   }
 
   static customHeader(name: string, value: string): UpstreamCredential {
-    return new UpstreamCredential(name.toLowerCase(), "", checked(value));
+    return new UpstreamCredential(name.toLowerCase(), checked(value), [value]);
   }
 
   static basic(username: string, password: string): UpstreamCredential {
@@ -34,11 +36,8 @@ export class UpstreamCredential {
       throw EdgeGatewayErrors.gatewayUnavailable();
     }
     const pair = `${checked(username)}:${checked(password)}`;
-    return new UpstreamCredential(
-      "authorization",
-      "Basic ",
-      Buffer.from(pair, "utf8").toString("base64"),
-    );
+    const secrets = password.length < MIN_SEARCHED_PASSWORD ? [pair] : [pair, password];
+    return new UpstreamCredential("authorization", `Basic ${toBase64(pair)}`, secrets);
   }
 
   /** The one header to send upstream, with its lower-case name. */
@@ -48,7 +47,7 @@ export class UpstreamCredential {
 
   /** True when any key or string inside a parsed JSON value contains the credential. */
   isIn(value: unknown): boolean {
-    return containsText(value, this.#secret);
+    return containsText(value, ...this.#searched);
   }
 
   toString(): string {
@@ -62,6 +61,10 @@ export class UpstreamCredential {
   [INSPECT_CUSTOM](): string {
     return REDACTED;
   }
+}
+
+function toBase64(text: string): string {
+  return Buffer.from(text, "utf8").toString("base64");
 }
 
 // Security: the error names no value, because the value is the secret.

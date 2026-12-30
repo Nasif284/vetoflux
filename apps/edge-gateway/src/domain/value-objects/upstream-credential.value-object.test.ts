@@ -83,3 +83,28 @@ describe("UpstreamCredential", () => {
     expect(UpstreamCredential.bearer(SECRET).isIn(deeplyNested("other"))).toBe(false);
   });
 });
+
+describe("UpstreamCredential finds other forms of the secret", () => {
+  const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
+  const TOKEN = "made-up-token-0001";
+  const bearer = UpstreamCredential.bearer(TOKEN);
+  const custom = UpstreamCredential.customHeader("x-api-key", TOKEN);
+  const basic = UpstreamCredential.basic("jürgen", "pässword");
+
+  it.each([
+    ["the base64 form of a bearer token", bearer, base64(TOKEN)],
+    ["the base64 form of a custom header", custom, base64(TOKEN)],
+    ["the password of basic auth", basic, "pässword"],
+    ["user and password of basic auth", basic, "jürgen:pässword"],
+    ["the base64 form of the password", basic, base64("pässword")],
+  ])("%s", (_name, credential, text) => {
+    expect(credential.isIn({ content: [{ text: `before ${text} after` }] })).toBe(true);
+  });
+
+  it("does not search for a very short password alone, which would refuse ordinary text", () => {
+    const short = UpstreamCredential.basic("admin", "abc");
+
+    expect(short.isIn({ text: "the abc of things" })).toBe(false);
+    expect(short.isIn({ text: "admin:abc" })).toBe(true);
+  });
+});
