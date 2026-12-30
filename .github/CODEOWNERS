@@ -25,6 +25,11 @@
 /apps/edge-gateway/src/domain/services/                                           @Nasif284
 /apps/edge-gateway/src/infrastructure/config/                                     @Nasif284
 /apps/edge-gateway/src/infrastructure/services/crypto/                            @Nasif284
+/apps/edge-gateway/src/domain/value-objects/upstream-credential.value-object.ts   @Nasif284
+# What limits a client, and what talks to agents and upstreams
+/apps/edge-gateway/src/interface/http/                                            @Nasif284
+/apps/edge-gateway/src/infrastructure/services/mcp/                               @Nasif284
+/apps/edge-gateway/src/infrastructure/services/memory/                            @Nasif284
 /docker/redis/                                                                    @Nasif284
 /apps/policy-engine/               @Nasif284
 /apps/audit-ledger/                @Nasif284
