@@ -89,7 +89,8 @@ async function post(payload: string, headers: Headers = {}): Promise<LightMyRequ
   return app.inject({
     method: "POST",
     url: "/mcp/github",
-    headers: baseHeaders(headers),
+    // Set by hand, because inject leaves it out for an empty body and real clients do not.
+    headers: baseHeaders({ "content-length": String(Buffer.byteLength(payload)), ...headers }),
     payload,
   });
 }

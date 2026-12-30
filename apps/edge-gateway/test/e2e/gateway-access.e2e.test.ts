@@ -22,6 +22,21 @@ import {
   type ITestGateway,
 } from "./gateway-fixture.ts";
 
+/** Sends the headers of a 4 MiB body and none of its bytes. */
+function announce(url: string, key: string) {
+  const headers = {
+    "content-type": "application/json",
+    "content-length": 4 * 1024 * 1024,
+    authorization: `Bearer ${key}`,
+    expect: "100-continue",
+  };
+  const client = httpRequest(url, { method: "POST", agent: false, headers });
+  client.on("error", () => undefined);
+  const accepted = new Promise((resolve) => client.once("continue", resolve));
+  client.flushHeaders();
+  return { client, accepted };
+}
+
 let redis: IStartedRedis;
 let admin: Redis;
 let started: Promise<ITestGateway> | undefined;
@@ -268,7 +283,6 @@ describe("protocol and limits", () => {
   it("lets an agent hold 16 MiB of body bytes and no more", async () => {
     const gateway = await sharedGateway();
     const { upstreamName, key } = await published();
-    const url = `${gateway.url}/mcp/${upstreamName}`;
     const open = [];
     try {
       for (let count = 0; count < 3; count += 1) {
@@ -279,7 +293,7 @@ describe("protocol and limits", () => {
       open.push(await gateway.openRequest(upstreamName, key, 4 * 1024 * 1024));
 
       await vi.waitFor(async () => {
-        await expect(statusWithoutBody(url, key, 100)).resolves.toBe(503);
+        await expect(gateway.call(upstreamName, key)).resolves.toMatchObject({ status: 503 });
       });
     } finally {
       open.forEach((request) => {
@@ -288,12 +302,28 @@ describe("protocol and limits", () => {
     }
   });
 
+  it("is not locked out by idle connections of other workspaces that announce 4 MiB", async () => {
+    const gateway = await sharedGateway();
+    const [tenant, ...others] = await Promise.all(Array.from({ length: 17 }, () => published()));
+    const target = tenant as NonNullable<typeof tenant>;
+    const idle = others.flatMap(({ upstreamName, key }) =>
+      Array.from({ length: 4 }, () => announce(`${gateway.url}/mcp/${upstreamName}`, key)),
+    );
+    try {
+      await Promise.all(idle.map(({ accepted }) => accepted));
+
+      expectAuthorized(await gateway.call(target.upstreamName, target.key), target);
+    } finally {
+      idle.forEach(({ client }) => client.destroy());
+    }
+  });
+
   it("gives the body bytes back when the client leaves halfway", async () => {
     const gateway = await sharedGateway();
     const [tenant, other] = [await published(), await published()];
     const { upstreamName, key } = tenant;
     const open = await Promise.all(
-      Array.from({ length: 16 }, () => gateway.openRequest(upstreamName, key, 4 * 1024 * 1024)),
+      Array.from({ length: 4 }, () => gateway.openRequest(upstreamName, key, 4 * 1024 * 1024)),
     );
     try {
       await vi.waitFor(async () => {

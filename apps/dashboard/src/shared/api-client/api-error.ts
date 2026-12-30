@@ -22,6 +22,7 @@ const API_ERROR_CODE_MAP = {
   VF_IN_USE: true,
   VF_LAST_OWNER: true,
   VF_INVITE_EXPIRED: true,
+  VF_LENGTH_REQUIRED: true,
   VF_PAYLOAD_TOO_LARGE: true,
   VF_RULE_INVALID: true,
   VF_DRAFT_NOT_VALIDATED: true,

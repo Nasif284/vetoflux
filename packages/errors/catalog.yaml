@@ -83,6 +83,9 @@ codes:
     http_status: 410
     retryable: false
     description: The invite has expired; an admin must send a new one (s4-workspaces §2.5)
+  - code: VF_LENGTH_REQUIRED
+    http_status: 411
+    description: The request does not say how long its body is (s1-mcp-proxy §13.1)
   - code: VF_PAYLOAD_TOO_LARGE
     http_status: 413
     description: The request body is larger than the limit

@@ -11,8 +11,10 @@ export interface IRequestTrace {
   outcome: string;
   failure: unknown;
   access: IAuthorizedAgent | null;
-  /** The size of the body that was read, or null before that. */
-  bodyBytes: number | null;
+  /** Counts more memory for the body; false when none is left, or before the access check. */
+  takeBodyBytes: (bytes: number) => boolean;
+  /** Closes the connection after an error, so the rest of the body is not read. */
+  closesAfterError: boolean;
   /** Null until the message has passed every check. */
   mcpMethod: McpMethod | null;
   /** Null when the config does not know the called tool. */
@@ -25,7 +27,8 @@ export function newRequestTrace(): IRequestTrace {
     outcome: "ok",
     failure: null,
     access: null,
-    bodyBytes: null,
+    takeBodyBytes: () => false,
+    closesAfterError: false,
     mcpMethod: null,
     toolId: null,
   };

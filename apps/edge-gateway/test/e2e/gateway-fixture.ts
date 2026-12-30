@@ -74,7 +74,7 @@ export interface ITestGateway {
   /** Sends one MCP message as the tenant's agent. */
   send(tenant: ITenant, message: unknown, headers?: Record<string, string>): Promise<IMcpAnswer>;
   call(upstreamName: string, key?: string, headers?: Record<string, string>): Promise<IAnswer>;
-  /** With `declaredBytes` it announces a body of that size, and can only be aborted. */
+  /** With `declaredBytes` it sends all but the last of them, and can only be aborted. */
   openRequest(upstreamName: string, key: string, declaredBytes?: number): Promise<IOpenRequest>;
   health(path: "/healthz" | "/readyz"): Promise<{ status: number; body: unknown }>;
   waitUntilReady(): Promise<void>;
@@ -302,7 +302,7 @@ export async function startGateway(options: {
       const log = await completedLine(response.headers.get("x-request-id") ?? "");
       return { status: response.status, headers: response.headers, text, log };
     },
-    openRequest: (upstreamName, key, declaredBytes = Buffer.byteLength(MCP_BODY)) =>
+    openRequest: (upstreamName, key, declaredBytes) =>
       openRequest(`${url}/mcp/${upstreamName}`, key, declaredBytes, completedLine),
     async health(path) {
       const response = await fetch(`${url}${path}`, { signal: AbortSignal.timeout(5_000) });
@@ -343,7 +343,7 @@ export async function freePort(): Promise<number> {
 async function openRequest(
   url: string,
   key: string,
-  declaredBytes: number,
+  declaredBytes: number | undefined,
   completedLine: (requestId: string) => Promise<LogLine>,
 ): Promise<IOpenRequest> {
   const client: ClientRequest = httpRequest(url, {
@@ -351,7 +351,7 @@ async function openRequest(
     agent: false,
     headers: {
       "content-type": "application/json",
-      "content-length": declaredBytes,
+      "content-length": declaredBytes ?? Buffer.byteLength(MCP_BODY),
       authorization: `Bearer ${key}`,
       expect: "100-continue",
     },
@@ -374,6 +374,9 @@ async function openRequest(
     client.on("error", reject);
     client.flushHeaders();
   });
+  if (declaredBytes !== undefined) {
+    client.write(" ".repeat(declaredBytes - 1));
+  }
   return {
     finish() {
       client.end(MCP_BODY);

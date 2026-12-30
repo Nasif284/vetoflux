@@ -22,6 +22,9 @@ export const EdgeGatewayErrors = {
 
   requestInvalid: () => new DomainError(ErrorCodes.VALIDATION_FAILED, "The request is not valid."),
 
+  lengthRequired: () =>
+    new DomainError(ErrorCodes.LENGTH_REQUIRED, "The request needs a Content-Length header."),
+
   payloadTooLarge: () =>
     new DomainError(ErrorCodes.PAYLOAD_TOO_LARGE, "The request body is too large."),
 

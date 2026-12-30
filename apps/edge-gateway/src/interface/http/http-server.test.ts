@@ -190,19 +190,41 @@ describe("what an agent may hold open", () => {
   const JSON_TYPE = "Content-Type: application/json";
   const NOTHING_HELD = { openRequests: 0, heldBytes: 0 };
 
-  it.each(["refusesRequests", "refusesBodies"] as const)(
-    "answers 503 before the body when the limit is reached: %s",
-    async (limit) => {
-      requestLimits[limit] = true;
+  it("answers 503 before the body when no more requests may be open", async () => {
+    requestLimits.refusesRequests = true;
 
-      const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Content-Length: 1000"]);
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Content-Length: 1000"]);
 
-      expect(await firstAnswer(socket)).toContain("503 Service Unavailable");
-      await vi.waitFor(() => {
-        expect(requestLimits).toMatchObject(NOTHING_HELD);
-      });
-    },
-  );
+    expect(await firstAnswer(socket)).toContain("503 Service Unavailable");
+    await vi.waitFor(() => {
+      expect(requestLimits).toMatchObject(NOTHING_HELD);
+    });
+  });
+
+  it("answers 503 and closes the connection when a body does not fit any more", async () => {
+    requestLimits.refusesBodies = true;
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Content-Length: 1000"]);
+    const closed = new Promise((resolve) => socket.once("close", resolve));
+
+    socket.write("{");
+
+    expect(await firstAnswer(socket)).toContain("503 Service Unavailable");
+    await closed;
+    expect(requestLimits).toMatchObject(NOTHING_HELD);
+  });
+
+  it.each([
+    ["with an unknown length", "Transfer-Encoding: chunked"],
+    ["without a body", "Accept: application/json"],
+  ])("answers 411 to a request %s, before the access check", async (_name, header) => {
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, header]);
+    const closed = new Promise((resolve) => socket.once("close", resolve));
+
+    expect(await firstAnswer(socket)).toMatch(/411 Length Required[^]*VF_LENGTH_REQUIRED/);
+    await closed;
+    expect(authorizeAgent.inputs).toEqual([]);
+    expect(completedLines()).toMatchObject([{ outcome: "VF_LENGTH_REQUIRED" }]);
+  });
 
   it("counts nothing for a caller without a valid key", async () => {
     authorizeAgent.error = EdgeGatewayErrors.agentKeyInvalid();
@@ -213,15 +235,35 @@ describe("what an agent may hold open", () => {
     expect(requestLimits.bodies).toEqual([]);
   });
 
-  it.each([
-    ["its declared length", "Content-Length: 1000", 1000],
-    ["4 MiB without a declared length", "Transfer-Encoding: chunked", FOUR_MIB],
-  ])("counts a body with %s, until the client leaves halfway", async (_name, header, bytes) => {
-    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, header]);
-    await vi.waitFor(() => {
-      expect(requestLimits).toMatchObject({ openRequests: 1, heldBytes: bytes });
+  it("stops reading a body in one-byte pieces once it is refused", async () => {
+    const bytesRead = new Promise<number>((resolve) => {
+      app.server.once("connection", (server: Socket) => {
+        server.once("close", () => {
+          resolve(server.bytesRead);
+        });
+      });
     });
-    expect(requestLimits.openedFor).toEqual([{ workspaceId: WORKSPACE_ID, agentId: AGENT_ID }]);
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Transfer-Encoding: chunked"]);
+    socket.on("error", () => undefined);
+
+    socket.write("1\r\n \r\n".repeat(700_000));
+
+    expect(await bytesRead).toBeLessThan(1024 * 1024);
+  });
+
+  it("counts body bytes only once they arrive, until the client leaves halfway", async () => {
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, `Content-Length: ${String(FOUR_MIB)}`]);
+    await vi.waitFor(() => {
+      expect(requestLimits.openedFor).toEqual([{ workspaceId: WORKSPACE_ID, agentId: AGENT_ID }]);
+    });
+    expect(requestLimits).toMatchObject({ openRequests: 1, heldBytes: 0 });
+
+    socket.write(" ".repeat(1_000_000));
+
+    await vi.waitFor(() => {
+      expect(requestLimits.heldBytes).toBeGreaterThanOrEqual(1_000_000);
+    });
+    expect(requestLimits.heldBytes).toBeLessThan(2_100_000);
 
     socket.destroy();
 
@@ -244,18 +286,6 @@ describe("what an agent may hold open", () => {
     release();
     await answer;
     expect(requestLimits).toMatchObject(NOTHING_HELD);
-  });
-
-  it("counts a body without a declared length by its real size once it is read", async () => {
-    releases.push(callTool.gate.hold());
-    const called = callTool.gate.nextCall();
-    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Transfer-Encoding: chunked"]);
-
-    socket.write(`${CALL.length.toString(16)}\r\n${CALL}\r\n0\r\n\r\n`);
-    await called;
-
-    expect(requestLimits.bodies[0]).toBe(FOUR_MIB);
-    expect(requestLimits).toMatchObject({ openRequests: 1, heldBytes: CALL.length });
   });
 });
 
@@ -288,7 +318,7 @@ describe("a client that leaves early", () => {
     const release = authorizeAgent.hold();
     releases.push(release);
     const checked = authorizeAgent.nextCall();
-    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Transfer-Encoding: chunked"]);
+    const socket = await sendHeadersOnly([AUTH, JSON_TYPE, "Content-Length: 1000"]);
     await checked;
 
     await leave(socket);

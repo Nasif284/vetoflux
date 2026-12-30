@@ -58,7 +58,7 @@ const MAX_CHECKED_TOOLS = 20_000;
 const REPORTED_CHANGES = { maxUpstreams: 1_000, maxToolsPerUpstream: 100 };
 const MIB = 1024 * 1024;
 const REQUEST_LIMITS = {
-  openRequests: { perAgent: 40, perWorkspace: 200, total: 1_000 },
+  openRequests: { perAgent: 40, perWorkspace: 100, total: 2_000 },
   bodyBytes: { perAgent: 16 * MIB, perWorkspace: 64 * MIB, total: 256 * MIB },
 };
 const UPSTREAM_LIMITS: IUpstreamMcpLimits = {

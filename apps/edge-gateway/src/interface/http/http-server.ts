@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
 import type { Logger } from "@vetoflux/logger";
 import { fastify, type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import type { IRequestLimits } from "../../application/ports/services/request-limits.port.ts";
@@ -14,6 +15,7 @@ import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
 import { logCompletedRequest } from "../logging/completed-request.ts";
 import { toErrorAnswer } from "./presenters/error-mapper.ts";
 import type { RequestDrain } from "./request-drain.ts";
+import { bodyTimeMs, readBody } from "./request-body.ts";
 import { onRequestEnd } from "./request-end.ts";
 import { newRequestTrace, REQUEST_TRACE, traceOf, type IRequestTrace } from "./request-trace.ts";
 import { registerHealthRoutes } from "./routes/health.routes.ts";
@@ -75,19 +77,17 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
     frameworkErrors: (error, request, reply) => {
       const trace = newRequestTrace();
       reply.header(REQUEST_ID_HEADER, request.id);
+      trace.closesAfterError = true;
       sendError(error, request, reply, trace);
       logCompletedRequest(deps.logger, request, reply, trace);
     },
   });
   // Security: the default JSON parser keeps the last of two equal keys, so it is replaced.
   app.removeAllContentTypeParsers();
-  app.addContentTypeParser<Buffer>(
+  app.addContentTypeParser(
     "application/json",
-    { parseAs: "buffer" },
-    async (request: FastifyRequest, body: Buffer) => {
-      traceOf(request).bodyBytes = body.length;
-      return Promise.resolve(parseMcpBody(request, body));
-    },
+    async (request: FastifyRequest, payload: IncomingMessage) =>
+      parseMcpBody(request, await readRequestBody(request, payload)),
   );
 
   app.decorateRequest(REQUEST_TRACE, null);
@@ -109,6 +109,10 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
     });
     reply.header(REQUEST_ID_HEADER, request.id);
     // Security: refused here, because Fastify reads the body before its not-found handler runs.
+    if (hasUnknownLength(request)) {
+      trace.closesAfterError = true;
+      return Promise.reject(EdgeGatewayErrors.lengthRequired());
+    }
     return request.is404 ? Promise.reject(EdgeGatewayErrors.routeNotFound()) : Promise.resolve();
   });
   app.setErrorHandler((error, request, reply) => {
@@ -116,8 +120,32 @@ export function createHttpServer(deps: IHttpServerDeps): FastifyInstance {
   });
 
   registerHealthRoutes(app, deps);
-  registerMcpRoutes(app, { ...deps, maxBodyBytes: MAX_BODY_BYTES });
+  registerMcpRoutes(app, deps);
   return app;
+}
+
+// Security: also refused where no body is expected, because reading tiny chunks costs much time.
+function hasUnknownLength({ method, headers }: FastifyRequest): boolean {
+  return (
+    headers["transfer-encoding"] !== undefined ||
+    (method === "POST" && headers["content-length"] === undefined)
+  );
+}
+
+async function readRequestBody(request: FastifyRequest, payload: IncomingMessage): Promise<Buffer> {
+  const trace = traceOf(request);
+  const declaredBytes = Number(request.headers["content-length"]);
+  // Security: written so that a length that is no number is refused too.
+  if (!(declaredBytes <= MAX_BODY_BYTES)) {
+    throw EdgeGatewayErrors.payloadTooLarge();
+  }
+  try {
+    const maxMs = bodyTimeMs(declaredBytes);
+    return await readBody(payload, { declaredBytes, maxMs, takeBytes: trace.takeBodyBytes });
+  } catch (error) {
+    trace.closesAfterError = true;
+    throw error;
+  }
 }
 
 function sendError(
@@ -129,5 +157,12 @@ function sendError(
   const { status, body } = toErrorAnswer(error, request.id);
   trace.outcome = body.error.code;
   trace.failure = error;
+  if (trace.closesAfterError) {
+    reply.header("connection", "close");
+    // Security: Node would first go on reading what has arrived, up to 2 MiB in tiny chunks.
+    reply.raw.once("finish", () => {
+      request.raw.destroy();
+    });
+  }
   void reply.status(status).send(body);
 }
