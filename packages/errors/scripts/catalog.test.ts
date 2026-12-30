@@ -187,6 +187,9 @@ describe("the real catalog.yaml", () => {
     [-32006, "VF_APPROVAL_REJECTED"],
     [-32007, "VF_CALL_LIMIT_REACHED"],
     [-32008, "VF_TOOL_DISABLED"],
+    [-32009, "VF_UPSTREAM_UNREACHABLE"],
+    [-32010, "VF_UPSTREAM_INVALID_RESPONSE"],
+    [-32011, "VF_CREDENTIAL_REJECTED"],
   ])("catalog maps MCP decision code %i to %s", (rpcCode, code) => {
     expect(rpcCodeOf(code)).toBe(rpcCode);
     const owners = entries.filter((item) => item.jsonRpcCode === rpcCode);
