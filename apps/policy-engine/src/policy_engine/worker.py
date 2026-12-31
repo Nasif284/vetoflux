@@ -23,6 +23,8 @@ from policy_engine.adapters.outbound.memory.in_memory_compiled_policy_repository
 from policy_engine.adapters.outbound.protobuf.protobuf_bundle_codec import ProtobufBundleCodec
 from policy_engine.adapters.outbound.system.monotonic_stopwatch import MonotonicStopwatch
 from policy_engine.application.use_cases.evaluate_call import EvaluateCallUseCase
+from policy_engine.application.use_cases.scan_content import ScanContentUseCase
+from policy_engine.application.use_cases.scan_tool_definition import ScanToolDefinitionUseCase
 from policy_engine.application.use_cases.validate_policy import ValidatePolicyUseCase
 from policy_engine.domain.services.cel_rule import CelRule
 from policy_engine.domain.services.sql_guard import read_sql
@@ -54,6 +56,8 @@ def build_servicer(logger: FilteringBoundLogger) -> PolicyServicer:
     return PolicyServicer(
         evaluate_call=EvaluateCallUseCase(InMemoryCompiledPolicyRepository(), codec),
         validate_policy=ValidatePolicyUseCase(codec),
+        scan_content=ScanContentUseCase(),
+        scan_tool_definition=ScanToolDefinitionUseCase(),
         start_stopwatch=MonotonicStopwatch,
         logger=logger,
     )

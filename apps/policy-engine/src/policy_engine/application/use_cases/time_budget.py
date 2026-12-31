@@ -3,9 +3,11 @@ from policy_engine.domain.errors.policy_engine_errors import PolicyEngineErrors
 
 
 class TimeBudget:
-    def __init__(self, stopwatch: Stopwatch, limit_ms: float) -> None:
+    def __init__(
+        self, stopwatch: Stopwatch, limit_ms: float, caller_waits_ms: float | None = None
+    ) -> None:
         self._stopwatch = stopwatch
-        self._limit_ms = limit_ms
+        self._limit_ms = limit_ms if caller_waits_ms is None else min(limit_ms, caller_waits_ms)
 
     def left_ms(self) -> float:
         """Raises when nothing is left. An error, so the same call never has two verdicts."""

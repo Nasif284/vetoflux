@@ -33,7 +33,7 @@ class EvaluateCallUseCase:
     async def execute(self, request: EvaluationRequest, stopwatch: Stopwatch) -> EvaluationResult:
         if not request.policy_version_id:
             raise PolicyEngineErrors.validation_failed()
-        budget = TimeBudget(stopwatch, _limit_ms(request.caller_waits_ms))
+        budget = TimeBudget(stopwatch, TIME_BUDGET_MS, request.caller_waits_ms)
         # Each step is short but cannot be stopped, so the time is checked in between.
         budget.left_ms()
         policy = await self._loader.load(request, budget)
@@ -48,10 +48,6 @@ class EvaluateCallUseCase:
         decision = decide(matches, is_tainted=is_tainted)
         budget.left_ms()
         return EvaluationResult(decision, found.detections, policy.policy_version_no)
-
-
-def _limit_ms(caller_waits_ms: float | None) -> float:
-    return TIME_BUDGET_MS if caller_waits_ms is None else min(TIME_BUDGET_MS, caller_waits_ms)
 
 
 def _run_rules(rules: tuple[Rule, ...], facts: CallFacts, budget: TimeBudget) -> list[RuleMatch]:
