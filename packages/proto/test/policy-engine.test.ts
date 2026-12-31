@@ -483,21 +483,6 @@ describe("pinned wire format", () => {
   });
 });
 
-function loadedSources(entry: URL): Map<string, string> {
-  const sources = new Map<string, string>();
-  const pending = [entry];
-  for (let url = pending.pop(); url !== undefined; url = pending.pop()) {
-    const source = readFileSync(url, "utf8");
-    sources.set(url.pathname, source);
-    for (const [, specifier = ""] of source.matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)) {
-      if (specifier.startsWith(".") && !sources.has(new URL(specifier, url).pathname)) {
-        pending.push(new URL(specifier, url));
-      }
-    }
-  }
-  return sources;
-}
-
 describe("the @vetoflux/proto/policy export", () => {
   it("is declared in the package exports", () => {
     const manifest: unknown = JSON.parse(
@@ -505,17 +490,6 @@ describe("the @vetoflux/proto/policy export", () => {
     );
 
     expect(manifest).toMatchObject({ exports: { "./policy": "./src/policy.ts" } });
-  });
-
-  it("loads no gRPC library, so a reader of the messages does not pull one in", () => {
-    const sources = loadedSources(new URL("../src/policy.ts", import.meta.url));
-
-    const files = [...sources.keys()].join("\n");
-    expect(files).toContain("/gen/ts/vetoflux/policy/v1/policy_engine.ts");
-    expect(files).toContain("/gen/ts/vetoflux/policy/v1/policy_bundle.ts");
-    for (const source of sources.values()) {
-      expect(source).not.toMatch(/(?:from|import)\s*\(?\s*"[^".]*grpc/i);
-    }
   });
 
   it("loads by package name under Node's own type stripping", () => {

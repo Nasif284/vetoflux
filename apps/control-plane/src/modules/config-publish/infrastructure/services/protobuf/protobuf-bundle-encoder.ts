@@ -49,6 +49,7 @@ export class ProtobufBundleEncoder implements IBundleEncoder {
       header: toHeader(content),
       agents: content.agents.map(toAgent),
       upstreams: content.upstreams.map(toUpstream),
+      policyBundle: NO_BYTES,
     });
     return { bytes, hash: BundleHash.create(sha256(bytes)) };
   }

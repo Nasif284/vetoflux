@@ -6,11 +6,19 @@ import type { WorkspaceId } from "../value-objects/workspace-id.value-object.ts"
 import type { Agent } from "./agent.entity.ts";
 import type { Upstream } from "./upstream.entity.ts";
 
+/** The published policy as S2 reads it. The gateway only passes it on. */
+export interface IPolicyBundle {
+  /** SHA-256 of `bytes`. */
+  readonly hash: Uint8Array;
+  readonly bytes: Uint8Array;
+}
+
 export interface IWorkspaceConfigInput {
   readonly workspaceId: WorkspaceId;
   readonly version: ConfigVersion;
   readonly status: WorkspaceStatus;
   readonly policyVersionId: string | null;
+  readonly policyBundle: IPolicyBundle | null;
   readonly agents: readonly Agent[];
   readonly upstreams: readonly Upstream[];
 }
@@ -21,6 +29,7 @@ export class WorkspaceConfig {
   readonly version: ConfigVersion;
   readonly status: WorkspaceStatus;
   readonly policyVersionId: string | null;
+  readonly policyBundle: IPolicyBundle | null;
   readonly #agentsById: ReadonlyMap<string, Agent>;
   readonly #upstreamsByName: ReadonlyMap<string, Upstream>;
 
@@ -29,6 +38,7 @@ export class WorkspaceConfig {
     this.version = input.version;
     this.status = input.status;
     this.policyVersionId = input.policyVersionId;
+    this.policyBundle = input.policyBundle === null ? null : copyOfPolicy(input.policyBundle);
     this.#agentsById = uniqueBy(input.agents, (agent) => agent.id, "two agents have one id");
     this.#upstreamsByName = uniqueBy(
       input.upstreams,
@@ -57,6 +67,10 @@ export class WorkspaceConfig {
   upstreamByName(name: UpstreamName): Upstream | null {
     return this.#upstreamsByName.get(name.value) ?? null;
   }
+}
+
+function copyOfPolicy({ hash, bytes }: IPolicyBundle): IPolicyBundle {
+  return Object.freeze({ hash: Uint8Array.from(hash), bytes: Uint8Array.from(bytes) });
 }
 
 // Security: a duplicate would make it unclear which entry's rights apply, so nothing is loaded.

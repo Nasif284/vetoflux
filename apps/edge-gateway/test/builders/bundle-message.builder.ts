@@ -129,6 +129,7 @@ export function aBundleMessage(overrides: Partial<WorkspaceConfig> = {}): Worksp
     header: aHeaderMessage(),
     agents: [anAgentMessage()],
     upstreams: [anUpstreamMessage()],
+    policyBundle: Buffer.alloc(0),
     ...overrides,
   };
 }

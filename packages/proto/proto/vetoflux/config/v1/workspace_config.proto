@@ -23,6 +23,11 @@ message WorkspaceConfig {
   repeated Upstream upstreams = 3;
   // 4: approver roles for S3. 5: model prices for budget reservations.
   reserved 4, 5;
+  // The published policy as S4 compiled it. S1 passes these exact bytes on to S2 and never reads
+  // them. Empty until the workspace has a published policy.
+  // Security: header.policy_bundle_hash is their SHA-256. S1 loads nothing when they do not match,
+  // or when only one of the two is set.
+  bytes policy_bundle = 6;
 }
 
 message Header {

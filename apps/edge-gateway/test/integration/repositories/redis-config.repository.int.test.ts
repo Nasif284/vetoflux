@@ -18,7 +18,7 @@ import {
   anAgentMessage,
   anUpstreamMessage,
 } from "../../builders/bundle-message.builder.ts";
-import { AGENT_ID, WORKSPACE_ID } from "../../builders/workspace-config.builder.ts";
+import { AGENT_ID, WORKSPACE_ID, aPolicyBundle } from "../../builders/workspace-config.builder.ts";
 import { clientFor, startSilentServer } from "../redis-clients.ts";
 
 const OTHER_WORKSPACE_ID = "11111111-1111-4111-8111-999999999999";
@@ -35,6 +35,15 @@ const pointerFor = (bytes: Uint8Array, version = 7n): IConfigPointer => ({
   version: ConfigVersion.create(version),
   bundleHash: hashOf(bytes),
 });
+
+// The pointer hash always matches these bytes, so only the policy check can refuse them.
+function bundleWithPolicy(policyBytes: Uint8Array, policyHash: Uint8Array): Uint8Array {
+  const header = aHeaderMessage({
+    policyVersionId: "policy-1",
+    policyBundleHash: Buffer.from(policyHash),
+  });
+  return encodeWorkspaceConfig(aBundleMessage({ header, policyBundle: Buffer.from(policyBytes) }));
+}
 
 describe("RedisConfigRepository", () => {
   let redis: IStartedRedis;
@@ -172,6 +181,25 @@ describe("RedisConfigRepository", () => {
 
       expect(config?.upstreamByName(UpstreamName.create("github"))?.credential?.ciphertext).toEqual(
         Uint8Array.from(everyByte),
+      );
+    });
+
+    it("keeps a policy that matches its hash byte for byte", async () => {
+      const policy = aPolicyBundle(Uint8Array.from({ length: 256 }, (_, index) => index));
+      const bytes = bundleWithPolicy(policy.bytes, policy.hash);
+      await seedBundle(bytes);
+
+      const config = await repository.findBundle(WORKSPACE, pointerFor(bytes));
+
+      expect(config?.policyBundle).toEqual(policy);
+    });
+
+    it("refuses a config whose policy bytes do not match the hash", async () => {
+      const bytes = bundleWithPolicy(Buffer.from("another policy"), aPolicyBundle().hash);
+      await seedBundle(bytes);
+
+      await expect(repository.findBundle(WORKSPACE, pointerFor(bytes))).rejects.toMatchObject(
+        UNAVAILABLE,
       );
     });
 

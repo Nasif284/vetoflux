@@ -5,6 +5,7 @@ import {
   aLocalUpstream,
   aSealedCredential,
   aTool,
+  aToolLabels,
   anLlmProvider,
   anUpstream,
   fakeHash,
@@ -131,6 +132,16 @@ describe("Upstream", () => {
     expect(tool?.name).toBe("search_issues");
     expect(tool?.status).toBe(ToolStatuses.ACTIVE);
     expect(tool?.approved).toEqual({ descriptionHash: fakeHash(2), schemaHash: fakeHash(3) });
+  });
+
+  it("keeps its own frozen copy of a tool's labels", () => {
+    const sent = { readsPrivate: true, sendsExternal: true };
+    const labels = aToolLabels(sent);
+    const upstream = anUpstream({ tools: [aTool({ labels })] });
+    Object.assign(labels, { readsPrivate: false, sendsExternal: false });
+    const kept = upstream.tool("search_issues")?.labels;
+    expect(kept).toEqual(aToolLabels(sent));
+    expect(Object.isFrozen(kept)).toBe(true);
   });
 
   it("keeps a tool that nobody approved", () => {

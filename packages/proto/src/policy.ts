@@ -1,5 +1,4 @@
-// The messages of S2's verdict contract. A separate entry, so that readers of the config bundle
-// never load a gRPC library once the client stubs exist.
+// A separate entry, so that readers of the config bundle never load the gRPC library.
 export {
   PolicyBundle,
   PolicyRule,
@@ -17,6 +16,8 @@ export {
   EvaluationMode,
   FindingSeverity,
   LabelSuggestion,
+  PolicyEngineClient,
+  PolicyEngineService,
   PolicyReference,
   RuleMatch,
   RuleProblem,

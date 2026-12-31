@@ -113,6 +113,15 @@ describe("ProtobufBundleEncoder", () => {
     });
   });
 
+  it.each([null, POLICY_VERSION])(
+    "encodes no policy bytes until policies are published, with policy version %s",
+    (policyVersionId) => {
+      const { policyBundle } = decoded(content({ workspace: { policyVersionId } }));
+
+      expect(policyBundle).toEqual(Buffer.alloc(0));
+    },
+  );
+
   it("encodes an agent with its keys and grants", () => {
     const keyHash = new Uint8Array(32).fill(4);
     const agent = anAgent({

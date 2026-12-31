@@ -1,3 +1,4 @@
+import { sha256 } from "@vetoflux/crypto";
 import {
   AgentStatus as AgentStatusMessage,
   AuthType as AuthTypeMessage,
@@ -26,8 +27,12 @@ import {
   type IApprovedHashes,
   type ISealedCredential,
   type ITool,
+  type IToolLabels,
 } from "../../../domain/entities/upstream.entity.ts";
-import { WorkspaceConfig } from "../../../domain/entities/workspace-config.entity.ts";
+import {
+  WorkspaceConfig,
+  type IPolicyBundle,
+} from "../../../domain/entities/workspace-config.entity.ts";
 import { AgentStatuses, type AgentStatus } from "../../../domain/enums/agent-status.enum.ts";
 import { AuthTypes, type AuthType } from "../../../domain/enums/auth-type.enum.ts";
 import {
@@ -131,9 +136,21 @@ export function toWorkspaceConfig(message: WorkspaceConfigMessage): WorkspaceCon
     version: ConfigVersion.create(header.configVersion),
     status: known(WORKSPACE_STATUSES, header.status, "workspace status"),
     policyVersionId: textOrNull(header.policyVersionId),
+    policyBundle: toPolicyBundle(header.policyBundleHash, message.policyBundle),
     agents: agents.map(toAgent),
     upstreams: upstreams.map(toUpstream),
   });
+}
+
+function toPolicyBundle(hash: Uint8Array, bytes: Uint8Array): IPolicyBundle | null {
+  if (hash.length === 0 && bytes.length === 0) {
+    return null;
+  }
+  // Security: S2 must never get a policy other than the one the header names.
+  if (bytes.length === 0 || Buffer.compare(sha256(bytes), hash) !== 0) {
+    throw EdgeGatewayErrors.configInvalid("the policy does not match its hash");
+  }
+  return { hash, bytes };
 }
 
 function toAgent(message: AgentMessage): Agent {
@@ -198,7 +215,19 @@ function toTool(message: Tool): ITool {
     id: message.id,
     name: message.name,
     status: known(TOOL_STATUSES, message.status, "tool status"),
+    labels: toLabels(message),
     approved: toApprovedHashes(message),
+  };
+}
+
+// Security: an unset label counts as true, the value that restricts the tool.
+function toLabels(message: Tool): IToolLabels {
+  return {
+    readsPrivate: message.readsPrivate ?? true,
+    readsUntrusted: message.readsUntrusted ?? true,
+    sendsExternal: message.sendsExternal ?? true,
+    writesData: message.writesData ?? true,
+    canReceivePii: message.canReceivePii,
   };
 }
 

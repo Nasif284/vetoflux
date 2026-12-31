@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { inspect } from "node:util";
 import { ErrorCodes, isDomainError, type DomainError } from "@vetoflux/errors";
 import {
@@ -35,7 +36,9 @@ import {
   AGENT_ID,
   UPSTREAM_ID,
   WORKSPACE_ID,
+  aPolicyBundle,
   aSealedCredential,
+  aToolLabels,
   fakeHash,
 } from "../../../../test/builders/workspace-config.builder.ts";
 import type { Agent } from "../../../domain/entities/agent.entity.ts";
@@ -99,6 +102,21 @@ const localMcp = (overrides: Partial<UpstreamMessage> = {}) =>
     credentialVersion: 0,
     ...overrides,
   });
+
+const withPolicy = (bytes: Uint8Array, hash: Uint8Array) =>
+  aBundleMessage({
+    header: aHeaderMessage({ policyVersionId: "policy-1", policyBundleHash: Buffer.from(hash) }),
+    policyBundle: Buffer.from(bytes),
+  });
+
+const RISK_LABELS = ["readsPrivate", "readsUntrusted", "sendsExternal", "writesData"] as const;
+
+const riskLabels = (value: boolean) => ({
+  readsPrivate: value,
+  readsUntrusted: value,
+  sendsExternal: value,
+  writesData: value,
+});
 
 function mappedAgent(message: WorkspaceConfigMessage): Agent {
   const agent = toWorkspaceConfig(message).agentById(AGENT_ID);
@@ -365,6 +383,86 @@ describe("toWorkspaceConfig", () => {
       ["schema", { approvedSchemaHash: Buffer.alloc(0) }],
     ])("refuses a tool with only the %s hash missing", (_name, overrides) => {
       refusal(withTool(overrides));
+    });
+  });
+
+  describe("tool labels", () => {
+    const labelsOf = (overrides: Partial<ToolMessage>) =>
+      mappedUpstream(withTool(overrides)).tool("search_issues")?.labels;
+
+    it("reads every unset risk label as true, and an unset canReceivePii as false", () => {
+      expect(labelsOf({})).toEqual(aToolLabels(riskLabels(true)));
+    });
+
+    it.each(RISK_LABELS)("keeps %s set to false while the unset ones stay true", (label) => {
+      const expected = { ...riskLabels(true), [label]: false };
+
+      expect(labelsOf({ [label]: false })).toEqual(aToolLabels(expected));
+    });
+
+    it.each(RISK_LABELS)("keeps %s set to true among labels set to false", (label) => {
+      const sent = { ...riskLabels(false), [label]: true };
+
+      expect(labelsOf(sent)).toEqual(aToolLabels(sent));
+    });
+
+    it.each([true, false])("takes canReceivePii %s as sent", (canReceivePii) => {
+      const sent = { ...riskLabels(false), canReceivePii };
+
+      expect(labelsOf(sent)).toEqual(aToolLabels(sent));
+    });
+  });
+
+  describe("policy bundle", () => {
+    const { bytes, hash } = aPolicyBundle();
+    const none = new Uint8Array(0);
+
+    it("reads no policy bytes and no hash as no policy bundle", () => {
+      expect(toWorkspaceConfig(aBundleMessage()).policyBundle).toBeNull();
+    });
+
+    it("loads a published policy version id that has no policy bytes yet", () => {
+      const config = toWorkspaceConfig(withHeader({ policyVersionId: "policy-1" }));
+
+      expect(config.policyVersionId).toBe("policy-1");
+      expect(config.policyBundle).toBeNull();
+    });
+
+    it("keeps the exact policy bytes that match their hash", () => {
+      const config = toWorkspaceConfig(withPolicy(bytes, hash));
+
+      expect(config.policyBundle).toEqual(aPolicyBundle());
+    });
+
+    describe("refuses a config whose policy bytes do not match the hash", () => {
+      it.each<[string, Uint8Array, Uint8Array]>([
+        ["another hash", bytes, fakeHash(9)],
+        ["one byte changed", bytes.map((byte, i) => (i === 0 ? byte ^ 1 : byte)), hash],
+        ["bytes without a hash", bytes, none],
+        ["a hash without bytes", none, hash],
+        ["the hash of no bytes, without bytes", none, aPolicyBundle(none).hash],
+        ["a hash of 31 bytes", bytes, hash.subarray(0, 31)],
+        ["a hash of 33 bytes", bytes, Buffer.concat([hash, Buffer.alloc(1)])],
+      ])("%s", (_name, sentBytes, sentHash) => {
+        refusal(withPolicy(sentBytes, sentHash));
+      });
+    });
+
+    it("keeps the policy bytes and both hashes out of the error text", () => {
+      const planted = Buffer.from(PRIVATE_VALUE);
+      const sentHash = Buffer.alloc(32, 0x5a);
+      const realHash = createHash("sha256").update(planted).digest();
+
+      const error = refusal(withPolicy(planted, sentHash));
+
+      const text = inspect(error, { depth: Infinity, showHidden: true });
+      for (const value of [planted, sentHash, realHash]) {
+        const spacedHex = value.toString("hex").replace(/(..)(?=.)/g, "$1 ");
+        expect(text).not.toContain(value.toString("hex"));
+        expect(text).not.toContain(value.toString("base64"));
+        expect(text).not.toContain(spacedHex);
+      }
+      expect(text).not.toContain(PRIVATE_VALUE);
     });
   });
 

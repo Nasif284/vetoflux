@@ -21,3 +21,5 @@ plugins:
       # 64-bit integers as bigint, never a JS number that silently loses precision.
       - forceLong=bigint
       - env=node
+      # Client and server stubs for files with a service; files without one import no gRPC library.
+      - outputServices=grpc-js

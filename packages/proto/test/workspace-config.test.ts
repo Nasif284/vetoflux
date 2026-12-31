@@ -168,6 +168,7 @@ function fullConfig(): WorkspaceConfig {
         tools: [fullTool()],
       },
     ],
+    policyBundle: Buffer.from("policy bundle bytes"),
   };
 }
 
@@ -176,6 +177,7 @@ function configWith(agent: Partial<Agent>, header: Partial<Header> = {}): Worksp
     header: { ...emptyHeader(), ...header },
     agents: [{ ...emptyAgent(), ...agent }],
     upstreams: [],
+    policyBundle: Buffer.alloc(0),
   };
 }
 
@@ -323,6 +325,7 @@ describe("WorkspaceConfig", () => {
       header: emptyHeader(),
       agents: [],
       upstreams: [{ ...emptyUpstream(), tools: [neverApproved] }],
+      policyBundle: Buffer.alloc(0),
     });
 
     expect(decoded.upstreams[0]?.tools[0]?.approvedDescriptionHash).toHaveLength(0);
@@ -344,10 +347,28 @@ describe("WorkspaceConfig", () => {
       header: undefined,
       agents: [],
       upstreams: [],
+      policyBundle: Buffer.alloc(0),
       ...part,
     });
 
     expect(Array.from(bytes)).toEqual([(fieldNumber << 3) | 2, 0]);
+  });
+
+  it("encodes policyBundle as field 6", () => {
+    const bytes = encodeWorkspaceConfig({
+      header: undefined,
+      agents: [],
+      upstreams: [],
+      policyBundle: Buffer.from([1, 2]),
+    });
+
+    expect(Array.from(bytes)).toEqual([0x32, 2, 1, 2]);
+  });
+
+  it("decodes bytes without the policy field to an empty policyBundle", () => {
+    const decoded = decodeWorkspaceConfig(bytesWithEmptySubMessages());
+
+    expect(decoded.policyBundle).toEqual(Buffer.alloc(0));
   });
 
   it("loads under Node's own type stripping, as services import it", () => {
