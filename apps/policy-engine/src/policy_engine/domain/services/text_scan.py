@@ -1,0 +1,104 @@
+from bisect import bisect_right
+from collections.abc import Iterable
+from itertools import accumulate, chain, islice
+
+from policy_engine.domain.enums.detection_kind import DetectionKind
+from policy_engine.domain.errors.policy_engine_errors import PolicyEngineErrors
+from policy_engine.domain.services.credential_patterns import find_credentials
+from policy_engine.domain.services.pii import find_pii
+from policy_engine.domain.services.scan_view import ScanView
+from policy_engine.domain.value_objects.detection import Span
+
+# The most sensitive first: it names a range that several kinds share.
+KINDS_BY_SENSITIVITY = (
+    DetectionKind.SECRET,
+    DetectionKind.CARD,
+    DetectionKind.IN_AADHAAR,
+    DetectionKind.IN_PAN,
+    DetectionKind.IBAN,
+    DetectionKind.EMAIL,
+    DetectionKind.PHONE,
+)
+# No pattern accepts this character, just as none accepts the brackets of a placeholder.
+BLANK = "\0"
+MAX_ROUNDS = 10
+# Before merging. A document may have 1,000 findings, so only hostile text gets here.
+MAX_CANDIDATES = 5_000
+
+
+def find_spans(text: str) -> list[Span]:
+    """Every place to mask, sorted and without overlaps, in Python characters."""
+    view = ScanView.of(text)
+    rest = view.text
+    found: list[Span] = []
+    # Without a found value, what is left can have a shape of its own, so it is read again.
+    for _ in range(MAX_ROUNDS):
+        spans = _merged(_find(rest))
+        if not spans:
+            return sorted(
+                (Span(kind, *view.original_range(start, end)) for kind, start, end in found),
+                key=lambda span: span.start,
+            )
+        found += spans
+        rest = _without(rest, spans)
+    raise PolicyEngineErrors.payload_too_large()
+
+
+def texts_with_findings(texts: list[str]) -> set[str]:
+    """The texts in which find_spans finds something. One search is far faster than thousands."""
+    starts = list(accumulate((len(text) + len(BLANK) for text in texts), initial=0))
+    view = ScanView.of(BLANK.join(texts))
+    found = set()
+    for _, start, end in _find(view.text):
+        first, last = view.original_range(start, end)
+        # Only a private key without an end reaches into the next texts.
+        found.update(texts[bisect_right(starts, first) - 1 : bisect_right(starts, last - 1)])
+    return found
+
+
+def to_utf16(text: str, spans: list[Span]) -> list[Span]:
+    """The same sorted spans, counted the way JavaScript counts."""
+    if text.isascii():
+        return spans
+    result = []
+    position = units = 0
+    for kind, start, end in spans:
+        units += _utf16_length(text[position:start])
+        length = _utf16_length(text[start:end])
+        result.append(Span(kind, units, units + length))
+        position = end
+        units += length
+    return result
+
+
+def _find(text: str) -> list[Span]:
+    spans = list(islice(chain(find_credentials(text), find_pii(text)), MAX_CANDIDATES + 1))
+    # Security: checking every candidate could hold up the other tenants for half a second.
+    if len(spans) > MAX_CANDIDATES:
+        raise PolicyEngineErrors.payload_too_large()
+    return spans
+
+
+def _utf16_length(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _merged(spans: Iterable[Span]) -> list[Span]:
+    merged: list[Span] = []
+    for span in sorted(spans, key=lambda span: span.start):
+        if merged and span.start < merged[-1].end:
+            last = merged[-1]
+            kind = min(last.kind, span.kind, key=KINDS_BY_SENSITIVITY.index)
+            merged[-1] = Span(kind, last.start, max(last.end, span.end))
+        else:
+            merged.append(span)
+    return merged
+
+
+def _without(text: str, spans: list[Span]) -> str:
+    parts = []
+    position = 0
+    for _, start, end in spans:
+        parts += [text[position:start], BLANK * (end - start)]
+        position = end
+    return "".join([*parts, text[position:]])
