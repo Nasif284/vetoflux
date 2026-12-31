@@ -1,6 +1,8 @@
 export {
+  FakeCallBehaviours,
   FakeMcpBehaviours,
   FakeMcpServer,
+  type FakeCallBehaviour,
   type FakeMcpAnswerMode,
   type FakeMcpBehaviour,
   type IFakeMcpRequest,

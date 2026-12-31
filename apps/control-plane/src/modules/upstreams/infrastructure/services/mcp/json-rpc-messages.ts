@@ -1,6 +1,4 @@
-import { UpstreamSyncFailures } from "../../../domain/enums/upstream-sync-failure.enum.ts";
-import { UpstreamRequestError } from "../http/upstream-request-error.ts";
-import { parseStrictJson } from "./strict-json.ts";
+import { parseStrictJson, TransportFailures, UpstreamRequestError } from "@vetoflux/mcp-transport";
 
 const JSON_RPC_VERSION = "2.0";
 const METHOD_NOT_FOUND = -32601;
@@ -60,5 +58,5 @@ export function isJsonObject(value: unknown): value is JsonObject {
 }
 
 export function invalidResponse(): UpstreamRequestError {
-  return new UpstreamRequestError(UpstreamSyncFailures.INVALID_RESPONSE);
+  return new UpstreamRequestError(TransportFailures.INVALID_RESPONSE);
 }

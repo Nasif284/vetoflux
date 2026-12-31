@@ -1,4 +1,9 @@
 import { ErrorRules, isDomainError } from "@vetoflux/errors";
+import {
+  schemaPartOf,
+  type IDescriptionPart,
+  type SchemaPart,
+} from "@vetoflux/mcp-transport/tool-definition-parts";
 import { ToolName } from "../../../../shared/domain/value-objects/tool-name.value-object.ts";
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
 
@@ -10,23 +15,6 @@ const WHOLE_TOOL = "tools";
 const LONE_SURROGATE = /\p{Surrogate}/u;
 
 type JsonObject = Record<string, unknown>;
-
-/** The plain JSON value behind the description hash. */
-export interface IDescriptionPart {
-  description: string | null;
-  title: string | null;
-}
-
-// Security: every other field is hashed, so a field we do not know cannot change unseen.
-const FIELDS_OUTSIDE_SCHEMA_PART: ReadonlySet<string> = new Set([
-  "name",
-  "title",
-  "description",
-  "_meta",
-]);
-
-/** The plain JSON value behind the schema hash: every field but name, title, description, _meta. */
-export type SchemaPart = Readonly<Record<string, unknown>>;
 
 function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -157,10 +145,7 @@ export class ToolDefinition {
   }
 
   schemaPart(): SchemaPart {
-    const hashed = Object.entries(this.toJSON()).filter(
-      ([field]) => !FIELDS_OUTSIDE_SCHEMA_PART.has(field),
-    );
-    return { annotations: null, outputSchema: null, ...Object.fromEntries(hashed) };
+    return schemaPartOf(this.toJSON());
   }
 
   toJSON(): JsonObject {

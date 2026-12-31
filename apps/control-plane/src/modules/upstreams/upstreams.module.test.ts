@@ -40,10 +40,10 @@ import { TestUpstreamConnectionUseCase } from "./application/use-cases/tools/tes
 import { AuthTypes } from "./domain/enums/auth-type.enum.ts";
 import { UpstreamKinds } from "./domain/enums/upstream-kind.enum.ts";
 import { UpstreamTransports } from "./domain/enums/upstream-transport.enum.ts";
-import { isPublicAddress } from "./domain/services/address-classifier.ts";
-import { resolveWithDns } from "./infrastructure/services/http/dns-resolver.ts";
+import { isPublicAddress } from "@vetoflux/mcp-transport";
+import { resolveWithDns } from "@vetoflux/mcp-transport";
 import type { IGuardedHttpsTransportDeps } from "./infrastructure/services/http/guarded-https-transport.ts";
-import type { ResolveHost } from "./infrastructure/services/http/pinned-lookup.ts";
+import type { ResolveHost } from "@vetoflux/mcp-transport";
 import type { IMcpClientLimits } from "./infrastructure/services/mcp/http-mcp-client.ts";
 import { ToolFingerprintsController } from "./interface/http/controllers/tool-fingerprints.controller.ts";
 import { ToolsController } from "./interface/http/controllers/tools.controller.ts";

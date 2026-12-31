@@ -1,6 +1,6 @@
 import { ErrorRules } from "@vetoflux/errors";
+import { isPublicAddress } from "@vetoflux/mcp-transport/address-classifier";
 import { UpstreamsErrors } from "../errors/upstreams.errors.ts";
-import { isPublicAddress } from "../services/address-classifier.ts";
 
 const MAX_LENGTH = 2048;
 // eslint-disable-next-line no-control-regex -- control characters are exactly what it refuses

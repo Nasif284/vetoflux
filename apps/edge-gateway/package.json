@@ -4,7 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:local": "pnpm run build && node --env-file=.env dist/main.js",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "eslint --max-warnings=0 ."
+    "lint": "eslint --max-warnings=0 .",
+    "test": "vitest run --project unit --coverage",
+    "test:integration": "vitest run --project integration"
+  },
+  "dependencies": {
+    "@vetoflux/config": "workspace:*",
+    "@vetoflux/crypto": "workspace:*",
+    "@vetoflux/errors": "workspace:*",
+    "@vetoflux/logger": "workspace:*",
+    "@vetoflux/mcp-transport": "workspace:*",
+    "@vetoflux/proto": "workspace:*",
+    "fastify": "5.12.8",
+    "ioredis": "6.2.0"
+  },
+  "devDependencies": {
+    "@vetoflux/testkit": "workspace:*"
   }
 }

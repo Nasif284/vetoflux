@@ -1,3 +1,4 @@
+import { isPublicAddress, resolveWithDns } from "@vetoflux/mcp-transport";
 import { Module } from "@nestjs/common";
 import { LocalKeyEncryptionKey, type IKeyEncryptionKey } from "@vetoflux/crypto";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
@@ -90,11 +91,9 @@ import { SyncUpstreamToolsUseCase } from "./application/use-cases/tools/sync-ups
 import { TestUpstreamConnectionUseCase } from "./application/use-cases/tools/test-upstream-connection.use-case.ts";
 import { UpdateToolUseCase } from "./application/use-cases/tools/update-tool.use-case.ts";
 import { UpdateUpstreamUseCase } from "./application/use-cases/update-upstream.use-case.ts";
-import { isPublicAddress } from "./domain/services/address-classifier.ts";
 import { EnvelopeCredentialOpener } from "./infrastructure/services/crypto/envelope-credential-opener.ts";
 import { EnvelopeCredentialSealer } from "./infrastructure/services/crypto/envelope-credential-sealer.ts";
 import { Sha256ToolFingerprinter } from "./infrastructure/services/crypto/sha256-tool-fingerprinter.ts";
-import { resolveWithDns } from "./infrastructure/services/http/dns-resolver.ts";
 import {
   GuardedHttpsTransport,
   type IGuardedHttpsTransportDeps,

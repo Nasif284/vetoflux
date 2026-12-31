@@ -1,4 +1,13 @@
-import { isHttpsOn, type IGuardedOperation } from "../http/guarded-https-transport.ts";
+import {
+  checkStatus,
+  contentTypeOf,
+  EVENT_STREAM_CONTENT_TYPE,
+  isHttpsOn,
+  JSON_CONTENT_TYPE,
+  readServerSentEvents,
+  type IGuardedOperation,
+  type IServerSentEvent,
+} from "@vetoflux/mcp-transport";
 import { JsonRpcExchange } from "./json-rpc-exchange.ts";
 import {
   invalidResponse,
@@ -6,14 +15,7 @@ import {
   type JsonObject,
   type OutgoingMessage,
 } from "./json-rpc-messages.ts";
-import {
-  checkStatus,
-  contentTypeOf,
-  EVENT_STREAM_CONTENT_TYPE,
-  JSON_CONTENT_TYPE,
-} from "./mcp-responses.ts";
 import type { IMcpSession } from "./mcp-session.ts";
-import { readServerSentEvents, type IServerSentEvent } from "./sse-parser.ts";
 import type { IMcpSessionLimits } from "./streamable-http-session.ts";
 
 /** Protocol 2024-11-05: answers arrive on one event stream, messages go to a second URL. */

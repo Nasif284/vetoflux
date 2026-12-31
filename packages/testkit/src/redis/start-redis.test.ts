@@ -77,27 +77,31 @@ describe("startRedis", () => {
     vi.unstubAllEnvs();
   });
 
-  it("returns URLs for default and s4_control with random 64 hex passwords", async () => {
+  it("returns URLs for default, s4_control and s1_gateway with random 64 hex passwords", async () => {
     const first = await startRedis();
     const second = await startRedis();
 
     expect(first.adminUrl).toMatch(/^redis:\/\/default:[0-9a-f]{64}@localhost:49999$/);
     expect(first.s4ControlUrl).toMatch(/^redis:\/\/s4_control:[0-9a-f]{64}@localhost:49999$/);
+    expect(first.s1GatewayUrl).toMatch(/^redis:\/\/s1_gateway:[0-9a-f]{64}@localhost:49999$/);
     const passwords = [first, second].flatMap((redis) => [
       passwordOf(redis.adminUrl),
       passwordOf(redis.s4ControlUrl),
+      passwordOf(redis.s1GatewayUrl),
     ]);
-    expect(new Set(passwords).size).toBe(4);
+    expect(new Set(passwords).size).toBe(6);
   });
 
   it("copies an ACL file holding the same passwords as the URLs", async () => {
     const redis = await startRedis();
 
+    expect(redis.s1GatewayUrl).toBeDefined();
     const files = mocks.copy.mock.calls.flatMap(([copied]) => copied);
     expect(files.map((file) => file.content)).toContain(
       buildAclFile({
         admin: passwordOf(redis.adminUrl),
         s4Control: passwordOf(redis.s4ControlUrl),
+        s1Gateway: passwordOf(redis.s1GatewayUrl),
       }),
     );
   });
@@ -109,6 +113,8 @@ describe("startRedis", () => {
     const command = JSON.stringify(mocks.command.mock.calls);
     expect(command).not.toContain(passwordOf(redis.adminUrl));
     expect(command).not.toContain(passwordOf(redis.s4ControlUrl));
+    expect(redis.s1GatewayUrl).toBeDefined();
+    expect(command).not.toContain(passwordOf(redis.s1GatewayUrl));
   });
 
   it("stop is idempotent", async () => {

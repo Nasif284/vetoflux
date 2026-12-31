@@ -83,6 +83,9 @@ codes:
     http_status: 410
     retryable: false
     description: The invite has expired; an admin must send a new one (s4-workspaces §2.5)
+  - code: VF_LENGTH_REQUIRED
+    http_status: 411
+    description: The request does not say how long its body is (s1-mcp-proxy §13.1)
   - code: VF_PAYLOAD_TOO_LARGE
     http_status: 413
     description: The request body is larger than the limit
@@ -94,14 +97,17 @@ codes:
     description: The policy draft must be validated before this action
   - code: VF_UPSTREAM_UNREACHABLE
     http_status: 422
+    jsonrpc_code: -32009
     retryable: true
     description: The upstream could not be reached (s4-tools-config-publish §2.6)
   - code: VF_CREDENTIAL_REJECTED
     http_status: 422
+    jsonrpc_code: -32011
     retryable: false
     description: The upstream refused the credential (s4-tools-config-publish §2.6)
   - code: VF_UPSTREAM_INVALID_RESPONSE
     http_status: 422
+    jsonrpc_code: -32010
     retryable: false
     description: The upstream's answer is not valid MCP or passes a limit (s4-tools-config-publish §2.6)
   - code: VF_RATE_LIMITED

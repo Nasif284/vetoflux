@@ -14,6 +14,7 @@ import { REDIS_IMAGE } from "./redis-image.ts";
 export interface IStartedRedis {
   readonly adminUrl: string;
   readonly s4ControlUrl: string;
+  readonly s1GatewayUrl: string;
   stop(): Promise<void>;
 }
 
@@ -31,7 +32,11 @@ export async function startRedis(): Promise<IStartedRedis> {
   // Security: pins the reaper image by digest; testcontainers would pull it by tag.
   process.env.RYUK_CONTAINER_IMAGE = RYUK_IMAGE;
 
-  const passwords = { admin: newRandomPassword(), s4Control: newRandomPassword() };
+  const passwords = {
+    admin: newRandomPassword(),
+    s4Control: newRandomPassword(),
+    s1Gateway: newRandomPassword(),
+  };
   const container = new GenericContainer(REDIS_IMAGE)
     .withLabels({ [CONTAINER_LABEL]: "redis", [SESSION_LABEL]: SESSION_ID })
     // Security: users come from a file, so no password shows up in the container's command.
@@ -49,6 +54,7 @@ export async function startRedis(): Promise<IStartedRedis> {
   return {
     adminUrl: `redis://default:${passwords.admin}@${address}`,
     s4ControlUrl: `redis://s4_control:${passwords.s4Control}@${address}`,
+    s1GatewayUrl: `redis://s1_gateway:${passwords.s1Gateway}@${address}`,
     stop(): Promise<void> {
       stopping ??= started.stop().then(() => undefined);
       return stopping;

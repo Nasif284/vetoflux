@@ -1,0 +1,19 @@
+{
+  "name": "@vetoflux/mcp-transport",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./address-classifier": "./src/address-classifier.ts",
+    "./tool-definition-parts": "./src/tool-definition-parts.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings=0 .",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@vetoflux/testkit": "workspace:*"
+  }
+}

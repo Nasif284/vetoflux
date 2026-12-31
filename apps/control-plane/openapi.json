@@ -934,6 +934,7 @@
               "VF_ALREADY_REVIEWED",
               "VF_LAST_OWNER",
               "VF_INVITE_EXPIRED",
+              "VF_LENGTH_REQUIRED",
               "VF_PAYLOAD_TOO_LARGE",
               "VF_RULE_INVALID",
               "VF_DRAFT_NOT_VALIDATED",

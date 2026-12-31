@@ -43,7 +43,9 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
       # The config publisher's login; it can write cfg:* and nothing else.
       REDIS_S4_CONTROL_PASSWORD: ${REDIS_S4_CONTROL_PASSWORD:?set REDIS_S4_CONTROL_PASSWORD in .env}
-    # A password is always required. The script reads both from the environment, so they are not
+      # The edge gateway's login; it can only read cfg:* and hear cfg:v1:changed.
+      REDIS_S1_GATEWAY_PASSWORD: ${REDIS_S1_GATEWAY_PASSWORD:?set REDIS_S1_GATEWAY_PASSWORD in .env}
+    # A password is always required. The script reads them from the environment, so they are not
     # written into this file or the container's command.
     command: ["sh", "/usr/local/etc/redis/start-with-acl.sh"]
     ports:

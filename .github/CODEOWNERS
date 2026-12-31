@@ -6,12 +6,16 @@
 # Security-critical code
 /packages/crypto/                  @Nasif284
 /packages/auth/                    @Nasif284
+/packages/mcp-transport/           @Nasif284
 /apps/control-plane/src/modules/identity/              @Nasif284
 /apps/control-plane/src/shared/interface/http/  @Nasif284
 /apps/control-plane/src/app.module.ts          @Nasif284
 /apps/control-plane/src/app.factory.ts         @Nasif284
 /apps/control-plane/src/app-overrides.ts       @Nasif284
-/apps/edge-gateway/src/verdict/    @Nasif284
+# The gateway: all of it decides or limits what an agent can reach
+/apps/edge-gateway/src/            @Nasif284
+/packages/logger/                  @Nasif284
+/docker/redis/                     @Nasif284
 /apps/policy-engine/               @Nasif284
 /apps/audit-ledger/                @Nasif284
 /packages/testkit/                 @Nasif284
@@ -28,6 +32,7 @@
 
 # What checks a PR: a change here could weaken the checks that review the same PR.
 /.github/                          @Nasif284
+/.claude/                          @Nasif284
 /.dependency-cruiser.cjs           @Nasif284
 /eslint.config.js                  @Nasif284
 /turbo.json                        @Nasif284
