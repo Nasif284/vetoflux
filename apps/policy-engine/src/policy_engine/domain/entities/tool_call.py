@@ -1,5 +1,13 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Self
+
+from policy_engine.domain.enums.agent_environment import AgentEnvironment
+
+
+@dataclass(frozen=True)
+class Agent:
+    name: str
+    environment: AgentEnvironment
 
 
 @dataclass(frozen=True)
@@ -48,3 +56,14 @@ class Session:
             read_private=read_private is not False,
             read_untrusted=read_untrusted is not False,
         )
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    agent: Agent
+    session: Session
+    tool_name: str
+    upstream_name: str
+    labels: ToolLabels
+    # Security: the real arguments, so not in repr.
+    arguments_json: bytes = field(repr=False)

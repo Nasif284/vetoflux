@@ -7,3 +7,7 @@ class BundleCodec(Protocol):
     def encode(self, policy: PolicyDefinition) -> bytes:
         """The same policy always gives the same bytes, because their hash names it."""
         ...
+
+    def decode(self, bundle: bytes) -> PolicyDefinition:
+        """Raises the validation error for bytes it cannot read. Checks nothing else."""
+        ...

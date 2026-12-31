@@ -2,6 +2,9 @@ from dataclasses import dataclass, field
 
 from policy_engine.domain.enums.rule_action import RuleAction
 
+MAX_RULES = 500
+MAX_BUNDLE_BYTES = 1024 * 1024
+
 
 @dataclass(frozen=True)
 class RuleDefinition:

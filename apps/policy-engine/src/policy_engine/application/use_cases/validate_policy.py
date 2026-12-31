@@ -4,7 +4,12 @@ from dataclasses import replace
 from policy_engine.application.ports.services.bundle_codec import BundleCodec
 from policy_engine.application.ports.services.stopwatch import Stopwatch
 from policy_engine.application.ports.use_cases.validate_policy import ValidationResult
-from policy_engine.domain.entities.policy_definition import PolicyDefinition, RuleDefinition
+from policy_engine.domain.entities.policy_definition import (
+    MAX_BUNDLE_BYTES,
+    MAX_RULES,
+    PolicyDefinition,
+    RuleDefinition,
+)
 from policy_engine.domain.enums.rule_action import RuleAction
 from policy_engine.domain.enums.rule_problem import RuleProblemCode
 from policy_engine.domain.errors.policy_engine_errors import PolicyEngineErrors
@@ -14,8 +19,6 @@ from policy_engine.domain.services.sample_calls import answers_samples
 from policy_engine.domain.value_objects.bundle_hash import BundleHash
 from policy_engine.domain.value_objects.rule_problem import RuleProblem
 
-MAX_RULES = 500
-MAX_BUNDLE_BYTES = 1024 * 1024
 # S4 waits 5 s.
 TIME_BUDGET_MS = 4_000
 
