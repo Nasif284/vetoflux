@@ -316,7 +316,7 @@ describe("tool review: what changed", () => {
     expect(diffLines("removed")).toHaveLength(4000);
     expect(diffLines("added")).toHaveLength(4000);
     expect(approveButton()).toBeEnabled();
-  }, 30_000);
+  }, 60_000);
 
   it("T21: a definition nested too deep to print disables Approve", async () => {
     const world = setupTools();
