@@ -795,7 +795,8 @@ def test_passes_the_callers_deadline_and_a_stopwatch_of_its_own() -> None:
 
     with_deadline, without = service.evaluate_call.requests
     assert with_deadline.caller_waits_ms is not None
-    assert 1_000 < with_deadline.caller_waits_ms <= 3_000
+    # gRPC rounds a deadline up to the next 10 ms.
+    assert 1_000 < with_deadline.caller_waits_ms <= 3_010
     assert without.caller_waits_ms is None
     first, second = service.evaluate_call.stopwatches
     assert first is not second
