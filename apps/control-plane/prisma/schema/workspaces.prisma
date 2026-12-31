@@ -28,6 +28,7 @@ model Workspace {
   upstreams          Upstream[]
   agents             Agent[]
   configPublications ConfigPublication[]
+  policyVersions     PolicyVersion[]
 
   @@index([createdBy], map: "ix_workspaces__created_by")
   @@map("workspaces")

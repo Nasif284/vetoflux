@@ -37,6 +37,8 @@ model User {
   createdAgentGrants         AgentGrant[]         @relation("AgentGrantCreator")
   configPublications         ConfigPublication[]  @relation("ConfigPublicationPublisher")
   reviewedToolFingerprints   ToolFingerprint[]    @relation("ToolFingerprintReviewer")
+  createdPolicyVersions      PolicyVersion[]      @relation("PolicyVersionCreator")
+  publishedPolicyVersions    PolicyVersion[]      @relation("PolicyVersionPublisher")
 
   @@map("users")
 }
