@@ -920,8 +920,12 @@ export interface components {
             ruleId: string | null;
         };
         ErrorDetailResponse: {
+            /** @description Column of the problem in that line, counted from 1. */
+            column?: number;
             /** @description Path of the input that failed, for example `email`. */
             field: string;
+            /** @description Line of the problem inside the field's text, counted from 1. */
+            line?: number;
             /** @description Name of the rule it failed, for example `maxLength`. */
             rule: string;
         };

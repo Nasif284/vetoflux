@@ -1,5 +1,5 @@
 import { ERROR_CODES, type ErrorCode } from "./generated/codes.ts";
-import { copyErrorDetails, type IErrorDetail } from "./error-detail.ts";
+import { copyErrorDetail, copyErrorDetails, type IErrorDetail } from "./error-detail.ts";
 
 export interface IVetofluxErrorOptions {
   requestId: string;
@@ -45,7 +45,7 @@ export class VetofluxError extends Error {
       retryable: this.retryable,
     };
     if (this.details !== undefined) {
-      json.details = this.details.map(({ field, rule }) => ({ field, rule }));
+      json.details = this.details.map(copyErrorDetail);
     }
     return json;
   }

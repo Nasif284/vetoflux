@@ -1000,9 +1000,19 @@
       },
       "ErrorDetailResponse": {
         "properties": {
+          "column": {
+            "description": "Column of the problem in that line, counted from 1.",
+            "minimum": 1,
+            "type": "integer"
+          },
           "field": {
             "description": "Path of the input that failed, for example `email`.",
             "type": "string"
+          },
+          "line": {
+            "description": "Line of the problem inside the field's text, counted from 1.",
+            "minimum": 1,
+            "type": "integer"
           },
           "rule": {
             "description": "Name of the rule it failed, for example `maxLength`.",

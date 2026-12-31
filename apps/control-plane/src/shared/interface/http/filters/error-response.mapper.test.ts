@@ -4,7 +4,7 @@ import {
   HttpException,
   NotFoundException,
 } from "@nestjs/common";
-import { DomainError, VetofluxError } from "@vetoflux/errors";
+import { DomainError, VetofluxError, type IErrorDetail } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { toErrorResponse } from "./error-response.mapper.ts";
 
@@ -184,6 +184,58 @@ describe("toErrorResponse: known errors", () => {
     expect(result.body.error.ruleId).toBe("r1");
     expect(result.body.error.requestId).toBe(REQUEST_ID);
     expect(sortedKeys(result.body.error)).toEqual(BASE_KEYS);
+  });
+});
+
+describe.each([
+  [
+    "DomainError",
+    (details: IErrorDetail[]) =>
+      new DomainError("VF_VALIDATION_FAILED", "Invalid input", { details }),
+  ],
+  [
+    "VetofluxError",
+    (details: IErrorDetail[]) =>
+      new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+        requestId: "other-id",
+        details,
+      }),
+  ],
+])("toErrorResponse: line and column of a %s", (_name, errorWith) => {
+  const detail = { field: "rules.3.expression", rule: "syntax" };
+
+  it("passes both through", () => {
+    const result = toErrorResponse(errorWith([{ ...detail, line: 2, column: 7 }]), REQUEST_ID);
+
+    expect(result.body.error.details).toStrictEqual([{ ...detail, line: 2, column: 7 }]);
+  });
+
+  it.each([{ line: 2 }, { column: 7 }])(
+    "passes %o alone, with no key for the other",
+    (position) => {
+      const result = toErrorResponse(errorWith([{ ...detail, ...position }]), REQUEST_ID);
+
+      expect(result.body.error.details).toStrictEqual([{ ...detail, ...position }]);
+    },
+  );
+
+  it("adds no line or column key when neither is given", () => {
+    const result = toErrorResponse(errorWith([detail]), REQUEST_ID);
+
+    expect(result.body.error.details).toStrictEqual([detail]);
+  });
+
+  it("drops any other property, even one added to the error after it was built", () => {
+    const error = errorWith([detail]);
+    // The error's own copy already drops extras, so they are put back to test the mapper alone.
+    Object.defineProperty(error, "details", {
+      value: [{ ...detail, line: 2, column: 7, value: "hunter2-secret" }],
+    });
+
+    const result = toErrorResponse(error, REQUEST_ID);
+
+    expect(result.body.error.details).toStrictEqual([{ ...detail, line: 2, column: 7 }]);
+    expect(JSON.stringify(result.body)).not.toContain("hunter2-secret");
   });
 });
 

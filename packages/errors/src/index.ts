@@ -1,6 +1,6 @@
 export { ERROR_CODES, ErrorCodes, type ErrorCode } from "./generated/codes.ts";
 export { ErrorRules, type ErrorRule } from "./error-rules.ts";
-export { type IErrorDetail } from "./error-detail.ts";
+export { copyErrorDetail, type IErrorDetail } from "./error-detail.ts";
 export { DomainError, isDomainError, type IDomainErrorOptions } from "./domain-error.ts";
 export {
   VetofluxError,

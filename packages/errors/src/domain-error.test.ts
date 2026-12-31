@@ -41,6 +41,55 @@ describe("DomainError", () => {
     expect(JSON.stringify(err)).not.toContain("hunter2-secret");
   });
 
+  it("details keep line and column when both are given", () => {
+    const err = new DomainError("VF_VALIDATION_FAILED", "Invalid input", {
+      details: [{ field: "rules.3.expression", rule: "syntax", line: 2, column: 7 }],
+    });
+
+    expect(err.details).toStrictEqual([
+      { field: "rules.3.expression", rule: "syntax", line: 2, column: 7 },
+    ]);
+  });
+
+  it.each([{ line: 2 }, { column: 7 }])(
+    "details keep %o alone, with no key for the other",
+    (position) => {
+      const err = new DomainError("VF_VALIDATION_FAILED", "Invalid input", {
+        details: [{ field: "rules.3.expression", rule: "syntax", ...position }],
+      });
+
+      expect(err.details).toStrictEqual([
+        { field: "rules.3.expression", rule: "syntax", ...position },
+      ]);
+    },
+  );
+
+  it("details have no line or column key when neither is given", () => {
+    const err = new DomainError("VF_VALIDATION_FAILED", "Invalid input", {
+      details: [{ field: "email", rule: "isEmail" }],
+    });
+
+    expect(err.details).toStrictEqual([{ field: "email", rule: "isEmail" }]);
+  });
+
+  it("details drop a submitted value given beside line and column", () => {
+    const withValue = {
+      field: "rules.3.expression",
+      rule: "syntax",
+      line: 2,
+      column: 7,
+      value: "hunter2-secret",
+    };
+    const err = new DomainError("VF_VALIDATION_FAILED", "Invalid input", {
+      details: [withValue],
+    });
+
+    expect(err.details).toStrictEqual([
+      { field: "rules.3.expression", rule: "syntax", line: 2, column: 7 },
+    ]);
+    expect(JSON.stringify(err)).not.toContain("hunter2-secret");
+  });
+
   it("changing the caller's array after construction does not change details", () => {
     const input: IErrorDetail[] = [{ field: "email", rule: "isEmail" }];
     const err = new DomainError("VF_VALIDATION_FAILED", "Invalid input", { details: input });
