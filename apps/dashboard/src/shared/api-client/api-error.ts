@@ -45,6 +45,7 @@ const API_ERROR_CODE_MAP = {
   VF_ALREADY_REVIEWED: true,
   VF_POLICY_VERSION_UNKNOWN: true,
   VF_TOO_MANY_RULES: true,
+  VF_DRAFT_EXISTS: true,
 } as const satisfies Record<ApiErrorCode, true>;
 
 function isApiErrorCode(raw: string): raw is ApiErrorCode {

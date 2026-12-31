@@ -932,6 +932,7 @@
               "VF_IN_USE",
               "VF_KEY_LIMIT",
               "VF_ALREADY_REVIEWED",
+              "VF_DRAFT_EXISTS",
               "VF_LAST_OWNER",
               "VF_INVITE_EXPIRED",
               "VF_LENGTH_REQUIRED",
