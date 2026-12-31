@@ -4,6 +4,7 @@ from typing import Protocol
 import pytest
 from vetoflux.policy.v1 import policy_bundle_pb2, policy_engine_pb2
 
+from policy_engine.domain.enums.agent_environment import AgentEnvironment
 from policy_engine.domain.enums.decision_reason import DecisionReason
 from policy_engine.domain.enums.detection_kind import DetectionKind, DetectionTarget
 from policy_engine.domain.enums.rule_action import RuleAction
@@ -22,6 +23,7 @@ class ProtoEnum(Protocol):
 
 ENUMS: list[tuple[type[StrEnum], ProtoEnum, str]] = [
     (Verdict, policy_engine_pb2.Verdict, "VERDICT_"),
+    (AgentEnvironment, policy_engine_pb2.AgentEnvironment, "AGENT_ENVIRONMENT_"),
     (RuleAction, policy_bundle_pb2.RuleAction, "RULE_ACTION_"),
     (DecisionReason, policy_engine_pb2.DecisionReason, "DECISION_REASON_"),
     (DetectionKind, policy_engine_pb2.DetectionKind, "DETECTION_KIND_"),
