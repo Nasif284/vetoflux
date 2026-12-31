@@ -88,6 +88,18 @@ def find_pii(text: str) -> Iterator[Span]:
     yield from _find_emails(text)
 
 
+def find_in_number(number: int | float) -> DetectionKind | None:
+    """The kind of a JSON number that is a card or an Aadhaar number."""
+    if number != int(number):
+        return None
+    digits = str(abs(int(number)))
+    if is_card_number(digits):
+        return DetectionKind.CARD
+    if is_aadhaar_number(digits):
+        return DetectionKind.IN_AADHAAR
+    return None
+
+
 def is_card_number(digits: str) -> bool:
     # A first digit of 2 to 6 covers the card networks and leaves out times in milliseconds.
     return 13 <= len(digits) <= 19 and digits[0] in "23456" and passes_luhn(digits)

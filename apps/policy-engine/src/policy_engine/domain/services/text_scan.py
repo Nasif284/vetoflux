@@ -47,14 +47,17 @@ def find_spans(text: str, check_time: Callable[[], object]) -> list[Span]:
 
 
 def texts_with_findings(texts: list[str]) -> set[str]:
-    """The texts in which find_spans finds something. One search is far faster than thousands."""
+    """The texts in which find_spans finds something."""
+    return texts_with(texts, _find_candidates)
+
+
+def texts_with(texts: list[str], find: Callable[[str], Iterable[Span]]) -> set[str]:
+    """The texts worth a search of their own. One search is far faster than thousands."""
     starts = list(accumulate((len(text) + len(BLANK) for text in texts), initial=0))
-    view = ScanView.of(BLANK.join(texts))
-    found = set()
-    for _, start, end in _find(view.text):
-        first, last = view.original_range(start, end)
-        # Only a private key without an end reaches into the next texts.
-        found.update(texts[bisect_right(starts, first) - 1 : bisect_right(starts, last - 1)])
+    found: set[str] = set()
+    for _, start, end in find(BLANK.join(texts)):
+        # A private key without an end, or a phrase, can reach into the next texts.
+        found.update(texts[bisect_right(starts, start) - 1 : bisect_right(starts, end - 1)])
     return found
 
 
@@ -71,6 +74,11 @@ def to_utf16(text: str, spans: list[Span]) -> list[Span]:
         position = end
         units += length
     return result
+
+
+def _find_candidates(text: str) -> list[Span]:
+    view = ScanView.of(text)
+    return [Span(kind, *view.original_range(start, end)) for kind, start, end in _find(view.text)]
 
 
 def _find(text: str) -> list[Span]:
