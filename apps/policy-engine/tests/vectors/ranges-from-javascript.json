@@ -1,0 +1,317 @@
+[
+ {
+  "kind": "email",
+  "text": "ravi.kumar+x@example.co.in",
+  "start": 0,
+  "end": 26,
+  "cut": "#"
+ },
+ {
+  "kind": "email",
+  "text": "😀 ravi.kumar+x@example.co.in 😀",
+  "start": 3,
+  "end": 29,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "email",
+  "text": "👨‍👩‍👧‍👦: ravi.kumar+x@example.co.in, ok",
+  "start": 13,
+  "end": 39,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "email",
+  "text": "हिन्दी ravi.kumar+x@example.co.in é",
+  "start": 7,
+  "end": 33,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "email",
+  "text": "é 🇮🇳 (ravi.kumar+x@example.co.in) 𠀀",
+  "start": 9,
+  "end": 35,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ },
+ {
+  "kind": "email",
+  "text": "josé@example.com",
+  "start": 0,
+  "end": 17,
+  "cut": "#"
+ },
+ {
+  "kind": "email",
+  "text": "😀 josé@example.com 😀",
+  "start": 3,
+  "end": 20,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "email",
+  "text": "👨‍👩‍👧‍👦: josé@example.com, ok",
+  "start": 13,
+  "end": 30,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "email",
+  "text": "हिन्दी josé@example.com é",
+  "start": 7,
+  "end": 24,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "email",
+  "text": "é 🇮🇳 (josé@example.com) 𠀀",
+  "start": 9,
+  "end": 26,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ },
+ {
+  "kind": "email",
+  "text": "a​@example.com",
+  "start": 0,
+  "end": 14,
+  "cut": "#"
+ },
+ {
+  "kind": "email",
+  "text": "😀 a​@example.com 😀",
+  "start": 3,
+  "end": 17,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "email",
+  "text": "👨‍👩‍👧‍👦: a​@example.com, ok",
+  "start": 13,
+  "end": 27,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "email",
+  "text": "हिन्दी a​@example.com é",
+  "start": 7,
+  "end": 21,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "email",
+  "text": "é 🇮🇳 (a​@example.com) 𠀀",
+  "start": 9,
+  "end": 23,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ },
+ {
+  "kind": "card",
+  "text": "4111 1111 1111 1111",
+  "start": 0,
+  "end": 19,
+  "cut": "#"
+ },
+ {
+  "kind": "card",
+  "text": "😀 4111 1111 1111 1111 😀",
+  "start": 3,
+  "end": 22,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "card",
+  "text": "👨‍👩‍👧‍👦: 4111 1111 1111 1111, ok",
+  "start": 13,
+  "end": 32,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "card",
+  "text": "हिन्दी 4111 1111 1111 1111 é",
+  "start": 7,
+  "end": 26,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "card",
+  "text": "é 🇮🇳 (4111 1111 1111 1111) 𠀀",
+  "start": 9,
+  "end": 28,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ },
+ {
+  "kind": "card",
+  "text": "4111-1111​-1111-1111",
+  "start": 0,
+  "end": 20,
+  "cut": "#"
+ },
+ {
+  "kind": "card",
+  "text": "😀 4111-1111​-1111-1111 😀",
+  "start": 3,
+  "end": 23,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "card",
+  "text": "👨‍👩‍👧‍👦: 4111-1111​-1111-1111, ok",
+  "start": 13,
+  "end": 33,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "card",
+  "text": "हिन्दी 4111-1111​-1111-1111 é",
+  "start": 7,
+  "end": 27,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "card",
+  "text": "é 🇮🇳 (4111-1111​-1111-1111) 𠀀",
+  "start": 9,
+  "end": 29,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ },
+ {
+  "kind": "card",
+  "text": "４１１１１１１１１１１１１１１１",
+  "start": 0,
+  "end": 16,
+  "cut": "#"
+ },
+ {
+  "kind": "card",
+  "text": "😀 ４１１１１１１１１１１１１１１１ 😀",
+  "start": 3,
+  "end": 19,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "card",
+  "text": "👨‍👩‍👧‍👦: ４１１１１１１１１１１１１１１１, ok",
+  "start": 13,
+  "end": 29,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "card",
+  "text": "हिन्दी ４１１１１１１１１１１１１１１１ é",
+  "start": 7,
+  "end": 23,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "card",
+  "text": "é 🇮🇳 (４１１１１１１１１１１１１１１１) 𠀀",
+  "start": 9,
+  "end": 25,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ },
+ {
+  "kind": "phone",
+  "text": "+91 98765 43210",
+  "start": 0,
+  "end": 15,
+  "cut": "#"
+ },
+ {
+  "kind": "phone",
+  "text": "😀 +91 98765 43210 😀",
+  "start": 3,
+  "end": 18,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "phone",
+  "text": "👨‍👩‍👧‍👦: +91 98765 43210, ok",
+  "start": 13,
+  "end": 28,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "phone",
+  "text": "हिन्दी +91 98765 43210 é",
+  "start": 7,
+  "end": 22,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "phone",
+  "text": "é 🇮🇳 (+91 98765 43210) 𠀀",
+  "start": 9,
+  "end": 24,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ },
+ {
+  "kind": "in_pan",
+  "text": "ABCPE1234F",
+  "start": 0,
+  "end": 10,
+  "cut": "#"
+ },
+ {
+  "kind": "in_pan",
+  "text": "😀 ABCPE1234F 😀",
+  "start": 3,
+  "end": 13,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "in_pan",
+  "text": "👨‍👩‍👧‍👦: ABCPE1234F, ok",
+  "start": 13,
+  "end": 23,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "in_pan",
+  "text": "हिन्दी ABCPE1234F é",
+  "start": 7,
+  "end": 17,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "in_pan",
+  "text": "é 🇮🇳 (ABCPE1234F) 𠀀",
+  "start": 9,
+  "end": 19,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ },
+ {
+  "kind": "iban",
+  "text": "GB82 WEST 1234 5698 7654 32",
+  "start": 0,
+  "end": 27,
+  "cut": "#"
+ },
+ {
+  "kind": "iban",
+  "text": "😀 GB82 WEST 1234 5698 7654 32 😀",
+  "start": 3,
+  "end": 30,
+  "cut": "😀 # 😀"
+ },
+ {
+  "kind": "iban",
+  "text": "👨‍👩‍👧‍👦: GB82 WEST 1234 5698 7654 32, ok",
+  "start": 13,
+  "end": 40,
+  "cut": "👨‍👩‍👧‍👦: #, ok"
+ },
+ {
+  "kind": "iban",
+  "text": "हिन्दी GB82 WEST 1234 5698 7654 32 é",
+  "start": 7,
+  "end": 34,
+  "cut": "हिन्दी # é"
+ },
+ {
+  "kind": "iban",
+  "text": "é 🇮🇳 (GB82 WEST 1234 5698 7654 32) 𠀀",
+  "start": 9,
+  "end": 36,
+  "cut": "é 🇮🇳 (#) 𠀀"
+ }
+]

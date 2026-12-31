@@ -1,0 +1,38 @@
+// The messages of S2's verdict contract. A separate entry, so that readers of the config bundle
+// never load a gRPC library once the client stubs exist.
+export {
+  PolicyBundle,
+  PolicyRule,
+  RuleAction,
+} from "../gen/ts/vetoflux/policy/v1/policy_bundle.ts";
+export {
+  AgentContext,
+  AgentEnvironment,
+  DecisionReason,
+  Detection,
+  DetectionKind,
+  DetectionTarget,
+  EvaluateRequest,
+  EvaluateResponse,
+  EvaluationMode,
+  FindingSeverity,
+  LabelSuggestion,
+  PolicyReference,
+  RuleMatch,
+  RuleProblem,
+  RuleProblemCode,
+  ScanDirection,
+  ScanRequest,
+  ScanResponse,
+  ScanToolDefinitionRequest,
+  ScanToolDefinitionResponse,
+  SessionContext,
+  SuggestionConfidence,
+  ToolCall,
+  ToolFinding,
+  ToolFindingKind,
+  ToolLabels,
+  ValidatePolicyRequest,
+  ValidatePolicyResponse,
+  Verdict,
+} from "../gen/ts/vetoflux/policy/v1/policy_engine.ts";

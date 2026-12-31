@@ -952,7 +952,9 @@
               "VF_TOOL_HELD",
               "VF_APPROVAL_REJECTED",
               "VF_CALL_LIMIT_REACHED",
-              "VF_TOOL_DISABLED"
+              "VF_TOOL_DISABLED",
+              "VF_POLICY_VERSION_UNKNOWN",
+              "VF_TOO_MANY_RULES"
             ],
             "type": "string"
           },

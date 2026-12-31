@@ -1,0 +1,19 @@
+[project]
+name = "vetoflux-proto"
+version = "0.0.0"
+description = "Python code generated from Vetoflux's gRPC contracts"
+requires-python = ">=3.12,<3.13"
+dependencies = ["protobuf==7.37.1", "grpcio==1.86.1"]
+
+[dependency-groups]
+dev = ["grpcio-tools==1.86.1"]
+
+[build-system]
+requires = ["uv_build==0.13.12"]
+build-backend = "uv_build"
+
+# The code is generated, not committed: run scripts/generate_python.py before installing this package.
+[tool.uv.build-backend]
+module-root = "gen/python"
+module-name = "vetoflux"
+namespace = true
