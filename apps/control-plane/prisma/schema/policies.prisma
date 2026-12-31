@@ -1,6 +1,6 @@
 // CHECK constraints, the partial indexes, the triggers that freeze versions and rules, row-level
 // security and the column grants cannot be written in a Prisma schema: they are hand-written SQL
-// in the policies migration.
+// in the policies and rule_templates migrations.
 
 // One numbered set of rules. One draft at a time; frozen once it is no longer a draft.
 model PolicyVersion {
@@ -56,9 +56,32 @@ model PolicyRule {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   policyVersion PolicyVersion @relation(fields: [workspaceId, policyVersionId], references: [workspaceId, id], onDelete: Cascade, map: "fk_policy_rules__workspace_id__policy_version_id")
+  template      RuleTemplate? @relation(fields: [templateId], references: [id], onDelete: Restrict, map: "fk_policy_rules__template_id")
 
   @@unique([policyVersionId, ruleKey], map: "uq_policy_rules__policy_version_id__rule_key")
   @@index([workspaceId, policyVersionId], map: "ix_policy_rules__workspace_id__policy_version_id")
   @@index([templateId], map: "ix_policy_rules__template_id")
   @@map("policy_rules")
+}
+
+// A text to start a rule from. The same for every workspace; changed only by a migration.
+model RuleTemplate {
+  id                 String   @id @db.Uuid
+  templateKey        String   @map("template_key")
+  category           String
+  name               String
+  description        String
+  // CEL with {{name}} where the client puts a JSON literal.
+  expressionTemplate String   @map("expression_template")
+  // [{ name, type, default }]; default is null when there is none.
+  parameters         Json
+  defaultAction      String   @map("default_action")
+  templateVersion    Int      @map("template_version")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  rules PolicyRule[]
+
+  @@unique([templateKey, templateVersion], map: "uq_rule_templates__template_key__template_version")
+  @@map("rule_templates")
 }
