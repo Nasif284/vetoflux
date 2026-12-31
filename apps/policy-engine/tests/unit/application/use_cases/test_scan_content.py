@@ -192,7 +192,7 @@ def test_refuses_more_findings_than_the_limit_and_never_cuts_the_list(
 
 
 def test_refuses_pointers_that_would_repeat_a_long_key_too_often() -> None:
-    content = ContentToScan(json=as_json({"k" * 2_000: [EMAIL] * 600}))
+    content = ContentToScan(json=as_json({"k" * 3_000: [EMAIL] * 400}))
 
     assert raised(content) == ErrorCode.PAYLOAD_TOO_LARGE
 

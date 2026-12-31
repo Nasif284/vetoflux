@@ -4,12 +4,21 @@ from vetoflux.policy.v1 import policy_bundle_pb2, policy_engine_pb2
 
 from policy_engine.adapters.inbound.grpc.schemas.evaluate_request import EvaluateRequestSchema
 from policy_engine.adapters.inbound.grpc.schemas.fields import check
+from policy_engine.adapters.inbound.grpc.schemas.scan_request import ScanRequestSchema
+from policy_engine.adapters.inbound.grpc.schemas.scan_tool_definition_request import (
+    ScanToolDefinitionRequestSchema,
+)
 from policy_engine.adapters.inbound.grpc.schemas.validate_policy_request import (
     ValidatePolicyRequestSchema,
 )
 from policy_engine.application.ports.use_cases.evaluate_call import (
     EvaluationRequest,
     EvaluationResult,
+)
+from policy_engine.application.ports.use_cases.scan_content import ContentScan, ContentToScan
+from policy_engine.application.ports.use_cases.scan_tool_definition import (
+    ToolDefinitionScan,
+    ToolDefinitionToScan,
 )
 from policy_engine.application.ports.use_cases.validate_policy import ValidationResult
 from policy_engine.domain.entities.policy_definition import PolicyDefinition, RuleDefinition
@@ -20,6 +29,7 @@ from policy_engine.domain.enums.rule_problem import RuleProblemCode
 from policy_engine.domain.value_objects.bundle_hash import BundleHash
 from policy_engine.domain.value_objects.detection import Detection
 from policy_engine.domain.value_objects.rule_problem import RuleProblem
+from policy_engine.domain.value_objects.tool_finding import ToolFinding
 
 ENVIRONMENTS = {
     policy_engine_pb2.AgentEnvironment.Value(f"AGENT_ENVIRONMENT_{item.name}"): item
@@ -33,6 +43,12 @@ MODES = {
     policy_engine_pb2.EVALUATION_MODE_LIVE: "live",
     policy_engine_pb2.EVALUATION_MODE_REPLAY: "replay",
     policy_engine_pb2.EVALUATION_MODE_DRAFT_TEST: "draft_test",
+}
+# Only written to the log. It never changes what is found.
+DIRECTIONS = {
+    policy_engine_pb2.SCAN_DIRECTION_TOOL_RESULT: "tool_result",
+    policy_engine_pb2.SCAN_DIRECTION_LLM_PROMPT: "llm_prompt",
+    policy_engine_pb2.SCAN_DIRECTION_LLM_RESPONSE: "llm_response",
 }
 # Security: fixed texts, so an answer never quotes a rule or a library's message.
 PROBLEM_MESSAGES = {
@@ -178,6 +194,65 @@ def to_validate_policy_response(
     )
 
 
+def read_scan_request(message: policy_engine_pb2.ScanRequest) -> ScanRequestSchema:
+    return check(
+        ScanRequestSchema,
+        request_id=message.request_id,
+        workspace_id=message.workspace_id,
+        direction=DIRECTIONS.get(message.direction),
+        content_json=message.json if message.HasField("json") else None,
+        content_text=message.text if message.HasField("text") else None,
+    )
+
+
+def to_content(request: ScanRequestSchema, caller_waits_ms: float | None) -> ContentToScan:
+    return ContentToScan(
+        json=request.content_json, text=request.content_text, caller_waits_ms=caller_waits_ms
+    )
+
+
+def to_scan_response(
+    request: ScanRequestSchema, result: ContentScan
+) -> policy_engine_pb2.ScanResponse:
+    return policy_engine_pb2.ScanResponse(
+        detections=[_to_detection(detection) for detection in result.detections],
+        scanned_bytes=result.scanned_bytes,
+        request_id=request.request_id,
+    )
+
+
+def read_scan_tool_definition_request(
+    message: policy_engine_pb2.ScanToolDefinitionRequest,
+) -> ScanToolDefinitionRequestSchema:
+    return check(
+        ScanToolDefinitionRequestSchema,
+        request_id=message.request_id,
+        workspace_id=message.workspace_id,
+        tool_name=message.tool_name,
+        definition_json=message.definition_json,
+    )
+
+
+def to_tool_definition(request: ScanToolDefinitionRequestSchema) -> ToolDefinitionToScan:
+    return ToolDefinitionToScan(request.tool_name, request.definition_json)
+
+
+def to_scan_tool_definition_response(
+    result: ToolDefinitionScan,
+) -> policy_engine_pb2.ScanToolDefinitionResponse:
+    labels = result.suggested_labels
+    return policy_engine_pb2.ScanToolDefinitionResponse(
+        findings=[_to_finding(finding) for finding in result.findings],
+        suggested_labels=policy_engine_pb2.LabelSuggestion(
+            reads_private=labels.reads_private,
+            reads_untrusted=labels.reads_untrusted,
+            sends_external=labels.sends_external,
+            writes_data=labels.writes_data,
+            confidence=_name("SUGGESTION_CONFIDENCE", labels.confidence),
+        ),
+    )
+
+
 def _to_rule(rule: policy_bundle_pb2.PolicyRule) -> RuleDefinition:
     return RuleDefinition(
         key=rule.key,
@@ -208,6 +283,15 @@ def _to_detection(detection: Detection) -> policy_engine_pb2.Detection:
         target=_name("DETECTION_TARGET", detection.target),
         start=detection.start,
         end=detection.end,
+    )
+
+
+def _to_finding(finding: ToolFinding) -> policy_engine_pb2.ToolFinding:
+    return policy_engine_pb2.ToolFinding(
+        kind=_name("TOOL_FINDING_KIND", finding.kind),
+        severity=_name("FINDING_SEVERITY", finding.severity),
+        json_pointer=finding.json_pointer,
+        excerpt=finding.excerpt,
     )
 
 

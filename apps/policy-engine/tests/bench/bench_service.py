@@ -1,6 +1,7 @@
 """The latencies of spec §9. By hand: uv run python -m tests.bench.bench_service [part]"""
 
 import asyncio
+import json
 import sys
 import tempfile
 import time
@@ -9,6 +10,7 @@ from collections.abc import Callable, Coroutine
 from pathlib import Path
 
 import grpc
+from vetoflux.policy.v1 import policy_engine_pb2 as proto
 
 from policy_engine.adapters.outbound.protobuf.protobuf_bundle_codec import ProtobufBundleCodec
 from policy_engine.domain.entities.policy_definition import PolicyDefinition, RuleDefinition
@@ -18,6 +20,8 @@ from tests.builders.messages import (
     WORKSPACE_ID,
     evaluate_request,
     metadata_for,
+    scan_request,
+    scan_tool_definition_request,
 )
 from tests.support.grpc_calls import SERVICE
 from tests.support.service_process import service_process
@@ -39,7 +43,7 @@ MACRO_RULE = 'has(args.items) && args.items.exists(x, x == "none")'
 HEAVY_RULE = " && ".join(f"args.a{number} == 1" for number in range(71))
 # As many as fit into one bundle.
 HEAVY_RULES = 190
-ONE_WORKER_PARTS = ("single", "publish", "builds")
+ONE_WORKER_PARTS = ("single", "scan", "publish", "builds")
 LOAD_SECONDS = 60
 CALLS_PER_SECOND = 200
 
@@ -76,6 +80,43 @@ SINGLE_CALLS: dict[str, tuple[bytes, Arguments, int]] = {
 }
 
 
+def rows(kib: int, *, with_emails: int = 0) -> bytes:
+    """A list as a database tool returns it. Only the first rows have an email."""
+    note = "Asked for help with a late order."
+    items = [
+        {
+            "id": 4821 + number,
+            "name": "Ravi Kumar",
+            "contact": f"ravi{number}@example.com" if number < with_emails else "none on file",
+            "note": note,
+        }
+        for number in range(kib * 1024 // 105)
+    ]
+    return json.dumps({"rows": items}).encode()
+
+
+def filled(unit: str, kib: int) -> str:
+    return unit * (kib * 1024 // len(unit.encode()))
+
+
+SCANS: dict[str, tuple[str | bytes, int]] = {
+    "4 KiB of rows": (rows(4), 300),
+    "60 KiB of rows": (rows(60), 200),
+    "54 KiB of rows, 500 emails": (rows(52, with_emails=500), 200),
+    "64 KiB of prose": (filled(PROSE, 64), 200),
+    "64 KiB of prose with accents": (filled("é" + PROSE, 64), 200),
+    "5,000 values": (json.dumps({"a": [7] * 4_990}).encode(), 200),
+    "64 KiB of digits, hostile": (filled("4111-1111-", 64), 100),
+    "64 KiB of phrases, hostile": (filled("ignore ", 64), 100),
+}
+PARAMETERS = {f"p{number}": {"type": "string", "description": PROSE} for number in range(10)}
+TOOL_DEFINITIONS: dict[str, tuple[object, int]] = {
+    "usual definition": ({"description": PROSE, "inputSchema": {"properties": PARAMETERS}}, 200),
+    "4,900 texts": ({"enum": ["a"] * 4_900}, 20),
+    "64 KiB of zero-width, hostile": ({"description": "a\u200b" * 16_000}, 20),
+}
+
+
 class Client:
     def __init__(self, port: int, *, connections: int = 1, timeout: float = 10) -> None:
         self._timeout = timeout
@@ -91,15 +132,22 @@ class Client:
         self, bundle: bytes, arguments: Arguments, workspace_id: str = WORKSPACE_ID
     ) -> tuple[float, str]:
         message = evaluate_request(bundle=bundle, arguments=arguments, workspace_id=workspace_id)
+        return await self.call("Evaluate", message)
+
+    async def call(
+        self,
+        method: str,
+        message: proto.EvaluateRequest | proto.ScanRequest | proto.ScanToolDefinitionRequest,
+    ) -> tuple[float, str]:
         channel = self._channels[self._sent % len(self._channels)]
         self._sent += 1
-        evaluate: grpc.aio.UnaryUnaryMultiCallable[bytes, bytes] = channel.unary_unary(
-            f"/{SERVICE}/Evaluate"
+        send: grpc.aio.UnaryUnaryMultiCallable[bytes, bytes] = channel.unary_unary(
+            f"/{SERVICE}/{method}"
         )
         data = message.SerializeToString()
         started = time.perf_counter()
         try:
-            await evaluate(data, metadata=metadata_for(message), timeout=self._timeout)
+            await send(data, metadata=metadata_for(message), timeout=self._timeout)
             status = "OK"
         except grpc.aio.AioRpcError as error:
             status = error.code().name
@@ -135,6 +183,17 @@ async def one_after_the_other(client: Client) -> None:
     for name, (bundle, arguments, count) in SINGLE_CALLS.items():
         await client.until_ready(bundle)
         report(name, [await client.send(bundle, arguments) for _ in range(count)])
+
+
+async def scans(client: Client) -> None:
+    for name, (content, count) in SCANS.items():
+        message = scan_request(content)
+        report(name, [await client.call("Scan", message) for _ in range(count)])
+    for name, (definition, count) in TOOL_DEFINITIONS.items():
+        data = json.dumps(definition, ensure_ascii=False).encode()
+        tool_message = scan_tool_definition_request(data)
+        results = [await client.call("ScanToolDefinition", tool_message) for _ in range(count)]
+        report(name, results)
 
 
 async def after_a_publish(client: Client) -> None:
@@ -187,6 +246,7 @@ async def under_load(client: Client) -> None:
 
 PARTS: dict[str, Callable[[Client], Coroutine[object, object, None]]] = {
     "single": one_after_the_other,
+    "scan": scans,
     "publish": after_a_publish,
     "builds": while_others_build,
     "load": under_load,

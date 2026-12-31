@@ -121,11 +121,28 @@ INVISIBLE_PRINTABLE = re.compile(
 )
 
 
+class PhraseView:
+    """A text as the phrase patterns read it."""
+
+    def __init__(self, text: str) -> None:
+        self._view = ScanView.of(text)
+        # "İ" is the only character with two in lower case, which would move all later positions.
+        self._plain = self._view.text.replace("İ", "i").lower().translate(LETTERS_FOR_DIGITS)
+
+    def find(self, kind: ToolFindingKind, phrases: Iterable[Phrase]) -> list[Signal]:
+        return _merged(
+            Signal(kind, phrase.severity, *self._view.original_range(*match.span()))
+            for phrase in phrases
+            for match in phrase.pattern.finditer(self._plain)
+        )
+
+
 def find_signals(text: str) -> list[Signal]:
     """What a tool definition says to the model. Nothing found never means that it is safe."""
+    view = PhraseView(text)
     signals = [
-        *_find(ToolFindingKind.INSTRUCTION_IN_DESCRIPTION, INSTRUCTION_PHRASES, text),
-        *_find(ToolFindingKind.SECRET_REQUESTED, SECRET_PHRASES, text),
+        *view.find(ToolFindingKind.INSTRUCTION_IN_DESCRIPTION, INSTRUCTION_PHRASES),
+        *view.find(ToolFindingKind.SECRET_REQUESTED, SECRET_PHRASES),
         *_merged(_find_hidden_text(text)),
     ]
     return sorted(signals, key=lambda signal: signal.start)
@@ -133,10 +150,8 @@ def find_signals(text: str) -> list[Signal]:
 
 def find_injection_phrases(text: str) -> list[Span]:
     """The places in a tool result, prompt or reply that speak to the model."""
-    return [
-        Span(DetectionKind.INJECTION_PHRASE, signal.start, signal.end)
-        for signal in _find(ToolFindingKind.INSTRUCTION_IN_DESCRIPTION, INSTRUCTION_PHRASES, text)
-    ]
+    signals = PhraseView(text).find(ToolFindingKind.INSTRUCTION_IN_DESCRIPTION, INSTRUCTION_PHRASES)
+    return [Span(DetectionKind.INJECTION_PHRASE, signal.start, signal.end) for signal in signals]
 
 
 def excerpt_of(text: str, start: int, end: int) -> str:
@@ -152,17 +167,6 @@ def _visible(character: str) -> str:
     if not character.isprintable() or INVISIBLE_PRINTABLE.match(character):
         return HIDDEN_CHARACTER_MARK
     return character
-
-
-def _find(kind: ToolFindingKind, phrases: Iterable[Phrase], text: str) -> list[Signal]:
-    view = ScanView.of(text)
-    # "İ" is the only character with two in lower case, which would move all later positions.
-    plain = view.text.replace("İ", "i").lower().translate(LETTERS_FOR_DIGITS)
-    return _merged(
-        Signal(kind, phrase.severity, *view.original_range(*match.span()))
-        for phrase in phrases
-        for match in phrase.pattern.finditer(plain)
-    )
 
 
 def _find_hidden_text(text: str) -> Iterator[Signal]:

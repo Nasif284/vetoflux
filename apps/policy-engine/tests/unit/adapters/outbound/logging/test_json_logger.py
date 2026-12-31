@@ -16,6 +16,9 @@ ALLOWED = [
     "duration_ms",
     "error",
     "library",
+    "direction",
+    "content_bytes",
+    "finding_counts",
 ]
 FORBIDDEN = ["arguments", "expression", "password"]
 

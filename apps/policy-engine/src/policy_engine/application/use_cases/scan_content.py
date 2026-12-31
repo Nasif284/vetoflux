@@ -7,8 +7,8 @@ from policy_engine.domain.value_objects.json_document import JsonDocument, JsonL
 
 # S1 waits 50 ms.
 TIME_BUDGET_MS = 40.0
-MAX_CONTENT_BYTES = 512 * 1024
-CONTENT_LIMITS = JsonLimits(max_bytes=MAX_CONTENT_BYTES, max_values=20_000, max_depth=100)
+MAX_CONTENT_BYTES = 64 * 1024
+CONTENT_LIMITS = JsonLimits(max_bytes=MAX_CONTENT_BYTES, max_values=5_000, max_depth=100)
 
 
 class ScanContentUseCase:

@@ -86,8 +86,43 @@ def validate_request(
     )
 
 
+def scan_request(
+    content: str | bytes | None = "Your ticket is closed.",
+    *,
+    direction: proto.ScanDirection = proto.SCAN_DIRECTION_TOOL_RESULT,
+    workspace_id: str = WORKSPACE_ID,
+) -> proto.ScanRequest:
+    """A str is sent as text, bytes as json, and None sets neither."""
+    return proto.ScanRequest(
+        request_id=REQUEST_ID,
+        workspace_id=workspace_id,
+        direction=direction,
+        text=content if isinstance(content, str) else None,
+        json=content if isinstance(content, bytes) else None,
+    )
+
+
+def scan_tool_definition_request(
+    definition_json: bytes = b'{"description": "Reads one ticket."}',
+    *,
+    tool_name: str = "read_ticket",
+    workspace_id: str = WORKSPACE_ID,
+) -> proto.ScanToolDefinitionRequest:
+    return proto.ScanToolDefinitionRequest(
+        request_id=REQUEST_ID,
+        workspace_id=workspace_id,
+        tool_name=tool_name,
+        definition_json=definition_json,
+    )
+
+
 def metadata_for(
-    message: proto.EvaluateRequest | proto.ValidatePolicyRequest,
+    message: (
+        proto.EvaluateRequest
+        | proto.ValidatePolicyRequest
+        | proto.ScanRequest
+        | proto.ScanToolDefinitionRequest
+    ),
 ) -> tuple[tuple[str, str], ...]:
     return (
         ("x-vf-request-id", message.request_id),

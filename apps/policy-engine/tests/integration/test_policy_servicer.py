@@ -1,20 +1,13 @@
 import asyncio
-import json
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
-from io import StringIO
+from collections.abc import Callable
+from dataclasses import replace
 
 import grpc
 import pytest
-from google.rpc import error_details_pb2, status_pb2
 from vetoflux.policy.v1 import policy_bundle_pb2
 from vetoflux.policy.v1 import policy_engine_pb2 as proto
 
-from policy_engine.adapters.inbound.grpc.error_mapper import to_status
 from policy_engine.adapters.inbound.grpc.mappers import PROBLEM_MESSAGES
-from policy_engine.adapters.inbound.grpc.policy_servicer import PolicyServicer
-from policy_engine.adapters.outbound.logging.json_logger import create_logger
 from policy_engine.adapters.outbound.memory.in_memory_compiled_policy_repository import (
     InMemoryCompiledPolicyRepository,
 )
@@ -22,14 +15,10 @@ from policy_engine.adapters.outbound.protobuf.protobuf_bundle_codec import Proto
 from policy_engine.adapters.outbound.system.monotonic_stopwatch import MonotonicStopwatch
 from policy_engine.application.ports.services.stopwatch import Stopwatch
 from policy_engine.application.ports.use_cases.evaluate_call import (
-    EvaluateCall,
     EvaluationRequest,
     EvaluationResult,
 )
-from policy_engine.application.ports.use_cases.validate_policy import (
-    ValidatePolicy,
-    ValidationResult,
-)
+from policy_engine.application.ports.use_cases.validate_policy import ValidationResult
 from policy_engine.application.use_cases.evaluate_call import EvaluateCallUseCase
 from policy_engine.application.use_cases.validate_policy import ValidatePolicyUseCase
 from policy_engine.domain.entities.decision import Decision, RuleMatch
@@ -61,197 +50,26 @@ from tests.builders.messages import (
 )
 from tests.fakes.services.fixed_stopwatch import FixedStopwatch
 from tests.fakes.use_cases.recording_evaluate_call import NOTHING_MATCHED, RecordingEvaluateCall
+from tests.fakes.use_cases.recording_scan_content import RecordingScanContent
+from tests.fakes.use_cases.recording_scan_tool_definition import RecordingScanToolDefinition
 from tests.fakes.use_cases.recording_validate_policy import RecordingValidatePolicy
+from tests.support.servicer import (
+    Answer,
+    Metadata,
+    Service,
+    assert_refused,
+    fixed_message,
+    request_for,
+    until,
+)
 
-SERVICE = "/vetoflux.policy.v1.PolicyEngine/"
-METHODS = ("Evaluate", "ValidatePolicy")
+METHODS = ("Evaluate", "ValidatePolicy", "Scan", "ScanToolDefinition")
 WORKSPACE_B = "33333333-3333-4333-8333-333333333333"
 PLANTED = "PLANTED"
 
 # The libraries set themselves up on first use, which must not eat a call's 40 ms.
 CelRule.build("true")
 read_sql("SELECT 1")
-
-type Metadata = tuple[tuple[str, str], ...]
-
-
-@dataclass(frozen=True)
-class Answer:
-    code: grpc.StatusCode
-    details: str
-    errors: tuple[error_details_pb2.ErrorInfo, ...]
-    detail_count: int
-    body: bytes
-    # Everything about a failure that reaches the caller.
-    wire: str
-
-    @property
-    def reason(self) -> str:
-        assert (self.detail_count, len(self.errors)) == (1, 1)
-        assert self.errors[0].domain == "vetoflux.dev"
-        return self.errors[0].reason
-
-    def evaluation(self) -> proto.EvaluateResponse:
-        assert self.code == grpc.StatusCode.OK, self.details
-        return proto.EvaluateResponse.FromString(self.body)
-
-    def validation(self) -> proto.ValidatePolicyResponse:
-        assert self.code == grpc.StatusCode.OK, self.details
-        return proto.ValidatePolicyResponse.FromString(self.body)
-
-
-def failure(error: grpc.aio.AioRpcError) -> Answer:
-    packed = [
-        value
-        for name, value in error.trailing_metadata() or ()
-        if name == "grpc-status-details-bin" and isinstance(value, bytes)
-    ]
-    status = status_pb2.Status.FromString(packed[0]) if packed else status_pb2.Status()
-    errors = []
-    for detail in status.details:
-        info = error_details_pb2.ErrorInfo()
-        if detail.Unpack(info):
-            errors.append(info)
-    wire = f"{error.details()} {status} {error.trailing_metadata()} {error.debug_error_string()}"
-    return Answer(
-        error.code(), error.details() or "", tuple(errors), len(status.details), b"", wire
-    )
-
-
-class Client:
-    def __init__(self, channel: grpc.aio.Channel) -> None:
-        self._channel = channel
-
-    def start(
-        self, method: str, data: bytes, metadata: Metadata, timeout: float | None = None
-    ) -> "grpc.aio.UnaryUnaryCall[bytes, bytes]":
-        send: grpc.aio.UnaryUnaryMultiCallable[bytes, bytes] = self._channel.unary_unary(
-            SERVICE + method
-        )
-        return send(data, metadata=metadata, timeout=timeout)
-
-    async def send(
-        self, method: str, data: bytes, metadata: Metadata, timeout: float | None = None
-    ) -> Answer:
-        try:
-            body = await self.start(method, data, metadata, timeout)
-        except grpc.aio.AioRpcError as error:
-            return failure(error)
-        return Answer(grpc.StatusCode.OK, "", (), 0, body, "")
-
-    async def evaluate(
-        self,
-        message: proto.EvaluateRequest,
-        metadata: Metadata | None = None,
-        timeout: float | None = None,
-    ) -> Answer:
-        sent = metadata_for(message) if metadata is None else metadata
-        return await self.send("Evaluate", message.SerializeToString(), sent, timeout)
-
-    async def validate(
-        self, message: proto.ValidatePolicyRequest, metadata: Metadata | None = None
-    ) -> Answer:
-        sent = metadata_for(message) if metadata is None else metadata
-        return await self.send("ValidatePolicy", message.SerializeToString(), sent)
-
-    async def call(self, method: str) -> Answer:
-        if method == "Evaluate":
-            return await self.evaluate(evaluate_request())
-        return await self.validate(validate_request(policy_rule()))
-
-
-class Service:
-    def __init__(
-        self,
-        *,
-        evaluate: EvaluateCall | None = None,
-        validate: ValidatePolicy | None = None,
-        start_stopwatch: Callable[[], Stopwatch] = FixedStopwatch,
-        max_open_calls: int | None = None,
-    ) -> None:
-        self.evaluate_call = RecordingEvaluateCall()
-        self.validate_policy = RecordingValidatePolicy()
-        self._log = StringIO()
-        limit = {} if max_open_calls is None else {"max_open_calls": max_open_calls}
-        self._servicer = PolicyServicer(
-            evaluate_call=evaluate or self.evaluate_call,
-            validate_policy=validate or self.validate_policy,
-            start_stopwatch=start_stopwatch,
-            logger=create_logger(level="info", stream=self._log),
-            **limit,
-        )
-
-    @asynccontextmanager
-    async def running(self) -> AsyncIterator[Client]:
-        server = grpc.aio.server()
-        server.add_generic_rpc_handlers((self._servicer.handlers(),))
-        port = server.add_insecure_port("127.0.0.1:0")
-        await server.start()
-        try:
-            async with grpc.aio.insecure_channel(f"127.0.0.1:{port}") as channel:
-                yield Client(channel)
-        finally:
-            await server.stop(grace=1)
-
-    def evaluate(
-        self,
-        message: proto.EvaluateRequest,
-        metadata: Metadata | None = None,
-        timeout: float | None = None,
-    ) -> Answer:
-        async def once() -> Answer:
-            async with self.running() as client:
-                return await client.evaluate(message, metadata, timeout)
-
-        return asyncio.run(once())
-
-    def validate(
-        self, message: proto.ValidatePolicyRequest, metadata: Metadata | None = None
-    ) -> Answer:
-        async def once() -> Answer:
-            async with self.running() as client:
-                return await client.validate(message, metadata)
-
-        return asyncio.run(once())
-
-    def send(self, method: str, data: bytes, metadata: Metadata) -> Answer:
-        async def once() -> Answer:
-            async with self.running() as client:
-                return await client.send(method, data, metadata)
-
-        return asyncio.run(once())
-
-    @property
-    def log_text(self) -> str:
-        return self._log.getvalue()
-
-    def log_lines(self) -> list[dict[str, object]]:
-        return [json.loads(line) for line in self.log_text.splitlines()]
-
-    def log_line(self) -> dict[str, object]:
-        lines = self.log_lines()
-        assert len(lines) == 1, lines
-        assert lines[0]["msg"] == "call_done"
-        assert "[redacted]" not in lines[0].values()
-        return lines[0]
-
-
-async def until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(5):
-        while not condition():
-            await asyncio.sleep(0.005)
-
-
-def fixed_message(error: DomainError) -> str:
-    return to_status(error).details
-
-
-def assert_refused(answer: Answer) -> None:
-    assert answer.code == grpc.StatusCode.INVALID_ARGUMENT
-    assert answer.reason == ErrorCode.VALIDATION_FAILED
-    assert answer.details == fixed_message(PolicyEngineErrors.validation_failed())
-    assert answer.body == b""
-
 
 USE_CASE_ERRORS = [
     (PolicyEngineErrors.validation_failed(), grpc.StatusCode.INVALID_ARGUMENT),
@@ -266,15 +84,25 @@ UNEXPECTED = [RuntimeError, ValueError, KeyError, RecursionError, MemoryError, E
 
 
 def failing(method: str, error: BaseException) -> Service:
-    if method == "Evaluate":
-        return Service(evaluate=RecordingEvaluateCall(error=error))
-    return Service(validate=RecordingValidatePolicy(error=error))
+    return Service(
+        evaluate=RecordingEvaluateCall(error=error) if method == "Evaluate" else None,
+        validate=RecordingValidatePolicy(error=error) if method == "ValidatePolicy" else None,
+        scan=RecordingScanContent(error=error) if method == "Scan" else None,
+        scan_tool=(
+            RecordingScanToolDefinition(error=error) if method == "ScanToolDefinition" else None
+        ),
+    )
 
 
 def ask(service: Service, method: str) -> Answer:
-    if method == "Evaluate":
-        return service.evaluate(evaluate_request())
-    return service.validate(validate_request(policy_rule()))
+    return service.request(request_for(method))
+
+
+def assert_no_use_case_ran(service: Service) -> None:
+    assert service.evaluate_call.requests == []
+    assert service.validate_policy.policies == []
+    assert service.scan_content.contents == []
+    assert service.scan_tool_definition.definitions == []
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -314,15 +142,23 @@ def test_an_error_of_a_use_case_becomes_its_status(
 def held(method: str, hold: asyncio.Event) -> tuple[Service, Callable[[], int]]:
     evaluate = RecordingEvaluateCall(hold=hold)
     validate = RecordingValidatePolicy(hold=hold)
-    service = Service(evaluate=evaluate, validate=validate, max_open_calls=1)
-    if method == "Evaluate":
-        return service, lambda: len(evaluate.requests)
-    return service, lambda: len(validate.policies)
+    scan = RecordingScanContent(hold=hold)
+    scan_tool = RecordingScanToolDefinition(hold=hold)
+    service = Service(
+        evaluate=evaluate, validate=validate, scan=scan, scan_tool=scan_tool, max_open_calls=1
+    )
+    received: dict[str, Callable[[], int]] = {
+        "Evaluate": lambda: len(evaluate.requests),
+        "ValidatePolicy": lambda: len(validate.policies),
+        "Scan": lambda: len(scan.contents),
+        "ScanToolDefinition": lambda: len(scan_tool.definitions),
+    }
+    return service, received[method]
 
 
 @pytest.mark.parametrize("refused", METHODS)
 @pytest.mark.parametrize("open_method", METHODS)
-def test_refuses_a_call_over_the_limit_that_both_methods_share(
+def test_refuses_a_call_over_the_limit_that_all_methods_share(
     open_method: str, refused: str
 ) -> None:
     async def scenario() -> tuple[Answer, Answer, Answer, int]:
@@ -367,23 +203,31 @@ def test_takes_100_calls_at_once_and_refuses_the_next_one() -> None:
 @pytest.mark.parametrize(
     "error", [PolicyEngineErrors.policy_version_unknown(), RuntimeError(), MemoryError()]
 )
-def test_a_failed_call_gives_its_slot_back(error: Exception) -> None:
+@pytest.mark.parametrize("method", METHODS)
+def test_a_failed_call_gives_its_slot_back(method: str, error: Exception) -> None:
     async def scenario() -> list[Answer]:
-        service = Service(evaluate=RecordingEvaluateCall(error=error), max_open_calls=1)
+        service = Service(
+            evaluate=RecordingEvaluateCall(error=error),
+            validate=RecordingValidatePolicy(error=error),
+            scan=RecordingScanContent(error=error),
+            scan_tool=RecordingScanToolDefinition(error=error),
+            max_open_calls=1,
+        )
         async with service.running() as client:
-            return [await client.call("Evaluate") for _ in range(3)]
+            return [await client.call(method) for _ in range(3)]
 
     answers = asyncio.run(scenario())
 
     assert grpc.StatusCode.UNAVAILABLE not in {answer.code for answer in answers}
 
 
-def test_a_refused_message_gives_its_slot_back() -> None:
+@pytest.mark.parametrize("method", METHODS)
+def test_a_refused_message_gives_its_slot_back(method: str) -> None:
     async def scenario() -> list[Answer]:
         service = Service(max_open_calls=1)
         async with service.running() as client:
-            refused = [await client.send("Evaluate", b"\xff", ()) for _ in range(2)]
-            return [*refused, await client.call("Evaluate")]
+            refused = [await client.send(method, b"\xff", ()) for _ in range(2)]
+            return [*refused, await client.call(method)]
 
     answers = asyncio.run(scenario())
 
@@ -416,24 +260,6 @@ def test_a_cancelled_call_gives_its_slot_back_and_is_logged() -> None:
     assert [line["status"] for line in service.log_lines()] == ["CANCELLED", "OK"]
 
 
-@pytest.mark.parametrize("method", ["Scan", "ScanToolDefinition"])
-def test_the_scan_methods_are_not_implemented_yet(method: str) -> None:
-    service = Service()
-
-    async def scenario() -> list[Answer]:
-        async with service.running() as client:
-            planted = proto.ScanRequest(request_id=REQUEST_ID, text=PLANTED).SerializeToString()
-            return [await client.send(method, data, ()) for data in (b"", planted)]
-
-    empty, planted = asyncio.run(scenario())
-
-    assert empty.code == planted.code == grpc.StatusCode.UNIMPLEMENTED
-    assert empty.details == planted.details != ""
-    assert (empty.detail_count, planted.detail_count) == (0, 0)
-    assert PLANTED not in planted.wire + service.log_text
-    assert [line["status"] for line in service.log_lines()] == ["UNIMPLEMENTED"] * 2
-
-
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize(
     "data",
@@ -446,8 +272,7 @@ def test_refuses_a_message_it_cannot_read(method: str, data: bytes) -> None:
     answer = service.send(method, data, metadata_for(evaluate_request()))
 
     assert_refused(answer)
-    assert service.evaluate_call.requests == []
-    assert service.validate_policy.policies == []
+    assert_no_use_case_ran(service)
     assert PLANTED not in answer.wire + service.log_text
     line = service.log_line()
     assert (line["status"], line["code"]) == ("INVALID_ARGUMENT", ErrorCode.VALIDATION_FAILED)
@@ -475,14 +300,10 @@ def test_refuses_metadata_that_is_not_exactly_the_body(method: str, case: str) -
     metadata, unchecked_field = BAD_METADATA[case]
     service = Service()
 
-    if method == "Evaluate":
-        answer = service.evaluate(evaluate_request(), metadata)
-    else:
-        answer = service.validate(validate_request(policy_rule()), metadata)
+    answer = service.request(request_for(method), metadata)
 
     assert_refused(answer)
-    assert service.evaluate_call.requests == []
-    assert service.validate_policy.policies == []
+    assert_no_use_case_ran(service)
     assert unchecked_field not in service.log_line()
 
 
@@ -541,36 +362,31 @@ def test_refuses_an_id_that_is_not_a_lower_case_uuid(field: str, value: str) -> 
 def test_refuses_a_bad_request_or_workspace_id_even_when_the_metadata_agrees(
     method: str, field: str, value: str
 ) -> None:
-    evaluation = evaluate_request()
-    validation = validate_request(policy_rule())
-    message = evaluation if method == "Evaluate" else validation
+    message = request_for(method)
     setattr(message, field, value)
     # A header value cannot start with a space, so that case keeps the clean one.
     metadata = GOOD if value != value.strip() else metadata_for(message)
     service = Service()
 
-    if method == "Evaluate":
-        answer = service.evaluate(evaluation, metadata)
-    else:
-        answer = service.validate(validation, metadata)
+    answer = service.request(message, metadata)
 
     assert_refused(answer)
-    assert service.evaluate_call.requests == []
-    assert service.validate_policy.policies == []
+    assert_no_use_case_ran(service)
     assert field not in service.log_line()
     assert PLANTED not in answer.wire + service.log_text
 
 
 @pytest.mark.parametrize("field", ["request_id", "workspace_id"])
-def test_refuses_a_body_id_with_a_trailing_newline(field: str) -> None:
-    message = evaluate_request()
+@pytest.mark.parametrize("method", METHODS)
+def test_refuses_a_body_id_with_a_trailing_newline(method: str, field: str) -> None:
+    message = request_for(method)
     setattr(message, field, getattr(message, field) + "\n")
     service = Service()
 
-    answer = service.evaluate(message, GOOD)
+    answer = service.request(message, GOOD)
 
     assert_refused(answer)
-    assert service.evaluate_call.requests == []
+    assert_no_use_case_ran(service)
 
 
 def test_accepts_a_uuid_of_any_version() -> None:

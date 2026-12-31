@@ -35,4 +35,3 @@ TOO_MANY_CALLS = _status(
     grpc.StatusCode.UNAVAILABLE, "Too many calls at once.", ErrorCode.DEPENDENCY_UNAVAILABLE
 )
 UNEXPECTED = _status(grpc.StatusCode.INTERNAL, "An unexpected error.", ErrorCode.INTERNAL)
-NOT_IMPLEMENTED = _status(grpc.StatusCode.UNIMPLEMENTED, "This method does not exist yet.")
