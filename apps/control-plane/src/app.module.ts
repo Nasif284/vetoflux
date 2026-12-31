@@ -4,6 +4,7 @@ import type { Logger } from "@vetoflux/logger";
 import { AgentsModule } from "./modules/agents/index.ts";
 import { HealthModule } from "./modules/health/index.ts";
 import { IdentityModule, IdentityRequestAuthenticator } from "./modules/identity/index.ts";
+import { PoliciesModule } from "./modules/policies/index.ts";
 import { UpstreamsModule } from "./modules/upstreams/index.ts";
 import { MembershipWorkspaceAuthorizer, WorkspacesModule } from "./modules/workspaces/index.ts";
 import { ConfigModule } from "./shared/infrastructure/config/config.module.ts";
@@ -51,6 +52,7 @@ export class AppModule {
         ),
         AgentsModule,
         UpstreamsModule,
+        PoliciesModule,
         ...(overrides.extraModules ?? []),
       ],
       providers: [
