@@ -12,4 +12,6 @@ def test_every_module_can_be_imported() -> None:
 
     assert "policy_engine.main" in names
     for name in names:
+        # The names come from our own package, never from input.
+        # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import
         importlib.import_module(name)
