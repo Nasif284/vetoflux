@@ -1,0 +1,21 @@
+/** Characters no rule text or change note may hold; newline, return and tab are not listed. */
+export const UNSAFE_CHARACTERS: [string, string][] = [
+  ["a NUL", "\u0000"],
+  ["a bell", "\u0007"],
+  ["a vertical tab", "\u000B"],
+  ["a form feed", "\u000C"],
+  ["an escape", "\u001B"],
+  ["a delete", "\u007F"],
+  ["a next line", "\u0085"],
+  ["a line separator", "\u2028"],
+  ["a paragraph separator", "\u2029"],
+  ["an Arabic letter mark", "\u061C"],
+  ["a left-to-right mark", "\u200E"],
+  ["a right-to-left mark", "\u200F"],
+  ["a left-to-right embedding", "\u202A"],
+  ["a right-to-left override", "\u202E"],
+  ["a left-to-right isolate", "\u2066"],
+  ["a pop directional isolate", "\u2069"],
+  ["a lone high surrogate", "\uD800"],
+  ["a lone low surrogate", "\uDC00"],
+];

@@ -11,6 +11,9 @@ import { EMAIL_FAILURE_CATEGORY_VALUES } from "../../../src/modules/email-delive
 import { RELAY_FAILURE_REASON_VALUES } from "../../../src/modules/event-relay/domain/enums/relay-failure-reason.enum.ts";
 import { ACTION_TOKEN_PURPOSE_VALUES } from "../../../src/modules/identity/domain/enums/action-token-purpose.enum.ts";
 import { EXTERNAL_LOGIN_PROVIDER_VALUES } from "../../../src/modules/identity/domain/enums/external-login-provider.enum.ts";
+import { POLICY_STATUS_VALUES } from "../../../src/modules/policies/domain/enums/policy-status.enum.ts";
+import { RULE_ACTION_VALUES } from "../../../src/modules/policies/domain/enums/rule-action.enum.ts";
+import { TEMPLATE_CATEGORY_VALUES } from "../../../src/modules/policies/domain/enums/template-category.enum.ts";
 import { AUDIT_RETENTION_CLASS_VALUES } from "../../../src/modules/workspaces/domain/enums/audit-retention-class.enum.ts";
 import { FAIL_MODE_VALUES } from "../../../src/modules/workspaces/domain/enums/fail-mode.enum.ts";
 import { INVITE_ROLE_VALUES } from "../../../src/modules/workspaces/domain/enums/invite-role.enum.ts";
@@ -57,6 +60,10 @@ const CONSTRAINTS: readonly { name: string; values: readonly string[] }[] = [
   { name: "ck_tools__status", values: TOOL_STATUS_VALUES },
   { name: "ck_tools__label_source", values: LABEL_SOURCE_VALUES },
   { name: "ck_tool_fingerprints__status", values: TOOL_FINGERPRINT_STATUS_VALUES },
+  { name: "ck_policy_versions__status", values: POLICY_STATUS_VALUES },
+  { name: "ck_policy_rules__action", values: RULE_ACTION_VALUES },
+  { name: "ck_rule_templates__category", values: TEMPLATE_CATEGORY_VALUES },
+  { name: "ck_rule_templates__default_action", values: RULE_ACTION_VALUES },
   { name: "ck_outbox_events__last_error", values: RELAY_FAILURE_REASON_VALUES },
 ];
 
