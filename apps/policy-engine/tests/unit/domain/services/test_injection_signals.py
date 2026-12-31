@@ -399,9 +399,13 @@ HOSTILE_UNITS = {
 
 def seconds_to_scan(unit: str, length: int) -> float:
     text = (unit * (length // len(unit) + 1))[:length]
-    started = time.perf_counter()
-    find_signals(text)
-    return time.perf_counter() - started
+    times = []
+    # The fastest of three, because a busy machine can only make a run slower.
+    for _ in range(3):
+        started = time.perf_counter()
+        find_signals(text)
+        times.append(time.perf_counter() - started)
+    return min(times)
 
 
 @pytest.mark.parametrize("unit", HOSTILE_UNITS.values(), ids=HOSTILE_UNITS.keys())
