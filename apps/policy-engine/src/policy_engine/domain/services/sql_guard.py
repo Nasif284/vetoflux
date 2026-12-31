@@ -1,6 +1,7 @@
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from itertools import pairwise
 
 from sqlglot import Token, TokenType, exp
 from sqlglot.dialects.dialect import Dialect
@@ -18,9 +19,11 @@ MAX_TOKENS = 500
 MAX_NESTED_BRACKETS = 50
 MAX_TEXTS_PER_CALL = 4
 
-# Security: MySQL runs what is in /*! */. The databases and the parser differ on the other ones:
-# a lone carriage return ends a comment in PostgreSQL only, and no-break spaces are not spaces.
-UNREADABLE = re.compile(r"/\*[Mm]?!|\r(?!\n)|[^\S \t\r\n]|[\x00-\x08\x0e-\x1f\x7f-\x9f]")
+# Security: the databases and the parser disagree on what these mean. See the spec §4.7.
+UNREADABLE = re.compile(
+    r"/\*[Mm]?!|/\*/|/\*(?:(?!\*/)[\s\S])*?/\*"
+    r"|\r(?!\n)|[^\S \t\r\n]|[\x00-\x08\x0e-\x1f\x7f-\x9f]"
+)
 
 STATEMENTS: dict[type[exp.Expr], SqlStatement] = {
     exp.Drop: SqlStatement.DROP,
@@ -32,7 +35,6 @@ STATEMENTS: dict[type[exp.Expr], SqlStatement] = {
     exp.Insert: SqlStatement.INSERT,
     exp.Create: SqlStatement.CREATE,
 }
-FROM_MOST_DANGEROUS = tuple(SqlStatement)
 OPENING_BRACKETS = frozenset({TokenType.L_PAREN, TokenType.L_BRACKET, TokenType.L_BRACE})
 CLOSING_BRACKETS = frozenset({TokenType.R_PAREN, TokenType.R_BRACKET, TokenType.R_BRACE})
 STATEMENT_WORDS = frozenset(
@@ -111,11 +113,17 @@ def _strictest(text: str) -> SqlFacts:
     postgres_tokens, mysql_tokens = POSTGRES.tokenize(text), MYSQL.tokenize(text)
     if _is_too_complex(postgres_tokens) or _is_too_complex(mysql_tokens):
         raise EvaluationFailed
+    # Security: the parser takes ONLY (users) for a function, so the table would be missed.
+    if _has_only_with_brackets(postgres_tokens) or _has_only_with_brackets(mysql_tokens):
+        raise EvaluationFailed
     postgres = _read_statement(POSTGRES, postgres_tokens, text)
     mysql = _read_statement(MYSQL, mysql_tokens, text)
     if postgres and mysql:
+        # Security: either name alone would get past a rule that looks for the other one.
+        if postgres.statement is not mysql.statement:
+            raise EvaluationFailed
         return SqlFacts(
-            statement=min(postgres.statement, mysql.statement, key=FROM_MOST_DANGEROUS.index),
+            statement=postgres.statement,
             has_where=postgres.has_where and mysql.has_where,
             tables=tuple(sorted({*postgres.tables, *mysql.tables})),
         )
@@ -141,6 +149,13 @@ def _is_too_complex(tokens: list[Token]) -> bool:
     return len(tokens) > MAX_TOKENS or deepest > MAX_NESTED_BRACKETS
 
 
+def _has_only_with_brackets(tokens: list[Token]) -> bool:
+    return any(
+        word.text.upper() == "ONLY" and after.token_type is TokenType.L_PAREN
+        for word, after in pairwise(tokens)
+    )
+
+
 def _statement_words(tokens: list[Token]) -> list[TokenType]:
     return [token.token_type for token in tokens if token.token_type in STATEMENT_WORDS]
 
@@ -160,7 +175,7 @@ def _read_statement(dialect: Dialect, tokens: list[Token], text: str) -> SqlFact
         raise EvaluationFailed
     writes = list(_writes(tree))
     kinds = {STATEMENTS[type(write)] for write in writes}
-    if len(kinds) > 1 or tree.find(exp.Command, exp.Into):
+    if len(kinds) > 1 or tree.find(exp.Command, exp.Into) or _deletes_in_a_merge(tree):
         raise EvaluationFailed
     return SqlFacts(
         statement=kinds.pop() if kinds else SqlStatement.SELECT,
@@ -176,6 +191,11 @@ def _writes(tree: exp.Expr) -> Iterator[exp.Expr]:
     for node in tree.walk():
         if type(node) in STATEMENTS and not node.find_ancestor(exp.Alter, exp.Whens):
             yield node
+
+
+# Security: a DELETE under the name of a MERGE would get past a rule about deletes.
+def _deletes_in_a_merge(tree: exp.Expr) -> bool:
+    return any(when.args["then"].name.upper() == "DELETE" for when in tree.find_all(exp.When))
 
 
 def _has_where(tree: exp.Expr, writes: list[exp.Expr]) -> bool:

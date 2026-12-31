@@ -1,6 +1,5 @@
 from policy_engine.domain.enums.sql_statement import SqlStatement
 
-# Security: the order is the ranking that picks the stricter of two answers.
 MOST_DANGEROUS_FIRST = [
     "drop",
     "truncate",

@@ -243,8 +243,18 @@ def test_side_by_side_brackets_do_not_count_as_nested() -> None:
         "WITH d AS (DELETE FROM t RETURNING *) INSERT INTO u SELECT * FROM d",
         "CREATE TABLE c AS WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d",
         "WITH i AS (INSERT INTO t (a) VALUES (1) RETURNING *) UPDATE u SET a = 1",
+        "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE",
+        "MERGE INTO t USING s ON t.id = s.id WHEN NOT MATCHED THEN INSERT (a) VALUES (1) "
+        "WHEN MATCHED AND s.a = 1 THEN DELETE",
     ],
-    ids=["update-delete", "delete-insert", "create-delete", "insert-update"],
+    ids=[
+        "update-delete",
+        "delete-insert",
+        "create-delete",
+        "insert-update",
+        "merge-delete",
+        "merge-insert-delete",
+    ],
 )
 def test_fails_for_two_kinds_of_write_in_one_statement(sql: str) -> None:
     assert_fails(sql)
@@ -265,11 +275,6 @@ def test_fails_for_two_kinds_of_write_in_one_statement(sql: str) -> None:
             SqlStatement.MERGE,
             "t",
         ),
-        (
-            "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE",
-            SqlStatement.MERGE,
-            "s",
-        ),
         ("INSERT INTO t (a) VALUES (1)", SqlStatement.INSERT, "t"),
         ("INSERT INTO t SELECT * FROM u", SqlStatement.INSERT, "u"),
         (
@@ -289,7 +294,6 @@ def test_fails_for_two_kinds_of_write_in_one_statement(sql: str) -> None:
         "delete",
         "update",
         "merge-update-insert",
-        "merge-delete",
         "insert",
         "insert-select",
         "on-conflict",
@@ -424,7 +428,7 @@ def test_has_a_where_when_every_part_that_counts_has_one(sql: str) -> None:
         "INSERT INTO t SELECT * FROM u WHERE id = 1",
         "CREATE VIEW v AS SELECT * FROM t WHERE id = 1",
         "ALTER TABLE t DROP COLUMN c",
-        "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE",
+        "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET a = 1",
     ],
     ids=["drop", "truncate", "insert", "create", "alter", "merge"],
 )
@@ -459,6 +463,65 @@ def test_a_where_that_one_dialect_reads_as_a_comment_never_counts(sql: str) -> N
 )
 def test_fails_when_one_dialect_could_run_what_the_other_does_not_see(sql: str) -> None:
     assert_fails(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "/*/* */ SELECT 1 -- */ DELETE FROM users",
+        "/* /* */ SELECT 1 -- */ DELETE FROM users",
+        "/* /* */ ALTER TABLE x ADD y INT -- */ DELETE FROM users",
+        "/* a /* b */ c */ SELECT a FROM t",
+        "/*/ SELECT 1 */ SELECT a FROM t",
+        "SELECT a FROM t /* x\n/* y */",
+    ],
+    ids=["no-space", "space", "worse-decoy", "well-nested", "slash", "at-the-end"],
+)
+def test_fails_for_a_comment_that_the_databases_end_in_different_places(sql: str) -> None:
+    assert_fails(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    ["/* app='x' */ SELECT a FROM t /* done */", "/**/ SELECT a FROM t", "/***/ SELECT a FROM t"],
+    ids=["two-comments", "empty", "stars"],
+)
+def test_reads_a_text_with_plain_comments(sql: str) -> None:
+    assert read_sql(sql) == SqlFacts(SqlStatement.SELECT, False, ("t",))
+
+
+def test_fails_when_the_dialects_read_different_statements(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers = iter(
+        [SqlFacts(SqlStatement.DELETE, False, ("t",)), SqlFacts(SqlStatement.ALTER, False, ("t",))]
+    )
+    monkeypatch.setattr(
+        "policy_engine.domain.services.sql_guard._read_statement", lambda *_: next(answers)
+    )
+
+    assert_fails("SELECT 1")
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM ONLY (users)",
+        "SELECT * FROM only(users)",
+        "SELECT * FROM ONLY /* x */ (public.users)",
+        "SELECT * FROM t JOIN ONLY (users) ON true",
+        "SELECT a FROM t WHERE EXISTS (SELECT 1 FROM ONLY (users))",
+        "DELETE FROM ONLY (users) WHERE id = 1",
+        "UPDATE ONLY (users) SET a = 1 WHERE id = 1",
+    ],
+    ids=["plain", "no-space", "comment", "join", "subquery", "delete", "update"],
+)
+def test_fails_for_only_with_brackets_because_the_table_would_be_missed(sql: str) -> None:
+    assert_fails(sql)
+
+
+def test_reads_only_without_brackets() -> None:
+    assert "users" in read_sql("SELECT * FROM ONLY users").tables
 
 
 def test_uses_the_tables_of_both_dialects() -> None:
@@ -735,7 +798,7 @@ PLAIN = [
     "DROP TABLE users",
     "WITH d AS (DELETE FROM users RETURNING *) SELECT * FROM d",
 ]
-SEPARATORS = [" ", "\n", "\t", "/* x */", " -- x\n", "  "]
+SEPARATORS = [" ", "\n", "\t", "/* x */", " -- x\n", "  ", "/* /* */", "/*/* */", " -- */\n"]
 
 
 @pytest.mark.parametrize("sql", PLAIN)
