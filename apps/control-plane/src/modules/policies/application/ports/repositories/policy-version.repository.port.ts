@@ -1,0 +1,28 @@
+import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
+import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
+import type { PolicyVersion } from "../../../domain/entities/policy-version.entity.ts";
+import type { PolicyVersionId } from "../../../domain/value-objects/policy-version-id.value-object.ts";
+import type { PolicyVersionNo } from "../../../domain/value-objects/policy-version-no.value-object.ts";
+
+export interface INewDraft {
+  id: PolicyVersionId;
+  workspaceId: WorkspaceId;
+  createdBy: UserId;
+  now: Date;
+}
+
+export interface IPolicyVersionRepository {
+  /** Takes the next free number; waits for a running publish; throws when a draft exists. */
+  insertDraft(draft: INewDraft): Promise<PolicyVersion>;
+
+  findById(workspaceId: WorkspaceId, id: PolicyVersionId): Promise<PolicyVersion | null>;
+
+  findByNumber(workspaceId: WorkspaceId, versionNo: PolicyVersionNo): Promise<PolicyVersion | null>;
+
+  findDraft(workspaceId: WorkspaceId): Promise<PolicyVersion | null>;
+
+  findDraftForUpdate(workspaceId: WorkspaceId): Promise<PolicyVersion | null>;
+
+  /** Saves a version that was a draft; without `validatedAt` the compiled bundle is removed. */
+  updateDraft(version: PolicyVersion): Promise<void>;
+}

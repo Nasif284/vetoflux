@@ -1,0 +1,83 @@
+import type {
+  INewDraft,
+  IPolicyVersionRepository,
+} from "../../../../src/modules/policies/application/ports/repositories/policy-version.repository.port.ts";
+import { PolicyVersion } from "../../../../src/modules/policies/domain/entities/policy-version.entity.ts";
+import { PolicyStatuses } from "../../../../src/modules/policies/domain/enums/policy-status.enum.ts";
+import { PoliciesErrors } from "../../../../src/modules/policies/domain/errors/policies.errors.ts";
+import type { PolicyVersionId } from "../../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
+import { PolicyVersionNo } from "../../../../src/modules/policies/domain/value-objects/policy-version-no.value-object.ts";
+import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
+import { copyVersion, type InMemoryPoliciesStore } from "./in-memory-policies-store.ts";
+
+export class InMemoryPolicyVersionRepository implements IPolicyVersionRepository {
+  readonly #store: InMemoryPoliciesStore;
+
+  constructor(store: InMemoryPoliciesStore) {
+    this.#store = store;
+  }
+
+  insertDraft(draft: INewDraft): Promise<PolicyVersion> {
+    this.#store.calls.push("versions.insertDraft");
+    if (this.#store.draftOf(draft.workspaceId) !== undefined) {
+      return Promise.reject(PoliciesErrors.draftExists());
+    }
+    // Discarded versions count too, so a number is never used twice.
+    const highest = Math.max(
+      0,
+      ...this.#store.versionsOf(draft.workspaceId).map((stored) => stored.versionNo.value),
+    );
+    const version = PolicyVersion.startDraft({
+      ...draft,
+      versionNo: PolicyVersionNo.create(highest + 1),
+    });
+    this.#store.versions.set(draft.id.value, version);
+    return Promise.resolve(copyVersion(version));
+  }
+
+  findById(workspaceId: WorkspaceId, id: PolicyVersionId): Promise<PolicyVersion | null> {
+    this.#store.calls.push("versions.findById");
+    const stored = this.#store.versionsOf(workspaceId).find((version) => version.id.equals(id));
+    return Promise.resolve(stored === undefined ? null : copyVersion(stored));
+  }
+
+  findByNumber(
+    workspaceId: WorkspaceId,
+    versionNo: PolicyVersionNo,
+  ): Promise<PolicyVersion | null> {
+    this.#store.calls.push("versions.findByNumber");
+    const stored = this.#store
+      .versionsOf(workspaceId)
+      .find((version) => version.versionNo.equals(versionNo));
+    return Promise.resolve(stored === undefined ? null : copyVersion(stored));
+  }
+
+  findDraft(workspaceId: WorkspaceId): Promise<PolicyVersion | null> {
+    this.#store.calls.push("versions.findDraft");
+    return Promise.resolve(this.#draft(workspaceId));
+  }
+
+  findDraftForUpdate(workspaceId: WorkspaceId): Promise<PolicyVersion | null> {
+    this.#store.calls.push("versions.findDraftForUpdate");
+    return Promise.resolve(this.#draft(workspaceId));
+  }
+
+  updateDraft(version: PolicyVersion): Promise<void> {
+    this.#store.calls.push("versions.updateDraft");
+    const stored = this.#store.versions.get(version.id.value);
+    if (
+      stored === undefined ||
+      !stored.workspaceId.equals(version.workspaceId) ||
+      stored.status !== PolicyStatuses.DRAFT
+    ) {
+      return Promise.reject(new Error("Only a stored draft of this workspace can be updated"));
+    }
+    this.#store.versions.set(version.id.value, copyVersion(version));
+    return Promise.resolve();
+  }
+
+  #draft(workspaceId: WorkspaceId): PolicyVersion | null {
+    const draft = this.#store.draftOf(workspaceId);
+    return draft === undefined ? null : copyVersion(draft);
+  }
+}
