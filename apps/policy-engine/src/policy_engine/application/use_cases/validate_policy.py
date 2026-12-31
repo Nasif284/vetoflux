@@ -75,5 +75,8 @@ def _check_rule(
         else:
             # Nothing the agent sends can change this, so the rule would block call after call.
             errors.append(RuleProblem(rule.key, RuleProblemCode.NOT_BOOLEAN))
+    if rule.condition.impossible_value:
+        line, column = rule.condition.impossible_value
+        warnings.append(RuleProblem(rule.key, RuleProblemCode.IMPOSSIBLE_VALUE, line, column))
     if rule.action is RuleAction.ALLOW:
         warnings.append(RuleProblem(rule.key, RuleProblemCode.ALLOW_HAS_NO_EFFECT))

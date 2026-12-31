@@ -559,3 +559,54 @@ def test_knows_that_a_rule_reads_the_arguments(expression: str) -> None:
 )
 def test_knows_that_a_rule_does_not_read_the_arguments(expression: str) -> None:
     assert CelRule.build(expression).reads_arguments is False
+
+
+@pytest.mark.parametrize(
+    ("expression", "column"),
+    [
+        ('sql.statement(args.q) == "DELETE"', 26),
+        ('"DELETE" == sql.statement(args.q)', 1),
+        ('sql.statement(args.q) != "DELETE"', 26),
+        ('sql.statement(args.q) in ["delete", "DROP"]', 37),
+        ('has(args.q) && !(sql.statement(args.q) == "remove")', 43),
+        ('"Users" in sql.tables(args.q)', 1),
+        ('sql.tables(args.q).exists(t, t == "Users")', 35),
+        ('agent.environment == "prod"', 22),
+        ('call.kind == "TOOL"', 14),
+        ('"email" in pii.kinds', 1),
+        ('"INJECTION_PHRASE" in pii.kinds', 1),
+        ('pii.kinds.exists(k, k == "email")', 26),
+        ('pii.kinds.exists(k, k in ["EMAIL", "PAN"])', 36),
+        ('pii.kinds[0] == "email"', 17),
+        ('pii.kinds == ["email"]', 15),
+    ],
+)
+def test_finds_a_text_that_a_field_never_holds(expression: str, column: int) -> None:
+    assert CelRule.build(expression).impossible_value == (1, column)
+
+
+def test_places_an_impossible_value_on_its_line_and_names_the_first_one() -> None:
+    rule = CelRule.build('tool.writes_data &&\n  call.kind == "x" && call.kind == "y"')
+
+    assert rule.impossible_value == (2, 16)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        'sql.statement(args.q) in ["delete", "drop", "select"]',
+        '"public.users" in sql.tables(args.q)',
+        'agent.environment == "production" || agent.environment != "staging"',
+        'call.kind == "tool" || call.kind == "model"',
+        '"EMAIL" in pii.kinds && pii.kinds.exists(k, k == "IN_PAN")',
+        'pii.kinds.exists(k, k == "CARD" && tool.name == "anything")',
+        'tool.name == "DELETE"',
+        'args.statement == "DELETE"',
+        "sql.statement(args.q) == args.expected",
+        'args.list.exists(k, k == "email")',
+        'pii.kinds.exists(k, k == "CARD") && args.k == "card"',
+        "size(pii.kinds) == 2",
+    ],
+)
+def test_accepts_every_text_that_a_field_can_hold(expression: str) -> None:
+    assert CelRule.build(expression).impossible_value is None

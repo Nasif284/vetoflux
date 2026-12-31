@@ -36,6 +36,8 @@ class CelRule:
 
     _run: Run = field(repr=False)
     reads_arguments: bool
+    # Line and column of a text that a field with fixed values never holds, if there is one.
+    impossible_value: tuple[int, int] | None
 
     @classmethod
     def build(cls, expression: str) -> Self:
@@ -46,7 +48,8 @@ class CelRule:
         # Security: first, because building is recursive and a deep tree would break it.
         _check_size(tree)
         reads_arguments = any(name.children[0] == "args" for name in tree.find_data("ident"))
-        return cls(build_rule(tree), reads_arguments)
+        built = build_rule(tree)
+        return cls(built.run, reads_arguments, built.impossible_value)
 
     def is_match(self, facts: CallFacts, sql: SqlGuard) -> bool:
         """Raises EvaluationFailed when the rule has no sure answer for this call."""

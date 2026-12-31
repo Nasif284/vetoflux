@@ -407,6 +407,7 @@ describe("an answer is never read as allow by accident", () => {
       RULE_PROBLEM_CODE_BUNDLE_TOO_LARGE: 8,
       RULE_PROBLEM_CODE_UNGUARDED_ARGUMENT: 20,
       RULE_PROBLEM_CODE_ALLOW_HAS_NO_EFFECT: 21,
+      RULE_PROBLEM_CODE_IMPOSSIBLE_VALUE: 22,
       UNRECOGNIZED: -1,
     });
   });

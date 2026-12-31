@@ -268,9 +268,11 @@ enum RuleProblemCode {
   // Bad key, action, route or message.
   RULE_PROBLEM_CODE_INVALID_RULE = 7;
   RULE_PROBLEM_CODE_BUNDLE_TOO_LARGE = 8;
-  // From 20 on: warnings. This one: reads args.x without has(args.x).
+  // From 20 on: warnings. This one: fails when an argument is missing. has(args.x) prevents it.
   RULE_PROBLEM_CODE_UNGUARDED_ARGUMENT = 20;
   RULE_PROBLEM_CODE_ALLOW_HAS_NO_EFFECT = 21;
+  // Compares a field with a text it never holds, such as sql.statement(q) == "DELETE".
+  RULE_PROBLEM_CODE_IMPOSSIBLE_VALUE = 22;
 }
 
 enum ToolFindingKind {

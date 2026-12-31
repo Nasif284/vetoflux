@@ -8,10 +8,11 @@ from typing import NoReturn
 from lark import Token, Tree
 
 from policy_engine.domain.enums.rule_problem import RuleProblemCode
+from policy_engine.domain.enums.sql_statement import SqlStatement
 from policy_engine.domain.errors.evaluation_failed import EvaluationFailed
 from policy_engine.domain.errors.rule_refused import RuleRefused
 from policy_engine.domain.services import cel_values as values
-from policy_engine.domain.services.cel_fields import FIELDS, CallFacts
+from policy_engine.domain.services.cel_fields import FIELDS, POSSIBLE_VALUES, CallFacts, CanBe
 from policy_engine.domain.services.sql_guard import SqlGuard
 from policy_engine.domain.value_objects.json_document import JsonValue
 
@@ -51,6 +52,7 @@ COMPARISONS: dict[str, Callable[[JsonValue, JsonValue], bool]] = {
     "relation_ge": lambda left, right: not values.is_less(left, right),
     "relation_in": values.is_in,
 }
+LOOKS_FOR_A_VALUE = frozenset({"relation_eq", "relation_ne", "relation_in"})
 CONVERSIONS: dict[str, tuple[Callable[[JsonValue], JsonValue], type]] = {
     "size": (values.size, int),
     "int": (values.to_int, int),
@@ -66,6 +68,11 @@ SQL_FUNCTIONS: dict[str, tuple[Callable[[SqlGuard, JsonValue], JsonValue], type]
     "statement": (lambda sql, query: sql.read(query).statement.value, str),
     "has_where": (lambda sql, query: sql.read(query).has_where, bool),
     "tables": (lambda sql, query: list(sql.read(query).tables), list),
+}
+SQL_POSSIBLE_VALUES: dict[str, CanBe] = {
+    "statement": frozenset(SqlStatement).__contains__,
+    # The SQL guard gives every table name in lower case.
+    "tables": lambda name: name == name.lower(),
 }
 
 
@@ -87,11 +94,24 @@ class Part:
     run: Run
     # The type of the result, or None when only the call decides, as for args.amount.
     kind: type | None
+    # None when the value can be any text.
+    can_be: CanBe | None = None
+    # The fixed texts the rule's author wrote here, alone or in a list.
+    texts: tuple[tuple[str, Token], ...] = ()
 
 
-def build_rule(tree: Node) -> Run:
+@dataclass(frozen=True)
+class BuiltRule:
+    run: Run
+    # Line and column of the first text that is compared with a field that never holds it.
+    impossible_value: tuple[int, int] | None
+
+
+def build_rule(tree: Node) -> BuiltRule:
     """Raises RuleRefused for everything that is not on the allowlist."""
-    return _Builder().build_boolean(tree)
+    builder = _Builder()
+    run = builder.build_boolean(tree)
+    return BuiltRule(run, min(builder.impossible_values, default=None))
 
 
 def unwrap(node: Node) -> Node:
@@ -111,6 +131,8 @@ class _Builder:
     def __init__(self) -> None:
         self._has_macro = False
         self._variable: str | None = None
+        self._variable_can_be: CanBe | None = None
+        self.impossible_values: list[tuple[int, int]] = []
 
     def build_boolean(self, node: Node) -> Run:
         part = self._build(node)
@@ -158,13 +180,24 @@ class _Builder:
     def _comparison(self, node: Node) -> Part:
         operation = _tree(node.children[0])
         compare = COMPARISONS[operation.data]
-        left = self._build(_tree(operation.children[0])).run
-        right = self._build(_tree(node.children[1])).run
-        return Part(lambda scope: compare(left(scope), right(scope)), bool)
+        left = self._build(_tree(operation.children[0]))
+        right = self._build(_tree(node.children[1]))
+        if operation.data in LOOKS_FOR_A_VALUE:
+            self._note_impossible_values(left, right)
+            self._note_impossible_values(right, left)
+        read_left, read_right = left.run, right.run
+        return Part(lambda scope: compare(read_left(scope), read_right(scope)), bool)
+
+    def _note_impossible_values(self, value: Part, other: Part) -> None:
+        if value.can_be is None:
+            return
+        for text, word in other.texts:
+            if not value.can_be(text):
+                self.impossible_values.append((word.line or 1, word.column or 1))
 
     def _name(self, name: Token) -> Part:
         if name == self._variable:
-            return Part(lambda scope: scope.item, None)
+            return Part(lambda scope: scope.item, None, self._variable_can_be)
         if name == "args":
             return Part(lambda scope: scope.facts["args"], dict)
         refuse(RuleProblemCode.UNKNOWN_FIELD, name)
@@ -173,23 +206,27 @@ class _Builder:
         owner, name = unwrap(_tree(node.children[0])), _word(node.children[1])
         if owner.data == "ident" and str(owner.children[0]) in FIELDS:
             return _field(str(owner.children[0]), name)
-        run, key = self._owner(owner, name, (dict,)), str(name)
+        run, key = self._owner(owner, name, (dict,)).run, str(name)
         return Part(lambda scope: values.member(run(scope), key), None)
 
-    def _owner(self, node: Node, name: Node | Token, kinds: tuple[type, ...]) -> Run:
+    def _owner(self, node: Node, name: Node | Token, kinds: tuple[type, ...]) -> Part:
         part = self._build(node)
         if part.kind not in (*kinds, None):
             refuse(RuleProblemCode.UNKNOWN_FIELD, name)
-        return part.run
+        return part
 
     def _index(self, node: Node) -> Part:
         owner = self._owner(_tree(node.children[0]), node, (dict, list))
-        index = self._build(_tree(node.children[1])).run
-        return Part(lambda scope: values.item_at(owner(scope), index(scope)), None)
+        read_owner, index = owner.run, self._build(_tree(node.children[1])).run
+        return Part(
+            lambda scope: values.item_at(read_owner(scope), index(scope)), None, owner.can_be
+        )
 
     def _list(self, node: Node) -> Part:
-        runs = [self._build(item).run for item in _expressions(node.children)]
-        return Part(lambda scope: [run(scope) for run in runs], list)
+        items = [self._build(item) for item in _expressions(node.children)]
+        runs = [item.run for item in items]
+        texts = tuple(text for item in items for text in item.texts)
+        return Part(lambda scope: [run(scope) for run in runs], list, texts=texts)
 
     def _function(self, node: Node) -> Part:
         name, arguments = _word(node.children[0]), _expressions(node.children[1:])
@@ -203,7 +240,7 @@ class _Builder:
         if node.data != "member_dot":
             refuse(RuleProblemCode.UNKNOWN_FUNCTION, has)
         name = _word(node.children[1])
-        run, key = self._owner(_tree(node.children[0]), name, (dict,)), str(name)
+        run, key = self._owner(_tree(node.children[0]), name, (dict,)).run, str(name)
         return Part(lambda scope: values.has_member(run(scope), key), bool)
 
     def _conversion(self, name: Token, argument: Node) -> Part:
@@ -231,7 +268,7 @@ class _Builder:
             refuse(RuleProblemCode.UNKNOWN_FUNCTION, name)
         ask, kind = SQL_FUNCTIONS[name]
         run = self._build(arguments[0]).run
-        return Part(lambda scope: ask(scope.sql, run(scope)), kind)
+        return Part(lambda scope: ask(scope.sql, run(scope)), kind, SQL_POSSIBLE_VALUES.get(name))
 
     def _text_check(self, name: Token, owner: Node, argument: Node) -> Part:
         check = TEXT_CHECKS[name]
@@ -242,14 +279,15 @@ class _Builder:
         if self._has_macro:
             refuse(RuleProblemCode.TOO_COMPLEX, name)
         self._has_macro = True
-        items = self._build(group).run
+        items = self._build(group)
         if variable.data != "ident" or variable.children[0] in NOT_A_VARIABLE:
             refuse(RuleProblemCode.SYNTAX, variable)
         self._variable = str(variable.children[0])
+        self._variable_can_be = items.can_be
         run = self._build(body).run if name == "map" else self.build_boolean(body)
         # Outside its macro the variable is an unknown name again.
         self._variable = None
-        return _macro_part(name, items, run)
+        return _macro_part(name, items.run, run)
 
 
 def _macro_part(name: str, items: Run, run: Run) -> Part:
@@ -309,7 +347,7 @@ def _field(root: str, name: Token) -> Part:
     if kind is None:
         refuse(RuleProblemCode.UNKNOWN_FIELD, name)
     key = str(name)
-    return Part(lambda scope: scope.facts[root][key], kind)
+    return Part(lambda scope: scope.facts[root][key], kind, POSSIBLE_VALUES.get((root, key)))
 
 
 def _literal(literal: Token) -> Part:
@@ -327,7 +365,8 @@ def _literal(literal: Token) -> Part:
             value = values.read_string_literal(literal)
     if value is None:
         refuse(RuleProblemCode.SYNTAX, literal)
-    return Part(lambda _: value, type(value))
+    texts = ((value, literal),) if isinstance(value, str) else ()
+    return Part(lambda _: value, type(value), texts=texts)
 
 
 def _operands(node: Node) -> list[Node]:

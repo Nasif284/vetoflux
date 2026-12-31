@@ -252,6 +252,19 @@ def test_warns_about_an_unguarded_argument_and_an_allow_rule() -> None:
     }
 
 
+def test_warns_about_a_text_that_can_never_match() -> None:
+    expression = 'has(args.q) &&\n  sql.statement(args.q) == "DELETE"'
+    rule = rule_definition(key="sql-block-delete", expression=expression)
+
+    result = validate(policy_definition(rule))
+
+    assert result.is_valid
+    assert result.warnings == (
+        RuleProblem("sql-block-delete", RuleProblemCode.IMPOSSIBLE_VALUE, 2, 28),
+    )
+    assert "DELETE" not in repr(result)
+
+
 @pytest.mark.parametrize(
     "disabled",
     [

@@ -10,6 +10,7 @@ class RuleProblemCode(StrEnum):
     DUPLICATE_KEY = "duplicate_key"
     INVALID_RULE = "invalid_rule"
     BUNDLE_TOO_LARGE = "bundle_too_large"
-    # The last two are warnings: the rule still builds.
+    # The last three are warnings: the rule still builds.
     UNGUARDED_ARGUMENT = "unguarded_argument"
     ALLOW_HAS_NO_EFFECT = "allow_has_no_effect"
+    IMPOSSIBLE_VALUE = "impossible_value"
