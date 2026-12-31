@@ -1,5 +1,5 @@
 from bisect import bisect_right
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from itertools import accumulate, chain, islice
 
 from policy_engine.domain.enums.detection_kind import DetectionKind
@@ -26,13 +26,15 @@ MAX_ROUNDS = 10
 MAX_CANDIDATES = 2_000
 
 
-def find_spans(text: str) -> list[Span]:
-    """Every place to mask, sorted and without overlaps, in Python characters."""
+def find_spans(text: str, check_time: Callable[[], object]) -> list[Span]:
+    """Every place to mask, sorted, in Python characters. `check_time` raises when it is up."""
     view = ScanView.of(text)
     rest = view.text
     found: list[Span] = []
     # Without a found value, what is left can have a shape of its own, so it is read again.
     for _ in range(MAX_ROUNDS):
+        # Security: hostile text can need every round, and ten large ones hold up all tenants.
+        check_time()
         spans = _merged(_find(rest))
         if not spans:
             return sorted(

@@ -61,8 +61,12 @@ PEM_BODY = "\nMIIEowIBAAKCAQEA0\nabc+def/ghi=\n"
 PEM = PEM_BEGIN + PEM_BODY + PEM_END
 
 
+def no_time_limit() -> None:
+    pass
+
+
 def found(text: str) -> list[tuple[DetectionKind, str]]:
-    return [(span.kind, text[span.start : span.end]) for span in find_spans(text)]
+    return [(span.kind, text[span.start : span.end]) for span in find_spans(text, no_time_limit)]
 
 
 @pytest.mark.parametrize(
@@ -115,7 +119,7 @@ def found(text: str) -> list[tuple[DetectionKind, str]]:
     ],
 )
 def test_finds_nothing_in(text: str) -> None:
-    assert find_spans(text) == []
+    assert find_spans(text, no_time_limit) == []
 
 
 @pytest.mark.parametrize(
@@ -274,13 +278,13 @@ def test_a_private_key_without_an_end_line_runs_to_the_end_of_the_text() -> None
 def test_merges_overlaps_and_names_the_more_sensitive_kind(
     text: str, expected: DetectionKind
 ) -> None:
-    assert find_spans(text) == [Span(expected, 0, len(text))]
+    assert find_spans(text, no_time_limit) == [Span(expected, 0, len(text))]
 
 
 def test_positions_are_code_points_of_the_original_text_in_order() -> None:
     text = "😀 e\u0301 a@example.com 𠀀 4111\u200b 1111 1111 1111"
 
-    assert find_spans(text) == [Span(Kind.EMAIL, 5, 18), Span(Kind.CARD, 21, 41)]
+    assert find_spans(text, no_time_limit) == [Span(Kind.EMAIL, 5, 18), Span(Kind.CARD, 21, 41)]
 
 
 @pytest.mark.parametrize(
@@ -310,7 +314,7 @@ def test_finds_the_range_javascript_cuts(vector: dict[str, str | int]) -> None:
     text = str(vector["text"])
     expected = Span(DetectionKind(str(vector["kind"])), int(vector["start"]), int(vector["end"]))
 
-    assert to_utf16(text, find_spans(text)) == [expected]
+    assert to_utf16(text, find_spans(text, no_time_limit)) == [expected]
 
 
 @given(st.text(st.sampled_from("a1é\u0301 😀𠀀\u200b")), st.data())
@@ -386,7 +390,7 @@ def test_spans_are_sorted_never_overlap_and_lie_inside_the_text(
 ) -> None:
     text, _ = case
 
-    spans = find_spans(text)
+    spans = find_spans(text, no_time_limit)
 
     assert all(0 <= span.start < span.end <= len(text) for span in spans)
     assert all(left.end <= right.start for left, right in pairwise(spans))
@@ -397,7 +401,7 @@ def test_masking_every_range_leaves_nothing_to_find_and_no_part_of_a_planted_val
     case: tuple[str, list[tuple[int, int]]],
 ) -> None:
     text, places = case
-    spans = find_spans(text)
+    spans = find_spans(text, no_time_limit)
 
     covered = {position for span in spans for position in range(span.start, span.end)}
     masked = text
@@ -406,7 +410,7 @@ def test_masking_every_range_leaves_nothing_to_find_and_no_part_of_a_planted_val
 
     left = [i for start, end in places for i in range(start, end) if text[i].isalnum()]
     assert [text[i] for i in left if i not in covered] == []
-    assert find_spans(masked) == []
+    assert find_spans(masked, no_time_limit) == []
 
 
 HOSTILE_UNITS = {
@@ -421,6 +425,7 @@ HOSTILE_UNITS = {
     "wrong-cards": "4111 1111 1111 1112 ",
     "plus-one": "+1",
     "plus-one-space": "+1 ",
+    "phone-with-a-digit-too-many": "+1" + " 2" * 7 + "3" * 8 + ",",
     "phones": "9876543210 ",
     "iban-start": "GB82 ",
     "iban-compact": "GB82WEST",
@@ -442,7 +447,7 @@ def seconds_to_scan(unit: str, length: int) -> float:
     started = time.perf_counter()
     # Refusing a text with too many candidates is a good answer too.
     with contextlib.suppress(DomainError):
-        find_spans(text)
+        find_spans(text, no_time_limit)
     return time.perf_counter() - started
 
 
@@ -464,15 +469,15 @@ def test_no_pattern_takes_more_than_linear_time_on_hostile_text(unit: str) -> No
 )
 def test_refuses_a_text_with_far_too_many_candidates(unit: str) -> None:
     with pytest.raises(DomainError) as caught:
-        find_spans(unit * 6_000)
+        find_spans(unit * 6_000, no_time_limit)
 
     assert caught.value.code is ErrorCode.PAYLOAD_TOO_LARGE
 
 
 def test_reads_a_text_with_2000_candidates_and_refuses_2001() -> None:
-    assert len(find_spans("a@b.co " * 2_000)) == 2_000
+    assert len(find_spans("a@b.co " * 2_000, no_time_limit)) == 2_000
     with pytest.raises(DomainError) as caught:
-        find_spans("a@b.co " * 2_001)
+        find_spans("a@b.co " * 2_001, no_time_limit)
 
     assert caught.value.code is ErrorCode.PAYLOAD_TOO_LARGE
 
@@ -484,11 +489,23 @@ def test_finds_a_card_that_only_has_a_card_shape_without_the_email_beside_it() -
     ]
 
 
+def test_checks_the_time_before_every_round() -> None:
+    checks: list[int] = []
+
+    def stop_at_the_second_round() -> None:
+        checks.append(1)
+        if len(checks) == 2:
+            raise TimeoutError
+
+    with pytest.raises(TimeoutError):
+        find_spans("a@example.com", stop_at_the_second_round)
+
+
 def test_refuses_a_text_that_needs_too_many_rounds(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(text_scan, "MAX_ROUNDS", 1)
 
     with pytest.raises(DomainError) as caught:
-        find_spans("a@example.com")
+        find_spans("a@example.com", no_time_limit)
 
     assert caught.value.code is ErrorCode.PAYLOAD_TOO_LARGE
 

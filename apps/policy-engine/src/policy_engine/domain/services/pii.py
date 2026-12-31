@@ -40,9 +40,8 @@ INDIAN_PHONE = re.compile(
     rf"{WORD_START}(?<![0-9]\.)(?:0|91[ -]?)?(?:[6-9][0-9]{{4}}[ -]?[0-9]{{5}}"
     rf"|[6-9][0-9]{{2}}[ -][0-9]{{3}}[ -][0-9]{{4}}){WORD_END}(?!\.[0-9])"
 )
-INTERNATIONAL_PHONE = re.compile(
-    r"\+(?<![A-Za-z0-9]\+)[1-9](?:[ .()-]?[ .()-]?[0-9]){7,14}(?![0-9])"
-)
+# Security: two optional separators in a row would match one in two ways, which is slow.
+INTERNATIONAL_PHONE = re.compile(r"\+(?<![A-Za-z0-9]\+)[1-9](?:[ .()-]{0,2}[0-9]){7,14}(?![0-9])")
 # The fourth letter says what kind of holder it is; there is no public check digit.
 # Security: the search is for its digits, then looks back; a search for letters is ten times slower.
 PAN_END = re.compile(

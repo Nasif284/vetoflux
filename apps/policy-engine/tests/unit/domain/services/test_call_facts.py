@@ -17,7 +17,7 @@ LABELS = ["reads_private", "reads_untrusted", "sends_external", "writes_data", "
 
 def facts_of(call: ToolCall, arguments: dict[str, JsonValue] | None = None) -> CallFacts:
     root = arguments or {}
-    return build_facts(call, root, scan_arguments(root).kinds)
+    return build_facts(call, root, scan_arguments(root, lambda: None).kinds)
 
 
 def test_gives_every_field_of_a_call() -> None:

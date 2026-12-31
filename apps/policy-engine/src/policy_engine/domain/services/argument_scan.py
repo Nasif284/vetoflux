@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from policy_engine.domain.enums.detection_kind import DetectionKind, DetectionTarget
@@ -33,17 +33,20 @@ class ArgumentFindings:
     kinds: frozenset[DetectionKind]
 
 
-def scan_arguments(root: dict[str, JsonValue]) -> ArgumentFindings:
+def scan_arguments(
+    root: dict[str, JsonValue], check_time: Callable[[], object]
+) -> ArgumentFindings:
     """Where the arguments hold personal data and credentials."""
-    scanner = _Scanner(root)
+    scanner = _Scanner(root, check_time)
     scanner.scan(root, None)
     kinds = scanner.sent_kinds | {detection.kind for detection in scanner.detections}
     return ArgumentFindings(tuple(scanner.detections), frozenset(kinds))
 
 
 class _Scanner:
-    def __init__(self, root: dict[str, JsonValue]) -> None:
+    def __init__(self, root: dict[str, JsonValue], check_time: Callable[[], object]) -> None:
         self.detections: list[Detection] = []
+        self._check_time = check_time
         self._pointer_characters = 0
         texts = list(_texts(root))
         self._texts_with_findings = texts_with_findings(texts)
@@ -69,7 +72,7 @@ class _Scanner:
 
     def _scan_text(self, text: str, path: Path, target: DetectionTarget) -> None:
         if text in self._texts_with_findings:
-            self._add(to_utf16(text, find_spans(text)), path, target)
+            self._add(to_utf16(text, find_spans(text, self._check_time)), path, target)
 
     def _scan_number(self, number: int | float, path: Path) -> None:
         if number != int(number):

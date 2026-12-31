@@ -17,6 +17,10 @@ CARD = 4111111111111111
 AADHAAR = next("23456789012" + d for d in "0123456789" if passes_verhoeff("23456789012" + d))
 
 
+def no_time_limit() -> None:
+    pass
+
+
 def in_string(pointer: str, start: int, end: int, kind: Kind = Kind.EMAIL) -> Detection:
     return Detection(kind, pointer, DetectionTarget.STRING, start, end)
 
@@ -34,7 +38,7 @@ def test_refuses_too_many_findings_instead_of_returning_some(
     root: dict[str, JsonValue],
 ) -> None:
     with pytest.raises(DomainError) as caught:
-        scan_arguments(root)
+        scan_arguments(root, no_time_limit)
 
     assert caught.value.code is ErrorCode.PAYLOAD_TOO_LARGE
 
@@ -50,14 +54,14 @@ def test_accepts_findings_within_the_limits(root: dict[str, JsonValue]) -> None:
     (values,) = root.values()
     assert isinstance(values, list)
 
-    assert len(scan_arguments(root).detections) == len(values)
+    assert len(scan_arguments(root, no_time_limit).detections) == len(values)
 
 
 def test_does_not_change_the_input() -> None:
     root: dict[str, JsonValue] = {EMAIL: [EMAIL, {"card": CARD}], "n": None}
     before = copy.deepcopy(root)
 
-    scan_arguments(root)
+    scan_arguments(root, no_time_limit)
 
     assert root == before
     values = root[EMAIL]
@@ -68,7 +72,7 @@ def test_does_not_change_the_input() -> None:
 def test_finds_nothing_in_numbers_booleans_and_null() -> None:
     root: dict[str, JsonValue] = {"i": 42, "f": 1.5, "t": True, "z": False, "n": None, "h": 1e300}
 
-    result = scan_arguments(root)
+    result = scan_arguments(root, no_time_limit)
 
     assert result.detections == ()
     assert result.kinds == frozenset()
@@ -82,7 +86,7 @@ def test_reports_every_place_also_when_a_value_comes_twice() -> None:
         "c": {"d": OTHER},
     }
 
-    result = scan_arguments(root)
+    result = scan_arguments(root, no_time_limit)
 
     assert [(found.kind, found.json_pointer) for found in result.detections] == [
         (Kind.EMAIL, "/a"),
@@ -104,7 +108,7 @@ def test_reports_every_place_also_when_a_value_comes_twice() -> None:
     ],
 )
 def test_finds_a_card_or_aadhaar_number_sent_as_a_number(number: int | float, kind: Kind) -> None:
-    result = scan_arguments({"n": [number]})
+    result = scan_arguments({"n": [number]}, no_time_limit)
 
     assert result.detections == (Detection(kind, "/n/0", DetectionTarget.NUMBER, 0, 0),)
     assert result.kinds == {kind}
@@ -121,7 +125,7 @@ def test_finds_a_card_or_aadhaar_number_sent_as_a_number(number: int | float, ki
     ],
 )
 def test_finds_nothing_in_other_numbers(number: int) -> None:
-    result = scan_arguments({"n": number})
+    result = scan_arguments({"n": number}, no_time_limit)
 
     assert result.detections == ()
 
@@ -142,7 +146,7 @@ def test_finds_nothing_in_other_numbers(number: int) -> None:
     ],
 )
 def test_reports_keys_as_keys(root: dict[str, JsonValue], detection: Detection) -> None:
-    result = scan_arguments(root)
+    result = scan_arguments(root, no_time_limit)
 
     assert result.detections == (detection,)
     assert result.kinds == {Kind.EMAIL}
@@ -159,11 +163,11 @@ def test_reports_keys_as_keys(root: dict[str, JsonValue], detection: Detection) 
     ],
 )
 def test_names_the_place_with_a_json_pointer(root: dict[str, JsonValue], pointer: str) -> None:
-    assert scan_arguments(root).detections == (in_string(pointer, 0, 13),)
+    assert scan_arguments(root, no_time_limit).detections == (in_string(pointer, 0, 13),)
 
 
 def test_ranges_are_utf_16_code_units_of_the_original() -> None:
-    result = scan_arguments({"n": f"😀 {EMAIL} 𠀀 {OTHER}"})
+    result = scan_arguments({"n": f"😀 {EMAIL} 𠀀 {OTHER}"}, no_time_limit)
 
     assert set(result.detections) == {in_string("/n", 3, 16), in_string("/n", 20, 33)}
 
@@ -180,7 +184,7 @@ def test_ranges_are_utf_16_code_units_of_the_original() -> None:
 def test_a_placeholder_already_in_the_arguments_counts_as_its_kind(
     root: dict[str, JsonValue], kinds: set[Kind]
 ) -> None:
-    result = scan_arguments(root)
+    result = scan_arguments(root, no_time_limit)
 
     assert result.kinds == kinds
     assert result.detections == ()
@@ -189,19 +193,19 @@ def test_a_placeholder_already_in_the_arguments_counts_as_its_kind(
 def test_a_private_key_without_an_end_leaves_the_next_values_alone() -> None:
     key = "-----BEGIN " + "PRIVATE" + " KEY-----\nMIIB"
 
-    result = scan_arguments({"a": key, "b": "plain", "c": f"to {EMAIL}"})
+    result = scan_arguments({"a": key, "b": "plain", "c": f"to {EMAIL}"}, no_time_limit)
 
     assert [found.json_pointer for found in result.detections] == ["/a", "/c"]
 
 
 def test_repr_of_the_result_never_shows_a_found_value() -> None:
-    result = scan_arguments({"planted@example.com": "planted@example.com"})
+    result = scan_arguments({"planted@example.com": "planted@example.com"}, no_time_limit)
 
     assert "planted" not in f"{result!r} {result}"
 
 
 def test_the_result_cannot_be_changed() -> None:
-    result = scan_arguments({})
+    result = scan_arguments({}, no_time_limit)
     field = dataclasses.fields(result)[0].name
 
     with pytest.raises(dataclasses.FrozenInstanceError):

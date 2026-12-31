@@ -1,8 +1,7 @@
 """Turns a parsed rule into small functions, once per policy. Calls then only run the functions."""
 
-import operator
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import NoReturn
 
 from lark import Token, Tree
@@ -14,6 +13,7 @@ from policy_engine.domain.errors.rule_refused import RuleRefused
 from policy_engine.domain.services import cel_values as values
 from policy_engine.domain.services.cel_fields import FIELDS, POSSIBLE_VALUES, CallFacts, CanBe
 from policy_engine.domain.services.sql_guard import SqlGuard
+from policy_engine.domain.services.work_limit import WorkLimit
 from policy_engine.domain.value_objects.json_document import JsonValue
 
 type Node = Tree[Token]
@@ -43,13 +43,15 @@ RESERVED_WORDS = frozenset(
 # A variable called `tool` would hide the real tool from the rest of the rule.
 NOT_A_VARIABLE = RESERVED_WORDS | FIELDS.keys() | {"args", "sql"}
 
-COMPARISONS: dict[str, Callable[[JsonValue, JsonValue], bool]] = {
+type Compare = Callable[[JsonValue, JsonValue, WorkLimit], bool]
+
+COMPARISONS: dict[str, Compare] = {
     "relation_eq": values.are_equal,
-    "relation_ne": lambda left, right: not values.are_equal(left, right),
+    "relation_ne": lambda left, right, limit: not values.are_equal(left, right, limit),
     "relation_lt": values.is_less,
-    "relation_le": lambda left, right: not values.is_less(right, left),
-    "relation_gt": lambda left, right: values.is_less(right, left),
-    "relation_ge": lambda left, right: not values.is_less(left, right),
+    "relation_le": lambda left, right, limit: not values.is_less(right, left, limit),
+    "relation_gt": lambda left, right, limit: values.is_less(right, left, limit),
+    "relation_ge": lambda left, right, limit: not values.is_less(left, right, limit),
     "relation_in": values.is_in,
 }
 LOOKS_FOR_A_VALUE = frozenset({"relation_eq", "relation_ne", "relation_in"})
@@ -59,10 +61,10 @@ CONVERSIONS: dict[str, tuple[Callable[[JsonValue], JsonValue], type]] = {
     "double": (values.to_double, float),
     "string": (values.to_string, str),
 }
-TEXT_CHECKS: dict[str, Callable[[str, str], bool]] = {
-    "startsWith": str.startswith,
-    "endsWith": str.endswith,
-    "contains": operator.contains,
+TEXT_CHECKS: dict[str, Compare] = {
+    "startsWith": values.starts_with,
+    "endsWith": values.ends_with,
+    "contains": values.contains,
 }
 SQL_FUNCTIONS: dict[str, tuple[Callable[[SqlGuard, JsonValue], JsonValue], type]] = {
     "statement": (lambda sql, query: sql.read(query).statement.value, str),
@@ -84,6 +86,7 @@ class Scope:
     sql: SqlGuard
     # The value of the macro variable. One is enough: a rule has at most one macro.
     item: JsonValue = None
+    limit: WorkLimit = field(default_factory=WorkLimit)
 
 
 type Run = Callable[[Scope], JsonValue]
@@ -186,7 +189,7 @@ class _Builder:
             self._note_impossible_values(left, right)
             self._note_impossible_values(right, left)
         read_left, read_right = left.run, right.run
-        return Part(lambda scope: compare(read_left(scope), read_right(scope)), bool)
+        return Part(lambda scope: compare(read_left(scope), read_right(scope), scope.limit), bool)
 
     def _note_impossible_values(self, value: Part, other: Part) -> None:
         if value.can_be is None:
@@ -273,7 +276,7 @@ class _Builder:
     def _text_check(self, name: Token, owner: Node, argument: Node) -> Part:
         check = TEXT_CHECKS[name]
         whole, piece = self._build(owner).run, self._build(argument).run
-        return Part(lambda scope: check(values.text(whole(scope)), values.text(piece(scope))), bool)
+        return Part(lambda scope: check(whole(scope), piece(scope), scope.limit), bool)
 
     def _macro(self, name: Token, group: Node, variable: Node, body: Node) -> Part:
         if self._has_macro:

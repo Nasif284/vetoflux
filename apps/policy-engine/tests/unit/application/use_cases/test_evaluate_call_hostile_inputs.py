@@ -34,6 +34,13 @@ def filled(unit: str) -> bytes:
     return f'{{"a":"{unit * count}"}}'.encode()
 
 
+def values_found_one_after_the_other() -> bytes:
+    # Each number is only found once the one before it is gone, so the text is read many times.
+    chain = "".join(f"+1234567890{digit % 10}" for digit in range(12))
+    slow = "+1" + " 2" * 7 + "3" * 8 + ","
+    return json.dumps({"a": (chain + "," + slow * 4_000)[: ARGUMENT_BYTES - 20]}).encode()
+
+
 def small_objects() -> bytes:
     # The object, the list and each comma count one: 5,000 values.
     return b'{"a":[' + b",".join([b"{}"] * 4_998) + b"]}"
@@ -70,8 +77,15 @@ def decided(expression: str, arguments_json: bytes) -> Decision:
         lambda: filled("\uff14\uff11\uff11\uff11-"),
         lambda: filled("a@a."),
         small_objects,
+        values_found_one_after_the_other,
     ],
-    ids=["digit-groups", "full-width-digits", "dotted-addresses", "small-objects"],
+    ids=[
+        "digit-groups",
+        "full-width-digits",
+        "dotted-addresses",
+        "small-objects",
+        "one-after-the-other",
+    ],
 )
 def test_every_hostile_argument_ends_within_a_second(arguments_json: Callable[[], bytes]) -> None:
     # Refusing is as good an end as a verdict.
@@ -106,6 +120,49 @@ def test_the_longest_macro_ends_within_a_second() -> None:
 
     assert decision.verdict == Verdict.BLOCK
     assert [match.has_failed for match in decision.matched_rules] == [False]
+
+
+@pytest.mark.parametrize(
+    ("expression", "arguments"),
+    [
+        (
+            "args.a.exists(i, " + " || ".join(["i in args.b"] * 60) + ")",
+            {"a": [f"a{i}" for i in range(200)], "b": [f"b{i}" for i in range(4_700)]},
+        ),
+        (
+            "args.a.all(i, " + " && ".join(["args.b == args.c"] * 50) + ")",
+            {"a": list(range(200)), "b": list(range(2_300)), "c": list(range(2_300))},
+        ),
+        (
+            "args.a.exists(i, " + " || ".join(["args.b.contains(args.c)"] * 40) + ")",
+            {"a": list(range(200)), "b": "a" * 29_000, "c": "a" * 49 + "b" + "a" * 49},
+        ),
+    ],
+    ids=["in", "equal-lists", "contains"],
+)
+def test_a_rule_that_needs_too_much_work_fails_soon(
+    expression: str, arguments: dict[str, object]
+) -> None:
+    decision = decided(expression, json.dumps(arguments).encode())
+
+    assert decision.verdict == Verdict.BLOCK
+    assert [match.has_failed for match in decision.matched_rules] == [True]
+
+
+def test_a_rule_may_compare_two_lists_of_200_items() -> None:
+    arguments = {"a": list(range(200)), "b": list(range(200, 400))}
+
+    decision = decided("args.a.exists(i, i in args.b)", json.dumps(arguments).encode())
+
+    assert decision.verdict == Verdict.ALLOW
+
+
+def test_a_rule_may_search_the_largest_text_for_many_words() -> None:
+    expression = " || ".join(f'args.a.contains("word-{number}")' for number in range(50))
+
+    decision = decided(expression, filled("harmless text "))
+
+    assert decision.verdict == Verdict.ALLOW
 
 
 @pytest.mark.parametrize("unit", ["(", "[", "!", "1,"], ids=["round", "square", "not", "commas"])

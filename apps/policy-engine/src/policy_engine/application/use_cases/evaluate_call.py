@@ -40,7 +40,7 @@ class EvaluateCallUseCase:
         budget.left_ms()
         document = JsonDocument.parse(request.call.arguments_json, ARGUMENT_LIMITS)
         budget.left_ms()
-        found = scan_arguments(document.root)
+        found = scan_arguments(document.root, budget.left_ms)
         budget.left_ms()
         facts = build_facts(request.call, document.root, found.kinds)
         matches = _run_rules(policy.rules, facts, budget)

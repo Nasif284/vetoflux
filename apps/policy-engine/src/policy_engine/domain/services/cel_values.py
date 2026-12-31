@@ -4,6 +4,7 @@ import math
 import re
 
 from policy_engine.domain.errors.evaluation_failed import EvaluationFailed
+from policy_engine.domain.services.work_limit import WorkLimit
 from policy_engine.domain.value_objects.json_document import JsonValue
 
 SMALLEST_INTEGER = -(2**63)
@@ -38,30 +39,36 @@ def boolean(value: JsonValue) -> bool:
     raise EvaluationFailed
 
 
-def are_equal(left: JsonValue, right: JsonValue) -> bool:
+def are_equal(left: JsonValue, right: JsonValue, limit: WorkLimit) -> bool:
     """Values of different types fail: "5" is not 5, but a plain "no" could skip a block."""
+    limit.spend(1)
     if left is None or right is None:
         return left is right
     if isinstance(left, bool) and isinstance(right, bool):
         return left is right
     if isinstance(left, str) and isinstance(right, str):
+        limit.spend_on_text(left)
         return left == right
     if isinstance(left, list) and isinstance(right, list):
-        return len(left) == len(right) and all(map(are_equal, left, right))
+        return len(left) == len(right) and all(
+            are_equal(one, other, limit) for one, other in zip(left, right, strict=True)
+        )
     if isinstance(left, dict) and isinstance(right, dict):
+        limit.spend(len(left))
         return left.keys() == right.keys() and all(
-            are_equal(value, right[key]) for key, value in left.items()
+            are_equal(value, right[key], limit) for key, value in left.items()
         )
     return number(left) == number(right)
 
 
-def is_less(left: JsonValue, right: JsonValue) -> bool:
+def is_less(left: JsonValue, right: JsonValue, limit: WorkLimit) -> bool:
     if isinstance(left, str) and isinstance(right, str):
+        limit.spend_on_text(left)
         return left < right
     return number(left) < number(right)
 
 
-def is_in(value: JsonValue, group: JsonValue) -> bool:
+def is_in(value: JsonValue, group: JsonValue, limit: WorkLimit) -> bool:
     if isinstance(group, dict):
         return text(value) in group
     if not isinstance(group, list):
@@ -69,13 +76,28 @@ def is_in(value: JsonValue, group: JsonValue) -> bool:
     has_failed = False
     for item in group:
         try:
-            if are_equal(value, item):
+            if are_equal(value, item, limit):
                 return True
         except EvaluationFailed:
             has_failed = True
     if has_failed:
         raise EvaluationFailed
     return False
+
+
+def starts_with(whole: JsonValue, piece: JsonValue, limit: WorkLimit) -> bool:
+    limit.spend_on_text(text(piece))
+    return text(whole).startswith(text(piece))
+
+
+def ends_with(whole: JsonValue, piece: JsonValue, limit: WorkLimit) -> bool:
+    limit.spend_on_text(text(piece))
+    return text(whole).endswith(text(piece))
+
+
+def contains(whole: JsonValue, piece: JsonValue, limit: WorkLimit) -> bool:
+    limit.spend_on_search(text(whole), text(piece))
+    return text(piece) in text(whole)
 
 
 def member(value: JsonValue, name: str) -> JsonValue:
