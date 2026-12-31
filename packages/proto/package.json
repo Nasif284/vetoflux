@@ -9,6 +9,7 @@
   },
   "scripts": {
     "generate": "cd ../.. && buf generate packages/proto/proto --output packages/proto",
+    "generate:python": "uv sync --locked --no-install-project && uv run --no-sync python scripts/generate_python.py",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

@@ -3,7 +3,17 @@ name = "policy-engine"
 version = "0.0.0"
 description = "S2 policy engine: deterministic verdicts over gRPC"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "cel-python==0.5.0",
+    "grpcio==1.86.1",
+    "grpcio-health-checking==1.86.1",
+    "grpcio-status==1.86.1",
+    "protobuf==7.37.1",
+    "pydantic==2.14.4",
+    "sqlglot==30.41.0",
+    "structlog==26.1.0",
+    "vetoflux-proto",
+]
 
 [dependency-groups]
 dev = [
@@ -12,7 +22,16 @@ dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "import-linter==2.17",
+    "hypothesis==6.179.0",
+    "types-grpcio==1.86.1.20261226",
+    "types-grpcio-health-checking==1.86.0.20261217",
+    "types-grpcio-status==1.0.0.20260408",
+    "types-protobuf==7.37.0.20261227",
 ]
+
+# Generated code: run packages/proto/scripts/generate_python.py before `uv sync`.
+[tool.uv.sources]
+vetoflux-proto = { path = "../../packages/proto", editable = true }
 
 # The project is installed (src/ layout) so that lint-imports, mypy and pytest
 # import policy_engine the same way the service will.
