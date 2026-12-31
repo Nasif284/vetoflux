@@ -21,10 +21,21 @@ export interface IApprovedHashes {
   readonly schemaHash: Uint8Array;
 }
 
+/** What a tool may do. The policy decides with these, so a label that is not set reads as true. */
+export interface IToolLabels {
+  readonly readsPrivate: boolean;
+  readonly readsUntrusted: boolean;
+  readonly sendsExternal: boolean;
+  readonly writesData: boolean;
+  /** The only one that loosens a rule, so it reads as false when it is not set. */
+  readonly canReceivePii: boolean;
+}
+
 export interface ITool {
   readonly id: string;
   readonly name: string;
   readonly status: ToolStatus;
+  readonly labels: IToolLabels;
   /** Null when no definition was ever approved. */
   readonly approved: IApprovedHashes | null;
 }
@@ -133,7 +144,7 @@ function copyOfCredential(credential: ISealedCredential): ISealedCredential {
 
 function toolsByName(tools: readonly ITool[]): ReadonlyMap<string, ITool> {
   const byName = new Map<string, ITool>();
-  for (const { id, name, status, approved } of tools) {
+  for (const { id, name, status, labels, approved } of tools) {
     // Security: with two entries, a disabled or held tool could be read as active.
     if (byName.has(name)) {
       throw EdgeGatewayErrors.configInvalid("an upstream has two tools with one name");
@@ -144,6 +155,7 @@ function toolsByName(tools: readonly ITool[]): ReadonlyMap<string, ITool> {
         id,
         name,
         status,
+        labels: Object.freeze({ ...labels }),
         approved: approved === null ? null : checkedHashes(approved),
       }),
     );

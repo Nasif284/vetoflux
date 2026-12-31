@@ -204,6 +204,7 @@ async function runToolsCall(
   const label = headerOf(request, "x-vetoflux-session");
   const progressToken = params._meta?.progressToken ?? null;
   const answer = await callTool.execute({
+    requestId: request.id,
     access,
     recheckAccess,
     sessionToken,

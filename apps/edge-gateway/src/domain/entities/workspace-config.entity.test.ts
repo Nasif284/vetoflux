@@ -6,6 +6,7 @@ import {
   OTHER_UPSTREAM_ID,
   UPSTREAM_ID,
   WORKSPACE_ID,
+  aPolicyBundle,
   aWorkspaceConfig,
   anAgent,
   anUpstream,
@@ -55,6 +56,19 @@ describe("WorkspaceConfig", () => {
     expect(config.version.value).toBe(7n);
     expect(config.status).toBe(WorkspaceStatuses.ACTIVE);
     expect(config.policyVersionId).toBe("policy-1");
+  });
+
+  it("has no policy bundle when none is given", () => {
+    expect(aWorkspaceConfig().policyBundle).toBeNull();
+  });
+
+  it("keeps its own frozen copy of the policy bundle", () => {
+    const input = aPolicyBundle();
+    const config = aWorkspaceConfig({ policyBundle: input });
+    input.bytes.fill(0);
+    input.hash.fill(0);
+    expect(config.policyBundle).toEqual(aPolicyBundle());
+    expect(Object.isFrozen(config.policyBundle)).toBe(true);
   });
 
   it.each<[WorkspaceStatus, boolean]>(

@@ -1,7 +1,11 @@
+import { createHash } from "node:crypto";
 import type { IAuthorizedAgent } from "../../src/application/ports/use-cases/authorize-agent.use-case.port.ts";
 import { Agent } from "../../src/domain/entities/agent.entity.ts";
-import { Upstream } from "../../src/domain/entities/upstream.entity.ts";
-import { WorkspaceConfig } from "../../src/domain/entities/workspace-config.entity.ts";
+import { Upstream, type IToolLabels } from "../../src/domain/entities/upstream.entity.ts";
+import {
+  WorkspaceConfig,
+  type IPolicyBundle,
+} from "../../src/domain/entities/workspace-config.entity.ts";
 import { AgentStatuses } from "../../src/domain/enums/agent-status.enum.ts";
 import { AuthTypes } from "../../src/domain/enums/auth-type.enum.ts";
 import { CredentialStates } from "../../src/domain/enums/credential-state.enum.ts";
@@ -44,6 +48,7 @@ export function anAgentProps(overrides: Partial<AgentProps> = {}): AgentProps {
   return {
     id: AGENT_ID,
     name: "support-bot",
+    environment: "production",
     status: AgentStatuses.ACTIVE,
     keys: [anAgentKey()],
     grants: [aGrant()],
@@ -55,12 +60,29 @@ export function anAgent(overrides: Partial<AgentProps> = {}): Agent {
   return Agent.create(anAgentProps(overrides));
 }
 
+export function aToolLabels(overrides: Partial<IToolLabels> = {}): IToolLabels {
+  return {
+    readsPrivate: false,
+    readsUntrusted: false,
+    sendsExternal: false,
+    writesData: false,
+    canReceivePii: false,
+    ...overrides,
+  };
+}
+
+export function aPolicyBundle(content: string | Uint8Array = "policy bytes"): IPolicyBundle {
+  const bytes = Uint8Array.from(Buffer.from(content));
+  return { hash: Uint8Array.from(createHash("sha256").update(bytes).digest()), bytes };
+}
+
 export function aTool(overrides: Partial<ToolProps> = {}): ToolProps {
   return {
     id: "66666666-6666-4666-8666-666666666666",
     name: "search_issues",
     status: ToolStatuses.ACTIVE,
     approved: { descriptionHash: fakeHash(2), schemaHash: fakeHash(3) },
+    labels: aToolLabels(),
     ...overrides,
   };
 }
@@ -127,6 +149,7 @@ export function aWorkspaceConfigProps(
     version: ConfigVersion.create(7n),
     status: WorkspaceStatuses.ACTIVE,
     policyVersionId: null,
+    policyBundle: null,
     agents: [anAgent()],
     upstreams: [anUpstream()],
     ...overrides,
@@ -142,15 +165,22 @@ export function anAccess(
     upstream?: Partial<UpstreamProps>;
     grant?: Partial<GrantProps>;
     policyVersionId?: string | null;
+    agent?: Partial<AgentProps>;
+    policyBundle?: IPolicyBundle | null;
+    configVersion?: bigint;
   } = {},
 ): IAuthorizedAgent {
   const upstream = anUpstream(options.upstream);
   const grant = aGrant(options.grant);
-  const agent = anAgent({ grants: [grant] });
+  const agent = anAgent({ grants: [grant], ...options.agent });
   const config = aWorkspaceConfig({
     agents: [agent],
     upstreams: [upstream],
     policyVersionId: options.policyVersionId === undefined ? "policy-1" : options.policyVersionId,
+    policyBundle: options.policyBundle === undefined ? aPolicyBundle() : options.policyBundle,
+    ...(options.configVersion === undefined
+      ? {}
+      : { version: ConfigVersion.create(options.configVersion) }),
   });
   return { agent, grant, upstream, config };
 }

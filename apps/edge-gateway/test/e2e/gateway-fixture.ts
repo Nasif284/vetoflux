@@ -102,6 +102,7 @@ export interface ITenant {
 }
 
 export interface ITenantOptions {
+  readonly workspaceId?: string;
   readonly prefix?: "live" | "test";
   readonly upstreamName?: string;
   readonly expiresAt?: Date;
@@ -113,7 +114,7 @@ export interface ITenantOptions {
 
 /** One workspace with one agent, one key and one granted upstream. */
 export function aTenant(options: ITenantOptions = {}): ITenant {
-  const workspaceId = randomUUID();
+  const workspaceId = options.workspaceId ?? randomUUID();
   const agentId = randomUUID();
   const upstreamId = randomUUID();
   const upstreamName = options.upstreamName ?? "github";

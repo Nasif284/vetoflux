@@ -8,8 +8,10 @@ import {
   type IFakeMcpServerOptions,
 } from "@vetoflux/testkit/mcp";
 import type { Redis } from "ioredis";
+import type { IPolicyBundle } from "../../src/domain/entities/workspace-config.entity.ts";
 import { Sha256ToolFingerprinter } from "../../src/infrastructure/services/crypto/sha256-tool-fingerprinter.ts";
 import { aToolMessage } from "../builders/bundle-message.builder.ts";
+import { aPolicyBundle } from "../builders/workspace-config.builder.ts";
 import {
   aTenant,
   publish,
@@ -82,16 +84,25 @@ export function baseUrlOf(server: FakeMcpServer): string {
 export async function publishTenant(
   redis: Redis,
   server: FakeMcpServer,
-  options: ITenantOptions = {},
+  options: ITenantOptions & {
+    readonly withoutPolicyBytes?: boolean;
+    readonly policy?: IPolicyBundle;
+  } = {},
 ): Promise<ITenant> {
+  const policy = options.withoutPolicyBytes === true ? null : (options.policy ?? aPolicyBundle());
   const tenant = aTenant({
     ...options,
-    header: { policyVersionId: "policy-1", ...options.header },
+    header: {
+      policyVersionId: "policy-1",
+      policyBundleHash: Buffer.from(policy?.hash ?? []),
+      ...options.header,
+    },
     upstream: { baseUrl: baseUrlOf(server), tools: [approvedTool(ECHO)], ...options.upstream },
   });
   const credential =
     options.upstream?.credential ?? (await sealCredential(tenant, { secret: UPSTREAM_TOKEN }));
-  const sealed = withUpstream(tenant, { credential });
+  const bundle = { ...tenant.bundle, policyBundle: Buffer.from(policy?.bytes ?? []) };
+  const sealed = withUpstream({ ...tenant, bundle }, { credential });
   await publish(redis, sealed);
   return sealed;
 }
