@@ -1,6 +1,7 @@
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { PolicyVersion } from "../../../domain/entities/policy-version.entity.ts";
+import type { CompiledPolicy } from "../../../domain/value-objects/compiled-policy.value-object.ts";
 import type { PolicyVersionId } from "../../../domain/value-objects/policy-version-id.value-object.ts";
 import type { PolicyVersionNo } from "../../../domain/value-objects/policy-version-no.value-object.ts";
 
@@ -25,4 +26,7 @@ export interface IPolicyVersionRepository {
 
   /** Saves a version that was a draft; without `validatedAt` the compiled bundle is removed. */
   updateDraft(version: PolicyVersion): Promise<void>;
+
+  /** Stores the bundle of a validated draft; throws when the draft was edited since. */
+  saveValidation(version: PolicyVersion, policy: CompiledPolicy): Promise<void>;
 }

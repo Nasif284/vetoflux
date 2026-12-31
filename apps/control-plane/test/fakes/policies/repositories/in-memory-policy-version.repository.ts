@@ -5,6 +5,7 @@ import type {
 import { PolicyVersion } from "../../../../src/modules/policies/domain/entities/policy-version.entity.ts";
 import { PolicyStatuses } from "../../../../src/modules/policies/domain/enums/policy-status.enum.ts";
 import { PoliciesErrors } from "../../../../src/modules/policies/domain/errors/policies.errors.ts";
+import type { CompiledPolicy } from "../../../../src/modules/policies/domain/value-objects/compiled-policy.value-object.ts";
 import type { PolicyVersionId } from "../../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
 import { PolicyVersionNo } from "../../../../src/modules/policies/domain/value-objects/policy-version-no.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
@@ -73,6 +74,27 @@ export class InMemoryPolicyVersionRepository implements IPolicyVersionRepository
       return Promise.reject(new Error("Only a stored draft of this workspace can be updated"));
     }
     this.#store.versions.set(version.id.value, copyVersion(version));
+    if (version.validatedAt === null) {
+      this.#store.bundles.delete(version.id.value);
+    }
+    return Promise.resolve();
+  }
+
+  saveValidation(version: PolicyVersion, policy: CompiledPolicy): Promise<void> {
+    this.#store.calls.push("versions.saveValidation");
+    const stored = this.#store.versions.get(version.id.value);
+    const { validatedAt, updatedAt } = version;
+    if (
+      stored === undefined ||
+      !stored.workspaceId.equals(version.workspaceId) ||
+      stored.status !== PolicyStatuses.DRAFT ||
+      stored.version !== version.version ||
+      validatedAt === null
+    ) {
+      return Promise.reject(new Error("The policy draft to validate was not found."));
+    }
+    this.#store.versions.set(version.id.value, copyVersion(stored, { validatedAt, updatedAt }));
+    this.#store.bundles.set(version.id.value, policy);
     return Promise.resolve();
   }
 

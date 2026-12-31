@@ -1,13 +1,15 @@
+import { sha256 } from "@vetoflux/crypto";
 import { decodeConfigChanged } from "@vetoflux/events";
 import { ErrorCodes } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
 import type { IPolicyRepositories } from "../../../../src/modules/policies/application/ports/services/policies-transaction.port.ts";
-import type { PolicyVersion } from "../../../../src/modules/policies/domain/entities/policy-version.entity.ts";
+import { PolicyVersion } from "../../../../src/modules/policies/domain/entities/policy-version.entity.ts";
 import { ConfigChangeEntityTypes } from "../../../../src/modules/policies/domain/enums/config-change-entity-type.enum.ts";
 import { ConfigChangeEventTypes } from "../../../../src/modules/policies/domain/enums/config-change-event-type.enum.ts";
 import { PolicyStatuses } from "../../../../src/modules/policies/domain/enums/policy-status.enum.ts";
 import { RuleActions } from "../../../../src/modules/policies/domain/enums/rule-action.enum.ts";
+import { CompiledPolicy } from "../../../../src/modules/policies/domain/value-objects/compiled-policy.value-object.ts";
 import { PolicyVersionNo } from "../../../../src/modules/policies/domain/value-objects/policy-version-no.value-object.ts";
 import { PrismaPoliciesTransaction } from "../../../../src/modules/policies/infrastructure/services/prisma/prisma-policies-transaction.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -197,6 +199,119 @@ describe("PrismaPoliciesTransaction and its repositories", () => {
       await expect(inB(({ versions }) => versions.updateDraft(draft))).rejects.toThrow(
         "The policy draft to update was not found.",
       );
+    });
+  });
+
+  describe("saveValidation", () => {
+    const bytes = new Uint8Array([9, 8, 7]);
+    const refused = /policy draft/i;
+    const untouched = { bundle: null, hash: null, validatedAt: null };
+
+    function compiled(): CompiledPolicy {
+      return CompiledPolicy.create(bytes, sha256(bytes));
+    }
+
+    function validated(draft: PolicyVersion): PolicyVersion {
+      return PolicyVersion.restore({
+        id: draft.id,
+        workspaceId: draft.workspaceId,
+        versionNo: draft.versionNo,
+        status: draft.status,
+        basedOn: draft.basedOn,
+        changeNote: draft.changeNote,
+        validatedAt: LATER,
+        publishedBy: draft.publishedBy,
+        publishedAt: draft.publishedAt,
+        createdBy: draft.createdBy,
+        createdAt: draft.createdAt,
+        updatedAt: LATER,
+        version: draft.version,
+      });
+    }
+
+    async function changeDraft(change: (draft: PolicyVersion) => void): Promise<void> {
+      await inA(async ({ versions }) => {
+        const draft = await versions.findDraftForUpdate(SCOPE_A.workspaceId);
+        if (draft === null) {
+          throw new Error("test setup: no draft to change");
+        }
+        change(draft);
+        await versions.updateDraft(draft);
+      });
+    }
+
+    function storedRows() {
+      return admin.$queryRaw<
+        {
+          bundle: Uint8Array | null;
+          hash: Uint8Array | null;
+          validatedAt: Date | null;
+          updatedAt: Date;
+          version: number;
+        }[]
+      >`
+        SELECT compiled_bundle AS bundle, bundle_hash AS hash, validated_at AS "validatedAt",
+          updated_at AS "updatedAt", version
+        FROM policy_versions ORDER BY version_no`;
+    }
+
+    it("stores the bundle, hash and times of the draft and keeps its version", async () => {
+      const draft = await createDraft(1);
+
+      await inA(({ versions }) => versions.saveValidation(validated(draft), compiled()));
+
+      const [row] = await storedRows();
+      expect(new Uint8Array(row?.bundle ?? [])).toEqual(bytes);
+      expect(new Uint8Array(row?.hash ?? [])).toEqual(new Uint8Array(sha256(bytes)));
+      expect(row).toMatchObject({ validatedAt: LATER, updatedAt: LATER, version: 1 });
+    });
+
+    it("replaces the bundle of a draft that was validated before", async () => {
+      const draft = await createDraft(1);
+      await storeBundle(admin, draft.id);
+
+      await inA(({ versions }) => versions.saveValidation(validated(draft), compiled()));
+
+      const [row] = await storedRows();
+      expect(new Uint8Array(row?.bundle ?? [])).toEqual(bytes);
+      expect(row?.validatedAt).toEqual(LATER);
+    });
+
+    it("stores nothing when the draft was edited since", async () => {
+      const draft = await createDraft(1);
+      await changeDraft((current) => {
+        current.recordEdit(NOW);
+      });
+
+      await expect(
+        inA(({ versions }) => versions.saveValidation(validated(draft), compiled())),
+      ).rejects.toThrow(refused);
+
+      expect(await storedRows()).toMatchObject([{ ...untouched, updatedAt: NOW, version: 2 }]);
+    });
+
+    it("stores nothing when the draft was discarded, also not on the new draft", async () => {
+      const draft = await createDraft(1);
+      await changeDraft((current) => {
+        current.discard(NOW);
+      });
+      await createDraft(2);
+
+      await expect(
+        inA(({ versions }) => versions.saveValidation(validated(draft), compiled())),
+      ).rejects.toThrow(refused);
+
+      expect(await storedRows()).toMatchObject([untouched, untouched]);
+    });
+
+    it("workspace B stores nothing on a draft of workspace A", async () => {
+      const draft = await createDraft(1);
+
+      await expect(
+        inB(({ versions }) => versions.saveValidation(validated(draft), compiled())),
+      ).rejects.toThrow(refused);
+
+      expect(await storedRows()).toMatchObject([{ ...untouched, updatedAt: NOW }]);
     });
   });
 

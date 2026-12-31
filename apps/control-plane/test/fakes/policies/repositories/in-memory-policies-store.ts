@@ -8,6 +8,7 @@ import {
   type PolicyStatus,
 } from "../../../../src/modules/policies/domain/enums/policy-status.enum.ts";
 import { ChangeNote } from "../../../../src/modules/policies/domain/value-objects/change-note.value-object.ts";
+import type { CompiledPolicy } from "../../../../src/modules/policies/domain/value-objects/compiled-policy.value-object.ts";
 import { PolicyVersionId } from "../../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
 import { PolicyVersionNo } from "../../../../src/modules/policies/domain/value-objects/policy-version-no.value-object.ts";
 import type { UserId } from "../../../../src/shared/domain/value-objects/user-id.value-object.ts";
@@ -31,11 +32,12 @@ export interface IPoliciesStoreSnapshot {
   rules: Map<string, PolicyRule[]>;
   activeVersions: Map<string, string>;
   configChanges: IConfigChange[];
+  bundles: Map<string, CompiledPolicy>;
 }
 
 export function copyVersion(
   version: PolicyVersion,
-  overrides: { validatedAt?: Date } = {},
+  overrides: { validatedAt?: Date; updatedAt?: Date } = {},
 ): PolicyVersion {
   return PolicyVersion.restore({
     id: version.id,
@@ -49,7 +51,7 @@ export function copyVersion(
     publishedAt: version.publishedAt,
     createdBy: version.createdBy,
     createdAt: version.createdAt,
-    updatedAt: version.updatedAt,
+    updatedAt: overrides.updatedAt ?? version.updatedAt,
     version: version.version,
   });
 }
@@ -60,6 +62,8 @@ export class InMemoryPoliciesStore {
   activeVersions = new Map<string, string>();
   configChanges: IConfigChange[] = [];
   templates: IStoredRuleTemplate[] = [];
+  /** Compiled bundles by version id. */
+  bundles = new Map<string, CompiledPolicy>();
   /** Repository calls in order; a rollback does not remove them. */
   readonly calls: string[] = [];
   #seeded = 0;
@@ -121,6 +125,7 @@ export class InMemoryPoliciesStore {
       rules: new Map(this.rules),
       activeVersions: new Map(this.activeVersions),
       configChanges: [...this.configChanges],
+      bundles: new Map(this.bundles),
     };
   }
 
@@ -129,6 +134,7 @@ export class InMemoryPoliciesStore {
     this.rules = new Map(snapshot.rules);
     this.activeVersions = new Map(snapshot.activeVersions);
     this.configChanges = [...snapshot.configChanges];
+    this.bundles = new Map(snapshot.bundles);
   }
 
   #nextId(): string {

@@ -8,6 +8,7 @@ import type {
 import { PolicyVersion } from "../../domain/entities/policy-version.entity.ts";
 import { PolicyStatuses } from "../../domain/enums/policy-status.enum.ts";
 import { PoliciesErrors } from "../../domain/errors/policies.errors.ts";
+import type { CompiledPolicy } from "../../domain/value-objects/compiled-policy.value-object.ts";
 import type { PolicyVersionId } from "../../domain/value-objects/policy-version-id.value-object.ts";
 import { PolicyVersionNo } from "../../domain/value-objects/policy-version-no.value-object.ts";
 import { POLICY_VERSION_COLUMNS, PolicyVersionMapper } from "./mappers/policy-version.mapper.ts";
@@ -112,6 +113,26 @@ export class PrismaPolicyVersionRepository implements IPolicyVersionRepository {
     });
     if (result.count !== 1) {
       throw new Error("The policy draft to update was not found.");
+    }
+  }
+
+  async saveValidation(version: PolicyVersion, policy: CompiledPolicy): Promise<void> {
+    const result = await this.#tx.policyVersion.updateMany({
+      where: {
+        id: version.id.value,
+        workspaceId: version.workspaceId.value,
+        status: PolicyStatuses.DRAFT,
+        version: version.version,
+      },
+      data: {
+        compiledBundle: Buffer.from(policy.bytes),
+        bundleHash: Buffer.from(policy.hash),
+        validatedAt: version.validatedAt,
+        updatedAt: version.updatedAt,
+      },
+    });
+    if (result.count !== 1) {
+      throw new Error("The validated policy draft was not found.");
     }
   }
 }

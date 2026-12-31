@@ -171,3 +171,30 @@ describe("PolicyVersion: editing and discarding", () => {
     expect(version.basedOn).toBeNull();
   });
 });
+
+describe("PolicyVersion: recording a validation", () => {
+  it.each(NOT_DRAFTS)("refuses to validate a %s version and leaves it as it was", (status) => {
+    const version = restored(status);
+
+    const error = thrownBy(() => {
+      version.recordValidation(T1);
+    });
+
+    expect(error.message).toBe(PoliciesErrors.notADraft().message);
+    expect(version.validatedAt).toEqual(T0);
+    expect(version.updatedAt).toEqual(T0);
+  });
+
+  it("stamps both times on a draft without raising the version", () => {
+    const version = draft();
+    const now = new Date(T1.getTime());
+
+    version.recordValidation(now);
+    now.setTime(0);
+
+    expect(version.validatedAt).toEqual(T1);
+    expect(version.updatedAt).toEqual(T1);
+    expect(version.createdAt).toEqual(T0);
+    expect(version.version).toBe(1);
+  });
+});

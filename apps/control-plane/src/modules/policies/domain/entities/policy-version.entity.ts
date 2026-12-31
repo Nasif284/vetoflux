@@ -155,6 +155,12 @@ export class PolicyVersion {
     this.#state.updatedAt = copyDate(now);
   }
 
+  recordValidation(now: Date): void {
+    this.#assertDraft();
+    this.#state.validatedAt = copyDate(now);
+    this.#state.updatedAt = copyDate(now);
+  }
+
   discard(now: Date): void {
     this.#assertDraft();
     this.#state.status = PolicyStatuses.DISCARDED;

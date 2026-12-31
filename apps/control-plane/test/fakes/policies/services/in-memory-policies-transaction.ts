@@ -22,6 +22,7 @@ export class InMemoryPoliciesTransaction implements IPoliciesTransaction {
   };
   readonly #store: InMemoryPoliciesStore;
   #queue: Promise<unknown> = Promise.resolve();
+  #isOpen = false;
 
   constructor(store: InMemoryPoliciesStore) {
     this.#store = store;
@@ -34,6 +35,10 @@ export class InMemoryPoliciesTransaction implements IPoliciesTransaction {
     };
   }
 
+  get isOpen(): boolean {
+    return this.#isOpen;
+  }
+
   // One at a time, standing in for the draft row lock.
   asWorkspace<T>(
     scope: { workspaceId: WorkspaceId; userId: UserId },
@@ -42,11 +47,14 @@ export class InMemoryPoliciesTransaction implements IPoliciesTransaction {
     this.workspacesSeen.push({ ...scope });
     const run = this.#queue.then(async () => {
       const before = this.#store.snapshot();
+      this.#isOpen = true;
       try {
         return await work(this.repositories);
       } catch (error) {
         this.#store.restore(before);
         throw error;
+      } finally {
+        this.#isOpen = false;
       }
     });
     this.#queue = run.catch(() => undefined);
