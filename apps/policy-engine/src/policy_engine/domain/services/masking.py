@@ -16,7 +16,7 @@ from policy_engine.domain.value_objects.detection import Detection, Span
 from policy_engine.domain.value_objects.json_document import JsonValue
 from policy_engine.domain.value_objects.masked_text import MaskedText
 
-MAX_DETECTIONS = 1_000
+MAX_DETECTIONS = 250
 # Security: many values below one long key would repeat that key in every pointer.
 MAX_POINTER_CHARACTERS = 1_000_000
 PLACEHOLDER = re.compile(

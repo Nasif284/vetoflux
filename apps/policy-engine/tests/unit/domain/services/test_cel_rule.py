@@ -5,6 +5,7 @@ import pytest
 
 from policy_engine.domain.enums.rule_problem import RuleProblemCode
 from policy_engine.domain.errors.rule_refused import RuleRefused
+from policy_engine.domain.services import cel_rule
 from policy_engine.domain.services.cel_rule import CelRule
 
 
@@ -610,3 +611,135 @@ def test_places_an_impossible_value_on_its_line_and_names_the_first_one() -> Non
 )
 def test_accepts_every_text_that_a_field_can_hold(expression: str) -> None:
     assert CelRule.build(expression).impossible_value is None
+
+
+def bracketed(body: str, depth: int) -> str:
+    """Round brackets add two tokens each, and neither nodes nor levels."""
+    return "(" * depth + body + ")" * depth
+
+
+def assert_over_the_token_limit(expression: str, line: int, column: int) -> None:
+    error = refused(expression)
+
+    assert (error.code, error.line, error.column) == (RuleProblemCode.TOO_COMPLEX, line, column)
+
+
+def test_the_token_limit_is_600() -> None:
+    assert cel_rule.MAX_TOKENS == 600
+
+
+def test_builds_600_tokens_and_refuses_601_at_the_place_of_the_601st() -> None:
+    CelRule.build(bracketed("!args.a", 298))
+
+    too_much = bracketed("!!args.a", 298)
+
+    assert_over_the_token_limit(too_much, 1, len(too_much))
+
+
+def test_places_the_601st_token_on_its_line() -> None:
+    expression = "(" * 300 + "\ntrue\n" + ")" * 300
+
+    assert_over_the_token_limit(expression, 3, 300)
+
+
+@pytest.mark.parametrize(
+    "literal",
+    [
+        '"' + "a" * 3000 + '"',
+        '"' + "( a && b ) " * 200 + '"',
+        "'" + "( a && b ) " * 200 + "'",
+        r'"a\"b\\"',
+        r"'a\'b\\'",
+        '"it\'s // no comment ("',
+        r'r"\"',
+        r"r'\'",
+        "1.5e+10",
+        "0x1F",
+    ],
+    ids=[
+        "long",
+        "full-of-words",
+        "single-quoted",
+        "escapes",
+        "single-quoted-escapes",
+        "slashes",
+        "raw",
+        "raw-single-quoted",
+        "decimal",
+        "hex",
+    ],
+)
+def test_a_literal_is_one_token_whatever_it_holds(literal: str) -> None:
+    # args[x] is four tokens, so the whole text has 600.
+    CelRule.build(bracketed(f"args[{literal}]", 298))
+
+    too_much = bracketed(f"!args[{literal}]", 298)
+
+    assert_over_the_token_limit(too_much, 1, len(too_much))
+
+
+def test_comments_and_spaces_are_no_tokens() -> None:
+    comment = "// ( ) && \" '\n"
+    padding = "  \t\n" + comment * 20
+    CelRule.build(padding + bracketed(f"  !args . a  {padding}", 298) + padding)
+
+    too_much = comment + bracketed("!!args.a", 298)
+
+    assert_over_the_token_limit(too_much, 2, len(too_much) - len(comment))
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "(" * 700,
+        "(" * 700 + " a b",
+        bracketed("true", 2000),
+        "!" * 2000 + "true",
+    ],
+    ids=["unclosed", "syntax-error-after-the-limit", "2000-brackets", "2000-nots"],
+)
+def test_refuses_over_600_tokens_as_too_complex(expression: str) -> None:
+    assert_over_the_token_limit(expression, 1, 601)
+
+
+def test_refuses_1000_indexes_at_the_601st_token() -> None:
+    # "args.a" is three tokens and six characters; every token after it is one character.
+    assert_over_the_token_limit("args.a" + "[0]" * 1000, 1, 6 + (601 - 3))
+
+
+def test_an_unreadable_character_before_the_601st_token_stays_a_syntax_error() -> None:
+    error = refused("true &&\n  #" + bracketed("true", 400))
+
+    assert (error.code, error.line, error.column) == (RuleProblemCode.SYNTAX, 2, 3)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [bracketed("true", 300), bracketed("true", 2000), "args.a" + "[0]" * 1000],
+    ids=["601-tokens", "2000-brackets", "1000-indexes"],
+)
+def test_never_gives_the_parser_a_text_over_the_token_limit(
+    monkeypatch: pytest.MonkeyPatch, expression: str
+) -> None:
+    parsed: list[str] = []
+    compile_text = cel_rule.PARSER.compile
+
+    def recording(text: str) -> object:
+        parsed.append(text)
+        return compile_text(text)
+
+    # Parsing is slow and cannot be interrupted, so the count has to come first.
+    monkeypatch.setattr(cel_rule.PARSER, "compile", recording)
+
+    refused(expression)
+
+    assert expression not in parsed
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [chain("args.a == 1", 71, "&&"), f"args.a in [{', '.join(['1'] * 290)}]"],
+    ids=["71-comparisons", "290-numbers"],
+)
+def test_builds_a_long_honest_rule_under_the_token_limit(expression: str) -> None:
+    CelRule.build(expression)

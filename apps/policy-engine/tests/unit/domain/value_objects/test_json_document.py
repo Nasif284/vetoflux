@@ -16,8 +16,8 @@ from policy_engine.domain.value_objects.json_document import (
     JsonLimits,
 )
 
-MAX_BYTES = 256 * 1024
-MAX_VALUES = 10_000
+MAX_BYTES = 64 * 1024
+MAX_VALUES = 5_000
 MAX_DEPTH = 100
 MAX_SAFE_INTEGER = 2**53 - 1
 VECTORS = json.loads(
@@ -76,13 +76,13 @@ def test_the_argument_limits_are_those_of_the_spec() -> None:
     "data",
     [
         pytest.param(of_bytes(MAX_BYTES + 1), id="one-byte-too-many"),
-        pytest.param(of_bytes(257 * 1024), id="257-kib"),
+        pytest.param(of_bytes(65 * 1024), id="65-kib"),
         pytest.param(
             b'{"a":"' + "é".encode() * (MAX_BYTES // 2) + b'"}', id="bytes-not-characters"
         ),
-        pytest.param(of_values(MAX_VALUES + 1), id="10001-values"),
+        pytest.param(of_values(MAX_VALUES + 1), id="5001-values"),
         pytest.param(
-            b"{" + b",".join(b'"%d":0' % i for i in range(MAX_VALUES)) + b"}", id="10001-members"
+            b"{" + b",".join(b'"%d":0' % i for i in range(MAX_VALUES)) + b"}", id="5001-members"
         ),
         pytest.param(b"[" + b"{}," * MAX_VALUES + b"{}]", id="too-many-empty-objects"),
         pytest.param(of_depth(MAX_DEPTH + 1), id="101-levels"),
@@ -98,8 +98,8 @@ def test_refuses_text_over_a_limit(data: bytes) -> None:
 @pytest.mark.parametrize(
     "data",
     [
-        pytest.param(of_bytes(MAX_BYTES), id="256-kib"),
-        pytest.param(of_values(MAX_VALUES), id="10000-values"),
+        pytest.param(of_bytes(MAX_BYTES), id="64-kib"),
+        pytest.param(of_values(MAX_VALUES), id="5000-values"),
         pytest.param(of_depth(MAX_DEPTH), id="100-levels"),
     ],
 )

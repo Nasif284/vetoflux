@@ -25,7 +25,7 @@ class JsonLimits:
 
 
 # S1 counts values and depth the same way (packages/mcp-transport/src/strict-json.ts).
-ARGUMENT_LIMITS = JsonLimits(max_bytes=256 * 1024, max_values=10_000, max_depth=100)
+ARGUMENT_LIMITS = JsonLimits(max_bytes=64 * 1024, max_values=5_000, max_depth=100)
 
 
 @dataclass(frozen=True)

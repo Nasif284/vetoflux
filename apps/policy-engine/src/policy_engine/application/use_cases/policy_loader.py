@@ -1,10 +1,12 @@
 import asyncio
+from functools import partial
 
 from policy_engine.application.ports.repositories.compiled_policy_repository import (
     CompiledPolicyRepository,
 )
 from policy_engine.application.ports.services.bundle_codec import BundleCodec
 from policy_engine.application.ports.use_cases.evaluate_call import EvaluationRequest
+from policy_engine.application.use_cases.build_turns import BuildTurns
 from policy_engine.application.use_cases.time_budget import TimeBudget
 from policy_engine.domain.entities.compiled_policy import CompiledPolicy
 from policy_engine.domain.entities.policy_definition import (
@@ -32,6 +34,7 @@ class PolicyLoader:
         self._policies = policies
         self._codec = codec
         self._builds: dict[PolicyKey, asyncio.Task[CompiledPolicy]] = {}
+        self._turns = BuildTurns()
 
     async def load(self, request: EvaluationRequest, budget: TimeBudget) -> CompiledPolicy:
         policy = self._policies.get(request.workspace_id, request.bundle_hash)
@@ -61,7 +64,9 @@ class PolicyLoader:
         definition = self._open_bundle(request)
         if len(self._builds) >= MAX_BUILDS:
             raise PolicyEngineErrors.time_budget_used_up()
-        build = asyncio.create_task(self._build(definition, request.bundle_hash))
+        build = asyncio.create_task(
+            self._build(definition, request.bundle_hash, len(request.bundle))
+        )
         self._builds[key] = build
         build.add_done_callback(lambda ended: self._forget_build(key, ended))
         return build
@@ -84,17 +89,18 @@ class PolicyLoader:
             raise PolicyEngineErrors.validation_failed()
         return definition
 
-    async def _build(self, definition: PolicyDefinition, bundle_hash: BundleHash) -> CompiledPolicy:
+    async def _build(
+        self, definition: PolicyDefinition, bundle_hash: BundleHash, bundle_bytes: int
+    ) -> CompiledPolicy:
         rules = []
         for rule in definition.rules:
-            rules.append(_compile(rule))
-            # Security: lets other workspaces' calls in between two rules.
-            await asyncio.sleep(0)
+            rules.append(await self._turns.run(partial(_compile, rule)))
         policy = CompiledPolicy(
             workspace_id=definition.workspace_id,
             policy_version_id=definition.policy_version_id,
             policy_version_no=definition.policy_version_no,
             bundle_hash=bundle_hash,
+            bundle_bytes=bundle_bytes,
             rules=tuple(rules),
         )
         self._policies.put(policy)

@@ -469,6 +469,14 @@ def test_refuses_a_text_with_far_too_many_candidates(unit: str) -> None:
     assert caught.value.code is ErrorCode.PAYLOAD_TOO_LARGE
 
 
+def test_reads_a_text_with_2000_candidates_and_refuses_2001() -> None:
+    assert len(find_spans("a@b.co " * 2_000)) == 2_000
+    with pytest.raises(DomainError) as caught:
+        find_spans("a@b.co " * 2_001)
+
+    assert caught.value.code is ErrorCode.PAYLOAD_TOO_LARGE
+
+
 def test_finds_a_card_that_only_has_a_card_shape_without_the_email_beside_it() -> None:
     assert found("41111 11111 11111 1 5@example.com") == [
         (Kind.CARD, "41111 11111 11111 1"),

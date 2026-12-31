@@ -211,11 +211,11 @@ def test_reads_tabs_line_feeds_crlf_and_non_ascii_letters() -> None:
     "sql",
     [
         select_of_length(10_001),
-        select_columns(1_001),
+        select_columns(251),
         select_nested(51),
         select_nested(5_000),
     ],
-    ids=["10001-characters", "2002-tokens", "51-brackets", "5000-brackets"],
+    ids=["10001-characters", "502-tokens", "51-brackets", "5000-brackets"],
 )
 def test_stops_at_the_token_length_and_bracket_limits(sql: str) -> None:
     assert_fails(sql)
@@ -223,8 +223,8 @@ def test_stops_at_the_token_length_and_bracket_limits(sql: str) -> None:
 
 @pytest.mark.parametrize(
     "sql",
-    [select_of_length(10_000), select_columns(999), select_nested(30)],
-    ids=["10000-characters", "1998-tokens", "30-brackets"],
+    [select_of_length(10_000), select_columns(249), select_columns(250), select_nested(30)],
+    ids=["10000-characters", "498-tokens", "500-tokens", "30-brackets"],
 )
 def test_reads_text_just_under_the_limits(sql: str) -> None:
     assert read_sql(sql).statement == SqlStatement.SELECT

@@ -14,7 +14,7 @@ from policy_engine.domain.value_objects.masked_text import MaskedText
 POSTGRES = Dialect.get_or_raise("postgres")
 MYSQL = Dialect.get_or_raise("mysql")
 MAX_CHARACTERS = 10_000
-MAX_TOKENS = 2_000
+MAX_TOKENS = 500
 MAX_NESTED_BRACKETS = 50
 MAX_TEXTS_PER_CALL = 4
 

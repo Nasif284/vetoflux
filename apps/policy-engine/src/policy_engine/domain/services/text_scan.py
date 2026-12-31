@@ -22,8 +22,8 @@ KINDS_BY_SENSITIVITY = (
 # No pattern accepts this character, just as none accepts the brackets of a placeholder.
 BLANK = "\0"
 MAX_ROUNDS = 10
-# Before merging. A document may have 1,000 findings, so only hostile text gets here.
-MAX_CANDIDATES = 5_000
+# Before merging. Far more than the findings one call may have, so only hostile text gets here.
+MAX_CANDIDATES = 2_000
 
 
 def find_spans(text: str) -> list[Span]:

@@ -39,7 +39,7 @@ from tests.fakes.repositories.in_memory_compiled_policy_repository import (
 from tests.fakes.services.fake_bundle_codec import FakeBundleCodec
 from tests.fakes.services.fixed_stopwatch import FixedStopwatch
 
-MIB = 1_048_576
+MAX_BUNDLE = 262_144
 WORKSPACE_B = "33333333-3333-4333-8333-333333333333"
 OTHER_VERSION = "44444444-4444-4444-8444-444444444444"
 SENDING = ToolLabels(
@@ -98,6 +98,7 @@ def put_rules(
             policy_version_id=policy.policy_version_id,
             policy_version_no=policy.policy_version_no,
             bundle_hash=BundleHash.of(FakeBundleCodec().encode(policy)),
+            bundle_bytes=len(FakeBundleCodec().encode(policy)),
             rules=rules,
         )
     )
@@ -574,23 +575,33 @@ def test_refuses_the_whole_bundle_when_one_rule_does_not_build(
     assert repository.puts == []
 
 
-def test_refuses_a_bundle_over_1_mib_without_reading_it() -> None:
+def test_refuses_a_bundle_over_256_kib_without_reading_it() -> None:
     codec = FakeBundleCodec()
     repository = InMemoryCompiledPolicyRepository()
-    request = evaluation_request(bundle=evaluation_request().bundle.ljust(MIB + 1))
+    request = evaluation_request(bundle=evaluation_request().bundle.ljust(MAX_BUNDLE + 1))
 
     assert raised(request, repository, codec) == ErrorCode.PAYLOAD_TOO_LARGE
     assert (codec.decoded, repository.puts) == ([], [])
 
 
-def test_accepts_a_bundle_of_exactly_1_mib() -> None:
-    request = evaluation_request(bundle=evaluation_request().bundle.ljust(MIB))
+def test_accepts_a_bundle_of_exactly_256_kib() -> None:
+    request = evaluation_request(bundle=evaluation_request().bundle.ljust(MAX_BUNDLE))
     repository = InMemoryCompiledPolicyRepository()
 
     result = run(request, repository)
 
     assert result.decision.verdict == Verdict.ALLOW
     assert len(repository.puts) == 1
+
+
+def test_keeps_the_size_of_the_sent_bundle_with_the_policy() -> None:
+    bundle = evaluation_request().bundle.ljust(5_000)
+    repository = InMemoryCompiledPolicyRepository()
+
+    run(evaluation_request(bundle=bundle), repository)
+
+    [put] = repository.puts
+    assert put.bundle_bytes == 5_000
 
 
 def test_accepts_500_rules() -> None:
@@ -626,7 +637,7 @@ def test_accepts_500_rules() -> None:
         (b'{"a": {"b": 1, "b": "PLANTED"}}', ErrorCode.VALIDATION_FAILED),
         (b'{"PLANTED": NaN}', ErrorCode.VALIDATION_FAILED),
         (b"", ErrorCode.VALIDATION_FAILED),
-        (b'{"a": "PLANTED' + b"x" * (256 * 1024) + b'"}', ErrorCode.PAYLOAD_TOO_LARGE),
+        (b'{"a": "PLANTED' + b"x" * (64 * 1024) + b'"}', ErrorCode.PAYLOAD_TOO_LARGE),
     ],
     ids=["cut", "array", "duplicate", "nested-duplicate", "nan", "empty", "too-large"],
 )
@@ -638,6 +649,39 @@ def test_refuses_bad_ambiguous_and_too_large_arguments(
     request = evaluation_request(policy, call=call, bundle=b"")
 
     assert raised(request, loaded(policy)) == code
+
+
+def arguments_of_bytes(size: int) -> bytes:
+    return b'{"a":"' + b"x" * (size - 8) + b'"}'
+
+
+def arguments_of_values(count: int) -> bytes:
+    # The object, the list and each comma count one.
+    return b'{"a":[' + b",".join([b"0"] * (count - 2)) + b"]}"
+
+
+@pytest.mark.parametrize(
+    "arguments_json",
+    [arguments_of_bytes(64 * 1024 + 1), arguments_of_values(5_001)],
+    ids=["one-byte-over-64-kib", "5001-values"],
+)
+def test_refuses_arguments_over_the_limits(arguments_json: bytes) -> None:
+    policy = policy_definition()
+    request = evaluation_request(policy, call=tool_call(arguments_json=arguments_json), bundle=b"")
+
+    assert raised(request, loaded(policy)) == ErrorCode.PAYLOAD_TOO_LARGE
+
+
+@pytest.mark.parametrize(
+    "arguments_json",
+    [arguments_of_bytes(64 * 1024), arguments_of_values(5_000)],
+    ids=["64-kib", "5000-values"],
+)
+def test_reads_arguments_exactly_at_the_limits(arguments_json: bytes) -> None:
+    policy = policy_definition()
+    request = evaluation_request(policy, call=tool_call(arguments_json=arguments_json), bundle=b"")
+
+    assert run(request, loaded(policy)).decision.verdict == Verdict.ALLOW
 
 
 def test_no_repr_shows_an_argument_or_an_expression() -> None:

@@ -39,7 +39,7 @@ message PolicyReference {
   string policy_version_id = 1;
   // SHA-256, 32 bytes.
   bytes bundle_hash = 2;
-  // Empty on the first try. Sent after NOT_FOUND VF_POLICY_VERSION_UNKNOWN. At most 1 MiB.
+  // Empty on the first try. Sent after NOT_FOUND VF_POLICY_VERSION_UNKNOWN. At most 256 KiB.
   bytes bundle = 3;
 }
 
@@ -64,7 +64,7 @@ message ToolCall {
   string upstream_id = 3;
   string upstream_name = 4;
   ToolLabels labels = 5;
-  // One JSON object in UTF-8: exactly the arguments S1 will forward. At most 256 KiB.
+  // One JSON object in UTF-8: exactly the arguments S1 will forward. At most 64 KiB.
   bytes arguments_json = 6;
 }
 

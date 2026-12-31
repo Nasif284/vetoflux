@@ -1,9 +1,11 @@
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import Self
 
 from celpy import Environment
-from celpy.celparser import CELParseError
+from celpy.celparser import CELParseError, CELParser
 from lark import Tree
+from lark.exceptions import UnexpectedInput
 
 from policy_engine.domain.enums.rule_problem import RuleProblemCode
 from policy_engine.domain.errors.evaluation_failed import EvaluationFailed
@@ -21,6 +23,7 @@ from policy_engine.domain.services.sql_guard import SqlGuard
 from policy_engine.domain.value_objects.json_document import JsonValue
 
 MAX_BYTES = 4_096
+MAX_TOKENS = 600
 MAX_NODES = 300
 MAX_NESTING = 20
 CHAINS = frozenset({"conditionaland", "conditionalor"})
@@ -44,6 +47,7 @@ class CelRule:
         """Raises RuleRefused when the rule may not run."""
         if len(expression.encode("utf-8", "surrogatepass")) > MAX_BYTES:
             raise RuleRefused(RuleProblemCode.TOO_COMPLEX, 1, 1)
+        _check_tokens(expression)
         tree = _parse(expression)
         # Security: first, because building is recursive and a deep tree would break it.
         _check_size(tree)
@@ -62,6 +66,20 @@ class CelRule:
         if isinstance(result, bool):
             return result
         raise EvaluationFailed
+
+
+def _check_tokens(expression: str) -> None:
+    """Parsing takes 0.05 ms per token and cannot be stopped, but counting them is fast."""
+    lexer = CELParser.CEL_PARSER
+    if lexer is None:
+        raise RuntimeError("the CEL parser is not set up")
+    try:
+        extra = next(islice(lexer.lex(expression), MAX_TOKENS, None), None)
+    except UnexpectedInput:
+        # The parser stops at the same place and says where it is.
+        return
+    if extra:
+        raise RuleRefused(RuleProblemCode.TOO_COMPLEX, extra.line or 1, extra.column or 1)
 
 
 def _parse(expression: str) -> Node:

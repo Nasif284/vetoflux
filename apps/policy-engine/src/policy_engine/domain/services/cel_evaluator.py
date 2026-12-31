@@ -18,7 +18,7 @@ from policy_engine.domain.value_objects.json_document import JsonValue
 
 type Node = Tree[Token]
 
-MAX_MACRO_ITEMS = 1_000
+MAX_MACRO_ITEMS = 200
 
 # The grammar puts these around every expression. With one child they mean nothing.
 WRAPPERS = frozenset(

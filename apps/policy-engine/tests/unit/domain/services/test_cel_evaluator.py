@@ -367,10 +367,10 @@ def test_an_error_inside_a_macro(case: Case) -> None:
     ],
     ids=["all", "exists", "exists-one", "filter", "map"],
 )
-def test_a_macro_over_1001_items_fails_the_rule(expression: str) -> None:
-    assert run(expression, {"l": list(range(1000))}) is not FAILS
-    assert run(expression, {"l": list(range(1001))}) == FAILS
-    assert run(expression, {"l": {str(i): i for i in range(1001)}}) == FAILS
+def test_a_macro_over_201_items_fails_the_rule(expression: str) -> None:
+    assert run(expression, {"l": list(range(200))}) is not FAILS
+    assert run(expression, {"l": list(range(201))}) == FAILS
+    assert run(expression, {"l": {str(i): i for i in range(201)}}) == FAILS
 
 
 def masked(sql: str, shown: str | None = None) -> MaskedText:

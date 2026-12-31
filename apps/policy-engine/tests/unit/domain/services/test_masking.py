@@ -38,9 +38,9 @@ def in_string(pointer: str, start: int, end: int, kind: Kind = Kind.EMAIL) -> De
 @pytest.mark.parametrize(
     "root",
     [
-        pytest.param({"a": [EMAIL] * 1001}, id="1001-in-values"),
-        pytest.param({"a": " ".join([EMAIL] * 1001)}, id="1001-in-one-string"),
-        pytest.param({"a": [CARD] * 500, "b": [EMAIL] * 501}, id="1001-with-numbers"),
+        pytest.param({"a": [EMAIL] * 251}, id="251-in-values"),
+        pytest.param({"a": " ".join([EMAIL] * 251)}, id="251-in-one-string"),
+        pytest.param({"a": [CARD] * 125, "b": [EMAIL] * 126}, id="251-with-numbers"),
         pytest.param({"k" * 200_000: [EMAIL] * 100}, id="pointers-over-a-million-characters"),
     ],
 )
@@ -56,7 +56,7 @@ def test_refuses_too_many_findings_instead_of_returning_some(
 @pytest.mark.parametrize(
     "root",
     [
-        pytest.param({"a": [EMAIL] * 1000}, id="1000-findings"),
+        pytest.param({"a": [EMAIL] * 250}, id="250-findings"),
         pytest.param({"k" * 1_000: [EMAIL] * 100}, id="long-pointers-under-the-limit"),
     ],
 )

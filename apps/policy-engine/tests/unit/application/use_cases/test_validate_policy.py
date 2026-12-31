@@ -1,4 +1,5 @@
 import asyncio
+from itertools import pairwise
 
 import pytest
 
@@ -9,13 +10,14 @@ from policy_engine.domain.entities.policy_definition import PolicyDefinition, Ru
 from policy_engine.domain.enums.rule_action import RuleAction
 from policy_engine.domain.enums.rule_problem import RuleProblemCode
 from policy_engine.domain.errors.domain_error import DomainError, ErrorCode
+from policy_engine.domain.services.cel_rule import CelRule
 from policy_engine.domain.value_objects.bundle_hash import BundleHash
 from policy_engine.domain.value_objects.rule_problem import RuleProblem
 from tests.builders.policy import policy_definition, rule_definition
 from tests.fakes.services.fake_bundle_codec import FakeBundleCodec
 from tests.fakes.services.fixed_stopwatch import FixedStopwatch
 
-MIB = 1_048_576
+MAX_BUNDLE = 262_144
 UNGUARDED = RuleProblemCode.UNGUARDED_ARGUMENT
 NO_EFFECT = RuleProblemCode.ALLOW_HAS_NO_EFFECT
 
@@ -122,6 +124,38 @@ def test_lets_other_work_run_between_rules() -> None:
     asyncio.run(run())
 
     assert any(0 < count < 50 for count in seen)
+
+
+def test_compiles_one_rule_at_a_time_across_concurrent_validations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compiled: list[str] = []
+    build = CelRule.build
+
+    def watched(_cls: type[CelRule], expression: str) -> CelRule:
+        compiled.append(expression)
+        return build(expression)
+
+    monkeypatch.setattr(CelRule, "build", classmethod(watched))
+    seen = [0]
+
+    async def scenario() -> None:
+        use_case = ValidatePolicyUseCase(FakeBundleCodec())
+        validations = [
+            asyncio.create_task(
+                use_case.execute(policy_definition(*numbered(10)), FixedStopwatch())
+            )
+            for _ in range(3)
+        ]
+        while not all(validation.done() for validation in validations):
+            await asyncio.sleep(0)
+            seen.append(len(compiled))
+        await asyncio.gather(*validations)
+
+    asyncio.run(scenario())
+
+    assert seen[-1] == 30
+    assert max(after - before for before, after in pairwise(seen)) == 1
 
 
 def test_valid_false_for_a_rule_that_does_not_compile() -> None:
@@ -289,8 +323,8 @@ def test_leaves_a_disabled_rule_out(disabled: RuleDefinition, is_first: bool) ->
     assert codec.encoded == [policy_definition(enabled)]
 
 
-@pytest.mark.parametrize("size", [MIB + 1, 2 * MIB], ids=["one-byte-over", "twice"])
-def test_refuses_a_bundle_over_1_mib(size: int) -> None:
+@pytest.mark.parametrize("size", [MAX_BUNDLE + 1, 2 * MAX_BUNDLE], ids=["one-byte-over", "twice"])
+def test_refuses_a_bundle_over_256_kib(size: int) -> None:
     policy = policy_definition(rule_definition(key="amount", expression="args.amount > 1"))
 
     result = validate(policy, FakeBundleCodec(size))
@@ -300,11 +334,11 @@ def test_refuses_a_bundle_over_1_mib(size: int) -> None:
     assert result.warnings == (RuleProblem("amount", UNGUARDED, 0, 0),)
 
 
-def test_accepts_a_bundle_of_exactly_1_mib() -> None:
-    result = validate(policy_definition(rule_definition()), FakeBundleCodec(MIB))
+def test_accepts_a_bundle_of_exactly_256_kib() -> None:
+    result = validate(policy_definition(rule_definition()), FakeBundleCodec(MAX_BUNDLE))
 
     assert result.is_valid
-    assert len(result.bundle) == MIB
+    assert len(result.bundle) == MAX_BUNDLE
     assert result.bundle_hash == BundleHash.of(result.bundle)
 
 

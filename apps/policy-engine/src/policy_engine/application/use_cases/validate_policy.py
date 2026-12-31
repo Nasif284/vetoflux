@@ -1,9 +1,10 @@
-import asyncio
 from dataclasses import replace
+from functools import partial
 
 from policy_engine.application.ports.services.bundle_codec import BundleCodec
 from policy_engine.application.ports.services.stopwatch import Stopwatch
 from policy_engine.application.ports.use_cases.validate_policy import ValidationResult
+from policy_engine.application.use_cases.build_turns import BuildTurns
 from policy_engine.domain.entities.policy_definition import (
     MAX_BUNDLE_BYTES,
     MAX_RULES,
@@ -28,6 +29,7 @@ class ValidatePolicyUseCase:
 
     def __init__(self, codec: BundleCodec) -> None:
         self._codec = codec
+        self._turns = BuildTurns()
 
     async def execute(self, policy: PolicyDefinition, stopwatch: Stopwatch) -> ValidationResult:
         if len(policy.rules) > MAX_RULES:
@@ -42,10 +44,8 @@ class ValidatePolicyUseCase:
             if rule.key in seen_keys:
                 errors.append(RuleProblem(rule.key, RuleProblemCode.DUPLICATE_KEY))
             else:
-                _check_rule(rule, errors, warnings)
+                await self._turns.run(partial(_check_rule, rule, errors, warnings))
             seen_keys.add(rule.key)
-            # Security: other workspaces' calls wait on this loop, so a large draft lets them in.
-            await asyncio.sleep(0)
         if errors:
             return ValidationResult(tuple(errors), tuple(warnings))
         return self._pack(policy, enabled, tuple(warnings))
