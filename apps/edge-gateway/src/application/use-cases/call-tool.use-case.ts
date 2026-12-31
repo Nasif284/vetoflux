@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from "node:util";
 import { isDomainError, type DomainError } from "@vetoflux/errors";
 import type { IApprovedHashes, ITool } from "../../domain/entities/upstream.entity.ts";
+import type { WorkspaceConfig } from "../../domain/entities/workspace-config.entity.ts";
 import { Verdicts } from "../../domain/enums/verdict.enum.ts";
 import { EdgeGatewayErrors } from "../../domain/errors/edge-gateway.errors.ts";
 import type { ToolRules } from "../../domain/services/tool-rules.ts";
@@ -7,7 +9,11 @@ import type { ICheckedTool, ICheckedTools } from "../ports/services/checked-tool
 import type { IClock } from "../ports/services/clock.port.ts";
 import type { IMcpSession, ISessionToken } from "../ports/services/session-token.port.ts";
 import type { UpstreamAnswer } from "../ports/services/upstream-mcp.port.ts";
-import type { IVerdictClient } from "../ports/services/verdict-client.port.ts";
+import type {
+  ISessionFlags,
+  IVerdictClient,
+  IVerdictRequest,
+} from "../ports/services/verdict-client.port.ts";
 import type { IAuthorizedAgent } from "../ports/use-cases/authorize-agent.use-case.port.ts";
 import type { ICallTool, ICallToolInput } from "../ports/use-cases/call-tool.use-case.port.ts";
 import { openSession } from "./agent-session.ts";
@@ -21,12 +27,14 @@ import {
 
 const MAX_CHECK_AGE_MS = 60_000;
 const MAX_PAGES = 20;
+// Nothing stores what a session has read yet, so it is unknown.
+const UNKNOWN_FLAGS: ISessionFlags = Object.freeze({ readPrivate: null, readUntrusted: null });
 
 interface ICheckedCall {
   readonly access: IAuthorizedAgent;
   readonly session: IMcpSession;
   readonly tool: ITool;
-  readonly policyVersionId: string;
+  readonly verdictRequest: IVerdictRequest;
   /** Null when it is too long ago that the upstream was seen to offer the tool. */
   readonly toolCheck: ICheckedTool | null;
 }
@@ -71,7 +79,7 @@ export class CallToolUseCase implements ICallTool {
       this.#checkUnchanged(checked.tool, live.hashes);
     }
     const { access, session } = checked;
-    await this.#checkVerdict(input, checked);
+    await this.#checkVerdict(input.signal, checked.verdictRequest);
     // Security: the only place that forwards a call; there is no second try after a failure.
     return this.#gate.run(access, signal, async (connection) => {
       if (await connection.prepareCall()) {
@@ -83,10 +91,11 @@ export class CallToolUseCase implements ICallTool {
 
   /** Every check that needs no upstream, in the order the answers promise. */
   #checkCall(
-    { sessionToken, call }: ICallToolInput,
+    input: ICallToolInput,
     access: IAuthorizedAgent,
     ownCheck: ICheckedTool | null = null,
   ): ICheckedCall {
+    const { sessionToken, call } = input;
     const session = openSession(this.#sessionToken, access, sessionToken);
     const tool = this.#rules.checkCallable(access.grant, access.upstream, call.name);
     checkUpstreamIsOn(access.upstream);
@@ -94,11 +103,11 @@ export class CallToolUseCase implements ICallTool {
     if (toolCheck !== null) {
       this.#checkUnchanged(tool, toolCheck.hashes);
     }
-    const policyVersionId = publishedPolicyOf(access);
-    return { access, session, tool, policyVersionId, toolCheck };
+    const verdictRequest = verdictRequestFor(input, access, tool);
+    return { access, session, tool, verdictRequest, toolCheck };
   }
 
-  // Security: preparing takes up to 15 seconds, in which the key, a grant or the policy may change.
+  // Security: preparing takes up to 15 seconds, in which the key or the config may change.
   async #recheckAfterWait(input: ICallToolInput, judged: ICheckedCall): Promise<void> {
     const current = this.#checkCall(input, await input.recheckAccess(), judged.toolCheck);
     // Security: unknown again, so nothing shows that the upstream still offers the approved tool.
@@ -106,8 +115,9 @@ export class CallToolUseCase implements ICallTool {
       const cause = new Error("The tool check expired after the verdict");
       throw EdgeGatewayErrors.gatewayUnavailable(cause);
     }
-    if (current.policyVersionId !== judged.policyVersionId) {
-      const cause = new Error("The policy changed after the verdict");
+    // Security: compares the whole request, so a field added to it later is compared too.
+    if (!isDeepStrictEqual(current.verdictRequest, judged.verdictRequest)) {
+      const cause = new Error("What the verdict was based on changed after it");
       throw EdgeGatewayErrors.gatewayUnavailable(cause);
     }
     checkAgentIsThere(input.signal);
@@ -160,9 +170,9 @@ export class CallToolUseCase implements ICallTool {
     });
   }
 
-  async #checkVerdict(input: ICallToolInput, checked: ICheckedCall): Promise<void> {
-    const verdict = await this.#askVerdict(input, checked);
-    checkAgentIsThere(input.signal);
+  async #checkVerdict(signal: AbortSignal, request: IVerdictRequest): Promise<void> {
+    const verdict = await this.#askVerdict(request);
+    checkAgentIsThere(signal);
     if (verdict === Verdicts.BLOCK) {
       throw EdgeGatewayErrors.policyBlocked();
     }
@@ -172,7 +182,7 @@ export class CallToolUseCase implements ICallTool {
     }
   }
 
-  async #askVerdict(input: ICallToolInput, checked: ICheckedCall): Promise<unknown> {
+  async #askVerdict(request: IVerdictRequest): Promise<unknown> {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
@@ -181,27 +191,15 @@ export class CallToolUseCase implements ICallTool {
       }, this.#verdictTimeoutMs);
     });
     try {
-      return await Promise.race([this.#evaluate(input, checked), timeout]);
+      return await Promise.race([this.#evaluate(request), timeout]);
     } finally {
       clearTimeout(timer);
     }
   }
 
-  async #evaluate(
-    { call, sessionLabel }: ICallToolInput,
-    { access, tool, policyVersionId }: ICheckedCall,
-  ): Promise<unknown> {
+  async #evaluate(request: IVerdictRequest): Promise<unknown> {
     try {
-      return await this.#verdictClient.evaluate({
-        workspaceId: access.config.workspaceId.value,
-        agentId: access.agent.id,
-        upstreamId: access.upstream.id,
-        toolId: tool.id,
-        toolName: tool.name,
-        arguments: call.arguments,
-        policyVersionId,
-        sessionLabel,
-      });
+      return await this.#verdictClient.evaluate(request);
     } catch (error) {
       throw toVerdictError(error);
     }
@@ -222,9 +220,36 @@ function toVerdictError(error: unknown): DomainError {
   return EdgeGatewayErrors.gatewayUnavailable(new Error(`The verdict client failed: ${name}`));
 }
 
-function publishedPolicyOf({ config }: IAuthorizedAgent): string {
-  if (!config.hasPublishedPolicy() || config.policyVersionId === null) {
+/** Throws POLICY_BLOCKED when no policy is published. */
+function verdictRequestFor(
+  { call, sessionLabel }: ICallToolInput,
+  { config, agent, upstream }: IAuthorizedAgent,
+  tool: ITool,
+): IVerdictRequest {
+  return {
+    workspaceId: config.workspaceId.value,
+    agentId: agent.id,
+    agentName: agent.name,
+    agentEnvironment: agent.environment,
+    upstreamId: upstream.id,
+    upstreamName: upstream.name,
+    toolId: tool.id,
+    toolName: tool.name,
+    toolLabels: tool.labels,
+    arguments: call.arguments,
+    ...publishedPolicyOf(config),
+    sessionLabel,
+    sessionFlags: UNKNOWN_FLAGS,
+  };
+}
+
+function publishedPolicyOf(
+  config: WorkspaceConfig,
+): Pick<IVerdictRequest, "policyVersionId" | "policyBundle"> {
+  const { policyVersionId, policyBundle } = config;
+  // Security: a version without its bytes cannot be judged, so it counts as no policy.
+  if (!config.hasPublishedPolicy() || policyVersionId === null || policyBundle === null) {
     throw EdgeGatewayErrors.policyBlocked();
   }
-  return config.policyVersionId;
+  return { policyVersionId, policyBundle };
 }

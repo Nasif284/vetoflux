@@ -48,6 +48,7 @@ export function anAgentProps(overrides: Partial<AgentProps> = {}): AgentProps {
   return {
     id: AGENT_ID,
     name: "support-bot",
+    environment: "production",
     status: AgentStatuses.ACTIVE,
     keys: [anAgentKey()],
     grants: [aGrant()],
@@ -164,15 +165,22 @@ export function anAccess(
     upstream?: Partial<UpstreamProps>;
     grant?: Partial<GrantProps>;
     policyVersionId?: string | null;
+    agent?: Partial<AgentProps>;
+    policyBundle?: IPolicyBundle | null;
+    configVersion?: bigint;
   } = {},
 ): IAuthorizedAgent {
   const upstream = anUpstream(options.upstream);
   const grant = aGrant(options.grant);
-  const agent = anAgent({ grants: [grant] });
+  const agent = anAgent({ grants: [grant], ...options.agent });
   const config = aWorkspaceConfig({
     agents: [agent],
     upstreams: [upstream],
     policyVersionId: options.policyVersionId === undefined ? "policy-1" : options.policyVersionId,
+    policyBundle: options.policyBundle === undefined ? aPolicyBundle() : options.policyBundle,
+    ...(options.configVersion === undefined
+      ? {}
+      : { version: ConfigVersion.create(options.configVersion) }),
   });
   return { agent, grant, upstream, config };
 }

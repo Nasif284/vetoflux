@@ -301,11 +301,14 @@ describe("toWorkspaceConfig", () => {
     );
 
     it.each([
-      Environment.ENVIRONMENT_PRODUCTION,
-      Environment.ENVIRONMENT_STAGING,
-      Environment.ENVIRONMENT_DEVELOPMENT,
-    ])("accepts environment %i", (environment) => {
-      expect(mappedAgent(withAgent({ environment })).id).toBe(AGENT_ID);
+      [Environment.ENVIRONMENT_PRODUCTION, "production"],
+      [Environment.ENVIRONMENT_STAGING, "staging"],
+      [Environment.ENVIRONMENT_DEVELOPMENT, "development"],
+    ])("accepts environment %i", (environment, expected) => {
+      const agent = mappedAgent(withAgent({ environment }));
+
+      expect(agent.id).toBe(AGENT_ID);
+      expect(agent.environment).toBe(expected);
     });
 
     it.each([

@@ -33,6 +33,10 @@ import {
   WorkspaceConfig,
   type IPolicyBundle,
 } from "../../../domain/entities/workspace-config.entity.ts";
+import {
+  AgentEnvironments,
+  type AgentEnvironment,
+} from "../../../domain/enums/agent-environment.enum.ts";
 import { AgentStatuses, type AgentStatus } from "../../../domain/enums/agent-status.enum.ts";
 import { AuthTypes, type AuthType } from "../../../domain/enums/auth-type.enum.ts";
 import {
@@ -69,6 +73,11 @@ const WORKSPACE_STATUSES = new Map<number, WorkspaceStatus>([
 const AGENT_STATUSES = new Map<number, AgentStatus>([
   [AgentStatusMessage.AGENT_STATUS_ACTIVE, AgentStatuses.ACTIVE],
   [AgentStatusMessage.AGENT_STATUS_PAUSED, AgentStatuses.PAUSED],
+]);
+const AGENT_ENVIRONMENTS = new Map<number, AgentEnvironment>([
+  [Environment.ENVIRONMENT_PRODUCTION, AgentEnvironments.PRODUCTION],
+  [Environment.ENVIRONMENT_STAGING, AgentEnvironments.STAGING],
+  [Environment.ENVIRONMENT_DEVELOPMENT, AgentEnvironments.DEVELOPMENT],
 ]);
 const KEY_MODES = new Map<number, KeyMode>([
   [KeyModeMessage.KEY_MODE_LIVE, KeyModes.LIVE],
@@ -112,11 +121,6 @@ const TOOL_STATUSES = new Map<number, ToolStatus>([
   [ToolStatusMessage.TOOL_STATUS_DISABLED, ToolStatuses.DISABLED],
 ]);
 const FAIL_MODES = new Set<number>([FailMode.FAIL_MODE_CLOSED, FailMode.FAIL_MODE_OPEN]);
-const ENVIRONMENTS = new Set<number>([
-  Environment.ENVIRONMENT_PRODUCTION,
-  Environment.ENVIRONMENT_STAGING,
-  Environment.ENVIRONMENT_DEVELOPMENT,
-]);
 const LLM_PROVIDERS = new Set<number>([
   LlmProvider.LLM_PROVIDER_OPENAI,
   LlmProvider.LLM_PROVIDER_ANTHROPIC,
@@ -154,10 +158,10 @@ function toPolicyBundle(hash: Uint8Array, bytes: Uint8Array): IPolicyBundle | nu
 }
 
 function toAgent(message: AgentMessage): Agent {
-  requireKnown(ENVIRONMENTS, message.environment, "agent environment");
   return Agent.create({
     id: message.id,
     name: message.name,
+    environment: known(AGENT_ENVIRONMENTS, message.environment, "agent environment"),
     status: known(AGENT_STATUSES, message.status, "agent status"),
     keys: message.keys.map(toKey),
     grants: message.grants.map(toGrant),

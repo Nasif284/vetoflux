@@ -1,3 +1,4 @@
+import type { AgentEnvironment } from "../enums/agent-environment.enum.ts";
 import { AgentStatuses, type AgentStatus } from "../enums/agent-status.enum.ts";
 import type { KeyMode } from "../enums/key-mode.enum.ts";
 import type { ToolScope } from "../enums/tool-scope.enum.ts";
@@ -22,6 +23,7 @@ export interface IGrant {
 export interface IAgentInput {
   readonly id: string;
   readonly name: string;
+  readonly environment: AgentEnvironment;
   readonly status: AgentStatus;
   readonly keys: readonly IAgentKeyEntry[];
   readonly grants: readonly IGrant[];
@@ -30,6 +32,7 @@ export interface IAgentInput {
 export class Agent {
   readonly id: string;
   readonly name: string;
+  readonly environment: AgentEnvironment;
   readonly status: AgentStatus;
   readonly keys: readonly IAgentKeyEntry[];
   readonly #grants: ReadonlyMap<string, IGrant>;
@@ -37,6 +40,7 @@ export class Agent {
   private constructor(input: IAgentInput) {
     this.id = input.id;
     this.name = input.name;
+    this.environment = input.environment;
     this.status = input.status;
     this.keys = Object.freeze(input.keys.map(checkedKey));
     this.#grants = grantsByUpstream(input.grants);

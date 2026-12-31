@@ -12,6 +12,7 @@ import type {
   IVerdictRequest,
 } from "../../src/application/ports/services/verdict-client.port.ts";
 import { Verdicts, type Verdict } from "../../src/domain/enums/verdict.enum.ts";
+import { aPolicyBundle, aToolLabels } from "../builders/workspace-config.builder.ts";
 import { clientFor } from "../integration/redis-clients.ts";
 import { startGateway, stopGateways, type ITestGateway } from "./gateway-fixture.ts";
 import {
@@ -110,6 +111,22 @@ describe("the verdict gate", () => {
     expect(verdictClient.requests).toEqual([]);
   });
 
+  it("blocks when the published policy version has no policy bytes", async () => {
+    const server = await startUpstream();
+    const tenant = await publishTenant(admin, server, { withoutPolicyBytes: true });
+    const session = await openSession(gateway, tenant);
+    const seenBefore = server.requests.length;
+
+    const answer = await gateway.send(tenant, CALL, session);
+
+    expect(answer.status).toBe(200);
+    expect(messagesOf(answer)).toMatchObject([
+      { error: { code: -32001, data: { code: "VF_POLICY_BLOCKED" } } },
+    ]);
+    expect(server.requests).toHaveLength(seenBefore);
+    expect(verdictClient.requests).toEqual([]);
+  });
+
   it("forwards nothing when the verdict is block", async () => {
     const server = await startUpstream();
     const tenant = await publishTenant(admin, server);
@@ -160,10 +177,23 @@ describe("a tools/call with an allow verdict", () => {
       {
         workspaceId: tenant.workspaceId,
         agentId: tenant.agentId,
+        agentName: "support-bot",
+        agentEnvironment: "production",
+        upstreamId: tenant.upstreamId,
+        upstreamName: tenant.upstreamName,
+        toolId: tenant.bundle.upstreams[0]?.tools[0]?.id,
         toolName: "echo",
+        toolLabels: aToolLabels({
+          readsPrivate: true,
+          readsUntrusted: true,
+          sendsExternal: true,
+          writesData: true,
+        }),
         arguments: { text: "hello" },
         policyVersionId: "policy-1",
+        policyBundle: aPolicyBundle(),
         sessionLabel: "run-7",
+        sessionFlags: { readPrivate: null, readUntrusted: null },
       },
     ]);
   });

@@ -3,7 +3,9 @@ import { inspect } from "node:util";
 import { ErrorCodes } from "@vetoflux/errors";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  aPolicyBundle,
   aTool,
+  aToolLabels,
   anAccess,
   fakeHash,
   UPSTREAM_ID,
@@ -53,6 +55,14 @@ const CHECK_KEY = {
   baseUrl: BASE_URL,
   toolName: "search_issues",
 };
+const OTHER_TOOL_ID = "66666666-6666-4666-8666-777777777777";
+const TOOL_LABELS = [
+  "readsPrivate",
+  "readsUntrusted",
+  "sendsExternal",
+  "writesData",
+  "canReceivePii",
+] as const;
 const LISTENER: ICallListener = {
   streamStarted: () => undefined,
   progressed: () => undefined,
@@ -260,6 +270,22 @@ describe("CallToolUseCase checks before any contact", () => {
     expectNothingContacted();
   });
 
+  it("blocks a call with a policy version but no policy bytes", async () => {
+    await expect(call({ access: anAccess({ policyBundle: null }) })).rejects.toMatchObject({
+      code: ErrorCodes.POLICY_BLOCKED,
+    });
+    expectNothingContacted();
+  });
+
+  it("blocks without policy bytes before listing an unchecked tool", async () => {
+    checkedAgo(120_000);
+
+    await expect(call({ access: anAccess({ policyBundle: null }) })).rejects.toMatchObject({
+      code: ErrorCodes.POLICY_BLOCKED,
+    });
+    expectNothingContacted();
+  });
+
   it("contacts nothing when the signal is already aborted", async () => {
     await expect(call({ signal: AbortSignal.abort() })).rejects.toThrow();
     expect(upstreamMcp.targets).toEqual([]);
@@ -334,8 +360,13 @@ describe("CallToolUseCase verdict gate", () => {
     expectNothingForwarded();
   });
 
-  it("asks the verdict with the tool, arguments, policy version and session label", async () => {
-    const access = anAccess({ policyVersionId: "policy-9" });
+  it("asks the verdict with everything the policy engine judges", async () => {
+    const labels = aToolLabels({ readsPrivate: true, sendsExternal: true, canReceivePii: true });
+    const access = anAccess({
+      policyVersionId: "policy-9",
+      agent: { name: "billing-bot", environment: "staging" },
+      upstream: { tools: [aTool({ labels })] },
+    });
 
     await call({ access });
 
@@ -343,12 +374,18 @@ describe("CallToolUseCase verdict gate", () => {
       {
         workspaceId: WORKSPACE_ID,
         agentId: access.agent.id,
+        agentName: "billing-bot",
+        agentEnvironment: "staging",
         upstreamId: UPSTREAM_ID,
+        upstreamName: "github",
         toolId: aTool().id,
         toolName: "search_issues",
+        toolLabels: labels,
         arguments: { query: "bug" },
         policyVersionId: "policy-9",
+        policyBundle: aPolicyBundle(),
         sessionLabel: "run-1",
+        sessionFlags: { readPrivate: null, readUntrusted: null },
       },
     ]);
   });
@@ -597,6 +634,11 @@ describe("CallToolUseCase access after its own listing", () => {
       () => anAccess({ policyVersionId: null }),
       ErrorCodes.POLICY_BLOCKED,
     ],
+    [
+      "the policy bytes vanished",
+      () => anAccess({ policyBundle: null }),
+      ErrorCodes.POLICY_BLOCKED,
+    ],
   ])("forwards nothing when %s in the meantime", async (_name, changed, code) => {
     await expect(call({ recheckAccess: () => Promise.resolve(changed()) })).rejects.toMatchObject({
       code,
@@ -647,6 +689,11 @@ describe("CallToolUseCase access after a handshake", () => {
       "the grant was removed",
       () => anAccess({ grant: { toolScope: ToolScopes.LISTED, allowedToolNames: ["other_tool"] } }),
       ErrorCodes.UPSTREAM_NOT_GRANTED,
+    ],
+    [
+      "the policy bytes were withdrawn",
+      () => anAccess({ policyBundle: null }),
+      ErrorCodes.POLICY_BLOCKED,
     ],
   ])("forwards nothing when %s during the handshake", async (_name, changed, code) => {
     await expect(call({ recheckAccess: () => Promise.resolve(changed()) })).rejects.toMatchObject({
@@ -739,6 +786,65 @@ describe("CallToolUseCase access after a handshake", () => {
       code: ErrorCodes.GATEWAY_UNAVAILABLE,
     });
     expectHandshakeThenNothingForwarded();
+  });
+
+  it.each([
+    ...TOOL_LABELS.map(
+      (label) =>
+        [
+          `the label ${label}`,
+          () => {
+            const labels = aToolLabels({ [label]: true });
+            return anAccess({ upstream: { tools: [aTool({ labels })] } });
+          },
+        ] as const,
+    ),
+    ["the tool id", () => anAccess({ upstream: { tools: [aTool({ id: OTHER_TOOL_ID })] } })],
+    ["the upstream name", () => anAccess({ upstream: { name: "gitlab" } })],
+    ["the agent name", () => anAccess({ agent: { name: "billing-bot" } })],
+    ["the agent environment", () => anAccess({ agent: { environment: "staging" } })],
+    [
+      "the policy under the same version id",
+      () => anAccess({ policyBundle: aPolicyBundle("other policy bytes") }),
+    ],
+  ] as const)("forwards nothing when %s changes during the handshake", async (_name, changed) => {
+    await expect(call({ recheckAccess: () => Promise.resolve(changed()) })).rejects.toMatchObject({
+      code: ErrorCodes.GATEWAY_UNAVAILABLE,
+    });
+    expectHandshakeThenNothingForwarded();
+    expect(verdictClient.requests).toHaveLength(1);
+  });
+
+  it("asks again when a label changes during the handshake", async () => {
+    const labels = aToolLabels({ sendsExternal: true });
+    const changed = anAccess({ upstream: { tools: [aTool({ labels })] } });
+
+    await expect(call({ recheckAccess: () => Promise.resolve(changed) })).rejects.toMatchObject({
+      code: ErrorCodes.GATEWAY_UNAVAILABLE,
+    });
+    await call({ access: changed });
+
+    expect(verdictClient.requests).toMatchObject([
+      { toolLabels: aToolLabels() },
+      { toolLabels: labels },
+    ]);
+    expect(upstreamMcp.called).toHaveLength(1);
+  });
+
+  it("forwards a call when a newer config changed nothing that was judged", async () => {
+    const otherTool = (writesData: boolean) =>
+      aTool({ id: OTHER_TOOL_ID, name: "other_tool", labels: aToolLabels({ writesData }) });
+    const access = anAccess({ upstream: { tools: [aTool(), otherTool(false)] } });
+    const newer = anAccess({
+      configVersion: 8n,
+      upstream: { credentialVersion: 2, tools: [aTool(), otherTool(true)] },
+    });
+
+    await expect(call({ access, recheckAccess: () => Promise.resolve(newer) })).resolves.toEqual(
+      upstreamMcp.answer,
+    );
+    expect(upstreamMcp.called).toHaveLength(1);
+    expect(verdictClient.requests).toHaveLength(1);
   });
 
   it("asks for access only after the handshake and before the call is sent", async () => {

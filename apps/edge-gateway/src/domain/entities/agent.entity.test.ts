@@ -49,13 +49,17 @@ describe("Agent", () => {
     expect(error.code).toBe(ErrorCodes.GATEWAY_UNAVAILABLE);
   });
 
-  it("holds its id, name, status and keys", () => {
+  it("holds its id, name, environment, status and keys", () => {
     const expiresAt = new Date("2027-01-01T00:00:00.000Z");
     const agent = Agent.create(
-      anAgentProps({ keys: [anAgentKey({ mode: KeyModes.TEST, expiresAt })] }),
+      anAgentProps({
+        environment: "development",
+        keys: [anAgentKey({ mode: KeyModes.TEST, expiresAt })],
+      }),
     );
     expect(agent.id).toBe(AGENT_ID);
     expect(agent.name).toBe("support-bot");
+    expect(agent.environment).toBe("development");
     expect(agent.status).toBe(AgentStatuses.ACTIVE);
     expect(agent.keys).toHaveLength(1);
     expect(agent.keys[0]?.hash).toEqual(fakeHash(1));
