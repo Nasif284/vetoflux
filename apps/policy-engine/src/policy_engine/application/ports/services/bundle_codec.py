@@ -9,5 +9,5 @@ class BundleCodec(Protocol):
         ...
 
     def decode(self, bundle: bytes) -> PolicyDefinition:
-        """Raises the validation error for bytes it cannot read. Checks nothing else."""
+        """Raises the validation error for bytes it cannot read or too many rules, no more."""
         ...

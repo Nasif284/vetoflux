@@ -77,6 +77,8 @@ async def _serve(
     health_pb2_grpc.add_HealthServicer_to_server(health_servicer, server)
     _open_port(server, config)
     await server.start()
+    # Before the log line, or the parent could think that a worker which said this never served.
+    beats.value += 1
     logger.info("worker_ready", worker=os.getpid(), port=config.port)
     await _beat_until_stopped(stop, beats)
     await health_servicer.enter_graceful_shutdown()

@@ -1,7 +1,11 @@
 from google.protobuf.message import DecodeError
 from vetoflux.policy.v1 import policy_bundle_pb2 as proto
 
-from policy_engine.domain.entities.policy_definition import PolicyDefinition, RuleDefinition
+from policy_engine.domain.entities.policy_definition import (
+    MAX_RULES,
+    PolicyDefinition,
+    RuleDefinition,
+)
 from policy_engine.domain.enums.rule_action import RuleAction
 from policy_engine.domain.errors.policy_engine_errors import PolicyEngineErrors
 
@@ -27,6 +31,9 @@ class ProtobufBundleCodec:
         message = _parse(bundle)
         # Security: another version can give the same fields another meaning.
         if message is None or message.format_version != FORMAT_VERSION:
+            raise PolicyEngineErrors.validation_failed()
+        # Security: before the rules are read, because a small bundle can hold 131,000 empty ones.
+        if len(message.rules) > MAX_RULES:
             raise PolicyEngineErrors.validation_failed()
         return PolicyDefinition(
             workspace_id=message.workspace_id,

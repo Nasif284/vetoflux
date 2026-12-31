@@ -6,6 +6,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from vetoflux.policy.v1 import policy_bundle_pb2
 
+from policy_engine.adapters.outbound.protobuf import protobuf_bundle_codec
 from policy_engine.adapters.outbound.protobuf.protobuf_bundle_codec import ProtobufBundleCodec
 from policy_engine.application.ports.services.bundle_codec import BundleCodec
 from policy_engine.application.ports.use_cases.evaluate_call import EvaluationResult
@@ -259,3 +260,17 @@ def test_the_same_rules_in_another_order_give_the_same_bytes() -> None:
 
     assert one.bundle == other.bundle
     assert one.bundle_hash == other.bundle_hash
+
+
+def test_refuses_too_many_rules_before_it_reads_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    read: list[object] = []
+    monkeypatch.setattr(protobuf_bundle_codec, "_from_proto", read.append)
+    bundle = policy_bundle_pb2.PolicyBundle(format_version=1)
+    for _ in range(501):
+        bundle.rules.add()
+
+    with pytest.raises(DomainError) as caught:
+        ProtobufBundleCodec().decode(bundle.SerializeToString())
+
+    assert caught.value.code is ErrorCode.VALIDATION_FAILED
+    assert read == []
