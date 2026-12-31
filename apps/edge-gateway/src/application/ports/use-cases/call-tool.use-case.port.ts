@@ -6,6 +6,8 @@ import type {
 import type { IAuthorizedAgent } from "./authorize-agent.use-case.port.ts";
 
 export interface ICallToolInput {
+  /** The gateway's own id of this request, a UUID; `call` holds the agent's. */
+  readonly requestId: string;
   readonly access: IAuthorizedAgent;
   /** Checks the key and the config again; rejects as `IAuthorizeAgent` does. */
   readonly recheckAccess: () => Promise<IAuthorizedAgent>;

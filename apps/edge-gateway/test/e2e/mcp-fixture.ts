@@ -8,6 +8,7 @@ import {
   type IFakeMcpServerOptions,
 } from "@vetoflux/testkit/mcp";
 import type { Redis } from "ioredis";
+import type { IPolicyBundle } from "../../src/domain/entities/workspace-config.entity.ts";
 import { Sha256ToolFingerprinter } from "../../src/infrastructure/services/crypto/sha256-tool-fingerprinter.ts";
 import { aToolMessage } from "../builders/bundle-message.builder.ts";
 import { aPolicyBundle } from "../builders/workspace-config.builder.ts";
@@ -83,9 +84,12 @@ export function baseUrlOf(server: FakeMcpServer): string {
 export async function publishTenant(
   redis: Redis,
   server: FakeMcpServer,
-  options: ITenantOptions & { readonly withoutPolicyBytes?: boolean } = {},
+  options: ITenantOptions & {
+    readonly withoutPolicyBytes?: boolean;
+    readonly policy?: IPolicyBundle;
+  } = {},
 ): Promise<ITenant> {
-  const policy = options.withoutPolicyBytes === true ? null : aPolicyBundle();
+  const policy = options.withoutPolicyBytes === true ? null : (options.policy ?? aPolicyBundle());
   const tenant = aTenant({
     ...options,
     header: {

@@ -222,11 +222,12 @@ function toVerdictError(error: unknown): DomainError {
 
 /** Throws POLICY_BLOCKED when no policy is published. */
 function verdictRequestFor(
-  { call, sessionLabel }: ICallToolInput,
+  { requestId, call, sessionLabel }: ICallToolInput,
   { config, agent, upstream }: IAuthorizedAgent,
   tool: ITool,
 ): IVerdictRequest {
   return {
+    requestId,
     workspaceId: config.workspaceId.value,
     agentId: agent.id,
     agentName: agent.name,

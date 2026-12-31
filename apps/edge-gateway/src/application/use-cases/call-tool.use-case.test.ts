@@ -43,6 +43,7 @@ const SESSION = { upstreamSessionId: "u-1", protocolVersion: ProtocolVersions.V2
 const APPROVED = { descriptionHash: fakeHash(2), schemaHash: fakeHash(3) };
 const CHANGED = { descriptionHash: fakeHash(9), schemaHash: fakeHash(3) };
 const VERDICT_TIMEOUT_MS = 20;
+const REQUEST_ID = "99999999-9999-4999-8999-999999999999";
 const CALL = {
   requestId: "req-1",
   name: "search_issues",
@@ -113,6 +114,7 @@ function call(overrides: Partial<ICallToolInput> = {}) {
     verdictClient,
     verdictTimeoutMs: VERDICT_TIMEOUT_MS,
   }).execute({
+    requestId: REQUEST_ID,
     access,
     recheckAccess: () => Promise.resolve(access),
     sessionToken: token,
@@ -372,6 +374,7 @@ describe("CallToolUseCase verdict gate", () => {
 
     expect(verdictClient.requests).toEqual([
       {
+        requestId: REQUEST_ID,
         workspaceId: WORKSPACE_ID,
         agentId: access.agent.id,
         agentName: "billing-bot",

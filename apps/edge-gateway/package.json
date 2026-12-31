@@ -13,6 +13,7 @@
     "test:integration": "vitest run --project integration"
   },
   "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
     "@vetoflux/config": "workspace:*",
     "@vetoflux/crypto": "workspace:*",
     "@vetoflux/errors": "workspace:*",

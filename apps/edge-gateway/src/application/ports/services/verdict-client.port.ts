@@ -11,6 +11,7 @@ export interface ISessionFlags {
 
 /** Everything the verdict is based on. A call is only forwarded while all of it still holds. */
 export interface IVerdictRequest {
+  readonly requestId: string;
   readonly workspaceId: string;
   readonly agentId: string;
   readonly agentName: string;

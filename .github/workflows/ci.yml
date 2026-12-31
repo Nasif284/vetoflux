@@ -73,6 +73,13 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The gateway's e2e tests start the real policy engine, so it needs its Python packages.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+      - run: pnpm --filter @vetoflux/proto generate:python
+      - run: uv sync --locked
+        working-directory: apps/policy-engine
       # Images are pinned by digest in packages/testkit (Postgres and the Ryuk reaper).
       - run: pnpm turbo run test:integration
 

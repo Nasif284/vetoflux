@@ -638,6 +638,16 @@ describe("tools/call", () => {
     await expect(recheck?.()).rejects.toMatchObject({ code: ErrorCodes.KEY_INVALID });
   });
 
+  it("gives the use case the request id that is answered in x-request-id", async () => {
+    const sent = { "x-request-id": "sent-by-the-agent" };
+
+    const responses = [await post(TOOLS_CALL, sent), await post(TOOLS_CALL, sent)];
+
+    const answered = responses.map((response) => response.headers["x-request-id"]);
+    expect(callTool.inputs.map((input) => input.requestId)).toEqual(answered);
+    expect(new Set(answered).size).toBe(2);
+  });
+
   it("passes the call with no type changed and returns the result", async () => {
     const args = { text: "1", count: 1, flag: "true", none: null, extra: { deep: [1, "2"] } };
     callTool.answer = { kind: "result", result: { content: [{ type: "text", text: "done" }] } };

@@ -395,6 +395,9 @@ importers:
 
   apps/edge-gateway:
     dependencies:
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
       '@vetoflux/config':
         specifier: workspace:*
         version: link:../../packages/config
