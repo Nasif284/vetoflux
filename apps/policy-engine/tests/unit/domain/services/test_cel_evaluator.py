@@ -7,7 +7,6 @@ from policy_engine.domain.services.cel_fields import FIELDS, CallFacts
 from policy_engine.domain.services.cel_rule import CelRule
 from policy_engine.domain.services.sql_guard import SqlGuard
 from policy_engine.domain.value_objects.json_document import JsonValue
-from policy_engine.domain.value_objects.masked_text import MaskedText
 
 FAILS = "fails"
 type Case = tuple[str, dict[str, JsonValue], bool | str]
@@ -373,40 +372,31 @@ def test_a_macro_over_201_items_fails_the_rule(expression: str) -> None:
     assert run(expression, {"l": {str(i): i for i in range(201)}}) == FAILS
 
 
-def masked(sql: str, shown: str | None = None) -> MaskedText:
-    return MaskedText(sql if shown is None else shown, sql)
-
-
 @pytest.mark.parametrize(
     "case",
     [
-        ('sql.statement(args.q) == "delete"', {"q": masked("DELETE FROM users")}, True),
-        ("sql.has_where(args.q)", {"q": masked("DELETE FROM users")}, False),
-        ("sql.has_where(args.q)", {"q": masked("DELETE FROM users WHERE id = 1")}, True),
-        ('"users" in sql.tables(args.q)', {"q": masked("SELECT a FROM public.Users")}, True),
-        ('"orders" in sql.tables(args.q)', {"q": masked("SELECT a FROM users")}, False),
-        (
-            'sql.statement(args.q) == "delete"',
-            {"q": masked("DELETE FROM users", "SELECT 1")},
-            True,
-        ),
-        ('sql.statement(args.o.q) == "drop"', {"o": {"q": masked("DROP TABLE t")}}, True),
-        ('sql.statement(string(args.q)) == "delete"', {"q": masked("DELETE FROM t")}, True),
+        ('sql.statement(args.q) == "delete"', {"q": "DELETE FROM users"}, True),
+        ("sql.has_where(args.q)", {"q": "DELETE FROM users"}, False),
+        ("sql.has_where(args.q)", {"q": "DELETE FROM users WHERE id = 1"}, True),
+        ('"users" in sql.tables(args.q)', {"q": "SELECT a FROM public.Users"}, True),
+        ('"orders" in sql.tables(args.q)', {"q": "SELECT a FROM users"}, False),
+        ('sql.statement(args.o.q) == "drop"', {"o": {"q": "DROP TABLE t"}}, True),
+        ('sql.statement(string(args.q)) == "delete"', {"q": "DELETE FROM t"}, True),
         (
             'args.l.exists(i, sql.statement(i) == "drop")',
-            {"l": [masked("SELECT 1"), masked("DROP TABLE t")]},
+            {"l": ["SELECT 1", "DROP TABLE t"]},
             True,
         ),
-        ('sql.statement("SELECT 1") == "select"', {}, FAILS),
-        ('sql.statement(args.q) == "select"', {"q": "SELECT 1"}, FAILS),
+        ('sql.statement("SELECT 1") == "select"', {}, True),
+        ('sql.statement(args.q) == "select"', {"q": "SELECT 1"}, True),
         ('sql.statement(args.q) == "select"', {"q": 1}, FAILS),
         ('sql.statement(args.q) == "select"', {}, FAILS),
-        ('sql.statement(args.q) == "select"', {"q": masked("SELECT 1; SELECT 2")}, FAILS),
-        ("sql.has_where(args.q)", {"q": masked("not sql at all")}, FAILS),
-        ('"t" in sql.tables(args.q)', {"q": masked("")}, FAILS),
+        ('sql.statement(args.q) == "select"', {"q": "SELECT 1; SELECT 2"}, FAILS),
+        ("sql.has_where(args.q)", {"q": "not sql at all"}, FAILS),
+        ('"t" in sql.tables(args.q)', {"q": ""}, FAILS),
     ],
 )
-def test_the_sql_functions_read_the_original_text(case: Case) -> None:
+def test_the_sql_functions_read_a_text_argument(case: Case) -> None:
     check(case)
 
 
@@ -415,28 +405,10 @@ def test_sql_after_a_false_and_is_not_read() -> None:
     skipped = CelRule.build('false && sql.statement(args.q) == "select"')
     reading = CelRule.build('sql.statement(args.q) == "select"')
 
-    assert outcome(skipped, facts({"q": masked("SELECT 0")}), sql) is False
+    assert outcome(skipped, facts({"q": "SELECT 0"}), sql) is False
     # A guard reads four different texts per call, so a fourth one fails if q was read.
     for number in range(1, 5):
-        assert outcome(reading, facts({"q": masked(f"SELECT {number}")}), sql) is True
-
-
-@pytest.mark.parametrize(
-    ("expression", "expected"),
-    [
-        ('args.t == "[EMAIL_1]"', True),
-        ('args.t == "a@b.co"', False),
-        ('args.t.contains("@")', False),
-        ('args.t.startsWith("[EMAIL")', True),
-        ("size(args.t) == 9", True),
-        ('string(args.t) == "[EMAIL_1]"', True),
-        ("args.t in args.seen", True),
-    ],
-)
-def test_text_rules_see_the_masked_text(expression: str, expected: bool) -> None:
-    args: dict[str, JsonValue] = {"t": MaskedText("[EMAIL_1]", "a@b.co"), "seen": ["[EMAIL_1]"]}
-
-    assert run(expression, args) is expected
+        assert outcome(reading, facts({"q": f"SELECT {number}"}), sql) is True
 
 
 @pytest.mark.parametrize(

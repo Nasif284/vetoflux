@@ -11,7 +11,6 @@ from policy_engine.domain.services.cel_fields import CallFacts
 from policy_engine.domain.services.cel_rule import CelRule
 from policy_engine.domain.services.sql_guard import SqlGuard
 from policy_engine.domain.value_objects.json_document import JsonValue
-from policy_engine.domain.value_objects.masked_text import MaskedText
 
 SQL = (
     "WITH a AS (SELECT id, name FROM public.users WHERE created_at > '2026-01-01' AND status IN "
@@ -21,7 +20,7 @@ ITEMS: list[JsonValue] = list(range(1000))
 FACTS: CallFacts = {
     "args": {
         "amount": 50,
-        "query": MaskedText(SQL, SQL),
+        "query": SQL,
         "items": ITEMS,
         **{f"key{i}": "v" * 40 for i in range(40)},
     },

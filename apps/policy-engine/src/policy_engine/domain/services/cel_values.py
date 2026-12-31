@@ -132,7 +132,6 @@ def to_double(value: JsonValue) -> float:
 def to_string(value: JsonValue) -> str:
     match value:
         case str():
-            # The same object, so sql.statement(string(args.q)) still finds the real text.
             return value
         case bool():
             return "true" if value else "false"

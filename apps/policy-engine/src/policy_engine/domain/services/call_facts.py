@@ -1,12 +1,14 @@
 from policy_engine.domain.entities.tool_call import ToolCall
+from policy_engine.domain.enums.detection_kind import DetectionKind
 from policy_engine.domain.services.cel_fields import CallFacts
-from policy_engine.domain.services.masking import MaskedArguments
 from policy_engine.domain.value_objects.json_document import JsonValue
 
 
-def build_facts(call: ToolCall, arguments: MaskedArguments) -> CallFacts:
+def build_facts(
+    call: ToolCall, arguments: dict[str, JsonValue], pii_kinds: frozenset[DetectionKind]
+) -> CallFacts:
     """Everything a rule can read about a tool call (docs/plan/api.md)."""
-    kinds: list[JsonValue] = [*sorted(kind.name for kind in arguments.kinds)]
+    kinds: list[JsonValue] = [*sorted(kind.name for kind in pii_kinds)]
     return {
         "agent": {"name": call.agent.name, "environment": call.agent.environment.value},
         "call": {"kind": "tool"},
@@ -28,5 +30,6 @@ def build_facts(call: ToolCall, arguments: MaskedArguments) -> CallFacts:
         # Empty on a tool call, so a rule about models never matches one.
         "model": {"provider": "", "name": ""},
         "cost": {"estimate_usd": 0.0},
-        "args": arguments.root,
+        # Security: the real values. Placeholders would let an agent hide a text from a rule.
+        "args": arguments,
     }

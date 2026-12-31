@@ -4,20 +4,20 @@ import pytest
 
 from policy_engine.domain.entities.tool_call import ToolCall
 from policy_engine.domain.enums.agent_environment import AgentEnvironment
+from policy_engine.domain.services.argument_scan import scan_arguments
 from policy_engine.domain.services.call_facts import build_facts
 from policy_engine.domain.services.cel_fields import FIELDS, CallFacts
 from policy_engine.domain.services.cel_rule import CelRule
-from policy_engine.domain.services.masking import mask_arguments
 from policy_engine.domain.services.sql_guard import SqlGuard
 from policy_engine.domain.value_objects.json_document import JsonValue
-from policy_engine.domain.value_objects.masked_text import MaskedText
 from tests.builders.call import NO_LABELS, tool_call
 
 LABELS = ["reads_private", "reads_untrusted", "sends_external", "writes_data", "can_receive_pii"]
 
 
 def facts_of(call: ToolCall, arguments: dict[str, JsonValue] | None = None) -> CallFacts:
-    return build_facts(call, mask_arguments(arguments or {}))
+    root = arguments or {}
+    return build_facts(call, root, scan_arguments(root).kinds)
 
 
 def test_gives_every_field_of_a_call() -> None:
@@ -74,7 +74,7 @@ def test_a_rule_can_compare_the_environment_as_text(environment: AgentEnvironmen
     assert rule.is_match(facts_of(tool_call(environment=environment)), SqlGuard())
 
 
-def test_gives_the_kinds_of_pii_as_sorted_names_and_the_masked_arguments() -> None:
+def test_gives_the_kinds_of_pii_as_sorted_names_and_the_real_arguments() -> None:
     arguments: dict[str, JsonValue] = {
         "to": "a@example.com",
         "phone": "+14155552671",
@@ -86,6 +86,5 @@ def test_gives_the_kinds_of_pii_as_sorted_names_and_the_masked_arguments() -> No
     facts = facts_of(tool_call(), arguments)
 
     assert facts["pii"] == {"found": True, "kinds": ["CARD", "EMAIL", "IBAN", "PHONE"]}
-    assert facts["args"]["to"] == "[EMAIL_1]"
-    # The original stays with the masked text, for the sql functions only.
-    assert isinstance(facts["args"]["to"], MaskedText)
+    # Security: a rule that saw a placeholder could be steered past what the tool will get.
+    assert facts["args"] == arguments

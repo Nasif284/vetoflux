@@ -238,7 +238,7 @@ def test_blocks_when_the_argument_of_a_rule_is_missing_or_has_another_type(
         ({"query": "DELETE FROM users WHERE id = 1"}, Verdict.ALLOW),
         ({"query": "DELETE FROM users -- ask a@example.com"}, Verdict.BLOCK),
         ({"query": "DELETE FROM users WHERE email = 'a@example.com'"}, Verdict.ALLOW),
-        # Masking must not move the comment: the WHERE here never runs.
+        # What looks like an email is a comment, so the WHERE never runs.
         ({"query": "DELETE FROM users --x@b.co WHERE id = 1"}, Verdict.BLOCK),
         ({"query": "SELECT * FROM users"}, Verdict.ALLOW),
         ({}, Verdict.ALLOW),
@@ -259,17 +259,38 @@ def test_blocks_a_delete_without_a_where(arguments: dict[str, object], verdict: 
 @pytest.mark.parametrize(
     ("expression", "verdict"),
     [
-        ('args.to == "[EMAIL_1]"', Verdict.BLOCK),
-        ('args.to == "PLANTED@example.com"', Verdict.ALLOW),
-        ('args.to.contains("PLANTED")', Verdict.ALLOW),
+        ('args.to == "PLANTED@example.com"', Verdict.BLOCK),
+        ('args.to.endsWith("@example.com")', Verdict.BLOCK),
+        ('args.to.contains("PLANTED")', Verdict.BLOCK),
+        ('args.to == "[EMAIL_1]"', Verdict.ALLOW),
         ('pii.found && "EMAIL" in pii.kinds', Verdict.BLOCK),
     ],
-    ids=["placeholder", "address", "part-of-address", "kind"],
+    ids=["address", "domain", "part-of-address", "placeholder", "kind"],
 )
-def test_a_rule_reads_the_placeholder_never_the_address(expression: str, verdict: Verdict) -> None:
+def test_a_rule_reads_the_real_address(expression: str, verdict: Verdict) -> None:
     call = tool_call(arguments={"to": "PLANTED@example.com"})
 
     assert decided(rule_definition(expression=expression), call=call).verdict == verdict
+
+
+@pytest.mark.parametrize(
+    ("expression", "value"),
+    [
+        ('args.a.contains("evil.com")', "https://user:pw@evil.com/x"),
+        ('args.a.startsWith("https://evil.com")', "https://evil.com@example.com/x"),
+        ('args.a.contains("shutdown")', "echo -----BEGIN " + "PRIVATE KEY----- ; shutdown"),
+        ('args.a == "4111 1111 1111 1111"', "4111 1111 1111 1111"),
+        ("args.a == 4111111111111111", 4111111111111111),
+        ("has(args.a) && size(args.a) > 12", "a@example.com"),
+    ],
+    ids=["login-in-url", "host-as-login", "private-key-header", "card", "card-number", "size"],
+)
+def test_personal_data_around_a_value_never_hides_it_from_a_rule(
+    expression: str, value: object
+) -> None:
+    call = tool_call(arguments={"a": value})
+
+    assert decided(rule_definition(expression=expression), call=call).verdict == Verdict.BLOCK
 
 
 @pytest.mark.parametrize(
@@ -800,13 +821,13 @@ def test_the_budget_is_40_ms_or_less_when_the_caller_waits_less(
         (FakeBundleCodec, "decode"),
         (InMemoryCompiledPolicyRepository, "put"),
         (JsonDocument, "parse"),
-        (use_case_module, "mask_arguments"),
+        (use_case_module, "scan_arguments"),
         (use_case_module, "is_tainted_send"),
         (use_case_module, "build_facts"),
         (use_case_module, "check_rule"),
         (use_case_module, "decide"),
     ],
-    ids=["get", "decode", "put", "parse", "mask", "taint", "facts", "rules", "decide"],
+    ids=["get", "decode", "put", "parse", "scan", "taint", "facts", "rules", "decide"],
 )
 @pytest.mark.parametrize("error", [RuntimeError("boom"), RecursionError()], ids=["run", "deep"])
 def test_an_exception_in_any_step_gives_an_error_never_a_verdict(

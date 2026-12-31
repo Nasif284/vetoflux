@@ -9,7 +9,6 @@ from sqlglot.errors import ParseError
 
 from policy_engine.domain.enums.sql_statement import SqlStatement
 from policy_engine.domain.errors.evaluation_failed import EvaluationFailed
-from policy_engine.domain.value_objects.masked_text import MaskedText
 
 # The config does not say which database is behind a tool, so both must agree.
 POSTGRES = Dialect.get_or_raise("postgres")
@@ -74,15 +73,13 @@ class SqlGuard:
         self._facts: dict[str, SqlFacts | None] = {}
 
     def read(self, value: object) -> SqlFacts:
-        # Security: masking can move a comment, so only the original text says what will run.
-        if not isinstance(value, MaskedText):
+        if not isinstance(value, str):
             raise EvaluationFailed
-        text = value.original
-        if text not in self._facts:
+        if value not in self._facts:
             if len(self._facts) == MAX_TEXTS_PER_CALL:
                 raise EvaluationFailed
-            self._facts[text] = _facts_or_none(text)
-        facts = self._facts[text]
+            self._facts[value] = _facts_or_none(value)
+        facts = self._facts[value]
         if facts is None:
             raise EvaluationFailed
         return facts

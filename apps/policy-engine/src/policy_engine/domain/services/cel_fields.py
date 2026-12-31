@@ -35,5 +35,5 @@ POSSIBLE_VALUES: dict[tuple[str, str], CanBe] = {
     ).__contains__,
 }
 
-# The values of one call: every name of FIELDS, and "args" with the masked arguments.
+# The values of one call: every name of FIELDS, and "args" with the real arguments.
 type CallFacts = dict[str, dict[str, JsonValue]]

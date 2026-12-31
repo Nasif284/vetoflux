@@ -9,7 +9,6 @@ from hypothesis import strategies as st
 from policy_engine.domain.enums.sql_statement import SqlStatement
 from policy_engine.domain.errors.evaluation_failed import EvaluationFailed
 from policy_engine.domain.services.sql_guard import SqlFacts, SqlGuard, read_sql
-from policy_engine.domain.value_objects.masked_text import MaskedText
 
 DANGER = list(SqlStatement)
 
@@ -17,10 +16,6 @@ DANGER = list(SqlStatement)
 def assert_fails(sql: str) -> None:
     with pytest.raises(EvaluationFailed):
         read_sql(sql)
-
-
-def as_text(value: str) -> MaskedText:
-    return MaskedText(value, value)
 
 
 def select_columns(count: int) -> str:
@@ -633,32 +628,21 @@ def test_the_failure_holds_no_input(sql: str) -> None:
 @pytest.mark.parametrize(
     "value",
     [
-        "SELECT a FROM t",
-        "".join([as_text("SELECT a FROM t"), " "]),
-        as_text("SELECT a FROM t").upper(),
         1,
         None,
         ["SELECT a FROM t"],
     ],
-    ids=["plain-string", "joined", "upper-cased", "number", "none", "list"],
+    ids=["number", "none", "list"],
 )
-def test_fails_for_a_string_the_rule_put_together_itself(value: object) -> None:
+def test_fails_for_a_value_that_is_not_a_text(value: object) -> None:
     with pytest.raises(EvaluationFailed) as caught:
         SqlGuard().read(value)
 
     assert caught.value.__context__ is None
 
 
-def test_reads_the_original_and_not_the_masked_text() -> None:
-    facts = SqlGuard().read(MaskedText("SELECT a FROM t", "DELETE FROM u"))
-
-    assert facts == SqlFacts(SqlStatement.DELETE, False, ("u",))
-
-
-def test_reads_the_real_text_when_masking_would_move_a_comment() -> None:
-    text = MaskedText(
-        "DELETE FROM t --[EMAIL_1] WHERE id = 1", "DELETE FROM t --x@b.co WHERE id = 1"
-    )
+def test_a_comment_that_looks_like_an_email_is_still_a_comment() -> None:
+    text = "DELETE FROM t --x@b.co WHERE id = 1"
 
     try:
         facts = SqlGuard().read(text)
@@ -683,8 +667,8 @@ def test_reads_the_same_text_once(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = count_reads(monkeypatch)
     guard = SqlGuard()
 
-    first = guard.read(MaskedText("one mask", "SELECT a FROM t"))
-    second = guard.read(MaskedText("another mask", "SELECT a FROM t"))
+    first = guard.read("SELECT a FROM t")
+    second = guard.read("SELECT a FROM t")
 
     assert first == second
     assert seen == ["SELECT a FROM t"]
@@ -696,7 +680,7 @@ def test_reads_the_same_unreadable_text_once(monkeypatch: pytest.MonkeyPatch) ->
 
     for _ in range(3):
         with pytest.raises(EvaluationFailed) as caught:
-            guard.read(as_text("CALL drop_all()"))
+            guard.read("CALL drop_all()")
         assert caught.value.__context__ is None
 
     assert seen == ["CALL drop_all()"]
@@ -716,16 +700,16 @@ def test_fails_for_a_fifth_different_text_while_the_first_four_keep_answering(
     guard = SqlGuard()
     for sql in first_four:
         if sql.startswith("SELECT"):
-            guard.read(as_text(sql))
+            guard.read(sql)
         else:
             with pytest.raises(EvaluationFailed):
-                guard.read(as_text(sql))
+                guard.read(sql)
 
     with pytest.raises(EvaluationFailed):
-        guard.read(as_text("SELECT 5"))
+        guard.read("SELECT 5")
 
-    assert guard.read(as_text("SELECT 4")).statement == SqlStatement.SELECT
-    assert SqlGuard().read(as_text("SELECT 5")).statement == SqlStatement.SELECT
+    assert guard.read("SELECT 4").statement == SqlStatement.SELECT
+    assert SqlGuard().read("SELECT 5").statement == SqlStatement.SELECT
 
 
 FRAGMENTS = [

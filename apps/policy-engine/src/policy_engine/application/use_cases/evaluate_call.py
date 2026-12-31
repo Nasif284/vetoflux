@@ -12,10 +12,10 @@ from policy_engine.application.use_cases.time_budget import TimeBudget
 from policy_engine.domain.entities.decision import RuleMatch
 from policy_engine.domain.entities.rule import Rule
 from policy_engine.domain.errors.policy_engine_errors import PolicyEngineErrors
+from policy_engine.domain.services.argument_scan import scan_arguments
 from policy_engine.domain.services.call_facts import build_facts
 from policy_engine.domain.services.cel_fields import CallFacts
 from policy_engine.domain.services.decision_rules import check_rule, decide
-from policy_engine.domain.services.masking import mask_arguments
 from policy_engine.domain.services.sql_guard import SqlGuard
 from policy_engine.domain.services.taint_check import is_tainted_send
 from policy_engine.domain.value_objects.json_document import ARGUMENT_LIMITS, JsonDocument
@@ -40,13 +40,14 @@ class EvaluateCallUseCase:
         budget.left_ms()
         document = JsonDocument.parse(request.call.arguments_json, ARGUMENT_LIMITS)
         budget.left_ms()
-        arguments = mask_arguments(document.root)
+        found = scan_arguments(document.root)
         budget.left_ms()
-        matches = _run_rules(policy.rules, build_facts(request.call, arguments), budget)
+        facts = build_facts(request.call, document.root, found.kinds)
+        matches = _run_rules(policy.rules, facts, budget)
         is_tainted = is_tainted_send(request.call.labels, request.call.session)
         decision = decide(matches, is_tainted=is_tainted)
         budget.left_ms()
-        return EvaluationResult(decision, arguments.detections, policy.policy_version_no)
+        return EvaluationResult(decision, found.detections, policy.policy_version_no)
 
 
 def _limit_ms(caller_waits_ms: float | None) -> float:
