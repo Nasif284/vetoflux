@@ -1,0 +1,9 @@
+from typing import Protocol
+
+from policy_engine.domain.entities.policy_definition import PolicyDefinition
+
+
+class BundleCodec(Protocol):
+    def encode(self, policy: PolicyDefinition) -> bytes:
+        """The same policy always gives the same bytes, because their hash names it."""
+        ...

@@ -61,6 +61,8 @@ explicit_package_bases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Lets tests import their fakes and builders as `tests.fakes...` and `tests.builders...`.
+pythonpath = ["."]
 # One file pattern, the same one CI looks for, so no test file is silently skipped.
 python_files = ["test_*.py"]
 # Coverage gate from .claude/rules/testing.md: 85% lines for this service.

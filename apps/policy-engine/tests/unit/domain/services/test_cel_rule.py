@@ -510,3 +510,52 @@ def test_hostile_text_ends_within_a_second(unit: str) -> None:
     refused(expression)
 
     assert time.monotonic() - started < 1
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "args.a == 1",
+        'args["a"] == 1',
+        "has(args.a)",
+        '"a" in args',
+        "size(args) > 0",
+        "args.size() > 0",
+        "args.l.all(i, i)",
+        "pii.kinds.exists(k, k == args.a)",
+        "sql.has_where(args.q)",
+        "tool.writes_data && args.a",
+        "[args] == [null]",
+    ],
+    ids=[
+        "member",
+        "index",
+        "has",
+        "in",
+        "size",
+        "size-method",
+        "macro-group",
+        "macro-body",
+        "sql",
+        "second-operand",
+        "in-a-list",
+    ],
+)
+def test_knows_that_a_rule_reads_the_arguments(expression: str) -> None:
+    assert CelRule.build(expression).reads_arguments is True
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "true",
+        'tool.name == "args"',
+        'tool.name == "args.amount"',
+        'pii.kinds.exists(k, k.args == "x")',
+        "pii.kinds.all(k, has(k.args))",
+        'pii.kinds[0].args == "x"',
+    ],
+    ids=["constant", "text", "text-with-a-dot", "below-a-variable", "has-below", "below-an-item"],
+)
+def test_knows_that_a_rule_does_not_read_the_arguments(expression: str) -> None:
+    assert CelRule.build(expression).reads_arguments is False

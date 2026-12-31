@@ -35,6 +35,7 @@ class CelRule:
     """The checked condition of one rule, ready to run on any number of calls."""
 
     _run: Run = field(repr=False)
+    reads_arguments: bool
 
     @classmethod
     def build(cls, expression: str) -> Self:
@@ -44,7 +45,8 @@ class CelRule:
         tree = _parse(expression)
         # Security: first, because building is recursive and a deep tree would break it.
         _check_size(tree)
-        return cls(build_rule(tree))
+        reads_arguments = any(name.children[0] == "args" for name in tree.find_data("ident"))
+        return cls(build_rule(tree), reads_arguments)
 
     def is_match(self, facts: CallFacts, sql: SqlGuard) -> bool:
         """Raises EvaluationFailed when the rule has no sure answer for this call."""
