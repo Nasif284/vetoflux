@@ -83,6 +83,7 @@ name = "Clean Architecture layers"
 type = "layers"
 layers = [
     "policy_engine.main",
+    "policy_engine.worker",
     "policy_engine.adapters",
     "policy_engine.application",
     "policy_engine.domain",
