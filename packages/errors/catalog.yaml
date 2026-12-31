@@ -160,3 +160,9 @@ codes:
     jsonrpc_code: -32008
     retryable: false
     description: An admin turned this tool off for every agent
+
+  # gRPC reasons of S2 (s2-policy-engine §3.3); the gRPC status is S2's, so no HTTP status here
+  - code: VF_POLICY_VERSION_UNKNOWN
+    description: S2 does not hold this policy yet; the caller sends the call once more with the bundle
+  - code: VF_TOO_MANY_RULES
+    description: A policy has more than 500 rules

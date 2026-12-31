@@ -82,6 +82,8 @@ const API_ERROR_COPY_TABLE = {
   VF_CREDENTIAL_REJECTED: null,
   VF_UPSTREAM_INVALID_RESPONSE: null,
   VF_ALREADY_REVIEWED: null,
+  VF_POLICY_VERSION_UNKNOWN: null,
+  VF_TOO_MANY_RULES: null,
   UNKNOWN_ERROR: null,
 } as const satisfies Record<ApiErrorCode | "UNKNOWN_ERROR", ErrorCopyEntry>;
 

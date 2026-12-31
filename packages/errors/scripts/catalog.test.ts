@@ -210,6 +210,17 @@ describe("the real catalog.yaml", () => {
     },
   );
 
+  it.each(["VF_POLICY_VERSION_UNKNOWN", "VF_TOO_MANY_RULES"])(
+    "catalog defines gRPC reason %s with no HTTP status, JSON-RPC code or retryable flag",
+    (code) => {
+      const found = entries.find((item) => item.code === code);
+      expect(found).toBeDefined();
+      expect(found?.httpStatus).toBeNull();
+      expect(found?.jsonRpcCode).toBeNull();
+      expect(found?.retryable).toBeNull();
+    },
+  );
+
   it.each([
     ["VF_INVALID_CREDENTIALS", 401],
     ["VF_OAUTH_STATE_INVALID", 400],

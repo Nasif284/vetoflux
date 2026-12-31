@@ -1,0 +1,41 @@
+// A validated policy. S2 produces it, S4 stores it in policy_versions.compiled_bundle, S1 passes it
+// on without reading it. It holds the CEL text, not a program: a stored program would be code that
+// S2 has to trust.
+// Field numbers are permanent within v1: never renumber, retype, rename or reuse a field.
+syntax = "proto3";
+
+package vetoflux.policy.v1;
+
+message PolicyBundle {
+  // 1 today. S2 refuses a version it does not know.
+  uint32 format_version = 1;
+  string workspace_id = 2;
+  string policy_version_id = 3;
+  uint32 policy_version_no = 4;
+  // Enabled rules only, sorted by priority, then key.
+  repeated PolicyRule rules = 5;
+}
+
+message PolicyRule {
+  // Matches ^[a-z0-9-]{2,60}$.
+  string key = 1;
+  // Display and tie-breaks only.
+  int32 priority = 2;
+  // CEL, at most 4096 bytes in UTF-8.
+  string expression = 3;
+  RuleAction action = 4;
+  // Required for REQUIRE_APPROVAL, empty otherwise.
+  string approval_route = 5;
+  // At most 500 characters.
+  string agent_message = 6;
+  bool is_enabled = 7;
+}
+
+enum RuleAction {
+  // S2 refuses it.
+  RULE_ACTION_UNSPECIFIED = 0;
+  RULE_ACTION_ALLOW = 1;
+  RULE_ACTION_BLOCK = 2;
+  RULE_ACTION_REQUIRE_APPROVAL = 3;
+  RULE_ACTION_LOG_ONLY = 4;
+}

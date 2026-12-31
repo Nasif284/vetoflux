@@ -31,6 +31,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The PR's merge commit and its parents, so `buf breaking` can read main as HEAD^1.
+          fetch-depth: 2
       # Reads the pnpm version from "packageManager" in package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -39,6 +41,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm buf lint
+      # A renumbered, retyped or renamed field would make services read each other's messages wrongly.
+      - run: pnpm buf breaking --against ".git#ref=HEAD^1"
       # "generate" rebuilds the error constants and proto code first, so stale or missing
       # generated code fails here instead of being used.
       - run: pnpm turbo run generate typecheck lint test

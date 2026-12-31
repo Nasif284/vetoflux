@@ -43,6 +43,8 @@ const API_ERROR_CODE_MAP = {
   VF_CREDENTIAL_REJECTED: true,
   VF_UPSTREAM_INVALID_RESPONSE: true,
   VF_ALREADY_REVIEWED: true,
+  VF_POLICY_VERSION_UNKNOWN: true,
+  VF_TOO_MANY_RULES: true,
 } as const satisfies Record<ApiErrorCode, true>;
 
 function isApiErrorCode(raw: string): raw is ApiErrorCode {

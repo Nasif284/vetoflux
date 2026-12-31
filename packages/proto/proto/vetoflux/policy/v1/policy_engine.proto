@@ -1,0 +1,296 @@
+// The verdict contract of S2, the policy engine. Callers: S1 for every tool call, S4 for drafts and
+// tool scans, S6 for replay. Source: docs/plan/api.md, "gRPC contracts".
+// Field numbers are permanent within v1: never renumber, retype, rename or reuse a field.
+//
+// Security: every enum's 0 value is *_UNSPECIFIED and never counts as a real value. A caller
+// forwards a call only on VERDICT_ALLOW; an unset or unknown verdict and any gRPC error block it.
+syntax = "proto3";
+
+package vetoflux.policy.v1;
+
+import "vetoflux/policy/v1/policy_bundle.proto";
+
+// buf:lint:ignore SERVICE_SUFFIX  (api.md fixes the name PolicyEngine)
+service PolicyEngine {
+  rpc Evaluate(EvaluateRequest) returns (EvaluateResponse);
+  rpc Scan(ScanRequest) returns (ScanResponse);
+  rpc ValidatePolicy(ValidatePolicyRequest) returns (ValidatePolicyResponse);
+  rpc ScanToolDefinition(ScanToolDefinitionRequest) returns (ScanToolDefinitionResponse);
+}
+
+message EvaluateRequest {
+  // UUID, equal to x-vf-request-id.
+  string request_id = 1;
+  // UUID, equal to x-vf-workspace-id.
+  string workspace_id = 2;
+  // For logs and pools only; never changes the verdict.
+  EvaluationMode mode = 3;
+  PolicyReference policy = 4;
+  AgentContext agent = 5;
+  SessionContext session = 6;
+  oneof call {
+    ToolCall tool_call = 7;
+    // 8: model call, added with the LLM proxy.
+  }
+}
+
+message PolicyReference {
+  // UUID, never empty.
+  string policy_version_id = 1;
+  // SHA-256, 32 bytes.
+  bytes bundle_hash = 2;
+  // Empty on the first try. Sent after NOT_FOUND VF_POLICY_VERSION_UNKNOWN. At most 1 MiB.
+  bytes bundle = 3;
+}
+
+message AgentContext {
+  string id = 1;
+  string name = 2;
+  AgentEnvironment environment = 3;
+}
+
+message SessionContext {
+  // The x-vetoflux-session value; empty when the agent sent none.
+  string id = 1;
+  // Security: unset means unknown, and unknown counts as true.
+  optional bool read_private = 2;
+  optional bool read_untrusted = 3;
+}
+
+message ToolCall {
+  string tool_id = 1;
+  // 1 to 128 characters.
+  string tool_name = 2;
+  string upstream_id = 3;
+  string upstream_name = 4;
+  ToolLabels labels = 5;
+  // One JSON object in UTF-8: exactly the arguments S1 will forward. At most 256 KiB.
+  bytes arguments_json = 6;
+}
+
+message ToolLabels {
+  // Security: an unset label counts as true, the value that restricts the tool.
+  optional bool reads_private = 1;
+  optional bool reads_untrusted = 2;
+  optional bool sends_external = 3;
+  optional bool writes_data = 4;
+  // Unset means false.
+  bool can_receive_pii = 5;
+}
+
+message EvaluateResponse {
+  Verdict verdict = 1;
+  DecisionReason reason = 2;
+  // "builtin:tainted-send" for the built-in check; else empty or a rule key.
+  string deciding_rule_key = 3;
+  // Includes log_only matches.
+  repeated RuleMatch matched_rules = 4;
+  // Only for VERDICT_REQUIRE_APPROVAL.
+  string approval_route = 5;
+  // The deciding rule's text, at most 500 characters.
+  string agent_message = 6;
+  // PII and credentials found in arguments_json.
+  repeated Detection detections = 7;
+  // Echoed, so S1 can check that the answer belongs to its question.
+  string request_id = 8;
+  string policy_version_id = 9;
+  bytes policy_bundle_hash = 10;
+  uint32 policy_version_no = 11;
+}
+
+message RuleMatch {
+  string rule_key = 1;
+  RuleAction action = 2;
+  // The rule could not be evaluated.
+  bool failed = 3;
+}
+
+message ScanRequest {
+  string request_id = 1;
+  string workspace_id = 2;
+  ScanDirection direction = 3;
+  oneof content {
+    // UTF-8 JSON; every string, number and key is scanned.
+    bytes json = 4;
+    string text = 5;
+  }
+}
+
+message ScanResponse {
+  repeated Detection detections = 1;
+  // Equal to the size sent; S1 treats anything else as an error.
+  uint64 scanned_bytes = 2;
+  string request_id = 3;
+}
+
+message Detection {
+  DetectionKind kind = 1;
+  // RFC 6901; empty for plain text.
+  string json_pointer = 2;
+  DetectionTarget target = 3;
+  // Half-open range in UTF-16 code units, the unit of JavaScript strings. 0,0 for a number.
+  uint32 start = 4;
+  uint32 end = 5;
+}
+
+message ValidatePolicyRequest {
+  string request_id = 1;
+  string workspace_id = 2;
+  string policy_version_id = 3;
+  uint32 policy_version_no = 4;
+  // At most 500.
+  repeated PolicyRule rules = 5;
+}
+
+message ValidatePolicyResponse {
+  bool valid = 1;
+  repeated RuleProblem errors = 2;
+  repeated RuleProblem warnings = 3;
+  // An encoded PolicyBundle; empty unless valid.
+  bytes compiled_bundle = 4;
+  // SHA-256 of compiled_bundle.
+  bytes bundle_hash = 5;
+}
+
+message RuleProblem {
+  string rule_key = 1;
+  RuleProblemCode code = 2;
+  // 1-based; 0 when unknown.
+  uint32 line = 3;
+  uint32 column = 4;
+  // A fixed text per code, never a library's message.
+  string message = 5;
+}
+
+message ScanToolDefinitionRequest {
+  string request_id = 1;
+  string workspace_id = 2;
+  string tool_name = 3;
+  // As the upstream sent it, at most 64 KiB.
+  bytes definition_json = 4;
+}
+
+message ScanToolDefinitionResponse {
+  repeated ToolFinding findings = 1;
+  LabelSuggestion suggested_labels = 2;
+}
+
+message ToolFinding {
+  ToolFindingKind kind = 1;
+  FindingSeverity severity = 2;
+  string json_pointer = 3;
+  // At most 200 characters, control and invisible characters replaced.
+  string excerpt = 4;
+}
+
+message LabelSuggestion {
+  // Security: only a hint for a person. There is no field for can_receive_pii.
+  bool reads_private = 1;
+  bool reads_untrusted = 2;
+  bool sends_external = 3;
+  bool writes_data = 4;
+  SuggestionConfidence confidence = 5;
+}
+
+enum Verdict {
+  // S1 blocks.
+  VERDICT_UNSPECIFIED = 0;
+  VERDICT_ALLOW = 1;
+  VERDICT_BLOCK = 2;
+  VERDICT_REQUIRE_APPROVAL = 3;
+}
+
+enum DecisionReason {
+  DECISION_REASON_UNSPECIFIED = 0;
+  // The verdict is allow.
+  DECISION_REASON_NO_RULE_MATCHED = 1;
+  DECISION_REASON_RULE = 2;
+  // The verdict is block.
+  DECISION_REASON_TAINTED_SEND = 3;
+  // The verdict is block: a rule could not be evaluated.
+  DECISION_REASON_RULE_FAILED = 4;
+}
+
+enum EvaluationMode {
+  // S2 refuses it.
+  EVALUATION_MODE_UNSPECIFIED = 0;
+  EVALUATION_MODE_LIVE = 1;
+  EVALUATION_MODE_REPLAY = 2;
+  EVALUATION_MODE_DRAFT_TEST = 3;
+}
+
+enum AgentEnvironment {
+  // S2 refuses it.
+  AGENT_ENVIRONMENT_UNSPECIFIED = 0;
+  AGENT_ENVIRONMENT_PRODUCTION = 1;
+  AGENT_ENVIRONMENT_STAGING = 2;
+  AGENT_ENVIRONMENT_DEVELOPMENT = 3;
+}
+
+enum ScanDirection {
+  // S2 refuses it.
+  SCAN_DIRECTION_UNSPECIFIED = 0;
+  SCAN_DIRECTION_TOOL_RESULT = 1;
+  SCAN_DIRECTION_LLM_PROMPT = 2;
+  SCAN_DIRECTION_LLM_RESPONSE = 3;
+}
+
+enum DetectionKind {
+  DETECTION_KIND_UNSPECIFIED = 0;
+  DETECTION_KIND_EMAIL = 1;
+  DETECTION_KIND_PHONE = 2;
+  DETECTION_KIND_CARD = 3;
+  DETECTION_KIND_IN_PAN = 4;
+  DETECTION_KIND_IN_AADHAAR = 5;
+  DETECTION_KIND_IBAN = 6;
+  DETECTION_KIND_SECRET = 7;
+  // A signal, not something to mask.
+  DETECTION_KIND_INJECTION_PHRASE = 8;
+}
+
+enum DetectionTarget {
+  DETECTION_TARGET_UNSPECIFIED = 0;
+  DETECTION_TARGET_STRING = 1;
+  // The whole number is the finding.
+  DETECTION_TARGET_NUMBER = 2;
+  // The json_pointer names the member; the range is in its key.
+  DETECTION_TARGET_OBJECT_KEY = 3;
+}
+
+enum RuleProblemCode {
+  RULE_PROBLEM_CODE_UNSPECIFIED = 0;
+  RULE_PROBLEM_CODE_SYNTAX = 1;
+  RULE_PROBLEM_CODE_UNKNOWN_FIELD = 2;
+  RULE_PROBLEM_CODE_UNKNOWN_FUNCTION = 3;
+  RULE_PROBLEM_CODE_NOT_BOOLEAN = 4;
+  RULE_PROBLEM_CODE_TOO_COMPLEX = 5;
+  RULE_PROBLEM_CODE_DUPLICATE_KEY = 6;
+  // Bad key, action, route or message.
+  RULE_PROBLEM_CODE_INVALID_RULE = 7;
+  RULE_PROBLEM_CODE_BUNDLE_TOO_LARGE = 8;
+  // From 20 on: warnings. This one: reads args.x without has(args.x).
+  RULE_PROBLEM_CODE_UNGUARDED_ARGUMENT = 20;
+  RULE_PROBLEM_CODE_ALLOW_HAS_NO_EFFECT = 21;
+}
+
+enum ToolFindingKind {
+  TOOL_FINDING_KIND_UNSPECIFIED = 0;
+  TOOL_FINDING_KIND_INSTRUCTION_IN_DESCRIPTION = 1;
+  // Zero-width, bidi or tag characters.
+  TOOL_FINDING_KIND_HIDDEN_TEXT = 2;
+  // Asks for a password, key or file content.
+  TOOL_FINDING_KIND_SECRET_REQUESTED = 3;
+}
+
+enum FindingSeverity {
+  FINDING_SEVERITY_UNSPECIFIED = 0;
+  FINDING_SEVERITY_LOW = 1;
+  FINDING_SEVERITY_MEDIUM = 2;
+  FINDING_SEVERITY_HIGH = 3;
+}
+
+enum SuggestionConfidence {
+  SUGGESTION_CONFIDENCE_UNSPECIFIED = 0;
+  SUGGESTION_CONFIDENCE_LOW = 1;
+  SUGGESTION_CONFIDENCE_HIGH = 2;
+}

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./policy": "./src/policy.ts"
   },
   "scripts": {
     "generate": "cd ../.. && buf generate packages/proto/proto --output packages/proto",
