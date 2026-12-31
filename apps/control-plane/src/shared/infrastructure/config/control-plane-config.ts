@@ -1,4 +1,4 @@
-import { isIP } from "node:net";
+import { isIP, isIPv6 } from "node:net";
 import {
   ConfigError,
   field,
@@ -13,6 +13,7 @@ import {
   dashboardOriginRule,
   decodeKey,
   KEY_RULE,
+  LOCAL_HOSTS,
   LOCAL_KMS_KEY_ID_PATTERN,
   LOCAL_KMS_KEY_ID_RULE,
 } from "./config-checks.ts";
@@ -39,6 +40,10 @@ export const controlPlaneConfigSchema = {
   AGENT_KEY_HASH_KEY: field.secret(),
   LOCAL_KMS_KEY: field.secret(),
   LOCAL_KMS_KEY_ID: field.string(),
+  POLICY_ENGINE_ADDRESS: field.string(),
+  POLICY_ENGINE_CA_FILE: field.string({ default: "" }),
+  POLICY_ENGINE_CERTIFICATE_FILE: field.string({ default: "" }),
+  POLICY_ENGINE_PRIVATE_KEY_FILE: field.string({ default: "" }),
 };
 
 export type KeyVariable =
@@ -56,6 +61,22 @@ const KEY_VARIABLES: readonly KeyVariable[] = [
   "LOCAL_KMS_KEY",
 ];
 
+const POLICY_ENGINE_TLS_VARIABLES = [
+  "POLICY_ENGINE_CA_FILE",
+  "POLICY_ENGINE_CERTIFICATE_FILE",
+  "POLICY_ENGINE_PRIVATE_KEY_FILE",
+] as const;
+
+// A DNS name, an IPv4 address or an IPv6 address in brackets, then the port.
+const HOST_AND_PORT = /^(?:\[([0-9A-Fa-f:.]+)\]|([A-Za-z0-9.-]+)):([0-9]{1,5})$/;
+
+/** Paths of PEM files. */
+export interface IPolicyEngineTlsFiles {
+  readonly ca: string;
+  readonly certificate: string;
+  readonly privateKey: string;
+}
+
 export type ControlPlaneConfig = Config<typeof controlPlaneConfigSchema>;
 
 export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
@@ -65,7 +86,20 @@ export function loadControlPlaneConfig(env: Env): ControlPlaneConfig {
   parseTrustedProxies(config.TRUSTED_PROXY_CIDRS);
   checkKeys(config);
   checkLocalKmsKeyId(config.LOCAL_KMS_KEY_ID);
+  checkPolicyEngine(config);
   return config;
+}
+
+/** Null means no TLS, which only a local policy engine may have. */
+export function policyEngineTlsFiles(config: ControlPlaneConfig): IPolicyEngineTlsFiles | null {
+  if (POLICY_ENGINE_TLS_VARIABLES.every((variable) => config[variable] === "")) {
+    return null;
+  }
+  return {
+    ca: config.POLICY_ENGINE_CA_FILE,
+    certificate: config.POLICY_ENGINE_CERTIFICATE_FILE,
+    privateKey: config.POLICY_ENGINE_PRIVATE_KEY_FILE,
+  };
 }
 
 export function keyBytes(config: ControlPlaneConfig, variable: KeyVariable): Uint8Array {
@@ -118,6 +152,40 @@ function checkLocalKmsKeyId(value: string): void {
   if (!LOCAL_KMS_KEY_ID_PATTERN.test(value)) {
     throw new ConfigError([{ variable: "LOCAL_KMS_KEY_ID", rule: LOCAL_KMS_KEY_ID_RULE }]);
   }
+}
+
+function checkPolicyEngine(config: ControlPlaneConfig): void {
+  const host = policyEngineHost(config.POLICY_ENGINE_ADDRESS);
+  if (host === null) {
+    throw new ConfigError([
+      {
+        variable: "POLICY_ENGINE_ADDRESS",
+        rule: "must be host:port, with an IPv6 host in brackets",
+      },
+    ]);
+  }
+  // Security: without TLS, a fake policy engine could approve rules that were never checked.
+  if (LOCAL_HOSTS.includes(host) && policyEngineTlsFiles(config) === null) {
+    return;
+  }
+  const missing = POLICY_ENGINE_TLS_VARIABLES.filter((variable) => config[variable] === "");
+  if (missing.length > 0) {
+    const rule =
+      "is required, unless the policy engine's host is localhost, 127.0.0.1 or ::1 and no TLS file is set";
+    throw new ConfigError(missing.map((variable) => ({ variable, rule })));
+  }
+}
+
+function policyEngineHost(address: string): string | null {
+  const [, ipv6, name, port] = HOST_AND_PORT.exec(address) ?? [];
+  const portNumber = Number(port);
+  if (port === undefined || portNumber < 1 || portNumber > 65_535) {
+    return null;
+  }
+  if (ipv6 !== undefined) {
+    return isIPv6(ipv6) ? ipv6 : null;
+  }
+  return name ?? null;
 }
 
 function checkGoogleRedirectUri(value: string): void {

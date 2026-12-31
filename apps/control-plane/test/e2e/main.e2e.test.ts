@@ -146,6 +146,7 @@ describe("main.ts as a real process", () => {
       DATABASE_URL: appUrl,
       DASHBOARD_ORIGIN: "http://localhost:5173",
       TRUSTED_PROXY_CIDRS: "none",
+      POLICY_ENGINE_ADDRESS: "127.0.0.1:50051",
       ACCESS_TOKEN_SIGNING_KEY: "ERERERERERERERERERERERERERERERERERERERERERE=",
       OAUTH_STATE_KEY: "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
       EMAIL_PAYLOAD_KEY: "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",

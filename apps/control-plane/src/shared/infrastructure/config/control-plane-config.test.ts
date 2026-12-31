@@ -1,7 +1,12 @@
 import { inspect } from "node:util";
 import { ConfigError, type Env } from "@vetoflux/config";
 import { describe, expect, it } from "vitest";
-import { keyBytes, loadControlPlaneConfig, trustedProxies } from "./control-plane-config.ts";
+import {
+  keyBytes,
+  loadControlPlaneConfig,
+  policyEngineTlsFiles,
+  trustedProxies,
+} from "./control-plane-config.ts";
 
 const DATABASE_URL = "postgres://s4_app:pw-not-real@localhost:5432/vf_control";
 
@@ -12,6 +17,7 @@ function validEnv(overrides: Record<string, string | undefined> = {}): Env {
     DATABASE_URL,
     DASHBOARD_ORIGIN: "http://localhost:5173",
     TRUSTED_PROXY_CIDRS: "none",
+    POLICY_ENGINE_ADDRESS: "127.0.0.1:50051",
     ACCESS_TOKEN_SIGNING_KEY: "ERERERERERERERERERERERERERERERERERERERERERE=",
     OAUTH_STATE_KEY: "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
     EMAIL_PAYLOAD_KEY: "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
@@ -391,5 +397,149 @@ describe("loadControlPlaneConfig agent-key and local KMS settings", () => {
       expect(problemVariables(error)).toEqual(expect.arrayContaining([first, second]));
       expect(error.message).not.toContain(shared);
     }
+  });
+});
+
+const TLS_VARIABLES = [
+  "POLICY_ENGINE_CA_FILE",
+  "POLICY_ENGINE_CERTIFICATE_FILE",
+  "POLICY_ENGINE_PRIVATE_KEY_FILE",
+] as const;
+
+const TLS_DIRECTORY = "/etc/vetoflux/tls-not-real";
+
+const TLS_FILES = {
+  POLICY_ENGINE_CA_FILE: `${TLS_DIRECTORY}/ca.pem`,
+  POLICY_ENGINE_CERTIFICATE_FILE: `${TLS_DIRECTORY}/client.pem`,
+  POLICY_ENGINE_PRIVATE_KEY_FILE: `${TLS_DIRECTORY}/client.key`,
+};
+
+const NO_TLS_FILES = {
+  POLICY_ENGINE_CA_FILE: "",
+  POLICY_ENGINE_CERTIFICATE_FILE: "",
+  POLICY_ENGINE_PRIVATE_KEY_FILE: "",
+};
+
+const LOCAL_ADDRESSES = ["localhost:50051", "127.0.0.1:50051", "[::1]:50051"];
+
+const REMOTE_ADDRESS = "s2.internal:50051";
+
+describe("loadControlPlaneConfig policy engine settings", () => {
+  it("refuses to start with a remote S2 address and no TLS files", () => {
+    const error = loadError(validEnv({ POLICY_ENGINE_ADDRESS: REMOTE_ADDRESS }));
+
+    expect(problemVariables(error)).toEqual([...TLS_VARIABLES]);
+    expect(error.message).not.toContain("s2.internal");
+  });
+
+  it("treats empty TLS file values as missing for a remote S2 address", () => {
+    const error = loadError(validEnv({ POLICY_ENGINE_ADDRESS: REMOTE_ADDRESS, ...NO_TLS_FILES }));
+
+    expect(problemVariables(error)).toEqual([...TLS_VARIABLES]);
+  });
+
+  it.each([
+    "localhost.evil.example:50051",
+    "127.0.0.1.evil.example:50051",
+    "0.0.0.0:50051",
+    "127.0.0.2:50051",
+    "[::2]:50051",
+  ])("needs TLS files for an address that only looks local: %s", (address) => {
+    const error = loadError(validEnv({ POLICY_ENGINE_ADDRESS: address }));
+
+    expect(problemVariables(error)).toEqual([...TLS_VARIABLES]);
+    expect(error.message).not.toContain(address);
+    expect(error.message).not.toContain("evil.example");
+  });
+
+  const partialSets = [
+    ["POLICY_ENGINE_CA_FILE"],
+    ["POLICY_ENGINE_CERTIFICATE_FILE"],
+    ["POLICY_ENGINE_PRIVATE_KEY_FILE"],
+    ["POLICY_ENGINE_CA_FILE", "POLICY_ENGINE_CERTIFICATE_FILE"],
+    ["POLICY_ENGINE_CA_FILE", "POLICY_ENGINE_PRIVATE_KEY_FILE"],
+    ["POLICY_ENGINE_CERTIFICATE_FILE", "POLICY_ENGINE_PRIVATE_KEY_FILE"],
+  ] as const;
+
+  it.each(
+    [...LOCAL_ADDRESSES, REMOTE_ADDRESS].flatMap((address) =>
+      partialSets.map((set) => [address, set.join(" and "), set] as const),
+    ),
+  )("for %s with only %s set, names the missing files", (address, _label, set) => {
+    const present = Object.fromEntries(set.map((variable) => [variable, TLS_FILES[variable]]));
+    const missing = TLS_VARIABLES.filter((variable) => !Object.hasOwn(present, variable));
+
+    const error = loadError(validEnv({ POLICY_ENGINE_ADDRESS: address, ...present }));
+
+    expect(problemVariables(error)).toEqual(missing);
+    expect(error.message).not.toContain(address);
+    expect(error.message).not.toContain(TLS_DIRECTORY);
+  });
+
+  it.each([undefined, ""])("has no default S2 address: refuses %j", (address) => {
+    const error = loadError(validEnv({ POLICY_ENGINE_ADDRESS: address }));
+
+    expect(problemVariables(error)).toContain("POLICY_ENGINE_ADDRESS");
+  });
+
+  it.each([
+    ["no port", "s2.internal"],
+    ["an empty port", "s2.internal:"],
+    ["port 0", "s2.internal:0"],
+    ["port 65536", "s2.internal:65536"],
+    ["a port that is not a number", "s2.internal:grpc"],
+    ["an http scheme", "http://localhost:50051"],
+    ["a dns scheme", "dns:///localhost:50051"],
+    ["a unix socket", "unix:/tmp/s2.sock"],
+    ["a path", "s2.internal:50051/validate"],
+    ["a comma-separated list", "s2.internal:50051,s2-b.internal:50051"],
+    ["a space inside", "s2 .internal:50051"],
+    ["a leading space", " s2.internal:50051"],
+    ["a trailing newline", "s2.internal:50051\n"],
+    ["an empty host", ":50051"],
+    ["an unbracketed IPv6 address", "::1:50051"],
+    ["a name in brackets", "[s2.internal]:50051"],
+    ["an IPv4 address in brackets", "[127.0.0.1]:50051"],
+    ["empty brackets", "[]:50051"],
+  ])("refuses an S2 address with %s", (_label, address) => {
+    // All TLS files are set, so the address is the only possible problem.
+    const error = loadError(validEnv({ POLICY_ENGINE_ADDRESS: address, ...TLS_FILES }));
+
+    expect(problemVariables(error)).toEqual(["POLICY_ENGINE_ADDRESS"]);
+    expect(error.message).not.toContain(address);
+    expect(error.message).not.toContain(TLS_DIRECTORY);
+  });
+
+  it.each(LOCAL_ADDRESSES)("accepts the local address %s without TLS files", (address) => {
+    const config = loadControlPlaneConfig(validEnv({ POLICY_ENGINE_ADDRESS: address }));
+
+    expect(config).toMatchObject({ POLICY_ENGINE_ADDRESS: address, ...NO_TLS_FILES });
+    expect(policyEngineTlsFiles(config)).toBeNull();
+  });
+
+  it("loads empty TLS file values as none for a local address", () => {
+    const config = loadControlPlaneConfig(validEnv(NO_TLS_FILES));
+
+    expect(config).toMatchObject(NO_TLS_FILES);
+    expect(policyEngineTlsFiles(config)).toBeNull();
+  });
+
+  it.each([
+    ...LOCAL_ADDRESSES,
+    REMOTE_ADDRESS,
+    "policy-engine:1",
+    "10.0.3.7:50051",
+    "[fd00::7]:65535",
+  ])("accepts %s with all three TLS files", (address) => {
+    const config = loadControlPlaneConfig(
+      validEnv({ POLICY_ENGINE_ADDRESS: address, ...TLS_FILES }),
+    );
+
+    expect(config).toMatchObject({ POLICY_ENGINE_ADDRESS: address, ...TLS_FILES });
+    expect(policyEngineTlsFiles(config)).toEqual({
+      ca: TLS_FILES.POLICY_ENGINE_CA_FILE,
+      certificate: TLS_FILES.POLICY_ENGINE_CERTIFICATE_FILE,
+      privateKey: TLS_FILES.POLICY_ENGINE_PRIVATE_KEY_FILE,
+    });
   });
 });
