@@ -14,6 +14,7 @@ import { canManagePolicies, useCurrentWorkspace, WorkspacePage } from "../../wor
 import { DraftRuleRow } from "../components/draft-rule-row.tsx";
 import { EditorHeader } from "../components/editor-header.tsx";
 import { LeaveDraftDialog } from "../components/leave-draft-dialog.tsx";
+import { RuleTemplatesDrawer } from "../components/rule-templates-drawer.tsx";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
 import { useDraftAutosave } from "../hooks/use-draft-autosave.ts";
@@ -40,6 +41,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const baseVersionQuery = usePolicyVersion(workspaceId, draft?.basedOnVersionNo ?? null);
   const createDraft = useCreateDraft(workspaceId);
   const [startError, setStartError] = useState<IDisplayError | null>(null);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const editor = useDraftEditor(draft);
   const autosave = useDraftAutosave({
     workspaceId,
@@ -280,15 +282,27 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           <div className="flex w-full items-center justify-between gap-12">
             <h2 className="font-mono text-label uppercase text-text-tertiary">Rules</h2>
             {canManage ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!editor.canAddRule}
-                onClick={editor.addRule}
-              >
-                <IconPlus size={14} />
-                <span>Add rule</span>
-              </Button>
+              <div className="flex items-center gap-8">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!editor.canAddRule}
+                  onClick={() => {
+                    setIsTemplatesOpen(true);
+                  }}
+                >
+                  Rule templates
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!editor.canAddRule}
+                  onClick={editor.addRule}
+                >
+                  <IconPlus size={14} />
+                  <span>Add rule</span>
+                </Button>
+              </div>
             ) : null}
           </div>
           {items.length === 0 ? (
@@ -348,6 +362,20 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           onKeepEditing={leaveGuard.keepEditing}
           onLeaveWithoutSaving={leaveGuard.leaveWithoutSaving}
         />
+
+        {isTemplatesOpen ? (
+          <RuleTemplatesDrawer
+            existingRuleKeys={
+              new Set(items.map((item) => item.rule.ruleKey).filter((key) => key !== ""))
+            }
+            onAddRule={(rule) => {
+              editor.addRuleFromTemplate(rule);
+            }}
+            onClose={() => {
+              setIsTemplatesOpen(false);
+            }}
+          />
+        ) : null}
       </>
     );
   }

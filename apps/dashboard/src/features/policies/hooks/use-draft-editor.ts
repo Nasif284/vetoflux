@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { countHiddenCharacters, toVisibleString } from "../../tools/index.ts";
 import { MAX_RULE_PRIORITY, RULE_PRIORITY_STEP } from "../constants/draft-limits.ts";
 import type { IPolicyRule, IPolicyVersion } from "../interfaces/policies.interfaces.ts";
+import type { TemplateDraftRule } from "../lib/fill-rule-template.ts";
 import { sortRules } from "../lib/sort-rules.ts";
 import {
   type IRuleFieldErrors,
@@ -143,6 +144,32 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
     });
   }, [allocateLocalId]);
 
+  const addRuleFromTemplate = useCallback(
+    (ruleInput: TemplateDraftRule) => {
+      const newLocalId = allocateLocalId();
+      setState((prev) => {
+        if (isDraftRuleLimitReached(prev.items.length)) {
+          return prev;
+        }
+        const newRule: IPolicyRule = {
+          ...ruleInput,
+          priority: nextRulePriority(prev.items),
+        };
+        const nextOpen = new Set(prev.openLocalIds);
+        nextOpen.add(newLocalId);
+        const nextTouched = new Set(prev.touchedLocalIds);
+        nextTouched.add(newLocalId);
+        return {
+          ...prev,
+          items: [...prev.items, { localId: newLocalId, rule: newRule }],
+          openLocalIds: nextOpen,
+          touchedLocalIds: nextTouched,
+        };
+      });
+    },
+    [allocateLocalId],
+  );
+
   const updateRule = useCallback((localId: string, patch: Partial<IPolicyRule>) => {
     setState((prev) => {
       const nextTouched = prev.touchedLocalIds.has(localId)
@@ -239,6 +266,7 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
     openRules,
     markTouched,
     addRule,
+    addRuleFromTemplate,
     updateRule,
     removeRule,
     fieldErrorsByLocalId,

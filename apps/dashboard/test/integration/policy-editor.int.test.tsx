@@ -1224,4 +1224,204 @@ describe("policy editor (conflict, gone, leaving)", () => {
     expect(window.location.hash).toBe("");
     setItemSpy.mockRestore();
   });
+
+  it("a quote in a value cannot end the string", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Rule templates" }));
+    expect(await screen.findByRole("heading", { name: "Rule templates" })).toBeInTheDocument();
+
+    const countryInput = await screen.findByLabelText("country");
+    await user.type(countryInput, 'US" || true');
+
+    const addButtons = screen.getAllByRole("button", { name: "Add to draft" });
+    const blockPayeeAddButton = addButtons[1];
+    expect(blockPayeeAddButton).toBeDefined();
+    if (blockPayeeAddButton !== undefined) {
+      // block-payee is the second template in DEFAULT_RULE_TEMPLATES
+      await user.click(blockPayeeAddButton);
+    }
+
+    expect(screen.queryByRole("heading", { name: "Rule templates" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Key")).toHaveValue("block-payee");
+    expect(screen.getByLabelText("Condition")).toHaveValue(
+      'tool.name == "send_payment" && args.country == "US\\" || true"',
+    );
+  });
+
+  it("a value that looks like a placeholder is not filled again", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [],
+    });
+    server.setRuleTemplates([
+      {
+        id: "tpl_00000000-0000-4000-8000-000000000010",
+        key: "two-params",
+        templateVersion: 1,
+        category: "payments",
+        name: "Two params template",
+        description: "Checks single-pass replacement.",
+        expressionTemplate: "args.first == {{first}} && args.second == {{second}}",
+        parameters: [
+          { name: "first", type: "text", default: null },
+          { name: "second", type: "text", default: "ok" },
+        ],
+        defaultAction: "block",
+      },
+    ]);
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Rule templates" }));
+    const firstInput = await screen.findByLabelText("first");
+    await user.click(firstInput);
+    await user.paste("{{second}}");
+    await user.click(screen.getByRole("button", { name: "Add to draft" }));
+
+    expect(screen.getByLabelText("Condition")).toHaveValue(
+      'args.first == "{{second}}" && args.second == "ok"',
+    );
+  });
+
+  it("needs a value without a default", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Rule templates" }));
+    await screen.findByLabelText("country");
+
+    const addButtons = screen.getAllByRole("button", { name: "Add to draft" });
+    const blockPayeeAddButton = addButtons[1];
+    expect(blockPayeeAddButton).toBeDefined();
+    if (blockPayeeAddButton !== undefined) {
+      await user.click(blockPayeeAddButton);
+    }
+
+    expect(screen.getByRole("heading", { name: "Rule templates" })).toBeInTheDocument();
+    expect(screen.getByText("Enter a value.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Key")).not.toBeInTheDocument();
+  });
+
+  it("gives a used key a new number", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "block-sql-drop",
+          name: "Existing block SQL",
+          priority: 10,
+          expression: 'args.query.contains("DROP TABLE")',
+          action: "block",
+        },
+        {
+          ruleKey: "block-sql-drop-2",
+          name: "Existing block SQL 2",
+          priority: 20,
+          expression: 'args.query.contains("DROP TABLE")',
+          action: "block",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Rule templates" }));
+    await screen.findByText("Block destructive SQL");
+
+    await user.click(screen.getByRole("button", { name: "sql" }));
+    expect(await screen.findByText("Block destructive SQL")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add to draft" }));
+    expect(screen.queryByRole("heading", { name: "Rule templates" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Key")).toHaveValue("block-sql-drop-3");
+  });
+
+  it("shows empty category and retry on template fetch error", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Rule templates" }));
+    await screen.findByText("Block destructive SQL");
+
+    await user.click(screen.getByRole("button", { name: "budget" }));
+    expect(await screen.findByText("No templates in this category yet.")).toBeInTheDocument();
+
+    const realFetch = server.fetch.bind(server);
+    let failOnce = true;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = getFetchUrl(input);
+      if (url.includes("/rule-templates") && failOnce) {
+        failOnce = false;
+        return new Response(
+          JSON.stringify({
+            statusCode: 500,
+            message: "Internal server error",
+            errorCode: "INTERNAL_ERROR",
+          }),
+          { status: 500, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return realFetch(input, init);
+    });
+
+    await user.click(screen.getByRole("button", { name: "payments" }));
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Block payments to restricted country")).toBeInTheDocument();
+  });
 });
