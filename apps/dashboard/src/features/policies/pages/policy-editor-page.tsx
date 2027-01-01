@@ -7,6 +7,7 @@ import { Button } from "../../../shared/ui/button.tsx";
 import { EmptyState } from "../../../shared/ui/empty-state.tsx";
 import { IconChevronLeft } from "../../../shared/ui/icons/chevron-left.tsx";
 import { IconPolicies } from "../../../shared/ui/icons/policies.tsx";
+import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
 import { Table, TableBody } from "../../../shared/ui/table.tsx";
 import { canManagePolicies, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
@@ -14,8 +15,8 @@ import { DraftRuleRow } from "../components/draft-rule-row.tsx";
 import { EditorHeader } from "../components/editor-header.tsx";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
+import { useDraftEditor } from "../hooks/use-draft-editor.ts";
 import { usePolicyVersion } from "../hooks/use-policy-version.ts";
-import { sortRules } from "../lib/sort-rules.ts";
 import { isDraftExistsError, mapStartDraftError } from "../messages/policies.messages.ts";
 
 export interface IPolicyEditorPageProps {
@@ -35,22 +36,10 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const baseVersionQuery = usePolicyVersion(workspaceId, draft?.basedOnVersionNo ?? null);
   const createDraft = useCreateDraft(workspaceId);
   const [startError, setStartError] = useState<IDisplayError | null>(null);
-  const [openRuleKeys, setOpenRuleKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const editor = useDraftEditor(draft);
 
   const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
   const isLoadError = draftQuery.isError && !isNoDraft;
-
-  function toggleRule(ruleKey: string): void {
-    setOpenRuleKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(ruleKey)) {
-        next.delete(ruleKey);
-      } else {
-        next.add(ruleKey);
-      }
-      return next;
-    });
-  }
 
   function handleStartDraft(): void {
     setStartError(null);
@@ -145,21 +134,46 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
       return null;
     }
 
-    const sortedRules = sortRules(draft.rules);
     const isValidated = draft.validatedAt !== null;
+    const { items, hiddenCharBanner } = editor;
 
     return (
       <>
         <EditorHeader
           versionNo={draft.versionNo}
           basedOnVersionNo={draft.basedOnVersionNo}
-          ruleCount={sortedRules.length}
+          ruleCount={items.length}
           validatedAt={draft.validatedAt}
         />
 
+        {hiddenCharBanner !== null ? (
+          <Banner
+            tone="held"
+            title={
+              hiddenCharBanner.count === 1
+                ? "This condition has 1 hidden character. Here it is printed as a code:"
+                : `This condition has ${String(hiddenCharBanner.count)} hidden characters. Here it is printed as a code:`
+            }
+            message={hiddenCharBanner.visibleExpression}
+          />
+        ) : null}
+
         <div className="flex w-full flex-col gap-12">
-          <h2 className="font-mono text-label uppercase text-text-tertiary">Rules</h2>
-          {sortedRules.length === 0 ? (
+          <div className="flex w-full items-center justify-between gap-12">
+            <h2 className="font-mono text-label uppercase text-text-tertiary">Rules</h2>
+            {canManage ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!editor.canAddRule}
+                onClick={editor.addRule}
+              >
+                <IconPlus size={14} />
+                <span>Add rule</span>
+              </Button>
+            ) : null}
+          </div>
+          {items.length === 0 ? (
             <EmptyState
               icon={<IconPolicies size={20} />}
               title="No rules yet"
@@ -167,15 +181,27 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
             />
           ) : (
             <div className="flex w-full flex-col gap-12">
-              {sortedRules.map((rule) => (
+              {items.map(({ localId, rule }) => (
                 <DraftRuleRow
-                  key={rule.ruleKey}
+                  key={localId}
+                  localId={localId}
                   rule={rule}
-                  isOpen={openRuleKeys.has(rule.ruleKey)}
+                  isOpen={editor.openLocalIds.has(localId)}
                   isNew={baseVersionQuery.isSuccess && !baseRuleKeys.has(rule.ruleKey)}
                   isValidated={isValidated}
+                  canEdit={canManage}
+                  errors={editor.fieldErrorsByLocalId.get(localId) ?? {}}
                   onToggle={() => {
-                    toggleRule(rule.ruleKey);
+                    editor.toggleOpen(localId);
+                  }}
+                  onChange={(patch) => {
+                    editor.updateRule(localId, patch);
+                  }}
+                  onBlurField={() => {
+                    editor.markTouched(localId);
+                  }}
+                  onRemove={() => {
+                    editor.removeRule(localId);
                   }}
                 />
               ))}

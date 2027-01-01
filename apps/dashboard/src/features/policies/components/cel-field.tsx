@@ -1,3 +1,4 @@
+import { IconAlert } from "../../../shared/ui/icons/alert.tsx";
 import { IconCheckCircle } from "../../../shared/ui/icons/check-circle.tsx";
 import { IconClock } from "../../../shared/ui/icons/clock.tsx";
 import { toVisibleLine, UntrustedText } from "../../tools/index.ts";
@@ -6,10 +7,24 @@ export interface ICelFieldProps {
   readonly id: string;
   readonly expression: string;
   readonly isValidated: boolean;
+  readonly canEdit: boolean;
+  readonly error?: string;
+  readonly onChange?: (expression: string) => void;
+  readonly onBlur?: () => void;
 }
 
-export function CelField({ id, expression, isValidated }: ICelFieldProps) {
+export function CelField({
+  id,
+  expression,
+  isValidated,
+  canEdit,
+  error,
+  onChange,
+  onBlur,
+}: ICelFieldProps) {
   const lines = expression.split("\n");
+  const hasError = error !== undefined;
+  const lineCount = Math.max(lines.length, 1);
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -17,26 +32,65 @@ export function CelField({ id, expression, isValidated }: ICelFieldProps) {
         Condition
       </label>
       <div
-        id={id}
-        className="w-full overflow-hidden rounded-md border border-border-default bg-bg-subtle"
+        className={`w-full overflow-hidden rounded-md border bg-bg-subtle ${
+          hasError
+            ? "border-status-blocked"
+            : canEdit
+              ? "border-border-strong focus-within:border-text-primary"
+              : "border-border-default"
+        }`}
       >
-        <div className="overflow-x-auto py-4">
-          {lines.map((line, index) => (
+        {canEdit ? (
+          <div className="flex w-full items-stretch">
             <div
-              key={`${String(index)}-${line}`}
-              className="flex items-start gap-12 px-12 py-2 font-mono text-mono-small"
+              aria-hidden="true"
+              className="flex shrink-0 select-none flex-col items-end py-8 pl-12 pr-8 font-mono text-mono-small text-text-tertiary"
             >
-              <span className="shrink-0 select-none text-text-tertiary">
-                {String(index + 1)}
-              </span>
-              <code className="whitespace-pre text-text-primary">
-                <UntrustedText segments={toVisibleLine(line, { format: "text" })} />
-              </code>
+              {Array.from({ length: lineCount }, (_, index) => (
+                <span key={index}>{String(index + 1)}</span>
+              ))}
             </div>
-          ))}
-        </div>
+            <textarea
+              id={id}
+              value={expression}
+              rows={Math.max(lineCount, 2)}
+              wrap="off"
+              spellCheck={false}
+              aria-invalid={hasError ? true : undefined}
+              onChange={(event) => {
+                onChange?.(event.target.value);
+              }}
+              onBlur={onBlur}
+              className="min-w-0 flex-1 resize-none overflow-x-auto whitespace-pre bg-transparent py-8 pr-12 font-mono text-mono-small text-text-primary focus:outline-none"
+            />
+          </div>
+        ) : (
+          <div id={id} className="overflow-x-auto py-4">
+            {lines.map((line, index) => (
+              <div
+                key={`${String(index)}-${line}`}
+                className="flex items-start gap-12 px-12 py-2 font-mono text-mono-small"
+              >
+                <span className="shrink-0 select-none text-text-tertiary">
+                  {String(index + 1)}
+                </span>
+                <code className="whitespace-pre text-text-primary">
+                  <UntrustedText segments={toVisibleLine(line, { format: "text" })} />
+                </code>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="flex w-full items-center gap-8 border-t border-border-default bg-bg-raised px-12 py-8">
-          {isValidated ? (
+          {hasError ? (
+            <>
+              <IconAlert size={14} className="shrink-0 text-status-blocked" />
+              <span role="alert" className="text-small text-status-blocked">
+                {error}
+              </span>
+            </>
+          ) : isValidated ? (
             <>
               <IconCheckCircle size={14} className="shrink-0 text-status-approved" />
               <span className="text-small text-text-secondary">Valid</span>

@@ -4,24 +4,44 @@ import { IconChevronRight } from "../../../shared/ui/icons/chevron-right.tsx";
 import { Switch } from "../../../shared/ui/switch.tsx";
 import { toVisibleLine, toVisibleString, UntrustedText } from "../../tools/index.ts";
 import type { IPolicyRule } from "../interfaces/policies.interfaces.ts";
+import type { IRuleFieldErrors } from "../validators/draft-rule.schema.ts";
 import { DraftRuleForm } from "./draft-rule-form.tsx";
 import { RuleActionBadge } from "./rule-action-badge.tsx";
 
 export interface IDraftRuleRowProps {
+  readonly localId: string;
   readonly rule: IPolicyRule;
   readonly isOpen: boolean;
   readonly isNew: boolean;
   readonly isValidated: boolean;
+  readonly canEdit: boolean;
+  readonly errors: IRuleFieldErrors;
   readonly onToggle: () => void;
+  readonly onChange: (patch: Partial<IPolicyRule>) => void;
+  readonly onBlurField: () => void;
+  readonly onRemove: () => void;
 }
 
 export function DraftRuleRow({
+  localId,
   rule,
   isOpen,
   isNew,
   isValidated,
+  canEdit,
+  errors,
   onToggle,
+  onChange,
+  onBlurField,
+  onRemove,
 }: IDraftRuleRowProps) {
+  const keyDisplay =
+    rule.ruleKey === "" ? (
+      <span className="text-text-tertiary">New rule</span>
+    ) : (
+      <UntrustedText segments={toVisibleLine(rule.ruleKey, { format: "text" })} />
+    );
+
   if (!isOpen) {
     return (
       <button
@@ -31,9 +51,7 @@ export function DraftRuleRow({
         className="flex w-full cursor-pointer items-center gap-8 rounded-md border border-border-default bg-bg-raised px-16 py-12 text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
       >
         <IconChevronRight size={16} className="shrink-0 text-text-secondary" />
-        <span className="shrink-0 font-mono text-mono text-text-primary">
-          <UntrustedText segments={toVisibleLine(rule.ruleKey, { format: "text" })} />
-        </span>
+        <span className="shrink-0 font-mono text-mono text-text-primary">{keyDisplay}</span>
         {isNew ? <Badge tone="info" label="New" showDot={false} /> : null}
         <span className="min-w-0 flex-1 truncate text-small text-text-secondary">
           <UntrustedText segments={toVisibleLine(rule.name, { format: "text" })} />
@@ -61,18 +79,35 @@ export function DraftRuleRow({
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-8 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
         >
           <IconChevronDown size={16} className="shrink-0 text-text-secondary" />
-          <span className="shrink-0 font-mono text-mono text-text-primary">
-            <UntrustedText segments={toVisibleLine(rule.ruleKey, { format: "text" })} />
-          </span>
+          <span className="shrink-0 font-mono text-mono text-text-primary">{keyDisplay}</span>
           {isNew ? <Badge tone="info" label="New" showDot={false} /> : null}
         </button>
         <div className="flex shrink-0 items-center gap-8">
-          <Switch checked={rule.isEnabled} disabled label={`Enable ${rule.ruleKey}`} />
-          <span className="text-small text-text-secondary">Enabled</span>
+          <Switch
+            checked={rule.isEnabled}
+            disabled={!canEdit}
+            label={`Enable ${rule.ruleKey === "" ? "new rule" : rule.ruleKey}`}
+            onChange={(isEnabled) => {
+              onChange({ isEnabled });
+            }}
+          />
+          <span className="text-small text-text-secondary">
+            {rule.isEnabled ? "Enabled" : "Off"}
+          </span>
         </div>
       </div>
 
-      <DraftRuleForm rule={rule} isValidated={isValidated} />
+      <DraftRuleForm
+        localId={localId}
+        rule={rule}
+        isNew={isNew}
+        isValidated={isValidated}
+        canEdit={canEdit}
+        errors={errors}
+        onChange={onChange}
+        onBlurField={onBlurField}
+        onRemove={onRemove}
+      />
     </div>
   );
 }

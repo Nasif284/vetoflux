@@ -92,8 +92,9 @@ describe("policy editor (read only)", () => {
     );
     expect(screen.getByLabelText("Key")).toHaveValue("refund-over-limit");
     expect(screen.getByLabelText("Name")).toHaveValue("Refunds over ₹1,000 need Finance");
-    expect(screen.getByText('tool.name == "create_refund"')).toBeInTheDocument();
-    expect(screen.getByText("&& has(args.amount_inr) && args.amount_inr > 1000")).toBeInTheDocument();
+    expect(screen.getByLabelText("Condition")).toHaveValue(
+      'tool.name == "create_refund"\n  && has(args.amount_inr) && args.amount_inr > 1000',
+    );
     expect(screen.getByLabelText("Approval route")).toHaveValue("finance");
     expect(screen.getByLabelText("Message to the agent")).toHaveValue(
       "Ask Finance to approve refunds over ₹1,000.",
@@ -255,5 +256,166 @@ describe("policy editor (read only)", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Policy" })).toBeInTheDocument();
     });
+  });
+});
+
+describe("policy editor (editing and checks)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("adds, edits, switches, and removes rules without saving yet", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 2,
+      status: "published",
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over ₹1,000 need Finance",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "require_approval",
+          approvalRoute: "finance",
+        },
+      ],
+    });
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over ₹1,000 need Finance",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "require_approval",
+          approvalRoute: "finance",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+
+    expect(await screen.findByText("Based on v2 · 1 rule · Saved")).toBeInTheDocument();
+
+    // Existing base rule has disabled key
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    expect(screen.getByLabelText("Key")).toBeDisabled();
+    expect(screen.getByText("Stays the same across versions")).toBeInTheDocument();
+
+    // Switch off existing rule
+    const enableSwitch = screen.getByRole("switch", { name: "Enable refund-over-limit" });
+    await user.click(enableSwitch);
+    expect(enableSwitch).toHaveAttribute("aria-checked", "false");
+
+    // Collapse existing rule, then add a new rule
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    await user.click(screen.getByRole("button", { name: "Add rule" }));
+    expect(screen.getByText("Based on v2 · 2 rules · Saved")).toBeInTheDocument();
+
+    // The new rule is open with an editable Key field
+    const newKeyInput = screen.getByLabelText("Key");
+    expect(newKeyInput).toBeEnabled();
+    await user.type(newKeyInput, "block-delete");
+
+    await user.type(screen.getByLabelText("Name"), "Never delete");
+
+    const conditionInput = screen.getByLabelText("Condition");
+    await user.type(conditionInput, 'tool.name == "delete"\n  && true');
+    expect(conditionInput).toHaveAttribute("wrap", "off");
+
+    // Switch action to Require approval and back to Block
+    const actionSelect = screen.getByLabelText("Action");
+    await user.selectOptions(actionSelect, "require_approval");
+    expect(screen.getByLabelText("Approval route")).toBeInTheDocument();
+    await user.selectOptions(actionSelect, "block");
+    expect(screen.queryByLabelText("Approval route")).not.toBeInTheDocument();
+
+    // Remove the new rule
+    await user.click(screen.getByRole("button", { name: "Remove rule" }));
+    expect(screen.getByText("Based on v2 · 1 rule · Saved")).toBeInTheDocument();
+
+    // Step 6 saves nothing yet
+    const writeRequests = server.requests.filter(
+      (req) =>
+        req.path.includes("/policies") &&
+        ["POST", "PUT", "PATCH", "DELETE"].includes(req.method),
+    );
+    expect(writeRequests).toEqual([]);
+  });
+
+  it("refuses a condition over 4,096 bytes, a repeated key and control characters", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 2,
+      status: "published",
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over ₹1,000 need Finance",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over ₹1,000 need Finance",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add rule" }));
+
+    // 1. Repeated key
+    await user.type(screen.getByLabelText("Key"), "refund-over-limit");
+    expect(await screen.findByText("Another rule has this key.")).toBeInTheDocument();
+
+    // 2. Control character in name (U+0007)
+    const nameInput = screen.getByLabelText("Name");
+    await user.click(nameInput);
+    await user.paste("Bad\u0007name");
+    expect(await screen.findByText("Remove control or hidden characters.")).toBeInTheDocument();
+
+    // 3. Condition over 4,096 UTF-8 bytes (1,500 '₹' = 4,500 bytes, even though length is 1,500)
+    const conditionInput = screen.getByLabelText("Condition");
+    await user.click(conditionInput);
+    await user.paste("₹".repeat(1500));
+    expect(await screen.findByText("Condition must be at most 4,096 bytes.")).toBeInTheDocument();
+
+    // 4. Hidden character in condition (U+200B zero-width space)
+    await user.clear(conditionInput);
+    await user.click(conditionInput);
+    await user.paste('tool.name == "delete_\u200Bcustomer"');
+    expect(await screen.findByText("Remove the hidden character.")).toBeInTheDocument();
+    expect(
+      screen.getByText("This condition has 1 hidden character. Here it is printed as a code:"),
+    ).toBeInTheDocument();
+    expect(screen.getByText('tool.name == "delete_⟨U+200B⟩customer"')).toBeInTheDocument();
   });
 });
