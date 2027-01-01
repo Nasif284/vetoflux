@@ -370,8 +370,7 @@ describe("policy page", () => {
     });
 
     await app.user.click(screen.getByRole("button", { name: "Start draft" }));
-    // Until Step 5 builds the editor page, /w/:slug/policies/draft renders NotFoundPage.
-    await screen.findByRole("heading", { name: "Page not found" });
+    await screen.findByRole("heading", { name: "Draft v3" });
 
     cleanup();
     const appWithDraft = renderApp({ initialEntries: [POLICIES_URL] });
@@ -381,7 +380,7 @@ describe("policy page", () => {
     expect(screen.queryByRole("button", { name: "Start draft" })).not.toBeInTheDocument();
 
     await appWithDraft.user.click(screen.getByRole("button", { name: "Open draft" }));
-    await screen.findByRole("heading", { name: "Page not found" });
+    await screen.findByRole("heading", { name: "Draft v3" });
   });
 
   it("a viewer and an approver see the policy and no Start draft", async () => {

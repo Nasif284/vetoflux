@@ -11,7 +11,7 @@ import {
 import { GetStartedNavItem, GetStartedPage } from "../features/get-started/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
-import { DraftBadge, PolicyPage } from "../features/policies/index.ts";
+import { DraftBadge, PolicyEditorPage, PolicyPage } from "../features/policies/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
 import {
   HeldToolsCount,
@@ -172,6 +172,10 @@ export function AppRouter() {
             }
           />
           <Route path="policies" element={<PolicyPage buildDraftPath={policyDraftPath} />} />
+          <Route
+            path="policies/draft"
+            element={<PolicyEditorPage buildPoliciesPath={policiesPath} />}
+          />
         </Route>
       </Route>
       <Route element={<RequireGuest />}>

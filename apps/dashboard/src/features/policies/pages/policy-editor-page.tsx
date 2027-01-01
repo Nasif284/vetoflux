@@ -1,0 +1,213 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { type IDisplayError, defaultErrorCopy } from "../../../shared/errors/error-copy.ts";
+import { classifyError } from "../../../shared/errors/error-kind.ts";
+import { Banner } from "../../../shared/ui/banner.tsx";
+import { Button } from "../../../shared/ui/button.tsx";
+import { EmptyState } from "../../../shared/ui/empty-state.tsx";
+import { IconChevronLeft } from "../../../shared/ui/icons/chevron-left.tsx";
+import { IconPolicies } from "../../../shared/ui/icons/policies.tsx";
+import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
+import { Table, TableBody } from "../../../shared/ui/table.tsx";
+import { canManagePolicies, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
+import { DraftRuleRow } from "../components/draft-rule-row.tsx";
+import { EditorHeader } from "../components/editor-header.tsx";
+import { useCreateDraft } from "../hooks/use-create-draft.ts";
+import { useDraft } from "../hooks/use-draft.ts";
+import { usePolicyVersion } from "../hooks/use-policy-version.ts";
+import { sortRules } from "../lib/sort-rules.ts";
+import { isDraftExistsError, mapStartDraftError } from "../messages/policies.messages.ts";
+
+export interface IPolicyEditorPageProps {
+  readonly buildPoliciesPath: (slug: string) => string;
+}
+
+function isNotFoundError(error: unknown): boolean {
+  const classified = classifyError(error);
+  return classified.kind === "api" && classified.error.status === 404;
+}
+
+export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) {
+  const { workspaceId, slug, myRole } = useCurrentWorkspace();
+  const canManage = canManagePolicies(myRole);
+  const draftQuery = useDraft(workspaceId);
+  const draft = draftQuery.data;
+  const baseVersionQuery = usePolicyVersion(workspaceId, draft?.basedOnVersionNo ?? null);
+  const createDraft = useCreateDraft(workspaceId);
+  const [startError, setStartError] = useState<IDisplayError | null>(null);
+  const [openRuleKeys, setOpenRuleKeys] = useState<ReadonlySet<string>>(() => new Set());
+
+  const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
+  const isLoadError = draftQuery.isError && !isNoDraft;
+
+  function toggleRule(ruleKey: string): void {
+    setOpenRuleKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(ruleKey)) {
+        next.delete(ruleKey);
+      } else {
+        next.add(ruleKey);
+      }
+      return next;
+    });
+  }
+
+  function handleStartDraft(): void {
+    setStartError(null);
+    createDraft.mutate(undefined, {
+      onSuccess: () => {
+        void draftQuery.refetch();
+      },
+      onError: (error) => {
+        if (isDraftExistsError(error)) {
+          void draftQuery.refetch();
+          return;
+        }
+        setStartError(mapStartDraftError(error));
+      },
+    });
+  }
+
+  const baseRuleKeys = new Set(baseVersionQuery.data?.rules.map((rule) => rule.ruleKey) ?? []);
+
+  function renderBody() {
+    if (draftQuery.isPending) {
+      return (
+        <>
+          <h1 className="text-heading-1 text-text-primary">Draft</h1>
+          <Table>
+            <TableBody>
+              <SkeletonRows rows={6} columns={1} />
+            </TableBody>
+          </Table>
+        </>
+      );
+    }
+
+    if (isLoadError) {
+      const errorCopy = defaultErrorCopy(draftQuery.error);
+      return (
+        <>
+          <h1 className="text-heading-1 text-text-primary">Draft</h1>
+          <Banner
+            tone={errorCopy.tone}
+            title={errorCopy.title}
+            message={errorCopy.message}
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-mt-6 -mr-8"
+                onClick={() => {
+                  void draftQuery.refetch();
+                }}
+              >
+                Retry
+              </Button>
+            }
+          />
+        </>
+      );
+    }
+
+    if (isNoDraft) {
+      return (
+        <>
+          <h1 className="text-heading-1 text-text-primary">Draft</h1>
+          {startError !== null ? (
+            <Banner tone={startError.tone} title={startError.title} message={startError.message} />
+          ) : null}
+          <EmptyState
+            icon={<IconPolicies size={20} />}
+            title="There is no draft"
+            message={
+              canManage
+                ? "Start one to change the policy. The published policy stays as it is until you publish."
+                : "Owners and admins can start one."
+            }
+            action={
+              canManage ? (
+                <Button
+                  variant="primary"
+                  disabled={createDraft.isPending}
+                  onClick={handleStartDraft}
+                >
+                  Start draft
+                </Button>
+              ) : undefined
+            }
+          />
+        </>
+      );
+    }
+
+    if (draft === undefined) {
+      return null;
+    }
+
+    const sortedRules = sortRules(draft.rules);
+    const isValidated = draft.validatedAt !== null;
+
+    return (
+      <>
+        <EditorHeader
+          versionNo={draft.versionNo}
+          basedOnVersionNo={draft.basedOnVersionNo}
+          ruleCount={sortedRules.length}
+          validatedAt={draft.validatedAt}
+        />
+
+        <div className="flex w-full flex-col gap-12">
+          <h2 className="font-mono text-label uppercase text-text-tertiary">Rules</h2>
+          {sortedRules.length === 0 ? (
+            <EmptyState
+              icon={<IconPolicies size={20} />}
+              title="No rules yet"
+              message="Start from a template or write your own rule. A policy needs at least one enabled rule."
+            />
+          ) : (
+            <div className="flex w-full flex-col gap-12">
+              {sortedRules.map((rule) => (
+                <DraftRuleRow
+                  key={rule.ruleKey}
+                  rule={rule}
+                  isOpen={openRuleKeys.has(rule.ruleKey)}
+                  isNew={baseVersionQuery.isSuccess && !baseRuleKeys.has(rule.ruleKey)}
+                  isValidated={isValidated}
+                  onToggle={() => {
+                    toggleRule(rule.ruleKey);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {canManage ? (
+          <p className="text-small text-text-tertiary">
+            Publish needs a checked draft and a change note. The gateway follows within a few
+            seconds.
+          </p>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <WorkspacePage
+      breadcrumb={{
+        section: "Policies",
+        current: draft !== undefined ? `Draft v${String(draft.versionNo)}` : "Draft",
+      }}
+    >
+      <Link
+        to={buildPoliciesPath(slug)}
+        className="inline-flex items-center gap-6 self-start text-small-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+      >
+        <IconChevronLeft size={16} />
+        <span>Policy</span>
+      </Link>
+      {renderBody()}
+    </WorkspacePage>
+  );
+}
