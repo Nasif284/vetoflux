@@ -147,7 +147,7 @@ describe("PrismaWorkspaceRepository", () => {
     expect(loaded.timeZone.value).toBe("Europe/Berlin");
     expect(loaded.status).toBe("active");
     expect(loaded.failModeWriteTools).toBe("closed");
-    expect(loaded.failModeReadTools).toBe("open");
+    expect(loaded.failModeReadTools).toBe("closed");
     expect(loaded.auditRetentionClass).toBe("1y");
     expect(loaded.dailyBudgetMicros).toBeNull();
     expect(loaded.restoreLlmReplies).toBe(true);

@@ -88,7 +88,7 @@ describe("PrismaBundleSourceRepository", () => {
       policyVersionId: POLICY_VERSION,
       policy: { bytes: BUNDLE, hash: Uint8Array.from(sha256(BUNDLE)) },
       failModeWriteTools: "closed",
-      failModeReadTools: "open",
+      failModeReadTools: "closed",
       restoreLlmReplies: false,
       dailyBudgetMicros: 9_007_199_254_740_993n,
     });

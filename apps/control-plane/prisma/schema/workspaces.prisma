@@ -11,7 +11,7 @@ model Workspace {
   activePolicyVersionId String?   @map("active_policy_version_id") @db.Uuid
   configVersion         BigInt    @default(0) @map("config_version")
   failModeWriteTools    String    @default("closed") @map("fail_mode_write_tools")
-  failModeReadTools     String    @default("open") @map("fail_mode_read_tools")
+  failModeReadTools     String    @default("closed") @map("fail_mode_read_tools")
   auditRetentionClass   String    @default("1y") @map("audit_retention_class")
   dailyBudgetMicros     BigInt?   @map("daily_budget_micros")
   restoreLlmReplies     Boolean   @default(true) @map("restore_llm_replies")
