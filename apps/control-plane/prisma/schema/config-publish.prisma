@@ -19,10 +19,12 @@ model ConfigPublication {
   publishedAt     DateTime? @map("published_at") @db.Timestamptz
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_config_publications__workspace_id")
-  publisher User?     @relation("ConfigPublicationPublisher", fields: [publishedBy], references: [id], onDelete: SetNull, map: "fk_config_publications__published_by")
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_config_publications__workspace_id")
+  policyVersion PolicyVersion? @relation(fields: [workspaceId, policyVersionId], references: [workspaceId, id], onDelete: Restrict, map: "fk_config_publications__workspace_id__policy_version_id")
+  publisher     User?          @relation("ConfigPublicationPublisher", fields: [publishedBy], references: [id], onDelete: SetNull, map: "fk_config_publications__published_by")
 
   @@unique([workspaceId, configVersion], map: "uq_config_publications__workspace_id__config_version")
+  @@index([workspaceId, policyVersionId], map: "ix_config_publications__workspace_id__policy_version_id")
   @@index([publishedBy], map: "ix_config_publications__published_by")
   @@map("config_publications")
 }

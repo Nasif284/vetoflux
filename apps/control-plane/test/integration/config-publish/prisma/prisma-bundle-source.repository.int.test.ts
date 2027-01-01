@@ -8,6 +8,8 @@ import {
   AuthTypes,
 } from "../../../../src/modules/upstreams/domain/enums/auth-type.enum.ts";
 import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
+import { PolicyStatuses } from "../../../../src/modules/policies/domain/enums/policy-status.enum.ts";
+import { PolicyVersionId } from "../../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { seedAdminAgent, seedAdminGrant, seedAdminKey } from "../../agents/agents-seed.ts";
 import { fingerprintId, seedAdminTool, toolId } from "../../upstreams/tools-seed.ts";
@@ -21,6 +23,7 @@ import {
   WORKSPACE_A,
   WORKSPACE_B,
 } from "../../upstreams/upstreams-seed.ts";
+import { seedVersion } from "../../policies/policies-seed.ts";
 import { seedPublication } from "../publications-seed.ts";
 
 const AGENT = rowId(201);
@@ -62,6 +65,12 @@ describe("PrismaBundleSourceRepository", () => {
   });
 
   it("reads the workspace's settings at the claimed version", async () => {
+    await seedVersion(admin, {
+      workspaceId: WORKSPACE_A,
+      id: PolicyVersionId.create(POLICY_VERSION),
+      versionNo: 1,
+      status: PolicyStatuses.PUBLISHED,
+    });
     await admin.$executeRaw`
       UPDATE workspaces
       SET time_zone = 'Europe/Berlin', active_policy_version_id = ${POLICY_VERSION}::uuid,

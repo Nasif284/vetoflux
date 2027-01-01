@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
 import { PublicationStatuses } from "../../../src/modules/config-publish/domain/enums/publication-status.enum.ts";
+import { PolicyStatuses } from "../../../src/modules/policies/domain/enums/policy-status.enum.ts";
+import { PolicyVersionId } from "../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
 import {
   CONFIG_PUBLICATION_REASON_VALUES,
   ConfigPublicationReasons,
@@ -11,6 +13,7 @@ import {
   withUser,
   withWorkspace,
 } from "../../../src/shared/infrastructure/prisma/rls-context.ts";
+import { seedVersion } from "../policies/policies-seed.ts";
 import { requireUrl, rowId } from "../retention/retention-seed.ts";
 
 const USER_A = "0190a1b2-0000-7000-8000-00000000000a";
@@ -266,6 +269,12 @@ describe("config_publications migration: table, RLS and config_request_publicati
   });
 
   it("config_request_publication increments by one and inserts a pending row in the same transaction", async () => {
+    await seedVersion(admin, {
+      workspaceId: WORKSPACE_A,
+      id: PolicyVersionId.create(POLICY_VERSION),
+      versionNo: 1,
+      status: PolicyStatuses.PUBLISHED,
+    });
     await admin.$executeRaw`
       UPDATE workspaces
       SET config_version = 7, active_policy_version_id = ${POLICY_VERSION}::uuid

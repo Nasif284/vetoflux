@@ -770,25 +770,39 @@ describe("policies migration: policy_versions, policy_rules, RLS, grants and tri
     expect(updated).toBe(1);
   });
 
-  describe.each(["s4_system", "s4_publisher", "s4_relay"])("%s", (login) => {
-    it("has no right on policy_versions or policy_rules", async () => {
-      await seedVersion(VERSION_A, WORKSPACE_A, DRAFT, 1, RULE_A);
-      const other = connect(requireUrl(urls, login));
+  const changesAndRuleReads: readonly ((db: Queryable) => Promise<unknown>)[] = [
+    ruleIds,
+    (db) => insertVersion(db, VERSION_A2, WORKSPACE_A, { versionNo: 2 }),
+    (db) => insertRule(db, NEW_RULE, WORKSPACE_A, VERSION_A, { ruleKey: "new" }),
+    (db) => setStatus(db, VERSION_A, DISCARDED),
+    (db) => db.$executeRaw`UPDATE policy_rules SET name = 'x'`,
+    (db) => db.$executeRaw`DELETE FROM policy_versions`,
+    (db) => db.$executeRaw`DELETE FROM policy_rules`,
+  ];
 
-      for (const run of [
-        versionIds,
-        ruleIds,
-        (db: Queryable) => insertVersion(db, VERSION_A2, WORKSPACE_A, { versionNo: 2 }),
-        (db: Queryable) => insertRule(db, NEW_RULE, WORKSPACE_A, VERSION_A, { ruleKey: "new" }),
-        (db: Queryable) => setStatus(db, VERSION_A, DISCARDED),
-        (db: Queryable) => db.$executeRaw`UPDATE policy_rules SET name = 'x'`,
-        (db: Queryable) => db.$executeRaw`DELETE FROM policy_versions`,
-        (db: Queryable) => db.$executeRaw`DELETE FROM policy_rules`,
-      ]) {
-        await expect(
-          withWorkspace(other, contextA, (tx): Promise<unknown> => run(tx)),
-        ).rejects.toThrow(PERMISSION_DENIED);
-      }
+  async function expectDenied(
+    login: string,
+    runs: readonly ((db: Queryable) => Promise<unknown>)[],
+  ): Promise<void> {
+    await seedVersion(VERSION_A, WORKSPACE_A, DRAFT, 1, RULE_A);
+    const other = connect(requireUrl(urls, login));
+
+    for (const run of runs) {
+      await expect(
+        withWorkspace(other, contextA, (tx): Promise<unknown> => run(tx)),
+      ).rejects.toThrow(PERMISSION_DENIED);
+    }
+  }
+
+  describe.each(["s4_system", "s4_relay"])("%s", (login) => {
+    it("has no right on policy_versions or policy_rules", async () => {
+      await expectDenied(login, [versionIds, ...changesAndRuleReads]);
+    });
+  });
+
+  describe("s4_publisher", () => {
+    it("can change neither table nor read rules", async () => {
+      await expectDenied("s4_publisher", changesAndRuleReads);
     });
   });
 

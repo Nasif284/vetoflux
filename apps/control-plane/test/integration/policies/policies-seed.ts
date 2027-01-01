@@ -1,4 +1,8 @@
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
+import {
+  PolicyStatuses,
+  type PolicyStatus,
+} from "../../../src/modules/policies/domain/enums/policy-status.enum.ts";
 import { PolicyRule } from "../../../src/modules/policies/domain/entities/policy-rule.entity.ts";
 import type { IPolicyRuleInput } from "../../../src/modules/policies/application/ports/use-cases/update-draft.use-case.port.ts";
 import { PolicyVersionId } from "../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
@@ -54,8 +58,8 @@ export async function storeBundle(
     WHERE id = ${id.value}::uuid`;
 }
 
-/** What publishing leaves in the database: the old version superseded, the new one active. */
-export async function publishDraft(
+/** Supersedes the published version and publishes this draft; the active pointer stays. */
+export async function publishVersion(
   db: PrismaClient | TransactionClient,
   workspaceId: string,
   id: PolicyVersionId,
@@ -69,9 +73,37 @@ export async function publishDraft(
     SET status = 'published', change_note = 'seeded', published_by = ${USER_A}::uuid,
         published_at = ${NOW}::timestamptz
     WHERE id = ${id.value}::uuid`;
+}
+
+/** What publishing leaves in the database: the old version superseded, the new one active. */
+export async function publishDraft(
+  db: PrismaClient | TransactionClient,
+  workspaceId: string,
+  id: PolicyVersionId,
+): Promise<void> {
+  await publishVersion(db, workspaceId, id);
   await db.$executeRaw`
     UPDATE workspaces SET active_policy_version_id = ${id.value}::uuid
     WHERE id = ${workspaceId}::uuid`;
+}
+
+/** A version without rules in the given status; it never touches the active pointer. */
+export async function seedVersion(
+  db: PrismaClient | TransactionClient,
+  version: { workspaceId: string; id: PolicyVersionId; versionNo: number; status: PolicyStatus },
+): Promise<void> {
+  const { workspaceId, id, versionNo, status } = version;
+  await db.$executeRaw`
+    INSERT INTO policy_versions (id, workspace_id, version_no, status, created_by, updated_at)
+    VALUES (${id.value}::uuid, ${workspaceId}::uuid, ${versionNo}::int, ${PolicyStatuses.DRAFT},
+            ${USER_A}::uuid, now())`;
+  if (status === PolicyStatuses.PUBLISHED || status === PolicyStatuses.SUPERSEDED) {
+    await publishVersion(db, workspaceId, id);
+  }
+  if (status === PolicyStatuses.SUPERSEDED || status === PolicyStatuses.DISCARDED) {
+    await db.$executeRaw`
+      UPDATE policy_versions SET status = ${status} WHERE id = ${id.value}::uuid`;
+  }
 }
 
 /** Returns once a query of `s4_app` waits for a lock, so the overlap in a race is certain. */
