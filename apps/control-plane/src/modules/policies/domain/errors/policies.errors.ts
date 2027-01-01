@@ -18,6 +18,13 @@ class PolicyAnswerError extends Error {
   }
 }
 
+/** Null when the error is not about an answer that cannot be trusted. */
+export function answerProblemOf(error: unknown): PolicyAnswerProblem | null {
+  return error instanceof DomainError && error.cause instanceof PolicyAnswerError
+    ? error.cause.code
+    : null;
+}
+
 function invalid(message: string, field: string, rule: ErrorRule): DomainError {
   return new DomainError(ErrorCodes.VALIDATION_FAILED, message, { details: [{ field, rule }] });
 }

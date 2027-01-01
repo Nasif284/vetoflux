@@ -19,3 +19,7 @@ export {
   UPDATE_DRAFT,
   type IUpdateDraft,
 } from "./application/ports/use-cases/update-draft.use-case.port.ts";
+export {
+  VALIDATE_DRAFT,
+  type IValidateDraft,
+} from "./application/ports/use-cases/validate-draft.use-case.port.ts";

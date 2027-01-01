@@ -1,5 +1,6 @@
+import { ErrorCodes, isDomainError } from "@vetoflux/errors";
 import type { PolicyVersion } from "../../domain/entities/policy-version.entity.ts";
-import { PoliciesErrors } from "../../domain/errors/policies.errors.ts";
+import { answerProblemOf, PoliciesErrors } from "../../domain/errors/policies.errors.ts";
 import { policyWarnings } from "../../domain/services/policy-warnings.ts";
 import { RuleSet } from "../../domain/services/rule-set.ts";
 import type { CompiledPolicy } from "../../domain/value-objects/compiled-policy.value-object.ts";
@@ -7,6 +8,10 @@ import type { IClock } from "../ports/services/clock.port.ts";
 import type { IPoliciesTransaction } from "../ports/services/policies-transaction.port.ts";
 import type { IPolicyValidator } from "../ports/services/policy-validator.port.ts";
 import type { IValidationRateLimiter } from "../ports/services/validation-rate-limiter.port.ts";
+import type {
+  IValidationReport,
+  IValidationReporter,
+} from "../ports/services/validation-reporter.port.ts";
 import type { IValidationSlots } from "../ports/services/validation-slots.port.ts";
 import type {
   IValidateDraft,
@@ -22,8 +27,12 @@ export interface IValidateDraftDeps {
   validator: IPolicyValidator;
   slots: IValidationSlots;
   rateLimiter: IValidationRateLimiter;
+  reporter: IValidationReporter;
   clock: IClock;
 }
+
+type Progress = Pick<IValidationReport, "versionNo" | "ruleCount">;
+type Outcome = Pick<IValidationReport, "problemCount" | "errorCode" | "answerProblem">;
 
 export class ValidateDraftUseCase implements IValidateDraft {
   readonly #deps: IValidateDraftDeps;
@@ -33,6 +42,31 @@ export class ValidateDraftUseCase implements IValidateDraft {
   }
 
   async execute(input: IValidateDraftInput): Promise<IValidateDraftResult> {
+    const startedAt = this.#deps.clock.now();
+    const progress: Progress = { versionNo: null, ruleCount: null };
+    let outcome: Outcome = { problemCount: 0, errorCode: null, answerProblem: null };
+    try {
+      const result = await this.#validateWithinLimits(input, progress);
+      outcome = { ...outcome, problemCount: result.warnings.length };
+      return result;
+    } catch (error) {
+      outcome = toFailedOutcome(error);
+      throw error;
+    } finally {
+      this.#deps.reporter.report({
+        requestId: input.requestId,
+        workspaceId: input.workspaceId.value,
+        ...progress,
+        ...outcome,
+        durationMs: this.#deps.clock.now().getTime() - startedAt.getTime(),
+      });
+    }
+  }
+
+  async #validateWithinLimits(
+    input: IValidateDraftInput,
+    progress: Progress,
+  ): Promise<IValidateDraftResult> {
     const caller = { workspaceId: input.workspaceId, userId: input.userId };
     // Security: S2 also judges live calls, so a loop of heavy drafts must not slow those down.
     const release = this.#deps.slots.acquire(caller);
@@ -44,16 +78,18 @@ export class ValidateDraftUseCase implements IValidateDraft {
       if (!allowed) {
         throw PoliciesErrors.validationRateLimited(retryAfterSeconds);
       }
-      return await this.#validate(input);
+      return await this.#validate(input, progress);
     } finally {
       release();
     }
   }
 
-  async #validate(input: IValidateDraftInput): Promise<IValidateDraftResult> {
+  async #validate(input: IValidateDraftInput, progress: Progress): Promise<IValidateDraftResult> {
     const asked = await this.#loadDraft(input);
     const { draft } = asked;
     const enabled = asked.rules.rules.filter((rule) => rule.isEnabled);
+    progress.versionNo = draft.versionNo.value;
+    progress.ruleCount = enabled.length;
     // Security: S2 calls an empty policy valid, but published it would allow almost every call.
     if (enabled.length === 0) {
       throw PoliciesErrors.noEnabledRule();
@@ -111,4 +147,16 @@ export class ValidateDraftUseCase implements IValidateDraft {
       return now;
     });
   }
+}
+
+function toFailedOutcome(error: unknown): Outcome {
+  if (!isDomainError(error)) {
+    return { problemCount: 0, errorCode: ErrorCodes.INTERNAL, answerProblem: null };
+  }
+  const isRefusal = error.code === ErrorCodes.RULE_INVALID;
+  return {
+    problemCount: isRefusal ? (error.details?.length ?? 0) : 0,
+    errorCode: error.code,
+    answerProblem: answerProblemOf(error),
+  };
 }

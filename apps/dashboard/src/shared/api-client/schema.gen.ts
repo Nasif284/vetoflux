@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{ws}/policies/draft/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PolicyDraftsController_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{ws}/tools": {
         parameters: {
             query?: never;
@@ -909,6 +925,29 @@ export interface components {
             secret?: string;
             /** @description For basic. Printable ASCII without ':'. */
             username?: string;
+        };
+        DraftValidationResponse: {
+            /** Format: date-time */
+            validatedAt: string;
+            /** @description The edit that was validated; publish names it. */
+            version: number;
+            /** @description Numbers the versions of the workspace. */
+            versionNo: number;
+            warnings: components["schemas"]["DraftWarningResponse"][];
+        };
+        DraftValidationResponseEnvelope: {
+            data: components["schemas"]["DraftValidationResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
+        DraftWarningResponse: {
+            /** @enum {string} */
+            code: "unguarded_argument" | "allow_has_no_effect" | "impossible_value" | "no_enforcing_rule" | "approvals_not_available";
+            column: number | null;
+            line: number | null;
+            /** @description Null: about the whole policy. */
+            ruleKey: string | null;
         };
         ErrorBody: {
             /** @enum {string} */
@@ -4364,6 +4403,100 @@ export interface operations {
             };
             /** @description VF_INTERNAL */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PolicyDraftsController_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftValidationResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_RULE_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_DEPENDENCY_UNAVAILABLE */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

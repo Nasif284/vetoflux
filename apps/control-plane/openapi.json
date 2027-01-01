@@ -921,6 +921,97 @@
         },
         "type": "object"
       },
+      "DraftValidationResponse": {
+        "properties": {
+          "validatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "description": "The edit that was validated; publish names it.",
+            "type": "integer"
+          },
+          "versionNo": {
+            "description": "Numbers the versions of the workspace.",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/DraftWarningResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "versionNo",
+          "version",
+          "validatedAt",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "DraftValidationResponseEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DraftValidationResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "The HTTP status, repeated in the body.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "DraftWarningResponse": {
+        "properties": {
+          "code": {
+            "enum": [
+              "unguarded_argument",
+              "allow_has_no_effect",
+              "impossible_value",
+              "no_enforcing_rule",
+              "approvals_not_available"
+            ],
+            "type": "string"
+          },
+          "column": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "line": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ruleKey": {
+            "description": "Null: about the whole policy.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "ruleKey",
+          "line",
+          "column"
+        ],
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -7336,6 +7427,123 @@
               }
             },
             "description": "VF_INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "policies"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{ws}/policies/draft/validate": {
+      "post": {
+        "operationId": "PolicyDraftsController_validate",
+        "parameters": [
+          {
+            "description": "Workspace id.",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "pattern": "^ws_[0-9a-f-]{36}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftValidationResponseEnvelope"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_VERSION_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_RULE_INVALID"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_INTERNAL"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "VF_DEPENDENCY_UNAVAILABLE"
           }
         },
         "security": [

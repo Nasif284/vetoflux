@@ -546,6 +546,19 @@ export const OPERATION_CONTRACTS: readonly IOperationContract[] = [
     errors: IN_WORKSPACE,
   },
   {
+    method: "post",
+    path: "/api/v1/workspaces/:ws/policies/draft/validate",
+    auth: "bearer",
+    success: { status: 200, schema: "DraftValidationResponseEnvelope" },
+    errors: [
+      ...IN_WORKSPACE,
+      "VF_RULE_INVALID",
+      "VF_VERSION_CONFLICT",
+      "VF_RATE_LIMITED",
+      "VF_DEPENDENCY_UNAVAILABLE",
+    ],
+  },
+  {
     method: "get",
     path: "/api/v1/rule-templates",
     auth: "bearer",

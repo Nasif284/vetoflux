@@ -23,15 +23,22 @@ import {
   type IPolicyRuleInput,
   type IUpdateDraft,
 } from "../../../application/ports/use-cases/update-draft.use-case.port.ts";
+import {
+  VALIDATE_DRAFT,
+  type IValidateDraft,
+} from "../../../application/ports/use-cases/validate-draft.use-case.port.ts";
 import { PolicyDraftsEndpoints } from "../endpoints/policy-drafts.endpoints.ts";
 import { toRuleTemplateUuid } from "../ids/rule-template-id.ts";
+import { toDraftValidationResponse } from "../presenters/draft-validation.presenter.ts";
 import { toPolicyVersionResponse } from "../presenters/policy-version.presenter.ts";
 import { CreateDraftRequest } from "../schemas/create-draft.request.ts";
+import type { IDraftValidationResponse } from "../schemas/draft-validation.response.ts";
 import type { PolicyRuleRequest } from "../schemas/policy-rule.request.ts";
 import type { IPolicyVersionResponse } from "../schemas/policy-version.response.ts";
 import { UpdateDraftRequest } from "../schemas/update-draft.request.ts";
 
 interface IClientRequest {
+  id: string;
   ip: string;
 }
 
@@ -57,17 +64,20 @@ export class PolicyDraftsController {
   readonly #getDraft: IGetDraft;
   readonly #updateDraft: IUpdateDraft;
   readonly #discardDraft: IDiscardDraft;
+  readonly #validateDraft: IValidateDraft;
 
   constructor(
     @Inject(CREATE_DRAFT) createDraft: ICreateDraft,
     @Inject(GET_DRAFT) getDraft: IGetDraft,
     @Inject(UPDATE_DRAFT) updateDraft: IUpdateDraft,
     @Inject(DISCARD_DRAFT) discardDraft: IDiscardDraft,
+    @Inject(VALIDATE_DRAFT) validateDraft: IValidateDraft,
   ) {
     this.#createDraft = createDraft;
     this.#getDraft = getDraft;
     this.#updateDraft = updateDraft;
     this.#discardDraft = discardDraft;
+    this.#validateDraft = validateDraft;
   }
 
   @Post()
@@ -118,5 +128,15 @@ export class PolicyDraftsController {
       ...context,
       ip: request.ip === "" ? null : request.ip,
     });
+  }
+
+  @Post("validate")
+  @Endpoint(PolicyDraftsEndpoints.validate)
+  async validate(
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+    @Req() request: IClientRequest,
+  ): Promise<IDraftValidationResponse> {
+    const result = await this.#validateDraft.execute({ ...context, requestId: request.id });
+    return toDraftValidationResponse(result);
   }
 }

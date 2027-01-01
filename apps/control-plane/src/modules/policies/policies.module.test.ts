@@ -1,7 +1,9 @@
 import { Test, type TestingModule } from "@nestjs/testing";
-import { describe, expect, it } from "vitest";
+import { createLogger } from "@vetoflux/logger";
+import { describe, expect, it, vi } from "vitest";
 import { aConfig } from "../../../test/builders/config.builder.ts";
 import { ConfigModule } from "../../shared/infrastructure/config/config.module.ts";
+import { LoggerModule } from "../../shared/infrastructure/logging/logger.module.ts";
 import { PrismaModule } from "../../shared/infrastructure/prisma/prisma.module.ts";
 import { CREATE_DRAFT } from "./application/ports/use-cases/create-draft.use-case.port.ts";
 import { DISCARD_DRAFT } from "./application/ports/use-cases/discard-draft.use-case.port.ts";
@@ -16,6 +18,9 @@ import { UpdateDraftUseCase } from "./application/use-cases/update-draft.use-cas
 import { PolicyDraftsController } from "./interface/http/controllers/policy-drafts.controller.ts";
 import { RuleTemplatesController } from "./interface/http/controllers/rule-templates.controller.ts";
 import { PoliciesModule } from "./policies.module.ts";
+import { VALIDATE_DRAFT } from "./application/ports/use-cases/validate-draft.use-case.port.ts";
+import { ValidateDraftUseCase } from "./application/use-cases/validate-draft.use-case.ts";
+import { GrpcPolicyValidator } from "./infrastructure/services/grpc/grpc-policy-validator.ts";
 
 const USE_CASES = [
   ["CreateDraft", CREATE_DRAFT, CreateDraftUseCase],
@@ -23,11 +28,17 @@ const USE_CASES = [
   ["UpdateDraft", UPDATE_DRAFT, UpdateDraftUseCase],
   ["DiscardDraft", DISCARD_DRAFT, DiscardDraftUseCase],
   ["ListRuleTemplates", LIST_RULE_TEMPLATES, ListRuleTemplatesUseCase],
+  ["ValidateDraft", VALIDATE_DRAFT, ValidateDraftUseCase],
 ] as const;
 
 async function compile(): Promise<TestingModule> {
   return Test.createTestingModule({
-    imports: [ConfigModule.forRoot(aConfig().build()), PrismaModule, PoliciesModule],
+    imports: [
+      LoggerModule.forRoot(createLogger({ service: "control-plane", level: "fatal" })),
+      ConfigModule.forRoot(aConfig().build()),
+      PrismaModule,
+      PoliciesModule,
+    ],
   }).compile();
 }
 
@@ -37,6 +48,20 @@ describe("PoliciesModule", () => {
 
     expect(moduleRef.get(token, { strict: false })).toBeInstanceOf(useCase);
     await moduleRef.close();
+  });
+
+  it("closes the connection to the policy engine when the module closes", async () => {
+    const close = vi.spyOn(GrpcPolicyValidator.prototype, "close");
+    try {
+      const moduleRef = await compile();
+      expect(close).not.toHaveBeenCalled();
+
+      await moduleRef.close();
+
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      close.mockRestore();
+    }
   });
 
   it("registers exactly these two controllers", () => {

@@ -5,6 +5,7 @@ import { InMemoryPoliciesStore } from "../../../../../test/fakes/policies/reposi
 import { FakeValidationRateLimiter } from "../../../../../test/fakes/policies/services/fake-validation-rate-limiter.ts";
 import { FakeValidationSlots } from "../../../../../test/fakes/policies/services/fake-validation-slots.ts";
 import { InMemoryPoliciesTransaction } from "../../../../../test/fakes/policies/services/in-memory-policies-transaction.ts";
+import { RecordingValidationReporter } from "../../../../../test/fakes/policies/services/recording-validation-reporter.ts";
 import { ScriptedPolicyValidator } from "../../../../../test/fakes/policies/services/scripted-policy-validator.ts";
 import {
   BUNDLE_BYTES,
@@ -31,6 +32,7 @@ import type {
 } from "../ports/services/policy-validator.port.ts";
 import type { IPolicyRuleInput } from "../ports/use-cases/update-draft.use-case.port.ts";
 import type { IValidateDraftInput } from "../ports/use-cases/validate-draft.use-case.port.ts";
+import type { IValidationReport } from "../ports/services/validation-reporter.port.ts";
 import { ValidateDraftUseCase } from "./validate-draft.use-case.ts";
 
 const T0 = new Date("2026-12-31T10:00:00Z");
@@ -73,12 +75,15 @@ function setup(rules: readonly IPolicyRuleInput[] = RULES) {
   validator.watchTransaction(() => transaction.isOpen);
   const slots = new FakeValidationSlots();
   const rateLimiter = new FakeValidationRateLimiter();
+  const reporter = new RecordingValidationReporter();
+  const clock = new FixedClock(T1);
   const validateDraft = new ValidateDraftUseCase({
     transaction,
     validator,
     slots,
     rateLimiter,
-    clock: new FixedClock(T1),
+    reporter,
+    clock,
   });
   const draft = store.seedVersion({
     workspaceId: WORKSPACE_ID,
@@ -127,6 +132,8 @@ function setup(rules: readonly IPolicyRuleInput[] = RULES) {
     validator,
     slots,
     rateLimiter,
+    reporter,
+    clock,
     validateDraft,
     draft,
     answer,
@@ -540,5 +547,178 @@ describe("ValidateDraft: a valid draft", () => {
         column: null,
       },
     ]);
+  });
+});
+
+describe("ValidateDraft: one report for every validation", () => {
+  const SECONDS = 2;
+  const BEFORE_THE_DRAFT = { versionNo: null, ruleCount: null, durationMs: 0 };
+
+  function aReport(change: Partial<IValidationReport>): IValidationReport {
+    return {
+      requestId: REQUEST_ID,
+      workspaceId: WORKSPACE_ID.value,
+      versionNo: 3,
+      ruleCount: 3,
+      problemCount: 0,
+      durationMs: SECONDS * 1000,
+      errorCode: null,
+      answerProblem: null,
+      ...change,
+    };
+  }
+
+  // The clock moves while S2 works, so the duration is the difference of two readings.
+  function aSlowSetup(rules: readonly IPolicyRuleInput[] = RULES) {
+    const context = setup(rules);
+    context.validator.duringNextCall(() => {
+      context.clock.advanceSeconds(SECONDS);
+      return Promise.resolve();
+    });
+    return context;
+  }
+
+  function assertReported(
+    { reporter }: ReturnType<typeof setup>,
+    change: Partial<IValidationReport>,
+  ): void {
+    expect(reporter.reports).toStrictEqual([aReport(change)]);
+    expect(JSON.stringify(reporter.reports)).not.toMatch(LEAKED);
+  }
+
+  it("reports a valid draft with the number of its warnings", async () => {
+    const context = aSlowSetup([
+      aRuleInput({ ruleKey: "aa", action: RuleActions.ALLOW, expression: PRIVATE_EXPRESSION }),
+      aRuleInput({ ruleKey: "off", isEnabled: false }),
+    ]);
+    context.answer((policy) => ({
+      ...validAnswerFor(policy),
+      warnings: [
+        problem("aa", PolicyWarnings.ALLOW_HAS_NO_EFFECT),
+        problem("aa", PolicyWarnings.UNGUARDED_ARGUMENT),
+      ],
+    }));
+
+    await context.validateDraft.execute(INPUT);
+
+    assertReported(context, { ruleCount: 1, problemCount: 3 });
+  });
+
+  it("reports refused rules with the number of errors", async () => {
+    const context = aSlowSetup();
+    context.answer(() =>
+      refusalOf(
+        [
+          problem("beta", RuleProblems.SYNTAX),
+          problem("alpha", RuleProblems.UNKNOWN_FIELD),
+          problem("gamma", RuleProblems.TOO_COMPLEX),
+        ],
+        [problem("beta", PolicyWarnings.ALLOW_HAS_NO_EFFECT)],
+      ),
+    );
+
+    await rejectionOf(context.validateDraft.execute(INPUT));
+
+    assertReported(context, { problemCount: 3, errorCode: ErrorCodes.RULE_INVALID });
+  });
+
+  it("reports a validation without a free slot", async () => {
+    const context = setup();
+    context.slots.isFull = true;
+
+    await rejectionOf(context.validateDraft.execute(INPUT));
+
+    assertReported(context, { ...BEFORE_THE_DRAFT, errorCode: ErrorCodes.RATE_LIMITED });
+  });
+
+  it("reports a rate limited validation", async () => {
+    const context = setup();
+    for (let i = 0; i < 10; i += 1) {
+      await context.rateLimiter.hit(INPUT);
+    }
+
+    await rejectionOf(context.validateDraft.execute(INPUT));
+
+    assertReported(context, { ...BEFORE_THE_DRAFT, errorCode: ErrorCodes.RATE_LIMITED });
+  });
+
+  it("reports a validation without a draft", async () => {
+    const context = setup();
+    context.store.versions.clear();
+
+    await rejectionOf(context.validateDraft.execute(INPUT));
+
+    assertReported(context, { ...BEFORE_THE_DRAFT, errorCode: ErrorCodes.NOT_FOUND });
+  });
+
+  it("reports a draft without an enabled rule, with no rule counted", async () => {
+    const context = setup([aRuleInput({ isEnabled: false })]);
+
+    await rejectionOf(context.validateDraft.execute(INPUT));
+
+    expect(context.reporter.reports).toHaveLength(1);
+    expect(context.reporter.reports[0]).toMatchObject({
+      versionNo: 3,
+      ruleCount: 0,
+      errorCode: ErrorCodes.RULE_INVALID,
+      answerProblem: null,
+    });
+  });
+
+  it.each([
+    ["S2 times out", PoliciesErrors.validationTooSlow()],
+    ["S2 is unreachable", PoliciesErrors.policyEngineUnavailable()],
+  ])("reports that %s", async (_name, failure) => {
+    const context = aSlowSetup();
+    context.validator.willFail(failure);
+
+    await rejectionOf(context.validateDraft.execute(INPUT));
+
+    assertReported(context, { errorCode: ErrorCodes.DEPENDENCY_UNAVAILABLE });
+  });
+
+  it("reports why an answer of S2 was not trusted", async () => {
+    const context = aSlowSetup();
+    context.answer((policy) => validAnswerFor(policy, { statedHash: OTHER_HASH }));
+
+    await rejectionOf(context.validateDraft.execute(INPUT));
+
+    assertReported(context, {
+      errorCode: ErrorCodes.DEPENDENCY_UNAVAILABLE,
+      answerProblem: PolicyAnswerProblems.BUNDLE_HASH,
+    });
+  });
+
+  it("reports a draft that changed during the check", async () => {
+    const context = setup();
+    context.validator.duringNextCall(async () => {
+      context.clock.advanceSeconds(SECONDS);
+      await context.editDraft();
+    });
+    context.answer((policy) => validAnswerFor(policy));
+
+    await rejectionOf(context.validateDraft.execute(INPUT));
+
+    assertReported(context, { errorCode: ErrorCodes.VERSION_CONFLICT });
+  });
+
+  it("reports an unexpected error of the validator as internal, and passes it on", async () => {
+    const context = aSlowSetup();
+    const failure = new Error(PRIVATE_EXPRESSION);
+    context.validator.willFail(failure);
+
+    await expect(context.validateDraft.execute(INPUT)).rejects.toBe(failure);
+
+    assertReported(context, { errorCode: ErrorCodes.INTERNAL });
+  });
+
+  it("reports a rate limiter that cannot count", async () => {
+    const context = setup();
+    const failure = new Error("the limiter cannot count");
+    context.rateLimiter.failWith(failure);
+
+    await expect(context.validateDraft.execute(INPUT)).rejects.toBe(failure);
+
+    assertReported(context, { ...BEFORE_THE_DRAFT, errorCode: ErrorCodes.INTERNAL });
   });
 });

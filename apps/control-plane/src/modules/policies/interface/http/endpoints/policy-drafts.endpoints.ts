@@ -7,6 +7,7 @@ import {
 } from "../../../../../shared/interface/http/decorators/endpoint.decorator.ts";
 import { PoliciesMessages } from "../messages/policies.messages.ts";
 import { CreateDraftRequest } from "../schemas/create-draft.request.ts";
+import { DraftValidationResponseDoc } from "../schemas/draft-validation.response.ts";
 import { PolicyVersionResponseDoc } from "../schemas/policy-version.response.ts";
 import { UpdateDraftRequest } from "../schemas/update-draft.request.ts";
 
@@ -44,5 +45,17 @@ export const PolicyDraftsEndpoints = {
     access: MANAGE_POLICIES,
     status: HttpStatus.OK,
     message: PoliciesMessages.DRAFT_DISCARDED,
+  },
+  validate: {
+    access: MANAGE_POLICIES,
+    status: HttpStatus.OK,
+    message: PoliciesMessages.DRAFT_VALIDATED,
+    response: DraftValidationResponseDoc,
+    errors: [
+      ErrorCodes.RULE_INVALID,
+      ErrorCodes.VERSION_CONFLICT,
+      ErrorCodes.RATE_LIMITED,
+      ErrorCodes.DEPENDENCY_UNAVAILABLE,
+    ],
   },
 } as const satisfies Record<string, EndpointOptions>;

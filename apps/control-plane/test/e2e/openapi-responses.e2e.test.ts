@@ -6,6 +6,9 @@ import type { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { aConfig } from "../builders/config.builder.ts";
 import { aTestApp } from "../builders/test-app.builder.ts";
+import { aRuleInput } from "../builders/policy-draft.builder.ts";
+import { LoopbackPolicyEngine } from "../fakes/policies/services/loopback-policy-engine.ts";
+import { call } from "./fixtures/agents-upstreams-e2e.fixtures.ts";
 import { responseSchema, schemaProblems } from "./fixtures/openapi-schema-check.ts";
 import {
   dataOf,
@@ -182,6 +185,48 @@ describe("real responses match the committed OpenAPI document", () => {
     expect([noToken.statusCode, invalid.statusCode]).toEqual([401, 400]);
     expectDocumented("get", "/api/v1/me", noToken);
     expectDocumented("post", "/api/v1/workspaces", invalid);
+  });
+
+  it("matches for a draft validation, also with a refused rule", async () => {
+    const engine = await LoopbackPolicyEngine.start();
+    try {
+      const withEngine = aConfig()
+        .with({
+          DATABASE_URL: requireUrl(urls, "s4_app"),
+          POLICY_ENGINE_ADDRESS: engine.address,
+        })
+        .build();
+      const ownApp = await aTestApp().withConfig(withEngine).build();
+      apps.push(ownApp);
+      const ownWorld = new WorkspaceWorld(ownApp, admin, withEngine);
+      const owner = await ownWorld.signUp();
+      const workspace = await ownWorld.createWorkspace(owner);
+      const draft = `/workspaces/${workspace.id}/policies/draft`;
+      await call(ownWorld, owner, "POST", draft, {});
+      await call(ownWorld, owner, "PUT", draft, {
+        version: 1,
+        rules: [aRuleInput({ action: "log_only" })],
+      });
+
+      const valid = await call(ownWorld, owner, "POST", `${draft}/validate`);
+      engine.script = () => ({
+        response: {
+          valid: false,
+          errors: [{ ruleKey: "block-drop", code: 1, line: 1, column: 2, message: "no" }],
+          warnings: [],
+          compiledBundle: Buffer.alloc(0),
+          bundleHash: Buffer.alloc(0),
+        },
+      });
+      const refused = await call(ownWorld, owner, "POST", `${draft}/validate`);
+
+      expect([valid.statusCode, refused.statusCode]).toEqual([200, 422]);
+      const path = "/api/v1/workspaces/{ws}/policies/draft/validate";
+      expectDocumented("post", path, valid);
+      expectDocumented("post", path, refused);
+    } finally {
+      engine.stop();
+    }
   });
 
   it("matches for the health probes", async () => {

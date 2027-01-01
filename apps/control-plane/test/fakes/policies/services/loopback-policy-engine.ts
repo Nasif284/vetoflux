@@ -59,15 +59,21 @@ export function validAnswerTo(
 export class LoopbackPolicyEngine {
   readonly received: IReceivedValidate[] = [];
   /** Gets the question and its position, starting at 0. */
-  script: (request: ValidatePolicyRequest, index: number) => ValidateReply = (request) => ({
+  script: (
+    request: ValidatePolicyRequest,
+    index: number,
+  ) => ValidateReply | Promise<ValidateReply> = (request) => ({
     response: validAnswerTo(request),
   });
   readonly #server = new Server();
   #port = 0;
 
-  static async start(port = 0): Promise<LoopbackPolicyEngine> {
+  static async start(
+    port = 0,
+    credentials: ServerCredentials = ServerCredentials.createInsecure(),
+  ): Promise<LoopbackPolicyEngine> {
     const engine = new LoopbackPolicyEngine();
-    await engine.#listen(port);
+    await engine.#listen(port, credentials);
     return engine;
   }
 
@@ -83,25 +89,26 @@ export class LoopbackPolicyEngine {
     this.#server.forceShutdown();
   }
 
-  #listen(port: number): Promise<void> {
+  #listen(port: number, credentials: ServerCredentials): Promise<void> {
     const validatePolicy: handleUnaryCall<ValidatePolicyRequest, ValidatePolicyResponse> = (
       call,
       callback,
     ) => {
       const index = this.received.length;
       this.received.push({ request: call.request, metadata: call.metadata });
-      const reply = this.script(call.request, index);
-      if ("response" in reply) {
-        callback(null, reply.response);
-      } else if ("status" in reply) {
-        const { status: code, details = "refused", metadata } = reply;
-        callback({ code, details, ...(metadata === undefined ? {} : { metadata }) });
-      }
+      void Promise.resolve(this.script(call.request, index)).then((reply) => {
+        if ("response" in reply) {
+          callback(null, reply.response);
+        } else if ("status" in reply) {
+          const { status: code, details = "refused", metadata } = reply;
+          callback({ code, details, ...(metadata === undefined ? {} : { metadata }) });
+        }
+      });
     };
     this.#server.addService(PolicyEngineService, { validatePolicy });
     return new Promise((resolve, reject) => {
       const address = `127.0.0.1:${String(port)}`;
-      this.#server.bindAsync(address, ServerCredentials.createInsecure(), (error, bound) => {
+      this.#server.bindAsync(address, credentials, (error, bound) => {
         if (error === null) {
           this.#port = bound;
           resolve();
