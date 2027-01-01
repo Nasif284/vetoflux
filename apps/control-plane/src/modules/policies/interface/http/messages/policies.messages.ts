@@ -1,0 +1,7 @@
+export const PoliciesMessages = Object.freeze({
+  DRAFT_CREATED: "Policy draft created.",
+  DRAFT_RETRIEVED: "Policy draft retrieved.",
+  DRAFT_UPDATED: "Policy draft updated.",
+  DRAFT_DISCARDED: "Policy draft discarded.",
+  TEMPLATES_RETRIEVED: "Rule templates retrieved.",
+} as const);

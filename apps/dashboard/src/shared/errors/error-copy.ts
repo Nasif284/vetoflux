@@ -84,6 +84,7 @@ const API_ERROR_COPY_TABLE = {
   VF_ALREADY_REVIEWED: null,
   VF_POLICY_VERSION_UNKNOWN: null,
   VF_TOO_MANY_RULES: null,
+  VF_DRAFT_EXISTS: null,
   UNKNOWN_ERROR: null,
 } as const satisfies Record<ApiErrorCode | "UNKNOWN_ERROR", ErrorCopyEntry>;
 

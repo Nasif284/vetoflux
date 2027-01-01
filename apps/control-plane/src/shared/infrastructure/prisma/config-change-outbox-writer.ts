@@ -18,6 +18,8 @@ export interface IConfigChangeRecord {
   summary: string;
   /** The version this change produced; 0 when it requested no publication. */
   configVersion: bigint;
+  /** Only for changes of a policy version. */
+  policyVersionNo?: number;
 }
 
 export async function writeConfigChange(
@@ -34,7 +36,7 @@ export async function writeConfigChange(
     changedFields: [...record.changedFields],
     summary: record.summary,
     configVersion: record.configVersion,
-    policyVersionNo: 0,
+    policyVersionNo: record.policyVersionNo ?? 0,
   });
 
   await tx.$executeRaw`

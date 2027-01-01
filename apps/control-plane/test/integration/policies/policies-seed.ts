@@ -1,0 +1,90 @@
+import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
+import { PolicyRule } from "../../../src/modules/policies/domain/entities/policy-rule.entity.ts";
+import type { IPolicyRuleInput } from "../../../src/modules/policies/application/ports/use-cases/update-draft.use-case.port.ts";
+import { PolicyVersionId } from "../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
+import { UserId } from "../../../src/shared/domain/value-objects/user-id.value-object.ts";
+import { WorkspaceId } from "../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
+import type { TransactionClient } from "../../../src/shared/infrastructure/prisma/rls-context.ts";
+import { aRuleInput } from "../../builders/policy-draft.builder.ts";
+import {
+  rowId,
+  seedUsersAndWorkspaces,
+  USER_A,
+  USER_B,
+  WORKSPACE_A,
+  WORKSPACE_B,
+} from "../upstreams/upstreams-seed.ts";
+
+export const SCOPE_A = {
+  workspaceId: WorkspaceId.create(WORKSPACE_A),
+  userId: UserId.create(USER_A),
+};
+export const SCOPE_B = {
+  workspaceId: WorkspaceId.create(WORKSPACE_B),
+  userId: UserId.create(USER_B),
+};
+export const NOW = new Date("2026-12-31T09:00:00Z");
+export const LATER = new Date("2026-12-31T10:00:00Z");
+export const BUNDLE = new Uint8Array([1, 2, 3, 4]);
+
+/** Deleting the workspaces empties the policy tables too. */
+export async function seedPolicyTenants(admin: PrismaClient): Promise<void> {
+  await seedUsersAndWorkspaces(admin);
+}
+
+export function versionId(n: number): PolicyVersionId {
+  return PolicyVersionId.create(rowId(n));
+}
+
+export function aRule(n: number, overrides: Partial<IPolicyRuleInput> = {}): PolicyRule {
+  return PolicyRule.create({
+    ...aRuleInput({ ruleKey: `rule-${String(n)}`, ...overrides }),
+    id: rowId(n),
+  });
+}
+
+export async function storeBundle(
+  db: PrismaClient | TransactionClient,
+  id: PolicyVersionId,
+): Promise<void> {
+  await db.$executeRaw`
+    UPDATE policy_versions
+    SET compiled_bundle = ${BUNDLE}::bytea, bundle_hash = sha256(${BUNDLE}::bytea),
+        validated_at = ${NOW}::timestamptz
+    WHERE id = ${id.value}::uuid`;
+}
+
+/** What publishing leaves in the database: the old version superseded, the new one active. */
+export async function publishDraft(
+  db: PrismaClient | TransactionClient,
+  workspaceId: string,
+  id: PolicyVersionId,
+): Promise<void> {
+  await db.$executeRaw`
+    UPDATE policy_versions SET status = 'superseded'
+    WHERE workspace_id = ${workspaceId}::uuid AND status = 'published'`;
+  await storeBundle(db, id);
+  await db.$executeRaw`
+    UPDATE policy_versions
+    SET status = 'published', change_note = 'seeded', published_by = ${USER_A}::uuid,
+        published_at = ${NOW}::timestamptz
+    WHERE id = ${id.value}::uuid`;
+  await db.$executeRaw`
+    UPDATE workspaces SET active_policy_version_id = ${id.value}::uuid
+    WHERE id = ${workspaceId}::uuid`;
+}
+
+/** Returns once a query of `s4_app` waits for a lock, so the overlap in a race is certain. */
+export async function untilAppWaitsForLock(admin: PrismaClient): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const rows = await admin.$queryRaw<{ waiting: bigint }[]>`
+      SELECT count(*) AS waiting FROM pg_stat_activity
+      WHERE usename = 's4_app' AND datname = current_database() AND wait_event_type = 'Lock'`;
+    if ((rows[0]?.waiting ?? 0n) > 0n) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error("test setup: no query of s4_app waited for a lock");
+}

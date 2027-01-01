@@ -75,6 +75,10 @@ codes:
     http_status: 409
     retryable: false
     description: The tool definition was already approved or rejected (s4-tools-config-publish §2.6)
+  - code: VF_DRAFT_EXISTS
+    http_status: 409
+    retryable: false
+    description: The workspace already has a policy draft (s4-policies §3.5)
   - code: VF_LAST_OWNER
     http_status: 409
     retryable: false

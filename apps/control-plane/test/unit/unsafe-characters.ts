@@ -1,0 +1,40 @@
+/** Characters no rule text or change note may hold; newline, return and tab are not listed. */
+export const UNSAFE_CHARACTERS: [string, string][] = [
+  ["a NUL", "\u0000"],
+  ["a bell", "\u0007"],
+  ["a vertical tab", "\u000B"],
+  ["a form feed", "\u000C"],
+  ["an escape", "\u001B"],
+  ["a delete", "\u007F"],
+  ["a next line", "\u0085"],
+  ["a line separator", "\u2028"],
+  ["a paragraph separator", "\u2029"],
+  ["an Arabic letter mark", "\u061C"],
+  ["a left-to-right mark", "\u200E"],
+  ["a right-to-left mark", "\u200F"],
+  ["a left-to-right embedding", "\u202A"],
+  ["a right-to-left override", "\u202E"],
+  ["a left-to-right isolate", "\u2066"],
+  ["a pop directional isolate", "\u2069"],
+  ["a soft hyphen", "\u00AD"],
+  ["a combining grapheme joiner", "\u034F"],
+  ["a Hangul filler", "\u3164"],
+  ["a zero-width space", "\u200B"],
+  ["a word joiner", "\u2060"],
+  ["a byte order mark", "\uFEFF"],
+  ["a tag letter", "\u{E0041}"],
+  ["a lone high surrogate", "\uD800"],
+  ["a lone low surrogate", "\uDC00"],
+];
+
+/** Fine in a message (Indic and Persian text, emoji), but never in an expression. */
+export const UNSAFE_IN_EXPRESSIONS: [string, string][] = [
+  ["a zero-width non-joiner", "\u200C"],
+  ["a zero-width joiner", "\u200D"],
+  ["an emoji variation selector", "\uFE0F"],
+  ["a no-break space", "\u00A0"],
+  ["a thin space", "\u2009"],
+  ["an ideographic space", "\u3000"],
+  ["a blank Braille pattern", "\u2800"],
+  ["a return without a newline", "\r"],
+];

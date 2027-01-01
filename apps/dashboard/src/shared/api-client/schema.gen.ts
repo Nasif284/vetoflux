@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rule-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RuleTemplatesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -418,6 +434,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["MembersController_changeRole"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws}/policies/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PolicyDraftsController_get"];
+        put: operations["PolicyDraftsController_update"];
+        post: operations["PolicyDraftsController_create"];
+        delete: operations["PolicyDraftsController_discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{ws}/tools": {
@@ -825,6 +857,10 @@ export interface components {
             /** @description Micros per session; null means no cap. */
             sessionBudgetMicros?: number | null;
         };
+        CreateDraftRequest: {
+            /** @description Published version to copy. Without it, the active one, or no rules. */
+            fromVersionNo?: number;
+        };
         CreateInviteRequest: {
             /** Format: email */
             email: string;
@@ -876,7 +912,7 @@ export interface components {
         };
         ErrorBody: {
             /** @enum {string} */
-            code: "VF_VALIDATION_FAILED" | "VF_OAUTH_STATE_INVALID" | "VF_OAUTH_EMAIL_UNVERIFIED" | "VF_TOKEN_INVALID" | "VF_UNAUTHENTICATED" | "VF_KEY_INVALID" | "VF_TOKEN_EXPIRED" | "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" | "VF_REFRESH_REUSED" | "VF_FORBIDDEN" | "VF_UPSTREAM_NOT_GRANTED" | "VF_NOT_FOUND" | "VF_VERSION_CONFLICT" | "VF_CONFLICT" | "VF_IN_USE" | "VF_KEY_LIMIT" | "VF_ALREADY_REVIEWED" | "VF_LAST_OWNER" | "VF_INVITE_EXPIRED" | "VF_LENGTH_REQUIRED" | "VF_PAYLOAD_TOO_LARGE" | "VF_RULE_INVALID" | "VF_DRAFT_NOT_VALIDATED" | "VF_UPSTREAM_UNREACHABLE" | "VF_CREDENTIAL_REJECTED" | "VF_UPSTREAM_INVALID_RESPONSE" | "VF_RATE_LIMITED" | "VF_INTERNAL" | "VF_GATEWAY_UNAVAILABLE" | "VF_DEPENDENCY_UNAVAILABLE" | "VF_POLICY_BLOCKED" | "VF_APPROVAL_PENDING" | "VF_BUDGET_EXCEEDED" | "VF_LOOP_DETECTED" | "VF_TOOL_HELD" | "VF_APPROVAL_REJECTED" | "VF_CALL_LIMIT_REACHED" | "VF_TOOL_DISABLED" | "VF_POLICY_VERSION_UNKNOWN" | "VF_TOO_MANY_RULES";
+            code: "VF_VALIDATION_FAILED" | "VF_OAUTH_STATE_INVALID" | "VF_OAUTH_EMAIL_UNVERIFIED" | "VF_TOKEN_INVALID" | "VF_UNAUTHENTICATED" | "VF_KEY_INVALID" | "VF_TOKEN_EXPIRED" | "VF_INVALID_CREDENTIALS" | "VF_ACCOUNT_LOCKED" | "VF_REFRESH_REUSED" | "VF_FORBIDDEN" | "VF_UPSTREAM_NOT_GRANTED" | "VF_NOT_FOUND" | "VF_VERSION_CONFLICT" | "VF_CONFLICT" | "VF_IN_USE" | "VF_KEY_LIMIT" | "VF_ALREADY_REVIEWED" | "VF_DRAFT_EXISTS" | "VF_LAST_OWNER" | "VF_INVITE_EXPIRED" | "VF_LENGTH_REQUIRED" | "VF_PAYLOAD_TOO_LARGE" | "VF_RULE_INVALID" | "VF_DRAFT_NOT_VALIDATED" | "VF_UPSTREAM_UNREACHABLE" | "VF_CREDENTIAL_REJECTED" | "VF_UPSTREAM_INVALID_RESPONSE" | "VF_RATE_LIMITED" | "VF_INTERNAL" | "VF_GATEWAY_UNAVAILABLE" | "VF_DEPENDENCY_UNAVAILABLE" | "VF_POLICY_BLOCKED" | "VF_APPROVAL_PENDING" | "VF_BUDGET_EXCEEDED" | "VF_LOOP_DETECTED" | "VF_TOOL_HELD" | "VF_APPROVAL_REJECTED" | "VF_CALL_LIMIT_REACHED" | "VF_TOOL_DISABLED" | "VF_POLICY_VERSION_UNKNOWN" | "VF_TOO_MANY_RULES";
             details?: components["schemas"]["ErrorDetailResponse"][];
             /** @description Also in the `x-request-id` response header. */
             requestId: string;
@@ -1073,6 +1109,69 @@ export interface components {
             totalItems: number;
             totalPages: number;
         };
+        PolicyRuleRequest: {
+            /** @enum {string} */
+            action: "allow" | "block" | "require_approval" | "log_only";
+            /** @description Shown to the agent when this rule decides. */
+            agentMessage?: string;
+            /** @description Required for require_approval, refused for every other action. */
+            approvalRoute?: string;
+            description?: string;
+            /** @description CEL expression, at most 4096 bytes in UTF-8. Validating the draft checks it. */
+            expression: string;
+            isEnabled: boolean;
+            name: string;
+            /** @description The lowest number comes first. */
+            priority: number;
+            /** @description Unique in the policy. */
+            ruleKey: string;
+            /** @description The template this rule was made from. */
+            templateId?: string;
+        };
+        PolicyRuleResponse: {
+            /** @enum {string} */
+            action: "allow" | "block" | "require_approval" | "log_only";
+            agentMessage: string | null;
+            approvalRoute: string | null;
+            description: string | null;
+            expression: string;
+            isEnabled: boolean;
+            name: string;
+            priority: number;
+            ruleKey: string;
+            templateId: string | null;
+        };
+        PolicyVersionResponse: {
+            basedOnVersionNo: number | null;
+            changeNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            publishedBy: string | null;
+            /** @description By priority, then key. */
+            rules: components["schemas"]["PolicyRuleResponse"][];
+            /** @enum {string} */
+            status: "draft" | "published" | "superseded" | "discarded";
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Null: not validated since the last edit.
+             */
+            validatedAt: string | null;
+            /** @description Counts the edits; send it with the next one. */
+            version: number;
+            /** @description Numbers the versions of the workspace. */
+            versionNo: number;
+        };
+        PolicyVersionResponseEnvelope: {
+            data: components["schemas"]["PolicyVersionResponse"];
+            message: string;
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
+        };
         PreviewInviteRequest: {
             /** @description From the `#token=` fragment of the invite link. */
             token: string;
@@ -1118,6 +1217,34 @@ export interface components {
             authType: "none" | "bearer" | "custom_header" | "basic";
             /** @description Required unless authType is none. */
             credential?: components["schemas"]["CredentialRequest"];
+        };
+        RuleTemplateParameterResponse: {
+            /** @description Null: the person has to give a value. */
+            default: (string | null) | number;
+            name: string;
+            /** @enum {string} */
+            type: "number" | "text" | "route";
+        };
+        RuleTemplateResponse: {
+            /** @enum {string} */
+            category: "sql" | "payments" | "pii" | "injection" | "budget" | "general";
+            /** @enum {string} */
+            defaultAction: "allow" | "block" | "require_approval" | "log_only";
+            description: string;
+            /** @description A CEL expression with places for the parameters. */
+            expressionTemplate: string;
+            id: string;
+            key: string;
+            name: string;
+            parameters: components["schemas"]["RuleTemplateParameterResponse"][];
+            templateVersion: number;
+        };
+        RuleTemplateResponsePage: {
+            data: components["schemas"]["RuleTemplateResponse"][];
+            message: string;
+            meta: components["schemas"]["PageMeta"];
+            /** @description The HTTP status, repeated in the body. */
+            statusCode: number;
         };
         SessionResponse: {
             accessToken: string;
@@ -1335,6 +1462,12 @@ export interface components {
             /** @enum {string} */
             status?: "active" | "paused";
             /** @description The agent's `version` as last read. */
+            version: number;
+        };
+        UpdateDraftRequest: {
+            /** @description Replaces every rule of the draft. */
+            rules: components["schemas"]["PolicyRuleRequest"][];
+            /** @description The version last read. */
             version: number;
         };
         UpdateProfileRequest: {
@@ -2417,6 +2550,58 @@ export interface operations {
             };
             /** @description VF_INVITE_EXPIRED */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RuleTemplatesController_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, 1–10000; default 1. */
+                page?: string;
+                /** @description Page size, 1–100; default 50. */
+                limit?: string;
+                category?: "sql" | "payments" | "pii" | "injection" | "budget" | "general";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTemplateResponsePage"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3872,6 +4057,300 @@ export interface operations {
             };
             /** @description VF_PAYLOAD_TOO_LARGE */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PolicyDraftsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyVersionResponseEnvelope"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PolicyDraftsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDraftRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyVersionResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PolicyDraftsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDraftRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyVersionResponseEnvelope"];
+                };
+            };
+            /** @description VF_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_DRAFT_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PolicyDraftsController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace id. */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description VF_UNAUTHENTICATED, VF_TOKEN_EXPIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VF_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

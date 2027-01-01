@@ -1,0 +1,87 @@
+// CHECK constraints, the partial indexes, the triggers that freeze versions and rules, row-level
+// security and the column grants cannot be written in a Prisma schema: they are hand-written SQL
+// in the policies and rule_templates migrations.
+
+// One numbered set of rules. One draft at a time; frozen once it is no longer a draft.
+model PolicyVersion {
+  id               String    @id @db.Uuid
+  workspaceId      String    @map("workspace_id") @db.Uuid
+  versionNo        Int       @map("version_no")
+  status           String
+  basedOnVersionId String?   @map("based_on_version_id") @db.Uuid
+  changeNote       String?   @map("change_note")
+  // What S2 compiled from exactly these rules; null until a validation passes.
+  compiledBundle   Bytes?    @map("compiled_bundle")
+  bundleHash       Bytes?    @map("bundle_hash")
+  validatedAt      DateTime? @map("validated_at") @db.Timestamptz
+  publishedBy      String?   @map("published_by") @db.Uuid
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz
+  createdBy        String?   @map("created_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  // No @updatedAt: Prisma would then change it on a published version, which the trigger refuses.
+  updatedAt        DateTime  @map("updated_at") @db.Timestamptz
+  version          Int       @default(1)
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_policy_versions__workspace_id")
+  basedOn   PolicyVersion?  @relation("PolicyVersionBase", fields: [workspaceId, basedOnVersionId], references: [workspaceId, id], onDelete: Restrict, map: "fk_policy_versions__workspace_id__based_on_version_id")
+  basisOf   PolicyVersion[] @relation("PolicyVersionBase")
+  publisher User?           @relation("PolicyVersionPublisher", fields: [publishedBy], references: [id], onDelete: SetNull, map: "fk_policy_versions__published_by")
+  creator   User?           @relation("PolicyVersionCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_policy_versions__created_by")
+  rules     PolicyRule[]
+
+  // The target of the composite foreign keys, so a rule cannot point into another workspace.
+  @@unique([workspaceId, id], map: "uq_policy_versions__workspace_id__id")
+  @@unique([workspaceId, versionNo], map: "uq_policy_versions__workspace_id__version_no")
+  @@index([workspaceId, basedOnVersionId], map: "ix_policy_versions__workspace_id__based_on_version_id")
+  @@index([publishedBy], map: "ix_policy_versions__published_by")
+  @@index([createdBy], map: "ix_policy_versions__created_by")
+  @@map("policy_versions")
+}
+
+// One rule of one version. Never updated: an edit of the draft replaces its rules.
+model PolicyRule {
+  id              String   @id @db.Uuid
+  workspaceId     String   @map("workspace_id") @db.Uuid
+  policyVersionId String   @map("policy_version_id") @db.Uuid
+  ruleKey         String   @map("rule_key")
+  name            String
+  description     String?
+  priority        Int      @default(100)
+  expression      String
+  action          String
+  approvalRoute   String?  @map("approval_route")
+  agentMessage    String?  @map("agent_message")
+  templateId      String?  @map("template_id") @db.Uuid
+  isEnabled       Boolean  @default(true) @map("is_enabled")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  policyVersion PolicyVersion @relation(fields: [workspaceId, policyVersionId], references: [workspaceId, id], onDelete: Cascade, map: "fk_policy_rules__workspace_id__policy_version_id")
+  template      RuleTemplate? @relation(fields: [templateId], references: [id], onDelete: Restrict, map: "fk_policy_rules__template_id")
+
+  @@unique([policyVersionId, ruleKey], map: "uq_policy_rules__policy_version_id__rule_key")
+  @@index([workspaceId, policyVersionId], map: "ix_policy_rules__workspace_id__policy_version_id")
+  @@index([templateId], map: "ix_policy_rules__template_id")
+  @@map("policy_rules")
+}
+
+// A text to start a rule from. The same for every workspace; changed only by a migration.
+model RuleTemplate {
+  id                 String   @id @db.Uuid
+  templateKey        String   @map("template_key")
+  category           String
+  name               String
+  description        String
+  // CEL with {{name}} where the client puts a JSON literal.
+  expressionTemplate String   @map("expression_template")
+  // [{ name, type, default }]; default is null when there is none.
+  parameters         Json
+  defaultAction      String   @map("default_action")
+  templateVersion    Int      @map("template_version")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  rules PolicyRule[]
+
+  @@unique([templateKey, templateVersion], map: "uq_rule_templates__template_key__template_version")
+  @@map("rule_templates")
+}
