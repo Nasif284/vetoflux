@@ -202,6 +202,21 @@ describe("OpenAPI document", () => {
     expect(untyped).toEqual([]);
   });
 
+  it("documents an error detail's line and column as optional integers from 1", () => {
+    const schema = buildOpenApiDocument(app).components?.schemas?.["ErrorDetailResponse"];
+
+    expect(schema).toMatchObject({
+      properties: {
+        line: { type: "integer", minimum: 1 },
+        column: { type: "integer", minimum: 1 },
+      },
+    });
+    expect(schema !== undefined && "required" in schema ? schema.required : []).toStrictEqual([
+      "field",
+      "rule",
+    ]);
+  });
+
   it.each(["/docs", "/docs-json", "/api", "/api-json", "/openapi.json", "/api/v1/openapi.json"])(
     "serves no OpenAPI document or Swagger UI at %s",
     async (url) => {

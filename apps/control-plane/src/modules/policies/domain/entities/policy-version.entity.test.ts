@@ -172,3 +172,88 @@ describe("PolicyVersion: editing and discarding", () => {
     expect(version.basedOn).toBeNull();
   });
 });
+
+describe("PolicyVersion: recording a validation", () => {
+  it.each(NOT_DRAFTS)("refuses to validate a %s version and leaves it as it was", (status) => {
+    const version = restored(status);
+
+    const error = thrownBy(() => {
+      version.recordValidation(T1);
+    });
+
+    expect(error.message).toBe(PoliciesErrors.notADraft().message);
+    expect(version.validatedAt).toEqual(T0);
+    expect(version.updatedAt).toEqual(T0);
+  });
+
+  it("stamps both times on a draft without raising the version", () => {
+    const version = draft();
+    const now = new Date(T1.getTime());
+
+    version.recordValidation(now);
+    now.setTime(0);
+
+    expect(version.validatedAt).toEqual(T1);
+    expect(version.updatedAt).toEqual(T1);
+    expect(version.createdAt).toEqual(T0);
+    expect(version.version).toBe(1);
+  });
+});
+
+describe("PolicyVersion: publishing", () => {
+  const input = { changeNote: ChangeNote.create("Block DROP"), publishedBy: USER_ID, now: T1 };
+
+  it.each(NOT_DRAFTS)("refuses to publish a %s version and leaves it as it was", (status) => {
+    const version = restored(status);
+
+    const error = thrownBy(() => {
+      version.publish(input);
+    });
+
+    expect(error.code).toBe(ErrorCodes.INTERNAL);
+    expect(error.message).toBe(PoliciesErrors.notADraft().message);
+    expect(version.status).toBe(status);
+    expect(version.changeNote?.value).toBe("note");
+    expect(version.publishedAt).toEqual(T0);
+    expect(version.updatedAt).toEqual(T0);
+  });
+
+  it("refuses a draft that was never validated, or was edited after validation", () => {
+    const neverValidated = draft();
+    const edited = draft();
+    edited.recordValidation(T0);
+    edited.recordEdit(T0);
+
+    for (const version of [neverValidated, edited]) {
+      const error = thrownBy(() => {
+        version.publish(input);
+      });
+
+      expect(error.code).toBe(ErrorCodes.DRAFT_NOT_VALIDATED);
+      expect(error.message).toBe(PoliciesErrors.draftNotValidated().message);
+      expect(version.status).toBe(PolicyStatuses.DRAFT);
+      expect(version.changeNote).toBeNull();
+      expect(version.publishedBy).toBeNull();
+      expect(version.publishedAt).toBeNull();
+      expect(version.updatedAt).toEqual(T0);
+    }
+  });
+
+  it("becomes published with note, person and time, at the same version", () => {
+    const version = draft();
+    version.recordValidation(T0);
+    const now = new Date(T1.getTime());
+
+    version.publish({ ...input, now });
+    now.setTime(0);
+
+    expect(version.status).toBe(PolicyStatuses.PUBLISHED);
+    expect(version.changeNote?.value).toBe("Block DROP");
+    expect(version.publishedBy?.value).toBe(USER_ID.value);
+    expect(version.publishedAt).toEqual(T1);
+    expect(version.updatedAt).toEqual(T1);
+    expect(version.validatedAt).toEqual(T0);
+    expect(version.createdAt).toEqual(T0);
+    expect(version.version).toBe(1);
+  });
+});

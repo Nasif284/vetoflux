@@ -13,12 +13,15 @@ import type { Redis } from "ioredis";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { createConfigPublisher } from "../../../src/config-publisher/config-publisher.factory.ts";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
+import { PublicationErrors } from "../../../src/modules/config-publish/domain/enums/publication-error.enum.ts";
 import { PublicationStatuses } from "../../../src/modules/config-publish/domain/enums/publication-status.enum.ts";
+import { PolicyStatuses } from "../../../src/modules/policies/domain/enums/policy-status.enum.ts";
 import { DatabaseRoleError } from "../../../src/shared/infrastructure/prisma/database-role.check.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { aConfigPublisherConfig } from "../../builders/config-publisher-config.builder.ts";
 import { CapturedLogDestination } from "../../fakes/shared/services/captured-log-destination.ts";
 import { seedAdminAgent, seedAdminKey } from "../agents/agents-seed.ts";
+import { BUNDLE, publishDraft, seedVersion, versionId } from "../policies/policies-seed.ts";
 import {
   requireUrl,
   rowId,
@@ -166,6 +169,58 @@ describe("the config publisher process", () => {
       .toEqual(["1:superseded", "2:written"]);
     const [, written] = await publicationsOf(admin, WORKSPACE_A);
     expect(written?.hash).toBe(await store.hget(currentKey(WORKSPACE_A), "bundle_hash"));
+  });
+
+  it("puts the active policy's stored bytes, hash and version id into the bundle", async () => {
+    const id = versionId(310);
+    const status = PolicyStatuses.DRAFT;
+    await seedVersion(admin, { workspaceId: WORKSPACE_A, id, versionNo: 1, status });
+    await publishDraft(admin, WORKSPACE_A, id);
+    await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 1 });
+
+    await startPublisher();
+    const { header, policyBundle } = await published(WORKSPACE_A, "1");
+
+    expect(header?.policyVersionId).toBe(id.value);
+    expect(header?.policyBundleHash).toEqual(Buffer.from(sha256(BUNDLE)));
+    expect(policyBundle).toEqual(Buffer.from(BUNDLE));
+  });
+
+  it("a policy that cannot be encoded does not hold up revoked keys", async () => {
+    const id = versionId(310);
+    const status = PolicyStatuses.DRAFT;
+    await seedVersion(admin, { workspaceId: WORKSPACE_A, id, versionNo: 1, status });
+    await admin.$executeRaw`
+      UPDATE workspaces SET active_policy_version_id = ${id.value}::uuid
+      WHERE id = ${WORKSPACE_A}::uuid`;
+    await seedAdminAgent(admin, AGENT, WORKSPACE_A, "support-bot");
+    await seedAdminKey(admin, {
+      id: rowId(211),
+      workspaceId: WORKSPACE_A,
+      agentId: AGENT,
+      hashByte: 1,
+      revokedAt: "2026-12-23T00:00:00Z",
+    });
+    await store.hset(indexKey(1), { workspace_id: WORKSPACE_A, agent_id: AGENT });
+    await seedPublication(admin, { workspaceId: WORKSPACE_A, version: 1 });
+    await seedPublication(admin, { workspaceId: WORKSPACE_B, version: 1 });
+    const failure = (): Record<string, unknown> | undefined =>
+      logs
+        .entries()
+        .find((entry) => entry["msg"] === "Config publish failed; it will be tried again");
+
+    await startPublisher();
+
+    await expect.poll(() => store.exists(indexKey(1)), WAIT).toBe(0);
+    await published(WORKSPACE_B, "1");
+    await expect.poll(failure, WAIT).toMatchObject({
+      workspace_id: WORKSPACE_A,
+      reason: PublicationErrors.BUILD_FAILED,
+      error_code: ErrorCodes.INTERNAL,
+    });
+    expect(await store.keys(`cfg:v1:{${WORKSPACE_A}}:*`)).toEqual([]);
+    expect(await statusesOf(admin, WORKSPACE_A)).toEqual(["1:pending"]);
+    expect(logs.lines().join("")).not.toContain(Buffer.alloc(32, 1).toString("hex"));
   });
 
   it("seals each credential for the gateway's key and for its own upstream only", async () => {

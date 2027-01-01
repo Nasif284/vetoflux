@@ -11,6 +11,20 @@ export class ErrorDetailResponse implements IErrorDetail {
     description: "Name of the rule it failed, for example `maxLength`.",
   })
   rule!: string;
+
+  @ApiPropertyOptional({
+    type: "integer",
+    minimum: 1,
+    description: "Line of the problem inside the field's text, counted from 1.",
+  })
+  line?: number;
+
+  @ApiPropertyOptional({
+    type: "integer",
+    minimum: 1,
+    description: "Column of the problem in that line, counted from 1.",
+  })
+  column?: number;
 }
 
 @ApiSchema({ name: "ErrorBody" })

@@ -1,4 +1,8 @@
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
+import {
+  PolicyStatuses,
+  type PolicyStatus,
+} from "../../../src/modules/policies/domain/enums/policy-status.enum.ts";
 import { PolicyRule } from "../../../src/modules/policies/domain/entities/policy-rule.entity.ts";
 import type { IPolicyRuleInput } from "../../../src/modules/policies/application/ports/use-cases/update-draft.use-case.port.ts";
 import { PolicyVersionId } from "../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
@@ -46,11 +50,30 @@ export function aRule(n: number, overrides: Partial<IPolicyRuleInput> = {}): Pol
 export async function storeBundle(
   db: PrismaClient | TransactionClient,
   id: PolicyVersionId,
+  bundle: Uint8Array<ArrayBuffer> = BUNDLE,
 ): Promise<void> {
   await db.$executeRaw`
     UPDATE policy_versions
-    SET compiled_bundle = ${BUNDLE}::bytea, bundle_hash = sha256(${BUNDLE}::bytea),
+    SET compiled_bundle = ${bundle}::bytea, bundle_hash = sha256(${bundle}::bytea),
         validated_at = ${NOW}::timestamptz
+    WHERE id = ${id.value}::uuid`;
+}
+
+/** Supersedes the published version and publishes this draft; the active pointer stays. */
+export async function publishVersion(
+  db: PrismaClient | TransactionClient,
+  workspaceId: string,
+  id: PolicyVersionId,
+  bundle?: Uint8Array<ArrayBuffer>,
+): Promise<void> {
+  await db.$executeRaw`
+    UPDATE policy_versions SET status = 'superseded'
+    WHERE workspace_id = ${workspaceId}::uuid AND status = 'published'`;
+  await storeBundle(db, id, bundle);
+  await db.$executeRaw`
+    UPDATE policy_versions
+    SET status = 'published', change_note = 'seeded', published_by = ${USER_A}::uuid,
+        published_at = ${NOW}::timestamptz
     WHERE id = ${id.value}::uuid`;
 }
 
@@ -60,28 +83,45 @@ export async function publishDraft(
   workspaceId: string,
   id: PolicyVersionId,
 ): Promise<void> {
-  await db.$executeRaw`
-    UPDATE policy_versions SET status = 'superseded'
-    WHERE workspace_id = ${workspaceId}::uuid AND status = 'published'`;
-  await storeBundle(db, id);
-  await db.$executeRaw`
-    UPDATE policy_versions
-    SET status = 'published', change_note = 'seeded', published_by = ${USER_A}::uuid,
-        published_at = ${NOW}::timestamptz
-    WHERE id = ${id.value}::uuid`;
+  await publishVersion(db, workspaceId, id);
   await db.$executeRaw`
     UPDATE workspaces SET active_policy_version_id = ${id.value}::uuid
     WHERE id = ${workspaceId}::uuid`;
 }
 
-/** Returns once a query of `s4_app` waits for a lock, so the overlap in a race is certain. */
-export async function untilAppWaitsForLock(admin: PrismaClient): Promise<void> {
+/** A version without rules in the given status; it never touches the active pointer. */
+export async function seedVersion(
+  db: PrismaClient | TransactionClient,
+  version: {
+    workspaceId: string;
+    id: PolicyVersionId;
+    versionNo: number;
+    status: PolicyStatus;
+    bundle?: Uint8Array<ArrayBuffer>;
+  },
+): Promise<void> {
+  const { workspaceId, id, versionNo, status, bundle } = version;
+  await db.$executeRaw`
+    INSERT INTO policy_versions (id, workspace_id, version_no, status, created_by, updated_at)
+    VALUES (${id.value}::uuid, ${workspaceId}::uuid, ${versionNo}::int, ${PolicyStatuses.DRAFT},
+            ${USER_A}::uuid, now())`;
+  if (status === PolicyStatuses.PUBLISHED || status === PolicyStatuses.SUPERSEDED) {
+    await publishVersion(db, workspaceId, id, bundle);
+  }
+  if (status === PolicyStatuses.SUPERSEDED || status === PolicyStatuses.DISCARDED) {
+    await db.$executeRaw`
+      UPDATE policy_versions SET status = ${status} WHERE id = ${id.value}::uuid`;
+  }
+}
+
+/** Returns once that many queries of `s4_app` wait for a lock, so a race surely overlaps. */
+export async function untilAppWaitsForLock(admin: PrismaClient, queries = 1): Promise<void> {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
     const rows = await admin.$queryRaw<{ waiting: bigint }[]>`
       SELECT count(*) AS waiting FROM pg_stat_activity
       WHERE usename = 's4_app' AND datname = current_database() AND wait_event_type = 'Lock'`;
-    if ((rows[0]?.waiting ?? 0n) > 0n) {
+    if ((rows[0]?.waiting ?? 0n) >= BigInt(queries)) {
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 10));

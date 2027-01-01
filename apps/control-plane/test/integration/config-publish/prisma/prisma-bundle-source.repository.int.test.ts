@@ -1,3 +1,4 @@
+import { sha256 } from "@vetoflux/crypto";
 import { ErrorCodes } from "@vetoflux/errors";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
@@ -8,6 +9,8 @@ import {
   AuthTypes,
 } from "../../../../src/modules/upstreams/domain/enums/auth-type.enum.ts";
 import { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
+import { PolicyStatuses } from "../../../../src/modules/policies/domain/enums/policy-status.enum.ts";
+import { PolicyVersionId } from "../../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { seedAdminAgent, seedAdminGrant, seedAdminKey } from "../../agents/agents-seed.ts";
 import { fingerprintId, seedAdminTool, toolId } from "../../upstreams/tools-seed.ts";
@@ -21,6 +24,7 @@ import {
   WORKSPACE_A,
   WORKSPACE_B,
 } from "../../upstreams/upstreams-seed.ts";
+import { BUNDLE, seedVersion, versionId } from "../../policies/policies-seed.ts";
 import { seedPublication } from "../publications-seed.ts";
 
 const AGENT = rowId(201);
@@ -62,6 +66,12 @@ describe("PrismaBundleSourceRepository", () => {
   });
 
   it("reads the workspace's settings at the claimed version", async () => {
+    await seedVersion(admin, {
+      workspaceId: WORKSPACE_A,
+      id: PolicyVersionId.create(POLICY_VERSION),
+      versionNo: 1,
+      status: PolicyStatuses.PUBLISHED,
+    });
     await admin.$executeRaw`
       UPDATE workspaces
       SET time_zone = 'Europe/Berlin', active_policy_version_id = ${POLICY_VERSION}::uuid,
@@ -76,12 +86,70 @@ describe("PrismaBundleSourceRepository", () => {
       status: "active",
       timeZone: "Europe/Berlin",
       policyVersionId: POLICY_VERSION,
+      policy: { bytes: BUNDLE, hash: Uint8Array.from(sha256(BUNDLE)) },
       failModeWriteTools: "closed",
       failModeReadTools: "closed",
       restoreLlmReplies: false,
       dailyBudgetMicros: 9_007_199_254_740_993n,
     });
     expect({ agents, keys, upstreams }).toEqual({ agents: [], keys: [], upstreams: [] });
+  });
+
+  async function activate(workspaceId: string, id: string): Promise<void> {
+    await admin.$executeRaw`
+      UPDATE workspaces SET active_policy_version_id = ${id}::uuid
+      WHERE id = ${workspaceId}::uuid`;
+  }
+
+  it("reads no policy when no version is active, even a published one", async () => {
+    const none = await snapshot();
+    await seedVersion(admin, {
+      workspaceId: WORKSPACE_A,
+      id: versionId(310),
+      versionNo: 1,
+      status: PolicyStatuses.PUBLISHED,
+    });
+    const notActive = await snapshot();
+
+    for (const { workspace } of [none, notActive]) {
+      expect(workspace).toMatchObject({ policyVersionId: null, policy: null });
+    }
+  });
+
+  it("reads the active policy, not a superseded or another workspace's", async () => {
+    const active = new Uint8Array([5, 6, 7]);
+    const status = PolicyStatuses.PUBLISHED;
+    const ofA = { workspaceId: WORKSPACE_A, status };
+    await seedVersion(admin, { ...ofA, id: versionId(310), versionNo: 1 });
+    await seedVersion(admin, { ...ofA, id: versionId(311), versionNo: 2, bundle: active });
+    await seedVersion(admin, {
+      workspaceId: WORKSPACE_B,
+      status,
+      id: versionId(312),
+      versionNo: 1,
+      bundle: new Uint8Array([8, 9]),
+    });
+    await activate(WORKSPACE_A, versionId(311).value);
+    await activate(WORKSPACE_B, versionId(312).value);
+
+    const { workspace } = await snapshot();
+
+    expect(workspace.policyVersionId).toBe(versionId(311).value);
+    expect(workspace.policy).toEqual({ bytes: active, hash: Uint8Array.from(sha256(active)) });
+  });
+
+  it("reads no policy bytes for an active version that has no stored bundle", async () => {
+    await seedVersion(admin, {
+      workspaceId: WORKSPACE_A,
+      id: versionId(310),
+      versionNo: 1,
+      status: PolicyStatuses.DRAFT,
+    });
+    await activate(WORKSPACE_A, versionId(310).value);
+
+    const { workspace } = await snapshot();
+
+    expect(workspace).toMatchObject({ policyVersionId: versionId(310).value, policy: null });
   });
 
   it("reads live agents with their limits and grants, and no archived agent", async () => {

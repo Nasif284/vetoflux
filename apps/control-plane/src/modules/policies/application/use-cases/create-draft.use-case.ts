@@ -5,7 +5,7 @@ import { ConfigChangeEventTypes } from "../../domain/enums/config-change-event-t
 import { PoliciesErrors } from "../../domain/errors/policies.errors.ts";
 import { RuleSet } from "../../domain/services/rule-set.ts";
 import { PolicyVersionId } from "../../domain/value-objects/policy-version-id.value-object.ts";
-import { PolicyVersionNo } from "../../domain/value-objects/policy-version-no.value-object.ts";
+import type { PolicyVersionNo } from "../../domain/value-objects/policy-version-no.value-object.ts";
 import { toPolicyVersionDetail } from "../mappers/policy-version-detail.mapper.ts";
 import type { IClock } from "../ports/services/clock.port.ts";
 import type { IIdGenerator } from "../ports/services/id-generator.port.ts";
@@ -18,14 +18,7 @@ import type {
   ICreateDraft,
   ICreateDraftInput,
 } from "../ports/use-cases/create-draft.use-case.port.ts";
-
-function checkedVersionNo(raw: number): PolicyVersionNo {
-  try {
-    return PolicyVersionNo.create(raw);
-  } catch {
-    throw PoliciesErrors.versionNotFound();
-  }
-}
+import { checkedVersionNo } from "./checked-version-no.ts";
 
 function found(version: PolicyVersion | null): PolicyVersion {
   if (version === null) {

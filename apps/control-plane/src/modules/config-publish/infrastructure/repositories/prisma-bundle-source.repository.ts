@@ -13,6 +13,7 @@ import {
   WORKSPACE_COLUMNS,
   type ICredentialRow,
   type IGrantRow,
+  type IPolicyRow,
   type KeyRow,
   type IToolRow,
 } from "./mappers/bundle-source.mapper.ts";
@@ -33,6 +34,7 @@ export class PrismaBundleSourceRepository implements IBundleSourceRepository {
     if (workspace === null) {
       throw ConfigPublishErrors.snapshotMissing();
     }
+    const activePolicy = await this.#activePolicy(workspaceId);
     const agents = await this.#tx.agent.findMany({
       where: live,
       select: AGENT_COLUMNS,
@@ -49,6 +51,7 @@ export class PrismaBundleSourceRepository implements IBundleSourceRepository {
     const credentials = await this.#credentials(workspaceId);
     return BundleSourceMapper.toSnapshot({
       workspace,
+      activePolicy,
       agents,
       grants,
       keys,
@@ -87,6 +90,16 @@ export class PrismaBundleSourceRepository implements IBundleSourceRepository {
         AND a.archived_at IS NULL AND k.revoked_at IS NULL
         AND (k.expires_at IS NULL OR k.expires_at > ${now}::timestamptz)`;
     return rows.map((row) => Uint8Array.from(row.keyHash));
+  }
+
+  async #activePolicy(workspaceId: WorkspaceId): Promise<IPolicyRow | undefined> {
+    const rows = await this.#tx.$queryRaw<IPolicyRow[]>`
+      SELECT v.compiled_bundle AS "bytes", v.bundle_hash AS "hash"
+      FROM workspaces AS w
+      JOIN policy_versions AS v
+        ON v.workspace_id = w.id AND v.id = w.active_policy_version_id
+      WHERE w.id = ${workspaceId.value}::uuid`;
+    return rows[0];
   }
 
   // Raw joins, because Prisma loads relations with one parameter per row and Postgres allows 32,767.

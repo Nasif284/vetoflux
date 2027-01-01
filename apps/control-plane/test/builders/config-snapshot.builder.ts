@@ -113,6 +113,7 @@ export function aConfigSnapshot(
       status: "active",
       timeZone: "UTC",
       policyVersionId: null,
+      policy: null,
       failModeWriteTools: "closed",
       failModeReadTools: "open",
       restoreLlmReplies: true,

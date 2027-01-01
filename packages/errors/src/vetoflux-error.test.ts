@@ -149,6 +149,54 @@ describe("VetofluxError", () => {
     expect(err.toJSON().details).toStrictEqual([{ field: "password", rule: "minLength" }]);
   });
 
+  it("details keep line and column when both are given, also in toJSON", () => {
+    const detail = { field: "rules.3.expression", rule: "syntax", line: 2, column: 7 };
+    const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+      requestId: "req_1",
+      details: [detail],
+    });
+
+    expect(err.details).toStrictEqual([detail]);
+    expect(err.toJSON().details).toStrictEqual([detail]);
+  });
+
+  it.each([{ line: 2 }, { column: 7 }])(
+    "details keep %o alone, with no key for the other, also in toJSON",
+    (position) => {
+      const detail = { field: "rules.3.expression", rule: "syntax", ...position };
+      const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+        requestId: "req_1",
+        details: [detail],
+      });
+
+      expect(err.details).toStrictEqual([detail]);
+      expect(err.toJSON().details).toStrictEqual([detail]);
+    },
+  );
+
+  it("details have no line or column key when neither is given, also in toJSON", () => {
+    const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+      requestId: "req_1",
+      details: [{ field: "email", rule: "isEmail" }],
+    });
+
+    expect(err.details).toStrictEqual([{ field: "email", rule: "isEmail" }]);
+    expect(err.toJSON().details).toStrictEqual([{ field: "email", rule: "isEmail" }]);
+  });
+
+  it("details drop a submitted value given beside line and column, also in toJSON", () => {
+    const expected = { field: "rules.3.expression", rule: "syntax", line: 2, column: 7 };
+    const withValue = { ...expected, value: "hunter2-secret" };
+    const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {
+      requestId: "req_1",
+      details: [withValue],
+    });
+
+    expect(err.details).toStrictEqual([expected]);
+    expect(err.toJSON().details).toStrictEqual([expected]);
+    expect(JSON.stringify(err)).not.toContain("hunter2-secret");
+  });
+
   it("changing the caller's array after construction does not change details", () => {
     const input: IErrorDetail[] = [{ field: "email", rule: "isEmail" }];
     const err = new VetofluxError("VF_VALIDATION_FAILED", "Invalid input", {

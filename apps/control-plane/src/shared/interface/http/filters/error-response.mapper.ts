@@ -2,6 +2,7 @@ import { HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
 import {
   ERROR_CODES,
   ErrorCodes,
+  copyErrorDetail,
   isDomainError,
   isVetofluxError,
   type ErrorCode,
@@ -69,7 +70,7 @@ export function toErrorResponse(error: unknown, requestId: string): IErrorRespon
     },
   };
   if (known.details !== undefined) {
-    body.error.details = known.details.map(({ field, rule }) => ({ field, rule }));
+    body.error.details = known.details.map(copyErrorDetail);
   }
   return { status, body, unexpected: false };
 }

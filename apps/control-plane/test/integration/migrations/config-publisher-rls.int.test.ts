@@ -4,10 +4,12 @@ import {
   PublicationStatuses,
   type PublicationStatus,
 } from "../../../src/modules/config-publish/domain/enums/publication-status.enum.ts";
+import { PolicyStatuses } from "../../../src/modules/policies/domain/enums/policy-status.enum.ts";
 import { ConfigPublicationReasons } from "../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import type { TransactionClient } from "../../../src/shared/infrastructure/prisma/rls-context.ts";
 import { seedAdminAgent, seedAdminGrant, seedAdminKey } from "../agents/agents-seed.ts";
+import { seedVersion, versionId } from "../policies/policies-seed.ts";
 import { fingerprintId, seedAdminTool, toolId } from "../upstreams/tools-seed.ts";
 import {
   requireUrl,
@@ -41,6 +43,7 @@ const CONFIG_TABLES = [
   "upstream_credentials",
   "tools",
   "tool_fingerprints",
+  "policy_versions",
 ] as const;
 
 // The exact columns a bundle needs: a new column stays unreadable until somebody adds it here.
@@ -119,6 +122,7 @@ const READABLE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   ],
   tool_fingerprints: ["id", "workspace_id", "tool_id", "description_hash", "schema_hash"],
   config_publications: ["id", "workspace_id", "config_version", "redis_status", "created_at"],
+  policy_versions: ["id", "workspace_id", "compiled_bundle", "bundle_hash"],
 };
 
 const UPDATABLE_COLUMNS = ["bundle_hash", "error", "published_at", "redis_status"];
@@ -238,6 +242,12 @@ describe("config_publisher migration: the s4_publisher login", () => {
         upstreamId,
         fingerprintId: fingerprintId(n),
       });
+      await seedVersion(admin, {
+        workspaceId,
+        id: versionId(240 + n),
+        versionNo: 1,
+        status: PolicyStatuses.PUBLISHED,
+      });
     }
   });
 
@@ -273,10 +283,20 @@ describe("config_publisher migration: the s4_publisher login", () => {
       "SELECT id FROM invites",
       "SELECT id FROM outbox_events",
       "SELECT id FROM email_outbox",
+      "SELECT change_note FROM policy_versions",
+      "SELECT expression FROM policy_rules",
+      "SELECT id FROM policy_rules",
     ])("s4_publisher is refused: %s", async (sql) => {
       await expect(inWorkspace(WORKSPACE_A, (tx) => tx.$queryRawUnsafe(sql))).rejects.toThrow(
         PERMISSION_DENIED,
       );
+    });
+
+    it("s4_publisher reads exactly the bundle's columns and no policy_rules", async () => {
+      expect(await columnsWith("SELECT", "policy_versions")).toEqual(
+        [...(READABLE_COLUMNS["policy_versions"] ?? [])].sort(),
+      );
+      expect(await columnsWith("SELECT", "policy_rules")).toEqual([]);
     });
 
     it("s4_publisher has rights on no table outside the bundle", async () => {

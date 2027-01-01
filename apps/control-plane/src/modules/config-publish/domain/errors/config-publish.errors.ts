@@ -21,6 +21,12 @@ export const ConfigPublishErrors = {
   bundleValueUnknown: (field: string) =>
     new DomainError(ErrorCodes.INTERNAL, `The bundle has no value for the stored ${field}.`),
 
+  activePolicyUnusable: () =>
+    new DomainError(
+      ErrorCodes.INTERNAL,
+      "The active policy's stored bundle is missing or does not match its hash.",
+    ),
+
   storeUnavailable: (cause: unknown) =>
     new DomainError(ErrorCodes.DEPENDENCY_UNAVAILABLE, "The config store could not be reached.", {
       cause,

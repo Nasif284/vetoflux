@@ -19,6 +19,7 @@ const PLACEHOLDER_ENV: Readonly<Record<string, string>> = {
   GOOGLE_CLIENT_ID: "openapi-placeholder",
   GOOGLE_CLIENT_SECRET: "openapi-placeholder",
   GOOGLE_REDIRECT_URI: "http://localhost:3000/api/v1/auth/google/callback",
+  POLICY_ENGINE_ADDRESS: "127.0.0.1:50051",
   LOG_LEVEL: "error",
 };
 

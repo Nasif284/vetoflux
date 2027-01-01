@@ -1,13 +1,16 @@
+import type { Pagination } from "../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { isUniqueViolationOf } from "../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   INewDraft,
   IPolicyVersionRepository,
+  IPolicyVersionsPage,
 } from "../../application/ports/repositories/policy-version.repository.port.ts";
 import { PolicyVersion } from "../../domain/entities/policy-version.entity.ts";
 import { PolicyStatuses } from "../../domain/enums/policy-status.enum.ts";
 import { PoliciesErrors } from "../../domain/errors/policies.errors.ts";
+import type { CompiledPolicy } from "../../domain/value-objects/compiled-policy.value-object.ts";
 import type { PolicyVersionId } from "../../domain/value-objects/policy-version-id.value-object.ts";
 import { PolicyVersionNo } from "../../domain/value-objects/policy-version-no.value-object.ts";
 import { POLICY_VERSION_COLUMNS, PolicyVersionMapper } from "./mappers/policy-version.mapper.ts";
@@ -79,6 +82,28 @@ export class PrismaPolicyVersionRepository implements IPolicyVersionRepository {
     return row === null ? null : PolicyVersionMapper.toDomain(row);
   }
 
+  async findActive(workspaceId: WorkspaceId): Promise<PolicyVersion | null> {
+    // One query, so a publish cannot come between reading the pointer and the version.
+    const row = await this.#tx.policyVersion.findFirst({
+      where: { workspaceId: workspaceId.value, activeIn: { some: { id: workspaceId.value } } },
+      select: POLICY_VERSION_COLUMNS,
+    });
+    return row === null ? null : PolicyVersionMapper.toDomain(row);
+  }
+
+  async listPage(workspaceId: WorkspaceId, pagination: Pagination): Promise<IPolicyVersionsPage> {
+    const where = { workspaceId: workspaceId.value };
+    const rows = await this.#tx.policyVersion.findMany({
+      where,
+      orderBy: { versionNo: "desc" },
+      skip: pagination.offset,
+      take: pagination.limit,
+      select: POLICY_VERSION_COLUMNS,
+    });
+    const totalItems = await this.#tx.policyVersion.count({ where });
+    return { items: rows.map((row) => PolicyVersionMapper.toDomain(row)), totalItems };
+  }
+
   async findDraft(workspaceId: WorkspaceId): Promise<PolicyVersion | null> {
     const row = await this.#tx.policyVersion.findFirst({
       where: { workspaceId: workspaceId.value, status: PolicyStatuses.DRAFT },
@@ -115,6 +140,57 @@ export class PrismaPolicyVersionRepository implements IPolicyVersionRepository {
     });
     if (result.count !== 1) {
       throw new Error("The policy draft to update was not found.");
+    }
+  }
+
+  async saveValidation(version: PolicyVersion, policy: CompiledPolicy): Promise<void> {
+    const result = await this.#tx.policyVersion.updateMany({
+      where: {
+        id: version.id.value,
+        workspaceId: version.workspaceId.value,
+        status: PolicyStatuses.DRAFT,
+        version: version.version,
+      },
+      data: {
+        compiledBundle: Buffer.from(policy.bytes),
+        bundleHash: Buffer.from(policy.hash),
+        validatedAt: version.validatedAt,
+        updatedAt: version.updatedAt,
+      },
+    });
+    if (result.count !== 1) {
+      throw new Error("The validated policy draft was not found.");
+    }
+  }
+
+  async supersedePublished(workspaceId: WorkspaceId): Promise<void> {
+    // Only the status: the database refuses every other change of a published version.
+    await this.#tx.policyVersion.updateMany({
+      where: { workspaceId: workspaceId.value, status: PolicyStatuses.PUBLISHED },
+      data: { status: PolicyStatuses.SUPERSEDED },
+    });
+  }
+
+  async publishDraft(version: PolicyVersion): Promise<void> {
+    const result = await this.#tx.policyVersion.updateMany({
+      where: {
+        id: version.id.value,
+        workspaceId: version.workspaceId.value,
+        status: PolicyStatuses.DRAFT,
+        version: version.version,
+        // Security: only rules that S2 compiled can be published.
+        compiledBundle: { not: null },
+      },
+      data: {
+        status: version.status,
+        changeNote: version.changeNote?.value ?? null,
+        publishedBy: version.publishedBy?.value ?? null,
+        publishedAt: version.publishedAt,
+        updatedAt: version.updatedAt,
+      },
+    });
+    if (result.count !== 1) {
+      throw new Error("The policy draft to publish was not found.");
     }
   }
 }

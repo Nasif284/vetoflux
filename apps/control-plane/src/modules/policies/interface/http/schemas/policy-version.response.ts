@@ -15,7 +15,7 @@ export interface IPolicyRuleResponse {
   isEnabled: boolean;
 }
 
-export interface IPolicyVersionResponse {
+export interface IPolicyVersionSummaryResponse {
   id: string;
   versionNo: number;
   status: string;
@@ -27,6 +27,9 @@ export interface IPolicyVersionResponse {
   publishedBy: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface IPolicyVersionResponse extends IPolicyVersionSummaryResponse {
   rules: IPolicyRuleResponse[];
 }
 
@@ -63,8 +66,8 @@ export class PolicyRuleResponseDoc implements IPolicyRuleResponse {
   isEnabled!: boolean;
 }
 
-@ApiSchema({ name: "PolicyVersionResponse" })
-export class PolicyVersionResponseDoc implements IPolicyVersionResponse {
+@ApiSchema({ name: "PolicyVersionSummaryResponse" })
+export class PolicyVersionSummaryResponseDoc implements IPolicyVersionSummaryResponse {
   @ApiProperty({ type: String, pattern: "^pol_[0-9a-f-]{36}$" })
   id!: string;
 
@@ -102,7 +105,13 @@ export class PolicyVersionResponseDoc implements IPolicyVersionResponse {
 
   @ApiProperty({ type: String, format: "date-time" })
   updatedAt!: string;
+}
 
+@ApiSchema({ name: "PolicyVersionResponse" })
+export class PolicyVersionResponseDoc
+  extends PolicyVersionSummaryResponseDoc
+  implements IPolicyVersionResponse
+{
   @ApiProperty({ type: [PolicyRuleResponseDoc], description: "By priority, then key." })
   rules!: PolicyRuleResponseDoc[];
 }

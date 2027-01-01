@@ -8,12 +8,21 @@ export interface ISealedCredential {
   kekId: string;
 }
 
+export interface ISnapshotPolicy {
+  bytes: Uint8Array;
+  /** As stored beside the bytes, not checked against them. */
+  hash: Uint8Array;
+}
+
 export interface ISnapshotWorkspace {
   id: WorkspaceId;
   configVersion: ConfigVersion;
   status: string;
   timeZone: string;
+  /** The active policy version; null until the first one is published. */
   policyVersionId: string | null;
+  /** Null when no version is active, and when the active one has no stored bundle. */
+  policy: ISnapshotPolicy | null;
   failModeWriteTools: string;
   failModeReadTools: string;
   restoreLlmReplies: boolean;

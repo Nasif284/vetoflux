@@ -1,6 +1,3 @@
-import { createRequire } from "node:module";
-import { join } from "node:path";
-import { commandMigration } from "@vetoflux/testkit/postgres";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../src/generated/prisma/client.ts";
 import { createPrismaClient } from "../../../src/shared/infrastructure/prisma/prisma-client.ts";
@@ -12,15 +9,13 @@ import {
   WORKSPACE_A,
   WORKSPACE_B,
 } from "../upstreams/upstreams-seed.ts";
+import { deploy, inDatabase, prismaCli, undoMigration } from "./migration-cli.ts";
 
 const DATABASE = "vf_fail_mode_backfill_test";
 const MIGRATION = "20270101000000_fail_mode_read_closed";
 const NEW_WORKSPACE = rowId(1);
 // Longer than the migration waits for its lock, so a migration without a limit fails the test.
 const LOCK_TEST_MS = 30_000;
-
-const APP_ROOT = join(import.meta.dirname, "..", "..", "..");
-const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js");
 
 interface IWorkspaceModes {
   id: string;
@@ -33,34 +28,9 @@ interface IRowSecurity {
   forced: boolean;
 }
 
-function inBackfillDatabase(url: string): string {
-  const parsed = new URL(url);
-  parsed.pathname = `/${DATABASE}`;
-  return parsed.toString();
-}
-
-function prisma(databaseUrl: string, ...args: string[]): Promise<void> {
-  return commandMigration({
-    command: process.execPath,
-    args: [PRISMA_CLI, ...args],
-    cwd: APP_ROOT,
-    env: { PATH: process.env["PATH"] ?? "" },
-  })(databaseUrl);
-}
-
-async function undoMigration(migratorUrl: string, admin: PrismaClient): Promise<void> {
-  const file = `prisma/migrations/${MIGRATION}/down.sql`;
-  await prisma(migratorUrl, "db", "execute", "--file", file);
-  await admin.$executeRaw`DELETE FROM _prisma_migrations WHERE migration_name = ${MIGRATION}`;
-}
-
-function deploy(migratorUrl: string): Promise<void> {
-  return prisma(migratorUrl, "migrate", "deploy");
-}
-
 // Prisma refuses every later deploy until a person says what happened to the failed migration.
 function markRolledBack(migratorUrl: string): Promise<void> {
-  return prisma(migratorUrl, "migrate", "resolve", "--rolled-back", MIGRATION);
+  return prismaCli(migratorUrl, "migrate", "resolve", "--rolled-back", MIGRATION);
 }
 
 async function failsHalfway(migratorUrl: string, admin: PrismaClient): Promise<boolean> {
@@ -141,17 +111,17 @@ describe("fail_mode_read_closed migration: the existing rows and down.sql", () =
   }
 
   beforeAll(async () => {
-    const migratorUrl = inBackfillDatabase(requireUrl(urls, "s4_migrator"));
+    const migratorUrl = inDatabase(requireUrl(urls, "s4_migrator"), DATABASE);
     server = connect(adminUrl);
     // A throwaway database: undoing a migration must never touch the one other tests share.
     await server.$executeRaw`DROP DATABASE IF EXISTS vf_fail_mode_backfill_test WITH (FORCE)`;
     await server.$executeRaw`CREATE DATABASE vf_fail_mode_backfill_test`;
-    admin = connect(inBackfillDatabase(adminUrl));
+    admin = connect(inDatabase(adminUrl, DATABASE));
     await admin.$executeRaw`CREATE EXTENSION IF NOT EXISTS citext`;
     await admin.$executeRaw`GRANT CREATE ON SCHEMA public TO s4_migrator`;
 
     await deploy(migratorUrl);
-    await undoMigration(migratorUrl, admin);
+    await undoMigration(migratorUrl, admin, MIGRATION);
     await seedUsersAndWorkspaces(admin);
     await admin.$executeRaw`
       UPDATE workspaces SET fail_mode_write_tools = 'open' WHERE id = ${WORKSPACE_B}::uuid`;
@@ -172,7 +142,7 @@ describe("fail_mode_read_closed migration: the existing rows and down.sql", () =
     await addWorkspace(admin, NEW_WORKSPACE, "workspace-new");
     afterNewInsert = await modes(admin);
 
-    await undoMigration(migratorUrl, admin);
+    await undoMigration(migratorUrl, admin, MIGRATION);
     await addWorkspace(admin, rowId(2), "workspace-undone");
     undone = await modes(admin);
     securityUndone = await rowSecurity(admin);

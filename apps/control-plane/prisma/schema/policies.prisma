@@ -1,6 +1,6 @@
 // CHECK constraints, the partial indexes, the triggers that freeze versions and rules, row-level
 // security and the column grants cannot be written in a Prisma schema: they are hand-written SQL
-// in the policies and rule_templates migrations.
+// in the policies, rule_templates and policy_activation migrations.
 
 // One numbered set of rules. One draft at a time; frozen once it is no longer a draft.
 model PolicyVersion {
@@ -22,14 +22,17 @@ model PolicyVersion {
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz
   version          Int       @default(1)
 
-  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_policy_versions__workspace_id")
+  workspace Workspace       @relation("PolicyVersionWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, map: "fk_policy_versions__workspace_id")
   basedOn   PolicyVersion?  @relation("PolicyVersionBase", fields: [workspaceId, basedOnVersionId], references: [workspaceId, id], onDelete: Restrict, map: "fk_policy_versions__workspace_id__based_on_version_id")
   basisOf   PolicyVersion[] @relation("PolicyVersionBase")
   publisher User?           @relation("PolicyVersionPublisher", fields: [publishedBy], references: [id], onDelete: SetNull, map: "fk_policy_versions__published_by")
   creator   User?           @relation("PolicyVersionCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_policy_versions__created_by")
   rules     PolicyRule[]
 
-  // The target of the composite foreign keys, so a rule cannot point into another workspace.
+  activeIn           Workspace[]         @relation("WorkspaceActivePolicyVersion")
+  configPublications ConfigPublication[]
+
+  // The target of the composite foreign keys, so nothing points into another workspace.
   @@unique([workspaceId, id], map: "uq_policy_versions__workspace_id__id")
   @@unique([workspaceId, versionNo], map: "uq_policy_versions__workspace_id__version_no")
   @@index([workspaceId, basedOnVersionId], map: "ix_policy_versions__workspace_id__based_on_version_id")

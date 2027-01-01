@@ -22,4 +22,9 @@ export class PrismaActivePolicyRepository implements IActivePolicyRepository {
       ? null
       : PolicyVersionId.create(row.activePolicyVersionId);
   }
+
+  async activate(versionId: PolicyVersionId): Promise<void> {
+    // Security: s4_app cannot write the column; the function accepts only a published version.
+    await this.#tx.$executeRaw`SELECT policies_activate_version(${versionId.value}::uuid)`;
+  }
 }
