@@ -3,7 +3,7 @@ import { UserId } from "../../../../shared/domain/value-objects/user-id.value-ob
 import { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { InProcessValidationSlots } from "./in-process-validation-slots.ts";
 
-const LIMITS = { perWorkspace: 1, total: 4 };
+const LIMITS = { perWorkspace: 1, perUser: 2, total: 4 };
 
 function caller(workspace: number, user: number) {
   return {
@@ -31,12 +31,15 @@ describe("InProcessValidationSlots", () => {
     expect(slots.acquire(caller(1, 2))).not.toBeNull();
   });
 
-  it("lets one user validate in several workspaces at once", () => {
+  it("gives one user two workspaces at once, and leaves the other slots to others", () => {
     const slots = new InProcessValidationSlots(LIMITS);
+    const release = taken(slots, 1, 1);
+    taken(slots, 2, 1);
 
-    for (const workspace of [1, 2, 3, 4]) {
-      taken(slots, workspace, 1);
-    }
+    expect(slots.acquire(caller(3, 1))).toBeNull();
+    taken(slots, 3, 2);
+    release();
+    expect(slots.acquire(caller(4, 1))).not.toBeNull();
   });
 
   it("refuses the fifth validation at once in the process", () => {
@@ -74,7 +77,7 @@ describe("InProcessValidationSlots", () => {
     release();
 
     for (const workspace of [1, 2, 3, 4]) {
-      taken(slots, workspace, 2);
+      taken(slots, workspace, workspace);
     }
   });
 });

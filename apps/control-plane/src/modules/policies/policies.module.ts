@@ -99,7 +99,7 @@ const PUBLICATION_REPORTER = Symbol("PublicationReporter");
 const VALIDATION_TIMEOUT_MS = 5_000;
 
 // Security: the policy engine also judges live calls, which validations must not slow down.
-const SLOT_LIMITS: IValidationSlotLimits = { perWorkspace: 1, total: 4 };
+const SLOT_LIMITS: IValidationSlotLimits = { perWorkspace: 1, perUser: 2, total: 4 };
 
 @Module({
   controllers: [PolicyDraftsController, PolicyVersionsController, RuleTemplatesController],
