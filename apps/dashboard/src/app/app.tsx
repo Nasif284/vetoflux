@@ -1,5 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { BrowserRouter, MemoryRouter } from "react-router";
+import { type ReactNode, useState } from "react";
+import {
+  createBrowserRouter,
+  createMemoryRouter,
+  type RouteObject,
+  RouterProvider,
+  useRouteError,
+} from "react-router";
 import { SomethingWentWrongPage } from "../features/system/index.ts";
 import { parseApiBaseUrl } from "./api-base-url.ts";
 import { ErrorBoundary } from "./error-boundary.tsx";
@@ -10,13 +17,33 @@ export interface IAppProps {
   readonly initialEntries?: string[];
   readonly apiBaseUrl?: unknown;
   readonly queryClient?: QueryClient;
+  readonly children?: ReactNode;
+}
+
+function RethrowRouteError(): never {
+  throw useRouteError();
+}
+
+function createAppRouter(element: ReactNode, initialEntries?: string[]) {
+  const routes: RouteObject[] = [
+    {
+      path: "*",
+      element,
+      errorElement: <RethrowRouteError />,
+    },
+  ];
+  if (initialEntries !== undefined) {
+    return createMemoryRouter(routes, { initialEntries });
+  }
+  return createBrowserRouter(routes);
 }
 
 export function App(props: IAppProps) {
-  const { initialEntries, queryClient } = props;
+  const { initialEntries, queryClient, children } = props;
   const resolvedBaseUrl =
     "apiBaseUrl" in props ? props.apiBaseUrl : import.meta.env.VITE_API_BASE_URL;
   const checked = parseApiBaseUrl(resolvedBaseUrl);
+  const [router] = useState(() => createAppRouter(children ?? <AppRouter />, initialEntries));
 
   if (!checked.ok) {
     return <SomethingWentWrongPage message={checked.message} />;
@@ -25,15 +52,7 @@ export function App(props: IAppProps) {
   return (
     <ErrorBoundary>
       <Providers apiBaseUrl={checked.origin} queryClient={queryClient}>
-        {initialEntries !== undefined ? (
-          <MemoryRouter initialEntries={initialEntries}>
-            <AppRouter />
-          </MemoryRouter>
-        ) : (
-          <BrowserRouter>
-            <AppRouter />
-          </BrowserRouter>
-        )}
+        <RouterProvider router={router} />
       </Providers>
     </ErrorBoundary>
   );
