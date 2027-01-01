@@ -68,6 +68,15 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
     });
   }
 
+  const replaceFromServer = useCallback((serverDraft: IPolicyVersion) => {
+    setState({
+      draftKey: serverDraft.id,
+      items: buildInitialItems(serverDraft),
+      openLocalIds: new Set(),
+      touchedLocalIds: new Set(),
+    });
+  }, []);
+
   const toggleOpen = useCallback((localId: string) => {
     setState((prev) => {
       const nextOpen = new Set(prev.openLocalIds);
@@ -225,6 +234,7 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
   return {
     items: state.items,
     openLocalIds: state.openLocalIds,
+    replaceFromServer,
     toggleOpen,
     openRules,
     markTouched,

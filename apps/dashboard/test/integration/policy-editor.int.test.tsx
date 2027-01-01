@@ -843,3 +843,385 @@ describe("policy editor (autosave)", () => {
     expect(screen.getByText("Shorten or remove rules.")).toBeInTheDocument();
   });
 });
+
+describe("policy editor (conflict, gone, leaving)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("stops saving after a conflict and keeps the edits on the screen", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    let putCount = 0;
+    const realFetch = server.fetch.bind(server);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = getFetchUrl(input);
+      if (url.includes("/policies/draft") && getFetchMethod(input, init) === "PUT") {
+        putCount += 1;
+        return new Response(
+          JSON.stringify({
+            statusCode: 409,
+            error: {
+              code: "VF_VERSION_CONFLICT",
+              requestId: "req_409",
+              retryable: false,
+            },
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return realFetch(input, init);
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    const nameInput = screen.getByLabelText("Name");
+    await user.type(nameInput, " local edit");
+
+    expect(
+      await screen.findByText(
+        "This draft was changed in another tab or by someone else",
+        {},
+        { timeout: 2500 },
+      ),
+    ).toBeInTheDocument();
+    expect(nameInput).toHaveValue("Refunds over limit local edit");
+    expect(putCount).toBe(1);
+
+    // Further edits do not trigger more PUTs while in conflict
+    await user.type(nameInput, " more");
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(putCount).toBe(1);
+    expect(nameInput).toHaveValue("Refunds over limit local edit more");
+  });
+
+  it("loads the latest version only when asked", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    let returnServerV2 = false;
+    const realFetch = server.fetch.bind(server);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = getFetchUrl(input);
+      const method = getFetchMethod(input, init);
+      if (url.includes("/policies/draft") && method === "PUT") {
+        returnServerV2 = true;
+        return new Response(
+          JSON.stringify({
+            statusCode: 409,
+            error: { code: "VF_VERSION_CONFLICT", requestId: "req_409", retryable: false },
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/policies/draft") && method === "GET" && returnServerV2) {
+        const res = await realFetch(input, init);
+        const json = (await res.json()) as {
+          statusCode: number;
+          message: string;
+          data: { version: number; rules: Array<{ name: string }> };
+        };
+        json.data.version = 2;
+        const firstRule = json.data.rules[0];
+        if (firstRule !== undefined) {
+          firstRule.name = "From another tab";
+        }
+        return new Response(JSON.stringify(json), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return realFetch(input, init);
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    await user.type(screen.getByLabelText("Name"), " local");
+
+    const loadButton = await screen.findByRole(
+      "button",
+      { name: "Load the latest version" },
+      { timeout: 2500 },
+    );
+    expect(screen.getByLabelText("Name")).toHaveValue("Refunds over limit local");
+
+    await user.click(loadButton);
+
+    expect(await screen.findByText("Loaded the latest version")).toBeInTheDocument();
+    expect(screen.getByText("Your previous unsaved edits were dropped.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    expect(screen.getByLabelText("Name")).toHaveValue("From another tab");
+  });
+
+  it("treats another draft with the same version as a conflict", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    let putAttempted = false;
+    const realFetch = server.fetch.bind(server);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = getFetchUrl(input);
+      const method = getFetchMethod(input, init);
+      if (url.includes("/policies/draft") && method === "PUT") {
+        putAttempted = true;
+        throw new TypeError("Failed to fetch");
+      }
+      if (url.includes("/policies/draft") && method === "GET" && putAttempted) {
+        const res = await realFetch(input, init);
+        const json = (await res.json()) as {
+          statusCode: number;
+          message: string;
+          data: { id: string; version: number };
+        };
+        // Different draft id, same version 1
+        json.data.id = "ver_different_draft_id";
+        json.data.version = 1;
+        return new Response(JSON.stringify(json), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return realFetch(input, init);
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    await user.type(screen.getByLabelText("Name"), " edit");
+
+    expect(
+      await screen.findByText(
+        "This draft was changed in another tab or by someone else",
+        {},
+        { timeout: 2500 },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says that the draft is gone after a 404", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    const realFetch = server.fetch.bind(server);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = getFetchUrl(input);
+      if (url.includes("/policies/draft") && getFetchMethod(input, init) === "PUT") {
+        return new Response(
+          JSON.stringify({
+            statusCode: 404,
+            error: { code: "VF_NOT_FOUND", requestId: "req_404", retryable: false },
+          }),
+          { status: 404, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return realFetch(input, init);
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    await user.type(screen.getByLabelText("Name"), " edit");
+
+    expect(
+      await screen.findByText("This draft was published or discarded", {}, { timeout: 2500 }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Go to the policy" }));
+    expect(await screen.findByRole("heading", { name: "Policy" })).toBeInTheDocument();
+  });
+
+  it("asks before leaving with an unfinished rule, and saves a complete one first", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    // 1. Unfinished rule -> asks before leaving
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    const nameInput = screen.getByLabelText("Name");
+    await user.clear(nameInput);
+
+    await user.click(screen.getByRole("link", { name: "Policy" }));
+    expect(await screen.findByRole("heading", { name: "Leave without saving?" })).toBeInTheDocument();
+    expect(screen.getByText("Draft v3 · refund-over-limit is not finished")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("heading", { name: "Leave without saving?" })).not.toBeInTheDocument();
+
+    // 2. Complete rule -> saves first without asking, then leaves
+    await user.type(nameInput, "Saved before leave");
+    await user.click(screen.getByRole("link", { name: "Policy" }));
+
+    expect(await screen.findByRole("heading", { name: "Policy" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Leave without saving?" })).not.toBeInTheDocument();
+
+    const putRequests = server.requests.filter(
+      (req) => req.path.includes("/policies/draft") && req.method === "PUT",
+    );
+    expect(putRequests.length).toBe(1);
+  });
+
+  it("never holds back a sign-out", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    // Make draft unfinished
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    await user.clear(screen.getByLabelText("Name"));
+
+    // Sign out via AccountMenu
+    await user.click(screen.getByRole("button", { name: /Arjun Menon/i }));
+    await user.click(screen.getByRole("menuitem", { name: /Sign out|Log out/i }));
+
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Leave without saving?" })).not.toBeInTheDocument();
+  });
+
+  it("leaves nothing in browser storage or the URL", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /refund-over-limit/ }));
+    await user.type(screen.getByLabelText("Name"), " updated");
+
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("");
+    setItemSpy.mockRestore();
+  });
+});

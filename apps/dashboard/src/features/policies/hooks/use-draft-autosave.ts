@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePoliciesService } from "./use-policies-service.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { workspacesQueryKeys } from "../../workspaces/index.ts";
 import { MAX_DRAFT_RULES } from "../constants/draft-limits.ts";
@@ -19,6 +18,7 @@ import {
 } from "../validators/draft-rule.schema.ts";
 import { policiesQueryKeys } from "./query-keys.ts";
 import type { IDraftRuleItem } from "./use-draft-editor.ts";
+import { usePoliciesService } from "./use-policies-service.ts";
 
 const AUTOSAVE_DEBOUNCE_MS = 1000;
 const RULE_DETAIL_FIELD_PATTERN =
@@ -109,6 +109,7 @@ export interface IUseDraftAutosaveOptions {
   readonly items: readonly IDraftRuleItem[];
   readonly canEdit: boolean;
   readonly onOpenRules?: (localIds: readonly string[]) => void;
+  readonly onReplaceFromServer?: (serverDraft: IPolicyVersion) => void;
 }
 
 export function useDraftAutosave({
@@ -117,12 +118,15 @@ export function useDraftAutosave({
   items,
   canEdit,
   onOpenRules,
+  onReplaceFromServer,
 }: IUseDraftAutosaveOptions) {
   const policiesService = usePoliciesService();
   const queryClient = useQueryClient();
 
   const [lastSaved, setLastSaved] = useState<ILastSavedSnapshot | null>(() => toSnapshot(draft));
   const [saveStatus, setSaveStatus] = useState<SaveStatusState>({ kind: "saved" });
+  const [droppedEditsNotice, setDroppedEditsNotice] = useState(false);
+  const [isLoadingLatest, setIsLoadingLatest] = useState(false);
   const [serverFieldErrorsByLocalId, setServerFieldErrorsByLocalId] = useState<
     ReadonlyMap<string, IRuleFieldErrors>
   >(() => new Map());
@@ -132,6 +136,7 @@ export function useDraftAutosave({
   if (draftId !== lastSavedId) {
     setLastSaved(toSnapshot(draft));
     setSaveStatus({ kind: "saved" });
+    setDroppedEditsNotice(false);
     setServerFieldErrorsByLocalId(new Map());
   }
 
@@ -139,8 +144,9 @@ export function useDraftAutosave({
   const itemsRef = useRef(items);
   const canEditRef = useRef(canEdit);
   const onOpenRulesRef = useRef(onOpenRules);
+  const onReplaceFromServerRef = useRef(onReplaceFromServer);
   const saveStatusRef = useRef(saveStatus);
-  const inFlightRef = useRef(false);
+  const inFlightPromiseRef = useRef<Promise<boolean> | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
 
@@ -149,6 +155,7 @@ export function useDraftAutosave({
     itemsRef.current = items;
     canEditRef.current = canEdit;
     onOpenRulesRef.current = onOpenRules;
+    onReplaceFromServerRef.current = onReplaceFromServer;
     saveStatusRef.current = saveStatus;
   });
 
@@ -181,155 +188,170 @@ export function useDraftAutosave({
     });
   }, []);
 
-  const flushSaveRef = useRef<(isLostAnswerRetry?: boolean) => Promise<void>>(async () => {});
-
   const isUnmounted = useCallback(() => !isMountedRef.current, []);
+  const flushSaveRef = useRef<(isLostAnswerRetry?: boolean) => Promise<boolean>>(() =>
+    Promise.resolve(false),
+  );
 
   const flushSave = useCallback(
-    async (isLostAnswerRetry = false): Promise<void> => {
+    async (isLostAnswerRetry = false): Promise<boolean> => {
       clearTimer();
       const baseline = lastSavedRef.current;
-      if (isUnmounted() || !canEditRef.current || baseline === null || inFlightRef.current) {
-        return;
+      if (isUnmounted() || !canEditRef.current || baseline === null) {
+        return false;
+      }
+      if (inFlightPromiseRef.current !== null) {
+        return inFlightPromiseRef.current;
       }
 
       const currentItems = itemsRef.current;
       if (currentItems.length > MAX_DRAFT_RULES) {
         setSaveStatus({ kind: "error", reason: "too_large" });
-        return;
+        return false;
       }
 
       const unfinishedKey = findFirstUnfinishedRuleKey(currentItems);
       if (unfinishedKey !== null) {
         setSaveStatus({ kind: "unfinished", ruleKey: unfinishedKey });
-        return;
+        return false;
       }
 
       const currentRules = currentItems.map((item) => item.rule);
       if (areDraftRulesEqual(currentRules, baseline.rules)) {
         setSaveStatus({ kind: "saved" });
-        return;
+        return true;
       }
 
       const sentLocalIds = currentItems.map((item) => item.localId);
-      inFlightRef.current = true;
       setSaveStatus({ kind: "saving" });
+      setDroppedEditsNotice(false);
       setServerFieldErrorsByLocalId(new Map());
 
-      const applyServerDraftAndContinue = (serverDraft: IPolicyVersion) => {
-        const nextBaseline: ILastSavedSnapshot = {
-          id: serverDraft.id,
-          version: serverDraft.version,
-          rules: sortRules(serverDraft.rules),
+      const run = async (): Promise<boolean> => {
+        const applyServerDraftAndContinue = async (
+          serverDraft: IPolicyVersion,
+        ): Promise<boolean> => {
+          if (serverDraft.id !== baseline.id) {
+            setSaveStatus({ kind: "conflict" });
+            return false;
+          }
+          const nextBaseline: ILastSavedSnapshot = {
+            id: serverDraft.id,
+            version: serverDraft.version,
+            rules: sortRules(serverDraft.rules),
+          };
+          lastSavedRef.current = nextBaseline;
+          setLastSaved(nextBaseline);
+          queryClient.setQueryData(policiesQueryKeys.draft(workspaceId), serverDraft);
+
+          const latestItems = itemsRef.current;
+          const latestRules = latestItems.map((item) => item.rule);
+          if (areDraftRulesEqual(latestRules, nextBaseline.rules)) {
+            setSaveStatus({ kind: "saved" });
+            return true;
+          }
+          const nextUnfinished = findFirstUnfinishedRuleKey(latestItems);
+          if (nextUnfinished !== null) {
+            setSaveStatus({ kind: "unfinished", ruleKey: nextUnfinished });
+            return false;
+          }
+          return flushSaveRef.current(false);
         };
-        lastSavedRef.current = nextBaseline;
-        setLastSaved(nextBaseline);
-        queryClient.setQueryData(policiesQueryKeys.draft(workspaceId), serverDraft);
 
-        const latestItems = itemsRef.current;
-        const latestRules = latestItems.map((item) => item.rule);
-        if (areDraftRulesEqual(latestRules, nextBaseline.rules)) {
-          setSaveStatus({ kind: "saved" });
-          return;
-        }
-        const nextUnfinished = findFirstUnfinishedRuleKey(latestItems);
-        if (nextUnfinished !== null) {
-          setSaveStatus({ kind: "unfinished", ruleKey: nextUnfinished });
-          return;
-        }
-        void flushSaveRef.current(false);
-      };
+        try {
+          const updatedDraft = await policiesService.updateDraft(workspaceId, {
+            version: baseline.version,
+            rules: currentRules,
+          });
+          if (isUnmounted()) {
+            return false;
+          }
+          inFlightPromiseRef.current = null;
+          return await applyServerDraftAndContinue(updatedDraft);
+        } catch (error) {
+          if (isUnmounted()) {
+            return false;
+          }
+          inFlightPromiseRef.current = null;
 
-      try {
-        const updatedDraft = await policiesService.updateDraft(workspaceId, {
-          version: baseline.version,
-          rules: currentRules,
-        });
-        if (isUnmounted()) {
-          return;
-        }
-        inFlightRef.current = false;
-        applyServerDraftAndContinue(updatedDraft);
-      } catch (error) {
-        if (isUnmounted()) {
-          return;
-        }
-        inFlightRef.current = false;
-
-        const classified = classifyError(error);
-        if (classified.kind === "network") {
-          try {
-            const recovered = await policiesService.getDraft(workspaceId);
-            if (isUnmounted()) {
-              return;
-            }
-            if (recovered.id === baseline.id && recovered.version === baseline.version) {
-              if (!isLostAnswerRetry) {
-                void flushSaveRef.current(true);
-                return;
+          const classified = classifyError(error);
+          if (classified.kind === "network") {
+            try {
+              const recovered = await policiesService.getDraft(workspaceId);
+              if (isUnmounted()) {
+                return false;
+              }
+              if (recovered.id === baseline.id && recovered.version === baseline.version) {
+                if (!isLostAnswerRetry) {
+                  return await flushSaveRef.current(true);
+                }
+                setSaveStatus({ kind: "error", reason: "network" });
+                return false;
+              }
+              if (
+                recovered.id === baseline.id &&
+                recovered.version === baseline.version + 1 &&
+                areDraftRulesEqual(recovered.rules, currentRules)
+              ) {
+                return await applyServerDraftAndContinue(recovered);
+              }
+              setSaveStatus({ kind: "conflict" });
+              return false;
+            } catch (recoveryError) {
+              if (isUnmounted()) {
+                return false;
+              }
+              const recoveryClassified = classifyError(recoveryError);
+              if (recoveryClassified.kind === "api" && recoveryClassified.error.status === 404) {
+                setSaveStatus({ kind: "gone" });
+                return false;
               }
               setSaveStatus({ kind: "error", reason: "network" });
-              return;
+              return false;
             }
-            if (
-              recovered.id === baseline.id &&
-              recovered.version === baseline.version + 1 &&
-              areDraftRulesEqual(recovered.rules, currentRules)
-            ) {
-              applyServerDraftAndContinue(recovered);
-              return;
+          }
+
+          if (classified.kind === "api") {
+            const { status, code, details } = classified.error;
+            if (status === 413 || code === "VF_PAYLOAD_TOO_LARGE") {
+              setSaveStatus({ kind: "error", reason: "too_large" });
+              return false;
             }
-            setSaveStatus({ kind: "conflict" });
-            return;
-          } catch (recoveryError) {
-            if (isUnmounted()) {
-              return;
+            if (isForbiddenError(error)) {
+              setSaveStatus({ kind: "error", reason: "forbidden" });
+              void queryClient.invalidateQueries({ queryKey: workspacesQueryKeys.me });
+              void queryClient.invalidateQueries({
+                queryKey: workspacesQueryKeys.workspace(workspaceId),
+              });
+              return false;
             }
-            const recoveryClassified = classifyError(recoveryError);
-            if (recoveryClassified.kind === "api" && recoveryClassified.error.status === 404) {
+            if (status === 409) {
+              setSaveStatus({ kind: "conflict" });
+              return false;
+            }
+            if (status === 404) {
               setSaveStatus({ kind: "gone" });
-              return;
+              return false;
             }
-            setSaveStatus({ kind: "error", reason: "network" });
-            return;
-          }
-        }
-
-        if (classified.kind === "api") {
-          const { status, code, details } = classified.error;
-          if (status === 413 || code === "VF_PAYLOAD_TOO_LARGE") {
-            setSaveStatus({ kind: "error", reason: "too_large" });
-            return;
-          }
-          if (isForbiddenError(error)) {
-            setSaveStatus({ kind: "error", reason: "forbidden" });
-            void queryClient.invalidateQueries({ queryKey: workspacesQueryKeys.me });
-            void queryClient.invalidateQueries({
-              queryKey: workspacesQueryKeys.workspace(workspaceId),
-            });
-            return;
-          }
-          if (status === 409) {
-            setSaveStatus({ kind: "conflict" });
-            return;
-          }
-          if (status === 404) {
-            setSaveStatus({ kind: "gone" });
-            return;
-          }
-          if ((status === 400 || status === 422) && details.length > 0) {
-            const mappedErrors = mapServerDetailsToLocalErrors(details, sentLocalIds);
-            setServerFieldErrorsByLocalId(mappedErrors);
-            if (mappedErrors.size > 0) {
-              onOpenRulesRef.current?.([...mappedErrors.keys()]);
+            if ((status === 400 || status === 422) && details.length > 0) {
+              const mappedErrors = mapServerDetailsToLocalErrors(details, sentLocalIds);
+              setServerFieldErrorsByLocalId(mappedErrors);
+              if (mappedErrors.size > 0) {
+                onOpenRulesRef.current?.([...mappedErrors.keys()]);
+              }
+              setSaveStatus({ kind: "error", reason: "unknown" });
+              return false;
             }
-            setSaveStatus({ kind: "error", reason: "unknown" });
-            return;
           }
-        }
 
-        setSaveStatus({ kind: "error", reason: "unknown" });
-      }
+          setSaveStatus({ kind: "error", reason: "unknown" });
+          return false;
+        }
+      };
+
+      const promise = run();
+      inFlightPromiseRef.current = promise;
+      return promise;
     },
     [clearTimer, isUnmounted, policiesService, queryClient, workspaceId],
   );
@@ -357,7 +379,7 @@ export function useDraftAutosave({
     const currentRules = items.map((item) => item.rule);
     if (areDraftRulesEqual(currentRules, lastSaved.rules)) {
       clearTimer();
-      if (!inFlightRef.current) {
+      if (inFlightPromiseRef.current === null) {
         setSaveStatus({ kind: "saved" });
       }
       return;
@@ -366,13 +388,13 @@ export function useDraftAutosave({
     const unfinishedKey = findFirstUnfinishedRuleKey(items);
     if (unfinishedKey !== null) {
       clearTimer();
-      if (!inFlightRef.current) {
+      if (inFlightPromiseRef.current === null) {
         setSaveStatus({ kind: "unfinished", ruleKey: unfinishedKey });
       }
       return;
     }
 
-    if (inFlightRef.current) {
+    if (inFlightPromiseRef.current !== null) {
       return;
     }
 
@@ -386,6 +408,51 @@ export function useDraftAutosave({
     void flushSaveRef.current(false);
   }, []);
 
+  const flushBeforeLeave = useCallback(async (): Promise<boolean> => {
+    clearTimer();
+    if (inFlightPromiseRef.current !== null) {
+      await inFlightPromiseRef.current;
+    }
+    return flushSaveRef.current(false);
+  }, [clearTimer]);
+
+  const loadLatestVersion = useCallback(async (): Promise<void> => {
+    clearTimer();
+    setIsLoadingLatest(true);
+    try {
+      const latestDraft = await policiesService.getDraft(workspaceId);
+      if (isUnmounted()) {
+        return;
+      }
+      const nextBaseline: ILastSavedSnapshot = {
+        id: latestDraft.id,
+        version: latestDraft.version,
+        rules: sortRules(latestDraft.rules),
+      };
+      lastSavedRef.current = nextBaseline;
+      setLastSaved(nextBaseline);
+      setSaveStatus({ kind: "saved" });
+      setDroppedEditsNotice(true);
+      setServerFieldErrorsByLocalId(new Map());
+      queryClient.setQueryData(policiesQueryKeys.draft(workspaceId), latestDraft);
+      onReplaceFromServerRef.current?.(latestDraft);
+    } catch (error) {
+      if (isUnmounted()) {
+        return;
+      }
+      const classified = classifyError(error);
+      if (classified.kind === "api" && classified.error.status === 404) {
+        setSaveStatus({ kind: "gone" });
+        return;
+      }
+      setSaveStatus({ kind: "error", reason: "network" });
+    } finally {
+      if (!isUnmounted()) {
+        setIsLoadingLatest(false);
+      }
+    }
+  }, [clearTimer, isUnmounted, policiesService, queryClient, workspaceId]);
+
   const isDirty =
     lastSaved !== null &&
     !areDraftRulesEqual(
@@ -396,8 +463,12 @@ export function useDraftAutosave({
   return {
     saveStatus,
     isDirty,
+    droppedEditsNotice: droppedEditsNotice && !isDirty,
+    isLoadingLatest,
     serverFieldErrorsByLocalId,
     clearRuleServerErrors,
     retrySave,
+    flushBeforeLeave,
+    loadLatestVersion,
   };
 }

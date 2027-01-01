@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { type IDisplayError, defaultErrorCopy } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
@@ -13,10 +13,12 @@ import { Table, TableBody } from "../../../shared/ui/table.tsx";
 import { canManagePolicies, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
 import { DraftRuleRow } from "../components/draft-rule-row.tsx";
 import { EditorHeader } from "../components/editor-header.tsx";
+import { LeaveDraftDialog } from "../components/leave-draft-dialog.tsx";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
 import { useDraftAutosave } from "../hooks/use-draft-autosave.ts";
 import { useDraftEditor } from "../hooks/use-draft-editor.ts";
+import { useDraftLeaveGuard } from "../hooks/use-draft-leave-guard.ts";
 import { usePolicyVersion } from "../hooks/use-policy-version.ts";
 import { isDraftExistsError, mapStartDraftError } from "../messages/policies.messages.ts";
 
@@ -31,6 +33,7 @@ function isNotFoundError(error: unknown): boolean {
 
 export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) {
   const { workspaceId, slug, myRole } = useCurrentWorkspace();
+  const navigate = useNavigate();
   const canManage = canManagePolicies(myRole);
   const draftQuery = useDraft(workspaceId);
   const draft = draftQuery.data;
@@ -44,6 +47,13 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     items: editor.items,
     canEdit: canManage,
     onOpenRules: editor.openRules,
+    onReplaceFromServer: editor.replaceFromServer,
+  });
+  const leaveGuard = useDraftLeaveGuard({
+    canEdit: canManage,
+    isDirty: autosave.isDirty,
+    saveStatus: autosave.saveStatus,
+    flushBeforeLeave: autosave.flushBeforeLeave,
   });
 
   const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
@@ -142,12 +152,66 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
       return null;
     }
 
+    if (autosave.saveStatus.kind === "gone") {
+      return (
+        <>
+          <h1 className="text-heading-1 text-text-primary">{`Draft v${String(draft.versionNo)}`}</h1>
+          <EmptyState
+            icon={<IconPolicies size={20} />}
+            title="This draft was published or discarded"
+            message="Your last changes are not saved."
+            action={
+              <Button
+                variant="primary"
+                onClick={() => {
+                  void navigate(buildPoliciesPath(slug));
+                }}
+              >
+                Go to the policy
+              </Button>
+            }
+          />
+        </>
+      );
+    }
+
     const isValidated = draft.validatedAt !== null;
     const { items, hiddenCharBanner } = editor;
 
     function renderSaveBanner() {
       const { saveStatus } = autosave;
+      if (saveStatus.kind === "conflict") {
+        return (
+          <Banner
+            tone="held"
+            title="This draft was changed in another tab or by someone else"
+            message="Your last changes are not saved. Loading the latest version drops them."
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-mt-6 -mr-8"
+                disabled={autosave.isLoadingLatest}
+                onClick={() => {
+                  void autosave.loadLatestVersion();
+                }}
+              >
+                Load the latest version
+              </Button>
+            }
+          />
+        );
+      }
       if (saveStatus.kind !== "error") {
+        if (autosave.droppedEditsNotice) {
+          return (
+            <Banner
+              tone="info"
+              title="Loaded the latest version"
+              message="Your previous unsaved edits were dropped."
+            />
+          );
+        }
         return null;
       }
       if (saveStatus.reason === "too_large") {
@@ -276,6 +340,14 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
             seconds.
           </p>
         ) : null}
+
+        <LeaveDraftDialog
+          open={leaveGuard.showLeaveDialog}
+          versionNo={draft.versionNo}
+          saveStatus={autosave.saveStatus}
+          onKeepEditing={leaveGuard.keepEditing}
+          onLeaveWithoutSaving={leaveGuard.leaveWithoutSaving}
+        />
       </>
     );
   }
