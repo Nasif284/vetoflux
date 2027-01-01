@@ -5,6 +5,7 @@ import type {
   IConfigSnapshot,
   ISnapshotGrant,
   ISnapshotKey,
+  ISnapshotPolicy,
   ISnapshotTool,
   ISnapshotUpstream,
   ISnapshotWorkspace,
@@ -77,8 +78,15 @@ export interface ICredentialRow {
   kekId: string;
 }
 
+export interface IPolicyRow {
+  bytes: Uint8Array | null;
+  hash: Uint8Array | null;
+}
+
 export interface IBundleSourceRows {
   workspace: WorkspaceRow;
+  /** Undefined when no version is active. */
+  activePolicy: IPolicyRow | undefined;
   agents: AgentRow[];
   grants: IGrantRow[];
   keys: KeyRow[];
@@ -93,7 +101,7 @@ export const BundleSourceMapper = {
     const grants = groupBy(rows.grants, (grant) => grant.agentId);
     const tools = groupBy(rows.tools, (tool) => tool.upstreamId);
     return {
-      workspace: toWorkspace(rows.workspace),
+      workspace: toWorkspace(rows.workspace, rows.activePolicy),
       agents: rows.agents.map((agent) => ({
         ...agent,
         grants: (grants.get(agent.id) ?? []).map(toGrant),
@@ -106,14 +114,22 @@ export const BundleSourceMapper = {
   },
 };
 
-function toWorkspace(row: WorkspaceRow): ISnapshotWorkspace {
+function toWorkspace(row: WorkspaceRow, policy: IPolicyRow | undefined): ISnapshotWorkspace {
   const { id, configVersion, activePolicyVersionId, ...settings } = row;
   return {
     ...settings,
     id: WorkspaceId.create(id),
     configVersion: ConfigVersion.create(configVersion),
     policyVersionId: activePolicyVersionId,
+    policy: toPolicy(policy),
   };
+}
+
+function toPolicy(row: IPolicyRow | undefined): ISnapshotPolicy | null {
+  if (row === undefined || row.bytes === null || row.hash === null) {
+    return null;
+  }
+  return { bytes: Uint8Array.from(row.bytes), hash: Uint8Array.from(row.hash) };
 }
 
 function toGrant(row: IGrantRow): ISnapshotGrant {

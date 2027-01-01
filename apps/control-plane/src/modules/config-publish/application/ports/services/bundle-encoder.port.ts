@@ -7,6 +7,6 @@ export interface IEncodedBundle {
 }
 
 export interface IBundleEncoder {
-  /** Throws when a stored value has no counterpart in the bundle contract. */
+  /** Throws on a stored value the bundle contract does not have, and on an unusable active policy. */
   encode(content: IBundleContent): IEncodedBundle;
 }

@@ -50,10 +50,11 @@ export function aRule(n: number, overrides: Partial<IPolicyRuleInput> = {}): Pol
 export async function storeBundle(
   db: PrismaClient | TransactionClient,
   id: PolicyVersionId,
+  bundle: Uint8Array<ArrayBuffer> = BUNDLE,
 ): Promise<void> {
   await db.$executeRaw`
     UPDATE policy_versions
-    SET compiled_bundle = ${BUNDLE}::bytea, bundle_hash = sha256(${BUNDLE}::bytea),
+    SET compiled_bundle = ${bundle}::bytea, bundle_hash = sha256(${bundle}::bytea),
         validated_at = ${NOW}::timestamptz
     WHERE id = ${id.value}::uuid`;
 }
@@ -63,11 +64,12 @@ export async function publishVersion(
   db: PrismaClient | TransactionClient,
   workspaceId: string,
   id: PolicyVersionId,
+  bundle?: Uint8Array<ArrayBuffer>,
 ): Promise<void> {
   await db.$executeRaw`
     UPDATE policy_versions SET status = 'superseded'
     WHERE workspace_id = ${workspaceId}::uuid AND status = 'published'`;
-  await storeBundle(db, id);
+  await storeBundle(db, id, bundle);
   await db.$executeRaw`
     UPDATE policy_versions
     SET status = 'published', change_note = 'seeded', published_by = ${USER_A}::uuid,
@@ -90,15 +92,21 @@ export async function publishDraft(
 /** A version without rules in the given status; it never touches the active pointer. */
 export async function seedVersion(
   db: PrismaClient | TransactionClient,
-  version: { workspaceId: string; id: PolicyVersionId; versionNo: number; status: PolicyStatus },
+  version: {
+    workspaceId: string;
+    id: PolicyVersionId;
+    versionNo: number;
+    status: PolicyStatus;
+    bundle?: Uint8Array<ArrayBuffer>;
+  },
 ): Promise<void> {
-  const { workspaceId, id, versionNo, status } = version;
+  const { workspaceId, id, versionNo, status, bundle } = version;
   await db.$executeRaw`
     INSERT INTO policy_versions (id, workspace_id, version_no, status, created_by, updated_at)
     VALUES (${id.value}::uuid, ${workspaceId}::uuid, ${versionNo}::int, ${PolicyStatuses.DRAFT},
             ${USER_A}::uuid, now())`;
   if (status === PolicyStatuses.PUBLISHED || status === PolicyStatuses.SUPERSEDED) {
-    await publishVersion(db, workspaceId, id);
+    await publishVersion(db, workspaceId, id, bundle);
   }
   if (status === PolicyStatuses.SUPERSEDED || status === PolicyStatuses.DISCARDED) {
     await db.$executeRaw`

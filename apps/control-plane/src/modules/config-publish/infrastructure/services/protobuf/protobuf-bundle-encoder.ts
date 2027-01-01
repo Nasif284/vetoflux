@@ -1,4 +1,4 @@
-import { sha256 } from "@vetoflux/crypto";
+import { constantTimeEqual, sha256 } from "@vetoflux/crypto";
 import {
   CredentialState,
   encodeWorkspaceConfig,
@@ -32,6 +32,7 @@ import type {
   ISealedCredential,
   ISnapshotGrant,
   ISnapshotTool,
+  ISnapshotWorkspace,
 } from "../../../domain/value-objects/config-snapshot.value-object.ts";
 import { bundleValues } from "./bundle-values.ts";
 
@@ -43,13 +44,20 @@ const CREDENTIAL_STATES: Record<BundleCredentialState, CredentialState> = {
   [CredentialStates.UNAVAILABLE]: CredentialState.CREDENTIAL_STATE_UNAVAILABLE,
 };
 
+interface IBundlePolicy {
+  versionId: string;
+  bytes: Buffer;
+  hash: Buffer;
+}
+
 export class ProtobufBundleEncoder implements IBundleEncoder {
   encode(content: IBundleContent): IEncodedBundle {
+    const policy = toPolicy(content.workspace);
     const bytes = encodeWorkspaceConfig({
-      header: toHeader(content),
+      header: toHeader(content, policy),
       agents: content.agents.map(toAgent),
       upstreams: content.upstreams.map(toUpstream),
-      policyBundle: NO_BYTES,
+      policyBundle: policy.bytes,
     });
     return { bytes, hash: BundleHash.create(sha256(bytes)) };
   }
@@ -64,12 +72,31 @@ function known<Value>(table: ReadonlyMap<string, Value>, stored: string, field: 
   return value;
 }
 
-function toHeader({ workspace, publishedAt }: IBundleContent): Header {
+// Security: a version without its exact bytes stops the bundle, so the last good policy stays.
+function toPolicy({ policyVersionId, policy }: ISnapshotWorkspace): IBundlePolicy {
+  if (policyVersionId === null) {
+    return { versionId: "", bytes: NO_BYTES, hash: NO_BYTES };
+  }
+  if (
+    policy === null ||
+    policy.bytes.length === 0 ||
+    !constantTimeEqual(sha256(policy.bytes), policy.hash)
+  ) {
+    throw ConfigPublishErrors.activePolicyUnusable();
+  }
+  return {
+    versionId: policyVersionId,
+    bytes: Buffer.from(policy.bytes),
+    hash: Buffer.from(policy.hash),
+  };
+}
+
+function toHeader({ workspace, publishedAt }: IBundleContent, policy: IBundlePolicy): Header {
   return {
     workspaceId: workspace.id.value,
     configVersion: workspace.configVersion.value,
-    policyVersionId: workspace.policyVersionId ?? "",
-    policyBundleHash: NO_BYTES,
+    policyVersionId: policy.versionId,
+    policyBundleHash: policy.hash,
     failModeWriteTools: known(bundleValues.failMode, workspace.failModeWriteTools, "fail mode"),
     failModeReadTools: known(bundleValues.failMode, workspace.failModeReadTools, "fail mode"),
     publishedAt: toTimestamp(publishedAt),

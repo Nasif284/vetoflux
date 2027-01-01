@@ -40,6 +40,9 @@ const PUBLISHED_AT = new Date("2026-12-24T10:00:00.123Z");
 const EXPIRES_AT = new Date("2027-01-01T00:00:00.500Z");
 const POLICY_VERSION = "0193a5e0-7b1c-7d2e-8f3a-0000000000d1";
 
+const POLICY_BYTES = new Uint8Array([1, 2, 3, 4]);
+const POLICY = { bytes: POLICY_BYTES, hash: Uint8Array.from(sha256(POLICY_BYTES)) };
+
 const SEALED = {
   ciphertext: new Uint8Array(32).fill(1),
   nonce: new Uint8Array(12).fill(2),
@@ -92,6 +95,7 @@ describe("ProtobufBundleEncoder", () => {
       content({
         workspace: {
           policyVersionId: POLICY_VERSION,
+          policy: POLICY,
           timeZone: "Europe/Berlin",
           dailyBudgetMicros: 9_007_199_254_740_993n,
         },
@@ -102,7 +106,7 @@ describe("ProtobufBundleEncoder", () => {
       workspaceId: SNAPSHOT_WORKSPACE_ID.value,
       configVersion: 5n,
       policyVersionId: POLICY_VERSION,
-      policyBundleHash: Buffer.alloc(0),
+      policyBundleHash: Buffer.from(POLICY.hash),
       failModeWriteTools: FailMode.FAIL_MODE_CLOSED,
       failModeReadTools: FailMode.FAIL_MODE_OPEN,
       publishedAt: { seconds: 1_798_106_400n, nanos: 123_000_000 },
@@ -113,14 +117,43 @@ describe("ProtobufBundleEncoder", () => {
     });
   });
 
-  it.each([null, POLICY_VERSION])(
-    "encodes no policy bytes until policies are published, with policy version %s",
-    (policyVersionId) => {
-      const { policyBundle } = decoded(content({ workspace: { policyVersionId } }));
+  it("encodes no version id, bytes or hash without an active policy version", () => {
+    const { header, policyBundle } = decoded(
+      content({ workspace: { policyVersionId: null, policy: null } }),
+    );
 
-      expect(policyBundle).toEqual(Buffer.alloc(0));
-    },
-  );
+    expect([header?.policyVersionId, header?.policyBundleHash, policyBundle]).toEqual([
+      "",
+      Buffer.alloc(0),
+      Buffer.alloc(0),
+    ]);
+  });
+
+  it("encodes the active policy's exact bytes and hash with its version id", () => {
+    const { header, policyBundle } = decoded(
+      content({ workspace: { policyVersionId: POLICY_VERSION, policy: POLICY } }),
+    );
+
+    expect([header?.policyVersionId, header?.policyBundleHash, policyBundle]).toEqual([
+      POLICY_VERSION,
+      Buffer.from(POLICY.hash),
+      Buffer.from(POLICY_BYTES),
+    ]);
+  });
+
+  it.each([
+    ["no stored bundle", null],
+    ["empty bytes", { bytes: new Uint8Array(), hash: Uint8Array.from(sha256(new Uint8Array())) }],
+    ["the wrong hash", { bytes: POLICY_BYTES, hash: new Uint8Array(32) }],
+    ["a changed byte", { bytes: new Uint8Array([1, 2, 3, 5]), hash: POLICY.hash }],
+    ["a short hash", { bytes: POLICY_BYTES, hash: POLICY.hash.slice(0, 31) }],
+  ])("refuses an active version with missing or wrong bytes: %s", (_case, policy) => {
+    const bundle = content({ workspace: { policyVersionId: POLICY_VERSION, policy } });
+
+    expect(() => new ProtobufBundleEncoder().encode(bundle)).toThrow(
+      "The active policy's stored bundle is missing or does not match its hash.",
+    );
+  });
 
   it("encodes an agent with its keys and grants", () => {
     const keyHash = new Uint8Array(32).fill(4);
