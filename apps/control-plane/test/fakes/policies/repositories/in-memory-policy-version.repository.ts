@@ -23,13 +23,12 @@ export class InMemoryPolicyVersionRepository implements IPolicyVersionRepository
       return Promise.reject(PoliciesErrors.draftExists());
     }
     // Discarded versions count too, so a number is never used twice.
-    const highest = Math.max(
-      0,
-      ...this.#store.versionsOf(draft.workspaceId).map((stored) => stored.versionNo.value),
-    );
+    const earlier = this.#store.versionsOf(draft.workspaceId);
+    const highest = Math.max(0, ...earlier.map((stored) => stored.versionNo.value));
     const version = PolicyVersion.startDraft({
       ...draft,
       versionNo: PolicyVersionNo.create(highest + 1),
+      version: Math.max(0, ...earlier.map((stored) => stored.version)) + 1,
     });
     this.#store.versions.set(draft.id.value, version);
     return Promise.resolve(copyVersion(version));

@@ -37,25 +37,26 @@ function restored(status: PolicyStatus, id = ID, versionNo = 1): PolicyVersion {
   });
 }
 
-function draft(): PolicyVersion {
+function draft(version = 1): PolicyVersion {
   return PolicyVersion.startDraft({
     id: ID,
     workspaceId: WORKSPACE_ID,
     versionNo: PolicyVersionNo.create(3),
+    version,
     createdBy: USER_ID,
     now: T0,
   });
 }
 
 describe("PolicyVersion: a new draft", () => {
-  it("is a draft at version 1 with nothing validated or published", () => {
-    const version = draft();
+  it("is a draft at the given version with nothing validated or published", () => {
+    const version = draft(5);
 
     expect(version.id.equals(ID)).toBe(true);
     expect(version.workspaceId.equals(WORKSPACE_ID)).toBe(true);
     expect(version.versionNo.value).toBe(3);
     expect(version.status).toBe(PolicyStatuses.DRAFT);
-    expect(version.version).toBe(1);
+    expect(version.version).toBe(5);
     expect(version.basedOn).toBeNull();
     expect(version.changeNote).toBeNull();
     expect(version.validatedAt).toBeNull();

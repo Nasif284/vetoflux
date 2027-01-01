@@ -178,7 +178,7 @@ describe("CreateDraft: success", () => {
 
     expect(result.versionNo).toBe(3);
     expect(result.basedOnVersionNo).toBe(2);
-    expect(result.version).toBe(1);
+    expect(result.version).toBe(2);
     expect(result.validatedAt).toBeNull();
     expect(result.rules).toStrictEqual([
       {

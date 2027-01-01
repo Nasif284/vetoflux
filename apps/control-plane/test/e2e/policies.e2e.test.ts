@@ -179,8 +179,9 @@ describe("policies e2e", () => {
     const draftB = await createDraft(ownerB, workspaceB.id);
 
     const readA = await draft(owner, "GET");
-    await draft(owner, "DELETE");
+    const deletedA = await draft(owner, "DELETE");
 
+    expect(deletedA.statusCode).toBe(200);
     expect(readA.body).not.toContain(draftB.id);
     const readB = await draft(ownerB, "GET", undefined, workspaceB.id);
     expect(dataOf<IDraftBody>(readB)).toEqual(draftB);

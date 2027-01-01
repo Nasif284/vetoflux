@@ -63,7 +63,7 @@ describe("policy draft races", () => {
     return rows.map((row) => row.eventType);
   }
 
-  it("two creates at once give one draft, one VF_DRAFT_EXISTS and one event", async () => {
+  it("two creates at once give one draft, one VF_DRAFT_EXISTS and no event from the loser", async () => {
     let second: Promise<unknown> = Promise.resolve();
     await transaction.asWorkspace(SCOPE_A, async ({ versions }) => {
       await versions.insertDraft({
@@ -98,7 +98,7 @@ describe("policy draft races", () => {
     await updateTo(1, "old-rule");
     await publishDraft(admin, WORKSPACE_A, PolicyVersionId.create(first.id));
     const next = await create();
-    await updateTo(1, "new-rule");
+    await updateTo(next.version, "new-rule");
 
     let created: ReturnType<typeof create> | undefined;
     await admin.$transaction(async (tx) => {
@@ -149,6 +149,20 @@ describe("policy draft races", () => {
     expect(await second).toMatchObject({ code: ErrorCodes.NOT_FOUND });
   });
 
+  it("a save with a discarded draft's version never reaches the next draft", async () => {
+    await create();
+    await updateTo(1, "old-draft");
+    await discardDraft.execute({ ...SCOPE_A, ip: null });
+    await create();
+
+    for (const version of [1, 2]) {
+      expect(await rejectionOf(updateTo(version, "stale"))).toMatchObject({
+        code: ErrorCodes.VERSION_CONFLICT,
+      });
+    }
+    expect(await getDraft.execute(SCOPE_A)).toMatchObject({ versionNo: 2, rules: [] });
+  });
+
   it("an edit of a validated draft removes its bundle and replaces its rules", async () => {
     const { id } = await create();
     await updateTo(1, "first-rule");
@@ -170,7 +184,7 @@ describe("policy draft races", () => {
     await discardDraft.execute({ ...SCOPE_A, ip: null });
     const next = await create();
 
-    expect(next).toMatchObject({ versionNo: 2, basedOnVersionNo: null, rules: [] });
+    expect(next).toMatchObject({ versionNo: 2, version: 3, basedOnVersionNo: null, rules: [] });
     expect(await admin.policyRule.count()).toBe(1);
     expect(await eventTypes()).toEqual([
       "policy.draft_created",
