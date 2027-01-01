@@ -1,3 +1,4 @@
+import type { Pagination } from "../../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { UserId } from "../../../../../shared/domain/value-objects/user-id.value-object.ts";
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { PolicyVersion } from "../../../domain/entities/policy-version.entity.ts";
@@ -12,6 +13,11 @@ export interface INewDraft {
   now: Date;
 }
 
+export interface IPolicyVersionsPage {
+  items: PolicyVersion[];
+  totalItems: number;
+}
+
 export interface IPolicyVersionRepository {
   /** Takes the next free number; waits for a running publish; throws when a draft exists. */
   insertDraft(draft: INewDraft): Promise<PolicyVersion>;
@@ -19,6 +25,12 @@ export interface IPolicyVersionRepository {
   findById(workspaceId: WorkspaceId, id: PolicyVersionId): Promise<PolicyVersion | null>;
 
   findByNumber(workspaceId: WorkspaceId, versionNo: PolicyVersionNo): Promise<PolicyVersion | null>;
+
+  /** The version the workspace points at; null while nothing was ever published. */
+  findActive(workspaceId: WorkspaceId): Promise<PolicyVersion | null>;
+
+  /** In every status, newest first. */
+  listPage(workspaceId: WorkspaceId, pagination: Pagination): Promise<IPolicyVersionsPage>;
 
   findDraft(workspaceId: WorkspaceId): Promise<PolicyVersion | null>;
 

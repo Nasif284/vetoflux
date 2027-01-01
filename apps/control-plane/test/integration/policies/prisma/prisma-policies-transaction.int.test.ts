@@ -14,6 +14,7 @@ import { CompiledPolicy } from "../../../../src/modules/policies/domain/value-ob
 import { PolicyVersionNo } from "../../../../src/modules/policies/domain/value-objects/policy-version-no.value-object.ts";
 import { PrismaPoliciesTransaction } from "../../../../src/modules/policies/infrastructure/services/prisma/prisma-policies-transaction.ts";
 import { ConfigPublicationReasons } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
+import { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { rejectionOf } from "../../../unit/domain-failure.ts";
 import {
@@ -32,6 +33,7 @@ import {
   SCOPE_A,
   SCOPE_B,
   seedPolicyTenants,
+  seedVersion,
   storeBundle,
   versionId,
 } from "../policies-seed.ts";
@@ -321,6 +323,61 @@ describe("PrismaPoliciesTransaction and its repositories", () => {
       ).rejects.toThrow(refused);
 
       expect(await storedRows()).toMatchObject([{ ...untouched, updatedAt: NOW }]);
+    });
+  });
+
+  describe("reading versions", () => {
+    async function seedHistory(): Promise<void> {
+      const statuses = [
+        PolicyStatuses.SUPERSEDED,
+        PolicyStatuses.DISCARDED,
+        PolicyStatuses.PUBLISHED,
+        PolicyStatuses.DRAFT,
+      ];
+      for (const [index, status] of statuses.entries()) {
+        const versionNo = index + 1;
+        const id = versionId(versionNo);
+        await seedVersion(admin, { workspaceId: WORKSPACE_A, id, versionNo, status });
+      }
+    }
+
+    function listIn(run: typeof inA, scope: typeof SCOPE_A, page: number) {
+      return run(({ versions }) =>
+        versions.listPage(scope.workspaceId, Pagination.create(page, 3)),
+      );
+    }
+
+    it("lists every status by page, newest first, with the total", async () => {
+      await seedHistory();
+
+      const first = await listIn(inA, SCOPE_A, 1);
+      const second = await listIn(inA, SCOPE_A, 2);
+
+      expect(first.items.map((item) => item.versionNo.value)).toEqual([4, 3, 2]);
+      expect(second.items.map((item) => item.versionNo.value)).toEqual([1]);
+      expect([first.totalItems, second.totalItems]).toEqual([4, 4]);
+    });
+
+    it("finds the version the workspace points at, and none before the first publish", async () => {
+      const find = () => inA(({ versions }) => versions.findActive(SCOPE_A.workspaceId));
+      const { id } = await createDraft(1);
+      expect(await find()).toBeNull();
+
+      await publishDraft(admin, WORKSPACE_A, id);
+      await createDraft(2);
+
+      expect((await find())?.id.value).toBe(id.value);
+    });
+
+    it("workspace B neither lists nor finds the versions of workspace A", async () => {
+      await publishDraft(admin, WORKSPACE_A, (await createDraft(1)).id);
+
+      const asked = await inB(({ versions }) => versions.findActive(SCOPE_A.workspaceId));
+      const own = await inB(({ versions }) => versions.findActive(SCOPE_B.workspaceId));
+
+      expect([asked, own]).toEqual([null, null]);
+      expect(await listIn(inB, SCOPE_A, 1)).toEqual({ items: [], totalItems: 0 });
+      expect(await listIn(inB, SCOPE_B, 1)).toEqual({ items: [], totalItems: 0 });
     });
   });
 

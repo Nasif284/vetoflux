@@ -1,6 +1,7 @@
 import type {
   INewDraft,
   IPolicyVersionRepository,
+  IPolicyVersionsPage,
 } from "../../../../src/modules/policies/application/ports/repositories/policy-version.repository.port.ts";
 import { PolicyVersion } from "../../../../src/modules/policies/domain/entities/policy-version.entity.ts";
 import { PolicyStatuses } from "../../../../src/modules/policies/domain/enums/policy-status.enum.ts";
@@ -8,6 +9,7 @@ import { PoliciesErrors } from "../../../../src/modules/policies/domain/errors/p
 import type { CompiledPolicy } from "../../../../src/modules/policies/domain/value-objects/compiled-policy.value-object.ts";
 import type { PolicyVersionId } from "../../../../src/modules/policies/domain/value-objects/policy-version-id.value-object.ts";
 import { PolicyVersionNo } from "../../../../src/modules/policies/domain/value-objects/policy-version-no.value-object.ts";
+import type { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { copyVersion, type InMemoryPoliciesStore } from "./in-memory-policies-store.ts";
 
@@ -51,6 +53,25 @@ export class InMemoryPolicyVersionRepository implements IPolicyVersionRepository
       .versionsOf(workspaceId)
       .find((version) => version.versionNo.equals(versionNo));
     return Promise.resolve(stored === undefined ? null : copyVersion(stored));
+  }
+
+  findActive(workspaceId: WorkspaceId): Promise<PolicyVersion | null> {
+    this.#store.calls.push("versions.findActive");
+    const activeId = this.#store.activeVersions.get(workspaceId.value);
+    const stored = this.#store.versionsOf(workspaceId).find(({ id }) => id.value === activeId);
+    return Promise.resolve(stored === undefined ? null : copyVersion(stored));
+  }
+
+  listPage(workspaceId: WorkspaceId, pagination: Pagination): Promise<IPolicyVersionsPage> {
+    this.#store.calls.push("versions.listPage");
+    const newestFirst = this.#store
+      .versionsOf(workspaceId)
+      .sort((a, b) => b.versionNo.value - a.versionNo.value);
+    const page = newestFirst.slice(pagination.offset, pagination.offset + pagination.limit);
+    return Promise.resolve({
+      items: page.map((stored) => copyVersion(stored)),
+      totalItems: newestFirst.length,
+    });
   }
 
   findDraft(workspaceId: WorkspaceId): Promise<PolicyVersion | null> {

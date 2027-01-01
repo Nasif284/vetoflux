@@ -1,9 +1,11 @@
+import type { Pagination } from "../../../../shared/domain/value-objects/pagination.value-object.ts";
 import type { WorkspaceId } from "../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import { isUniqueViolationOf } from "../../../../shared/infrastructure/prisma/prisma-unique-violation.ts";
 import type { TransactionClient } from "../../../../shared/infrastructure/prisma/rls-context.ts";
 import type {
   INewDraft,
   IPolicyVersionRepository,
+  IPolicyVersionsPage,
 } from "../../application/ports/repositories/policy-version.repository.port.ts";
 import { PolicyVersion } from "../../domain/entities/policy-version.entity.ts";
 import { PolicyStatuses } from "../../domain/enums/policy-status.enum.ts";
@@ -75,6 +77,28 @@ export class PrismaPolicyVersionRepository implements IPolicyVersionRepository {
       select: POLICY_VERSION_COLUMNS,
     });
     return row === null ? null : PolicyVersionMapper.toDomain(row);
+  }
+
+  async findActive(workspaceId: WorkspaceId): Promise<PolicyVersion | null> {
+    // One query, so a publish cannot come between reading the pointer and the version.
+    const row = await this.#tx.policyVersion.findFirst({
+      where: { workspaceId: workspaceId.value, activeIn: { some: { id: workspaceId.value } } },
+      select: POLICY_VERSION_COLUMNS,
+    });
+    return row === null ? null : PolicyVersionMapper.toDomain(row);
+  }
+
+  async listPage(workspaceId: WorkspaceId, pagination: Pagination): Promise<IPolicyVersionsPage> {
+    const where = { workspaceId: workspaceId.value };
+    const rows = await this.#tx.policyVersion.findMany({
+      where,
+      orderBy: { versionNo: "desc" },
+      skip: pagination.offset,
+      take: pagination.limit,
+      select: POLICY_VERSION_COLUMNS,
+    });
+    const totalItems = await this.#tx.policyVersion.count({ where });
+    return { items: rows.map((row) => PolicyVersionMapper.toDomain(row)), totalItems };
   }
 
   async findDraft(workspaceId: WorkspaceId): Promise<PolicyVersion | null> {
