@@ -11,6 +11,8 @@ export interface IDraftRuleFormProps {
   readonly rule: IPolicyRule;
   readonly isNew: boolean;
   readonly isValidated: boolean;
+  readonly isChecking?: boolean;
+  readonly warning?: string;
   readonly canEdit: boolean;
   readonly errors: IRuleFieldErrors;
   readonly onChange: (patch: Partial<IPolicyRule>) => void;
@@ -30,6 +32,8 @@ export function DraftRuleForm({
   rule,
   isNew,
   isValidated,
+  isChecking = false,
+  warning,
   canEdit,
   errors,
   onChange,
@@ -75,6 +79,8 @@ export function DraftRuleForm({
         id={`${fieldPrefix}-condition`}
         expression={rule.expression}
         isValidated={isValidated}
+        isChecking={isChecking}
+        warning={warning}
         canEdit={canEdit}
         error={errors.expression}
         onChange={(expression) => {

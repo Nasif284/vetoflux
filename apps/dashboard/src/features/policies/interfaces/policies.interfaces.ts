@@ -145,5 +145,5 @@ export type ValidationStatusState =
       readonly warnings: readonly IDraftWarning[];
     }
   | { readonly kind: "invalid"; readonly problems: readonly IRuleProblem[] }
-  | { readonly kind: "rate_limited" }
+  | { readonly kind: "rate_limited"; readonly retryAfterSeconds: number | null }
   | { readonly kind: "unavailable" };

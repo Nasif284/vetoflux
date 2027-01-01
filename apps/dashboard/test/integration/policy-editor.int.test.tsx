@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildApiErrorFromResponse } from "../../src/shared/api-client/api-error.ts";
 import { DRAFT_URL, POLICIES_URL, setupPolicies, WS_ID } from "../support/policies-kit.tsx";
 import { renderApp } from "../support/render-app.tsx";
 
@@ -1423,5 +1424,281 @@ describe("policy editor (conflict, gone, leaving)", () => {
 
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Block payments to restricted country")).toBeInTheDocument();
+  });
+});
+
+describe("policy editor (validate draft)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps line and column in ApiError details only when whole numbers from 1", () => {
+    const err = buildApiErrorFromResponse(422, {}, {
+      error: {
+        code: "VF_RULE_INVALID",
+        requestId: "req_1",
+        retryable: false,
+        details: [
+          { field: "rules.0.expression", rule: "syntax", line: 2, column: 12 },
+          { field: "rules.1.expression", rule: "syntax", line: 0, column: -1 },
+          { field: "rules.2.expression", rule: "syntax", line: 1.5, column: "3" },
+        ],
+      },
+    });
+
+    expect(err.details).toEqual([
+      { field: "rules.0.expression", rule: "syntax", line: 2, column: 12 },
+      { field: "rules.1.expression", rule: "syntax" },
+      { field: "rules.2.expression", rule: "syntax" },
+    ]);
+  });
+
+  it("Publish is off before a check, after an edit and after a reload", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      validatedAt: "2026-11-01T14:02:00.000Z",
+      rules: [
+        {
+          ruleKey: "block-delete-customer",
+          name: "Never delete customers",
+          priority: 10,
+          expression: 'tool.name == "delete_customer"',
+          action: "block",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    // After reload of a validated draft: Publish is off until validated again
+    expect(screen.getByText(/validate again to see the warnings/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+    // Validate succeeds -> Publish turns on
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+    expect(await screen.findByRole("button", { name: "Publish" })).toBeEnabled();
+    expect(screen.getByText(/checked at/)).toBeInTheDocument();
+
+    // Any edit sets state back to "Not checked yet" at once and turns Publish off
+    await user.click(screen.getByRole("button", { name: /block-delete-customer/ }));
+    const nameInput = screen.getByLabelText("Name");
+    await user.type(nameInput, " updated");
+    expect(screen.getAllByText("Not checked yet").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  });
+
+  it("drops an answer that came after an edit", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "block-delete-customer",
+          name: "Never delete customers",
+          priority: 10,
+          expression: 'tool.name == "delete_customer"',
+          action: "block",
+        },
+      ],
+    });
+
+    let triggerResolve: (() => void) | undefined;
+    const realFetch = server.fetch.bind(server);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = getFetchUrl(input);
+      if (url.includes("/policies/draft/validate") && getFetchMethod(input, init) === "POST") {
+        const res = await realFetch(input, init);
+        return new Promise<Response>((resolve) => {
+          triggerResolve = () => {
+            resolve(res);
+          };
+        });
+      }
+      return realFetch(input, init);
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+    expect(await screen.findByText("Checking...")).toBeInTheDocument();
+
+    // Edit while validation is in flight
+    await user.click(screen.getByRole("button", { name: /block-delete-customer/ }));
+    await user.type(screen.getByLabelText("Name"), " edited");
+    expect(screen.getAllByText("Not checked yet").length).toBeGreaterThanOrEqual(1);
+
+    // Resolve the stale validation response
+    if (triggerResolve !== undefined) {
+      triggerResolve();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(screen.getAllByText("Not checked yet").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  });
+
+  it("shows a problem at its rule with line and column, also with a disabled rule before it", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "disabled-first",
+          name: "Disabled rule",
+          priority: 10,
+          isEnabled: false,
+          expression: 'tool.name == "noop"',
+          action: "log_only",
+        },
+        {
+          ruleKey: "refund-over-10000",
+          name: "Block refunds over 10,000",
+          priority: 20,
+          isEnabled: true,
+          expression: 'tool.name == "create_refund"\n  && (!has(arg.amount_inr))',
+          action: "block",
+        },
+      ],
+    });
+
+    server.setNextPolicyValidation({
+      status: 422,
+      code: "VF_RULE_INVALID",
+      details: [
+        {
+          field: "rules.0.expression",
+          rule: "unknown_field",
+          line: 2,
+          column: 12,
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+
+    expect(await screen.findByText("1 problem")).toBeInTheDocument();
+    expect(screen.getByText("1 problem to fix")).toBeInTheDocument();
+    expect(screen.getByText("refund-over-10000: This field does not exist.")).toBeInTheDocument();
+
+    // Open the second (enabled) rule and verify line/column error is attached to it, not the disabled first rule
+    await user.click(screen.getByRole("button", { name: /refund-over-10000/ }));
+    expect(screen.getByText("Line 2, column 12 · This field does not exist.")).toBeInTheDocument();
+  });
+
+  it("shows a general text for an unknown problem", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    server.setNextPolicyValidation({
+      status: 422,
+      code: "VF_RULE_INVALID",
+      details: [
+        {
+          field: "rules.0.expression",
+          rule: "some_brand_new_server_code",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+
+    expect(await screen.findByText("1 problem to fix")).toBeInTheDocument();
+    expect(screen.getByText("refund-over-limit: This rule could not be checked.")).toBeInTheDocument();
+    expect(screen.queryByText(/some_brand_new_server_code/)).not.toBeInTheDocument();
+  });
+
+  it("a 503 and a 429 leave the draft unchecked", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: 2,
+      rules: [
+        {
+          ruleKey: "refund-over-limit",
+          name: "Refunds over limit",
+          priority: 10,
+          expression: 'tool.name == "create_refund"',
+          action: "block",
+        },
+      ],
+    });
+
+    server.setNextPolicyValidation({
+      status: 503,
+      code: "VF_DEPENDENCY_UNAVAILABLE",
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    expect(await screen.findByRole("heading", { name: "Draft v3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+    expect(await screen.findByText("The rules could not be checked")).toBeInTheDocument();
+    expect(
+      screen.getByText("Try again in a moment. If it happens again, use fewer or simpler rules."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Not checked yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+    server.setNextPolicyValidation({
+      status: 429,
+      code: "VF_RATE_LIMITED",
+      retryAfterSeconds: 60,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+    expect(await screen.findByText("Too many requests")).toBeInTheDocument();
+    expect(screen.getByText("Try again in 1 minute.")).toBeInTheDocument();
+    expect(screen.getByText("Not checked yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
   });
 });

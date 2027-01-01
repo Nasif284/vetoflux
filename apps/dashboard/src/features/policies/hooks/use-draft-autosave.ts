@@ -453,6 +453,10 @@ export function useDraftAutosave({
     }
   }, [clearTimer, isUnmounted, policiesService, queryClient, workspaceId]);
 
+  const getSavedVersion = useCallback((): number | null => {
+    return lastSavedRef.current?.version ?? null;
+  }, []);
+
   const isDirty =
     lastSaved !== null &&
     !areDraftRulesEqual(
@@ -470,5 +474,6 @@ export function useDraftAutosave({
     retrySave,
     flushBeforeLeave,
     loadLatestVersion,
+    getSavedVersion,
   };
 }

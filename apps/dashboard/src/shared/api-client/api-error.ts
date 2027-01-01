@@ -125,6 +125,10 @@ function parseRetryAfterSeconds(headerValue: string | null): number | null {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
+function isPositiveWholeNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+}
+
 function parseErrorDetails(raw: unknown): readonly ApiErrorDetail[] {
   if (!Array.isArray(raw)) {
     return [];
@@ -132,7 +136,13 @@ function parseErrorDetails(raw: unknown): readonly ApiErrorDetail[] {
   const details: ApiErrorDetail[] = [];
   for (const item of raw) {
     if (isRecord(item) && typeof item["field"] === "string" && typeof item["rule"] === "string") {
-      details.push({ field: item["field"], rule: item["rule"] });
+      const detail: ApiErrorDetail = {
+        field: item["field"],
+        rule: item["rule"],
+        ...(isPositiveWholeNumber(item["line"]) ? { line: item["line"] } : {}),
+        ...(isPositiveWholeNumber(item["column"]) ? { column: item["column"] } : {}),
+      };
+      details.push(detail);
     }
   }
   return details;

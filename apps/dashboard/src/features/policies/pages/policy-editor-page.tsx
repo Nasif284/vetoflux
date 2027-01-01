@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type IDisplayError, defaultErrorCopy } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
@@ -20,7 +20,16 @@ import { useDraft } from "../hooks/use-draft.ts";
 import { useDraftAutosave } from "../hooks/use-draft-autosave.ts";
 import { useDraftEditor } from "../hooks/use-draft-editor.ts";
 import { useDraftLeaveGuard } from "../hooks/use-draft-leave-guard.ts";
+import { useDraftValidation } from "../hooks/use-draft-validation.ts";
 import { usePolicyVersion } from "../hooks/use-policy-version.ts";
+import type { IPolicyVersion } from "../interfaces/policies.interfaces.ts";
+import {
+  formatProblemWithLocation,
+  formatProblemsBanner,
+  formatRateLimitedMessage,
+  formatWarningsBanner,
+  getWarningMessage,
+} from "../lib/validation-copy.ts";
 import { isDraftExistsError, mapStartDraftError } from "../messages/policies.messages.ts";
 
 export interface IPolicyEditorPageProps {
@@ -43,14 +52,35 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const [startError, setStartError] = useState<IDisplayError | null>(null);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const editor = useDraftEditor(draft);
+  const resetValidationFromServerRef = useRef<((serverDraft: IPolicyVersion) => void) | null>(null);
   const autosave = useDraftAutosave({
     workspaceId,
     draft,
     items: editor.items,
     canEdit: canManage,
     onOpenRules: editor.openRules,
-    onReplaceFromServer: editor.replaceFromServer,
+    onReplaceFromServer: (serverDraft) => {
+      editor.replaceFromServer(serverDraft);
+      resetValidationFromServerRef.current?.(serverDraft);
+    },
   });
+  const validation = useDraftValidation({
+    workspaceId,
+    draft,
+    items: editor.items,
+    isDirty: autosave.isDirty,
+    flushBeforeValidate: autosave.flushBeforeLeave,
+    getSavedVersion: autosave.getSavedVersion,
+    onConflict: () => {
+      void autosave.loadLatestVersion();
+    },
+    onGone: () => {
+      void draftQuery.refetch();
+    },
+  });
+  useEffect(() => {
+    resetValidationFromServerRef.current = validation.resetFromServer;
+  }, [validation.resetFromServer]);
   const leaveGuard = useDraftLeaveGuard({
     canEdit: canManage,
     isDirty: autosave.isDirty,
@@ -177,8 +207,64 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
       );
     }
 
-    const isValidated = draft.validatedAt !== null;
+    const isChecking = validation.validationStatus.kind === "checking";
+    const isValidated =
+      !autosave.isDirty &&
+      autosave.saveStatus.kind === "saved" &&
+      (validation.validationStatus.kind === "valid" ||
+        validation.validationStatus.kind === "valid_reloaded");
     const { items, hiddenCharBanner } = editor;
+
+    function renderValidationBanner() {
+      const status = validation.validationStatus;
+      if (status.kind === "invalid") {
+        const copy = formatProblemsBanner(status.problems);
+        if (copy === null) {
+          return null;
+        }
+        return (
+          <Banner
+            tone={copy.tone}
+            title={copy.title}
+            message={copy.message}
+            className="whitespace-pre-line"
+          />
+        );
+      }
+      if (status.kind === "valid") {
+        const copy = formatWarningsBanner(status.warnings);
+        if (copy === null) {
+          return null;
+        }
+        return (
+          <Banner
+            tone={copy.tone}
+            title={copy.title}
+            message={copy.message}
+            className="whitespace-pre-line"
+          />
+        );
+      }
+      if (status.kind === "rate_limited") {
+        return (
+          <Banner
+            tone="held"
+            title="Too many requests"
+            message={formatRateLimitedMessage(status.retryAfterSeconds)}
+          />
+        );
+      }
+      if (status.kind === "unavailable") {
+        return (
+          <Banner
+            tone="blocked"
+            title="The rules could not be checked"
+            message="Try again in a moment. If it happens again, use fewer or simpler rules."
+          />
+        );
+      }
+      return null;
+    }
 
     function renderSaveBanner() {
       const { saveStatus } = autosave;
@@ -259,12 +345,18 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           versionNo={draft.versionNo}
           basedOnVersionNo={draft.basedOnVersionNo}
           ruleCount={items.length}
-          validatedAt={draft.validatedAt}
           saveStatus={autosave.saveStatus}
           isDirty={autosave.isDirty}
+          validationStatus={validation.validationStatus}
+          canManage={canManage}
+          onValidate={() => {
+            void validation.validateNow();
+          }}
         />
 
         {renderSaveBanner()}
+
+        {renderValidationBanner()}
 
         {hiddenCharBanner !== null ? (
           <Banner
@@ -297,7 +389,10 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                   variant="secondary"
                   size="sm"
                   disabled={!editor.canAddRule}
-                  onClick={editor.addRule}
+                  onClick={() => {
+                    validation.notifyEdited();
+                    editor.addRule();
+                  }}
                 >
                   <IconPlus size={14} />
                   <span>Add rule</span>
@@ -316,7 +411,33 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
               {items.map(({ localId, rule }) => {
                 const localErrors = editor.fieldErrorsByLocalId.get(localId) ?? {};
                 const serverErrors = autosave.serverFieldErrorsByLocalId.get(localId) ?? {};
-                const mergedErrors = { ...serverErrors, ...localErrors };
+                const validationErrors: Record<string, string> = {};
+                if (validation.validationStatus.kind === "invalid") {
+                  for (const problem of validation.validationStatus.problems) {
+                    if (problem.ruleKey !== rule.ruleKey) {
+                      continue;
+                    }
+                    const targetField =
+                      problem.field === "ruleKey" ||
+                      problem.field === "name" ||
+                      problem.field === "approvalRoute" ||
+                      problem.field === "agentMessage"
+                        ? problem.field
+                        : "expression";
+                    if (validationErrors[targetField] === undefined) {
+                      validationErrors[targetField] = formatProblemWithLocation(problem);
+                    }
+                  }
+                }
+                const mergedErrors = { ...serverErrors, ...validationErrors, ...localErrors };
+                const ruleWarningRaw =
+                  validation.validationStatus.kind === "valid"
+                    ? validation.validationStatus.warnings.find(
+                        (w) => w.ruleKey === rule.ruleKey && w.code !== "approvals_not_available",
+                      )
+                    : undefined;
+                const ruleWarning =
+                  ruleWarningRaw !== undefined ? getWarningMessage(ruleWarningRaw.code) : undefined;
                 return (
                   <DraftRuleRow
                     key={localId}
@@ -325,6 +446,8 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                     isOpen={editor.openLocalIds.has(localId)}
                     isNew={baseVersionQuery.isSuccess && !baseRuleKeys.has(rule.ruleKey)}
                     isValidated={isValidated}
+                    isChecking={isChecking}
+                    warning={ruleWarning}
                     canEdit={canManage}
                     errors={mergedErrors}
                     onToggle={() => {
@@ -332,6 +455,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                     }}
                     onChange={(patch) => {
                       autosave.clearRuleServerErrors(localId);
+                      validation.notifyEdited();
                       editor.updateRule(localId, patch);
                     }}
                     onBlurField={() => {
@@ -339,6 +463,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                     }}
                     onRemove={() => {
                       autosave.clearRuleServerErrors(localId);
+                      validation.notifyEdited();
                       editor.removeRule(localId);
                     }}
                   />
@@ -369,6 +494,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
               new Set(items.map((item) => item.rule.ruleKey).filter((key) => key !== ""))
             }
             onAddRule={(rule) => {
+              validation.notifyEdited();
               editor.addRuleFromTemplate(rule);
             }}
             onClose={() => {
