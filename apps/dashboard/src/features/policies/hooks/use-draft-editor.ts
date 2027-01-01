@@ -51,7 +51,7 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
     return `new-rule-${String(nextIdRef.current)}`;
   }, []);
 
-  const draftKey = draft === undefined ? null : `${draft.id}:${String(draft.version)}`;
+  const draftKey = draft?.id ?? null;
   const [state, setState] = useState<IEditorState>(() => ({
     draftKey,
     items: buildInitialItems(draft),
@@ -77,6 +77,21 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
         nextOpen.add(localId);
       }
       return { ...prev, openLocalIds: nextOpen };
+    });
+  }, []);
+
+  const openRules = useCallback((localIds: readonly string[]) => {
+    if (localIds.length === 0) {
+      return;
+    }
+    setState((prev) => {
+      const nextOpen = new Set(prev.openLocalIds);
+      const nextTouched = new Set(prev.touchedLocalIds);
+      for (const localId of localIds) {
+        nextOpen.add(localId);
+        nextTouched.add(localId);
+      }
+      return { ...prev, openLocalIds: nextOpen, touchedLocalIds: nextTouched };
     });
   }, []);
 
@@ -211,6 +226,7 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
     items: state.items,
     openLocalIds: state.openLocalIds,
     toggleOpen,
+    openRules,
     markTouched,
     addRule,
     updateRule,

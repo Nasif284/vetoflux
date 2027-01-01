@@ -15,6 +15,7 @@ import { DraftRuleRow } from "../components/draft-rule-row.tsx";
 import { EditorHeader } from "../components/editor-header.tsx";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
+import { useDraftAutosave } from "../hooks/use-draft-autosave.ts";
 import { useDraftEditor } from "../hooks/use-draft-editor.ts";
 import { usePolicyVersion } from "../hooks/use-policy-version.ts";
 import { isDraftExistsError, mapStartDraftError } from "../messages/policies.messages.ts";
@@ -37,6 +38,13 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const createDraft = useCreateDraft(workspaceId);
   const [startError, setStartError] = useState<IDisplayError | null>(null);
   const editor = useDraftEditor(draft);
+  const autosave = useDraftAutosave({
+    workspaceId,
+    draft,
+    items: editor.items,
+    canEdit: canManage,
+    onOpenRules: editor.openRules,
+  });
 
   const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
   const isLoadError = draftQuery.isError && !isNoDraft;
@@ -137,6 +145,48 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     const isValidated = draft.validatedAt !== null;
     const { items, hiddenCharBanner } = editor;
 
+    function renderSaveBanner() {
+      const { saveStatus } = autosave;
+      if (saveStatus.kind !== "error") {
+        return null;
+      }
+      if (saveStatus.reason === "too_large") {
+        return (
+          <Banner
+            tone="blocked"
+            title="This draft is too large to save"
+            message="Shorten or remove rules."
+          />
+        );
+      }
+      if (saveStatus.reason === "forbidden") {
+        return (
+          <Banner
+            tone="blocked"
+            title="Your role doesn’t allow this"
+            message="Your changes are not saved. Ask an owner or admin."
+          />
+        );
+      }
+      return (
+        <Banner
+          tone="blocked"
+          title="Your changes are not saved"
+          message="They are still on this page. Check your connection, then try again."
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-mt-6 -mr-8"
+              onClick={autosave.retrySave}
+            >
+              Retry
+            </Button>
+          }
+        />
+      );
+    }
+
     return (
       <>
         <EditorHeader
@@ -144,7 +194,11 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           basedOnVersionNo={draft.basedOnVersionNo}
           ruleCount={items.length}
           validatedAt={draft.validatedAt}
+          saveStatus={autosave.saveStatus}
+          isDirty={autosave.isDirty}
         />
+
+        {renderSaveBanner()}
 
         {hiddenCharBanner !== null ? (
           <Banner
@@ -181,30 +235,37 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
             />
           ) : (
             <div className="flex w-full flex-col gap-12">
-              {items.map(({ localId, rule }) => (
-                <DraftRuleRow
-                  key={localId}
-                  localId={localId}
-                  rule={rule}
-                  isOpen={editor.openLocalIds.has(localId)}
-                  isNew={baseVersionQuery.isSuccess && !baseRuleKeys.has(rule.ruleKey)}
-                  isValidated={isValidated}
-                  canEdit={canManage}
-                  errors={editor.fieldErrorsByLocalId.get(localId) ?? {}}
-                  onToggle={() => {
-                    editor.toggleOpen(localId);
-                  }}
-                  onChange={(patch) => {
-                    editor.updateRule(localId, patch);
-                  }}
-                  onBlurField={() => {
-                    editor.markTouched(localId);
-                  }}
-                  onRemove={() => {
-                    editor.removeRule(localId);
-                  }}
-                />
-              ))}
+              {items.map(({ localId, rule }) => {
+                const localErrors = editor.fieldErrorsByLocalId.get(localId) ?? {};
+                const serverErrors = autosave.serverFieldErrorsByLocalId.get(localId) ?? {};
+                const mergedErrors = { ...serverErrors, ...localErrors };
+                return (
+                  <DraftRuleRow
+                    key={localId}
+                    localId={localId}
+                    rule={rule}
+                    isOpen={editor.openLocalIds.has(localId)}
+                    isNew={baseVersionQuery.isSuccess && !baseRuleKeys.has(rule.ruleKey)}
+                    isValidated={isValidated}
+                    canEdit={canManage}
+                    errors={mergedErrors}
+                    onToggle={() => {
+                      editor.toggleOpen(localId);
+                    }}
+                    onChange={(patch) => {
+                      autosave.clearRuleServerErrors(localId);
+                      editor.updateRule(localId, patch);
+                    }}
+                    onBlurField={() => {
+                      editor.markTouched(localId);
+                    }}
+                    onRemove={() => {
+                      autosave.clearRuleServerErrors(localId);
+                      editor.removeRule(localId);
+                    }}
+                  />
+                );
+              })}
             </div>
           )}
         </div>
