@@ -100,7 +100,7 @@ export const PoliciesErrors = {
   validationTooSlow: (cause?: unknown) =>
     new DomainError(
       ErrorCodes.DEPENDENCY_UNAVAILABLE,
-      "The rules take too long to check. Use fewer or simpler rules.",
+      "The rules were not checked in time. Try again, or use fewer or simpler rules.",
       { cause },
     ),
 

@@ -23,6 +23,10 @@ const CHANNEL_OPTIONS: ChannelOptions = {
   "grpc.enable_http_proxy": 0,
   // A second try would cost the policy engine the same work again.
   "grpc.enable_retries": 0,
+  // Security: settings in DNS could change how the policy engine is called.
+  "grpc.service_config_disable_resolution": 1,
+  // Room for a bundle of 256 KiB and a problem for each rule.
+  "grpc.max_receive_message_length": 1024 * 1024,
   // Every validation is refused until the connection is back, so it is tried again quickly.
   "grpc.initial_reconnect_backoff_ms": 100,
   "grpc.max_reconnect_backoff_ms": 1_000,
@@ -46,7 +50,7 @@ class PolicyEngineCallError extends Error {
   }
 }
 
-/** Asks the policy engine over gRPC, once. Every failure rejects, so the draft stays unvalidated. */
+/** Asks the policy engine once. Every failure rejects, so the draft stays unvalidated. */
 export class GrpcPolicyValidator implements IPolicyValidator {
   readonly #client: PolicyEngineClient;
   readonly #timeoutMs: number;

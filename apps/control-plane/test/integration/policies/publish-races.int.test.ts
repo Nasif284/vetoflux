@@ -70,12 +70,12 @@ describe("policy publish races", () => {
       changeNote: NOTE,
     });
 
-  /** A draft at version 2 with this one rule and a stored bundle. */
-  async function validatedDraft(ruleKey: string): Promise<string> {
-    const { id } = await create();
-    await updateTo(1, ruleKey);
+  /** A draft with this one rule and a stored bundle. */
+  async function validatedDraft(ruleKey: string): Promise<{ id: string; version: number }> {
+    const { id, version } = await create();
+    const edited = await updateTo(version, ruleKey);
     await storeBundle(admin, PolicyVersionId.create(id));
-    return id;
+    return { id, version: edited.version };
   }
 
   async function state() {
@@ -101,9 +101,9 @@ describe("policy publish races", () => {
     await validatedDraft("old-rule");
     await publish(2);
     const before = await state();
-    const id = await validatedDraft("new-rule");
+    const { id, version } = await validatedDraft("new-rule");
 
-    const result = await publish(2);
+    const result = await publish(version);
 
     expect(result).toMatchObject({ id, versionNo: 2, status: PolicyStatuses.PUBLISHED });
     const after = await state();
@@ -131,7 +131,15 @@ describe("policy publish races", () => {
     await validatedDraft("only-rule");
     const before = await state();
 
-    const outcomes = await Promise.allSettled([publish(2), publish(2)]);
+    // Holds the workspace row, so the first publish cannot end before the second one waits too.
+    let both: Promise<PromiseSettledResult<unknown>[]> = Promise.resolve([]);
+    await admin.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM workspaces WHERE id = ${WORKSPACE_A}::uuid
+        FOR NO KEY UPDATE`;
+      both = Promise.allSettled([publish(2), publish(2)]);
+      await untilAppWaitsForLock(admin, 2);
+    });
+    const outcomes = await both;
 
     const refused = outcomes.filter((outcome) => outcome.status === "rejected");
     expect(refused.map(({ reason }) => reason as unknown)).toMatchObject([
@@ -141,6 +149,23 @@ describe("policy publish races", () => {
     expect(after.configVersion).toBe(before.configVersion + 1n);
     expect(after.publications).toBe(1);
     expect(after.events).toHaveLength(1);
+  });
+
+  it("a publish with a discarded draft's version never publishes the next draft", async () => {
+    const reviewed = await validatedDraft("reviewed");
+    await transaction.asWorkspace(SCOPE_A, async ({ versions }) => {
+      const draft = await versions.findDraftForUpdate(SCOPE_A.workspaceId);
+      draft?.discard(NOW);
+      if (draft !== null) {
+        await versions.updateDraft(draft);
+      }
+    });
+    await validatedDraft("never-seen");
+
+    expect(await rejectionOf(publish(reviewed.version))).toMatchObject({
+      code: ErrorCodes.VERSION_CONFLICT,
+    });
+    expect(await state()).toMatchObject({ activeId: null, publications: 0, events: [] });
   });
 
   it("a publish that waited for a discard finds no draft", async () => {
@@ -187,7 +212,7 @@ describe("policy publish races", () => {
   it("create draft during a publish copies the new version, not the old one", async () => {
     await validatedDraft("old-rule");
     await publish(2);
-    await validatedDraft("new-rule");
+    const next = await validatedDraft("new-rule");
 
     // Holds the workspace row, so the publish stops after it has replaced the version rows.
     let publishing: Promise<unknown> = Promise.resolve();
@@ -195,7 +220,7 @@ describe("policy publish races", () => {
     await admin.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM workspaces WHERE id = ${WORKSPACE_A}::uuid
         FOR NO KEY UPDATE`;
-      publishing = publish(2);
+      publishing = publish(next.version);
       await untilAppWaitsForLock(admin);
       creating = create();
       await untilAppWaitsForLock(admin, 2);
@@ -208,10 +233,10 @@ describe("policy publish races", () => {
   });
 
   it("a failure in the last write leaves the old policy active and writes no event", async () => {
-    const oldId = await validatedDraft("old-rule");
+    const { id: oldId } = await validatedDraft("old-rule");
     await publish(2);
     const before = await state();
-    await validatedDraft("new-rule");
+    const { version } = await validatedDraft("new-rule");
     const failing = new PublishDraftUseCase({
       transaction: {
         asWorkspace: (scope, work) =>
@@ -227,7 +252,7 @@ describe("policy publish races", () => {
     });
 
     await expect(
-      failing.execute({ ...SCOPE_A, ip: null, requestId: "r", version: 2, changeNote: NOTE }),
+      failing.execute({ ...SCOPE_A, ip: null, requestId: "r", version, changeNote: NOTE }),
     ).rejects.toThrow("outbox down");
 
     expect(await state()).toEqual({

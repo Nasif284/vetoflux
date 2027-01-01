@@ -108,10 +108,11 @@ describe("a published policy on its way to the gateway", () => {
   }
 
   async function publishPolicy(rules: readonly object[]): Promise<string> {
-    await send("POST", "", {});
-    await send("PUT", "", { version: 1, rules });
+    const created = await send<{ version: number }>("POST", "", {});
+    const draft = { version: created.version, rules };
+    const { version } = await send<{ version: number }>("PUT", "", draft);
     await send("POST", "/validate");
-    const payload = { version: 2, changeNote: "End to end" };
+    const payload = { version, changeNote: "End to end" };
     return uuidOf((await send<{ id: string }>("POST", "/publish", payload)).id);
   }
 

@@ -97,12 +97,13 @@ describe("policy publish e2e", () => {
     return policies(user, "POST", "draft/publish", payload, workspaceId);
   }
 
-  /** A draft at version 2 with this one rule, not validated. */
+  /** A draft with this one rule, not validated; the first one is at version 2. */
   async function aDraft(ruleKey = "first", user = owner, workspaceId = workspace.id) {
     const created = await policies(user, "POST", "draft", {}, workspaceId);
     expect(created.statusCode).toBe(201);
+    const { version } = dataOf<IVersionBody>(created);
     const rules = [aRuleInput({ ruleKey, expression: EXPRESSION })];
-    const saved = await policies(user, "PUT", "draft", { version: 1, rules }, workspaceId);
+    const saved = await policies(user, "PUT", "draft", { version, rules }, workspaceId);
     expect(saved.statusCode).toBe(200);
     return dataOf<IVersionBody>(saved);
   }
@@ -115,8 +116,8 @@ describe("policy publish e2e", () => {
   }
 
   async function aPublished(ruleKey = "first", user = owner, workspaceId = workspace.id) {
-    await aValidDraft(ruleKey, user, workspaceId);
-    const response = await publish(user, PUBLISH, workspaceId);
+    const { version } = await aValidDraft(ruleKey, user, workspaceId);
+    const response = await publish(user, { ...PUBLISH, version }, workspaceId);
     expect(response.statusCode, response.body).toBe(200);
     return dataOf<IVersionBody>(response);
   }
