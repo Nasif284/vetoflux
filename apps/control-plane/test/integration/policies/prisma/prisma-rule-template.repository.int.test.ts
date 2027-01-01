@@ -1,6 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../../../src/generated/prisma/client.ts";
-import { TemplateCategories } from "../../../../src/modules/policies/domain/enums/template-category.enum.ts";
+import {
+  TemplateCategories,
+  type TemplateCategory,
+} from "../../../../src/modules/policies/domain/enums/template-category.enum.ts";
 import { RuleTemplateId } from "../../../../src/modules/policies/domain/value-objects/rule-template-id.value-object.ts";
 import { PrismaRuleTemplateRepository } from "../../../../src/modules/policies/infrastructure/repositories/prisma-rule-template.repository.ts";
 import { Pagination } from "../../../../src/shared/domain/value-objects/pagination.value-object.ts";
@@ -33,7 +36,7 @@ describe("PrismaRuleTemplateRepository", () => {
   async function addTemplate(
     n: number,
     templateVersion: number,
-    overrides: { isActive?: boolean; parameters?: object } = {},
+    overrides: { isActive?: boolean; parameters?: object; category?: TemplateCategory } = {},
   ): Promise<void> {
     await admin.ruleTemplate.create({
       data: {
@@ -93,6 +96,16 @@ describe("PrismaRuleTemplateRepository", () => {
     expect(items.filter((item) => item.key === EXTRA_KEY).map((item) => item.name)).toEqual([
       "Version 2",
     ]);
+  });
+
+  it("does not list an old version under the category that the newest one left", async () => {
+    await addTemplate(801, 1);
+    await addTemplate(802, 2, { category: TemplateCategories.GENERAL });
+    const keysIn = async (category: TemplateCategory) =>
+      (await repository.listNewest({ category }, everything)).items.map((item) => item.key);
+
+    expect(await keysIn(TemplateCategories.SQL)).not.toContain(EXTRA_KEY);
+    expect(await keysIn(TemplateCategories.GENERAL)).toContain(EXTRA_KEY);
   });
 
   it("refuses a stored template whose parameters have an unknown shape", async () => {

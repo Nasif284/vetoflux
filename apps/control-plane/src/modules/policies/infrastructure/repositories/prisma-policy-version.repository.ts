@@ -30,15 +30,17 @@ export class PrismaPolicyVersionRepository implements IPolicyVersionRepository {
 
   async insertDraft({ id, workspaceId, createdBy, now }: INewDraft): Promise<PolicyVersion> {
     try {
-      const rows = await this.#tx.$queryRaw<{ versionNo: number }[]>`
+      // Security: version goes on from earlier drafts, so an old number cannot publish unseen rules.
+      const rows = await this.#tx.$queryRaw<{ versionNo: number; version: number }[]>`
         INSERT INTO policy_versions (id, workspace_id, version_no, status, created_by, created_at,
                                      updated_at, version)
         SELECT ${id.value}::uuid, ${workspaceId.value}::uuid,
                COALESCE(max(v.version_no), 0) + 1, ${PolicyStatuses.DRAFT},
-               ${createdBy.value}::uuid, ${now}::timestamptz, ${now}::timestamptz, 1
+               ${createdBy.value}::uuid, ${now}::timestamptz, ${now}::timestamptz,
+               COALESCE(max(v.version), 0) + 1
         FROM policy_versions AS v
         WHERE v.workspace_id = ${workspaceId.value}::uuid
-        RETURNING version_no AS "versionNo"`;
+        RETURNING version_no AS "versionNo", version`;
       const [row] = rows;
       if (row === undefined) {
         throw new Error("The inserted policy draft was not returned.");
@@ -48,6 +50,7 @@ export class PrismaPolicyVersionRepository implements IPolicyVersionRepository {
         id,
         workspaceId,
         versionNo,
+        version: row.version,
         createdBy,
         now,
       });

@@ -16,6 +16,25 @@ export const UNSAFE_CHARACTERS: [string, string][] = [
   ["a right-to-left override", "\u202E"],
   ["a left-to-right isolate", "\u2066"],
   ["a pop directional isolate", "\u2069"],
+  ["a soft hyphen", "\u00AD"],
+  ["a combining grapheme joiner", "\u034F"],
+  ["a Hangul filler", "\u3164"],
+  ["a zero-width space", "\u200B"],
+  ["a word joiner", "\u2060"],
+  ["a byte order mark", "\uFEFF"],
+  ["a tag letter", "\u{E0041}"],
   ["a lone high surrogate", "\uD800"],
   ["a lone low surrogate", "\uDC00"],
+];
+
+/** Fine in a message (Indic and Persian text, emoji), but never in an expression. */
+export const UNSAFE_IN_EXPRESSIONS: [string, string][] = [
+  ["a zero-width non-joiner", "\u200C"],
+  ["a zero-width joiner", "\u200D"],
+  ["an emoji variation selector", "\uFE0F"],
+  ["a no-break space", "\u00A0"],
+  ["a thin space", "\u2009"],
+  ["an ideographic space", "\u3000"],
+  ["a blank Braille pattern", "\u2800"],
+  ["a return without a newline", "\r"],
 ];

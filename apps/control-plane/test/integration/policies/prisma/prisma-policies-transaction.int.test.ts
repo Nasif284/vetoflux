@@ -144,7 +144,7 @@ describe("PrismaPoliciesTransaction and its repositories", () => {
 
       const stored = await inA(({ versions }) => versions.findDraftForUpdate(SCOPE_A.workspaceId));
       expect(stored?.basedOn?.versionNo.value).toBe(1);
-      expect(stored?.version).toBe(2);
+      expect(stored?.version).toBe(3);
       expect(stored?.updatedAt).toEqual(LATER);
     });
 
@@ -566,7 +566,7 @@ describe("PrismaPoliciesTransaction and its repositories", () => {
       expect(await inB(({ rules }) => rules.listOf(SCOPE_A.workspaceId, id))).toEqual([]);
       await expect(
         inB(({ rules }) => rules.replaceAll(SCOPE_A.workspaceId, id, [aRule(11)])),
-      ).rejects.toThrow();
+      ).rejects.toThrow(/row-level security|cannot change/);
       expect(await inA(({ rules }) => rules.listOf(SCOPE_A.workspaceId, id))).toHaveLength(1);
     });
   });

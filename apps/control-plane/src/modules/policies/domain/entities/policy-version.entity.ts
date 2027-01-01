@@ -33,6 +33,8 @@ export interface IStartDraftInput {
   id: PolicyVersionId;
   workspaceId: WorkspaceId;
   versionNo: PolicyVersionNo;
+  /** Above every version of earlier drafts, so an old number never fits another draft. */
+  version: number;
   createdBy: UserId;
   now: Date;
 }
@@ -72,7 +74,7 @@ export class PolicyVersion {
       createdBy: input.createdBy,
       createdAt: copyDate(input.now),
       updatedAt: copyDate(input.now),
-      version: 1,
+      version: input.version,
     });
   }
 
@@ -134,7 +136,7 @@ export class PolicyVersion {
     return copyDate(this.#state.updatedAt);
   }
 
-  /** Counts the edits of the rules; validating does not raise it. */
+  /** Raised by each edit of the rules and each new draft; validating does not raise it. */
   get version(): number {
     return this.#state.version;
   }

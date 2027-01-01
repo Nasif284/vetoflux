@@ -54,6 +54,7 @@ const SEEDS = [
     category: "sql",
     expression:
       "tool.name == {{tool}} && (!has(args.query) || " +
+      'sql.statement(args.query) in ["truncate", "merge"] || ' +
       '(sql.statement(args.query) in ["delete", "update"] && !sql.has_where(args.query)))',
   },
   {
