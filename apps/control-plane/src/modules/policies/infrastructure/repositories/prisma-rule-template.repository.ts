@@ -21,14 +21,13 @@ export class PrismaRuleTemplateRepository implements IRuleTemplateRepository {
     pagination: Pagination,
   ): Promise<IRuleTemplatesPage> {
     // Read whole and cut here: the table holds only what our own migrations seed.
-    const rows = await this.#db.ruleTemplate.findMany({
-      where: {
-        isActive: true,
-        ...(filter.category === null ? {} : { category: filter.category }),
-      },
+    const newest = await this.#db.ruleTemplate.findMany({
+      where: { isActive: true },
       orderBy: [{ templateKey: "asc" }, { templateVersion: "desc" }],
       distinct: ["templateKey"],
     });
+    const { category } = filter;
+    const rows = newest.filter((row) => category === null || row.category === category);
     const page = rows.slice(pagination.offset, pagination.offset + pagination.limit);
     return {
       items: page.map((row) => RuleTemplateMapper.toDomain(row)),
