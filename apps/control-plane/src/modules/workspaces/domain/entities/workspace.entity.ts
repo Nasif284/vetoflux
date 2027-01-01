@@ -60,7 +60,7 @@ export class Workspace {
       timeZone: input.timeZone,
       status: WorkspaceStatuses.ACTIVE,
       failModeWriteTools: FailModes.CLOSED,
-      failModeReadTools: FailModes.OPEN,
+      failModeReadTools: FailModes.CLOSED,
       auditRetentionClass: AuditRetentionClasses.YEARS_1,
       dailyBudgetMicros: null,
       restoreLlmReplies: true,
