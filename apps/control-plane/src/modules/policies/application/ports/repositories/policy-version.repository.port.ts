@@ -29,4 +29,10 @@ export interface IPolicyVersionRepository {
 
   /** Stores the bundle of a validated draft; throws when the draft was edited since. */
   saveValidation(version: PolicyVersion, policy: CompiledPolicy): Promise<void>;
+
+  /** Moves the published version, if any, to superseded; comes before `publishDraft`. */
+  supersedePublished(workspaceId: WorkspaceId): Promise<void>;
+
+  /** Saves a draft that was just published; throws when it was edited or never validated. */
+  publishDraft(version: PolicyVersion): Promise<void>;
 }

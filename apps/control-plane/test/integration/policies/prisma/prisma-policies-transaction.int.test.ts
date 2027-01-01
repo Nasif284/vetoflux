@@ -9,14 +9,23 @@ import { ConfigChangeEntityTypes } from "../../../../src/modules/policies/domain
 import { ConfigChangeEventTypes } from "../../../../src/modules/policies/domain/enums/config-change-event-type.enum.ts";
 import { PolicyStatuses } from "../../../../src/modules/policies/domain/enums/policy-status.enum.ts";
 import { RuleActions } from "../../../../src/modules/policies/domain/enums/rule-action.enum.ts";
+import { ChangeNote } from "../../../../src/modules/policies/domain/value-objects/change-note.value-object.ts";
 import { CompiledPolicy } from "../../../../src/modules/policies/domain/value-objects/compiled-policy.value-object.ts";
 import { PolicyVersionNo } from "../../../../src/modules/policies/domain/value-objects/policy-version-no.value-object.ts";
 import { PrismaPoliciesTransaction } from "../../../../src/modules/policies/infrastructure/services/prisma/prisma-policies-transaction.ts";
+import { ConfigPublicationReasons } from "../../../../src/shared/domain/enums/config-publication-reasons.enum.ts";
 import { createPrismaClient } from "../../../../src/shared/infrastructure/prisma/prisma-client.ts";
 import { rejectionOf } from "../../../unit/domain-failure.ts";
-import { requireUrl, rowId, USER_A, WORKSPACE_A } from "../../upstreams/upstreams-seed.ts";
+import {
+  requireUrl,
+  rowId,
+  USER_A,
+  WORKSPACE_A,
+  WORKSPACE_B,
+} from "../../upstreams/upstreams-seed.ts";
 import {
   aRule,
+  BUNDLE,
   LATER,
   NOW,
   publishDraft,
@@ -312,6 +321,142 @@ describe("PrismaPoliciesTransaction and its repositories", () => {
       ).rejects.toThrow(refused);
 
       expect(await storedRows()).toMatchObject([{ ...untouched, updatedAt: NOW }]);
+    });
+  });
+
+  describe("publishing", () => {
+    const refused = "The policy draft to publish was not found.";
+
+    async function validatedDraft(n: number): Promise<PolicyVersion> {
+      const { id } = await createDraft(n);
+      await storeBundle(admin, id);
+      const draft = await inA(({ versions }) => versions.findDraft(SCOPE_A.workspaceId));
+      if (draft === null) {
+        throw new Error("test setup: no draft to publish");
+      }
+      return draft;
+    }
+
+    function published(draft: PolicyVersion): PolicyVersion {
+      draft.publish({
+        changeNote: ChangeNote.create("Why it changed"),
+        publishedBy: SCOPE_A.userId,
+        now: LATER,
+      });
+      return draft;
+    }
+
+    function statuses() {
+      return admin.$queryRaw<{ no: number; status: string }[]>`
+        SELECT version_no AS no, status FROM policy_versions ORDER BY version_no`;
+    }
+
+    it("stores note, person and time, and keeps the validated bytes", async () => {
+      const draft = published(await validatedDraft(1));
+
+      await inA(({ versions }) => versions.publishDraft(draft));
+
+      const stored = await inA(({ versions }) => versions.findById(SCOPE_A.workspaceId, draft.id));
+      expect(stored).toMatchObject({
+        status: PolicyStatuses.PUBLISHED,
+        changeNote: draft.changeNote,
+        publishedBy: SCOPE_A.userId,
+        publishedAt: LATER,
+        updatedAt: LATER,
+        validatedAt: NOW,
+        version: 1,
+      });
+      const rows = await admin.$queryRaw<{ bundle: Uint8Array }[]>`
+        SELECT compiled_bundle AS bundle FROM policy_versions`;
+      expect(new Uint8Array(rows[0]?.bundle ?? [])).toEqual(BUNDLE);
+    });
+
+    it("refuses a draft that was edited since it was read, also when that edit was validated", async () => {
+      const stale = await validatedDraft(1);
+      await inA(async ({ versions }) => {
+        const current = await versions.findDraftForUpdate(SCOPE_A.workspaceId);
+        current?.recordEdit(NOW);
+        if (current !== null) {
+          await versions.updateDraft(current);
+        }
+      });
+      await storeBundle(admin, stale.id);
+
+      await expect(inA(({ versions }) => versions.publishDraft(published(stale)))).rejects.toThrow(
+        refused,
+      );
+
+      expect(await statuses()).toEqual([{ no: 1, status: PolicyStatuses.DRAFT }]);
+    });
+
+    it("refuses a draft whose bundle is gone, whatever the caller believes", async () => {
+      const draft = published(await validatedDraft(1));
+      await admin.$executeRaw`
+        UPDATE policy_versions
+        SET compiled_bundle = NULL, bundle_hash = NULL, validated_at = NULL`;
+
+      await expect(inA(({ versions }) => versions.publishDraft(draft))).rejects.toThrow(refused);
+    });
+
+    it("supersedes only the published version of this workspace", async () => {
+      await publishDraft(admin, WORKSPACE_A, (await createDraft(1)).id);
+      await publishDraft(admin, WORKSPACE_B, (await createDraft(2, SCOPE_B)).id);
+      await createDraft(3);
+
+      await inA(({ versions }) => versions.supersedePublished(SCOPE_A.workspaceId));
+      await inA(({ versions }) => versions.supersedePublished(SCOPE_B.workspaceId));
+
+      const rows = await admin.policyVersion.findMany({ orderBy: { id: "asc" } });
+      expect(rows.map((row) => row.status)).toEqual([
+        PolicyStatuses.SUPERSEDED,
+        PolicyStatuses.PUBLISHED,
+        PolicyStatuses.DRAFT,
+      ]);
+    });
+
+    it("workspace B cannot publish or activate a version of workspace A", async () => {
+      const draft = published(await validatedDraft(1));
+
+      await expect(inB(({ versions }) => versions.publishDraft(draft))).rejects.toThrow(refused);
+      await inA(({ versions }) => versions.publishDraft(draft));
+      await expect(
+        inB(({ activePolicies }) => activePolicies.activate(draft.id)),
+      ).rejects.toThrow();
+
+      expect(await admin.workspace.count({ where: { activePolicyVersionId: null } })).toBe(2);
+    });
+
+    it("activates a published version and refuses a draft", async () => {
+      const draft = await validatedDraft(1);
+      const activate = () => inA(({ activePolicies }) => activePolicies.activate(draft.id));
+
+      await expect(activate()).rejects.toThrow();
+      await inA(({ versions }) => versions.publishDraft(published(draft)));
+      await activate();
+
+      const active = await inA(({ activePolicies }) =>
+        activePolicies.findActiveVersionId(SCOPE_A.workspaceId),
+      );
+      expect(active?.value).toBe(draft.id.value);
+    });
+
+    it("a requested publication names the version that is active by then", async () => {
+      const draft = await validatedDraft(1);
+
+      const configVersion = await inA(async (repositories) => {
+        await repositories.versions.publishDraft(published(draft));
+        await repositories.activePolicies.activate(draft.id);
+        return repositories.configPublications.request(ConfigPublicationReasons.POLICY_PUBLISHED);
+      });
+
+      expect(await admin.configPublication.findMany()).toMatchObject([
+        {
+          workspaceId: WORKSPACE_A,
+          configVersion,
+          policyVersionId: draft.id.value,
+          reason: ConfigPublicationReasons.POLICY_PUBLISHED,
+        },
+      ]);
     });
   });
 

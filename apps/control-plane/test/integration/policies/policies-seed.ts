@@ -114,14 +114,14 @@ export async function seedVersion(
   }
 }
 
-/** Returns once a query of `s4_app` waits for a lock, so the overlap in a race is certain. */
-export async function untilAppWaitsForLock(admin: PrismaClient): Promise<void> {
+/** Returns once that many queries of `s4_app` wait for a lock, so a race surely overlaps. */
+export async function untilAppWaitsForLock(admin: PrismaClient, queries = 1): Promise<void> {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
     const rows = await admin.$queryRaw<{ waiting: bigint }[]>`
       SELECT count(*) AS waiting FROM pg_stat_activity
       WHERE usename = 's4_app' AND datname = current_database() AND wait_event_type = 'Lock'`;
-    if ((rows[0]?.waiting ?? 0n) > 0n) {
+    if ((rows[0]?.waiting ?? 0n) >= BigInt(queries)) {
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 10));

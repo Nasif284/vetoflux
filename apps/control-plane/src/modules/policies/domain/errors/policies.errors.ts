@@ -56,6 +56,15 @@ export const PoliciesErrors = {
   versionConflict: () =>
     new DomainError(ErrorCodes.VERSION_CONFLICT, "The policy draft was changed by someone else."),
 
+  noActivePolicy: () =>
+    new DomainError(ErrorCodes.NOT_FOUND, "The workspace has no published policy."),
+
+  draftNotValidated: () =>
+    new DomainError(
+      ErrorCodes.DRAFT_NOT_VALIDATED,
+      "The policy draft must be validated before it can be published.",
+    ),
+
   noEnabledRule: () =>
     new DomainError(ErrorCodes.RULE_INVALID, "The policy needs at least one enabled rule.", {
       details: [{ field: "rules", rule: ErrorRules.REQUIRED }],

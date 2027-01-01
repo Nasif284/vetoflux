@@ -6,6 +6,7 @@ import type { UserId } from "../../../../src/shared/domain/value-objects/user-id
 import type { WorkspaceId } from "../../../../src/shared/domain/value-objects/workspace-id.value-object.ts";
 import { InMemoryActivePolicyRepository } from "../repositories/in-memory-active-policy.repository.ts";
 import { InMemoryConfigChangeOutboxRepository } from "../repositories/in-memory-config-change-outbox.repository.ts";
+import { InMemoryConfigPublicationRepository } from "../repositories/in-memory-config-publication.repository.ts";
 import type { InMemoryPoliciesStore } from "../repositories/in-memory-policies-store.ts";
 import { InMemoryPolicyRuleRepository } from "../repositories/in-memory-policy-rule.repository.ts";
 import { InMemoryPolicyVersionRepository } from "../repositories/in-memory-policy-version.repository.ts";
@@ -18,6 +19,7 @@ export class InMemoryPoliciesTransaction implements IPoliciesTransaction {
     rules: InMemoryPolicyRuleRepository;
     activePolicies: InMemoryActivePolicyRepository;
     templates: InMemoryRuleTemplateRepository;
+    configPublications: InMemoryConfigPublicationRepository;
     configChanges: InMemoryConfigChangeOutboxRepository;
   };
   readonly #store: InMemoryPoliciesStore;
@@ -31,6 +33,7 @@ export class InMemoryPoliciesTransaction implements IPoliciesTransaction {
       rules: new InMemoryPolicyRuleRepository(store),
       activePolicies: new InMemoryActivePolicyRepository(store),
       templates: new InMemoryRuleTemplateRepository(store),
+      configPublications: new InMemoryConfigPublicationRepository(store),
       configChanges: new InMemoryConfigChangeOutboxRepository(store),
     };
   }

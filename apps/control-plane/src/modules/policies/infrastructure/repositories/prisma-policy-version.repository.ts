@@ -135,4 +135,35 @@ export class PrismaPolicyVersionRepository implements IPolicyVersionRepository {
       throw new Error("The validated policy draft was not found.");
     }
   }
+
+  async supersedePublished(workspaceId: WorkspaceId): Promise<void> {
+    // Only the status: the database refuses every other change of a published version.
+    await this.#tx.policyVersion.updateMany({
+      where: { workspaceId: workspaceId.value, status: PolicyStatuses.PUBLISHED },
+      data: { status: PolicyStatuses.SUPERSEDED },
+    });
+  }
+
+  async publishDraft(version: PolicyVersion): Promise<void> {
+    const result = await this.#tx.policyVersion.updateMany({
+      where: {
+        id: version.id.value,
+        workspaceId: version.workspaceId.value,
+        status: PolicyStatuses.DRAFT,
+        version: version.version,
+        // Security: only rules that S2 compiled can be published.
+        compiledBundle: { not: null },
+      },
+      data: {
+        status: version.status,
+        changeNote: version.changeNote?.value ?? null,
+        publishedBy: version.publishedBy?.value ?? null,
+        publishedAt: version.publishedAt,
+        updatedAt: version.updatedAt,
+      },
+    });
+    if (result.count !== 1) {
+      throw new Error("The policy draft to publish was not found.");
+    }
+  }
 }

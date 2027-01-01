@@ -37,6 +37,12 @@ export interface IStartDraftInput {
   now: Date;
 }
 
+export interface IPublishInput {
+  changeNote: ChangeNote;
+  publishedBy: UserId;
+  now: Date;
+}
+
 export type RestorePolicyVersionInput = IPolicyVersionState;
 
 function copyDate(date: Date): Date;
@@ -164,6 +170,19 @@ export class PolicyVersion {
   discard(now: Date): void {
     this.#assertDraft();
     this.#state.status = PolicyStatuses.DISCARDED;
+    this.#state.updatedAt = copyDate(now);
+  }
+
+  publish({ changeNote, publishedBy, now }: IPublishInput): void {
+    this.#assertDraft();
+    // Security: nothing goes live that S2 did not check since the last edit.
+    if (this.#state.validatedAt === null) {
+      throw PoliciesErrors.draftNotValidated();
+    }
+    this.#state.status = PolicyStatuses.PUBLISHED;
+    this.#state.changeNote = changeNote;
+    this.#state.publishedBy = publishedBy;
+    this.#state.publishedAt = copyDate(now);
     this.#state.updatedAt = copyDate(now);
   }
 

@@ -1,6 +1,7 @@
 export const ConfigChangeEventTypes = Object.freeze({
   DRAFT_CREATED: "policy.draft_created",
   DRAFT_DISCARDED: "policy.draft_discarded",
+  PUBLISHED: "policy.published",
 } as const);
 
 export type ConfigChangeEventType =

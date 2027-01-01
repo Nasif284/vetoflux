@@ -8,6 +8,7 @@ import type {
 } from "../../../application/ports/services/policies-transaction.port.ts";
 import { PrismaActivePolicyRepository } from "../../repositories/prisma-active-policy.repository.ts";
 import { PrismaConfigChangeOutboxRepository } from "../../repositories/prisma-config-change-outbox.repository.ts";
+import { PrismaConfigPublicationRepository } from "../../repositories/prisma-config-publication.repository.ts";
 import { PrismaPolicyRuleRepository } from "../../repositories/prisma-policy-rule.repository.ts";
 import { PrismaPolicyVersionRepository } from "../../repositories/prisma-policy-version.repository.ts";
 import { PrismaRuleTemplateRepository } from "../../repositories/prisma-rule-template.repository.ts";
@@ -36,6 +37,7 @@ export class PrismaPoliciesTransaction implements IPoliciesTransaction {
         rules: new PrismaPolicyRuleRepository(tx),
         activePolicies: new PrismaActivePolicyRepository(tx),
         templates: new PrismaRuleTemplateRepository(tx),
+        configPublications: new PrismaConfigPublicationRepository(tx),
         configChanges: new PrismaConfigChangeOutboxRepository(tx, { newId: this.#settings.newId }),
       }),
     );

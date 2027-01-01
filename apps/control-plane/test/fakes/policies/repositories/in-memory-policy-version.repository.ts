@@ -98,6 +98,40 @@ export class InMemoryPolicyVersionRepository implements IPolicyVersionRepository
     return Promise.resolve();
   }
 
+  supersedePublished(workspaceId: WorkspaceId): Promise<void> {
+    this.#store.calls.push("versions.supersedePublished");
+    for (const stored of this.#store.versionsOf(workspaceId)) {
+      if (stored.status === PolicyStatuses.PUBLISHED) {
+        const superseded = copyVersion(stored, { status: PolicyStatuses.SUPERSEDED });
+        this.#store.versions.set(stored.id.value, superseded);
+      }
+    }
+    return Promise.resolve();
+  }
+
+  publishDraft(version: PolicyVersion): Promise<void> {
+    this.#store.calls.push("versions.publishDraft");
+    const stored = this.#store.versions.get(version.id.value);
+    if (
+      stored === undefined ||
+      !stored.workspaceId.equals(version.workspaceId) ||
+      stored.status !== PolicyStatuses.DRAFT ||
+      stored.version !== version.version ||
+      stored.validatedAt === null
+    ) {
+      return Promise.reject(new Error("The policy draft to publish was not found."));
+    }
+    const isSecond = this.#store
+      .versionsOf(version.workspaceId)
+      .some(({ status }) => status === PolicyStatuses.PUBLISHED);
+    if (isSecond) {
+      // Mirrors the unique index on the published version.
+      return Promise.reject(new Error("The workspace already has a published version"));
+    }
+    this.#store.versions.set(version.id.value, copyVersion(version));
+    return Promise.resolve();
+  }
+
   #draft(workspaceId: WorkspaceId): PolicyVersion | null {
     const draft = this.#store.draftOf(workspaceId);
     return draft === undefined ? null : copyVersion(draft);
