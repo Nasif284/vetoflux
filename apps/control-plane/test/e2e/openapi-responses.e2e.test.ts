@@ -187,7 +187,7 @@ describe("real responses match the committed OpenAPI document", () => {
     expectDocumented("post", "/api/v1/workspaces", invalid);
   });
 
-  it("matches for a draft validation, also with a refused rule", async () => {
+  it("matches for a draft validation, also with a refused rule, and for a published policy", async () => {
     const engine = await LoopbackPolicyEngine.start();
     try {
       const withEngine = aConfig()
@@ -209,6 +209,13 @@ describe("real responses match the committed OpenAPI document", () => {
       });
 
       const valid = await call(ownWorld, owner, "POST", `${draft}/validate`);
+      const publish = { version: 2, changeNote: "First policy" };
+      const published = await call(ownWorld, owner, "POST", `${draft}/publish`, publish);
+      const policies = `/workspaces/${workspace.id}/policies`;
+      const active = await call(ownWorld, owner, "GET", `${policies}/active`);
+      const versions = await call(ownWorld, owner, "GET", `${policies}/versions`);
+      const version = await call(ownWorld, owner, "GET", `${policies}/versions/1`);
+      await call(ownWorld, owner, "POST", draft, {});
       engine.script = () => ({
         response: {
           valid: false,
@@ -224,6 +231,13 @@ describe("real responses match the committed OpenAPI document", () => {
       const path = "/api/v1/workspaces/{ws}/policies/draft/validate";
       expectDocumented("post", path, valid);
       expectDocumented("post", path, refused);
+      const read = [published, active, versions, version];
+      expect(read.map((response) => response.statusCode)).toEqual([200, 200, 200, 200]);
+      const documented = "/api/v1/workspaces/{ws}/policies";
+      expectDocumented("post", `${documented}/draft/publish`, published);
+      expectDocumented("get", `${documented}/active`, active);
+      expectDocumented("get", `${documented}/versions`, versions);
+      expectDocumented("get", `${documented}/versions/{versionNo}`, version);
     } finally {
       engine.stop();
     }

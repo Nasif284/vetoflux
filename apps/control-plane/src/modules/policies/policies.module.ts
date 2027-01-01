@@ -16,6 +16,7 @@ import type { IClock } from "./application/ports/services/clock.port.ts";
 import type { IIdGenerator } from "./application/ports/services/id-generator.port.ts";
 import type { IPoliciesTransaction } from "./application/ports/services/policies-transaction.port.ts";
 import type { IPolicyValidator } from "./application/ports/services/policy-validator.port.ts";
+import type { IPublicationReporter } from "./application/ports/services/publication-reporter.port.ts";
 import type { IValidationRateLimiter } from "./application/ports/services/validation-rate-limiter.port.ts";
 import type { IValidationReporter } from "./application/ports/services/validation-reporter.port.ts";
 import type { IValidationSlots } from "./application/ports/services/validation-slots.port.ts";
@@ -32,9 +33,25 @@ import {
   type IGetDraft,
 } from "./application/ports/use-cases/get-draft.use-case.port.ts";
 import {
+  GET_ACTIVE_POLICY,
+  type IGetActivePolicy,
+} from "./application/ports/use-cases/get-active-policy.use-case.port.ts";
+import {
+  GET_POLICY_VERSION,
+  type IGetPolicyVersion,
+} from "./application/ports/use-cases/get-policy-version.use-case.port.ts";
+import {
+  LIST_POLICY_VERSIONS,
+  type IListPolicyVersions,
+} from "./application/ports/use-cases/list-policy-versions.use-case.port.ts";
+import {
   LIST_RULE_TEMPLATES,
   type IListRuleTemplates,
 } from "./application/ports/use-cases/list-rule-templates.use-case.port.ts";
+import {
+  PUBLISH_DRAFT,
+  type IPublishDraft,
+} from "./application/ports/use-cases/publish-draft.use-case.port.ts";
 import {
   UPDATE_DRAFT,
   type IUpdateDraft,
@@ -46,7 +63,11 @@ import {
 import { CreateDraftUseCase } from "./application/use-cases/create-draft.use-case.ts";
 import { DiscardDraftUseCase } from "./application/use-cases/discard-draft.use-case.ts";
 import { GetDraftUseCase } from "./application/use-cases/get-draft.use-case.ts";
+import { GetActivePolicyUseCase } from "./application/use-cases/get-active-policy.use-case.ts";
+import { GetPolicyVersionUseCase } from "./application/use-cases/get-policy-version.use-case.ts";
+import { ListPolicyVersionsUseCase } from "./application/use-cases/list-policy-versions.use-case.ts";
 import { ListRuleTemplatesUseCase } from "./application/use-cases/list-rule-templates.use-case.ts";
+import { PublishDraftUseCase } from "./application/use-cases/publish-draft.use-case.ts";
 import { UpdateDraftUseCase } from "./application/use-cases/update-draft.use-case.ts";
 import { ValidateDraftUseCase } from "./application/use-cases/validate-draft.use-case.ts";
 import { PrismaRuleTemplateRepository } from "./infrastructure/repositories/prisma-rule-template.repository.ts";
@@ -56,10 +77,12 @@ import {
   InProcessValidationSlots,
   type IValidationSlotLimits,
 } from "./infrastructure/services/in-process-validation-slots.ts";
+import { LogPublicationReporter } from "./infrastructure/services/logging/log-publication-reporter.ts";
 import { LogValidationReporter } from "./infrastructure/services/logging/log-validation-reporter.ts";
 import { PrismaPoliciesTransaction } from "./infrastructure/services/prisma/prisma-policies-transaction.ts";
 import { PrismaValidationRateLimiter } from "./infrastructure/services/prisma/prisma-validation-rate-limiter.ts";
 import { PolicyDraftsController } from "./interface/http/controllers/policy-drafts.controller.ts";
+import { PolicyVersionsController } from "./interface/http/controllers/policy-versions.controller.ts";
 import { RuleTemplatesController } from "./interface/http/controllers/rule-templates.controller.ts";
 
 const CLOCK = Symbol("Clock");
@@ -70,6 +93,7 @@ const POLICY_VALIDATOR = Symbol("PolicyValidator");
 const VALIDATION_SLOTS = Symbol("ValidationSlots");
 const VALIDATION_RATE_LIMITER = Symbol("ValidationRateLimiter");
 const VALIDATION_REPORTER = Symbol("ValidationReporter");
+const PUBLICATION_REPORTER = Symbol("PublicationReporter");
 
 // One second more than the policy engine gives itself, so its own answer comes first.
 const VALIDATION_TIMEOUT_MS = 5_000;
@@ -78,7 +102,7 @@ const VALIDATION_TIMEOUT_MS = 5_000;
 const SLOT_LIMITS: IValidationSlotLimits = { perWorkspace: 1, total: 4 };
 
 @Module({
-  controllers: [PolicyDraftsController, RuleTemplatesController],
+  controllers: [PolicyDraftsController, PolicyVersionsController, RuleTemplatesController],
   providers: [
     { provide: CLOCK, useFactory: (): IClock => new SystemClock() },
     { provide: ID_GENERATOR, useFactory: (): IIdGenerator => new UuidV7IdGenerator() },
@@ -117,6 +141,11 @@ const SLOT_LIMITS: IValidationSlotLimits = { perWorkspace: 1, total: 4 };
     {
       provide: VALIDATION_REPORTER,
       useFactory: (logger: Logger): IValidationReporter => new LogValidationReporter(logger),
+      inject: [LOGGER],
+    },
+    {
+      provide: PUBLICATION_REPORTER,
+      useFactory: (logger: Logger): IPublicationReporter => new LogPublicationReporter(logger),
       inject: [LOGGER],
     },
     {
@@ -168,6 +197,33 @@ const SLOT_LIMITS: IValidationSlotLimits = { perWorkspace: 1, total: 4 };
         VALIDATION_REPORTER,
         CLOCK,
       ],
+    },
+    {
+      provide: PUBLISH_DRAFT,
+      useFactory: (
+        transaction: IPoliciesTransaction,
+        reporter: IPublicationReporter,
+        clock: IClock,
+      ): IPublishDraft => new PublishDraftUseCase({ transaction, reporter, clock }),
+      inject: [POLICIES_TRANSACTION, PUBLICATION_REPORTER, CLOCK],
+    },
+    {
+      provide: GET_ACTIVE_POLICY,
+      useFactory: (transaction: IPoliciesTransaction): IGetActivePolicy =>
+        new GetActivePolicyUseCase({ transaction }),
+      inject: [POLICIES_TRANSACTION],
+    },
+    {
+      provide: LIST_POLICY_VERSIONS,
+      useFactory: (transaction: IPoliciesTransaction): IListPolicyVersions =>
+        new ListPolicyVersionsUseCase({ transaction }),
+      inject: [POLICIES_TRANSACTION],
+    },
+    {
+      provide: GET_POLICY_VERSION,
+      useFactory: (transaction: IPoliciesTransaction): IGetPolicyVersion =>
+        new GetPolicyVersionUseCase({ transaction }),
+      inject: [POLICIES_TRANSACTION],
     },
     {
       provide: LIST_RULE_TEMPLATES,

@@ -19,6 +19,10 @@ import {
   type IGetDraft,
 } from "../../../application/ports/use-cases/get-draft.use-case.port.ts";
 import {
+  PUBLISH_DRAFT,
+  type IPublishDraft,
+} from "../../../application/ports/use-cases/publish-draft.use-case.port.ts";
+import {
   UPDATE_DRAFT,
   type IPolicyRuleInput,
   type IUpdateDraft,
@@ -35,6 +39,7 @@ import { CreateDraftRequest } from "../schemas/create-draft.request.ts";
 import type { IDraftValidationResponse } from "../schemas/draft-validation.response.ts";
 import type { PolicyRuleRequest } from "../schemas/policy-rule.request.ts";
 import type { IPolicyVersionResponse } from "../schemas/policy-version.response.ts";
+import { PublishDraftRequest } from "../schemas/publish-draft.request.ts";
 import { UpdateDraftRequest } from "../schemas/update-draft.request.ts";
 
 interface IClientRequest {
@@ -65,6 +70,7 @@ export class PolicyDraftsController {
   readonly #updateDraft: IUpdateDraft;
   readonly #discardDraft: IDiscardDraft;
   readonly #validateDraft: IValidateDraft;
+  readonly #publishDraft: IPublishDraft;
 
   constructor(
     @Inject(CREATE_DRAFT) createDraft: ICreateDraft,
@@ -72,12 +78,14 @@ export class PolicyDraftsController {
     @Inject(UPDATE_DRAFT) updateDraft: IUpdateDraft,
     @Inject(DISCARD_DRAFT) discardDraft: IDiscardDraft,
     @Inject(VALIDATE_DRAFT) validateDraft: IValidateDraft,
+    @Inject(PUBLISH_DRAFT) publishDraft: IPublishDraft,
   ) {
     this.#createDraft = createDraft;
     this.#getDraft = getDraft;
     this.#updateDraft = updateDraft;
     this.#discardDraft = discardDraft;
     this.#validateDraft = validateDraft;
+    this.#publishDraft = publishDraft;
   }
 
   @Post()
@@ -138,5 +146,22 @@ export class PolicyDraftsController {
   ): Promise<IDraftValidationResponse> {
     const result = await this.#validateDraft.execute({ ...context, requestId: request.id });
     return toDraftValidationResponse(result);
+  }
+
+  @Post("publish")
+  @Endpoint(PolicyDraftsEndpoints.publish)
+  async publish(
+    @ValidBody(PublishDraftRequest) body: PublishDraftRequest,
+    @CurrentWorkspaceContext() context: IWorkspaceContext,
+    @Req() request: IClientRequest,
+  ): Promise<IPolicyVersionResponse> {
+    const result = await this.#publishDraft.execute({
+      ...context,
+      ip: request.ip === "" ? null : request.ip,
+      requestId: request.id,
+      version: body.version,
+      changeNote: body.changeNote,
+    });
+    return toPolicyVersionResponse(result);
   }
 }
