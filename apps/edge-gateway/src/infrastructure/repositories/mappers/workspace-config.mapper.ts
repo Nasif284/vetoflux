@@ -133,6 +133,7 @@ export function toWorkspaceConfig(message: WorkspaceConfigMessage): WorkspaceCon
   if (header === undefined) {
     throw EdgeGatewayErrors.configInvalid("the bundle has no header");
   }
+  // Security: only checked, never used: a call without a verdict is blocked even if they say open.
   requireKnown(FAIL_MODES, header.failModeWriteTools, "fail mode");
   requireKnown(FAIL_MODES, header.failModeReadTools, "fail mode");
   return WorkspaceConfig.create({

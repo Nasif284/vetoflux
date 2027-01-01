@@ -67,7 +67,7 @@ describe("Workspace", () => {
     expect(workspace.createdBy.value).toBe("0193a5e0-7b1c-7d2e-8f3a-4b5c6d7e8f91");
     expect(workspace.status).toBe("active");
     expect(workspace.failModeWriteTools).toBe("closed");
-    expect(workspace.failModeReadTools).toBe("open");
+    expect(workspace.failModeReadTools).toBe("closed");
     expect(workspace.auditRetentionClass).toBe("1y");
     expect(workspace.dailyBudgetMicros).toBeNull();
     expect(workspace.restoreLlmReplies).toBe(true);

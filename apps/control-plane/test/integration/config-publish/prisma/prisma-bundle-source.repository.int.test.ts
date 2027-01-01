@@ -77,7 +77,7 @@ describe("PrismaBundleSourceRepository", () => {
       timeZone: "Europe/Berlin",
       policyVersionId: POLICY_VERSION,
       failModeWriteTools: "closed",
-      failModeReadTools: "open",
+      failModeReadTools: "closed",
       restoreLlmReplies: false,
       dailyBudgetMicros: 9_007_199_254_740_993n,
     });
