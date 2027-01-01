@@ -16,6 +16,8 @@ import {
 const DATABASE = "vf_fail_mode_backfill_test";
 const MIGRATION = "20270101000000_fail_mode_read_closed";
 const NEW_WORKSPACE = rowId(1);
+// Longer than the migration waits for its lock, so a migration without a limit fails the test.
+const LOCK_TEST_MS = 30_000;
 
 const APP_ROOT = join(import.meta.dirname, "..", "..", "..");
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js");
@@ -52,6 +54,51 @@ async function undoMigration(migratorUrl: string, admin: PrismaClient): Promise<
   await admin.$executeRaw`DELETE FROM _prisma_migrations WHERE migration_name = ${MIGRATION}`;
 }
 
+function deploy(migratorUrl: string): Promise<void> {
+  return prisma(migratorUrl, "migrate", "deploy");
+}
+
+// Prisma refuses every later deploy until a person says what happened to the failed migration.
+function markRolledBack(migratorUrl: string): Promise<void> {
+  return prisma(migratorUrl, "migrate", "resolve", "--rolled-back", MIGRATION);
+}
+
+async function failsHalfway(migratorUrl: string, admin: PrismaClient): Promise<boolean> {
+  await admin.$executeRaw`
+    CREATE FUNCTION refuse_update() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$`;
+  await admin.$executeRaw`
+    CREATE TRIGGER refuse_update BEFORE UPDATE ON workspaces
+    FOR EACH ROW EXECUTE FUNCTION refuse_update()`;
+  const failed = await isRejected(deploy(migratorUrl));
+  await admin.$executeRaw`DROP TRIGGER refuse_update ON workspaces`;
+  await admin.$executeRaw`DROP FUNCTION refuse_update()`;
+  return failed;
+}
+
+function failsWhileTableIsRead(migratorUrl: string, admin: PrismaClient): Promise<boolean> {
+  return admin.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT count(*) FROM workspaces`;
+      return isRejected(deploy(migratorUrl));
+    },
+    { timeout: LOCK_TEST_MS },
+  );
+}
+
+function isRejected(work: Promise<void>): Promise<boolean> {
+  return work.then(
+    () => false,
+    () => true,
+  );
+}
+
+function readModeDefault(db: PrismaClient): Promise<{ value: string }[]> {
+  return db.$queryRaw<{ value: string }[]>`
+    SELECT column_default AS value FROM information_schema.columns
+    WHERE table_name = 'workspaces' AND column_name = 'fail_mode_read_tools'`;
+}
+
 function modes(db: PrismaClient): Promise<IWorkspaceModes[]> {
   return db.$queryRaw<IWorkspaceModes[]>`
     SELECT id::text AS id, fail_mode_read_tools AS "readMode", fail_mode_write_tools AS "writeMode"
@@ -76,6 +123,11 @@ describe("fail_mode_read_closed migration: the existing rows and down.sql", () =
   let server: PrismaClient;
   let admin: PrismaClient;
   let before: IWorkspaceModes[];
+  let failedHalfway: boolean;
+  let afterFailure: IWorkspaceModes[];
+  let securityAfterFailure: IRowSecurity[];
+  let defaultAfterFailure: { value: string }[];
+  let failedOnLock: boolean;
   let after: IWorkspaceModes[];
   let securityAfter: IRowSecurity[];
   let afterNewInsert: IWorkspaceModes[];
@@ -98,13 +150,23 @@ describe("fail_mode_read_closed migration: the existing rows and down.sql", () =
     await admin.$executeRaw`CREATE EXTENSION IF NOT EXISTS citext`;
     await admin.$executeRaw`GRANT CREATE ON SCHEMA public TO s4_migrator`;
 
-    await prisma(migratorUrl, "migrate", "deploy");
+    await deploy(migratorUrl);
     await undoMigration(migratorUrl, admin);
     await seedUsersAndWorkspaces(admin);
     await admin.$executeRaw`
       UPDATE workspaces SET fail_mode_write_tools = 'open' WHERE id = ${WORKSPACE_B}::uuid`;
     before = await modes(admin);
-    await prisma(migratorUrl, "migrate", "deploy");
+
+    failedHalfway = await failsHalfway(migratorUrl, admin);
+    afterFailure = await modes(admin);
+    securityAfterFailure = await rowSecurity(admin);
+    defaultAfterFailure = await readModeDefault(admin);
+    await markRolledBack(migratorUrl);
+
+    failedOnLock = await failsWhileTableIsRead(migratorUrl, admin);
+    await markRolledBack(migratorUrl);
+
+    await deploy(migratorUrl);
     after = await modes(admin);
     securityAfter = await rowSecurity(admin);
     await addWorkspace(admin, NEW_WORKSPACE, "workspace-new");
@@ -128,6 +190,17 @@ describe("fail_mode_read_closed migration: the existing rows and down.sql", () =
       { id: WORKSPACE_A, readMode: "closed", writeMode: "closed" },
       { id: WORKSPACE_B, readMode: "closed", writeMode: "open" },
     ]);
+  });
+
+  it("a migration that fails halfway changes nothing and leaves row-level security forced", () => {
+    expect(failedHalfway).toBe(true);
+    expect(securityAfterFailure).toEqual([{ enabled: true, forced: true }]);
+    expect(afterFailure).toEqual(before);
+    expect(defaultAfterFailure).toEqual([{ value: "'open'::text" }]);
+  });
+
+  it("the migration gives up instead of waiting behind an open transaction", () => {
+    expect(failedOnLock).toBe(true);
   });
 
   it("a workspace inserted without a fail mode gets read tools closed", () => {
