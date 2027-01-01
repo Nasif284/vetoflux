@@ -1,16 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { credentials, Metadata, status, type ServiceError } from "@grpc/grpc-js";
+import { credentials } from "@grpc/grpc-js";
 import { sha256 } from "@vetoflux/crypto";
 import { ErrorCodes } from "@vetoflux/errors";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import {
-  AgentEnvironment,
-  EvaluationMode,
-  PolicyEngineClient,
-  Verdict,
-  type EvaluateRequest,
-  type EvaluateResponse,
-} from "@vetoflux/proto/policy";
+import { PolicyEngineClient, Verdict } from "@vetoflux/proto/policy";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
 import type { IPolicyRuleInput } from "../../src/modules/policies/application/ports/use-cases/update-draft.use-case.port.ts";
@@ -27,6 +19,7 @@ import { aTestApp } from "../builders/test-app.builder.ts";
 import { requireUrl } from "../integration/upstreams/upstreams-seed.ts";
 import { call } from "./fixtures/agents-upstreams-e2e.fixtures.ts";
 import { startPolicyEngine, type IPolicyEngineProcess } from "./fixtures/policy-engine-process.ts";
+import { TOOL_NAME, verdictOf } from "./fixtures/policy-verdict.ts";
 import {
   dataOf,
   pageOf,
@@ -49,7 +42,6 @@ interface IValidationBody {
   warnings: { code: string; ruleKey: string | null }[];
 }
 
-const TOOL_NAME = "run_query";
 const PARAMETER_VALUES: Readonly<Record<string, string | number>> = {
   tool: TOOL_NAME,
   limit: 1000,
@@ -70,23 +62,6 @@ const HARMLESS_ARGUMENTS: Readonly<Record<string, object>> = {
   "sql-block-delete-without-where": { query: "SELECT 1" },
   "refund-limit": { amount: 1 },
 };
-const EVALUATE_TIMEOUT_MS = 5_000;
-const BUILD_TIMEOUT_MS = 10_000;
-
-/** S2 builds a policy on first use, which can take longer than it gives one verdict. */
-async function decided(ask: () => Promise<Verdict>): Promise<Verdict> {
-  const deadline = Date.now() + BUILD_TIMEOUT_MS;
-  for (;;) {
-    try {
-      return await ask();
-    } catch (error) {
-      if ((error as ServiceError).code !== status.DEADLINE_EXCEEDED || Date.now() > deadline) {
-        throw error;
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-}
 
 function filled({ expressionTemplate, parameters }: ITemplateBody): string {
   return parameters.reduce((expression, { name }) => {
@@ -171,48 +146,12 @@ describe("policy validation with the real policy engine", () => {
 
   async function verdictFor(versionId: string, args: object): Promise<Verdict> {
     const { bundle, hash } = await storedPolicy(versionId);
-    const request: EvaluateRequest = {
-      requestId: randomUUID(),
+    return verdictOf(client, {
       workspaceId: workspace.id.replace("ws_", ""),
-      mode: EvaluationMode.EVALUATION_MODE_LIVE,
-      policy: { policyVersionId: versionId, bundleHash: hash, bundle },
-      agent: {
-        id: randomUUID(),
-        name: "agent",
-        environment: AgentEnvironment.AGENT_ENVIRONMENT_DEVELOPMENT,
-      },
-      session: { id: "", readPrivate: false, readUntrusted: false },
-      toolCall: {
-        toolId: randomUUID(),
-        toolName: TOOL_NAME,
-        upstreamId: randomUUID(),
-        upstreamName: "database",
-        labels: {
-          readsPrivate: false,
-          readsUntrusted: false,
-          sendsExternal: false,
-          writesData: false,
-          canReceivePii: false,
-        },
-        argumentsJson: Buffer.from(JSON.stringify(args)),
-      },
-    };
-    const metadata = new Metadata();
-    metadata.set("x-vf-request-id", request.requestId);
-    metadata.set("x-vf-workspace-id", request.workspaceId);
-    return new Promise((resolve, reject) => {
-      client.evaluate(
-        request,
-        metadata,
-        { deadline: new Date(Date.now() + EVALUATE_TIMEOUT_MS) },
-        (error: ServiceError | null, response: EvaluateResponse) => {
-          if (error === null) {
-            resolve(response.verdict);
-          } else {
-            reject(error);
-          }
-        },
-      );
+      policyVersionId: versionId,
+      bundle,
+      bundleHash: hash,
+      args,
     });
   }
 
@@ -247,9 +186,9 @@ describe("policy validation with the real policy engine", () => {
       const readsAnArgument = template.expressionTemplate.includes("has(args.");
       expect(readsAnArgument).toBe(key in HARMLESS_ARGUMENTS);
       if (readsAnArgument) {
-        expect(await decided(() => verdictFor(versionId, {}))).toBe(Verdict.VERDICT_BLOCK);
+        expect(await verdictFor(versionId, {})).toBe(Verdict.VERDICT_BLOCK);
         const harmless = HARMLESS_ARGUMENTS[key] ?? {};
-        expect(await decided(() => verdictFor(versionId, harmless))).toBe(Verdict.VERDICT_ALLOW);
+        expect(await verdictFor(versionId, harmless)).toBe(Verdict.VERDICT_ALLOW);
       }
     },
   );
