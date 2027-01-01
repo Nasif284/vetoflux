@@ -11,6 +11,7 @@ import {
 import { GetStartedNavItem, GetStartedPage } from "../features/get-started/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
+import { PolicyPage } from "../features/policies/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
 import {
   HeldToolsCount,
@@ -36,6 +37,7 @@ import {
   getStartedPath,
   inviteTeamPath,
   newWorkspaceFromPath,
+  policiesPath,
   reviewToolsPath,
   ROUTES,
   toolPath,
@@ -98,6 +100,7 @@ export function AppRouter() {
               buildAgentsPath={agentsPath}
               buildUpstreamsPath={upstreamsPath}
               buildToolsPath={toolsPath}
+              buildPoliciesPath={policiesPath}
               toolsCount={<HeldToolsCount />}
               setupItem={<GetStartedNavItem buildGetStartedPath={getStartedPath} />}
             />
@@ -166,6 +169,7 @@ export function AppRouter() {
               <ToolDetailPage buildToolsPath={toolsPath} buildReviewToolsPath={reviewToolsPath} />
             }
           />
+          <Route path="policies" element={<PolicyPage />} />
         </Route>
       </Route>
       <Route element={<RequireGuest />}>

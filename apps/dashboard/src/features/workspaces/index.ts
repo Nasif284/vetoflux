@@ -1,6 +1,7 @@
 export {
   canManageAgents,
   canManageMembers,
+  canManagePolicies,
   canManageTools,
   canManageUpstreams,
   canRemove,

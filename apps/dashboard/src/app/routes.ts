@@ -19,6 +19,7 @@ export const ROUTES = {
   upstream: "/w/:slug/upstreams/:upstreamId",
   tools: "/w/:slug/tools",
   tool: "/w/:slug/tools/:toolId",
+  policies: "/w/:slug/policies",
   acceptInvite: "/invite",
 } as const;
 
@@ -76,4 +77,8 @@ export function toolsPath(slug: string): string {
 
 export function toolPath(slug: string, toolId: string): string {
   return `/w/${slug}/tools/${toolId}`;
+}
+
+export function policiesPath(slug: string): string {
+  return `/w/${slug}/policies`;
 }
