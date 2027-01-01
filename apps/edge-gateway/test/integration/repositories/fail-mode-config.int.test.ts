@@ -48,9 +48,9 @@ describe("a published bundle with a bad fail mode", () => {
   });
 
   afterAll(async () => {
-    await redis.stop();
     gateway.disconnect();
     admin.disconnect();
+    await redis.stop();
   });
 
   // The hash always matches, so only the fail mode can be the reason for a refusal.
@@ -84,7 +84,7 @@ describe("a published bundle with a bad fail mode", () => {
   });
 
   it.each(BAD_MODES)(
-    "answers 503 when the first bundle has %s %s, until a good one follows",
+    "refuses to give a config when the first bundle has %s %s, until a good one follows",
     async (_problem, field, mode) => {
       await publish(1n, { [field]: mode });
       await expect(currentConfig()).rejects.toMatchObject(UNAVAILABLE);
@@ -95,7 +95,7 @@ describe("a published bundle with a bad fail mode", () => {
   );
 
   it.each(BAD_MODES)(
-    "keeps the last good config for 60 seconds after a bundle with %s %s, then answers 503",
+    "keeps the last good config for 60 seconds after a bundle with %s %s, then refuses",
     async (_problem, field, mode) => {
       await publish(1n);
       const good = await currentConfig();
