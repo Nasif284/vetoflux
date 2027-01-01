@@ -1,5 +1,7 @@
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { type IDisplayError, defaultErrorCopy } from "../../../shared/errors/error-copy.ts";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
-import { defaultErrorCopy } from "../../../shared/errors/error-copy.ts";
 import { formatDate, formatTime } from "../../../shared/lib/format-date.ts";
 import { Badge } from "../../../shared/ui/badge.tsx";
 import { Banner } from "../../../shared/ui/banner.tsx";
@@ -13,7 +15,14 @@ import { PolicyHowRulesCombine } from "../components/policy-how-rules-combine.ts
 import { PolicyLoading } from "../components/policy-loading.tsx";
 import { PolicyRulesTable } from "../components/policy-rules-table.tsx";
 import { useActivePolicy } from "../hooks/use-active-policy.ts";
+import { useCreateDraft } from "../hooks/use-create-draft.ts";
+import { useDraft } from "../hooks/use-draft.ts";
 import type { IPolicyVersion } from "../interfaces/policies.interfaces.ts";
+import { isDraftExistsError, mapStartDraftError } from "../messages/policies.messages.ts";
+
+export interface IPolicyPageProps {
+  readonly buildDraftPath: (slug: string) => string;
+}
 
 function isNotFoundError(error: unknown): boolean {
   const classified = classifyError(error);
@@ -39,22 +48,58 @@ function formatPublishedSubtitle(
   return `${who}${note}`;
 }
 
-export function PolicyPage() {
-  const { workspaceId, myRole } = useCurrentWorkspace();
+export function PolicyPage({ buildDraftPath }: IPolicyPageProps) {
+  const { workspaceId, slug, myRole } = useCurrentWorkspace();
+  const navigate = useNavigate();
   const canManage = canManagePolicies(myRole);
   const activeQuery = useActivePolicy(workspaceId);
+  const draftQuery = useDraft(workspaceId);
   const membersQuery = useMemberNames(workspaceId);
+  const createDraft = useCreateDraft(workspaceId);
+  const [startError, setStartError] = useState<IDisplayError | null>(null);
 
   const policy = activeQuery.data;
+  const hasDraft = draftQuery.isSuccess;
   const isEmpty = activeQuery.isError && isNotFoundError(activeQuery.error);
   const isLoadError = activeQuery.isError && !isEmpty;
+
+  function openDraft(): void {
+    void navigate(buildDraftPath(slug));
+  }
+
+  function handleStartOrOpenDraft(): void {
+    if (hasDraft) {
+      openDraft();
+      return;
+    }
+    setStartError(null);
+    createDraft.mutate(undefined, {
+      onSuccess: () => {
+        openDraft();
+      },
+      onError: (error) => {
+        if (isDraftExistsError(error)) {
+          openDraft();
+          return;
+        }
+        setStartError(mapStartDraftError(error));
+      },
+    });
+  }
 
   function renderBody() {
     if (activeQuery.isPending) {
       return <PolicyLoading />;
     }
     if (isEmpty) {
-      return <PolicyEmpty canManage={canManage} />;
+      return (
+        <PolicyEmpty
+          canManage={canManage}
+          hasDraft={hasDraft}
+          isStarting={createDraft.isPending}
+          onAction={handleStartOrOpenDraft}
+        />
+      );
     }
     if (isLoadError) {
       const errorCopy = defaultErrorCopy(activeQuery.error);
@@ -116,11 +161,20 @@ export function PolicyPage() {
           <div className="flex shrink-0 items-center gap-8">
             <Button variant="secondary">Versions</Button>
             {policy !== undefined && canManage ? (
-              <Button variant="primary">Start draft</Button>
+              <Button
+                variant="primary"
+                disabled={createDraft.isPending}
+                onClick={handleStartOrOpenDraft}
+              >
+                {hasDraft ? "Open draft" : "Start draft"}
+              </Button>
             ) : null}
           </div>
         ) : null}
       </div>
+      {startError !== null ? (
+        <Banner tone={startError.tone} title={startError.title} message={startError.message} />
+      ) : null}
       {renderBody()}
     </WorkspacePage>
   );

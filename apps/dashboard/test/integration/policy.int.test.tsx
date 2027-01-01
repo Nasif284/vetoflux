@@ -331,4 +331,115 @@ describe("policy page", () => {
     expect(screen.queryByText(/enforces.*now/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/within about 5 seconds/i)).not.toBeInTheDocument();
   });
+
+  it("opens the existing draft when someone else started one", async () => {
+    const { server, userId } = setupPolicies("owner");
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 2,
+      status: "published",
+      publishedBy: userId,
+      changeNote: "Hold emails after outside content",
+      rules: [
+        {
+          ruleKey: "block-delete-customer",
+          name: "Never delete customers",
+          description: "Never delete customers",
+          priority: 10,
+          expression: 'tool.name == "delete_customer"',
+          action: "block",
+          approvalRoute: null,
+          agentMessage: null,
+          templateId: null,
+          isEnabled: true,
+        },
+      ],
+    });
+
+    const app = renderApp({ initialEntries: [POLICIES_URL] });
+    await screen.findByText("block-delete-customer");
+    expect(screen.queryByText("Draft")).not.toBeInTheDocument();
+
+    // Someone else starts a draft in the background before we click Start draft.
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      basedOnVersionNo: 2,
+      rules: [],
+    });
+
+    await app.user.click(screen.getByRole("button", { name: "Start draft" }));
+    // Until Step 5 builds the editor page, /w/:slug/policies/draft renders NotFoundPage.
+    await screen.findByRole("heading", { name: "Page not found" });
+
+    cleanup();
+    const appWithDraft = renderApp({ initialEntries: [POLICIES_URL] });
+    await screen.findByText("block-delete-customer");
+    expect(await screen.findByText("Draft")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open draft" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start draft" })).not.toBeInTheDocument();
+
+    await appWithDraft.user.click(screen.getByRole("button", { name: "Open draft" }));
+    await screen.findByRole("heading", { name: "Page not found" });
+  });
+
+  it("a viewer and an approver see the policy and no Start draft", async () => {
+    for (const role of ["viewer", "approver"] as const) {
+      cleanup();
+      vi.unstubAllGlobals();
+      const { server, userId } = setupPolicies(role);
+      server.seedPolicyVersion({
+        workspaceId: WS_ID,
+        versionNo: 2,
+        status: "published",
+        publishedBy: userId,
+        changeNote: "Hold emails after outside content",
+        rules: [
+          {
+            ruleKey: "block-delete-customer",
+            name: "Never delete customers",
+            description: "Never delete customers",
+            priority: 10,
+            expression: 'tool.name == "delete_customer"',
+            action: "block",
+            approvalRoute: null,
+            agentMessage: null,
+            templateId: null,
+            isEnabled: true,
+          },
+        ],
+      });
+
+      renderApp({ initialEntries: [POLICIES_URL] });
+      await screen.findByText("block-delete-customer");
+      expect(screen.queryByRole("button", { name: /start draft|open draft/i })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Versions" })).toBeInTheDocument();
+    }
+  });
+
+  it("shows an error when starting a draft fails and reloads roles on 403", async () => {
+    const { server, userId } = setupPolicies("owner");
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 2,
+      status: "published",
+      publishedBy: userId,
+      changeNote: "Hold emails after outside content",
+      rules: [],
+    });
+    server.setNextPolicyCreateFailure({ status: 500, code: "VF_INTERNAL" });
+
+    const app = renderApp({ initialEntries: [POLICIES_URL] });
+    const startButton = await screen.findByRole("button", { name: "Start draft" });
+
+    await app.user.click(startButton);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Something went wrong. Try again.");
+    expect(alert).toHaveTextContent(/No draft was started\./);
+
+    server.setNextPolicyCreateFailure({ status: 403, code: "VF_FORBIDDEN" });
+    await app.user.click(screen.getByRole("button", { name: "Start draft" }));
+    await screen.findByText("Your role doesn’t allow this");
+  });
 });

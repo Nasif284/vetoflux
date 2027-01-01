@@ -1,3 +1,4 @@
+export { DraftBadge } from "./components/draft-badge.tsx";
 export { policiesQueryKeys } from "./hooks/query-keys.ts";
 export { usePoliciesService } from "./hooks/use-policies-service.ts";
 export { PolicyPage } from "./pages/policy-page.tsx";

@@ -31,6 +31,8 @@ export interface IWorkspaceShellProps {
   readonly onNavigatePolicies?: () => void;
   /** Beside Tools: how many wait for a review. */
   readonly toolsCount?: ReactNode;
+  /** Beside Policies: "Draft" while a draft exists. */
+  readonly policiesBadge?: ReactNode;
   /** Above every section. */
   readonly setupItem?: ReactNode;
   readonly children: ReactNode;
@@ -49,6 +51,7 @@ export function WorkspaceShell({
   onNavigateTools,
   onNavigatePolicies,
   toolsCount,
+  policiesBadge,
   setupItem,
   children,
 }: IWorkspaceShellProps) {
@@ -103,6 +106,7 @@ export function WorkspaceShell({
               label="Policies"
               icon={<IconPolicies size={16} />}
               active={activeItem === "policies"}
+              count={policiesBadge}
               onClick={onNavigatePolicies}
             />
           </>

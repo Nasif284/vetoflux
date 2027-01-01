@@ -173,7 +173,10 @@ describe("get started: progress", () => {
     await openSetup(4, "");
 
     const reads = server.requests.filter(
-      ({ method, path }) => method === "GET" && path.startsWith(`${WORKSPACE_API}/`),
+      ({ method, path }) =>
+        method === "GET" &&
+        path.startsWith(`${WORKSPACE_API}/`) &&
+        !path.endsWith("/policies/draft"),
     );
     expect(reads.length).toBeLessThanOrEqual(6);
   });
