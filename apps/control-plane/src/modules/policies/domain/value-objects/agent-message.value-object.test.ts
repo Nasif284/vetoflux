@@ -41,6 +41,14 @@ describe("AgentMessage", () => {
     expect(AgentMessage.create(raw).value).toBe(raw);
   });
 
+  it.each([
+    ["Hindi with a joiner", "\u0915\u094D\u200D\u0937"],
+    ["Persian with a non-joiner", "\u0645\u06CC\u200C\u062E"],
+    ["a heart emoji", "\u2764\uFE0F"],
+  ])("accepts %s", (_label, raw) => {
+    expect(AgentMessage.create(raw).value).toBe(raw);
+  });
+
   it("compares by value", () => {
     expect(AgentMessage.create("No").equals(AgentMessage.create("No"))).toBe(true);
     expect(AgentMessage.create("No").equals(AgentMessage.create("Stop"))).toBe(false);

@@ -1,7 +1,10 @@
 import { ErrorCodes, ErrorRules } from "@vetoflux/errors";
 import { describe, expect, it } from "vitest";
 import { thrownBy } from "../../../../../test/unit/domain-failure.ts";
-import { UNSAFE_CHARACTERS } from "../../../../../test/unit/unsafe-characters.ts";
+import {
+  UNSAFE_CHARACTERS,
+  UNSAFE_IN_EXPRESSIONS,
+} from "../../../../../test/unit/unsafe-characters.ts";
 import { RuleExpression } from "./rule-expression.value-object.ts";
 
 describe("RuleExpression", () => {
@@ -18,7 +21,7 @@ describe("RuleExpression", () => {
     expect(error.details).toEqual([{ field: "expression", rule: ErrorRules.LENGTH }]);
   });
 
-  it.each(UNSAFE_CHARACTERS)("refuses %s", (_label, character) => {
+  it.each([...UNSAFE_CHARACTERS, ...UNSAFE_IN_EXPRESSIONS])("refuses %s", (_label, character) => {
     const error = thrownBy(() => RuleExpression.create(`tool.name == "a${character}"`));
 
     expect(error.details).toEqual([
@@ -42,6 +45,12 @@ describe("RuleExpression", () => {
     ["4096 bytes of two-byte characters", "\u00e9".repeat(2048)],
     ["a surrogate pair", 'args.text == "\u{1F600}"'],
   ])("accepts %s", (_label, raw) => {
+    expect(RuleExpression.create(raw).value).toBe(raw);
+  });
+
+  it("accepts a hidden character written as an escape, which a reviewer can see", () => {
+    const raw = String.raw`args.text == "a\u200bb"`;
+
     expect(RuleExpression.create(raw).value).toBe(raw);
   });
 

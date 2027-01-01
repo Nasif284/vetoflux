@@ -1,8 +1,14 @@
 import { ErrorRules, type ErrorRule } from "@vetoflux/errors";
 
 // Security: with invisible or bidi characters a reviewer would see another rule than the one run.
-const UNSAFE = /[\p{Cc}\p{Cs}\u2028\u2029\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
+const UNSAFE =
+  /(?!\u200C|\u200D|\uFE0E|\uFE0F)[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
+// Security: a hidden character or an odd space in a tool name makes a block rule match nothing.
+const UNSAFE_IN_EXPRESSION =
+  /(?! )[\p{Cc}\p{Cf}\p{Cs}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const LINE_BREAKS_AND_TABS = /[\n\r\t]/g;
+// A return alone ends a line in some editors but not in S2, which would hide code in a comment.
+const EXPRESSION_BREAKS_AND_TABS = /\r\n|[\n\t]/g;
 
 /** The rule that a one-line text breaks, or null. */
 export function lineProblem(raw: string, maxCodePoints: number): ErrorRule | null {
@@ -11,11 +17,14 @@ export function lineProblem(raw: string, maxCodePoints: number): ErrorRule | nul
 
 /** Like `lineProblem`, but line breaks and tabs are allowed. */
 export function blockProblem(raw: string, maxCodePoints: number): ErrorRule | null {
-  return lengthProblem(raw, maxCodePoints) ?? blockCharacterProblem(raw);
+  const text = raw.replace(LINE_BREAKS_AND_TABS, "");
+  return lengthProblem(raw, maxCodePoints) ?? characterProblem(text);
 }
 
-export function blockCharacterProblem(raw: string): ErrorRule | null {
-  return characterProblem(raw.replace(LINE_BREAKS_AND_TABS, ""));
+/** Stricter than the others: everything but letters, signs, spaces and line breaks is refused. */
+export function expressionCharacterProblem(raw: string): ErrorRule | null {
+  const text = raw.replace(EXPRESSION_BREAKS_AND_TABS, "");
+  return UNSAFE_IN_EXPRESSION.test(text) ? ErrorRules.NO_CONTROL_CHARACTERS : null;
 }
 
 function characterProblem(raw: string): ErrorRule | null {
