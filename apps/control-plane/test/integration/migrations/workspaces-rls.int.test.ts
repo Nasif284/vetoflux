@@ -1491,7 +1491,7 @@ describe("workspaces migration: row-level security, grants, functions, outbox an
         timeZone: "UTC",
         configVersion: 0n,
         writeMode: "closed",
-        readMode: "open",
+        readMode: "closed",
         retention: "1y",
         restore: true,
         budget: null,

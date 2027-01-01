@@ -253,7 +253,7 @@ describe("CreateWorkspace", () => {
       timeZone: "UTC",
       status: "active",
       failModeWriteTools: "closed",
-      failModeReadTools: "open",
+      failModeReadTools: "closed",
       auditRetentionClass: "1y",
       dailyBudgetMicros: null,
       restoreLlmReplies: true,
