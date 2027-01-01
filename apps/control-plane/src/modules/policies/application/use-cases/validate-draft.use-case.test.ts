@@ -26,6 +26,7 @@ import { RuleProblems } from "../../domain/enums/rule-problem.enum.ts";
 import { PoliciesErrors } from "../../domain/errors/policies.errors.ts";
 import { PolicyVersionId } from "../../domain/value-objects/policy-version-id.value-object.ts";
 import type {
+  ICompiledRule,
   IPolicyToValidate,
   IPolicyValidatorAnswer,
   IReportedProblem,
@@ -291,8 +292,25 @@ function withContent(
     validAnswerFor(policy, { content: { ...bundleContentFor(policy), ...change } });
 }
 
-function withKeys(...ruleKeys: string[]): Answer {
-  return withContent({ ruleKeys });
+function withKeys(...keys: string[]): Answer {
+  return (policy) => {
+    const { rules } = bundleContentFor(policy);
+    const [first] = rules;
+    if (first === undefined) {
+      throw new Error("test setup: the policy has no rule");
+    }
+    const changed = keys.map((key) => rules.find((rule) => rule.key === key) ?? { ...first, key });
+    return withContent({ rules: changed })(policy);
+  };
+}
+
+function withFirstRule(change: Partial<ICompiledRule>): Answer {
+  return (policy) => {
+    const rules = bundleContentFor(policy).rules.map((rule, index) =>
+      index === 0 ? { ...rule, ...change } : rule,
+    );
+    return withContent({ rules })(policy);
+  };
 }
 
 const A_SYNTAX_ERROR = problem("beta", RuleProblems.SYNTAX, 1, 1);
@@ -366,6 +384,14 @@ describe("ValidateDraft: answers of S2 that are not trusted", () => {
     ["an extra rule", p.BUNDLE_FOREIGN, withKeys("beta", "alpha", "gamma", "off-first")],
     ["a repeated rule", p.BUNDLE_FOREIGN, withKeys("beta", "alpha", "gamma", "gamma")],
     ["a repeated rule for a missing one", p.BUNDLE_FOREIGN, withKeys("beta", "beta", "gamma")],
+    ["another format version", p.BUNDLE_FOREIGN, withContent({ formatVersion: 2 })],
+    ["a weaker action", p.BUNDLE_FOREIGN, withFirstRule({ action: RuleActions.LOG_ONLY })],
+    ["an unknown action", p.BUNDLE_FOREIGN, withFirstRule({ action: null })],
+    ["another expression", p.BUNDLE_FOREIGN, withFirstRule({ expression: "false" })],
+    ["a rule switched off", p.BUNDLE_FOREIGN, withFirstRule({ isEnabled: false })],
+    ["another priority", p.BUNDLE_FOREIGN, withFirstRule({ priority: 9_999 })],
+    ["another approval route", p.BUNDLE_FOREIGN, withFirstRule({ approvalRoute: "nobody" })],
+    ["another agent message", p.BUNDLE_FOREIGN, withFirstRule({ agentMessage: "Go on." })],
   ])("saves nothing for %s", async (_label, expected, script) => {
     const { validateDraft, answer, assertNothingSaved } = setup();
     answer(script);
@@ -450,7 +476,6 @@ describe("ValidateDraft: the draft changes during the check", () => {
   it("saves nothing when the draft was discarded and a new one created during the check", async () => {
     const context = setup();
     const { validateDraft, validator, transaction, answer, assertNothingSaved } = context;
-    // The new draft is at version 1 too, so only its id tells them apart.
     validator.duringNextCall(async () => {
       await context.discardDraft();
       await transaction.asWorkspace(INPUT, ({ versions }) =>
@@ -473,11 +498,7 @@ describe("ValidateDraft: the draft changes during the check", () => {
 describe("ValidateDraft: a valid draft", () => {
   it("stores the bundle and the time, keeps the version and writes nothing else", async () => {
     const { validateDraft, answer, store, draft, slots, transaction } = setup();
-    answer((policy) =>
-      validAnswerFor(policy, {
-        content: { ...bundleContentFor(policy), ruleKeys: ["gamma", "alpha", "beta"] },
-      }),
-    );
+    answer(withKeys("gamma", "alpha", "beta"));
 
     const result = await validateDraft.execute(INPUT);
 

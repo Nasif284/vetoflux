@@ -10,10 +10,19 @@ export const BUNDLE_HASH: readonly number[] = Array.from({ length: 32 }, () => 7
 
 export function bundleContentFor(policy: IPolicyToValidate): ICompiledBundleContent {
   return {
+    formatVersion: 1,
     workspaceId: policy.workspaceId.value,
     policyVersionId: policy.versionId.value,
     policyVersionNo: policy.versionNo.value,
-    ruleKeys: policy.rules.map((rule) => rule.key.value),
+    rules: policy.rules.map((rule) => ({
+      key: rule.key.value,
+      priority: rule.priority,
+      expression: rule.expression.value,
+      action: rule.action,
+      approvalRoute: rule.approvalRoute?.value ?? "",
+      agentMessage: rule.agentMessage?.value ?? "",
+      isEnabled: rule.isEnabled,
+    })),
   };
 }
 

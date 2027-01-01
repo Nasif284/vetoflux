@@ -1,4 +1,5 @@
 import type { DomainError, IErrorDetail } from "@vetoflux/errors";
+import type { PolicyRule } from "../../domain/entities/policy-rule.entity.ts";
 import type { PolicyVersion } from "../../domain/entities/policy-version.entity.ts";
 import {
   PolicyAnswerProblems,
@@ -10,10 +11,13 @@ import type { RuleSet } from "../../domain/services/rule-set.ts";
 import { CompiledPolicy } from "../../domain/value-objects/compiled-policy.value-object.ts";
 import type {
   ICompiledBundleContent,
+  ICompiledRule,
   IPolicyValidatorAnswer,
   IReportedProblem,
 } from "../ports/services/policy-validator.port.ts";
 import type { IDraftWarning } from "../ports/use-cases/validate-draft.use-case.port.ts";
+
+const BUNDLE_FORMAT_VERSION = 1;
 
 export interface IAskedDraft {
   draft: PolicyVersion;
@@ -49,8 +53,8 @@ export function checkValidatorAnswer(
   if (bundle.content === null) {
     throw distrust(PolicyAnswerProblems.BUNDLE_UNREADABLE);
   }
-  // Security: another draft's bundle would publish rules that nobody reviewed here.
-  if (!belongsTo(asked.draft, [...places.keys()], bundle.content)) {
+  // Security: another draft's bundle, or a changed rule, would publish what nobody reviewed here.
+  if (!belongsTo(asked, bundle.content)) {
     throw distrust(PolicyAnswerProblems.BUNDLE_FOREIGN);
   }
   return { policy, warnings: checkedWarnings };
@@ -112,17 +116,27 @@ function hasSameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-function belongsTo(
-  draft: PolicyVersion,
-  enabledKeys: readonly string[],
-  { workspaceId, policyVersionId, policyVersionNo, ruleKeys }: ICompiledBundleContent,
-): boolean {
-  const found = new Set(ruleKeys);
+function belongsTo({ draft, rules }: IAskedDraft, content: ICompiledBundleContent): boolean {
+  const enabled = rules.rules.filter((rule) => rule.isEnabled);
+  const compiled = new Map(content.rules.map((rule) => [rule.key, rule]));
   return (
-    workspaceId === draft.workspaceId.value &&
-    policyVersionId === draft.id.value &&
-    policyVersionNo === draft.versionNo.value &&
-    ruleKeys.length === enabledKeys.length &&
-    enabledKeys.every((key) => found.has(key))
+    content.formatVersion === BUNDLE_FORMAT_VERSION &&
+    content.workspaceId === draft.workspaceId.value &&
+    content.policyVersionId === draft.id.value &&
+    content.policyVersionNo === draft.versionNo.value &&
+    content.rules.length === enabled.length &&
+    enabled.every((rule) => isSameRule(rule, compiled.get(rule.key.value)))
+  );
+}
+
+function isSameRule(rule: PolicyRule, compiled: ICompiledRule | undefined): boolean {
+  return (
+    compiled !== undefined &&
+    compiled.priority === rule.priority &&
+    compiled.expression === rule.expression.value &&
+    compiled.action === rule.action &&
+    compiled.approvalRoute === (rule.approvalRoute?.value ?? "") &&
+    compiled.agentMessage === (rule.agentMessage?.value ?? "") &&
+    compiled.isEnabled
   );
 }

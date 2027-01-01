@@ -10,6 +10,7 @@ import {
 } from "@vetoflux/proto/policy";
 import type {
   ICompiledBundleContent,
+  ICompiledRule,
   IPolicyToValidate,
   IPolicyValidatorAnswer,
   IReportedProblem,
@@ -25,6 +26,10 @@ const ACTIONS: Readonly<Record<RuleAction, RuleActionMessage>> = {
   [RuleActions.REQUIRE_APPROVAL]: RuleActionMessage.RULE_ACTION_REQUIRE_APPROVAL,
   [RuleActions.LOG_ONLY]: RuleActionMessage.RULE_ACTION_LOG_ONLY,
 };
+
+const ACTIONS_BY_MESSAGE: ReadonlyMap<RuleActionMessage, RuleAction> = new Map(
+  Object.values(RuleActions).map((action) => [ACTIONS[action], action]),
+);
 
 const ERRORS: ReadonlyMap<RuleProblemCode, RuleProblem> = new Map<RuleProblemCode, RuleProblem>([
   [RuleProblemCode.RULE_PROBLEM_CODE_SYNTAX, RuleProblems.SYNTAX],
@@ -91,14 +96,27 @@ function toProblem<Code>(
   return { ruleKey, code: codes.get(code) ?? null, line, column };
 }
 
+function toCompiledRule(rule: PolicyRuleMessage): ICompiledRule {
+  return {
+    key: rule.key,
+    priority: rule.priority,
+    expression: rule.expression,
+    action: ACTIONS_BY_MESSAGE.get(rule.action) ?? null,
+    approvalRoute: rule.approvalRoute,
+    agentMessage: rule.agentMessage,
+    isEnabled: rule.isEnabled,
+  };
+}
+
 function contentOf(bytes: Uint8Array): ICompiledBundleContent | null {
   try {
     const bundle = PolicyBundle.decode(bytes);
     return {
+      formatVersion: bundle.formatVersion,
       workspaceId: bundle.workspaceId,
       policyVersionId: bundle.policyVersionId,
       policyVersionNo: bundle.policyVersionNo,
-      ruleKeys: bundle.rules.map((rule) => rule.key),
+      rules: bundle.rules.map(toCompiledRule),
     };
   } catch {
     return null;

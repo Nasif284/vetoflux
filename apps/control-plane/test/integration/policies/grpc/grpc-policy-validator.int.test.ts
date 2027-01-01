@@ -214,11 +214,22 @@ describe("GrpcPolicyValidator passes the answer on unchecked", () => {
     expect(Buffer.from(answer.bundle.bytes)).toEqual(bytes);
     expect(Buffer.from(answer.bundle.statedHash)).toEqual(Buffer.from(sha256(bytes)));
     expect(Buffer.from(answer.bundle.computedHash)).toEqual(Buffer.from(sha256(bytes)));
+    const rule = {
+      expression: 'tool.name == "run_query"',
+      action: RuleActions.BLOCK,
+      approvalRoute: "",
+      agentMessage: "",
+      isEnabled: true,
+    };
     expect(answer.bundle.content).toEqual({
+      formatVersion: 1,
       workspaceId: SCOPE_A.workspaceId.value,
       policyVersionId: versionId(1).value,
       policyVersionNo: 3,
-      ruleKeys: ["rule-1", "rule-2"],
+      rules: [
+        { ...rule, key: "rule-1", priority: 100 },
+        { ...rule, key: "rule-2", priority: 200 },
+      ],
     });
   });
 
@@ -232,6 +243,30 @@ describe("GrpcPolicyValidator passes the answer on unchecked", () => {
 
     expect(Buffer.from(bundle.statedHash)).toEqual(stated);
     expect(Buffer.from(bundle.computedHash)).toEqual(Buffer.from(sha256(bundle.bytes)));
+  });
+
+  it("gives a null action for one that S4 does not know", async () => {
+    engine.script = (request) => ({
+      response: validAnswerTo(request, {
+        compiledBundle: bundleOf(request, {
+          rules: request.rules.map((rule) => ({ ...rule, action: 0 })),
+        }),
+      }),
+    });
+
+    const { bundle } = await aValidator().validate(aPolicy());
+
+    expect(bundle.content?.rules.map((rule) => rule.action)).toEqual([null, null]);
+  });
+
+  it("refuses an answer over 1 MiB without reading it", async () => {
+    engine.script = (request) => ({
+      response: validAnswerTo(request, { compiledBundle: Buffer.alloc(1024 * 1024) }),
+    });
+
+    await expect(aValidator().validate(aPolicy())).rejects.toMatchObject({
+      cause: { code: "RESOURCE_EXHAUSTED" },
+    });
   });
 
   it("gives null content for bytes that are not a PolicyBundle", async () => {

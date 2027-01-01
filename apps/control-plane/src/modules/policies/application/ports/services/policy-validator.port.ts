@@ -1,5 +1,6 @@
 import type { WorkspaceId } from "../../../../../shared/domain/value-objects/workspace-id.value-object.ts";
 import type { PolicyRule } from "../../../domain/entities/policy-rule.entity.ts";
+import type { RuleAction } from "../../../domain/enums/rule-action.enum.ts";
 import type { PolicyWarning } from "../../../domain/enums/policy-warning.enum.ts";
 import type { RuleProblem } from "../../../domain/enums/rule-problem.enum.ts";
 import type { PolicyVersionId } from "../../../domain/value-objects/policy-version-id.value-object.ts";
@@ -25,11 +26,25 @@ export interface IReportedProblem<Code> {
   column: number;
 }
 
+export interface ICompiledRule {
+  key: string;
+  priority: number;
+  expression: string;
+  /** Null for an action S4 does not know. */
+  action: RuleAction | null;
+  /** Empty when the rule has none. */
+  approvalRoute: string;
+  /** Empty when the rule has none. */
+  agentMessage: string;
+  isEnabled: boolean;
+}
+
 export interface ICompiledBundleContent {
+  formatVersion: number;
   workspaceId: string;
   policyVersionId: string;
   policyVersionNo: number;
-  ruleKeys: readonly string[];
+  rules: readonly ICompiledRule[];
 }
 
 export interface IPolicyValidatorAnswer {
