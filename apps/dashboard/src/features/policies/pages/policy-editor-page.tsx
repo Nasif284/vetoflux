@@ -26,6 +26,7 @@ import { useDraftValidation } from "../hooks/use-draft-validation.ts";
 import { useEditedDraft } from "../hooks/use-edited-draft.ts";
 import { usePolicyVersion } from "../hooks/use-policy-version.ts";
 import { usePublishDraft } from "../hooks/use-publish-draft.ts";
+import { useRuleTemplates } from "../hooks/use-rule-templates.ts";
 import type { IPolicyVersion } from "../interfaces/policies.interfaces.ts";
 import { comparePolicyRules } from "../lib/compare-rules.ts";
 import {
@@ -67,6 +68,10 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const hasNoActivePolicy = activePolicyQuery.isError && isNotFoundError(activePolicyQuery.error);
   const activePolicy = hasNoActivePolicy ? null : activePolicyQuery.data;
   const baseVersionQuery = usePolicyVersion(workspaceId, draft?.basedOnVersionNo ?? null);
+  const templatesQuery = useRuleTemplates(
+    null,
+    editor.items.some(({ rule }) => rule.templateId !== null),
+  );
   const createDraft = useCreateDraft(workspaceId);
   const [startError, setStartError] = useState<IDisplayError | null>(null);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -138,6 +143,8 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   }
 
   const baseRuleKeys = new Set(baseVersionQuery.data?.rules.map((rule) => rule.ruleKey) ?? []);
+
+  const templateKeys = new Map(templatesQuery.data?.items.map(({ id, key }) => [id, key]) ?? []);
 
   /** By the key that was loaded: a key that is being typed may equal a published one for a moment. */
   function isNewRule(loadedKey: string | null): boolean {
@@ -566,14 +573,14 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                 <Button
                   variant="secondary"
                   size="sm"
+                  icon={<IconPlus size={14} />}
                   disabled={!editor.canAddRule}
                   onClick={() => {
                     validation.notifyEdited();
                     editor.addRule();
                   }}
                 >
-                  <IconPlus size={14} />
-                  <span>Add rule</span>
+                  Add rule
                 </Button>
               </div>
             ) : null}
@@ -623,6 +630,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                     rule={rule}
                     isOpen={editor.openLocalIds.has(localId)}
                     isNew={isNewRule(loadedKey)}
+                templateKey={templateKeys.get(rule.templateId ?? "")}
                     isValidated={isValidated}
                     isChecking={isChecking}
                     warning={ruleWarning}

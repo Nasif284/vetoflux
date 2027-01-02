@@ -48,32 +48,35 @@ export function CelField({
           <div className="flex w-full items-stretch">
             <div
               aria-hidden="true"
-              className="flex shrink-0 select-none flex-col items-end py-8 pl-12 pr-8 font-mono text-mono-small text-text-tertiary"
+              className="flex shrink-0 select-none flex-col items-end px-12 font-mono text-mono-small leading-24 text-text-tertiary"
             >
               {Array.from({ length: lineCount }, (_, index) => (
                 <span key={index}>{String(index + 1)}</span>
               ))}
             </div>
-            <textarea
-              id={id}
-              value={expression}
-              rows={Math.max(lineCount, 2)}
-              wrap="off"
-              spellCheck={false}
-              aria-invalid={hasError ? true : undefined}
-              onChange={(event) => {
-                onChange?.(event.target.value);
-              }}
-              onBlur={onBlur}
-              className="min-w-0 flex-1 resize-none overflow-x-auto whitespace-pre bg-transparent py-8 pr-12 font-mono text-mono-small text-text-primary focus:outline-none"
-            />
+            {/* The wrapper scrolls, so a scrollbar never covers a condition of one line. */}
+            <div className="min-w-0 flex-1 overflow-x-auto">
+              <textarea
+                id={id}
+                value={expression}
+                rows={lineCount}
+                wrap="off"
+                spellCheck={false}
+                aria-invalid={hasError ? true : undefined}
+                onChange={(event) => {
+                  onChange?.(event.target.value);
+                }}
+                onBlur={onBlur}
+                className="block min-w-full resize-none overflow-x-auto field-sizing-content whitespace-pre bg-transparent pr-12 font-mono text-mono-small leading-24 text-text-primary focus:outline-none"
+              />
+            </div>
           </div>
         ) : (
-          <div id={id} className="overflow-x-auto py-4">
+          <div id={id} className="overflow-x-auto">
             {lines.map((line, index) => (
               <div
                 key={`${String(index)}-${line}`}
-                className="flex items-start gap-12 px-12 py-2 font-mono text-mono-small"
+                className="flex items-start gap-12 px-12 font-mono text-mono-small leading-24"
               >
                 <span className="shrink-0 select-none text-text-tertiary">
                   {String(index + 1)}
@@ -107,7 +110,7 @@ export function CelField({
           ) : isValidated ? (
             <>
               <IconCheckCircle size={14} className="shrink-0 text-status-approved" />
-              <span className="text-small text-text-secondary">Valid</span>
+              <span className="text-small text-status-approved">Valid</span>
             </>
           ) : (
             <>
