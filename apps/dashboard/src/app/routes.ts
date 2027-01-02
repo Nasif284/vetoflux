@@ -21,6 +21,7 @@ export const ROUTES = {
   tool: "/w/:slug/tools/:toolId",
   policies: "/w/:slug/policies",
   policyDraft: "/w/:slug/policies/draft",
+  policyVersions: "/w/:slug/policies/versions",
   acceptInvite: "/invite",
 } as const;
 
@@ -86,4 +87,8 @@ export function policiesPath(slug: string): string {
 
 export function policyDraftPath(slug: string): string {
   return `/w/${slug}/policies/draft`;
+}
+
+export function policyVersionsPath(slug: string): string {
+  return `/w/${slug}/policies/versions`;
 }

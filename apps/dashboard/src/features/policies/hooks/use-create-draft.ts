@@ -9,7 +9,7 @@ export function useCreateDraft(workspaceId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => policiesService.createDraft(workspaceId),
+    mutationFn: (fromVersionNo?: number) => policiesService.createDraft(workspaceId, fromVersionNo),
     onSuccess: (draft) => {
       queryClient.setQueryData(policiesQueryKeys.draft(workspaceId), draft);
       void queryClient.invalidateQueries({ queryKey: policiesQueryKeys.versionsAll(workspaceId) });
