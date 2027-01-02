@@ -1,4 +1,5 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import type { QueryClient } from "@tanstack/react-query";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DRAFT_URL, POLICIES_URL, setupPolicies, WS_ID } from "../support/policies-kit.tsx";
@@ -841,6 +842,116 @@ describe("policy editor (autosave)", () => {
       await screen.findByText("This draft is too large to save", {}, { timeout: 2500 }),
     ).toBeInTheDocument();
     expect(screen.getByText("Shorten or remove rules.")).toBeInTheDocument();
+  });
+});
+
+describe("policy editor (keys and background reads)", () => {
+  const REFUND_RULE = {
+    ruleKey: "refund",
+    name: "Refunds",
+    priority: 10,
+    expression: 'tool.name == "create_refund"',
+    action: "block",
+  } as const;
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  async function openDraftWithUnsavedEdit() {
+    const { server } = setupPolicies("owner");
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 2,
+      status: "published",
+      rules: [REFUND_RULE],
+    });
+    const draft = server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      basedOnVersionNo: 2,
+      rules: [REFUND_RULE],
+    });
+    const app = renderApp({ initialEntries: [DRAFT_URL] });
+    await screen.findByRole("heading", { name: "Draft v3" });
+    await app.user.click(screen.getByRole("button", { name: /refund/ }));
+    await app.user.clear(screen.getByLabelText("Name"));
+    return { ...app, server, draft };
+  }
+
+  async function readDraftAgain(queryClient: QueryClient): Promise<void> {
+    await act(async () => {
+      await queryClient.refetchQueries({
+        predicate: ({ queryKey }) => queryKey.includes("policies") && queryKey.includes("draft"),
+      });
+    });
+  }
+
+  it("lets a person name a rule in the first draft of a workspace", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 1,
+      status: "draft",
+      basedOnVersionNo: null,
+      rules: [],
+    });
+    renderApp({ initialEntries: [DRAFT_URL] });
+    await screen.findByRole("heading", { name: "Draft v1" });
+
+    await user.click(screen.getByRole("button", { name: "Add rule" }));
+    await user.type(screen.getByLabelText("Key"), "refund-limit");
+
+    expect(screen.getByLabelText("Key")).toHaveValue("refund-limit");
+  });
+
+  it("a new key may start with the key of a published rule", async () => {
+    const { user } = await openDraftWithUnsavedEdit();
+    await user.type(screen.getByLabelText("Name"), "Refunds");
+    await user.click(screen.getByRole("button", { name: /refund/ }));
+
+    await user.click(screen.getByRole("button", { name: "Add rule" }));
+    await user.type(screen.getByLabelText("Key"), "refund-eu");
+
+    expect(screen.getByLabelText("Key")).toHaveValue("refund-eu");
+  });
+
+  it("keeps unsaved edits when a background read finds another draft", async () => {
+    const { user, server, draft, queryClient } = await openDraftWithUnsavedEdit();
+    await user.type(screen.getByLabelText("Message to the agent"), "MY EDIT");
+    draft.status = "discarded";
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 4,
+      status: "draft",
+      basedOnVersionNo: 2,
+      rules: [REFUND_RULE],
+    });
+
+    await readDraftAgain(queryClient);
+
+    expect(
+      await screen.findByText("This draft was changed in another tab or by someone else"),
+    ).toBeInTheDocument();
+    expect(screen.getByDisplayValue("MY EDIT")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Load the latest version" }));
+    expect(await screen.findByRole("heading", { name: "Draft v4" })).toBeInTheDocument();
+    expect(screen.getByText("Loaded the latest version")).toBeInTheDocument();
+  });
+
+  it("says that the draft is gone when a background read no longer finds it", async () => {
+    const { user, draft, queryClient } = await openDraftWithUnsavedEdit();
+    draft.status = "discarded";
+
+    await readDraftAgain(queryClient);
+
+    expect(await screen.findByText("This draft was published or discarded")).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Policy" }));
+    expect(await screen.findByRole("heading", { name: "Policy" })).toBeInTheDocument();
   });
 });
 

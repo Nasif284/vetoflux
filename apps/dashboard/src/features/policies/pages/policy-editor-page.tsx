@@ -17,9 +17,8 @@ import { LeaveDraftDialog } from "../components/leave-draft-dialog.tsx";
 import { RuleTemplatesDrawer } from "../components/rule-templates-drawer.tsx";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
-import { useDraftAutosave } from "../hooks/use-draft-autosave.ts";
-import { useDraftEditor } from "../hooks/use-draft-editor.ts";
 import { useDraftLeaveGuard } from "../hooks/use-draft-leave-guard.ts";
+import { useEditedDraft } from "../hooks/use-edited-draft.ts";
 import { usePolicyVersion } from "../hooks/use-policy-version.ts";
 import { isDraftExistsError, mapStartDraftError } from "../messages/policies.messages.ts";
 
@@ -37,20 +36,16 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const navigate = useNavigate();
   const canManage = canManagePolicies(myRole);
   const draftQuery = useDraft(workspaceId);
-  const draft = draftQuery.data;
+  const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
+  const { draft, editor, autosave } = useEditedDraft({
+    workspaceId,
+    serverDraft: isNoDraft ? undefined : draftQuery.data,
+    canEdit: canManage,
+  });
   const baseVersionQuery = usePolicyVersion(workspaceId, draft?.basedOnVersionNo ?? null);
   const createDraft = useCreateDraft(workspaceId);
   const [startError, setStartError] = useState<IDisplayError | null>(null);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
-  const editor = useDraftEditor(draft);
-  const autosave = useDraftAutosave({
-    workspaceId,
-    draft,
-    items: editor.items,
-    canEdit: canManage,
-    onOpenRules: editor.openRules,
-    onReplaceFromServer: editor.replaceFromServer,
-  });
   const leaveGuard = useDraftLeaveGuard({
     canEdit: canManage,
     isDirty: autosave.isDirty,
@@ -58,8 +53,8 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     flushBeforeLeave: autosave.flushBeforeLeave,
   });
 
-  const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
-  const isLoadError = draftQuery.isError && !isNoDraft;
+  // A failed background read keeps the rules on the screen.
+  const isLoadError = draftQuery.isError && !isNoDraft && draft === undefined;
 
   function handleStartDraft(): void {
     setStartError(null);
@@ -78,6 +73,14 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   }
 
   const baseRuleKeys = new Set(baseVersionQuery.data?.rules.map((rule) => rule.ruleKey) ?? []);
+
+  /** By the key that was loaded: a key that is being typed may equal a published one for a moment. */
+  function isNewRule(loadedKey: string | null): boolean {
+    if (loadedKey === null || draft?.basedOnVersionNo === null) {
+      return true;
+    }
+    return baseVersionQuery.isSuccess && !baseRuleKeys.has(loadedKey);
+  }
 
   function renderBody() {
     if (draftQuery.isPending) {
@@ -119,7 +122,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
       );
     }
 
-    if (isNoDraft) {
+    if (isNoDraft && draft === undefined) {
       return (
         <>
           <h1 className="text-heading-1 text-text-primary">Draft</h1>
@@ -313,7 +316,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
             />
           ) : (
             <div className="flex w-full flex-col gap-12">
-              {items.map(({ localId, rule }) => {
+              {items.map(({ localId, loadedKey, rule }) => {
                 const localErrors = editor.fieldErrorsByLocalId.get(localId) ?? {};
                 const serverErrors = autosave.serverFieldErrorsByLocalId.get(localId) ?? {};
                 const mergedErrors = { ...serverErrors, ...localErrors };
@@ -323,7 +326,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                     localId={localId}
                     rule={rule}
                     isOpen={editor.openLocalIds.has(localId)}
-                    isNew={baseVersionQuery.isSuccess && !baseRuleKeys.has(rule.ruleKey)}
+                    isNew={isNewRule(loadedKey)}
                     isValidated={isValidated}
                     canEdit={canManage}
                     errors={mergedErrors}

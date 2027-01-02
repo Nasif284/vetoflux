@@ -12,6 +12,8 @@ import {
 
 export interface IDraftRuleItem {
   readonly localId: string;
+  /** The key S4 sent for this rule; null for a rule added on this page. */
+  readonly loadedKey: string | null;
   readonly rule: IPolicyRule;
 }
 
@@ -41,6 +43,7 @@ function buildInitialItems(draft: IPolicyVersion | undefined): readonly IDraftRu
   }
   return sortRules(draft.rules).map((rule, index) => ({
     localId: `base-${draft.id}-${String(draft.version)}-${String(index)}-${rule.ruleKey}`,
+    loadedKey: rule.ruleKey,
     rule,
   }));
 }
@@ -138,7 +141,7 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
       nextOpen.add(newLocalId);
       return {
         ...prev,
-        items: [...prev.items, { localId: newLocalId, rule: newRule }],
+        items: [...prev.items, { localId: newLocalId, loadedKey: null, rule: newRule }],
         openLocalIds: nextOpen,
       };
     });
@@ -161,7 +164,7 @@ export function useDraftEditor(draft: IPolicyVersion | undefined) {
         nextTouched.add(newLocalId);
         return {
           ...prev,
-          items: [...prev.items, { localId: newLocalId, rule: newRule }],
+          items: [...prev.items, { localId: newLocalId, loadedKey: null, rule: newRule }],
           openLocalIds: nextOpen,
           touchedLocalIds: nextTouched,
         };
