@@ -2,18 +2,11 @@ import { Switch } from "../../../shared/ui/switch.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table.tsx";
 import { toVisibleLine, toVisibleString, UntrustedText } from "../../tools/index.ts";
 import type { IPolicyRule } from "../interfaces/policies.interfaces.ts";
+import { sortRules } from "../lib/sort-rules.ts";
 import { RuleActionBadge } from "./rule-action-badge.tsx";
 
 export interface IPolicyRulesTableProps {
   readonly rules: readonly IPolicyRule[];
-}
-
-function sortRules(rules: readonly IPolicyRule[]): IPolicyRule[] {
-  return [...rules].sort((left, right) =>
-    left.priority !== right.priority
-      ? left.priority - right.priority
-      : left.ruleKey.localeCompare(right.ruleKey),
-  );
 }
 
 export function PolicyRulesTable({ rules }: IPolicyRulesTableProps) {

@@ -5,6 +5,7 @@ import { FakeApiServer } from "../fakes/fake-api-server.ts";
 
 export const WS_ID = "ws_00000000-0000-4000-8000-000000000001";
 export const POLICIES_URL = "/w/acme-pay/policies";
+export const DRAFT_URL = "/w/acme-pay/policies/draft";
 
 export interface IPoliciesWorld {
   readonly server: FakeApiServer;
