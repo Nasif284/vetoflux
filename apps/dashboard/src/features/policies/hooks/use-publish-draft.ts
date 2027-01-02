@@ -11,6 +11,7 @@ export type PublishNoticeState =
   | { readonly kind: "conflict" }
   | { readonly kind: "not_validated" }
   | { readonly kind: "forbidden" }
+  | { readonly kind: "refused" }
   | { readonly kind: "lost_answer"; readonly versionNo: number }
   | null;
 
@@ -91,6 +92,10 @@ export function usePublishDraft({
         }
         if (status === 404) {
           void queryClient.invalidateQueries({ queryKey: policiesQueryKeys.draft(workspaceId) });
+          return;
+        }
+        if (status < 500) {
+          setPublishNotice({ kind: "refused" });
           return;
         }
       }

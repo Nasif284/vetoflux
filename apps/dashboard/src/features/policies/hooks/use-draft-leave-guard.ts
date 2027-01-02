@@ -51,12 +51,19 @@ export function useDraftLeaveGuard({
       return;
     }
 
-    if (!isCompleteDraft) {
+    const blockedKey = blocker.location.key;
+    if (handledBlockedKeyRef.current === blockedKey) {
       return;
     }
 
-    const blockedKey = blocker.location.key;
-    if (handledBlockedKeyRef.current === blockedKey) {
+    // The draft was discarded while the navigation was held, so nothing is left to save.
+    if (!shouldBlock) {
+      handledBlockedKeyRef.current = blockedKey;
+      blocker.proceed();
+      return;
+    }
+
+    if (!isCompleteDraft) {
       return;
     }
     handledBlockedKeyRef.current = blockedKey;
@@ -68,7 +75,7 @@ export function useDraftLeaveGuard({
         blocker.reset();
       }
     });
-  }, [blocker, isAuthenticated, isCompleteDraft]);
+  }, [blocker, isAuthenticated, isCompleteDraft, shouldBlock]);
 
   useEffect(() => {
     if (!shouldBlock) {

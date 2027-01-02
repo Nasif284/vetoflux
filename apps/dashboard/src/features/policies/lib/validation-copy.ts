@@ -1,6 +1,7 @@
 import { toVisibleString } from "../../tools/index.ts";
 import type { IDraftRuleItem } from "../hooks/use-draft-editor.ts";
 import type { IDraftWarning, IRuleProblem } from "../interfaces/policies.interfaces.ts";
+import { compareRuleOrder } from "./sort-rules.ts";
 
 const RULE_FIELD_PATTERN = /^rules\.(\d+)(?:\.([a-zA-Z0-9_]+))?$/;
 
@@ -76,7 +77,8 @@ export function mapValidationDetailsToProblems(
     ];
   }
 
-  const enabledItems = items.filter((item) => item.rule.isEnabled);
+  // S4 numbers the rules of the saved draft in this order and counts disabled ones too.
+  const orderedItems = [...items].sort((left, right) => compareRuleOrder(left.rule, right.rule));
 
   return details.map((detail) => {
     const match = RULE_FIELD_PATTERN.exec(detail.field);
@@ -84,8 +86,7 @@ export function mapValidationDetailsToProblems(
     let field: string | null = detail.field === "" ? null : detail.field;
 
     if (match !== null) {
-      const enabledIndex = Number(match[1]);
-      const matchedItem = enabledItems[enabledIndex];
+      const matchedItem = orderedItems[Number(match[1])];
       if (matchedItem !== undefined) {
         ruleKey = matchedItem.rule.ruleKey;
       }

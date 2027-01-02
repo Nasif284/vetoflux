@@ -287,4 +287,52 @@ describe("policy versions", () => {
       expect(screen.getByText(/Based on v1 · 1 rule/)).toBeInTheDocument();
     });
   });
+
+  it("compare names every action, and says what differs when the condition does not", async () => {
+    const { server } = setupPolicies("owner");
+    const base = { expression: "true", action: "block", priority: 10 } as const;
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 1,
+      status: "superseded",
+      rules: [
+        { ...base, ruleKey: "renamed", name: "Old name" },
+        { ...base, ruleKey: "edited-and-off", name: "Edited" },
+      ],
+    });
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 2,
+      status: "published",
+      rules: [
+        { ...base, ruleKey: "renamed", name: "New name" },
+        { ...base, ruleKey: "edited-and-off", name: "Edited", expression: "false", isEnabled: false },
+        { ...base, ruleKey: "let-through", name: "Let through", action: "allow" },
+      ],
+    });
+    renderApp({ initialEntries: [`${VERSIONS_URL}?from=1&to=2`] });
+
+    expect(await screen.findByText("let-through · allow · true")).toBeInTheDocument();
+    expect(screen.getByText("renamed · name: Old name")).toBeInTheDocument();
+    expect(screen.getByText("renamed · name: New name")).toBeInTheDocument();
+    expect(screen.getByText("edited-and-off · block · false · switched off")).toBeInTheDocument();
+  });
+
+  it("reaches versions older than the first page", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+    for (let versionNo = 1; versionNo <= 51; versionNo += 1) {
+      server.seedPolicyVersion({
+        workspaceId: WS_ID,
+        versionNo,
+        status: versionNo === 51 ? "published" : "superseded",
+        rules: [],
+      });
+    }
+    renderApp({ initialEntries: [VERSIONS_URL] });
+
+    expect(await screen.findByText("Showing 1–50 of 51")).toBeInTheDocument();
+    await user.click(button(/^Next$/));
+    expect(await screen.findByRole("button", { name: "Start draft from v1" })).toBeInTheDocument();
+  });
 });

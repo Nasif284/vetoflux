@@ -67,6 +67,9 @@ export function comparePolicyRules(
     }
     if (baseRule.isEnabled && !nextRule.isEnabled) {
       switchedOff.push(nextRule.ruleKey);
+      if (!areSameRuleFields(baseRule, nextRule)) {
+        changed.push(nextRule.ruleKey);
+      }
       continue;
     }
     if (!areSameRuleContent(baseRule, nextRule)) {
@@ -97,18 +100,53 @@ export interface IDetailedRuleDiff {
 }
 
 function formatRuleActionSummary(rule: IPolicyRule): string {
-  if (rule.action === "block") {
-    return "block";
+  switch (rule.action) {
+    case "block":
+      return "block";
+    case "allow":
+      return "allow";
+    case "log_only":
+      return "log only";
+    case "require_approval": {
+      const route = normalizeOptionalText(rule.approvalRoute);
+      return route !== null ? `require approval → ${route}` : "require approval";
+    }
   }
-  if (rule.action === "log_only") {
-    return "log only";
-  }
-  const route = normalizeOptionalText(rule.approvalRoute);
-  return route !== null ? `require approval → ${route}` : "require approval";
 }
 
 function formatRuleLineText(rule: IPolicyRule): string {
   return `${rule.ruleKey} · ${formatRuleActionSummary(rule)} · ${rule.expression}`;
+}
+
+function formatSwitch(rule: IPolicyRule): string {
+  return rule.isEnabled ? "switched on" : "switched off";
+}
+
+/** What `rule` has where `other` has something else, for the parts a rule line does not show. */
+function formatOtherDifferences(rule: IPolicyRule, other: IPolicyRule): readonly string[] {
+  const parts: string[] = [];
+  if (rule.name !== other.name) {
+    parts.push(`name: ${rule.name}`);
+  }
+  if (normalizeOptionalText(rule.description) !== normalizeOptionalText(other.description)) {
+    parts.push(`description: ${normalizeOptionalText(rule.description) ?? "none"}`);
+  }
+  if (rule.priority !== other.priority) {
+    parts.push(`priority: ${String(rule.priority)}`);
+  }
+  if (normalizeOptionalText(rule.agentMessage) !== normalizeOptionalText(other.agentMessage)) {
+    parts.push(`message: ${normalizeOptionalText(rule.agentMessage) ?? "none"}`);
+  }
+  if (rule.isEnabled !== other.isEnabled) {
+    parts.push(formatSwitch(rule));
+  }
+  return parts;
+}
+
+function formatChangedLine(rule: IPolicyRule, other: IPolicyRule): string {
+  const isSameLine = formatRuleLineText(rule) === formatRuleLineText(other);
+  const start = isSameLine ? rule.ruleKey : formatRuleLineText(rule);
+  return [start, ...formatOtherDifferences(rule, other)].join(" · ");
 }
 
 export function buildDetailedRuleDiff(
@@ -132,37 +170,20 @@ export function buildDetailedRuleDiff(
       continue;
     }
 
-    const fieldsSame = areSameRuleFields(fromRule, toRule);
-    const enabledSame = fromRule.isEnabled === toRule.isEnabled;
-
-    if (fieldsSame && enabledSame) {
+    if (areSameRuleContent(fromRule, toRule)) {
       unchangedCount += 1;
-      continue;
-    }
-
-    if (fieldsSame && !enabledSame) {
-      lines.push({
-        key: `changed-from:${fromRule.ruleKey}`,
-        kind: "removed",
-        text: `${fromRule.ruleKey} · ${fromRule.isEnabled ? "switched on" : "switched off"}`,
-      });
-      lines.push({
-        key: `changed-to:${toRule.ruleKey}`,
-        kind: "added",
-        text: `${toRule.ruleKey} · ${toRule.isEnabled ? "switched on" : "switched off"}`,
-      });
       continue;
     }
 
     lines.push({
       key: `changed-from:${fromRule.ruleKey}`,
       kind: "removed",
-      text: formatRuleLineText(fromRule),
+      text: formatChangedLine(fromRule, toRule),
     });
     lines.push({
       key: `changed-to:${toRule.ruleKey}`,
       kind: "added",
-      text: formatRuleLineText(toRule),
+      text: formatChangedLine(toRule, fromRule),
     });
   }
 

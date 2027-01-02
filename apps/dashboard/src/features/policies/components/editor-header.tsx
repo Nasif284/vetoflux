@@ -91,6 +91,7 @@ function renderStatusBadge(
     }
     case "unchecked":
     case "rate_limited":
+    case "forbidden":
     case "unavailable":
       return <Badge tone="neutral" label="Not checked yet" showDot={false} />;
   }

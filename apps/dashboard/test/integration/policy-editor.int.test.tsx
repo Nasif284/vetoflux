@@ -1699,7 +1699,8 @@ describe("policy editor (validate draft)", () => {
       code: "VF_RULE_INVALID",
       details: [
         {
-          field: "rules.0.expression",
+          // S4 counts disabled rules too, so the second rule is number 1.
+          field: "rules.1.expression",
           rule: "unknown_field",
           line: 2,
           column: 12,
@@ -1719,6 +1720,61 @@ describe("policy editor (validate draft)", () => {
     // Open the second (enabled) rule and verify line/column error is attached to it, not the disabled first rule
     await user.click(screen.getByRole("button", { name: /refund-over-10000/ }));
     expect(screen.getByText("Line 2, column 12 · This field does not exist.")).toBeInTheDocument();
+  });
+
+  it("does not stay on checking when another tab saved the draft in between", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+    const draft = server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      rules: [{ ruleKey: "refund", expression: "true", action: "block" }],
+    });
+    renderApp({ initialEntries: [DRAFT_URL] });
+    await screen.findByRole("heading", { name: "Draft v3" });
+    draft.version += 1;
+
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+
+    expect(
+      await screen.findByText("This draft was changed in another tab or by someone else"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Checking...")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Load the latest version" }));
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+    });
+  });
+
+  it("a 403 on validate shows the role text and loads the roles again", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      rules: [{ ruleKey: "refund", expression: "true", action: "block" }],
+    });
+    server.setNextPolicyValidation({ status: 403, code: "VF_FORBIDDEN" });
+    renderApp({ initialEntries: [DRAFT_URL] });
+    await screen.findByRole("heading", { name: "Draft v3" });
+    const roleReads = () =>
+      server.requests.filter(
+        ({ method, path }) => method === "GET" && path === `/api/v1/workspaces/${WS_ID}`,
+      ).length;
+    const readsBefore = roleReads();
+
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+
+    expect(await screen.findByText("Your role doesn’t allow this")).toBeInTheDocument();
+    expect(screen.queryByText("The rules could not be checked")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(roleReads()).toBe(readsBefore + 1);
+    });
   });
 
   it("shows a general text for an unknown problem", async () => {

@@ -18,6 +18,8 @@ export interface IUseDiscardDraftOptions {
   readonly slug: string;
   readonly buildPoliciesPath: (slug: string) => string;
   readonly onDialogClose: () => void;
+  /** Its unsaved edits no longer matter, so they must not hold the person on the page. */
+  readonly onDiscarded: (draftId: string) => void;
 }
 
 export interface IDiscardDraftParams {
@@ -34,6 +36,7 @@ export function useDiscardDraft({
   slug,
   buildPoliciesPath,
   onDialogClose,
+  onDiscarded,
 }: IUseDiscardDraftOptions) {
   const policiesService = usePoliciesService();
   const queryClient = useQueryClient();
@@ -55,13 +58,14 @@ export function useDiscardDraft({
       await policiesService.discardDraft(workspaceId);
       return { status: "discarded", versionNo };
     },
-    onSuccess: async (result) => {
+    onSuccess: async (result, { draftId }) => {
       onDialogClose();
       if (result.status === "another_draft") {
         setDiscardNotice({ kind: "another_draft" });
         return;
       }
       setDiscardNotice(null);
+      onDiscarded(draftId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: policiesQueryKeys.draft(workspaceId) }),
         queryClient.invalidateQueries({ queryKey: policiesQueryKeys.active(workspaceId) }),

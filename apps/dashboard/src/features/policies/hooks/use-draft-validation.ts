@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { classifyError } from "../../../shared/errors/error-kind.ts";
 import type { IPolicyVersion, ValidationStatusState } from "../interfaces/policies.interfaces.ts";
 import { mapValidationDetailsToProblems } from "../lib/validation-copy.ts";
+import { isForbiddenError } from "../messages/policies.messages.ts";
+import { workspacesQueryKeys } from "../../workspaces/index.ts";
 import { policiesQueryKeys } from "./query-keys.ts";
 import type { IDraftRuleItem } from "./use-draft-editor.ts";
 import { usePoliciesService } from "./use-policies-service.ts";
@@ -15,6 +17,8 @@ export interface IUseDraftValidationOptions {
   readonly flushBeforeValidate: () => Promise<boolean>;
   readonly getSavedVersion: () => number | null;
   readonly onConflict?: () => void;
+  /** S4 checked another edit than the one on the screen. */
+  readonly onOutdated?: () => void;
   readonly onGone?: () => void;
 }
 
@@ -26,6 +30,7 @@ export function useDraftValidation({
   flushBeforeValidate,
   getSavedVersion,
   onConflict,
+  onOutdated,
   onGone,
 }: IUseDraftValidationOptions) {
   const policiesService = usePoliciesService();
@@ -108,15 +113,18 @@ export function useDraftValidation({
 
     try {
       const result = await policiesService.validateDraft(workspaceId);
+      if (isUnmounted() || editEpochRef.current !== epochAtClick) {
+        return;
+      }
       if (
-        isUnmounted() ||
-        editEpochRef.current !== epochAtClick ||
         isDirtyRef.current ||
         draftVersionNoRef.current !== result.versionNo ||
         getSavedVersion() !== result.version ||
         result.versionNo !== expectedVersionNo ||
         result.version !== expectedVersion
       ) {
+        setValidationStatus({ kind: "unchecked" });
+        onOutdated?.();
         return;
       }
 
@@ -132,16 +140,19 @@ export function useDraftValidation({
         warnings: result.warnings,
       });
     } catch (error) {
-      if (
-        isUnmounted() ||
-        editEpochRef.current !== epochAtClick ||
-        isDirtyRef.current ||
-        getSavedVersion() !== expectedVersion
-      ) {
+      if (isUnmounted() || editEpochRef.current !== epochAtClick) {
         return;
       }
+      // Every answer below ends the check, so the page never stays on "Checking...".
+      setValidationStatus({ kind: "unchecked" });
 
       const classified = classifyError(error);
+      if (isForbiddenError(error)) {
+        void queryClient.invalidateQueries({ queryKey: workspacesQueryKeys.me });
+        void queryClient.invalidateQueries({ queryKey: workspacesQueryKeys.workspace(workspaceId) });
+        setValidationStatus({ kind: "forbidden" });
+        return;
+      }
       if (classified.kind === "api") {
         if (classified.error.status === 404) {
           onGone?.();
@@ -176,6 +187,7 @@ export function useDraftValidation({
     getSavedVersion,
     isUnmounted,
     onConflict,
+    onOutdated,
     onGone,
     policiesService,
     queryClient,

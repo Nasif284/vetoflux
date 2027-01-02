@@ -8,7 +8,9 @@ import { IconChevronLeft } from "../../../shared/ui/icons/chevron-left.tsx";
 import { IconPolicies } from "../../../shared/ui/icons/policies.tsx";
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
 import { Table, TableBody } from "../../../shared/ui/table.tsx";
+import { parseListPage } from "../../../shared/validators/list-page.schema.ts";
 import { useMemberNames } from "../../members/index.ts";
+import { PageLinks } from "../../tools/index.ts";
 import { canManagePolicies, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
 import { CompareCard } from "../components/compare-card.tsx";
 import { VersionsTable } from "../components/versions-table.tsx";
@@ -33,7 +35,7 @@ export function PolicyVersionsPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const canManage = canManagePolicies(myRole);
 
-  const versionsQuery = usePolicyVersions(workspaceId, 1, 50);
+  const versionsQuery = usePolicyVersions(workspaceId, parseListPage(searchParams.get("page")));
   const activeQuery = useActivePolicy(workspaceId);
   const draftQuery = useDraft(workspaceId);
   const membersQuery = useMemberNames(workspaceId);
@@ -103,7 +105,8 @@ export function PolicyVersionsPage({
       );
     }
 
-    if (versions.length === 0) {
+    const { meta } = versionsQuery.data;
+    if (meta.totalItems === 0) {
       return (
         <EmptyState
           icon={<IconPolicies size={20} />}
@@ -126,6 +129,13 @@ export function PolicyVersionsPage({
             void navigate(buildDraftPath(slug));
           }}
           onStartDraftFrom={handleStartDraftFrom}
+        />
+        <PageLinks
+          meta={meta}
+          onPageChange={(page) => {
+            // The compared versions are chosen from the page that is shown.
+            setSearchParams(page > 1 ? { page: String(page) } : {});
+          }}
         />
         {compareSelection !== null ? (
           <CompareCard

@@ -53,8 +53,10 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const draftQuery = useDraft(workspaceId);
   const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
   const resetValidationFromServerRef = useRef<((serverDraft: IPolicyVersion) => void) | null>(null);
+  const [closedDraftId, setClosedDraftId] = useState<string | null>(null);
   const { draft, editor, autosave } = useEditedDraft({
     workspaceId,
+    closedDraftId,
     serverDraft: isNoDraft ? undefined : draftQuery.data,
     canEdit: canManage,
     onReplaceFromServer: (latestDraft) => {
@@ -62,6 +64,8 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     },
   });
   const activePolicyQuery = useActivePolicy(workspaceId);
+  const hasNoActivePolicy = activePolicyQuery.isError && isNotFoundError(activePolicyQuery.error);
+  const activePolicy = hasNoActivePolicy ? null : activePolicyQuery.data;
   const baseVersionQuery = usePolicyVersion(workspaceId, draft?.basedOnVersionNo ?? null);
   const createDraft = useCreateDraft(workspaceId);
   const [startError, setStartError] = useState<IDisplayError | null>(null);
@@ -77,6 +81,9 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     getSavedVersion: autosave.getSavedVersion,
     onConflict: () => {
       void autosave.loadLatestVersion();
+    },
+    onOutdated: () => {
+      autosave.stopSaving("conflict");
     },
     onGone: () => {
       void draftQuery.refetch();
@@ -108,6 +115,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     onDialogClose: () => {
       setIsDiscardOpen(false);
     },
+    onDiscarded: setClosedDraftId,
   });
 
   // A failed background read keeps the rules on the screen.
@@ -284,6 +292,15 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           />
         );
       }
+      if (status.kind === "forbidden") {
+        return (
+          <Banner
+            tone="blocked"
+            title="Your role doesn’t allow this"
+            message="Ask an owner or admin."
+          />
+        );
+      }
       if (status.kind === "unavailable") {
         return (
           <Banner
@@ -299,7 +316,22 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     function renderPublishBanner() {
       const notice = publishDraft.publishNotice;
       if (notice === null) {
-        return null;
+        return isPublishOpen && activePolicy === undefined && activePolicyQuery.isError ? (
+          <Banner
+            tone="blocked"
+            title="The published policy could not be loaded"
+            message="Nothing was published. Try again in a moment."
+          />
+        ) : null;
+      }
+      if (notice.kind === "refused") {
+        return (
+          <Banner
+            tone="blocked"
+            title="Nothing was published"
+            message="Check the change note, or try again in a moment."
+          />
+        );
       }
       if (notice.kind === "conflict") {
         return (
@@ -490,6 +522,9 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           onPublish={() => {
             publishDraft.clearPublishNotice();
             setIsPublishOpen(true);
+            if (activePolicy === undefined) {
+              void activePolicyQuery.refetch();
+            }
           }}
         />
 
@@ -633,13 +668,13 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           onLeaveWithoutSaving={leaveGuard.leaveWithoutSaving}
         />
 
-        {isPublishOpen && validation.validationStatus.kind === "valid" ? (
+        {isPublishOpen && activePolicy !== undefined && validation.validationStatus.kind === "valid" ? (
           <PublishDialog
             open={true}
             versionNo={draft.versionNo}
-            baseVersionNo={activePolicyQuery.data?.versionNo ?? null}
+            baseVersionNo={activePolicy?.versionNo ?? null}
             diff={comparePolicyRules(
-              activePolicyQuery.data?.rules ?? [],
+              activePolicy?.rules ?? [],
               items.map((item) => item.rule),
             )}
             warnings={validation.validationStatus.warnings}
