@@ -17,6 +17,10 @@ export function canManageTools(myRole: WorkspaceRole): boolean {
   return myRole === Roles.OWNER || myRole === Roles.ADMIN;
 }
 
+export function canManagePolicies(myRole: WorkspaceRole): boolean {
+  return myRole === Roles.OWNER || myRole === Roles.ADMIN;
+}
+
 export function rolesICanAssign(
   myRole: WorkspaceRole,
   targetRole: WorkspaceRole,

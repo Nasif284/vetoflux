@@ -20,7 +20,9 @@ export interface IWorkspaceLayoutProps {
   readonly buildAgentsPath: (slug: string) => string;
   readonly buildUpstreamsPath: (slug: string) => string;
   readonly buildToolsPath: (slug: string) => string;
+  readonly buildPoliciesPath: (slug: string) => string;
   readonly toolsCount: ReactNode;
+  readonly policiesBadge?: ReactNode;
   /** The Get started item, which decides by itself whether it shows. */
   readonly setupItem: ReactNode;
 }
@@ -36,7 +38,9 @@ export function WorkspaceLayout({
   buildAgentsPath,
   buildUpstreamsPath,
   buildToolsPath,
+  buildPoliciesPath,
   toolsCount,
+  policiesBadge,
   setupItem,
 }: IWorkspaceLayoutProps) {
   const { slug } = useParams<{ slug: string }>();
@@ -175,6 +179,7 @@ export function WorkspaceLayout({
     { item: "agents", path: buildAgentsPath(workspace.slug) },
     { item: "upstreams", path: buildUpstreamsPath(workspace.slug) },
     { item: "tools", path: buildToolsPath(workspace.slug) },
+    { item: "policies", path: buildPoliciesPath(workspace.slug) },
     { item: "settings", path: buildMembersPath(workspace.slug) },
   ];
   const activeItem = sections.find(({ path }) => isInside(pathname, path))?.item ?? null;
@@ -204,7 +209,11 @@ export function WorkspaceLayout({
         onNavigateTools={() => {
           void navigate(buildToolsPath(workspace.slug));
         }}
+        onNavigatePolicies={() => {
+          void navigate(buildPoliciesPath(workspace.slug));
+        }}
         toolsCount={toolsCount}
+        policiesBadge={policiesBadge}
         setupItem={setupItem}
       >
         <Outlet />

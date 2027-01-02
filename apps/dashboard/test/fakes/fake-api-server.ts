@@ -15,6 +15,18 @@ import {
 } from "./fake-upstreams.ts";
 import { type GrantSettings, readGrant } from "./fake-grants.ts";
 import {
+  DEFAULT_RULE_TEMPLATES,
+  type FakeValidationOutcome,
+  type IFakePolicyFailure,
+  type IFakePolicyVersionRecord,
+  type ISeedPolicyVersionOptions,
+  readUpdateDraftRules,
+  TEMPLATE_CATEGORIES,
+  toPolicyRuleResponse,
+  toPolicyVersionResponse,
+  toPolicyVersionSummaryResponse,
+} from "./fake-policies.ts";
+import {
   applySync,
   approveFingerprint,
   currentFingerprint,
@@ -47,6 +59,7 @@ type ConnectionTestResponseEnvelope = components["schemas"]["ConnectionTestRespo
 type CreateInviteRequest = components["schemas"]["CreateInviteRequest"];
 type CreateWorkspaceRequest = components["schemas"]["CreateWorkspaceRequest"];
 type CreatedAgentKeyResponseEnvelope = components["schemas"]["CreatedAgentKeyResponseEnvelope"];
+type DraftValidationResponseEnvelope = components["schemas"]["DraftValidationResponseEnvelope"];
 type ErrorCode = components["schemas"]["ErrorBody"]["code"];
 type ErrorDetail = components["schemas"]["ErrorDetailResponse"];
 type ErrorResponse = components["schemas"]["ErrorResponse"];
@@ -66,6 +79,11 @@ type MemberRoleResponseEnvelope = components["schemas"]["MemberRoleResponseEnvel
 type MessageResponse = components["schemas"]["MessageResponse"];
 type MyInviteResponse = components["schemas"]["MyInviteResponse"];
 type MyInviteResponsePage = components["schemas"]["MyInviteResponsePage"];
+type PolicyVersionResponseEnvelope = components["schemas"]["PolicyVersionResponseEnvelope"];
+type PolicyVersionSummaryResponsePage =
+  components["schemas"]["PolicyVersionSummaryResponsePage"];
+type RuleTemplateResponse = components["schemas"]["RuleTemplateResponse"];
+type RuleTemplateResponsePage = components["schemas"]["RuleTemplateResponsePage"];
 type SessionResponse = components["schemas"]["SessionResponse"];
 type SessionResponseEnvelope = components["schemas"]["SessionResponseEnvelope"];
 type SignInRequest = components["schemas"]["SignInRequest"];
@@ -91,6 +109,13 @@ type KeyRevokeReason = NonNullable<AgentKeyResponse["revokeReason"]>;
 
 export type { FakeUpstreamRecord, SeedUpstreamOptions } from "./fake-upstreams.ts";
 export type { IFakeToolRecord, ISeedToolOptions, ToolDefinition } from "./fake-tools.ts";
+export type {
+  FakeValidationOutcome,
+  IFakePolicyFailure,
+  IFakePolicyVersionRecord,
+  ISeedPolicyRuleOptions,
+  ISeedPolicyVersionOptions,
+} from "./fake-policies.ts";
 
 export interface IFakeUserRecord {
   readonly id: string;
@@ -464,8 +489,15 @@ export class FakeApiServer {
   readonly #issuedAgentKeys: string[] = [];
   readonly #upstreams: FakeUpstreamRecord[] = [];
   readonly #tools: IFakeToolRecord[] = [];
+  readonly #policyVersions: IFakePolicyVersionRecord[] = [];
+  #ruleTemplates: RuleTemplateResponse[] = [...DEFAULT_RULE_TEMPLATES];
   readonly #servedTools = new Map<string, readonly ToolDefinition[]>();
   readonly #syncFailures = new Map<string, IFakeSyncFailure>();
+  #nextPolicyValidation: FakeValidationOutcome | null = null;
+  #nextPolicyCreateFailure: IFakePolicyFailure | null = null;
+  #nextPolicySaveFailure: IFakePolicyFailure | null = null;
+  #nextPolicyPublishFailure: IFakePolicyFailure | null = null;
+  #nextRuleTemplatesFailure: IFakePolicyFailure | null = null;
   readonly #idempotencyResponses = new Map<string, { status: number; body: unknown }>();
   readonly #inbox: IFakeInboxMessage[] = [];
   readonly #usedRefreshTokens = new Set<string>();
@@ -755,6 +787,60 @@ export class FakeApiServer {
     } else {
       this.#syncFailures.set(upstreamId, failure);
     }
+  }
+
+  seedPolicyVersion(options: ISeedPolicyVersionOptions): IFakePolicyVersionRecord {
+    const existingInWorkspace = this.#policyVersions.filter(
+      (record) => record.workspaceId === options.workspaceId,
+    );
+    const nextVersionNo =
+      options.versionNo ??
+      existingInWorkspace.reduce((max, record) => Math.max(max, record.versionNo), 0) + 1;
+    const status = options.status ?? "published";
+    const now = new Date(
+      Date.UTC(2026, 10, 1, 11, 0, this.#policyVersions.length),
+    ).toISOString();
+    const record: IFakePolicyVersionRecord = {
+      id: `pol_00000000-0000-4000-8000-${String(this.#policyVersions.length + 1).padStart(12, "0")}`,
+      workspaceId: options.workspaceId,
+      versionNo: nextVersionNo,
+      status,
+      version: options.version ?? 1,
+      basedOnVersionNo: options.basedOnVersionNo ?? null,
+      changeNote: options.changeNote ?? (status === "published" ? "Seeded policy" : null),
+      validatedAt: options.validatedAt ?? (status === "published" ? now : null),
+      publishedAt: options.publishedAt ?? (status === "published" ? now : null),
+      publishedBy: options.publishedBy ?? null,
+      createdAt: options.createdAt ?? now,
+      updatedAt: options.updatedAt ?? now,
+      rules: (options.rules ?? []).map(toPolicyRuleResponse),
+    };
+    this.#policyVersions.push(record);
+    return record;
+  }
+
+  setRuleTemplates(templates: readonly RuleTemplateResponse[]): void {
+    this.#ruleTemplates = [...templates];
+  }
+
+  setNextPolicyValidation(outcome: FakeValidationOutcome | null): void {
+    this.#nextPolicyValidation = outcome;
+  }
+
+  setNextPolicyCreateFailure(failure: IFakePolicyFailure | null): void {
+    this.#nextPolicyCreateFailure = failure;
+  }
+
+  setNextPolicySaveFailure(failure: IFakePolicyFailure | null): void {
+    this.#nextPolicySaveFailure = failure;
+  }
+
+  setNextPolicyPublishFailure(failure: IFakePolicyFailure | null): void {
+    this.#nextPolicyPublishFailure = failure;
+  }
+
+  setNextRuleTemplatesFailure(failure: IFakePolicyFailure | null): void {
+    this.#nextRuleTemplatesFailure = failure;
   }
 
   getWorkspace(workspaceId: string): IFakeWorkspaceRecord | undefined {
@@ -1102,6 +1188,72 @@ export class FakeApiServer {
         reviewMatch[2] ?? "",
         reviewMatch[3] ?? "",
         reviewMatch[4] === "approve" ? approveFingerprint : rejectFingerprint,
+      );
+    }
+
+    if (url.pathname === "/api/v1/rule-templates" && method === "GET") {
+      return this.#handleListRuleTemplates(authorization, url.searchParams);
+    }
+
+    const activePolicyMatch = /^\/api\/v1\/workspaces\/([^/]+)\/policies\/active$/.exec(
+      url.pathname,
+    );
+    if (activePolicyMatch !== null && method === "GET") {
+      return this.#handleGetActivePolicy(authorization, activePolicyMatch[1] ?? "");
+    }
+
+    const draftPolicyMatch = /^\/api\/v1\/workspaces\/([^/]+)\/policies\/draft$/.exec(
+      url.pathname,
+    );
+    if (draftPolicyMatch !== null) {
+      const workspaceId = draftPolicyMatch[1] ?? "";
+      if (method === "GET") {
+        return this.#handleGetDraftPolicy(authorization, workspaceId);
+      }
+      if (method === "POST") {
+        return this.#handleCreateDraftPolicy(authorization, workspaceId, body);
+      }
+      if (method === "PUT") {
+        return this.#handleUpdateDraftPolicy(authorization, workspaceId, body);
+      }
+      if (method === "DELETE") {
+        return this.#handleDiscardDraftPolicy(authorization, workspaceId);
+      }
+    }
+
+    const validateDraftMatch = /^\/api\/v1\/workspaces\/([^/]+)\/policies\/draft\/validate$/.exec(
+      url.pathname,
+    );
+    if (validateDraftMatch !== null && method === "POST") {
+      return this.#handleValidateDraftPolicy(authorization, validateDraftMatch[1] ?? "");
+    }
+
+    const publishDraftMatch = /^\/api\/v1\/workspaces\/([^/]+)\/policies\/draft\/publish$/.exec(
+      url.pathname,
+    );
+    if (publishDraftMatch !== null && method === "POST") {
+      return this.#handlePublishDraftPolicy(authorization, publishDraftMatch[1] ?? "", body);
+    }
+
+    const versionsMatch = /^\/api\/v1\/workspaces\/([^/]+)\/policies\/versions$/.exec(
+      url.pathname,
+    );
+    if (versionsMatch !== null && method === "GET") {
+      return this.#handleListPolicyVersions(
+        authorization,
+        versionsMatch[1] ?? "",
+        url.searchParams,
+      );
+    }
+
+    const versionMatch = /^\/api\/v1\/workspaces\/([^/]+)\/policies\/versions\/([^/]+)$/.exec(
+      url.pathname,
+    );
+    if (versionMatch !== null && method === "GET") {
+      return this.#handleGetPolicyVersion(
+        authorization,
+        versionMatch[1] ?? "",
+        versionMatch[2] ?? "",
       );
     }
 
@@ -3248,6 +3400,432 @@ export class FakeApiServer {
         workspaceId: matched.workspaceId,
         role: matched.role,
       },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #findDraftPolicy(workspaceId: string): IFakePolicyVersionRecord | undefined {
+    return this.#policyVersions.find(
+      (record) => record.workspaceId === workspaceId && record.status === "draft",
+    );
+  }
+
+  #findActivePolicy(workspaceId: string): IFakePolicyVersionRecord | undefined {
+    return this.#policyVersions.find(
+      (record) => record.workspaceId === workspaceId && record.status === "published",
+    );
+  }
+
+  #handleListRuleTemplates(
+    authorization: string | null,
+    searchParams: URLSearchParams,
+  ): Response {
+    const auth = this.#authenticate(authorization);
+    if (auth instanceof Response) {
+      return auth;
+    }
+    if (this.#nextRuleTemplatesFailure !== null) {
+      const failure = this.#nextRuleTemplatesFailure;
+      this.#nextRuleTemplatesFailure = null;
+      return this.#errorJson(
+        failure.status,
+        failure.code,
+        `req_${this.#nextSeq()}`,
+        failure.details,
+        failure.retryAfterSeconds,
+      );
+    }
+
+    const page = parsePageParam(searchParams.get("page"), 1, 1, 10000);
+    const limit = parsePageParam(searchParams.get("limit"), 50, 1, 100);
+    const category = searchParams.get("category");
+    if (
+      page === null ||
+      limit === null ||
+      (category !== null && !isOneOf(TEMPLATE_CATEGORIES, category))
+    ) {
+      return this.#validationJson([]);
+    }
+
+    const filtered =
+      category === null
+        ? this.#ruleTemplates
+        : this.#ruleTemplates.filter((template) => template.category === category);
+    const start = (page - 1) * limit;
+    const envelope: RuleTemplateResponsePage = {
+      statusCode: 200,
+      message: "Rule templates retrieved.",
+      data: filtered.slice(start, start + limit),
+      meta: {
+        page,
+        limit,
+        totalItems: filtered.length,
+        totalPages: Math.ceil(filtered.length / limit),
+      },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleGetActivePolicy(authorization: string | null, workspaceId: string): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const active = this.#findActivePolicy(workspaceId);
+    if (active === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const envelope: PolicyVersionResponseEnvelope = {
+      statusCode: 200,
+      message: "Active policy retrieved.",
+      data: toPolicyVersionResponse(active),
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleGetDraftPolicy(authorization: string | null, workspaceId: string): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const draft = this.#findDraftPolicy(workspaceId);
+    if (draft === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const envelope: PolicyVersionResponseEnvelope = {
+      statusCode: 200,
+      message: "Draft policy retrieved.",
+      data: toPolicyVersionResponse(draft),
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleCreateDraftPolicy(
+    authorization: string | null,
+    workspaceId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    if (this.#nextPolicyCreateFailure !== null) {
+      const failure = this.#nextPolicyCreateFailure;
+      this.#nextPolicyCreateFailure = null;
+      return this.#errorJson(
+        failure.status,
+        failure.code,
+        `req_${this.#nextSeq()}`,
+        failure.details,
+        failure.retryAfterSeconds,
+      );
+    }
+
+    if (this.#findDraftPolicy(workspaceId) !== undefined) {
+      return this.#errorJson(409, "VF_DRAFT_EXISTS", `req_${this.#nextSeq()}`);
+    }
+
+    const parsed = body !== undefined && body !== null ? parseJsonBody(body) : {};
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const fromVersionNo = parsed["fromVersionNo"];
+    let sourceVersion: IFakePolicyVersionRecord | undefined;
+    if (fromVersionNo !== undefined) {
+      if (typeof fromVersionNo !== "number" || !Number.isInteger(fromVersionNo) || fromVersionNo < 1) {
+        return this.#validationJson([{ field: "fromVersionNo", rule: "min" }]);
+      }
+      sourceVersion = this.#policyVersions.find(
+        (record) => record.workspaceId === workspaceId && record.versionNo === fromVersionNo,
+      );
+      if (sourceVersion === undefined) {
+        return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+      }
+      if (sourceVersion.status === "draft" || sourceVersion.status === "discarded") {
+        return this.#errorJson(409, "VF_CONFLICT", `req_${this.#nextSeq()}`);
+      }
+    } else {
+      sourceVersion = this.#findActivePolicy(workspaceId);
+    }
+
+    const existing = this.#policyVersions.filter((record) => record.workspaceId === workspaceId);
+    const nextVersionNo = existing.reduce((max, record) => Math.max(max, record.versionNo), 0) + 1;
+    const now = new Date(Date.UTC(2026, 10, 1, 12, 0, this.#policyVersions.length)).toISOString();
+    const draft: IFakePolicyVersionRecord = {
+      id: `pol_00000000-0000-4000-8000-${String(this.#policyVersions.length + 1).padStart(12, "0")}`,
+      workspaceId,
+      versionNo: nextVersionNo,
+      status: "draft",
+      version: 1,
+      basedOnVersionNo: sourceVersion?.versionNo ?? null,
+      changeNote: null,
+      validatedAt: null,
+      publishedAt: null,
+      publishedBy: null,
+      createdAt: now,
+      updatedAt: now,
+      rules: sourceVersion ? sourceVersion.rules.map((rule) => ({ ...rule })) : [],
+    };
+    this.#policyVersions.push(draft);
+
+    const envelope: PolicyVersionResponseEnvelope = {
+      statusCode: 201,
+      message: "Draft policy created.",
+      data: toPolicyVersionResponse(draft),
+    };
+    return this.#json(201, envelope);
+  }
+
+  #handleUpdateDraftPolicy(
+    authorization: string | null,
+    workspaceId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    if (this.#nextPolicySaveFailure !== null) {
+      const failure = this.#nextPolicySaveFailure;
+      this.#nextPolicySaveFailure = null;
+      return this.#errorJson(
+        failure.status,
+        failure.code,
+        `req_${this.#nextSeq()}`,
+        failure.details,
+        failure.retryAfterSeconds,
+      );
+    }
+
+    const draft = this.#findDraftPolicy(workspaceId);
+    if (draft === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const version = parsed["version"];
+    if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
+      return this.#validationJson([{ field: "version", rule: "min" }]);
+    }
+    if (version !== draft.version) {
+      return this.#errorJson(409, "VF_VERSION_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+
+    const readResult = readUpdateDraftRules(parsed["rules"]);
+    if ("details" in readResult) {
+      return this.#validationJson(readResult.details);
+    }
+
+    draft.rules = readResult.rules;
+    draft.version += 1;
+    draft.validatedAt = null;
+    draft.updatedAt = new Date(Date.UTC(2026, 10, 1, 12, 5, draft.version)).toISOString();
+
+    const envelope: PolicyVersionResponseEnvelope = {
+      statusCode: 200,
+      message: "Draft policy updated.",
+      data: toPolicyVersionResponse(draft),
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleDiscardDraftPolicy(authorization: string | null, workspaceId: string): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const draft = this.#findDraftPolicy(workspaceId);
+    if (draft === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    draft.status = "discarded";
+    draft.updatedAt = new Date(Date.UTC(2026, 10, 1, 12, 10, draft.version)).toISOString();
+
+    const envelope: MessageResponse = {
+      statusCode: 200,
+      message: "Draft policy discarded.",
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleValidateDraftPolicy(authorization: string | null, workspaceId: string): Response {
+    const refused = this.#refuseUnlessAgentManager(authorization, workspaceId);
+    if (refused !== null) {
+      return refused;
+    }
+    const draft = this.#findDraftPolicy(workspaceId);
+    if (draft === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+
+    const outcome = this.#nextPolicyValidation;
+    this.#nextPolicyValidation = null;
+    if (outcome !== null && "status" in outcome) {
+      return this.#errorJson(
+        outcome.status,
+        outcome.code,
+        `req_${this.#nextSeq()}`,
+        outcome.details,
+        outcome.retryAfterSeconds,
+      );
+    }
+
+    if (!draft.rules.some((rule) => rule.isEnabled)) {
+      return this.#errorJson(422, "VF_RULE_INVALID", `req_${this.#nextSeq()}`, [
+        { field: "rules", rule: "required" },
+      ]);
+    }
+
+    const validatedAt = new Date(Date.UTC(2026, 10, 1, 12, 15, draft.version)).toISOString();
+    draft.validatedAt = validatedAt;
+    draft.updatedAt = validatedAt;
+
+    const envelope: DraftValidationResponseEnvelope = {
+      statusCode: 200,
+      message: "Draft policy validated.",
+      data: {
+        versionNo: draft.versionNo,
+        version: draft.version,
+        validatedAt,
+        warnings: outcome !== null ? [...outcome.warnings] : [],
+      },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handlePublishDraftPolicy(
+    authorization: string | null,
+    workspaceId: string,
+    body: BodyInit | null | undefined,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    if (ctx.member.role !== "owner" && ctx.member.role !== "admin") {
+      return this.#errorJson(403, "VF_FORBIDDEN", `req_${this.#nextSeq()}`);
+    }
+    if (this.#nextPolicyPublishFailure !== null) {
+      const failure = this.#nextPolicyPublishFailure;
+      this.#nextPolicyPublishFailure = null;
+      return this.#errorJson(
+        failure.status,
+        failure.code,
+        `req_${this.#nextSeq()}`,
+        failure.details,
+        failure.retryAfterSeconds,
+      );
+    }
+
+    const draft = this.#findDraftPolicy(workspaceId);
+    if (draft === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+
+    const parsed = parseJsonBody(body);
+    if (!isRecord(parsed)) {
+      return this.#validationJson([]);
+    }
+    const version = parsed["version"];
+    const changeNote = parsed["changeNote"];
+    if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
+      return this.#validationJson([{ field: "version", rule: "min" }]);
+    }
+    if (
+      typeof changeNote !== "string" ||
+      changeNote.length < 1 ||
+      changeNote.length > 1000
+    ) {
+      return this.#validationJson([{ field: "changeNote", rule: "length" }]);
+    }
+    if (version !== draft.version) {
+      return this.#errorJson(409, "VF_VERSION_CONFLICT", `req_${this.#nextSeq()}`);
+    }
+    if (draft.validatedAt === null) {
+      return this.#errorJson(422, "VF_DRAFT_NOT_VALIDATED", `req_${this.#nextSeq()}`);
+    }
+
+    const previousActive = this.#findActivePolicy(workspaceId);
+    if (previousActive !== undefined) {
+      previousActive.status = "superseded";
+      previousActive.updatedAt = new Date(Date.UTC(2026, 10, 1, 12, 20, 0)).toISOString();
+    }
+
+    const publishedAt = new Date(Date.UTC(2026, 10, 1, 12, 20, draft.version)).toISOString();
+    draft.status = "published";
+    draft.changeNote = changeNote;
+    draft.publishedAt = publishedAt;
+    draft.publishedBy = ctx.user.id;
+    draft.updatedAt = publishedAt;
+
+    const envelope: PolicyVersionResponseEnvelope = {
+      statusCode: 200,
+      message: "Draft policy published.",
+      data: toPolicyVersionResponse(draft),
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleListPolicyVersions(
+    authorization: string | null,
+    workspaceId: string,
+    searchParams: URLSearchParams,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const page = parsePageParam(searchParams.get("page"), 1, 1, 10000);
+    const limit = parsePageParam(searchParams.get("limit"), 20, 1, 100);
+    if (page === null || limit === null) {
+      return this.#validationJson([]);
+    }
+
+    const versions = this.#policyVersions
+      .filter((record) => record.workspaceId === workspaceId)
+      .sort((a, b) => b.versionNo - a.versionNo)
+      .map(toPolicyVersionSummaryResponse);
+    const start = (page - 1) * limit;
+    const envelope: PolicyVersionSummaryResponsePage = {
+      statusCode: 200,
+      message: "Policy versions retrieved.",
+      data: versions.slice(start, start + limit),
+      meta: {
+        page,
+        limit,
+        totalItems: versions.length,
+        totalPages: Math.ceil(versions.length / limit),
+      },
+    };
+    return this.#json(200, envelope);
+  }
+
+  #handleGetPolicyVersion(
+    authorization: string | null,
+    workspaceId: string,
+    rawVersionNo: string,
+  ): Response {
+    const ctx = this.#authorizeWorkspace(authorization, workspaceId);
+    if (ctx instanceof Response) {
+      return ctx;
+    }
+    const versionNo = Number(rawVersionNo);
+    if (!Number.isInteger(versionNo) || versionNo < 1) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const record = this.#policyVersions.find(
+      (item) => item.workspaceId === workspaceId && item.versionNo === versionNo,
+    );
+    if (record === undefined) {
+      return this.#errorJson(404, "VF_NOT_FOUND", `req_${this.#nextSeq()}`);
+    }
+    const envelope: PolicyVersionResponseEnvelope = {
+      statusCode: 200,
+      message: "Policy version retrieved.",
+      data: toPolicyVersionResponse(record),
     };
     return this.#json(200, envelope);
   }

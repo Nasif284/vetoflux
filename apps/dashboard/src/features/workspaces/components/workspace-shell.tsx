@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AppSidebar, SidebarItem, SidebarSection } from "../../../shared/ui/app-sidebar.tsx";
 import { IconAgents } from "../../../shared/ui/icons/agents.tsx";
+import { IconPolicies } from "../../../shared/ui/icons/policies.tsx";
 import { IconSettings } from "../../../shared/ui/icons/settings.tsx";
 import { IconTools } from "../../../shared/ui/icons/tools.tsx";
 import { IconUpstreams } from "../../../shared/ui/icons/upstreams.tsx";
@@ -13,7 +14,7 @@ import type {
 import { AccountMenu } from "./account-menu.tsx";
 import { WorkspaceSwitcherMenu } from "./workspace-switcher-menu.tsx";
 
-export type WorkspaceNavItem = "agents" | "upstreams" | "tools" | "settings";
+export type WorkspaceNavItem = "agents" | "upstreams" | "tools" | "policies" | "settings";
 
 export interface IWorkspaceShellProps {
   readonly workspace: ICurrentWorkspace | null;
@@ -27,8 +28,11 @@ export interface IWorkspaceShellProps {
   readonly onNavigateAgents?: () => void;
   readonly onNavigateUpstreams?: () => void;
   readonly onNavigateTools?: () => void;
+  readonly onNavigatePolicies?: () => void;
   /** Beside Tools: how many wait for a review. */
   readonly toolsCount?: ReactNode;
+  /** Beside Policies: "Draft" while a draft exists. */
+  readonly policiesBadge?: ReactNode;
   /** Above every section. */
   readonly setupItem?: ReactNode;
   readonly children: ReactNode;
@@ -45,7 +49,9 @@ export function WorkspaceShell({
   onNavigateAgents,
   onNavigateUpstreams,
   onNavigateTools,
+  onNavigatePolicies,
   toolsCount,
+  policiesBadge,
   setupItem,
   children,
 }: IWorkspaceShellProps) {
@@ -95,6 +101,13 @@ export function WorkspaceShell({
               active={activeItem === "tools"}
               count={toolsCount}
               onClick={onNavigateTools}
+            />
+            <SidebarItem
+              label="Policies"
+              icon={<IconPolicies size={16} />}
+              active={activeItem === "policies"}
+              count={policiesBadge}
+              onClick={onNavigatePolicies}
             />
           </>
         ) : null}
