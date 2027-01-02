@@ -14,6 +14,8 @@ export interface IDialogProps {
   readonly dismissible?: boolean;
   /** Nothing closes the dialog while its request runs, or a failure would go unseen. */
   readonly isBusy?: boolean;
+  /** 500 px instead of 480 px. */
+  readonly isWide?: boolean;
   readonly children?: ReactNode;
   readonly footer: ReactNode;
   readonly className?: string;
@@ -29,6 +31,7 @@ export function Dialog({
   centered = false,
   dismissible = true,
   isBusy = false,
+  isWide = false,
   children,
   footer,
   className = "",
@@ -77,7 +80,7 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description !== undefined ? descriptionId : undefined}
-        className={`relative z-10 flex w-full max-w-[480px] flex-col overflow-hidden rounded-xl border border-border-default bg-bg-raised shadow-overlay ${centered ? "my-auto shrink-0" : ""} ${className}`.trim()}
+        className={`relative z-10 flex w-full ${isWide ? "max-w-[500px]" : "max-w-[480px]"} flex-col overflow-hidden rounded-xl border border-border-default bg-bg-raised shadow-overlay ${centered ? "my-auto shrink-0" : ""} ${className}`.trim()}
       >
         {headerDivider ? (
           <>

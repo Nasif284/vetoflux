@@ -453,6 +453,10 @@ export function useDraftAutosave({
     }
   }, [clearTimer, isUnmounted, policiesService, queryClient, workspaceId]);
 
+  const getSavedVersion = useCallback((): number | null => {
+    return lastSavedRef.current?.version ?? null;
+  }, []);
+
   /** Another read showed that this draft was replaced or closed, so a save can't succeed. */
   const stopSaving = useCallback(
     (kind: "conflict" | "gone") => {
@@ -479,6 +483,7 @@ export function useDraftAutosave({
     retrySave,
     flushBeforeLeave,
     loadLatestVersion,
+    getSavedVersion,
     stopSaving,
   };
 }

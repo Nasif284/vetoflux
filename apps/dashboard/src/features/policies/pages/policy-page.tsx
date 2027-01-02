@@ -22,6 +22,7 @@ import { isDraftExistsError, mapStartDraftError } from "../messages/policies.mes
 
 export interface IPolicyPageProps {
   readonly buildDraftPath: (slug: string) => string;
+  readonly buildVersionsPath: (slug: string) => string;
 }
 
 function isNotFoundError(error: unknown): boolean {
@@ -48,7 +49,7 @@ function formatPublishedSubtitle(
   return `${who}${note}`;
 }
 
-export function PolicyPage({ buildDraftPath }: IPolicyPageProps) {
+export function PolicyPage({ buildDraftPath, buildVersionsPath }: IPolicyPageProps) {
   const { workspaceId, slug, myRole } = useCurrentWorkspace();
   const navigate = useNavigate();
   const canManage = canManagePolicies(myRole);
@@ -159,7 +160,14 @@ export function PolicyPage({ buildDraftPath }: IPolicyPageProps) {
         </div>
         {policy !== undefined || isEmpty ? (
           <div className="flex shrink-0 items-center gap-8">
-            <Button variant="secondary">Versions</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void navigate(buildVersionsPath(slug));
+              }}
+            >
+              Versions
+            </Button>
             {policy !== undefined && canManage ? (
               <Button
                 variant="primary"

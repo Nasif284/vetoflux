@@ -11,7 +11,12 @@ import {
 import { GetStartedNavItem, GetStartedPage } from "../features/get-started/index.ts";
 import { LandingPage } from "../features/landing/index.ts";
 import { MembersPage } from "../features/members/index.ts";
-import { DraftBadge, PolicyEditorPage, PolicyPage } from "../features/policies/index.ts";
+import {
+  DraftBadge,
+  PolicyEditorPage,
+  PolicyPage,
+  PolicyVersionsPage,
+} from "../features/policies/index.ts";
 import { NotFoundPage } from "../features/system/index.ts";
 import {
   HeldToolsCount,
@@ -39,6 +44,7 @@ import {
   newWorkspaceFromPath,
   policiesPath,
   policyDraftPath,
+  policyVersionsPath,
   reviewToolsPath,
   ROUTES,
   toolPath,
@@ -171,10 +177,24 @@ export function AppRouter() {
               <ToolDetailPage buildToolsPath={toolsPath} buildReviewToolsPath={reviewToolsPath} />
             }
           />
-          <Route path="policies" element={<PolicyPage buildDraftPath={policyDraftPath} />} />
+          <Route
+            path="policies"
+            element={
+              <PolicyPage buildDraftPath={policyDraftPath} buildVersionsPath={policyVersionsPath} />
+            }
+          />
           <Route
             path="policies/draft"
             element={<PolicyEditorPage buildPoliciesPath={policiesPath} />}
+          />
+          <Route
+            path="policies/versions"
+            element={
+              <PolicyVersionsPage
+                buildPoliciesPath={policiesPath}
+                buildDraftPath={policyDraftPath}
+              />
+            }
           />
         </Route>
       </Route>

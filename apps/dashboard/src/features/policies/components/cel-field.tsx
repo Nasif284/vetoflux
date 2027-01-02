@@ -7,6 +7,8 @@ export interface ICelFieldProps {
   readonly id: string;
   readonly expression: string;
   readonly isValidated: boolean;
+  readonly isChecking?: boolean;
+  readonly warning?: string;
   readonly canEdit: boolean;
   readonly error?: string;
   readonly onChange?: (expression: string) => void;
@@ -17,6 +19,8 @@ export function CelField({
   id,
   expression,
   isValidated,
+  isChecking = false,
+  warning,
   canEdit,
   error,
   onChange,
@@ -92,6 +96,16 @@ export function CelField({
               <span role="alert" className="text-small text-status-blocked">
                 {error}
               </span>
+            </>
+          ) : isChecking ? (
+            <>
+              <IconClock size={14} className="shrink-0 text-text-secondary" />
+              <span className="text-small text-text-secondary">Checking...</span>
+            </>
+          ) : warning !== undefined ? (
+            <>
+              <IconAlert size={14} className="shrink-0 text-status-held" />
+              <span className="text-small text-status-held">{`Valid. ${warning}`}</span>
             </>
           ) : isValidated ? (
             <>

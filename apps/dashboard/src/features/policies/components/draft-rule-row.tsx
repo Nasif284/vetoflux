@@ -15,6 +15,8 @@ export interface IDraftRuleRowProps {
   readonly isNew: boolean;
   readonly templateKey?: string;
   readonly isValidated: boolean;
+  readonly isChecking?: boolean;
+  readonly warning?: string;
   readonly canEdit: boolean;
   readonly errors: IRuleFieldErrors;
   readonly onToggle: () => void;
@@ -30,6 +32,8 @@ export function DraftRuleRow({
   isNew,
   templateKey,
   isValidated,
+  isChecking = false,
+  warning,
   canEdit,
   errors,
   onToggle,
@@ -109,6 +113,8 @@ export function DraftRuleRow({
         rule={rule}
         isNew={isNew}
         isValidated={isValidated}
+        isChecking={isChecking}
+        warning={warning}
         canEdit={canEdit}
         errors={errors}
         onChange={onChange}

@@ -3,6 +3,7 @@ export { policiesQueryKeys } from "./hooks/query-keys.ts";
 export { usePoliciesService } from "./hooks/use-policies-service.ts";
 export { PolicyEditorPage } from "./pages/policy-editor-page.tsx";
 export { PolicyPage } from "./pages/policy-page.tsx";
+export { PolicyVersionsPage } from "./pages/policy-versions-page.tsx";
 export type {
   IDraftRuleInput,
   IDraftValidation,

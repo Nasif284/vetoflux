@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { defaultErrorCopy } from "../../../shared/errors/error-copy.ts";
-import { classifyError } from "../../../shared/errors/error-kind.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
 import { CodeBlock } from "../../../shared/ui/code-block.tsx";
@@ -95,7 +94,7 @@ export function RuleTemplatesDrawer({
     }
 
     if (templatesQuery.isError) {
-      const display = defaultErrorCopy(classifyError(templatesQuery.error));
+      const display = defaultErrorCopy(templatesQuery.error);
       return (
         <Banner
           tone="blocked"

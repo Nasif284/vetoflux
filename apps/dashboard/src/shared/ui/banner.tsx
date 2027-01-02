@@ -63,7 +63,7 @@ export function Banner({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="text-body-medium text-text-primary">{title}</p>
-        {message !== undefined ? <p className="text-small text-text-secondary">{message}</p> : null}
+        {message !== undefined ? <p className="text-small whitespace-pre-line text-text-secondary">{message}</p> : null}
       </div>
       {action !== undefined ? <div className="shrink-0">{action}</div> : null}
     </div>
