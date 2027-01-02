@@ -15,6 +15,7 @@ export interface IEditorHeaderProps {
   readonly validationStatus: ValidationStatusState;
   readonly canManage: boolean;
   readonly onValidate: () => void;
+  readonly onPublish: () => void;
 }
 
 function formatSaveStatus(saveStatus: SaveStatusState): string {
@@ -102,6 +103,7 @@ export function EditorHeader({
   validationStatus,
   canManage,
   onValidate,
+  onPublish,
 }: IEditorHeaderProps) {
   const baseLabel =
     basedOnVersionNo !== null ? `Based on v${String(basedOnVersionNo)}` : "No base version";
@@ -144,7 +146,7 @@ export function EditorHeader({
           <Button variant="secondary" disabled={!canClickValidate} onClick={onValidate}>
             Validate
           </Button>
-          <Button variant="primary" disabled={!canClickPublish}>
+          <Button variant="primary" disabled={!canClickPublish} onClick={onPublish}>
             Publish
           </Button>
         </div>

@@ -14,7 +14,9 @@ import { canManagePolicies, useCurrentWorkspace, WorkspacePage } from "../../wor
 import { DraftRuleRow } from "../components/draft-rule-row.tsx";
 import { EditorHeader } from "../components/editor-header.tsx";
 import { LeaveDraftDialog } from "../components/leave-draft-dialog.tsx";
+import { PublishDialog } from "../components/publish-dialog.tsx";
 import { RuleTemplatesDrawer } from "../components/rule-templates-drawer.tsx";
+import { useActivePolicy } from "../hooks/use-active-policy.ts";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
 import { useDraftAutosave } from "../hooks/use-draft-autosave.ts";
@@ -22,7 +24,9 @@ import { useDraftEditor } from "../hooks/use-draft-editor.ts";
 import { useDraftLeaveGuard } from "../hooks/use-draft-leave-guard.ts";
 import { useDraftValidation } from "../hooks/use-draft-validation.ts";
 import { usePolicyVersion } from "../hooks/use-policy-version.ts";
+import { usePublishDraft } from "../hooks/use-publish-draft.ts";
 import type { IPolicyVersion } from "../interfaces/policies.interfaces.ts";
+import { comparePolicyRules } from "../lib/compare-rules.ts";
 import {
   formatProblemWithLocation,
   formatProblemsBanner,
@@ -47,10 +51,12 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const canManage = canManagePolicies(myRole);
   const draftQuery = useDraft(workspaceId);
   const draft = draftQuery.data;
+  const activePolicyQuery = useActivePolicy(workspaceId);
   const baseVersionQuery = usePolicyVersion(workspaceId, draft?.basedOnVersionNo ?? null);
   const createDraft = useCreateDraft(workspaceId);
   const [startError, setStartError] = useState<IDisplayError | null>(null);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+  const [isPublishOpen, setIsPublishOpen] = useState(false);
   const editor = useDraftEditor(draft);
   const resetValidationFromServerRef = useRef<((serverDraft: IPolicyVersion) => void) | null>(null);
   const autosave = useDraftAutosave({
@@ -86,6 +92,16 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     isDirty: autosave.isDirty,
     saveStatus: autosave.saveStatus,
     flushBeforeLeave: autosave.flushBeforeLeave,
+  });
+  const publishDraft = usePublishDraft({
+    workspaceId,
+    slug,
+    buildPoliciesPath,
+    onDialogClose: () => {
+      setIsPublishOpen(false);
+    },
+    onReloadDraft: autosave.loadLatestVersion,
+    onResetValidation: validation.notifyEdited,
   });
 
   const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
@@ -266,6 +282,59 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
       return null;
     }
 
+    function renderPublishBanner() {
+      const notice = publishDraft.publishNotice;
+      if (notice === null) {
+        return null;
+      }
+      if (notice.kind === "conflict") {
+        return (
+          <Banner
+            tone="held"
+            title="Nothing was published"
+            message="The draft was changed in another tab or by someone else. Validate it again before you publish."
+          />
+        );
+      }
+      if (notice.kind === "not_validated") {
+        return (
+          <Banner
+            tone="blocked"
+            title="Nothing was published"
+            message="The draft needs to be validated again before you publish."
+          />
+        );
+      }
+      if (notice.kind === "forbidden") {
+        return (
+          <Banner
+            tone="blocked"
+            title="Your role doesn’t allow this"
+            message="Ask an owner or admin."
+          />
+        );
+      }
+      return (
+        <Banner
+          tone="held"
+          title="We lost the answer"
+          message={`v${String(notice.versionNo)} may be published. Check the Policy page before you try again.`}
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-mt-6 -mr-8"
+              onClick={() => {
+                void navigate(buildPoliciesPath(slug));
+              }}
+            >
+              Open the policy
+            </Button>
+          }
+        />
+      );
+    }
+
     function renderSaveBanner() {
       const { saveStatus } = autosave;
       if (saveStatus.kind === "conflict") {
@@ -350,9 +419,16 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           validationStatus={validation.validationStatus}
           canManage={canManage}
           onValidate={() => {
+            publishDraft.clearPublishNotice();
             void validation.validateNow();
           }}
+          onPublish={() => {
+            publishDraft.clearPublishNotice();
+            setIsPublishOpen(true);
+          }}
         />
+
+        {renderPublishBanner()}
 
         {renderSaveBanner()}
 
@@ -455,6 +531,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                     }}
                     onChange={(patch) => {
                       autosave.clearRuleServerErrors(localId);
+                      publishDraft.clearPublishNotice();
                       validation.notifyEdited();
                       editor.updateRule(localId, patch);
                     }}
@@ -463,6 +540,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                     }}
                     onRemove={() => {
                       autosave.clearRuleServerErrors(localId);
+                      publishDraft.clearPublishNotice();
                       validation.notifyEdited();
                       editor.removeRule(localId);
                     }}
@@ -487,6 +565,33 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           onKeepEditing={leaveGuard.keepEditing}
           onLeaveWithoutSaving={leaveGuard.leaveWithoutSaving}
         />
+
+        {isPublishOpen && validation.validationStatus.kind === "valid" ? (
+          <PublishDialog
+            open={true}
+            versionNo={draft.versionNo}
+            baseVersionNo={activePolicyQuery.data?.versionNo ?? null}
+            diff={comparePolicyRules(
+              activePolicyQuery.data?.rules ?? [],
+              items.map((item) => item.rule),
+            )}
+            warnings={validation.validationStatus.warnings}
+            isPublishing={publishDraft.isPublishing}
+            onClose={() => {
+              setIsPublishOpen(false);
+            }}
+            onConfirm={(changeNote) => {
+              if (validation.validationStatus.kind !== "valid") {
+                return;
+              }
+              publishDraft.publish({
+                version: validation.validationStatus.version,
+                versionNo: draft.versionNo,
+                changeNote,
+              });
+            }}
+          />
+        ) : null}
 
         {isTemplatesOpen ? (
           <RuleTemplatesDrawer
