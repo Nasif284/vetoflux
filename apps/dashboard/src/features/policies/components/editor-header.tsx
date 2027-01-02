@@ -14,6 +14,8 @@ export interface IEditorHeaderProps {
   readonly isDirty: boolean;
   readonly validationStatus: ValidationStatusState;
   readonly canManage: boolean;
+  readonly canDiscard?: boolean;
+  readonly onDiscard: () => void;
   readonly onValidate: () => void;
   readonly onPublish: () => void;
 }
@@ -102,6 +104,8 @@ export function EditorHeader({
   isDirty,
   validationStatus,
   canManage,
+  canDiscard = true,
+  onDiscard,
   onValidate,
   onPublish,
 }: IEditorHeaderProps) {
@@ -143,6 +147,9 @@ export function EditorHeader({
 
       {canManage ? (
         <div className="flex shrink-0 items-center gap-8">
+          <Button variant="ghost" disabled={!canDiscard} onClick={onDiscard}>
+            Discard draft
+          </Button>
           <Button variant="secondary" disabled={!canClickValidate} onClick={onValidate}>
             Validate
           </Button>

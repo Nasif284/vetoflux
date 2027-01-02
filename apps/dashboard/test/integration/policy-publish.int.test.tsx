@@ -345,4 +345,133 @@ describe("policy publish", () => {
     expect(button(/^Open the policy$/)).toBeInTheDocument();
     expect(publishCalls).toBe(1);
   });
+
+  it("discard stops when the draft is another one", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 2,
+      status: "published",
+      rules: [
+        {
+          ruleKey: "block-delete-customer",
+          name: "Never delete customers",
+          priority: 10,
+          expression: 'tool.name == "delete_customer"',
+          action: "block",
+        },
+      ],
+    });
+
+    const draft = server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      basedOnVersionNo: 2,
+      version: 1,
+      rules: [
+        {
+          ruleKey: "block-delete-customer",
+          name: "Never delete customers",
+          priority: 10,
+          expression: 'tool.name == "delete_customer"',
+          action: "block",
+        },
+        {
+          ruleKey: "refund-over-10000",
+          name: "Block refunds over 10000",
+          priority: 20,
+          expression: 'tool.name == "create_refund" && args.amount_inr > 10000',
+          action: "block",
+        },
+      ],
+    });
+
+    let deleteCalls = 0;
+    const baseFetch = server.fetch.bind(server);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+      if (url.includes("/policies/draft") && method === "DELETE") {
+        deleteCalls += 1;
+      }
+      return baseFetch(input, init);
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    await screen.findByRole("heading", { name: "Draft v3" });
+
+    await user.click(button(/^Discard draft$/));
+    const dialog = await screen.findByRole("dialog", { name: "Discard draft v3?" });
+    expect(within(dialog).getByText("Based on v2 · 1 new")).toBeInTheDocument();
+    expect(within(dialog).getByText(/v3 is closed and can’t be published\./)).toBeInTheDocument();
+    expect(within(dialog).getByText(/The published policy \(v2\) stays as it is\./)).toBeInTheDocument();
+
+    // Another draft replaces v3 before the user confirms Discard draft.
+    Object.assign(draft, { id: "pol_v4_other", versionNo: 4 });
+
+    await user.click(within(dialog).getByRole("button", { name: "Discard draft" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(deleteCalls).toBe(0);
+    expect(await screen.findByText("Nothing was discarded")).toBeInTheDocument();
+    expect(
+      screen.getByText("There is another draft now. Load it before you decide."),
+    ).toBeInTheDocument();
+
+    await user.click(button(/^Load the latest version$/));
+    expect(await screen.findByRole("heading", { name: "Draft v4" })).toBeInTheDocument();
+  });
+
+  it("discards the draft and returns to the Policy page", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 2,
+      status: "published",
+      rules: [
+        {
+          ruleKey: "block-delete-customer",
+          name: "Never delete customers",
+          priority: 10,
+          expression: 'tool.name == "delete_customer"',
+          action: "block",
+        },
+      ],
+    });
+
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 3,
+      status: "draft",
+      basedOnVersionNo: 2,
+      version: 1,
+      rules: [
+        {
+          ruleKey: "block-delete-customer",
+          name: "Never delete customers",
+          priority: 10,
+          expression: 'tool.name == "delete_customer"',
+          action: "block",
+        },
+      ],
+    });
+
+    renderApp({ initialEntries: [DRAFT_URL] });
+    await screen.findByRole("heading", { name: "Draft v3" });
+
+    await user.click(button(/^Discard draft$/));
+    const dialog = await screen.findByRole("dialog", { name: "Discard draft v3?" });
+    await user.click(within(dialog).getByRole("button", { name: "Discard draft" }));
+
+    expect(await screen.findByRole("heading", { name: "Policy" })).toBeInTheDocument();
+    expect(screen.getByText("Active v2")).toBeInTheDocument();
+    expect(await screen.findByText("Draft discarded.")).toBeInTheDocument();
+  });
 });

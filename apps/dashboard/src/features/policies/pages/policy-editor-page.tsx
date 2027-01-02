@@ -11,6 +11,7 @@ import { IconPlus } from "../../../shared/ui/icons/plus.tsx";
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
 import { Table, TableBody } from "../../../shared/ui/table.tsx";
 import { canManagePolicies, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
+import { DiscardDialog } from "../components/discard-dialog.tsx";
 import { DraftRuleRow } from "../components/draft-rule-row.tsx";
 import { EditorHeader } from "../components/editor-header.tsx";
 import { LeaveDraftDialog } from "../components/leave-draft-dialog.tsx";
@@ -18,6 +19,7 @@ import { PublishDialog } from "../components/publish-dialog.tsx";
 import { RuleTemplatesDrawer } from "../components/rule-templates-drawer.tsx";
 import { useActivePolicy } from "../hooks/use-active-policy.ts";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
+import { useDiscardDraft } from "../hooks/use-discard-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
 import { useDraftAutosave } from "../hooks/use-draft-autosave.ts";
 import { useDraftEditor } from "../hooks/use-draft-editor.ts";
@@ -57,6 +59,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const [startError, setStartError] = useState<IDisplayError | null>(null);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
+  const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const editor = useDraftEditor(draft);
   const resetValidationFromServerRef = useRef<((serverDraft: IPolicyVersion) => void) | null>(null);
   const autosave = useDraftAutosave({
@@ -102,6 +105,14 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     },
     onReloadDraft: autosave.loadLatestVersion,
     onResetValidation: validation.notifyEdited,
+  });
+  const discardDraft = useDiscardDraft({
+    workspaceId,
+    slug,
+    buildPoliciesPath,
+    onDialogClose: () => {
+      setIsDiscardOpen(false);
+    },
   });
 
   const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
@@ -335,6 +346,52 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
       );
     }
 
+    function renderDiscardBanner() {
+      const notice = discardDraft.discardNotice;
+      if (notice === null) {
+        return null;
+      }
+      if (notice.kind === "another_draft") {
+        return (
+          <Banner
+            tone="held"
+            title="Nothing was discarded"
+            message="There is another draft now. Load it before you decide."
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-mt-6 -mr-8"
+                disabled={autosave.isLoadingLatest}
+                onClick={() => {
+                  discardDraft.clearDiscardNotice();
+                  void autosave.loadLatestVersion();
+                }}
+              >
+                Load the latest version
+              </Button>
+            }
+          />
+        );
+      }
+      if (notice.kind === "forbidden") {
+        return (
+          <Banner
+            tone="blocked"
+            title="Your role doesn’t allow this"
+            message="Ask an owner or admin to discard the draft."
+          />
+        );
+      }
+      return (
+        <Banner
+          tone="blocked"
+          title="Couldn’t discard the draft"
+          message="Check your connection, then try again."
+        />
+      );
+    }
+
     function renderSaveBanner() {
       const { saveStatus } = autosave;
       if (saveStatus.kind === "conflict") {
@@ -418,6 +475,11 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           isDirty={autosave.isDirty}
           validationStatus={validation.validationStatus}
           canManage={canManage}
+          canDiscard={discardDraft.discardNotice?.kind !== "another_draft"}
+          onDiscard={() => {
+            discardDraft.clearDiscardNotice();
+            setIsDiscardOpen(true);
+          }}
           onValidate={() => {
             publishDraft.clearPublishNotice();
             void validation.validateNow();
@@ -427,6 +489,8 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
             setIsPublishOpen(true);
           }}
         />
+
+        {renderDiscardBanner()}
 
         {renderPublishBanner()}
 
@@ -588,6 +652,34 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                 version: validation.validationStatus.version,
                 versionNo: draft.versionNo,
                 changeNote,
+              });
+            }}
+          />
+        ) : null}
+
+        {isDiscardOpen ? (
+          <DiscardDialog
+            open={true}
+            versionNo={draft.versionNo}
+            basedOnVersionNo={draft.basedOnVersionNo}
+            activeVersionNo={activePolicyQuery.data?.versionNo ?? null}
+            ruleCount={items.length}
+            diff={
+              draft.basedOnVersionNo !== null && baseVersionQuery.isSuccess
+                ? comparePolicyRules(
+                    baseVersionQuery.data.rules,
+                    items.map((item) => item.rule),
+                  )
+                : null
+            }
+            isDiscarding={discardDraft.isDiscarding}
+            onClose={() => {
+              setIsDiscardOpen(false);
+            }}
+            onConfirm={() => {
+              discardDraft.discard({
+                draftId: draft.id,
+                versionNo: draft.versionNo,
               });
             }}
           />
