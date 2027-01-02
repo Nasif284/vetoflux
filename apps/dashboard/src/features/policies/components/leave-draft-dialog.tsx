@@ -29,7 +29,7 @@ export function LeaveDraftDialog({
       title="Leave without saving?"
       description={description}
       showCloseButton={true}
-      centered={true}
+      headerDivider={true}
       footer={
         <>
           <Button variant="secondary" onClick={onKeepEditing}>

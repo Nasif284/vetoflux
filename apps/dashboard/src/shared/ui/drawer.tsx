@@ -8,6 +8,8 @@ export interface IDrawerProps {
   readonly description: string;
   /** Nothing closes the drawer while its request runs, or a failure would go unseen. */
   readonly isBusy?: boolean;
+  /** 500 px instead of 480 px. */
+  readonly isWide?: boolean;
   readonly children: ReactNode;
   readonly footer: ReactNode;
 }
@@ -17,6 +19,7 @@ export function Drawer({
   title,
   description,
   isBusy = false,
+  isWide = false,
   children,
   footer,
 }: IDrawerProps) {
@@ -57,7 +60,7 @@ export function Drawer({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className="relative z-10 flex h-full w-full max-w-[480px] flex-col border border-border-default bg-bg-page shadow-overlay focus:outline-none"
+        className={`relative z-10 flex h-full w-full ${isWide ? "max-w-[500px]" : "max-w-[480px]"} flex-col border border-border-default bg-bg-page shadow-overlay focus:outline-none`}
       >
         <div className="flex shrink-0 items-start gap-12 border-b border-border-default px-24 py-20">
           <div className="flex min-w-0 flex-1 flex-col gap-4 wrap-anywhere">

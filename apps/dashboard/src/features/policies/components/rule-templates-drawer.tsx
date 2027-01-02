@@ -119,20 +119,20 @@ export function RuleTemplatesDrawer({
 
     const templates = templatesQuery.data.items;
     if (templates.length === 0) {
-      return <p className="text-small text-text-secondary">No templates in this category yet.</p>;
+      return <p className="text-body text-text-secondary">No templates in this category yet.</p>;
     }
 
     const hasParameters = templates.some((template) => template.parameters.length > 0);
 
     return (
-      <div className="flex flex-col gap-16">
+      <div className="flex flex-col gap-12">
         {templates.map((template) => {
           const templateValues = valuesByTemplate[template.id] ?? {};
           const templateErrors = errorsByTemplate[template.id] ?? {};
           return (
             <div
               key={template.id}
-              className="flex flex-col gap-12 rounded-md border border-border-default bg-bg-page p-16"
+              className="flex flex-col gap-12 rounded-md border border-border-strong bg-bg-page px-16 py-12"
             >
               <div className="flex items-start justify-between gap-12">
                 <div className="flex min-w-0 flex-col gap-2">
@@ -153,7 +153,7 @@ export function RuleTemplatesDrawer({
               />
 
               {template.parameters.length > 0 ? (
-                <div className="grid grid-cols-1 gap-12 sm:grid-cols-2">
+                <div className={`grid grid-cols-1 gap-12 ${template.parameters.length > 1 ? "sm:grid-cols-2" : ""}`.trim()}>
                   {template.parameters.map((param) => {
                     const defaultText = param.default === null ? "" : String(param.default);
                     const value = templateValues[param.name] ?? defaultText;
@@ -199,7 +199,7 @@ export function RuleTemplatesDrawer({
         })}
 
         {hasParameters ? (
-          <p className="text-small text-text-secondary">
+          <p className="text-small text-text-tertiary">
             After adding, rename the fields to match your tool, for example args.amount_inr.
           </p>
         ) : null}
@@ -211,6 +211,7 @@ export function RuleTemplatesDrawer({
     <Drawer
       title="Rule templates"
       description="Start a rule from a tested pattern, then adjust its condition to your tools"
+      isWide
       onClose={onClose}
       footer={
         <Button variant="secondary" onClick={onClose}>
@@ -218,8 +219,8 @@ export function RuleTemplatesDrawer({
         </Button>
       }
     >
-      <div className="flex flex-col gap-16">
-        <div className="flex flex-wrap items-center gap-8">
+      <div className="flex flex-col gap-12">
+        <div className="flex flex-wrap items-center gap-6">
           {CATEGORY_FILTERS.map((filter) => {
             const isSelected = selectedCategory === filter.value;
             return (
@@ -230,7 +231,7 @@ export function RuleTemplatesDrawer({
                 onClick={() => {
                   setSelectedCategory(filter.value);
                 }}
-                className={`cursor-pointer rounded-full border px-12 py-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary ${
+                className={`cursor-pointer rounded-full border px-8 py-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary ${
                   isSelected
                     ? "border-border-strong bg-bg-muted text-small-medium text-text-primary"
                     : "border-border-default bg-bg-page text-small text-text-secondary hover:border-border-strong hover:text-text-primary"

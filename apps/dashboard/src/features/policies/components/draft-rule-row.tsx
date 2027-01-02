@@ -13,6 +13,7 @@ export interface IDraftRuleRowProps {
   readonly rule: IPolicyRule;
   readonly isOpen: boolean;
   readonly isNew: boolean;
+  readonly templateKey?: string;
   readonly isValidated: boolean;
   readonly canEdit: boolean;
   readonly errors: IRuleFieldErrors;
@@ -27,6 +28,7 @@ export function DraftRuleRow({
   rule,
   isOpen,
   isNew,
+  templateKey,
   isValidated,
   canEdit,
   errors,
@@ -81,6 +83,11 @@ export function DraftRuleRow({
           <IconChevronDown size={16} className="shrink-0 text-text-secondary" />
           <span className="shrink-0 font-mono text-mono text-text-primary">{keyDisplay}</span>
           {isNew ? <Badge tone="info" label="New" showDot={false} /> : null}
+          {templateKey !== undefined ? (
+            <span className="min-w-0 truncate text-small text-text-tertiary">
+              {`started from ${toVisibleString(templateKey)}`}
+            </span>
+          ) : null}
         </button>
         <div className="flex shrink-0 items-center gap-8">
           <Switch
@@ -91,7 +98,7 @@ export function DraftRuleRow({
               onChange({ isEnabled });
             }}
           />
-          <span className="text-small text-text-secondary">
+          <span className={`text-body ${canEdit ? "text-text-primary" : "text-text-tertiary"}`}>
             {rule.isEnabled ? "Enabled" : "Off"}
           </span>
         </div>

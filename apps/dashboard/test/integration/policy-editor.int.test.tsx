@@ -908,6 +908,23 @@ describe("policy editor (keys and background reads)", () => {
     expect(screen.getByLabelText("Key")).toHaveValue("refund-limit");
   });
 
+  it("an open rule names the template it was started from", async () => {
+    const user = userEvent.setup();
+    const { server } = setupPolicies("owner");
+    server.seedPolicyVersion({
+      workspaceId: WS_ID,
+      versionNo: 1,
+      status: "draft",
+      rules: [{ ...REFUND_RULE, templateId: "tpl_00000000-0000-4000-8000-000000000001" }],
+    });
+    renderApp({ initialEntries: [DRAFT_URL] });
+    await screen.findByRole("heading", { name: "Draft v1" });
+
+    await user.click(screen.getByRole("button", { name: /refund/ }));
+
+    expect(await screen.findByText("started from refund-limit")).toBeInTheDocument();
+  });
+
   it("a new key may start with the key of a published rule", async () => {
     const { user } = await openDraftWithUnsavedEdit();
     await user.type(screen.getByLabelText("Name"), "Refunds");
