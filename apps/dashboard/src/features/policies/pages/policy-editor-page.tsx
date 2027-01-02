@@ -459,7 +459,8 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
         );
       }
       if (saveStatus.kind !== "error") {
-        if (autosave.droppedEditsNotice) {
+        // A publish notice already says that the draft was loaded again.
+        if (autosave.droppedEditsNotice && publishDraft.publishNotice === null) {
           return (
             <Banner
               tone="info"
@@ -517,7 +518,10 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
           isDirty={autosave.isDirty}
           validationStatus={validation.validationStatus}
           canManage={canManage}
-          canDiscard={discardDraft.discardNotice?.kind !== "another_draft"}
+          isLocked={
+            publishDraft.publishNotice?.kind === "lost_answer" ||
+            discardDraft.discardNotice?.kind === "another_draft"
+          }
           onDiscard={() => {
             discardDraft.clearDiscardNotice();
             setIsDiscardOpen(true);

@@ -14,7 +14,8 @@ export interface IEditorHeaderProps {
   readonly isDirty: boolean;
   readonly validationStatus: ValidationStatusState;
   readonly canManage: boolean;
-  readonly canDiscard?: boolean;
+  /** The person must first read a banner: every action waits. */
+  readonly isLocked: boolean;
   readonly onDiscard: () => void;
   readonly onValidate: () => void;
   readonly onPublish: () => void;
@@ -105,7 +106,7 @@ export function EditorHeader({
   isDirty,
   validationStatus,
   canManage,
-  canDiscard = true,
+  isLocked,
   onDiscard,
   onValidate,
   onPublish,
@@ -127,14 +128,18 @@ export function EditorHeader({
     }
   }
 
+  const canClickDiscard = !isLocked && saveStatus.kind !== "conflict";
+
   const canClickValidate =
+    !isLocked &&
     validationStatus.kind !== "checking" &&
     saveStatus.kind !== "unfinished" &&
     saveStatus.kind !== "conflict" &&
+    saveStatus.kind !== "error" &&
     saveStatus.kind !== "saving";
 
   const canClickPublish =
-    validationStatus.kind === "valid" && !isDirty && saveStatus.kind === "saved";
+    !isLocked && validationStatus.kind === "valid" && !isDirty && saveStatus.kind === "saved";
 
   return (
     <div className="flex w-full flex-wrap items-end justify-between gap-12">
@@ -148,7 +153,7 @@ export function EditorHeader({
 
       {canManage ? (
         <div className="flex shrink-0 items-center gap-8">
-          <Button variant="ghost" disabled={!canDiscard} onClick={onDiscard}>
+          <Button variant="ghost" disabled={!canClickDiscard} onClick={onDiscard}>
             Discard draft
           </Button>
           <Button variant="secondary" disabled={!canClickValidate} onClick={onValidate}>

@@ -13,7 +13,7 @@ import { useMemberNames } from "../../members/index.ts";
 import { PageLinks } from "../../tools/index.ts";
 import { canManagePolicies, useCurrentWorkspace, WorkspacePage } from "../../workspaces/index.ts";
 import { CompareCard } from "../components/compare-card.tsx";
-import { VersionsTable } from "../components/versions-table.tsx";
+import { VersionsTable, VersionsTableHead } from "../components/versions-table.tsx";
 import { useActivePolicy } from "../hooks/use-active-policy.ts";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
@@ -75,8 +75,9 @@ export function PolicyVersionsPage({
     if (versionsQuery.isPending) {
       return (
         <Table>
+          <VersionsTableHead />
           <TableBody>
-            <SkeletonRows rows={4} columns={4} />
+            <SkeletonRows rows={4} columns={5} />
           </TableBody>
         </Table>
       );

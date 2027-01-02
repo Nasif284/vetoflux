@@ -1759,6 +1759,7 @@ describe("policy editor (validate draft)", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Checking...")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Discard draft" })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Load the latest version" }));
     await user.click(screen.getByRole("button", { name: "Validate" }));

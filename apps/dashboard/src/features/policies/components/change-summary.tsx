@@ -30,7 +30,7 @@ export function ChangeSummary({ baseVersionNo, diff }: IChangeSummaryProps) {
         <dl className="flex flex-col gap-4">
           {rows.map((row) => (
             <div key={row.label} className="flex items-baseline gap-12 text-small">
-              <dt className="w-[88px] shrink-0 text-text-secondary">{row.label}</dt>
+              <dt className="shrink-0 text-text-secondary">{row.label}</dt>
               <dd className="min-w-0 flex-1 font-mono text-text-primary wrap-anywhere">
                 {row.keys.map((key) => toVisibleString(key)).join(", ")}
               </dd>

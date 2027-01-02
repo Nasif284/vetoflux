@@ -101,6 +101,7 @@ export function PublishDialog({
       showCloseButton={true}
       headerDivider={true}
       isBusy={isPublishing}
+      isWide
       footer={footer}
     >
       {warningsCopy !== null ? (
@@ -133,7 +134,7 @@ export function PublishDialog({
 
       <ChangeSummary baseVersionNo={baseVersionNo} diff={diff} />
 
-      <p className="text-small text-text-secondary">
+      <p className="text-body text-text-secondary">
         {baseVersionNo !== null
           ? `v${String(versionNo)} becomes the published policy. v${String(baseVersionNo)} is kept and never changes. The gateway follows within a few seconds.`
           : `v${String(versionNo)} becomes the published policy. The gateway follows within a few seconds.`}

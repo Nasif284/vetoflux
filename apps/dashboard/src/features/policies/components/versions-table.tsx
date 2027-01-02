@@ -47,8 +47,26 @@ function formatPublishedCell(
   const timePart = formatTime(new Date(version.publishedAt));
   const when = datePart !== "" ? `${datePart}, ${timePart}` : timePart;
   const actorName =
-    version.publishedBy !== null ? (memberNames?.get(version.publishedBy) ?? "Former member") : "Former member";
+    version.publishedBy !== null
+      ? (memberNames?.get(version.publishedBy) ?? "Former member")
+      : "Former member";
   return `${when} · ${actorName}`;
+}
+
+export function VersionsTableHead() {
+  return (
+    <TableHead>
+      <TableRow>
+        <TableHeaderCell className="w-[100px]">Version</TableHeaderCell>
+        <TableHeaderCell className="w-[160px]">Status</TableHeaderCell>
+        <TableHeaderCell className="w-[420px]">Change note</TableHeaderCell>
+        <TableHeaderCell className="w-[260px]">Published</TableHeaderCell>
+        <TableHeaderCell>
+          <span className="sr-only">Action</span>
+        </TableHeaderCell>
+      </TableRow>
+    </TableHead>
+  );
 }
 
 export function VersionsTable({
@@ -63,19 +81,7 @@ export function VersionsTable({
 }: IVersionsTableProps) {
   return (
     <Table>
-      <TableHead>
-        <TableRow>
-          <TableHeaderCell className="w-[100px]">Version</TableHeaderCell>
-          <TableHeaderCell className="w-[140px]">Status</TableHeaderCell>
-          <TableHeaderCell>Change note</TableHeaderCell>
-          <TableHeaderCell className="w-[260px]">Published</TableHeaderCell>
-          {canManage ? (
-            <TableHeaderCell className="w-[180px]">
-              <span className="sr-only">Action</span>
-            </TableHeaderCell>
-          ) : null}
-        </TableRow>
-      </TableHead>
+      <VersionsTableHead />
       <TableBody>
         {versions.map((version) => {
           const isActive = version.status === "published" && version.versionNo === activeVersionNo;
@@ -83,40 +89,36 @@ export function VersionsTable({
             version.status === "superseded" || (version.status === "published" && !isActive);
           return (
             <TableRow key={version.id}>
-              <TableCell className="font-mono text-small-medium text-text-primary">
-                {`v${String(version.versionNo)}`}
-              </TableCell>
-              <TableCell>{renderStatusBadge(version.status, isActive)}</TableCell>
-              <TableCell className="text-body text-text-primary">
+              <TableCell className="py-12">{`v${String(version.versionNo)}`}</TableCell>
+              <TableCell className="py-12">{renderStatusBadge(version.status, isActive)}</TableCell>
+              <TableCell className="py-12">
                 {version.changeNote !== null && version.changeNote !== "" ? (
                   <UntrustedText segments={toVisibleLine(version.changeNote, { format: "text" })} />
                 ) : (
                   <span className="text-text-tertiary">—</span>
                 )}
               </TableCell>
-              <TableCell className="text-small text-text-secondary">
+              <TableCell type="custom" className="py-12 text-body text-text-secondary">
                 {formatPublishedCell(version, memberNames)}
               </TableCell>
-              {canManage ? (
-                <TableCell className="text-right">
-                  {version.status === "draft" ? (
-                    <Button variant="secondary" size="sm" onClick={onOpenDraft}>
-                      Open draft
-                    </Button>
-                  ) : isSuperseded && !hasDraft ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={isStartingDraft}
-                      onClick={() => {
-                        onStartDraftFrom(version.versionNo);
-                      }}
-                    >
-                      {`Start draft from v${String(version.versionNo)}`}
-                    </Button>
-                  ) : null}
-                </TableCell>
-              ) : null}
+              <TableCell className="py-12">
+                {!canManage ? null : version.status === "draft" ? (
+                  <Button variant="secondary" size="sm" onClick={onOpenDraft}>
+                    Open draft
+                  </Button>
+                ) : isSuperseded && !hasDraft ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isStartingDraft}
+                    onClick={() => {
+                      onStartDraftFrom(version.versionNo);
+                    }}
+                  >
+                    {`Start draft from v${String(version.versionNo)}`}
+                  </Button>
+                ) : null}
+              </TableCell>
             </TableRow>
           );
         })}

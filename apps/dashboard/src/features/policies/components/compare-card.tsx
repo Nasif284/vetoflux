@@ -1,6 +1,7 @@
 import { defaultErrorCopy } from "../../../shared/errors/error-copy.ts";
 import { Banner } from "../../../shared/ui/banner.tsx";
 import { Button } from "../../../shared/ui/button.tsx";
+import { DiffLine } from "../../../shared/ui/diff-line.tsx";
 import { Select } from "../../../shared/ui/select.tsx";
 import { SkeletonRows } from "../../../shared/ui/skeleton-rows.tsx";
 import { Table, TableBody } from "../../../shared/ui/table.tsx";
@@ -91,27 +92,14 @@ export function CompareCard({
     }
 
     return (
-      <div className="flex w-full flex-col gap-6">
-        {diff.lines.map((line) => {
-          const isAdded = line.kind === "added";
-          const rowClasses = isAdded
-            ? "bg-status-approved-bg text-status-approved"
-            : "bg-status-blocked-bg text-status-blocked";
-          const prefix = isAdded ? "+" : "-";
-          return (
-            <div
-              key={line.key}
-              className={`flex w-full items-start gap-8 rounded-sm px-10 py-6 font-mono text-small ${rowClasses}`}
-            >
-              <span className="shrink-0 select-none">{prefix}</span>
-              <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-                {toVisibleString(line.text)}
-              </span>
-            </div>
-          );
-        })}
+      <div className="flex w-full flex-col gap-16">
+        {diff.lines.map(({ key, kind, text }) => (
+          <DiffLine key={key} kind={kind}>
+            {toVisibleString(text)}
+          </DiffLine>
+        ))}
         {diff.unchangedCount > 0 ? (
-          <p className="pt-4 font-mono text-small text-text-tertiary">
+          <p className="px-24 py-4 font-mono text-mono-small text-text-secondary">
             {`${String(diff.unchangedCount)} other ${diff.unchangedCount === 1 ? "rule" : "rules"} unchanged`}
           </p>
         ) : null}
@@ -125,7 +113,7 @@ export function CompareCard({
       className="flex w-full flex-col gap-16 rounded-lg border border-border-default bg-bg-surface p-20"
     >
       <div className="flex flex-col gap-4">
-        <h2 className="text-heading-2 text-text-primary">
+        <h2 className="text-heading-3 text-text-primary">
           {`Compare v${String(fromVersionNo)} → v${String(toVersionNo)}`}
         </h2>
         <p className="text-small text-text-secondary">What changed between two versions</p>

@@ -64,7 +64,7 @@ export function DiscardDialog({
       title={`Discard draft v${String(versionNo)}?`}
       description={description}
       showCloseButton={true}
-      headerDivider={false}
+      headerDivider={true}
       isBusy={isDiscarding}
       footer={
         <>

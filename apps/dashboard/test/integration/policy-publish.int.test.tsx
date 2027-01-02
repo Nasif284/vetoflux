@@ -266,6 +266,7 @@ describe("policy publish", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(await screen.findByText("Nothing was published")).toBeInTheDocument();
+    expect(screen.queryByText("Loaded the latest version")).not.toBeInTheDocument();
     expect(
       screen.getByText(/The draft was changed in another tab or by someone else/),
     ).toBeInTheDocument();
@@ -341,6 +342,9 @@ describe("policy publish", () => {
     await user.click(within(dialog).getByRole("button", { name: "Publish v3" }));
 
     expect(await screen.findByText("We lost the answer")).toBeInTheDocument();
+    expect(button(/^Publish$/)).toBeDisabled();
+    expect(button(/^Validate$/)).toBeDisabled();
+    expect(button(/^Discard draft$/)).toBeDisabled();
     expect(
       screen.getByText(/v3 may be published. Check the Policy page before you try again./),
     ).toBeInTheDocument();
@@ -421,6 +425,7 @@ describe("policy publish", () => {
     });
     expect(deleteCalls).toBe(0);
     expect(await screen.findByText("Nothing was discarded")).toBeInTheDocument();
+    expect(button(/^Validate$/)).toBeDisabled();
     expect(
       screen.getByText("There is another draft now. Load it before you decide."),
     ).toBeInTheDocument();
