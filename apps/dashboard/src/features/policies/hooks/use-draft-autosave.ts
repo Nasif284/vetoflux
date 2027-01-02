@@ -457,6 +457,15 @@ export function useDraftAutosave({
     return lastSavedRef.current?.version ?? null;
   }, []);
 
+  /** Another read showed that this draft was replaced or closed, so a save can't succeed. */
+  const stopSaving = useCallback(
+    (kind: "conflict" | "gone") => {
+      clearTimer();
+      setSaveStatus({ kind });
+    },
+    [clearTimer],
+  );
+
   const isDirty =
     lastSaved !== null &&
     !areDraftRulesEqual(
@@ -475,5 +484,6 @@ export function useDraftAutosave({
     flushBeforeLeave,
     loadLatestVersion,
     getSavedVersion,
+    stopSaving,
   };
 }

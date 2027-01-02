@@ -21,10 +21,9 @@ import { useActivePolicy } from "../hooks/use-active-policy.ts";
 import { useCreateDraft } from "../hooks/use-create-draft.ts";
 import { useDiscardDraft } from "../hooks/use-discard-draft.ts";
 import { useDraft } from "../hooks/use-draft.ts";
-import { useDraftAutosave } from "../hooks/use-draft-autosave.ts";
-import { useDraftEditor } from "../hooks/use-draft-editor.ts";
 import { useDraftLeaveGuard } from "../hooks/use-draft-leave-guard.ts";
 import { useDraftValidation } from "../hooks/use-draft-validation.ts";
+import { useEditedDraft } from "../hooks/use-edited-draft.ts";
 import { usePolicyVersion } from "../hooks/use-policy-version.ts";
 import { usePublishDraft } from "../hooks/use-publish-draft.ts";
 import type { IPolicyVersion } from "../interfaces/policies.interfaces.ts";
@@ -52,7 +51,16 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const navigate = useNavigate();
   const canManage = canManagePolicies(myRole);
   const draftQuery = useDraft(workspaceId);
-  const draft = draftQuery.data;
+  const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
+  const resetValidationFromServerRef = useRef<((serverDraft: IPolicyVersion) => void) | null>(null);
+  const { draft, editor, autosave } = useEditedDraft({
+    workspaceId,
+    serverDraft: isNoDraft ? undefined : draftQuery.data,
+    canEdit: canManage,
+    onReplaceFromServer: (latestDraft) => {
+      resetValidationFromServerRef.current?.(latestDraft);
+    },
+  });
   const activePolicyQuery = useActivePolicy(workspaceId);
   const baseVersionQuery = usePolicyVersion(workspaceId, draft?.basedOnVersionNo ?? null);
   const createDraft = useCreateDraft(workspaceId);
@@ -60,19 +68,6 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
-  const editor = useDraftEditor(draft);
-  const resetValidationFromServerRef = useRef<((serverDraft: IPolicyVersion) => void) | null>(null);
-  const autosave = useDraftAutosave({
-    workspaceId,
-    draft,
-    items: editor.items,
-    canEdit: canManage,
-    onOpenRules: editor.openRules,
-    onReplaceFromServer: (serverDraft) => {
-      editor.replaceFromServer(serverDraft);
-      resetValidationFromServerRef.current?.(serverDraft);
-    },
-  });
   const validation = useDraftValidation({
     workspaceId,
     draft,
@@ -115,8 +110,8 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
     },
   });
 
-  const isNoDraft = draftQuery.isError && isNotFoundError(draftQuery.error);
-  const isLoadError = draftQuery.isError && !isNoDraft;
+  // A failed background read keeps the rules on the screen.
+  const isLoadError = draftQuery.isError && !isNoDraft && draft === undefined;
 
   function handleStartDraft(): void {
     setStartError(null);
@@ -135,6 +130,14 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
   }
 
   const baseRuleKeys = new Set(baseVersionQuery.data?.rules.map((rule) => rule.ruleKey) ?? []);
+
+  /** By the key that was loaded: a key that is being typed may equal a published one for a moment. */
+  function isNewRule(loadedKey: string | null): boolean {
+    if (loadedKey === null || draft?.basedOnVersionNo === null) {
+      return true;
+    }
+    return baseVersionQuery.isSuccess && !baseRuleKeys.has(loadedKey);
+  }
 
   function renderBody() {
     if (draftQuery.isPending) {
@@ -176,7 +179,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
       );
     }
 
-    if (isNoDraft) {
+    if (isNoDraft && draft === undefined) {
       return (
         <>
           <h1 className="text-heading-1 text-text-primary">Draft</h1>
@@ -548,7 +551,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
             />
           ) : (
             <div className="flex w-full flex-col gap-12">
-              {items.map(({ localId, rule }) => {
+              {items.map(({ localId, loadedKey, rule }) => {
                 const localErrors = editor.fieldErrorsByLocalId.get(localId) ?? {};
                 const serverErrors = autosave.serverFieldErrorsByLocalId.get(localId) ?? {};
                 const validationErrors: Record<string, string> = {};
@@ -584,7 +587,7 @@ export function PolicyEditorPage({ buildPoliciesPath }: IPolicyEditorPageProps) 
                     localId={localId}
                     rule={rule}
                     isOpen={editor.openLocalIds.has(localId)}
-                    isNew={baseVersionQuery.isSuccess && !baseRuleKeys.has(rule.ruleKey)}
+                    isNew={isNewRule(loadedKey)}
                     isValidated={isValidated}
                     isChecking={isChecking}
                     warning={ruleWarning}
